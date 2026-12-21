@@ -678,6 +678,15 @@ const (
 	// Google Ads account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
 	EnvGoogleAdsScheduleUpdateEnabled = "GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED"
 
+	// EnvGoogleAdsBidStrategyUpdateEnabled opts a deployment IN to the Google Ads bid strategy
+	// lever (G27, #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a live
+	// Google Ads campaign between the strategies the create path offers, or changes its target CPA
+	// or ROAS, in one campaigns:mutate. Only the exact value "true" enables it; otherwise the
+	// endpoint answers 400 before Google is contacted. Off by default: no such mutate has been
+	// sent to a live Google Ads account. Turn it on per environment, in lfx-v2-argocd, once a
+	// paused probe passes. The read (GET of the same path) is not gated.
+	EnvGoogleAdsBidStrategyUpdateEnabled = "GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the
@@ -881,6 +890,14 @@ const (
 	// EnvGoogleAdsDemographicTargetingEnabled it keeps a request shape no live create has
 	// exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsFrequencyCapEnabled = "GOOGLE_ADS_FREQUENCY_CAP_ENABLED"
+
+	// EnvGoogleAdsTotalBudgetEnabled opts a deployment IN to googleAdsConfig.lifetimeBudget (G16):
+	// the budget is a campaign total budget (period CUSTOM_PERIOD, total_amount_micros) for the
+	// whole flight instead of an average daily one. Only the exact value "true" enables it; unset
+	// or any other value fails closed, and a create asking for it is refused before anything
+	// upstream exists. Like EnvGoogleAdsFrequencyCapEnabled it keeps a request shape no live
+	// create has exercised off the shared account; turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsTotalBudgetEnabled = "GOOGLE_ADS_TOTAL_BUDGET_ENABLED"
 
 	// EnvGoogleAdsTrackingEnabled opts a deployment IN to googleAdsConfig.trackingUrlTemplate,
 	// finalUrlSuffix and urlCustomParameters (G34): the campaign's tracking template, final URL

@@ -14357,6 +14357,446 @@ func DecodeGetCampaignConversionPerformanceResponse(decoder func(*http.Response)
 	}
 }
 
+// BuildGetGoogleBidStrategyRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-google-bid-strategy" endpoint
+func (c *Client) BuildGetGoogleBidStrategyRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", "*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleBidStrategyRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-google-bid-strategy server.
+func EncodeGetGoogleBidStrategyRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", "*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleBidStrategyResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs get-google-bid-strategy endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetGoogleBidStrategyResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleBidStrategyResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleBidStrategyResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			res := NewGetGoogleBidStrategyGoogleBidStrategyOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleBidStrategyBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleBidStrategyConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleBidStrategyServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleBidStrategyInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleBidStrategyNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleBidStrategyPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleBidStrategyUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateGoogleBidStrategyRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "update-google-bid-strategy" endpoint
+func (c *Client) BuildUpdateGoogleBidStrategyRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", "*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("PATCH", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateGoogleBidStrategyRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs update-google-bid-strategy server.
+func EncodeUpdateGoogleBidStrategyRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", "*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUpdateGoogleBidStrategyRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateGoogleBidStrategyResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs update-google-bid-strategy
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeUpdateGoogleBidStrategyResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUpdateGoogleBidStrategyResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateGoogleBidStrategyResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			res := NewUpdateGoogleBidStrategyGoogleBidStrategyOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateGoogleBidStrategyBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateGoogleBidStrategyConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateGoogleBidStrategyServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateGoogleBidStrategyInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateGoogleBidStrategyNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UpdateGoogleBidStrategyPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UpdateGoogleBidStrategyUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // marshalLfxv2campaignservicebriefsBriefInputToBriefInputRequestBody builds a
 // value of type *BriefInputRequestBody from a value of type
 // *lfxv2campaignservicebriefs.BriefInput.

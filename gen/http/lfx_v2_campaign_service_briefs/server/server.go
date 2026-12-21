@@ -80,6 +80,8 @@ type Server struct {
 	GetCampaignCreativePerformance   http.Handler
 	GetCampaignSearchTerms           http.Handler
 	GetCampaignConversionPerformance http.Handler
+	GetGoogleBidStrategy             http.Handler
+	UpdateGoogleBidStrategy          http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -169,6 +171,8 @@ func New(
 			{"GetCampaignCreativePerformance", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance"},
 			{"GetCampaignSearchTerms", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/search-terms"},
 			{"GetCampaignConversionPerformance", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversion-performance"},
+			{"GetGoogleBidStrategy", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy"},
+			{"UpdateGoogleBidStrategy", "PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy"},
 		},
 		CreateBrief:                      NewCreateBriefHandler(e.CreateBrief, mux, decoder, encoder, errhandler, formatter),
 		FindBrief:                        NewFindBriefHandler(e.FindBrief, mux, decoder, encoder, errhandler, formatter),
@@ -230,6 +234,8 @@ func New(
 		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceHandler(e.GetCampaignCreativePerformance, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignSearchTerms:           NewGetCampaignSearchTermsHandler(e.GetCampaignSearchTerms, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceHandler(e.GetCampaignConversionPerformance, mux, decoder, encoder, errhandler, formatter),
+		GetGoogleBidStrategy:             NewGetGoogleBidStrategyHandler(e.GetGoogleBidStrategy, mux, decoder, encoder, errhandler, formatter),
+		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyHandler(e.UpdateGoogleBidStrategy, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -298,6 +304,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetCampaignCreativePerformance = m(s.GetCampaignCreativePerformance)
 	s.GetCampaignSearchTerms = m(s.GetCampaignSearchTerms)
 	s.GetCampaignConversionPerformance = m(s.GetCampaignConversionPerformance)
+	s.GetGoogleBidStrategy = m(s.GetGoogleBidStrategy)
+	s.UpdateGoogleBidStrategy = m(s.UpdateGoogleBidStrategy)
 }
 
 // MethodNames returns the methods served.
@@ -366,6 +374,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetCampaignCreativePerformanceHandler(mux, h.GetCampaignCreativePerformance)
 	MountGetCampaignSearchTermsHandler(mux, h.GetCampaignSearchTerms)
 	MountGetCampaignConversionPerformanceHandler(mux, h.GetCampaignConversionPerformance)
+	MountGetGoogleBidStrategyHandler(mux, h.GetGoogleBidStrategy)
+	MountUpdateGoogleBidStrategyHandler(mux, h.UpdateGoogleBidStrategy)
 }
 
 // Mount configures the mux to serve the lfx-v2-campaign-service-briefs
@@ -3600,6 +3610,115 @@ func NewGetCampaignConversionPerformanceHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-conversion-performance")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetGoogleBidStrategyHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-google-bid-strategy" endpoint.
+func MountGetGoogleBidStrategyHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy", f)
+}
+
+// NewGetGoogleBidStrategyHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-google-bid-strategy" endpoint.
+func NewGetGoogleBidStrategyHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetGoogleBidStrategyRequest(mux, decoder)
+		encodeResponse = EncodeGetGoogleBidStrategyResponse(encoder)
+		encodeError    = EncodeGetGoogleBidStrategyError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-google-bid-strategy")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountUpdateGoogleBidStrategyHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "update-google-bid-strategy"
+// endpoint.
+func MountUpdateGoogleBidStrategyHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy", f)
+}
+
+// NewUpdateGoogleBidStrategyHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "update-google-bid-strategy" endpoint.
+func NewUpdateGoogleBidStrategyHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeUpdateGoogleBidStrategyRequest(mux, decoder)
+		encodeResponse = EncodeUpdateGoogleBidStrategyResponse(encoder)
+		encodeError    = EncodeUpdateGoogleBidStrategyError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "update-google-bid-strategy")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {
