@@ -340,6 +340,12 @@ type CampaignInput struct {
 	CustomAudiences  []string
 	CustomAffinities []string
 	UserInterests    []string
+	// CombinedAudiences are EXISTING combined audiences on this campaign's own account
+	// (customers/{id}/combinedAudiences/{id}), targeted on the Display ad group as
+	// combinedAudience criteria next to the lists above (#972). The client creates none.
+	// DISPLAY ONLY, refused on every other channel; same shape and account rules as
+	// CustomAudiences (validateDisplayAudienceList).
+	CombinedAudiences []string
 	// ExcludedPlacements are websites a Display campaign must never appear on, as bare
 	// domains ("example.com"), attached as CAMPAIGN-level negative placement criteria
 	// so they cover every ad group (#462). DISPLAY ONLY, refused on every other
@@ -2261,10 +2267,11 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	displayGroups, err := validateDisplayAdGroups(kind, c.account.CustomerID, in, displayGroupPlan{
 		name: displayGroupName,
 		targeting: displayTargetingPlan{
-			userLists:        displayTargeting.userLists,
-			customAudiences:  displayTargeting.customAudiences,
-			customAffinities: displayTargeting.customAffinities,
-			userInterests:    displayTargeting.userInterests,
+			userLists:         displayTargeting.userLists,
+			customAudiences:   displayTargeting.customAudiences,
+			customAffinities:  displayTargeting.customAffinities,
+			userInterests:     displayTargeting.userInterests,
+			combinedAudiences: displayTargeting.combinedAudiences,
 		},
 		creative: display,
 	}, displayTargeting.excludedUserLists)

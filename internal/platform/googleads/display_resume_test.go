@@ -56,7 +56,7 @@ var criterionTypeByField = map[string]string{
 	"device": "DEVICE", "ageRange": "AGE_RANGE", "gender": "GENDER", "incomeRange": "INCOME_RANGE",
 	"parentalStatus": "PARENTAL_STATUS", "placement": "PLACEMENT", "userList": "USER_LIST",
 	"customAudience": "CUSTOM_AUDIENCE", "customAffinity": "CUSTOM_AFFINITY", "userInterest": "USER_INTEREST",
-	"contentLabel": "CONTENT_LABEL",
+	"contentLabel": "CONTENT_LABEL", "combinedAudience": "COMBINED_AUDIENCE",
 }
 
 func (cr resumeFakeCriterion) rowJSON(id int) string {
@@ -136,7 +136,8 @@ func resumeInput(base string) CampaignInput {
 }
 
 // richResumeInput adds every other criterion a Display create sends: a proximity, a
-// language, an ad schedule, a device opt-out, a content label exclusion (G15), the
+// language, an ad schedule, a device opt-out, a content label exclusion (G15), a combined
+// audience (#972), the
 // ad-group demographic exclusions and targeting, and presence-or-interest location targeting.
 func richResumeInput(base string) CampaignInput {
 	in := resumeInput(base)
@@ -147,6 +148,7 @@ func richResumeInput(base string) CampaignInput {
 	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}}
 	in.ExcludedAgeRanges = []string{"65+"}
 	in.ExcludedContentLabels = []string{"TRAGEDY"}
+	in.CombinedAudiences = []string{"customers/1234567890/combinedAudiences/55"}
 	in.ExcludedIncomeRanges = []string{"INCOME_RANGE_0_50"}
 	in.DisplayDemographics = DisplayDemographics{AgeRanges: []string{"25-34", "35-44"}}
 	return in
@@ -545,7 +547,7 @@ func TestCreateDisplayCampaign_ResumeAddsOnlyTheMissingGroupsAd(t *testing.T) {
 // types the other tests exercise.
 func TestCreateDisplayCampaign_ResumeMatchesEveryCriterionTheCreateWrites(t *testing.T) {
 	acct := stuckAccount(t, richResumeInput)
-	want := map[string]bool{"PROXIMITY": false, "LANGUAGE": false, "AD_SCHEDULE": false, "DEVICE": false, "AGE_RANGE": false, "INCOME_RANGE": false, "CONTENT_LABEL": false}
+	want := map[string]bool{"PROXIMITY": false, "LANGUAGE": false, "AD_SCHEDULE": false, "DEVICE": false, "AGE_RANGE": false, "INCOME_RANGE": false, "CONTENT_LABEL": false, "COMBINED_AUDIENCE": false}
 	for _, cr := range append(slices.Clone(acct.campaignCriteria), acct.adGroupCriteria...) {
 		if _, ok := want[cr.typ]; ok {
 			want[cr.typ] = true

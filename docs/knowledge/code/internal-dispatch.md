@@ -1338,6 +1338,20 @@ the client's `validateContentLabelExclusions`. It names no account resource, so 
 `TestGoogleAds_ContentSuitabilityGate`, `TestGoogleAds_PreflightCreate` and
 `TestGoogleAds_ContentSuitabilityReachesTheDisplayCampaign`.
 
+`GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (#972, `googleAdsCombinedAudiencesEnabled`) gates
+`googleAdsConfig.combinedAudiences` and each `displayAdGroups` entry's `combinedAudiences` the same
+way: any non-empty list, at either level, on any channel and whatever it holds, is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`
+(`googleAdsCombinedAudienceFieldsSet` names the lists); an empty list is not gated. With it on the
+lists are mapped to `googleads.CampaignInput.CombinedAudiences` and
+`googleads.DisplayAdGroup.CombinedAudiences` verbatim; the channel, shape and account refusals are
+the client's. Combined audiences are resources of the shared account, so both paths are in
+`sharedAccountGatedFields` and `service.GoogleAdsMarketingOpsInputs` names them (global_marketing_ops
+at create). The same gate also runs synchronously in `GoogleAdsDispatcher.PreflightCreate`
+(`googleAdsPreflightCombinedAudiencesSet`, each `displayAdGroups` entry decoded on its own). Pinned by
+`TestGoogleAds_CombinedAudiencesGate`, `TestGoogleAds_PreflightCreate` and
+`TestGoogleAds_CombinedAudiencesReachTheDisplayAdGroup`.
+
 `GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (G16, #956, `googleAdsTotalBudgetEnabled`) gates
 `googleAdsConfig.lifetimeBudget` the same way: `true` on any channel is refused through
 `googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on the

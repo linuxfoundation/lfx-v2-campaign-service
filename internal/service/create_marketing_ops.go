@@ -45,9 +45,9 @@ func (s *BriefService) marketingOpsChecker() MarketingOpsChecker {
 // only global_marketing_ops may send them:
 //
 //   - demandGenAudience and each demandGenAdGroups entry's audience (#459, #460);
-//   - the Display audience lists (#462, #475): audienceSegments, customAudiences,
-//     customAffinities and excludedAudienceSegments, on the campaign and on each displayAdGroups
-//     entry;
+//   - the Display audience lists (#462, #475, #972): audienceSegments, customAudiences,
+//     customAffinities, excludedAudienceSegments and combinedAudiences, on the campaign and on
+//     each displayAdGroups entry;
 //   - performanceMaxAudienceSignal (#461);
 //   - sharedNegativeKeywordLists (#477);
 //   - demandGenDemographics.audienceSegments (#498) and demandGenDemographics.customAudiences
@@ -99,6 +99,7 @@ func GoogleAdsMarketingOpsInputs(config json.RawMessage) []string {
 		CustomAudiences          []string `json:"customAudiences"`
 		CustomAffinities         []string `json:"customAffinities"`
 		ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
+		CombinedAudiences        []string `json:"combinedAudiences"`
 	}
 	type demographicSegments struct {
 		AudienceSegments []string `json:"audienceSegments"`
@@ -133,6 +134,7 @@ func GoogleAdsMarketingOpsInputs(config json.RawMessage) []string {
 			{"customAudiences", l.CustomAudiences},
 			{"customAffinities", l.CustomAffinities},
 			{"excludedAudienceSegments", l.ExcludedAudienceSegments},
+			{"combinedAudiences", l.CombinedAudiences},
 		} {
 			if len(f.list) > 0 {
 				set = append(set, prefix+f.name)

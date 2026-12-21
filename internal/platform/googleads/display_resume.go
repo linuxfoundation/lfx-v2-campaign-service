@@ -95,7 +95,8 @@ func (g *displayResumeGroup) recordCriterion(cr resumeCriterion) {
 	switch {
 	case cr.Type == "USER_LIST" && cr.Negative:
 		g.excludedAudienceIDs = append(g.excludedAudienceIDs, cr.CriterionID)
-	case cr.Type == "USER_LIST", cr.Type == "CUSTOM_AUDIENCE", cr.Type == "CUSTOM_AFFINITY", cr.Type == "USER_INTEREST":
+	case cr.Type == "USER_LIST", cr.Type == "CUSTOM_AUDIENCE", cr.Type == "CUSTOM_AFFINITY", cr.Type == "USER_INTEREST",
+		cr.Type == "COMBINED_AUDIENCE":
 		g.audienceIDs = append(g.audienceIDs, cr.CriterionID)
 	}
 }
@@ -297,6 +298,7 @@ func displayResumeAdGroupCriteria(pf *campaignPreflight, g displayGroupPlan) cri
 	m.addValues("CUSTOM_AUDIENCE", false, g.targeting.customAudiences)
 	m.addValues("CUSTOM_AFFINITY", false, g.targeting.customAffinities)
 	m.addValues("USER_INTEREST", false, g.targeting.userInterests)
+	m.addValues("COMBINED_AUDIENCE", false, g.targeting.combinedAudiences)
 	m.addValues("USER_LIST", true, g.targeting.excludedUserLists)
 	return m
 }
@@ -359,6 +361,8 @@ type resumeCriterion struct {
 	CustomAudience customAudienceInfo `json:"customAudience"`
 	CustomAffinity customAffinityInfo `json:"customAffinity"`
 	UserInterest   userInterestInfo   `json:"userInterest"`
+	// CombinedAudience is read for the #972 criteria.
+	CombinedAudience combinedAudienceInfo `json:"combinedAudience"`
 }
 
 // key is the criterion's comparison key, its value rendered as the expected-criteria builders
@@ -397,6 +401,8 @@ func (cr resumeCriterion) key() criterionKey {
 		k.value = cr.CustomAffinity.CustomAffinity
 	case "USER_INTEREST":
 		k.value = cr.UserInterest.UserInterestCategory
+	case "COMBINED_AUDIENCE":
+		k.value = cr.CombinedAudience.CombinedAudience
 	}
 	return k
 }
@@ -695,7 +701,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"ad_group_criterion.negative, ad_group_criterion.age_range.type, ad_group_criterion.gender.type, "+
 			"ad_group_criterion.income_range.type, ad_group_criterion.parental_status.type, "+
 			"ad_group_criterion.user_list.user_list, ad_group_criterion.custom_audience.custom_audience, "+
-			"ad_group_criterion.custom_affinity.custom_affinity, ad_group_criterion.user_interest.user_interest_category "+
+			"ad_group_criterion.custom_affinity.custom_affinity, ad_group_criterion.user_interest.user_interest_category, "+
+			"ad_group_criterion.combined_audience.combined_audience "+
 			"FROM ad_group_criterion WHERE campaign.id = "+campaignID+" AND ad_group_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()

@@ -919,6 +919,16 @@ openssl rand -base64 32
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.combinedAudiences` and each
+  `displayAdGroups` entry's `combinedAudiences` (#972): existing Google
+  combined audiences (`customers/{id}/combinedAudiences/{id}` on the
+  campaign's own account) sent as `combinedAudience` ad group criteria.
+  Display only; refused on every other channel. While off, a create carrying
+  a non-empty list is refused before anything is sent. Only the exact value
+  `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (default unset, i.e. OFF) — opts
   a deployment IN to `googleAdsConfig.excludedContentLabels` (G15, #966):
   Google content labels (`SEXUALLY_SUGGESTIVE`, `TRAGEDY`, `SOCIAL_ISSUES`,

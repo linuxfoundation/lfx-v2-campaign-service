@@ -908,6 +908,15 @@ const (
 	// exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsFrequencyCapEnabled = "GOOGLE_ADS_FREQUENCY_CAP_ENABLED"
 
+	// EnvGoogleAdsCombinedAudiencesEnabled opts a deployment IN to googleAdsConfig.combinedAudiences
+	// and each displayAdGroups entry's combinedAudiences (#972): existing combined audiences
+	// targeted on a Display ad group as combinedAudience criteria. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming any combined audience
+	// is refused before anything upstream exists. Like EnvGoogleAdsContentSuitabilityEnabled it
+	// keeps a request shape no live create has exercised off the shared account; turn it on per
+	// environment in lfx-v2-argocd.
+	EnvGoogleAdsCombinedAudiencesEnabled = "GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED"
+
 	// EnvGoogleAdsContentSuitabilityEnabled opts a deployment IN to
 	// googleAdsConfig.excludedContentLabels (G15): Google content labels (SEXUALLY_SUGGESTIVE,
 	// TRAGEDY, SOCIAL_ISSUES, …) sent as negative CONTENT_LABEL campaign criteria on Display and
