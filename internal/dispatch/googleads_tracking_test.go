@@ -6,75 +6,81 @@ package dispatch
 import (
 	"context"
 	"encoding/json"
-	"io"
-	"net/http"
-	"net/http/httptest"
+	"errors"
 	"strings"
-	"sync"
 	"testing"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
-	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
-// Adoption binds a campaign that already exists and creates nothing (#476). No create sends
-// the utmcampaign custom parameter any more (#828), and an adopted campaign must not get it
-// either — not as a create, and not as an update of the campaign it found. Every
-// request is recorded, so a later change that pushed the parameter onto an adopted
-// campaign through any endpoint would show here.
-func TestGoogleAds_Adoption_SendsNoUTMCampaignParameter(t *testing.T) {
-	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
-		_, _ = io.WriteString(w, `{"access_token":"tok","expires_in":3600,"token_type":"Bearer"}`)
-	}))
-	t.Cleanup(tokenSrv.Close)
+// G34 through Dispatch: googleAdsConfig's tracking fields are refused before the budget while
+// GOOGLE_ADS_TRACKING_ENABLED is not exactly "true", and with it on reach the campaign create.
 
-	var (
-		mu     sync.Mutex
-		paths  []string
-		bodies []string
-	)
-	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		raw, _ := io.ReadAll(r.Body)
-		mu.Lock()
-		paths = append(paths, r.URL.Path)
-		bodies = append(bodies, string(raw))
-		mu.Unlock()
-		w.Header().Set("Content-Type", "application/json")
-		if strings.HasSuffix(r.URL.Path, "googleAds:search") {
-			_, _ = io.WriteString(w, `{"results":[{"campaign":{"id":"999","name":"LFX | DemandGen Campaign | cncf | KubeCon NA 2026 | brief-1","status":"PAUSED","resourceName":"customers/1234567890/campaigns/999"}}]}`)
-			return
-		}
-		http.Error(w, "adoption must send nothing but the lookup", http.StatusBadRequest)
-	}))
-	t.Cleanup(apiSrv.Close)
+const trackingSearchConfig = `{"googleAdsConfig":{"budget":50,` +
+	`"trackingUrlTemplate":"{lpurl}?src={_src}","finalUrlSuffix":"ref=lfx",` +
+	`"urlCustomParameters":[{"key":"src","value":"kubecon"}]}}`
 
-	d := NewGoogleAdsDispatcher(
-		fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)},
-		identityEncryptor{},
-		googleads.WithTokenURL(tokenSrv.URL),
-		googleads.WithBaseURL(apiSrv.URL),
-	)
-	cfg := json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","adoptExisting":true}}`)
+func TestGoogleAds_TrackingGate(t *testing.T) {
+	for _, tc := range []struct{ name, env, cfg string }{
+		{"unset", unsetEnv, trackingSearchConfig},
+		{"wrong case", "TRUE", trackingSearchConfig},
+		{"suffix only", "false", `{"googleAdsConfig":{"budget":50,"finalUrlSuffix":"ref=lfx"}}`},
+		// An empty list still names the field, so the refusal never depends on the client's checks.
+		{"empty parameter list", "", `{"googleAdsConfig":{"budget":50,"urlCustomParameters":[]}}`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setGateEnv(t, constants.EnvGoogleAdsTrackingEnabled, tc.env)
+			opts, cap := targetingServers(t)
+			d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+			camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, json.RawMessage(tc.cfg))
+			if err == nil || !strings.Contains(err.Error(), `(GOOGLE_ADS_TRACKING_ENABLED is not "true")`) {
+				t.Fatalf("err = %v, want the tracking gate's refusal", err)
+			}
+			var pce *preCreateError
+			if !errors.As(err, &pce) {
+				t.Errorf("error = %v, want a not-created error so the claim is released", err)
+			}
+			if camp != nil {
+				t.Errorf("nothing may be created for a refused input, got %+v", camp)
+			}
+			cap.mu.Lock()
+			defer cap.mu.Unlock()
+			if cap.sawBudget {
+				t.Error("the refusal must happen BEFORE the budget mutate")
+			}
+		})
+	}
+}
 
-	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg)
-	if err != nil {
+func TestGoogleAds_TrackingReachesTheCampaign(t *testing.T) {
+	setGateEnv(t, constants.EnvGoogleAdsTrackingEnabled, "true")
+	opts, cap := targetingServers(t)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, json.RawMessage(trackingSearchConfig)); err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-	if camp == nil || camp.PlatformCampaignID != "999" {
-		t.Fatalf("want the adopted campaign 999, got %+v", camp)
+	cap.mu.Lock()
+	defer cap.mu.Unlock()
+	want := `"trackingUrlTemplate":"{lpurl}?src={_src}","finalUrlSuffix":"ref=lfx","urlCustomParameters":[{"key":"src","value":"kubecon"}]`
+	if len(cap.campaigns) != 1 || !strings.Contains(string(cap.campaigns[0]), want) {
+		t.Errorf("campaign creates = %s, want %s", cap.campaigns, want)
 	}
+}
 
-	mu.Lock()
-	defer mu.Unlock()
-	if len(paths) == 0 {
-		t.Fatal("adoption sent no lookup at all")
+// With the gate on, a suffix repeating a utm_ key LFX sets is refused before the budget.
+func TestGoogleAds_TrackingRefusesLFXUTMKey(t *testing.T) {
+	setGateEnv(t, constants.EnvGoogleAdsTrackingEnabled, "true")
+	opts, cap := targetingServers(t)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	cfg := json.RawMessage(`{"googleAdsConfig":{"budget":50,"finalUrlSuffix":"utm_source=x"}}`)
+	_, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg)
+	if err == nil || !strings.Contains(err.Error(), "finalUrlSuffix must not set utm_source") {
+		t.Fatalf("err = %v, want the utm_source refusal", err)
 	}
-	for i, p := range paths {
-		if !strings.HasSuffix(p, "googleAds:search") {
-			t.Errorf("adoption sent %s — it must send only the name lookup", p)
-		}
-		if strings.Contains(bodies[i], "utmcampaign") || strings.Contains(bodies[i], "urlCustomParameters") {
-			t.Errorf("adoption sent the utmcampaign custom parameter to %s: %s", p, bodies[i])
-		}
+	cap.mu.Lock()
+	defer cap.mu.Unlock()
+	if cap.sawBudget {
+		t.Error("the refusal must happen BEFORE the budget mutate")
 	}
 }

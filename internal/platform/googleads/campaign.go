@@ -580,6 +580,10 @@ type CampaignInput struct {
 	// nothing, exactly as before G13. DISPLAY ONLY: set on any other channel it is refused at
 	// preflight. See validateFrequencyCap.
 	FrequencyCap *FrequencyCap
+	// Tracking is the campaign's caller-set tracking template, final URL suffix and custom
+	// parameters (G34), on every channel. The zero value sends nothing, exactly as before G34.
+	// See validateURLTracking.
+	Tracking URLTracking
 	// DisplayResume lets a Display create whose campaign already exists finish it (#839): when
 	// the campaign is this brief's own, PAUSED, every ad group the input names is there and the
 	// budget and criteria match the brief, the responsive display ad goes on each ad group that has none.
@@ -1074,6 +1078,9 @@ type campaignCreate struct {
 	// manualCpc could only ever create a manually-bid campaign. Exactly one of its
 	// strategy pointers is non-nil — see biddingPlan.fields.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// StartDateTime/EndDateTime are campaign.start_date_time / campaign.end_date_time,
 	// formatted 'yyyy-MM-dd HH:mm:ss' and interpreted by Google in the ad ACCOUNT's
 	// timezone — NOT UTC and NOT the bare YYYY-MM-DD this service's config uses.
@@ -1549,6 +1556,9 @@ type campaignPreflight struct {
 	// frequencyCaps is the Display campaign's frequencyCaps (G13), nil for no cap and off
 	// Display. See validateFrequencyCap.
 	frequencyCaps []frequencyCapEntry
+	// tracking is the campaign's validated caller tracking (G34), zero for none. See
+	// validateURLTracking.
+	tracking trackingFields
 	// searchAssets are the validated Search campaign assets (#477); their image bytes are
 	// fetched by the Search cascade before the budget mutate. sharedNegativeLists are the
 	// validated shared set resource names to attach. See search_assets.go and
@@ -2207,6 +2217,10 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	tracking, err := validateURLTracking(in.Tracking)
+	if err != nil {
+		return nil, err
+	}
 	displayGroups, err := validateDisplayAdGroups(kind, c.account.CustomerID, in, displayGroupPlan{
 		name: displayGroupName,
 		targeting: displayTargetingPlan{
@@ -2250,6 +2264,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		displayOptimizedTargeting: in.DisplayOptimizedTargeting,
 		pmaxFinalURLExpansion:     in.PerformanceMaxFinalURLExpansion,
 		frequencyCaps:             frequencyCaps,
+		tracking:                  tracking,
 		searchAssets:              searchAssets,
 		sharedNegativeLists:       sharedNegativeLists,
 		adGroups:                  adGroups,
@@ -2453,7 +2468,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// Resolved in the preflight. With no BiddingStrategy supplied this is
 		// `manualCpc:{}` and nothing else — the exact payload this create sent before
 		// the strategy was selectable.
-		biddingFields: pf.bidding.fields(),
+		biddingFields:  pf.bidding.fields(),
+		trackingFields: pf.tracking,
 		// Both omitempty: an empty string here is "the caller gave no such date", and the
 		// field disappears rather than being sent empty — which Google rejects outright.
 		StartDateTime: startDateTime,
@@ -2492,6 +2508,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// "manual CPC" on a campaign created with maximize-conversions would be the only
 	// record of the bid an operator ever reads, and it would be wrong.
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, SEARCH, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(startDateTime, endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 
 	res := budgetPartial()
 	res.CampaignID = campaignID

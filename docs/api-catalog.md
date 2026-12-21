@@ -4382,6 +4382,22 @@ frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918). At most 
                                   cap. REFUSED before any request, `{}` included and on any
                                   channel, unless the deployment sets
                                   GOOGLE_ADS_FREQUENCY_CAP_ENABLED to exactly `"true"`.
+trackingUrlTemplate?: string    — OPTIONAL, every channel (G34, #953). The campaign's tracking
+                                  template. Starts with `{lpurl}` (or another final-URL tag) or
+                                  http(s)://, contains a final-URL tag, at most 2048 characters, no
+                                  spaces, and sets none of utm_source, utm_medium, utm_campaign,
+                                  utm_term, utm_content (LFX sets those on every final URL).
+finalUrlSuffix?: string         — OPTIONAL, every channel (G34). key=value pairs joined by `&`, no
+                                  leading `?` or `&`, no `#`, no spaces, at most 2048 characters,
+                                  and none of the LFX utm_ keys above.
+urlCustomParameters?:           — OPTIONAL, every channel (G34). At most 8; each key 1 to 16
+  [{key, value}]                  letters or digits, unique; each value 1 to 250 characters, no
+                                  spaces. Used in a template as `{_key}`. A step names what was set.
+                                  All three omitted send no field, as before. Malformed values are
+                                  REFUSED before any request. A Display resume (#839) with any of
+                                  them is refused: it writes no campaign field. All three are
+                                  REFUSED before any request, an empty list included, unless the
+                                  deployment sets GOOGLE_ADS_TRACKING_ENABLED to exactly `"true"`.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each
   {adImages?: ImageRef[],         linked to the CAMPAIGN. SEARCH ONLY, and REFUSED on every other
    landscapeAdImages?:            `channel` before any request (the other channels carry their own

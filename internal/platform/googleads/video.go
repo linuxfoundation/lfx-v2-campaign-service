@@ -65,6 +65,9 @@ type videoCampaignCreate struct {
 	// channel-specific and lives in validateBiddingPlan — here, the two CPA-side
 	// conversion strategies, with the live-verification caveat recorded there.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// Video attaches its location criteria at the CAMPAIGN level, like Search and
 	// Performance Max and unlike Demand Gen — so this setting governs criteria this
 	// campaign actually carries. See the type's doc in campaign.go.
@@ -271,6 +274,7 @@ func (c *Client) createVideoCampaignCascade(ctx context.Context, in CampaignInpu
 		StartDateTime:                  pf.startDateTime,
 		EndDateTime:                    pf.endDateTime,
 		biddingFields:                  pf.bidding.fields(),
+		trackingFields:                 pf.tracking,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -291,6 +295,9 @@ func (c *Client) createVideoCampaignCascade(ctx context.Context, in CampaignInpu
 		return budgetPartial(), fmt.Errorf("google-ads video campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, VIDEO/%s, %s, %s)", campaignID, advertisingChannelSubTypeVideoAction, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 
 	res := budgetPartial()
 	res.CampaignID = campaignID

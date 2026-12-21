@@ -3,6 +3,13 @@
 
 package googleads
 
+import (
+	"fmt"
+	"strings"
+	"unicode"
+	"unicode/utf8"
+)
+
 // ---------------------------------------------------------------------------
 // Click tracking: the per-channel utm_medium on every final URL this client tags (#476),
 // and why no campaign sets the account tracking template's utmcampaign parameter (#828).
@@ -56,4 +63,209 @@ func utmMediumFor(kind string) string {
 	default:
 		return utmMediumCPC
 	}
+}
+
+// ---------------------------------------------------------------------------
+// Caller-set campaign tracking (G34): a campaign-level tracking template, final URL suffix
+// and custom parameters, set on the campaign at create.
+// ---------------------------------------------------------------------------
+
+// URLTracking is googleAdsConfig's campaign tracking (G34). The zero value sets nothing, so a
+// create without it sends the payload it sent before G34.
+//
+// It sits beside the automatic UTMs above, never in place of them: every final URL still
+// carries buildTaggedFinalURL's utm_* keys in its own query. A campaign-level template replaces
+// the account template for this campaign's clicks, and Google appends the final URL suffix to
+// the landing page URL after the final URL's own query, so a template or suffix naming one of
+// lfxUTMKeys would send a second, different value of a key LFX already sets. Both are refused.
+type URLTracking struct {
+	TrackingURLTemplate string
+	FinalURLSuffix      string
+	CustomParameters    []CustomParameter
+}
+
+// CustomParameter is one campaign custom parameter, used in a template as {_Key}.
+type CustomParameter struct {
+	Key   string
+	Value string
+}
+
+// Limits on URLTracking. The custom parameter limits are Google's ("up to 8 custom parameters",
+// a name of "up to 16 alphanumeric characters", a value of "up to 250 characters", Google Ads
+// help answer 6325879). Google states no length for a template or suffix; 2048, the longest URL
+// Google Ads takes in a URL field, is this service's ceiling for both.
+const (
+	MaxTrackingURLLength       = 2048
+	MaxCustomParameters        = 8
+	MaxCustomParameterKeyLen   = 16
+	MaxCustomParameterValueLen = 250
+)
+
+// lfxUTMKeys are the utm_* keys buildTaggedFinalURL sets on every final URL.
+var lfxUTMKeys = []string{"utm_source", "utm_medium", "utm_campaign", "utm_term", "utm_content"}
+
+// lpurlTags are the ValueTrack tags that insert the final URL. Google requires one in every
+// tracking template ("must include a ValueTrack parameter that inserts your final URL, like
+// {lpurl}", Google Ads help answer 6305348).
+var lpurlTags = []string{"{lpurl}", "{lpurl+2}", "{lpurl+3}", "{unescapedlpurl}", "{escapedlpurl}", "{escapedlpurl+2}", "{escapedlpurl+3}"}
+
+// trackingFields is the tracking half of a campaign create payload, embedded ANONYMOUSLY into
+// all five channel payloads, like biddingFields. omitempty keeps a create without tracking
+// byte-identical to the one sent before G34.
+type trackingFields struct {
+	TrackingURLTemplate string            `json:"trackingUrlTemplate,omitempty"`
+	FinalURLSuffix      string            `json:"finalUrlSuffix,omitempty"`
+	URLCustomParameters []customParameter `json:"urlCustomParameters,omitempty"`
+}
+
+// customParameter is one Campaign.urlCustomParameters element on the wire.
+type customParameter struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// set reports whether the create sends any tracking field.
+func (f trackingFields) set() bool {
+	return f.TrackingURLTemplate != "" || f.FinalURLSuffix != "" || len(f.URLCustomParameters) > 0
+}
+
+// validateURLTracking refuses tracking the create cannot send and returns the payload fields:
+//   - a template must start with a final-URL tag or http(s):// and contain a final-URL tag;
+//   - a suffix is key=value pairs joined by &, with no leading ? or & and no #;
+//   - neither may hold whitespace, run past MaxTrackingURLLength, or name one of lfxUTMKeys;
+//   - at most MaxCustomParameters custom parameters, each with a unique alphanumeric key of 1 to
+//     MaxCustomParameterKeyLen characters and a value of 1 to MaxCustomParameterValueLen
+//     characters without whitespace.
+//
+// Caller text is not echoed in the errors, only which rule it broke.
+func validateURLTracking(t URLTracking) (trackingFields, error) {
+	var f trackingFields
+	if tpl := t.TrackingURLTemplate; tpl != "" {
+		if err := checkTrackingText("trackingUrlTemplate", tpl); err != nil {
+			return f, err
+		}
+		lower := strings.ToLower(tpl)
+		if !hasAnyPrefix(lower, lpurlTags) && !hasAnyPrefix(lower, []string{"https://", "http://"}) {
+			return f, fmt.Errorf("google-ads: trackingUrlTemplate must start with {lpurl} or http(s)://")
+		}
+		if !containsAny(lower, lpurlTags) {
+			return f, fmt.Errorf("google-ads: trackingUrlTemplate must contain {lpurl} (or another tag that inserts the final URL)")
+		}
+		if _, query, ok := strings.Cut(tpl, "?"); ok {
+			if key := lfxUTMKeyIn(query); key != "" {
+				return f, fmt.Errorf("google-ads: trackingUrlTemplate must not set %s; LFX sets it on every final URL", key)
+			}
+		}
+		f.TrackingURLTemplate = tpl
+	}
+	if suffix := t.FinalURLSuffix; suffix != "" {
+		if err := checkTrackingText("finalUrlSuffix", suffix); err != nil {
+			return f, err
+		}
+		if strings.HasPrefix(suffix, "?") || strings.HasPrefix(suffix, "&") || strings.Contains(suffix, "#") {
+			return f, fmt.Errorf("google-ads: finalUrlSuffix must be key=value pairs joined by & with no leading ? or & and no #")
+		}
+		for _, pair := range strings.Split(suffix, "&") {
+			if key, _, ok := strings.Cut(pair, "="); !ok || key == "" {
+				return f, fmt.Errorf("google-ads: finalUrlSuffix must be key=value pairs joined by &")
+			}
+		}
+		if key := lfxUTMKeyIn(suffix); key != "" {
+			return f, fmt.Errorf("google-ads: finalUrlSuffix must not set %s; LFX sets it on every final URL", key)
+		}
+		f.FinalURLSuffix = suffix
+	}
+	if len(t.CustomParameters) > MaxCustomParameters {
+		return f, fmt.Errorf("google-ads: at most %d urlCustomParameters", MaxCustomParameters)
+	}
+	seen := make(map[string]struct{}, len(t.CustomParameters))
+	for i, p := range t.CustomParameters {
+		if !isCustomParameterKey(p.Key) {
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] key must be 1 to %d letters or digits", i, MaxCustomParameterKeyLen)
+		}
+		if _, dup := seen[p.Key]; dup {
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] key repeats an earlier key", i)
+		}
+		seen[p.Key] = struct{}{}
+		if p.Value == "" || utf8.RuneCountInString(p.Value) > MaxCustomParameterValueLen || strings.IndexFunc(p.Value, unicode.IsSpace) >= 0 {
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be 1 to %d characters with no spaces", i, MaxCustomParameterValueLen)
+		}
+		f.URLCustomParameters = append(f.URLCustomParameters, customParameter{Key: p.Key, Value: p.Value})
+	}
+	return f, nil
+}
+
+// checkTrackingText refuses a template or suffix that is too long or holds whitespace, which
+// Google says breaks the URL.
+func checkTrackingText(field, s string) error {
+	if utf8.RuneCountInString(s) > MaxTrackingURLLength {
+		return fmt.Errorf("google-ads: %s is longer than %d characters", field, MaxTrackingURLLength)
+	}
+	if strings.IndexFunc(s, unicode.IsSpace) >= 0 {
+		return fmt.Errorf("google-ads: %s must not contain spaces", field)
+	}
+	return nil
+}
+
+// lfxUTMKeyIn returns the first of lfxUTMKeys that the &-joined query names, compared without
+// case, or "" for none.
+func lfxUTMKeyIn(query string) string {
+	for _, pair := range strings.Split(query, "&") {
+		key, _, _ := strings.Cut(pair, "=")
+		key = strings.ToLower(key)
+		for _, k := range lfxUTMKeys {
+			if key == k {
+				return k
+			}
+		}
+	}
+	return ""
+}
+
+func isCustomParameterKey(k string) bool {
+	if k == "" || len(k) > MaxCustomParameterKeyLen {
+		return false
+	}
+	for _, r := range k {
+		if (r < 'a' || r > 'z') && (r < 'A' || r > 'Z') && (r < '0' || r > '9') {
+			return false
+		}
+	}
+	return true
+}
+
+func containsAny(s string, subs []string) bool {
+	for _, sub := range subs {
+		if strings.Contains(s, sub) {
+			return true
+		}
+	}
+	return false
+}
+
+func hasAnyPrefix(s string, prefixes []string) bool {
+	for _, p := range prefixes {
+		if strings.HasPrefix(s, p) {
+			return true
+		}
+	}
+	return false
+}
+
+// trackingStep is the step line for a campaign created with caller tracking, "" for none.
+func trackingStep(f trackingFields) string {
+	if !f.set() {
+		return ""
+	}
+	var parts []string
+	if f.TrackingURLTemplate != "" {
+		parts = append(parts, "tracking template")
+	}
+	if f.FinalURLSuffix != "" {
+		parts = append(parts, "final URL suffix")
+	}
+	if n := len(f.URLCustomParameters); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d custom parameter(s)", n))
+	}
+	return "Campaign tracking set: " + strings.Join(parts, ", ")
 }

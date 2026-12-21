@@ -3952,6 +3952,20 @@ validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.f
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
 
+**Caller tracking rides on every campaign create (`tracking.go`, G34, #953).**
+`CampaignInput.Tracking` (`{TrackingURLTemplate, FinalURLSuffix, CustomParameters}`, the
+dispatcher's googleAdsConfig fields behind `GOOGLE_ADS_TRACKING_ENABLED`) is checked by
+`validateURLTracking` in the shared preflight: a template must start with a final-URL tag
+(`{lpurl}` and its variants) or http(s):// and contain one; a suffix is `key=value` pairs joined by
+`&` with no leading `?`/`&` and no `#`; neither may hold whitespace, run past 2048 characters, or
+set one of the utm_ keys `buildTaggedFinalURL` puts on every final URL (the automatic UTMs stay
+and are never duplicated); at most 8 custom parameters with unique alphanumeric keys of 1–16
+characters and values of 1–250 characters without whitespace (Google's limits). Accepted, the
+embedded `trackingFields` puts `trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters`
+on all five channel payloads and a `Campaign tracking set:` step follows the campaign step; the
+zero value omits all three. The Display resume (#839) refuses a brief with tracking set, since it
+writes no campaign field.
+
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
 

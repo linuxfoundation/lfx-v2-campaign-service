@@ -770,6 +770,13 @@ type googleAdsConfig struct {
 	// the range, unit and channel refusals are the client's preflight's
 	// (googleads.validateFrequencyCap).
 	FrequencyCap *googleAdsFrequencyCapConfig `json:"frequencyCap"`
+	// TrackingURLTemplate, FinalURLSuffix and URLCustomParameters are the campaign's tracking
+	// template, final URL suffix and custom parameters (G34), on every channel. Any of them set
+	// is refused unless GOOGLE_ADS_TRACKING_ENABLED is "true" (googleAdsTrackingEnabled); the
+	// format refusals are the client's preflight's (googleads.validateURLTracking).
+	TrackingURLTemplate string                           `json:"trackingUrlTemplate"`
+	FinalURLSuffix      string                           `json:"finalUrlSuffix"`
+	URLCustomParameters []googleAdsCustomParameterConfig `json:"urlCustomParameters"`
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the campaign. SEARCH ONLY, refused on every other channel. Its two image
 	// lists take the same ImageRef entries as the creatives above, so they are resolved,
@@ -1058,6 +1065,29 @@ func googleAdsFrequencyCap(f *googleAdsFrequencyCapConfig) *googleads.FrequencyC
 	return &googleads.FrequencyCap{Impressions: f.Impressions, TimeUnit: f.TimeUnit}
 }
 
+// googleAdsTrackingEnabled reports whether this deployment opted in to googleAdsConfig's
+// campaign tracking fields (G34). Read per call, like the gates above. See
+// constants.EnvGoogleAdsTrackingEnabled.
+func googleAdsTrackingEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsTrackingEnabled) == "true"
+}
+
+// googleAdsCustomParameterConfig is one googleAdsConfig.urlCustomParameters entry on the wire
+// (G34).
+type googleAdsCustomParameterConfig struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// googleAdsTracking maps the wire tracking fields to the client's.
+func googleAdsTracking(cfg googleAdsConfig) googleads.URLTracking {
+	t := googleads.URLTracking{TrackingURLTemplate: cfg.TrackingURLTemplate, FinalURLSuffix: cfg.FinalURLSuffix}
+	for _, p := range cfg.URLCustomParameters {
+		t.CustomParameters = append(t.CustomParameters, googleads.CustomParameter{Key: p.Key, Value: p.Value})
+	}
+	return t
+}
+
 // googleAdsInputDisabled is the refusal for an input a deployment gate keeps off: not-created,
 // so the claim is released, and a domain.PreflightRefusal, so the asynchronous create job
 // copies the sentence verbatim instead of reporting a generic failure. The sentence is
@@ -1282,6 +1312,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("frequencyCap is",
 			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")
 	}
+	// Campaign tracking (G34), on the same terms: any of the three fields set, an empty
+	// urlCustomParameters list included.
+	if (cfg.TrackingURLTemplate != "" || cfg.FinalURLSuffix != "" || cfg.URLCustomParameters != nil) && !googleAdsTrackingEnabled() {
+		return nil, googleAdsInputDisabled("trackingUrlTemplate, finalUrlSuffix and urlCustomParameters are",
+			constants.EnvGoogleAdsTrackingEnabled, "trackingUrlTemplate, finalUrlSuffix and urlCustomParameters")
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
 		return nil, notCreated(err)
@@ -1414,6 +1450,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
 		// are the client's preflight's (validateFrequencyCap).
 		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
+		// Mapped verbatim once the gate above has passed; the format refusals are the client's
+		// preflight's (validateURLTracking).
+		Tracking: googleAdsTracking(cfg),
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,

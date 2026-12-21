@@ -899,6 +899,16 @@ openssl rand -base64 32
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TRACKING_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and
+  `urlCustomParameters` (G34, #953): the campaign's tracking template, final
+  URL suffix and custom parameters, set at create on every channel. The
+  automatic UTMs on every final URL are unchanged; a template or suffix that
+  sets `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` or `utm_content`
+  is refused. While off, a create carrying any of them is refused before
+  anything is sent. Only the exact value `true` enables it. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_TRACKING_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
