@@ -942,6 +942,14 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_ATTRIBUTION_SETTING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.attributionSetting` (#964): the conversions
+  objective's ad set attribution window, sent as `attribution_spec`
+  (click-through 1 or 7 days, view-through none or 1 day, engaged-view none
+  or 1 day and only with view-through). Only the exact value `true` enables
+  it; anything else fails closed, and a create carrying the field is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
 - `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.spendCap` (#835): the campaign's cap, in whole units of
   the ad account's currency like `budget` (the service converts it to

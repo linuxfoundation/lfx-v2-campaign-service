@@ -139,6 +139,10 @@ a 400 before any job exists. It names no account resource, so it is not behind
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.
 
+`META_ATTRIBUTION_SETTING_ENABLED` is the same kind of gate, defaulting to `"false"` (#964), for
+`metaConfig.attributionSetting` (the conversions ad set's `attribution_spec`). Only exactly `"true"`
+enables it; off, a create carrying the field is refused with a 400 before any job exists.
+
 `META_SPEND_CAP_ENABLED` and `META_BRAND_SAFETY_ENABLED` are the same kind of gate, defaulting to
 `"false"` (#835), for `metaConfig.spendCap` (the campaign's `spend_cap`) and `metaConfig.brandSafety`
 (the ad set's content filter levels and excluded Publisher Block Lists). The brand-safety flag also
