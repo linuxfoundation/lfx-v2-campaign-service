@@ -101,6 +101,10 @@ func bodyBearingRoutes(t *testing.T) []bodyRoute {
 func TestNonUploadRoutes_RejectOversizeBodyBeforeDecoding(t *testing.T) {
 	routes := bodyBearingRoutes(t)
 	h := realChain(t)
+	// With its flag off the Reddit retargeting audience create is answered by
+	// gateRedditAudienceCreate before the body is read at all, so the cap never gets to refuse a
+	// chunked body there. On, the route reads its body like any other, which is what this pins.
+	t.Setenv(constants.EnvRedditAudienceCreateEnabled, "true")
 
 	// One byte over the non-upload cap and far under the upload one, so the test fails against
 	// a single global 42 MiB cap and pins the exact boundary.

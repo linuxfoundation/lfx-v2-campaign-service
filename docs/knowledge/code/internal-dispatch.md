@@ -4288,6 +4288,22 @@ the operator is not sent after an ad group the campaign already has. The gate re
 row: locations added later in the Google Ads UI do not lift it, and such a campaign is enabled
 there.
 
+**A Search row with no recorded keyword reads its live keywords, behind the add flag (#930).**
+The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 keyword add
+(`AddGoogleKeywords`) records nothing on the row. So with `GOOGLE_ADS_KEYWORD_ADD_ENABLED` exactly
+`"true"`, an ACTIVATE of a Search row that records toggleable ad groups but no keyword criterion
+(`googleAdsActivationNeedsLiveKeywords`, `googleads_activation_keywords.go`) defers that one arm:
+after the client is resolved and the account checked, `googleAdsLiveKeywordsGate` reads each
+recorded ad group's live positive keywords (`ListAdGroupKeywords`) and passes on the first ENABLED
+one, whether the add or the Google Ads UI put it there (unlike the location gate above, which
+reads only the row). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
+the activation with an ordinary error (503, nothing changed), its cause folded in with `%v` so a
+transport failure on a read is never reported as an unconfirmed status change. Reads only: no
+write, no lock. A row that records keywords, PAUSE, the non-Search channels and a flag that is off
+all take the old path unchanged and read nothing. The row this reaches is a Search campaign
+created with no keywords (`created`); a create whose keyword step failed is persisted `pending`,
+and the service refuses to toggle it before any dispatcher runs.
+
 ### Microsoft, Meta, Reddit and X adopters (LFXV2-2665)
 
 (Binding: one upstream campaign binds one live brief, enforced by per-provider unique indexes —
@@ -5961,7 +5977,7 @@ most 1,000,000 and a whole number of micro-units (`exactScaled`, a round-trip te
 rounds) — and each platform's `*BidPlan` adds its own: Microsoft `microsoft.ValidateMaxCPCBid`
 (0.01–1,000) plus the legacy `cpcBid` (alone = manual at that amount; with `bidding` it must agree,
 and `automatic` refuses it); Meta `meta.ManualBidSupported` (traffic/leads) and at most two
-decimals; Reddit `reddit.ManualCPCBidSupported` (traffic); LinkedIn `linkedin.ValidateBidAmount` (whole
+decimals; Reddit `reddit.ManualCPCBidSupported` (traffic), and behind `REDDIT_MANUAL_CPM_CPV_ENABLED` with `adGroupBudgets` `reddit.ManualBidSupported` (awareness CPM within `reddit.CheckManualBidRange`, video_views `VIDEO_VIEW_15S` CPV15; recorded manual with no `max_cpc_bid` via `bidPlan.nonCPC`, #943); LinkedIn `linkedin.ValidateBidAmount` (whole
 cents), the client choosing the objective from the strategy (automatic `WEBSITE_VISIT` +
 `MAX_CLICK`, manual `WEBSITE_CONVERSION`; decision 2026-10-13), and `linkedinObjective` resolving
 `linkedInConfig.objective` (#582: `traffic` automatic only, or with a manual bid too — `WEBSITE_VISIT`
@@ -6563,6 +6579,21 @@ connection account id `ErrConnectionNotUsable` via `redditEntityReadAccountUnusa
 plain error wrapping the read's (`%w`), 503; nothing written), and
 `ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.
 
+## Reddit ad creative change (`reddit_ad_creative.go`, cs#945)
+
+`RedditDispatcher.ChangeRedditAdCreative` implements `service.RedditAdCreativeChanger`: point ONE
+recorded ad at a new promoted post. In order, before any write: the ad id (`ErrRedditEntityInvalid`)
+and the creative (`reddit.ValidateAdCreative`, `ErrRedditAdCreativeInvalid` wrapping its
+`PreflightRefusal`) are checked; the ad must be one the row RECORDED (`redditRecordedParents`,
+`ErrRedditEntityNotRecorded`, zero requests); an `image_asset_id` passes
+`checkRedditCreativeAsset` (the stored-asset path on, a uuid, `checkRedditAsset` for this brief) and
+becomes `lateAssetURL`; provenance; then `GetAdStatus` with the toggle's account, campaign and
+ad-group checks, ARCHIVED/DELETED `ErrRedditEntityUnwritable`. `ChangeAdCreative` authors and
+PATCHes; every minted URL is scrubbed from its error. A `reddit.AdCreativeError` becomes a
+`model.RedditAdCreativeWriteError` (the new post's id, whether the PATCH is unconfirmed); a refusal
+of the ad's missing click URL is `ErrRedditAdCreativeInvalid`; anything else is a plain error with
+nothing changed.
+
 ## Reddit entity list (`reddit_entity_list.go`, cs#911)
 
 `RedditDispatcher.ListRedditCampaignEntities` implements `service.RedditEntityLister`. The stored
@@ -6583,3 +6614,16 @@ response naming NO ad account (the lever's 503) or an unrecognised status is `un
 account (`redditForeignAccount`), another or NO campaign, or (for an ad) NO ad group or one outside
 its recorded parents is `conflict` (the lever's 409 `ErrRedditEntityNotInCampaign` covers a missing
 id as well as a differing one), carrying no field Reddit reported; a missing id has its own reason. `deliberately_paused` is the row's `userPausedAdGroupIds` / `userPausedAdIds`.
+
+## Google Ads positive keyword add (`googleads_keyword_add.go`, G28 #926)
+
+`GoogleAdsDispatcher.AddGoogleKeywords` implements `service.GoogleKeywordAdder`. Guards, all before
+the first mutate: `GOOGLE_ADS_KEYWORD_ADD_ENABLED` exactly `"true"`; the batch
+(`googleAdsKeywordAdditions` → `googleads.ValidateKeywordAdditions`); provisioning; the ad group
+(`googleAdsKeywordAddAdGroup`: a named one must be recorded on the row, an omitted one is the only
+recorded one); provenance and the account match; the campaign settings read (SEARCH only, a bid
+needs MANUAL_CPC); the ad group's live keywords, whose ENABLED matches are `ALREADY_PRESENT` and
+PAUSED matches `FAILED` `PAUSED`. Then one
+`AddAdGroupKeyword` per new keyword in order: APPLIED, FAILED REJECTED (continues), FAILED NOT_SENT,
+or UNCONFIRMED (stops; the rest FAILED NOT_SENT). Pinned by `googleads_keyword_add_test.go`. See
+[Google Ads Positive Keyword Add](../architecture/keyword-add-google.md).

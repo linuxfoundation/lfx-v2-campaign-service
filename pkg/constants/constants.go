@@ -255,6 +255,39 @@ const (
 	// the gate is removed and this constant goes away.
 	EnvRedditConversionEventEnabled = "REDDIT_CONVERSION_EVENT_ENABLED"
 
+	// EnvRedditTrafficGoalEnabled opts a deployment IN to redditConfig.trafficGoal (#942): a traffic
+	// campaign's optimization goal, CLICKS (the default when omitted) or LANDING_PAGE_VISIT, sent as
+	// the campaign's and the ad group's optimization_goal. Only the exact value "true" enables it;
+	// unset or any other value fails closed, and a create that sets the field (either value) is
+	// refused with a 400 before any job exists (and again at dispatch). It names no account
+	// resource, so it is not role-gated. Default-off because no live create has sent
+	// LANDING_PAGE_VISIT; turn it on per environment, in lfx-v2-argocd, after a paused create.
+	EnvRedditTrafficGoalEnabled = "REDDIT_TRAFFIC_GOAL_ENABLED"
+
+	// EnvRedditManualCPMCPVEnabled opts a deployment IN to manual CPM and CPV15 bids at create
+	// (#943): bidding {strategy: "manual"} on objective awareness (CPM, $3.50 to $100) or
+	// video_views with videoGoal VIDEO_VIEW_15S (CPV15), only with redditConfig.adGroupBudgets
+	// (campaign budget optimization off), because MANUAL_BIDDING is an ad-group strategy in
+	// Reddit's spec. Only the exact value "true" enables it; off, such a bid keeps its refusal.
+	// Default-off because no live create has sent one; turn it on per environment, in
+	// lfx-v2-argocd, after a paused create.
+	EnvRedditManualCPMCPVEnabled = "REDDIT_MANUAL_CPM_CPV_ENABLED"
+
+	// EnvRedditVideoCPV15Enabled makes a VIDEO_VIEW_15S create send bid_type CPV15 on the campaign
+	// and ad groups (#882), which Reddit's spec says that goal requires; off, it keeps CPM, the
+	// payload every video create sent before. Only the exact value "true" enables it. Default-off
+	// until a paused create confirms CPV15 with automatic bidding. A manual CPV15 bid (#943) sends
+	// CPV15 whatever this says.
+	EnvRedditVideoCPV15Enabled = "REDDIT_VIDEO_CPV15_ENABLED"
+
+	// EnvRedditLeadGenerationEnabled opts a deployment IN to redditConfig.objective
+	// "lead_generation" (#946): Reddit's LEAD_GENERATION objective as an offsite lead campaign,
+	// optimizing toward the pixel's LEAD event with a CPM bid. Only the exact value "true" enables
+	// it; off, that objective is refused with a 400 before any job exists (and again at dispatch).
+	// Not role-gated. Default-off because the goal and bid type are not documented for this
+	// objective; turn it on per environment, in lfx-v2-argocd, after a paused create.
+	EnvRedditLeadGenerationEnabled = "REDDIT_LEAD_GENERATION_ENABLED"
+
 	// EnvRedditCustomAudiencesEnabled opts a deployment IN to Reddit custom audiences (#549): the
 	// create inputs redditConfig.customAudienceIds / excludedCustomAudienceIds (sent as the ad
 	// group's targeting.custom_audience_ids / excluded_custom_audience_ids) and the picker read
@@ -428,6 +461,17 @@ const (
 	// (list_pixels_by_ad_account) and has not been exercised against a live ad account.
 	EnvRedditPixelListEnabled = "REDDIT_PIXEL_LIST_ENABLED"
 
+	// EnvRedditAudienceCreateEnabled opts a deployment IN to the Reddit retargeting audience create
+	// (#947), POST /projects/{project_id}/reddit-ads/retargeting-audiences, which creates a
+	// PIXEL_RETARGETING or ENGAGEMENT_RETARGETING custom audience on the ad account a Reddit create
+	// for the project uses (Reddit POST /ad_accounts/{id}/custom_audiences). Only the exact value
+	// "true" enables it; unset or any other value answers 400 "not supported" without contacting
+	// Reddit. The gateway admits only global_marketing_ops to the route because the audience is
+	// made on the LF ad account every foundation shares. Default off because the create is built
+	// from Reddit's public OpenAPI document (create_custom_audience) and has not been exercised
+	// against a live ad account.
+	EnvRedditAudienceCreateEnabled = "REDDIT_AUDIENCE_CREATE_ENABLED"
+
 	// EnvRedditTargetingLookupEnabled opts a deployment IN to the Reddit targeting search (#870),
 	// GET /projects/{project_id}/reddit-ads/targeting-search, which lists Reddit locations
 	// (GET /targeting/geolocations) and interests (GET /targeting/interests) by name for the
@@ -582,6 +626,14 @@ const (
 	// in lfx-v2-argocd.
 	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
 
+	// EnvGoogleAdsKeywordAddEnabled opts a deployment IN to the positive keyword add on a live
+	// Google Ads Search campaign (G28, #926): POST .../keyword-targeting/additions creates keyword
+	// criteria in an ad group this service created for the campaign. Only the exact value "true"
+	// enables it; otherwise the endpoint answers 400 "not supported or not enabled" before Google
+	// is contacted. A gate of its own because an add WIDENS delivery on a live paid campaign and
+	// no live add has run yet. Turn it on per environment, in lfx-v2-argocd.
+	EnvGoogleAdsKeywordAddEnabled = "GOOGLE_ADS_KEYWORD_ADD_ENABLED"
+
 	// EnvRedditTargetingUpdateEnabled opts a deployment IN to the Reddit arm of
 	// update-campaign-targeting (#903): PATCH .../campaigns/{campaign_id}/targeting with
 	// reddit_targeting replaces the communities, interests, geolocations and excluded
@@ -601,6 +653,14 @@ const (
 	// ad group or ad an operator paused. Turn it on per environment, in lfx-v2-argocd, once a live
 	// pause and resume have been verified on a staging account.
 	EnvRedditEntityStatusEnabled = "REDDIT_ENTITY_STATUS_ENABLED"
+
+	// EnvRedditAdCreativeUpdateEnabled opts a deployment IN to the creative lever of one Reddit ad
+	// (cs#945): change-reddit-ad-creative authors a new promoted post (headline and image, as the
+	// create authors one) and points ONE ad the create recorded at it with a PATCH /ads/{id}
+	// {post_id[, click_url]}. Only the exact value "true" enables it; otherwise it answers 400 before
+	// anything is read or written. Turn it on per environment, in lfx-v2-argocd, once a probe on a
+	// paused test campaign (GET the ad, PATCH post_id, GET again) has confirmed Reddit applies it.
+	EnvRedditAdCreativeUpdateEnabled = "REDDIT_AD_CREATIVE_UPDATE_ENABLED"
 
 	// EnvRedditScheduleUpdateEnabled opts a deployment IN to the Reddit end-date update lever
 	// (#903): PATCH .../campaigns/{campaign_id}/schedule moves a live Reddit campaign's end_time on
@@ -1194,6 +1254,14 @@ const (
 	// a live monitor read confirms the finder's elements carry the campaign they belong to; a
 	// listing that does not is treated as unknown, never as no creatives.
 	EnvLinkedInAdsMonitorCreativesEnabled = "LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED"
+
+	// EnvLinkedInAdsReachEnabled opts a deployment IN to LinkedIn reach and frequency (#931): one
+	// more read-only Ad Analytics call (approximateMemberReach) on the account monitor and on the
+	// per-creative read, after the main read succeeds. A failed or untrusted reach read leaves
+	// reach and frequency absent and never fails the read. Only the exact value "true" enables it;
+	// unset or any other value makes no reach call. It stays off until one live read shows
+	// LinkedIn answering the call on both pivots.
+	EnvLinkedInAdsReachEnabled = "LINKEDIN_ADS_REACH_ENABLED"
 
 	// EnvLinkedInAdsAudienceValueNamesEnabled opts a deployment IN to naming the LinkedIn audience
 	// read's industry and country values (#887): after the read succeeds, one

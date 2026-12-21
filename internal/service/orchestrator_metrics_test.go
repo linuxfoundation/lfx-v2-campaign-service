@@ -488,6 +488,13 @@ func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, st
 	return &model.RedditCustomAudiences{Audiences: []model.RedditCustomAudience{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) CreateRedditRetargetingAudience(context.Context, string, model.Provider, model.RedditRetargetingAudienceRequest) (*model.RedditRetargetingAudience, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditRetargetingAudience{ID: "ca.1"}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListTwitterCustomAudiences(context.Context, string, model.Provider) (*model.TwitterCustomAudiences, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -606,12 +613,28 @@ func (d upstreamCapableDispatcher) ReadAdStrength(context.Context, string, model
 	return &model.CampaignAdStrength{}, nil
 }
 
+// ReadSearchTerms (#935).
+func (d upstreamCapableDispatcher) ReadSearchTerms(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignSearchTerms, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignSearchTerms{}, nil
+}
+
 // ReadCreativePerformance (#917).
 func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignCreativePerformance, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
 	return &model.CampaignCreativePerformance{}, nil
+}
+
+// ReadConversionPerformance (#938).
+func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignConversionPerformance, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignConversionPerformance{}, nil
 }
 
 func (d upstreamCapableDispatcher) RemoveKeywordTargeting(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, removals []model.KeywordTargetingRemoval, _ string) ([]model.KeywordTargetingOutcome, error) {
@@ -757,6 +780,14 @@ func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, str
 		return nil, d.err
 	}
 	return &model.RedditEntityStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// ChangeRedditAdCreative implements the Reddit ad creative lever (cs#945) for the same reason.
+func (d upstreamCapableDispatcher) ChangeRedditAdCreative(context.Context, string, model.Provider, *model.Campaign, string, model.RedditAdCreativeChange) (*model.RedditAdCreativeResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.RedditAdCreativeResult{}, nil
 }
 
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
@@ -930,6 +961,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "create reddit retargeting audience",
+			op:   opCreateRedditRetargetingAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateRedditRetargetingAudience(ctx, "p1", platform, model.RedditRetargetingAudienceRequest{})
+				return err
+			},
+		},
+		{
 			name: "list twitter custom audiences",
 			op:   opListTwitterCustomAudiences,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1042,6 +1081,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "read search terms",
+			op:   opReadSearchTerms,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignSearchTerms(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read conversion performance",
+			op:   opReadConversionPerformance,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
 			name: "remove keyword targeting",
 			op:   opRemoveKeywordTargeting,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1115,6 +1170,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListRedditEntities,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ListRedditCampaignEntities(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			// The Reddit ad creative lever (cs#945): authors a post and repoints a live ad.
+			name: "change reddit ad creative",
+			op:   opChangeRedditAdCreative,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
 				return err
 			},
 		},

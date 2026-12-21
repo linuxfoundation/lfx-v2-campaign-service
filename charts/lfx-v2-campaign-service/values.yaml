@@ -427,6 +427,17 @@ app:
     REDDIT_ENTITY_STATUS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the creative lever of one Reddit ad (cs#945):
+    # POST .../campaigns/{id}/reddit-ads/{adId}/creative authors a new promoted
+    # post (headline and image, as the create authors one) and points ONE ad the
+    # create recorded at it with a PATCH {post_id[, click_url]}. Off, it answers
+    # 400 before anything is read or written. Set exactly "true" in lfx-v2-argocd
+    # once a probe on a paused test campaign (GET the ad, PATCH post_id, GET
+    # again) confirms Reddit applies it. Any value other than "true" is treated
+    # as off.
+    REDDIT_AD_CREATIVE_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.conversionEvent (#549): the
     # pixel event (SIGN_UP, LEAD, PURCHASE, ...) a conversions campaign
     # optimizes toward, sent as the campaign's and ad group's
@@ -535,6 +546,22 @@ app:
     REDDIT_BID_STRATEGIES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to manual CPM and CPV15 bids at create (#943):
+    # with redditConfig.adGroupBudgets (CBO off), bidding "manual" also works on
+    # awareness (CPM, 3.50 to 100) and video_views with VIDEO_VIEW_15S (CPV15),
+    # sent as each ad group's MANUAL_BIDDING, bid_type and bid_value. Default
+    # off: no live create has sent one. Not role-gated. Any value other than
+    # "true" is treated as off.
+    REDDIT_MANUAL_CPM_CPV_ENABLED:
+      value: "false"
+
+    # Makes a video_views create with videoGoal VIDEO_VIEW_15S send bid_type
+    # CPV15 (#882), which Reddit's spec says that goal requires. Off keeps CPM,
+    # as before. Default off until a paused create confirms it. Any value other
+    # than "true" is treated as off.
+    REDDIT_VIDEO_CPV15_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.attributionWindow (#854), sent as
     # a conversions campaign's view_through_conversion_type: SEVEN_DAY_CLICKS
     # or SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Not
@@ -542,6 +569,24 @@ app:
     # (either value) is refused with a 400 before any job exists. Any value
     # other than "true" is treated as off.
     REDDIT_ATTRIBUTION_WINDOW_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.trafficGoal (#942), sent as a
+    # traffic campaign's and its ad group's optimization_goal: CLICKS (the
+    # default when omitted) or LANDING_PAGE_VISIT. Not role-gated. While off, a
+    # create naming it (either value) is refused with a 400 before any job
+    # exists. No live create has sent LANDING_PAGE_VISIT yet: turn it on only
+    # after a paused create. Any value other than "true" is treated as off.
+    REDDIT_TRAFFIC_GOAL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.objective "lead_generation"
+    # (#946): Reddit's LEAD_GENERATION objective as an offsite lead campaign
+    # (optimization_goal LEAD on the account pixel, CPM bid; no lead form).
+    # While off, that objective is refused with a 400 before any job exists.
+    # Default off until a paused create confirms the goal and bid type. Any
+    # value other than "true" is treated as off.
+    REDDIT_LEAD_GENERATION_ENABLED:
       value: "false"
 
     # Opts this deployment IN to redditConfig.adGroupBudgets (#902): campaign
@@ -607,6 +652,18 @@ app:
     # global_marketing_ops (marketing-ops-api). Any value other than "true" is
     # treated as off.
     REDDIT_PIXEL_LIST_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Reddit retargeting audience create (#947),
+    # POST /projects/{project_id}/reddit-ads/retargeting-audiences: a website-
+    # visitor (PIXEL_RETARGETING, the connection's pixel) or campaign-engager
+    # (ENGAGEMENT_RETARGETING) custom audience on the shared LF ad account,
+    # gated at the gateway on global_marketing_ops (marketing-ops-write-api).
+    # Built from Reddit's public v3 OpenAPI document and NOT exercised against
+    # a live ad account. While off, the create answers 400 without contacting
+    # Reddit. Any value other than "true" is treated as off, so a typo fails
+    # closed.
+    REDDIT_AUDIENCE_CREATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Reddit targeting search (#870),
@@ -887,6 +944,18 @@ app:
     # included, is unaffected. Any value other
     # than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the positive keyword add on a live Google Ads
+    # Search campaign (G28, #926): POST .../keyword-targeting/additions with
+    # keyword_entries creates keyword criteria (match type, optional Manual CPC
+    # bid) in an ad group this service created for the campaign, one mutate per
+    # keyword. An add WIDENS delivery on a live paid campaign and no live add
+    # has run yet. While off, the endpoint answers 400 for Google campaigns
+    # before Google is contacted. Any value other than "true" is treated as off.
+    # On, activating a Search campaign that records no keyword also reads its ad
+    # groups' live keywords (read-only) and allows it if one is ENABLED (#930).
+    GOOGLE_ADS_KEYWORD_ADD_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Display audience lists that name an
@@ -1435,6 +1504,16 @@ app:
     # finder attributing creatives to their campaigns. While off, the monitor
     # makes no creatives call. Any value other than "true" is treated as off.
     LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to LinkedIn reach and frequency (#931): one more
+    # read-only Ad Analytics call (approximateMemberReach) on the account
+    # monitor and on the per-creative read, after the main read succeeds. A
+    # failed or untrusted reach read leaves reach and frequency absent and never
+    # fails the read. Set it to exactly "true" in lfx-v2-argocd once one live
+    # read shows LinkedIn answering the call on both pivots. Any value other
+    # than "true" is treated as off.
+    LINKEDIN_ADS_REACH_ENABLED:
       value: "false"
 
     # Opts this deployment IN to naming the LinkedIn audience read's industry

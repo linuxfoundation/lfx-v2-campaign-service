@@ -51,7 +51,7 @@ type redditConfig struct {
 	BudgetType string   `json:"budgetType,omitempty"`
 	StartDate  string   `json:"startDate"` // YYYY-MM-DD
 	EndDate    string   `json:"endDate"`   // YYYY-MM-DD
-	Objective  string   `json:"objective"` // awareness|traffic|conversions|video_views
+	Objective  string   `json:"objective"` // awareness|traffic|conversions|video_views|lead_generation
 	GeoTargets []string `json:"geoTargets"`
 	Subreddits []string `json:"subreddits"`
 	Interests  []string `json:"interests"`
@@ -107,7 +107,12 @@ type redditConfig struct {
 	// synchronously, by checkRedditAttributionWindow (reddit_attribution_window.go). omitempty, like
 	// ConversionEvent, so a persisted ConfigSnapshot replays through the validator.
 	AttributionWindow string `json:"attributionWindow,omitempty"`
-	VideoGoal         string `json:"videoGoal"`
+	// TrafficGoal is a traffic campaign's optimization goal (#942); empty keeps CLICKS. Gated by
+	// REDDIT_TRAFFIC_GOAL_ENABLED and validated, synchronously, by checkRedditTrafficGoal
+	// (reddit_traffic_goal.go). omitempty, like ConversionEvent, so a persisted ConfigSnapshot replays
+	// through the validator.
+	TrafficGoal string `json:"trafficGoal,omitempty"`
+	VideoGoal   string `json:"videoGoal"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
 	// (BIDLESS, unchanged); manual creates a MANUAL_BIDDING CPC campaign; "targetCost" and
 	// "costCap" (#880, behind REDDIT_BID_STRATEGIES_ENABLED) create a TARGET_CPX or MAXIMIZE_VOLUME
@@ -162,12 +167,14 @@ type redditConfig struct {
 	SpendCap       *float64               `json:"spendCap,omitempty"`
 }
 
-// redditBidPlan resolves redditConfig's bidding choice. Manual bidding creates campaign and ad
-// group as MANUAL_BIDDING with bid_type CPC and the ad group's bid_value — the shape the bid lever
-// accepts — so it needs the traffic objective, the one Reddit objective here that bids CPC
-// (reddit.ManualCPCBidSupported; the default objective, conversions, bids CPM). Reddit sets bids in
-// micro-units, so the generic whole-micro rule is its precision rule too. Reddit publishes no
-// fixed minimum or maximum bid this service could check ahead of it; its refusal fails the job.
+// redditBidPlan resolves redditConfig's bidding choice. Manual bidding on traffic creates campaign
+// and ad group as MANUAL_BIDDING with bid_type CPC and the ad group's bid_value — the shape the
+// bid lever accepts (reddit.ManualCPCBidSupported). Behind REDDIT_MANUAL_CPM_CPV_ENABLED, and only
+// with adGroupBudgets (campaign budget optimization off), it also takes awareness (CPM, within
+// Reddit's documented 3.50 to 100, reddit.CheckManualBidRange) and video_views with VIDEO_VIEW_15S
+// (CPV15) (#943); such a plan is recorded manual with no max_cpc_bid (nonCPC), since the bid lever
+// re-bids CPC only. Reddit sets bids in micro-units, so the generic whole-micro rule is its
+// precision rule too; beyond the CPM range Reddit's refusal fails the job.
 //
 // "targetCost" and "costCap" (#880) are resolved by redditCampaignBidPlan before resolveBidding,
 // which knows only automatic and manual.
@@ -190,10 +197,35 @@ func redditBidPlan(cfg redditConfig) (bidPlan, error) {
 	if err != nil || !plan.manual() {
 		return plan, err
 	}
-	if !reddit.ManualCPCBidSupported(cfg.Objective) {
-		return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\" (the other objectives bid per thousand impressions); use automatic bidding for this objective")
+	if reddit.ManualCPCBidSupported(cfg.Objective) {
+		return plan, nil
 	}
-	return plan, nil
+	// A manual CPM (awareness) or CPV15 (VIDEO_VIEW_15S) bid (#943) needs per-ad-group budgets,
+	// because MANUAL_BIDDING is an ad-group strategy, and REDDIT_MANUAL_CPM_CPV_ENABLED.
+	if redditManualCPMCPVEnabled() {
+		bidType, ok := reddit.ManualBidSupported(cfg.Objective, cfg.VideoGoal, cfg.AdGroupBudgets != nil)
+		if !ok {
+			return bidPlan{}, biddingInvalid(key, "manual bidding needs objective \"traffic\" (cost per click), or, with adGroupBudgets, objective \"awareness\" (cost per thousand impressions) or \"video_views\" with videoGoal VIDEO_VIEW_15S (cost per 15-second view); use automatic bidding for this objective")
+		}
+		if err := reddit.CheckManualBidRange(bidType, plan.amount); err != nil {
+			return bidPlan{}, biddingInvalid(key, "%s", err.Error())
+		}
+		plan.nonCPC = bidType != reddit.BidTypeCPC
+		return plan, nil
+	}
+	return bidPlan{}, biddingInvalid(key, "manual bidding sets a cost-per-click bid, which needs objective \"traffic\"; use automatic bidding for this objective")
+}
+
+// redditVideoCPV15Enabled reports whether this deployment sends bid_type CPV15 for a
+// VIDEO_VIEW_15S create (#882). Read per call, like the other Reddit gates.
+func redditVideoCPV15Enabled() bool {
+	return os.Getenv(constants.EnvRedditVideoCPV15Enabled) == "true"
+}
+
+// redditManualCPMCPVEnabled reports whether this deployment opted in to manual CPM and CPV15 bids
+// (#943). Read per call, like the other Reddit gates, so it flips without a rebuild.
+func redditManualCPMCPVEnabled() bool {
+	return os.Getenv(constants.EnvRedditManualCPMCPVEnabled) == "true"
 }
 
 // briefFields is the subset of a brief's JSON blobs the adapters read. The brief
@@ -401,6 +433,14 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		if aerr := checkRedditAttributionWindow(config, cfg); aerr != nil {
 			return nil, notCreated(aerr)
 		}
+		// Likewise a wrong-typed trafficGoal (#942).
+		if terr := checkRedditTrafficGoal(config, cfg); terr != nil {
+			return nil, notCreated(terr)
+		}
+		// Likewise a gated lead_generation objective (#946).
+		if lerr := checkRedditLeadGeneration(config, cfg); lerr != nil {
+			return nil, notCreated(lerr)
+		}
 		// Likewise a wrong-typed displayUrl (#856).
 		if derr := checkRedditDisplayURL(config, cfg); derr != nil {
 			return nil, notCreated(derr)
@@ -506,6 +546,14 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 	}
 	// The attribution window (#854): the same, for any path that skipped PreflightCreate.
 	if err := checkRedditAttributionWindow(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The traffic goal (#942): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditTrafficGoal(config, cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The lead generation objective (#946): the same, for any path that skipped PreflightCreate.
+	if err := checkRedditLeadGeneration(config, cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The display URL (#856): the same, for any path that skipped PreflightCreate.
@@ -651,9 +699,11 @@ func (d *RedditDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBr
 		ConversionPixelID:  cfg.ConversionPixelID,
 		ConversionEvent:    cfg.ConversionEvent,
 		AttributionWindow:  cfg.AttributionWindow,
+		TrafficGoal:        cfg.TrafficGoal,
 		EventTrackers:      cfg.EventTrackers,
 		VideoGoal:          cfg.VideoGoal,
 		ManualCPCBid:       plan.amount,
+		VideoCPV15:         redditVideoCPV15Enabled(),
 		BidStrategy:        plan.redditBidStrategy,
 		BidValue:           plan.redditBidValue,
 
@@ -1690,8 +1740,8 @@ func decodeBriefFields(brief *model.CampaignBrief) (briefFields, error) {
 
 // redditMetricsConversionEvent returns the pixel event whose conversions the metrics read counts
 // for campaign (#857), or "" when conversions are not read: the gate is off, the stored result
-// cannot be read or records no event (a campaign not created with the conversions objective, or
-// one created before the event was recorded). It reads the service-written Result, never the
+// cannot be read or records no event (a campaign created with neither the conversions nor the
+// lead_generation objective, or one created before the event was recorded). It reads the service-written Result, never the
 // ConfigSnapshot: a later config edit replaces the snapshot without a create, so the event it
 // names need not be the one the campaign optimises toward.
 func redditMetricsConversionEvent(campaign *model.Campaign) string {

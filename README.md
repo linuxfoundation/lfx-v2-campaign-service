@@ -400,6 +400,26 @@ openssl rand -base64 32
   enables it; anything else fails closed, and a create naming either strategy
   is refused with a 400 before any job exists. Not role-gated. No live create
   has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_MANUAL_CPM_CPV_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to manual bids beyond traffic (#943): with
+  `redditConfig.adGroupBudgets` (campaign budget optimization off),
+  `bidding.strategy` `"manual"` also works on `awareness` (CPM, 3.50 to 100)
+  and on `video_views` with `videoGoal` `VIDEO_VIEW_15S` (CPV15). Each ad
+  group carries `MANUAL_BIDDING`, the bid type and `bid_value`. Only the exact
+  value `true` enables it; off, such a bid keeps the CPC-only 400. Not
+  role-gated. No live create has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_VIDEO_CPV15_ENABLED` (default unset, i.e. OFF) — makes a
+  `video_views` create with `videoGoal` `VIDEO_VIEW_15S` send `bid_type`
+  `CPV15` on the campaign and ad groups (#882), which Reddit's spec says that
+  goal requires. Off, it keeps `CPM` as before. Only the exact value `true`
+  enables it. The chart sets it to `"false"`.
+- `REDDIT_LEAD_GENERATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.objective` `"lead_generation"` (#946):
+  Reddit's `LEAD_GENERATION` objective as an offsite lead campaign, with
+  `optimization_goal` `LEAD` on the account pixel and a CPM bid. No lead form
+  (Reddit retired form create). Only the exact value `true` enables it; off,
+  that objective is refused with a 400 before any job exists. Not
+  role-gated. The chart sets it to `"false"`.
 - `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.attributionWindow` (#854), sent as a
   conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`
@@ -408,6 +428,13 @@ openssl rand -base64 32
   naming the field (either value) is refused with a 400 before any job
   exists. It is refused with any other objective too. Not role-gated. The
   chart sets it to `"false"`.
+- `REDDIT_TRAFFIC_GOAL_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.trafficGoal` (#942), sent as a traffic campaign's and
+  its ad group's `optimization_goal`: `CLICKS` (the default when omitted) or
+  `LANDING_PAGE_VISIT`. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming the field (either value) is refused with
+  a 400 before any job exists. It is refused with any other objective too.
+  Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_ADGROUP_BUDGETS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.adGroupBudgets` (#902): campaign budget
   optimization off, the campaign created with no budget and each ad group with
@@ -451,6 +478,17 @@ openssl rand -base64 32
   on `global_marketing_ops`. Only the exact value `true` enables it;
   anything else answers 400 "not supported" without contacting Reddit. Not
   yet exercised live. The chart sets it to `"false"`.
+- `REDDIT_AUDIENCE_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit retargeting audience create
+  `POST /projects/{project_id}/reddit-ads/retargeting-audiences` (#947;
+  Reddit `POST /ad_accounts/{id}/custom_audiences`): a website-visitor
+  (`PIXEL_RETARGETING`, always the connection's `conversion_pixel_id`) or
+  campaign-engager (`ENGAGEMENT_RETARGETING`) audience whose id then goes into
+  `redditConfig.customAudienceIds`. Gated at the gateway on
+  `global_marketing_ops` (the `marketing-ops-write-api` rule), because the
+  audience is made on the ad account every foundation shares. Only the exact
+  value `true` enables it; anything else answers 400 "not supported" without
+  contacting Reddit. Not yet exercised live. The chart sets it to `"false"`.
 - `REDDIT_TARGETING_LOOKUP_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit targeting search
   `GET /projects/{project_id}/reddit-ads/targeting-search` (#870; Reddit
@@ -550,6 +588,18 @@ openssl rand -base64 32
   400 before Reddit is contacted. A campaign with no keyword ad group
   (subreddits only) is refused with a 409; none is created. The chart sets it
   to `"false"` (`app.environment.REDDIT_KEYWORD_ADD_ENABLED.value`).
+- `GOOGLE_ADS_KEYWORD_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the positive keyword add on a live Google Ads Search
+  campaign (G28, #926): `POST .../campaigns/{campaign_id}/keyword-targeting/additions`
+  (`add-keyword-targeting`) with `keyword_entries` (text, match type, optional
+  Manual CPC bid) and an optional `ad_group_id` creates keyword criteria in an
+  ad group this service created for the campaign, one `adGroupCriteria:mutate`
+  per keyword, each with its own outcome. Only the exact value `true` enables
+  it; otherwise the endpoint answers 400 before Google is contacted. With it on,
+  activating a Search campaign whose row records no keyword also reads its ad
+  groups' live keywords and allows the activation if one is ENABLED (#930); a
+  failed read refuses it. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_KEYWORD_ADD_ENABLED.value`).
 - `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of `update-campaign-targeting` (#903):
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`
@@ -579,6 +629,20 @@ openssl rand -base64 32
   is contacted. A campaign
   resume honours an existing record whatever the flag says. The chart sets it
   to `"false"` (`app.environment.REDDIT_ENTITY_STATUS_ENABLED.value`).
+- `REDDIT_AD_CREATIVE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing the creative of ONE ad of a Reddit campaign
+  (cs#945): `POST .../campaigns/{campaign_id}/reddit-ads/{ad_id}/creative`
+  (`change-reddit-ad-creative`) authors a new promoted post (headline, call to
+  action and an image from a stored asset of the brief or an image URL; always
+  an image post, with comments off and no display URL, whatever the original
+  create set) and points the ad at it with
+  `PATCH /ads/{id} {post_id[, click_url]}`, only on an ad the create recorded.
+  Every input is validated before any request. The old post is not deleted, and
+  other ads of a split create may still use it. Only
+  the exact value `true` enables it; otherwise it answers 400 before Reddit is
+  contacted. Unverified live: turn it on only after a probe on a paused test
+  campaign, including a video- or carousel-post ad. The chart sets it to `"false"`
+  (`app.environment.REDDIT_AD_CREATIVE_UPDATE_ENABLED.value`).
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Reddit metrics read (#857): for a
   campaign this service created with the conversions objective, the report
@@ -1233,6 +1297,15 @@ openssl rand -base64 32
   creatives call. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live monitor read passes.
+- `LINKEDIN_ADS_REACH_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to LinkedIn reach and frequency (#931): one more read-only Ad Analytics
+  call (`approximateMemberReach`) on the account monitor and on the
+  per-creative read, after the main read succeeds. Frequency is impressions /
+  reach. A window over LinkedIn's 92-day reach limit is not asked for, and a
+  failed or untrusted answer leaves reach and frequency absent without failing
+  the read. Only the exact value `true` enables it. The chart sets it to
+  `"false"` (`app.environment.LINKEDIN_ADS_REACH_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to naming the LinkedIn audience read's industry and
   country values (#887): after the read succeeds, one read-only

@@ -47,10 +47,14 @@ type AccountCampaignRow struct {
 	// which LinkedIn omits from the pivot): not measured, never zero.
 	Leads         *int64
 	LeadFormOpens *int64
-	DailyBudget   float64
-	TotalBudget   float64
-	StartDate     string
-	EndDate       string
+	// Engagement is the campaign's engagement counts, reach and frequency over the window (#931).
+	// nil when the analytics read did not report the campaign, on Leads' terms; within it, reach
+	// and frequency are nil when the separate reach read was not made, failed or was refused.
+	Engagement  *model.LinkedInEngagement
+	DailyBudget float64
+	TotalBudget float64
+	StartDate   string
+	EndDate     string
 	// SpendBeforeWindow is the campaign's spend from its start through the day before the
 	// analytics window, read only for a lifetime budget with a daily cap and no end date that
 	// started before the window (#636): what the pacing rule needs to know how much of the
@@ -60,6 +64,9 @@ type AccountCampaignRow struct {
 	// FillCreativeCounts on an ACTIVE campaign (#693). nil when it was not read or could not be
 	// trusted: unknown, never zero.
 	CreativeCount *int
+	// windowStart and windowEnd are the analytics read's window, kept so FillAccountReach reads
+	// reach over exactly the same days.
+	windowStart, windowEnd time.Time
 	// CreativeReview is whether the campaign's creatives are serving and why not, read from the
 	// same finder response by FillCreativeCounts (#874). Set exactly when CreativeCount is set and
 	// above zero; nil otherwise.
@@ -197,6 +204,8 @@ func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID s
 			row.Conversions = m.Conversions
 			row.Leads = m.Leads
 			row.LeadFormOpens = m.LeadFormOpens
+			eng := m.Engagement
+			row.Engagement = &eng
 			row.FetchFailed = row.FetchFailed || m.FetchFailed
 			if row.Impressions > 0 {
 				row.Ctr = float64(row.Clicks) / float64(row.Impressions) * 100
@@ -205,6 +214,7 @@ func (c *Client) ListAccountCampaignsWithTotals(ctx context.Context, accountID s
 		if row.FetchFailed {
 			row.FailureClass = model.MonitorFailureDecode
 		}
+		row.windowStart, row.windowEnd = start, end
 		out = append(out, row)
 	}
 	c.fillSpendBeforeWindow(ctx, accountID, out, start)
@@ -508,6 +518,9 @@ type monitorMetricsRow struct {
 	// element did not carry the metric or carried a negative count.
 	Leads         *int64
 	LeadFormOpens *int64
+	// Engagement is the element's engagement counts (#931), each nil on Leads' terms. Reach and
+	// Frequency are never set here: reach is read in its own call.
+	Engagement model.LinkedInEngagement
 	// FetchFailed marks a row whose costInLocalCurrency could not be converted — see the round-19-review
 	// comment at the parse site in fetchAccountCampaignAnalyticsRaw below.
 	FetchFailed bool
@@ -554,7 +567,13 @@ func (c *Client) fetchAccountCampaignAnalytics(ctx context.Context, accountID st
 // monitorAnalyticsFields is the Ad Analytics field set the monitor's reads project: the
 // account-wide pivot=CAMPAIGN read and the per-campaign pivot=CREATIVE read (#917) ask for the
 // same metrics, so a creative's row and its campaign's row measure the same things.
-const monitorAnalyticsFields = "impressions,clicks,costInLocalCurrency,externalWebsiteConversions,oneClickLeads,oneClickLeadFormOpens,pivotValues"
+//
+// The engagement counts (#931) are documented `long` metrics of the li-lms-2026-11 Ads Reporting
+// schema, which this client's LinkedIn-Version 202611 reads. Thirteen fields, within the finder's
+// documented 20-metric limit. Reach (approximateMemberReach) is not here: it is read in its own
+// call (readReach), so a refusal of it can never cost the read its other metrics.
+const monitorAnalyticsFields = "impressions,clicks,costInLocalCurrency,externalWebsiteConversions,oneClickLeads,oneClickLeadFormOpens," +
+	"videoViews,videoCompletions,landingPageClicks,totalEngagements,documentFirstQuartileCompletions,documentCompletions,pivotValues"
 
 // fetchAccountCampaignAnalyticsRaw performs the actual GET + decode, keeping
 // fetchAccountCampaignAnalytics's doc comment describing the query in one place while this
@@ -623,6 +642,15 @@ func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, e
 			// `long` in the Ads Reporting schema and projected by name above.
 			Leads         *int64 `json:"oneClickLeads"`
 			LeadFormOpens *int64 `json:"oneClickLeadFormOpens"`
+			// The engagement counts (#931), all `long` in the schema. Raw and read by wholeCount, so
+			// a value of an unexpected shape (a string, a fraction) costs only that count, never the
+			// read and its spend, impressions and clicks.
+			VideoViews                       json.RawMessage `json:"videoViews"`
+			VideoCompletions                 json.RawMessage `json:"videoCompletions"`
+			LandingPageClicks                json.RawMessage `json:"landingPageClicks"`
+			TotalEngagements                 json.RawMessage `json:"totalEngagements"`
+			DocumentFirstQuartileCompletions json.RawMessage `json:"documentFirstQuartileCompletions"`
+			DocumentCompletions              json.RawMessage `json:"documentCompletions"`
 		} `json:"elements"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
@@ -665,6 +693,14 @@ func decodeAnalyticsPivotRows(body []byte, label string) ([]analyticsPivotRow, e
 		}
 		row.Leads = nonNegativeCount(el.Leads)
 		row.LeadFormOpens = nonNegativeCount(el.LeadFormOpens)
+		row.Engagement = model.LinkedInEngagement{
+			VideoViews:                       wholeCountPtr(el.VideoViews),
+			VideoCompletions:                 wholeCountPtr(el.VideoCompletions),
+			LandingPageClicks:                wholeCountPtr(el.LandingPageClicks),
+			TotalEngagements:                 wholeCountPtr(el.TotalEngagements),
+			DocumentFirstQuartileCompletions: wholeCountPtr(el.DocumentFirstQuartileCompletions),
+			DocumentCompletions:              wholeCountPtr(el.DocumentCompletions),
+		}
 		out = append(out, analyticsPivotRow{PivotValue: el.PivotValues[0], PivotValueCount: len(el.PivotValues), CostNull: costNull, monitorMetricsRow: row})
 	}
 	return out, nil

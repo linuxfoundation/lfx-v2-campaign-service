@@ -209,6 +209,11 @@ func ToggleRedditAdStatusLfxV2CampaignServiceBriefsPath(projectID string, briefI
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ads/%v/status", projectID, briefID, campaignID, adID)
 }
 
+// ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-reddit-ad-creative HTTP endpoint.
+func ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ads/%v/creative", projectID, briefID, campaignID, adID)
+}
+
 // DeleteCampaignLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service delete-campaign HTTP endpoint.
 func DeleteCampaignLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v", projectID, briefID, campaignID)
@@ -292,4 +297,14 @@ func StageEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, bri
 // GetCampaignCreativePerformanceLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-creative-performance HTTP endpoint.
 func GetCampaignCreativePerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/creative-performance", projectID, briefID, campaignID)
+}
+
+// GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-search-terms HTTP endpoint.
+func GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/search-terms", projectID, briefID, campaignID)
+}
+
+// GetCampaignConversionPerformanceLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversion-performance HTTP endpoint.
+func GetCampaignConversionPerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversion-performance", projectID, briefID, campaignID)
 }

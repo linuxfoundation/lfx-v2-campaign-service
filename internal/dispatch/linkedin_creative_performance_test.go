@@ -11,6 +11,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // ─── creative performance (#917) ───
@@ -102,5 +103,49 @@ func TestLinkedIn_ReadCreativePerformance_UpstreamFailure(t *testing.T) {
 	_, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
 	if err == nil || errors.Is(err, domain.ErrConnectionNotUsable) || errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("err = %v, want a plain upstream error", err)
+	}
+}
+
+// #931: with LINKEDIN_ADS_REACH_ENABLED exactly "true" the read makes one more analytics call, for
+// reach, and carries reach and frequency onto the creatives; off, it makes none (the request count
+// in TestLinkedIn_ReadCreativePerformance_ReadsTheCampaignsCreatives) and leaves them absent.
+func TestLinkedIn_ReadCreativePerformance_ReachBehindFlag(t *testing.T) {
+	const body = `{"elements":[` +
+		`{"pivotValues":["urn:li:sponsoredCreative:501"],"impressions":400,"clicks":8,"costInLocalCurrency":"9.50","videoViews":40,"approximateMemberReach":100}]}`
+	for _, tc := range []struct {
+		flag string
+		on   bool
+	}{{"true", true}, {"", false}, {"yes", false}} {
+		t.Run("flag="+tc.flag, func(t *testing.T) {
+			t.Setenv(constants.EnvLinkedInAdsReachEnabled, tc.flag)
+			d, api := liLeverDispatcher(t, map[string]settingsRoute{
+				"/adAnalytics": {status: 200, body: body},
+				liAccountPath:  {status: 200, body: `{"id":123456789,"currency":"EUR"}`},
+			})
+			perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
+			if err != nil {
+				t.Fatalf("ReadCreativePerformance: %v", err)
+			}
+			analytics := 0
+			for _, r := range api.requests() {
+				if r.Path == "/adAnalytics" {
+					analytics++
+				}
+			}
+			want := 1
+			if tc.on {
+				want = 2
+			}
+			if analytics != want {
+				t.Errorf("analytics requests = %d, want %d", analytics, want)
+			}
+			e := perf.Creatives[0].Engagement
+			if e == nil || e.VideoViews == nil || *e.VideoViews != 40 {
+				t.Fatalf("engagement = %+v, want video views 40", e)
+			}
+			if tc.on != (e.Reach != nil && *e.Reach == 100 && e.Frequency != nil && *e.Frequency == 4) {
+				t.Errorf("reach/frequency = %v/%v, want 100/4 only when on (on=%v)", e.Reach, e.Frequency, tc.on)
+			}
+		})
 	}
 }

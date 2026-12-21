@@ -19,64 +19,67 @@ import (
 // Server lists the lfx-v2-campaign-service-briefs service endpoint HTTP
 // handlers.
 type Server struct {
-	Mounts                         []*MountPoint
-	CreateBrief                    http.Handler
-	FindBrief                      http.Handler
-	GetBrief                       http.Handler
-	UpdateBrief                    http.Handler
-	ApproveBrief                   http.Handler
-	DeleteBrief                    http.Handler
-	FetchEventURL                  http.Handler
-	UploadCreativeAsset            http.Handler
-	ListCreativeAssets             http.Handler
-	GetCreativeAsset               http.Handler
-	GetAssetPlan                   http.Handler
-	DeleteCreativeAsset            http.Handler
-	CreateCampaigns                http.Handler
-	CreateSendWorkflow             http.Handler
-	AdoptCampaign                  http.Handler
-	GetCampaign                    http.Handler
-	GetCampaignMetrics             http.Handler
-	GetCampaignSettings            http.Handler
-	GetBriefMetrics                http.Handler
-	GenerateEmailCopy              http.Handler
-	UpdateCampaign                 http.Handler
-	ToggleCampaignStatus           http.Handler
-	UpdateCampaignBudget           http.Handler
-	UpdateCampaignBid              http.Handler
-	UpdateCampaignTargeting        http.Handler
-	GetCampaignTargeting           http.Handler
-	UpdateCampaignSchedule         http.Handler
-	ApplyKeywordActions            http.Handler
-	AddNegativeKeywords            http.Handler
-	GetKeywordTargeting            http.Handler
-	GetCampaignAdStrength          http.Handler
-	RemoveKeywordTargeting         http.Handler
-	AddKeywordTargeting            http.Handler
-	ListMetaAdSets                 http.Handler
-	ListMetaAds                    http.Handler
-	ToggleMetaAdSetStatus          http.Handler
-	ToggleMetaAdStatus             http.Handler
-	ListRedditCampaignEntities     http.Handler
-	ToggleRedditAdGroupStatus      http.Handler
-	ToggleRedditAdStatus           http.Handler
-	DeleteCampaign                 http.Handler
-	AbandonCampaign                http.Handler
-	GetJob                         http.Handler
-	StartEmailWizardPlan           http.Handler
-	PlanEmailWizard                http.Handler
-	GenerateWizardContent          http.Handler
-	UpdateWizardSections           http.Handler
-	CloneWizardEmail               http.Handler
-	SetWizardSendList              http.Handler
-	ChatWizardTurn                 http.Handler
-	GetWizardSession               http.Handler
-	GetEmailConfiguration          http.Handler
-	ResolveEmailConfiguration      http.Handler
-	ValidateEmailConfiguration     http.Handler
-	ApproveEmailConfiguration      http.Handler
-	StageEmailConfiguration        http.Handler
-	GetCampaignCreativePerformance http.Handler
+	Mounts                           []*MountPoint
+	CreateBrief                      http.Handler
+	FindBrief                        http.Handler
+	GetBrief                         http.Handler
+	UpdateBrief                      http.Handler
+	ApproveBrief                     http.Handler
+	DeleteBrief                      http.Handler
+	FetchEventURL                    http.Handler
+	UploadCreativeAsset              http.Handler
+	ListCreativeAssets               http.Handler
+	GetCreativeAsset                 http.Handler
+	GetAssetPlan                     http.Handler
+	DeleteCreativeAsset              http.Handler
+	CreateCampaigns                  http.Handler
+	CreateSendWorkflow               http.Handler
+	AdoptCampaign                    http.Handler
+	GetCampaign                      http.Handler
+	GetCampaignMetrics               http.Handler
+	GetCampaignSettings              http.Handler
+	GetBriefMetrics                  http.Handler
+	GenerateEmailCopy                http.Handler
+	UpdateCampaign                   http.Handler
+	ToggleCampaignStatus             http.Handler
+	UpdateCampaignBudget             http.Handler
+	UpdateCampaignBid                http.Handler
+	UpdateCampaignTargeting          http.Handler
+	GetCampaignTargeting             http.Handler
+	UpdateCampaignSchedule           http.Handler
+	ApplyKeywordActions              http.Handler
+	AddNegativeKeywords              http.Handler
+	GetKeywordTargeting              http.Handler
+	GetCampaignAdStrength            http.Handler
+	RemoveKeywordTargeting           http.Handler
+	AddKeywordTargeting              http.Handler
+	ListMetaAdSets                   http.Handler
+	ListMetaAds                      http.Handler
+	ToggleMetaAdSetStatus            http.Handler
+	ToggleMetaAdStatus               http.Handler
+	ListRedditCampaignEntities       http.Handler
+	ToggleRedditAdGroupStatus        http.Handler
+	ToggleRedditAdStatus             http.Handler
+	ChangeRedditAdCreative           http.Handler
+	DeleteCampaign                   http.Handler
+	AbandonCampaign                  http.Handler
+	GetJob                           http.Handler
+	StartEmailWizardPlan             http.Handler
+	PlanEmailWizard                  http.Handler
+	GenerateWizardContent            http.Handler
+	UpdateWizardSections             http.Handler
+	CloneWizardEmail                 http.Handler
+	SetWizardSendList                http.Handler
+	ChatWizardTurn                   http.Handler
+	GetWizardSession                 http.Handler
+	GetEmailConfiguration            http.Handler
+	ResolveEmailConfiguration        http.Handler
+	ValidateEmailConfiguration       http.Handler
+	ApproveEmailConfiguration        http.Handler
+	StageEmailConfiguration          http.Handler
+	GetCampaignCreativePerformance   http.Handler
+	GetCampaignSearchTerms           http.Handler
+	GetCampaignConversionPerformance http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -146,6 +149,7 @@ func New(
 			{"ListRedditCampaignEntities", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-entities"},
 			{"ToggleRedditAdGroupStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status"},
 			{"ToggleRedditAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status"},
+			{"ChangeRedditAdCreative", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative"},
 			{"DeleteCampaign", "DELETE", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}"},
 			{"AbandonCampaign", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon"},
 			{"GetJob", "GET", "/projects/{project_id}/jobs/{job_id}"},
@@ -163,64 +167,69 @@ func New(
 			{"ApproveEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/approve"},
 			{"StageEmailConfiguration", "POST", "/projects/{project_id}/briefs/{brief_id}/email-config/stage"},
 			{"GetCampaignCreativePerformance", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance"},
+			{"GetCampaignSearchTerms", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/search-terms"},
+			{"GetCampaignConversionPerformance", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversion-performance"},
 		},
-		CreateBrief:                    NewCreateBriefHandler(e.CreateBrief, mux, decoder, encoder, errhandler, formatter),
-		FindBrief:                      NewFindBriefHandler(e.FindBrief, mux, decoder, encoder, errhandler, formatter),
-		GetBrief:                       NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
-		UpdateBrief:                    NewUpdateBriefHandler(e.UpdateBrief, mux, decoder, encoder, errhandler, formatter),
-		ApproveBrief:                   NewApproveBriefHandler(e.ApproveBrief, mux, decoder, encoder, errhandler, formatter),
-		DeleteBrief:                    NewDeleteBriefHandler(e.DeleteBrief, mux, decoder, encoder, errhandler, formatter),
-		FetchEventURL:                  NewFetchEventURLHandler(e.FetchEventURL, mux, decoder, encoder, errhandler, formatter),
-		UploadCreativeAsset:            NewUploadCreativeAssetHandler(e.UploadCreativeAsset, mux, decoder, encoder, errhandler, formatter),
-		ListCreativeAssets:             NewListCreativeAssetsHandler(e.ListCreativeAssets, mux, decoder, encoder, errhandler, formatter),
-		GetCreativeAsset:               NewGetCreativeAssetHandler(e.GetCreativeAsset, mux, decoder, encoder, errhandler, formatter),
-		GetAssetPlan:                   NewGetAssetPlanHandler(e.GetAssetPlan, mux, decoder, encoder, errhandler, formatter),
-		DeleteCreativeAsset:            NewDeleteCreativeAssetHandler(e.DeleteCreativeAsset, mux, decoder, encoder, errhandler, formatter),
-		CreateCampaigns:                NewCreateCampaignsHandler(e.CreateCampaigns, mux, decoder, encoder, errhandler, formatter),
-		CreateSendWorkflow:             NewCreateSendWorkflowHandler(e.CreateSendWorkflow, mux, decoder, encoder, errhandler, formatter),
-		AdoptCampaign:                  NewAdoptCampaignHandler(e.AdoptCampaign, mux, decoder, encoder, errhandler, formatter),
-		GetCampaign:                    NewGetCampaignHandler(e.GetCampaign, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignMetrics:             NewGetCampaignMetricsHandler(e.GetCampaignMetrics, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignSettings:            NewGetCampaignSettingsHandler(e.GetCampaignSettings, mux, decoder, encoder, errhandler, formatter),
-		GetBriefMetrics:                NewGetBriefMetricsHandler(e.GetBriefMetrics, mux, decoder, encoder, errhandler, formatter),
-		GenerateEmailCopy:              NewGenerateEmailCopyHandler(e.GenerateEmailCopy, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaign:                 NewUpdateCampaignHandler(e.UpdateCampaign, mux, decoder, encoder, errhandler, formatter),
-		ToggleCampaignStatus:           NewToggleCampaignStatusHandler(e.ToggleCampaignStatus, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaignBudget:           NewUpdateCampaignBudgetHandler(e.UpdateCampaignBudget, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaignBid:              NewUpdateCampaignBidHandler(e.UpdateCampaignBid, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaignTargeting:        NewUpdateCampaignTargetingHandler(e.UpdateCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignTargeting:           NewGetCampaignTargetingHandler(e.GetCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
-		UpdateCampaignSchedule:         NewUpdateCampaignScheduleHandler(e.UpdateCampaignSchedule, mux, decoder, encoder, errhandler, formatter),
-		ApplyKeywordActions:            NewApplyKeywordActionsHandler(e.ApplyKeywordActions, mux, decoder, encoder, errhandler, formatter),
-		AddNegativeKeywords:            NewAddNegativeKeywordsHandler(e.AddNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
-		GetKeywordTargeting:            NewGetKeywordTargetingHandler(e.GetKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignAdStrength:          NewGetCampaignAdStrengthHandler(e.GetCampaignAdStrength, mux, decoder, encoder, errhandler, formatter),
-		RemoveKeywordTargeting:         NewRemoveKeywordTargetingHandler(e.RemoveKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
-		AddKeywordTargeting:            NewAddKeywordTargetingHandler(e.AddKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
-		ListMetaAdSets:                 NewListMetaAdSetsHandler(e.ListMetaAdSets, mux, decoder, encoder, errhandler, formatter),
-		ListMetaAds:                    NewListMetaAdsHandler(e.ListMetaAds, mux, decoder, encoder, errhandler, formatter),
-		ToggleMetaAdSetStatus:          NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
-		ToggleMetaAdStatus:             NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
-		ListRedditCampaignEntities:     NewListRedditCampaignEntitiesHandler(e.ListRedditCampaignEntities, mux, decoder, encoder, errhandler, formatter),
-		ToggleRedditAdGroupStatus:      NewToggleRedditAdGroupStatusHandler(e.ToggleRedditAdGroupStatus, mux, decoder, encoder, errhandler, formatter),
-		ToggleRedditAdStatus:           NewToggleRedditAdStatusHandler(e.ToggleRedditAdStatus, mux, decoder, encoder, errhandler, formatter),
-		DeleteCampaign:                 NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
-		AbandonCampaign:                NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
-		GetJob:                         NewGetJobHandler(e.GetJob, mux, decoder, encoder, errhandler, formatter),
-		StartEmailWizardPlan:           NewStartEmailWizardPlanHandler(e.StartEmailWizardPlan, mux, decoder, encoder, errhandler, formatter),
-		PlanEmailWizard:                NewPlanEmailWizardHandler(e.PlanEmailWizard, mux, decoder, encoder, errhandler, formatter),
-		GenerateWizardContent:          NewGenerateWizardContentHandler(e.GenerateWizardContent, mux, decoder, encoder, errhandler, formatter),
-		UpdateWizardSections:           NewUpdateWizardSectionsHandler(e.UpdateWizardSections, mux, decoder, encoder, errhandler, formatter),
-		CloneWizardEmail:               NewCloneWizardEmailHandler(e.CloneWizardEmail, mux, decoder, encoder, errhandler, formatter),
-		SetWizardSendList:              NewSetWizardSendListHandler(e.SetWizardSendList, mux, decoder, encoder, errhandler, formatter),
-		ChatWizardTurn:                 NewChatWizardTurnHandler(e.ChatWizardTurn, mux, decoder, encoder, errhandler, formatter),
-		GetWizardSession:               NewGetWizardSessionHandler(e.GetWizardSession, mux, decoder, encoder, errhandler, formatter),
-		GetEmailConfiguration:          NewGetEmailConfigurationHandler(e.GetEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
-		ResolveEmailConfiguration:      NewResolveEmailConfigurationHandler(e.ResolveEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
-		ValidateEmailConfiguration:     NewValidateEmailConfigurationHandler(e.ValidateEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
-		ApproveEmailConfiguration:      NewApproveEmailConfigurationHandler(e.ApproveEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
-		StageEmailConfiguration:        NewStageEmailConfigurationHandler(e.StageEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
-		GetCampaignCreativePerformance: NewGetCampaignCreativePerformanceHandler(e.GetCampaignCreativePerformance, mux, decoder, encoder, errhandler, formatter),
+		CreateBrief:                      NewCreateBriefHandler(e.CreateBrief, mux, decoder, encoder, errhandler, formatter),
+		FindBrief:                        NewFindBriefHandler(e.FindBrief, mux, decoder, encoder, errhandler, formatter),
+		GetBrief:                         NewGetBriefHandler(e.GetBrief, mux, decoder, encoder, errhandler, formatter),
+		UpdateBrief:                      NewUpdateBriefHandler(e.UpdateBrief, mux, decoder, encoder, errhandler, formatter),
+		ApproveBrief:                     NewApproveBriefHandler(e.ApproveBrief, mux, decoder, encoder, errhandler, formatter),
+		DeleteBrief:                      NewDeleteBriefHandler(e.DeleteBrief, mux, decoder, encoder, errhandler, formatter),
+		FetchEventURL:                    NewFetchEventURLHandler(e.FetchEventURL, mux, decoder, encoder, errhandler, formatter),
+		UploadCreativeAsset:              NewUploadCreativeAssetHandler(e.UploadCreativeAsset, mux, decoder, encoder, errhandler, formatter),
+		ListCreativeAssets:               NewListCreativeAssetsHandler(e.ListCreativeAssets, mux, decoder, encoder, errhandler, formatter),
+		GetCreativeAsset:                 NewGetCreativeAssetHandler(e.GetCreativeAsset, mux, decoder, encoder, errhandler, formatter),
+		GetAssetPlan:                     NewGetAssetPlanHandler(e.GetAssetPlan, mux, decoder, encoder, errhandler, formatter),
+		DeleteCreativeAsset:              NewDeleteCreativeAssetHandler(e.DeleteCreativeAsset, mux, decoder, encoder, errhandler, formatter),
+		CreateCampaigns:                  NewCreateCampaignsHandler(e.CreateCampaigns, mux, decoder, encoder, errhandler, formatter),
+		CreateSendWorkflow:               NewCreateSendWorkflowHandler(e.CreateSendWorkflow, mux, decoder, encoder, errhandler, formatter),
+		AdoptCampaign:                    NewAdoptCampaignHandler(e.AdoptCampaign, mux, decoder, encoder, errhandler, formatter),
+		GetCampaign:                      NewGetCampaignHandler(e.GetCampaign, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignMetrics:               NewGetCampaignMetricsHandler(e.GetCampaignMetrics, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignSettings:              NewGetCampaignSettingsHandler(e.GetCampaignSettings, mux, decoder, encoder, errhandler, formatter),
+		GetBriefMetrics:                  NewGetBriefMetricsHandler(e.GetBriefMetrics, mux, decoder, encoder, errhandler, formatter),
+		GenerateEmailCopy:                NewGenerateEmailCopyHandler(e.GenerateEmailCopy, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaign:                   NewUpdateCampaignHandler(e.UpdateCampaign, mux, decoder, encoder, errhandler, formatter),
+		ToggleCampaignStatus:             NewToggleCampaignStatusHandler(e.ToggleCampaignStatus, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaignBudget:             NewUpdateCampaignBudgetHandler(e.UpdateCampaignBudget, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaignBid:                NewUpdateCampaignBidHandler(e.UpdateCampaignBid, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaignTargeting:          NewUpdateCampaignTargetingHandler(e.UpdateCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignTargeting:             NewGetCampaignTargetingHandler(e.GetCampaignTargeting, mux, decoder, encoder, errhandler, formatter),
+		UpdateCampaignSchedule:           NewUpdateCampaignScheduleHandler(e.UpdateCampaignSchedule, mux, decoder, encoder, errhandler, formatter),
+		ApplyKeywordActions:              NewApplyKeywordActionsHandler(e.ApplyKeywordActions, mux, decoder, encoder, errhandler, formatter),
+		AddNegativeKeywords:              NewAddNegativeKeywordsHandler(e.AddNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
+		GetKeywordTargeting:              NewGetKeywordTargetingHandler(e.GetKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignAdStrength:            NewGetCampaignAdStrengthHandler(e.GetCampaignAdStrength, mux, decoder, encoder, errhandler, formatter),
+		RemoveKeywordTargeting:           NewRemoveKeywordTargetingHandler(e.RemoveKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
+		AddKeywordTargeting:              NewAddKeywordTargetingHandler(e.AddKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
+		ListMetaAdSets:                   NewListMetaAdSetsHandler(e.ListMetaAdSets, mux, decoder, encoder, errhandler, formatter),
+		ListMetaAds:                      NewListMetaAdsHandler(e.ListMetaAds, mux, decoder, encoder, errhandler, formatter),
+		ToggleMetaAdSetStatus:            NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
+		ToggleMetaAdStatus:               NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
+		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesHandler(e.ListRedditCampaignEntities, mux, decoder, encoder, errhandler, formatter),
+		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusHandler(e.ToggleRedditAdGroupStatus, mux, decoder, encoder, errhandler, formatter),
+		ToggleRedditAdStatus:             NewToggleRedditAdStatusHandler(e.ToggleRedditAdStatus, mux, decoder, encoder, errhandler, formatter),
+		ChangeRedditAdCreative:           NewChangeRedditAdCreativeHandler(e.ChangeRedditAdCreative, mux, decoder, encoder, errhandler, formatter),
+		DeleteCampaign:                   NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
+		AbandonCampaign:                  NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
+		GetJob:                           NewGetJobHandler(e.GetJob, mux, decoder, encoder, errhandler, formatter),
+		StartEmailWizardPlan:             NewStartEmailWizardPlanHandler(e.StartEmailWizardPlan, mux, decoder, encoder, errhandler, formatter),
+		PlanEmailWizard:                  NewPlanEmailWizardHandler(e.PlanEmailWizard, mux, decoder, encoder, errhandler, formatter),
+		GenerateWizardContent:            NewGenerateWizardContentHandler(e.GenerateWizardContent, mux, decoder, encoder, errhandler, formatter),
+		UpdateWizardSections:             NewUpdateWizardSectionsHandler(e.UpdateWizardSections, mux, decoder, encoder, errhandler, formatter),
+		CloneWizardEmail:                 NewCloneWizardEmailHandler(e.CloneWizardEmail, mux, decoder, encoder, errhandler, formatter),
+		SetWizardSendList:                NewSetWizardSendListHandler(e.SetWizardSendList, mux, decoder, encoder, errhandler, formatter),
+		ChatWizardTurn:                   NewChatWizardTurnHandler(e.ChatWizardTurn, mux, decoder, encoder, errhandler, formatter),
+		GetWizardSession:                 NewGetWizardSessionHandler(e.GetWizardSession, mux, decoder, encoder, errhandler, formatter),
+		GetEmailConfiguration:            NewGetEmailConfigurationHandler(e.GetEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		ResolveEmailConfiguration:        NewResolveEmailConfigurationHandler(e.ResolveEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		ValidateEmailConfiguration:       NewValidateEmailConfigurationHandler(e.ValidateEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		ApproveEmailConfiguration:        NewApproveEmailConfigurationHandler(e.ApproveEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		StageEmailConfiguration:          NewStageEmailConfigurationHandler(e.StageEmailConfiguration, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceHandler(e.GetCampaignCreativePerformance, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignSearchTerms:           NewGetCampaignSearchTermsHandler(e.GetCampaignSearchTerms, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceHandler(e.GetCampaignConversionPerformance, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -269,6 +278,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListRedditCampaignEntities = m(s.ListRedditCampaignEntities)
 	s.ToggleRedditAdGroupStatus = m(s.ToggleRedditAdGroupStatus)
 	s.ToggleRedditAdStatus = m(s.ToggleRedditAdStatus)
+	s.ChangeRedditAdCreative = m(s.ChangeRedditAdCreative)
 	s.DeleteCampaign = m(s.DeleteCampaign)
 	s.AbandonCampaign = m(s.AbandonCampaign)
 	s.GetJob = m(s.GetJob)
@@ -286,6 +296,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ApproveEmailConfiguration = m(s.ApproveEmailConfiguration)
 	s.StageEmailConfiguration = m(s.StageEmailConfiguration)
 	s.GetCampaignCreativePerformance = m(s.GetCampaignCreativePerformance)
+	s.GetCampaignSearchTerms = m(s.GetCampaignSearchTerms)
+	s.GetCampaignConversionPerformance = m(s.GetCampaignConversionPerformance)
 }
 
 // MethodNames returns the methods served.
@@ -334,6 +346,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListRedditCampaignEntitiesHandler(mux, h.ListRedditCampaignEntities)
 	MountToggleRedditAdGroupStatusHandler(mux, h.ToggleRedditAdGroupStatus)
 	MountToggleRedditAdStatusHandler(mux, h.ToggleRedditAdStatus)
+	MountChangeRedditAdCreativeHandler(mux, h.ChangeRedditAdCreative)
 	MountDeleteCampaignHandler(mux, h.DeleteCampaign)
 	MountAbandonCampaignHandler(mux, h.AbandonCampaign)
 	MountGetJobHandler(mux, h.GetJob)
@@ -351,6 +364,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountApproveEmailConfigurationHandler(mux, h.ApproveEmailConfiguration)
 	MountStageEmailConfigurationHandler(mux, h.StageEmailConfiguration)
 	MountGetCampaignCreativePerformanceHandler(mux, h.GetCampaignCreativePerformance)
+	MountGetCampaignSearchTermsHandler(mux, h.GetCampaignSearchTerms)
+	MountGetCampaignConversionPerformanceHandler(mux, h.GetCampaignConversionPerformance)
 }
 
 // Mount configures the mux to serve the lfx-v2-campaign-service-briefs
@@ -2521,6 +2536,61 @@ func NewToggleRedditAdStatusHandler(
 	})
 }
 
+// MountChangeRedditAdCreativeHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
+// endpoint.
+func MountChangeRedditAdCreativeHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative", f)
+}
+
+// NewChangeRedditAdCreativeHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "change-reddit-ad-creative" endpoint.
+func NewChangeRedditAdCreativeHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeChangeRedditAdCreativeRequest(mux, decoder)
+		encodeResponse = EncodeChangeRedditAdCreativeResponse(encoder)
+		encodeError    = EncodeChangeRedditAdCreativeError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "change-reddit-ad-creative")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountDeleteCampaignHandler configures the mux to serve the
 // "lfx-v2-campaign-service-briefs" service "delete-campaign" endpoint.
 func MountDeleteCampaignHandler(mux goahttp.Muxer, h http.Handler) {
@@ -3420,6 +3490,116 @@ func NewGetCampaignCreativePerformanceHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-creative-performance")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetCampaignSearchTermsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-search-terms"
+// endpoint.
+func MountGetCampaignSearchTermsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/search-terms", f)
+}
+
+// NewGetCampaignSearchTermsHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-search-terms" endpoint.
+func NewGetCampaignSearchTermsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetCampaignSearchTermsRequest(mux, decoder)
+		encodeResponse = EncodeGetCampaignSearchTermsResponse(encoder)
+		encodeError    = EncodeGetCampaignSearchTermsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-search-terms")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetCampaignConversionPerformanceHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversion-performance" endpoint.
+func MountGetCampaignConversionPerformanceHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversion-performance", f)
+}
+
+// NewGetCampaignConversionPerformanceHandler creates a HTTP handler which
+// loads the HTTP request and calls the "lfx-v2-campaign-service-briefs"
+// service "get-campaign-conversion-performance" endpoint.
+func NewGetCampaignConversionPerformanceHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetCampaignConversionPerformanceRequest(mux, decoder)
+		encodeResponse = EncodeGetCampaignConversionPerformanceResponse(encoder)
+		encodeError    = EncodeGetCampaignConversionPerformanceError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-conversion-performance")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

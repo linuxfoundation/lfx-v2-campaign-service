@@ -187,6 +187,19 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 		n := *m.LeadFormOpens
 		c.LeadFormOpens = &n
 	}
+	if !m.Engagement.IsZero() {
+		e := m.Engagement
+		c.Engagement = &conn.LinkedinEngagement{
+			VideoViews:                       copyInt64(e.VideoViews),
+			VideoCompletions:                 copyInt64(e.VideoCompletions),
+			LandingPageClicks:                copyInt64(e.LandingPageClicks),
+			TotalEngagements:                 copyInt64(e.TotalEngagements),
+			DocumentFirstQuartileCompletions: copyInt64(e.DocumentFirstQuartileCompletions),
+			DocumentCompletions:              copyInt64(e.DocumentCompletions),
+			Reach:                            copyInt64(e.Reach),
+			Frequency:                        copyFloat64(e.Frequency),
+		}
+	}
 	// Reddit only, absent rather than 0 when not read (#858).
 	if m.AdsRejected != nil {
 		n := *m.AdsRejected

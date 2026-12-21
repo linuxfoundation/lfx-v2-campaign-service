@@ -42,6 +42,15 @@ func TestGetEntityStatus(t *testing.T) {
 		{name: "ad", entity: entityAds, status: http.StatusOK,
 			body: `{"data":{"id":"ag1","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","ad_group_id":"g9","configured_status":"PAUSED"}}`,
 			want: EntityStatus{ID: "ag1", CampaignID: "t3_c", AdGroupID: "g9", ConfiguredStatus: "PAUSED"}},
+		{name: "an ad's post id", entity: entityAds, status: http.StatusOK,
+			body: `{"data":{"id":"ag1","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","ad_group_id":"g9","post_id":" t3_old ","configured_status":"PAUSED"}}`,
+			want: EntityStatus{ID: "ag1", CampaignID: "t3_c", AdGroupID: "g9", ConfiguredStatus: "PAUSED", PostID: "t3_old"}},
+		{name: "a malformed post id is dropped", entity: entityAds, status: http.StatusOK,
+			body: `{"data":{"id":"ag1","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","ad_group_id":"g9","post_id":"t3_old\u003cscript\u003e","configured_status":"PAUSED"}}`,
+			want: EntityStatus{ID: "ag1", CampaignID: "t3_c", AdGroupID: "g9", ConfiguredStatus: "PAUSED"}},
+		{name: "an over-long post id is dropped", entity: entityAds, status: http.StatusOK,
+			body: `{"data":{"id":"ag1","ad_account_id":"` + testAccount.AccountID + `","campaign_id":"t3_c","ad_group_id":"g9","post_id":"` + strings.Repeat("p", maxEntityIDLen+1) + `","configured_status":"PAUSED"}}`,
+			want: EntityStatus{ID: "ag1", CampaignID: "t3_c", AdGroupID: "g9", ConfiguredStatus: "PAUSED"}},
 		{name: "another account", entity: entityAdGroups, status: http.StatusOK,
 			body: `{"data":{"id":"ag1","ad_account_id":"t2_other","campaign_id":"t3_c","configured_status":"ACTIVE"}}`, mismatch: true},
 		{name: "no account", entity: entityAdGroups, status: http.StatusOK,
@@ -78,7 +87,7 @@ func TestGetEntityStatus(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if got.ID != tc.want.ID || got.Name != tc.want.Name || got.CampaignID != tc.want.CampaignID || got.AdGroupID != tc.want.AdGroupID || got.ConfiguredStatus != tc.want.ConfiguredStatus {
+				if got.ID != tc.want.ID || got.Name != tc.want.Name || got.CampaignID != tc.want.CampaignID || got.AdGroupID != tc.want.AdGroupID || got.ConfiguredStatus != tc.want.ConfiguredStatus || got.PostID != tc.want.PostID {
 					t.Fatalf("got %+v, want %+v", got, tc.want)
 				}
 			}

@@ -717,6 +717,29 @@ type RedditCustomAudiences struct {
 	Truncated bool
 }
 
+// RedditRetargetingAudienceRequest is one retargeting audience to create on the Reddit ad account
+// a create for the project uses (#947). ConversionEvents belongs to PIXEL_RETARGETING;
+// TrackingTypes and CampaignIDs to ENGAGEMENT_RETARGETING. There is no pixel field: a pixel
+// audience always uses the connection's conversion pixel.
+type RedditRetargetingAudienceRequest struct {
+	Name               string
+	Type               string
+	LookbackWindowDays int
+	ConversionEvents   []string
+	TrackingTypes      []string
+	CampaignIDs        []string
+}
+
+// RedditRetargetingAudience is the audience Reddit reported creating (#947). ID is in the form
+// redditConfig.customAudienceIds accepts; Status is Reddit's value verbatim and may be empty.
+type RedditRetargetingAudience struct {
+	AccountID string
+	ID        string
+	Name      string
+	Type      string
+	Status    string
+}
+
 // MicrosoftRemarketingList is one remarketing list on a Microsoft Advertising account (#563 gap 4
 // follow-up), for the microsoftConfig.audienceIds / excludedAudienceIds picker. Scope is
 // Microsoft's value verbatim (Account or Customer); MembershipDuration (days) and SearchSize are
@@ -856,13 +879,24 @@ type KeywordTargetingRemoval struct {
 	CriterionID string
 }
 
-// KeywordTargetingOutcome is one removal's outcome, positionally aligned with the request.
-// Outcome is always one of APPLIED, FAILED or UNCONFIRMED.
+// KeywordTargetingOutcome is one removal's or add's outcome, positionally aligned with the
+// request. MatchType is set on a Google Ads add only (G28), where the same text may be added
+// under two match types.
 type KeywordTargetingOutcome struct {
 	Keyword     string
 	CriterionID string
+	MatchType   string
 	Outcome     string
 	ErrorCode   string
+}
+
+// KeywordAddition is one positive keyword to add to a live Google Ads Search ad group (G28):
+// text, the platform-neutral match type ("Exact", "Phrase" or "Broad") and an optional keyword
+// CPC bid in whole units of the account currency (0 = none, the ad group's bid applies).
+type KeywordAddition struct {
+	Text      string
+	MatchType string
+	CPCBid    float64
 }
 
 // Error codes a keyword-targeting removal may carry. Fixed vocabulary: the platform's own text
@@ -871,6 +905,9 @@ const (
 	KeywordTargetingErrNotSent  = "NOT_SENT"
 	KeywordTargetingErrNotFound = "NOT_FOUND"
 	KeywordTargetingErrRejected = "REJECTED"
+	// KeywordTargetingErrPaused: a Google Ads keyword add (G28) found the keyword already in the
+	// ad group with that match type but PAUSED; nothing was sent and it does not serve.
+	KeywordTargetingErrPaused = "PAUSED"
 	// KeywordTargetingErrWouldEmpty: not sent, because a fresh read showed the item is now the
 	// last keyword targeted (another removal landed meanwhile).
 	KeywordTargetingErrWouldEmpty = "WOULD_EMPTY"

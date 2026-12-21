@@ -215,7 +215,9 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
 		"at dispatch), and only for the traffic or leads objective; "+
-		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES); "+
+		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES; with "+
+		"adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
+		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
 		"LinkedIn whole cents; "+
 		"X at most the campaign's daily budget (X does not accept a line item bid above it). "+
 		"REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and "+
@@ -475,6 +477,11 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"is OFF unless REDDIT_BID_STRATEGIES_ENABLED is exactly \"true\". Either strategy while the flag is off, "+
 		"without bidAmount, with objective video_views, or an amount breaking the rules above is refused with "+
 		"400 \"invalid campaign config: redditConfig.bidding: ...\" before any job exists. "+
+		"REDDIT LEAD GENERATION (#946): redditConfig.objective also takes \"lead_generation\", Reddit's "+
+		"LEAD_GENERATION objective as an offsite lead campaign (no lead form): optimization_goal LEAD on the "+
+		"account pixel, bid type CPM. It is OFF unless REDDIT_LEAD_GENERATION_ENABLED is exactly \"true\"; "+
+		"while off that objective is refused with 400 \"invalid campaign config: redditConfig.objective: ...\" "+
+		"before any job exists. "+
 		"REDDIT ATTRIBUTION WINDOW (#854): redditConfig.attributionWindow (string, objective \"conversions\" "+
 		"only) is \"SEVEN_DAY_CLICKS\" or \"SEVEN_DAY_CLICKS_ONE_DAY_VIEW\", case-insensitive, sent as the "+
 		"campaign's view_through_conversion_type; omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not "+
@@ -482,6 +489,12 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
 		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
 		"config: redditConfig.attributionWindow: ...\" before any job exists. "+
+		"REDDIT TRAFFIC GOAL (#942): redditConfig.trafficGoal (string, objective \"traffic\" only) is "+
+		"\"CLICKS\" or \"LANDING_PAGE_VISIT\", case-insensitive, sent as the campaign's and the ad group's "+
+		"optimization_goal; omitted keeps CLICKS. It is OFF unless REDDIT_TRAFFIC_GOAL_ENABLED is exactly \"true\". "+
+		"A value that is not one of the two (null and blank included), any other objective, a case variant of "+
+		"the key, or the field set while the flag is off (either value) is refused with 400 \"invalid campaign "+
+		"config: redditConfig.trafficGoal: ...\" before any job exists. "+
 		"REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget optimization OFF: "+
 		"the campaign is created with is_campaign_budget_optimization false and no goal_type, goal_value, "+
 		"bid_strategy or bid_type, and each ad group carries its own goal_type (budgetType's pacing) and "+
@@ -1097,7 +1110,7 @@ var Campaign = Type("campaign", func() {
 		Format(FormatDateTime)
 		Example("2026-11-02T18:04:05Z")
 	})
-	Attribute("bidding_strategy", String, "How the campaign was CREATED to bid, as its dispatch config asked (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft Advertising create carrying the legacy `microsoftConfig.cpcBid` with no `bidding` object is recorded as `manual` (that bid is a manual starting bid), so this does not always echo an explicit `bidding.strategy`: `automatic` (the default — the platform sets every bid) or `manual` (a manual max cost-per-click bid the update-campaign-bid endpoint can change). A record of the request, not an observation: an operator may switch the strategy in the ad platform afterwards. ABSENT when not recorded — a campaign created before this field existed, an adopted campaign, or a Google Ads or email campaign — never read as `automatic`.", func() {
+	Attribute("bidding_strategy", String, "How the campaign was CREATED to bid, as its dispatch config asked (LFXV2-2665) — normally `bidding.strategy`, except that a Microsoft Advertising create carrying the legacy `microsoftConfig.cpcBid` with no `bidding` object is recorded as `manual` (that bid is a manual starting bid), so this does not always echo an explicit `bidding.strategy`: `automatic` (the default — the platform sets every bid) or `manual` (a manual max cost-per-click bid the update-campaign-bid endpoint can change; a Reddit manual CPM or CPV15 bid, #943, is recorded `manual` with no max_cpc_bid and cannot be changed there). A record of the request, not an observation: an operator may switch the strategy in the ad platform afterwards. ABSENT when not recorded — a campaign created before this field existed, an adopted campaign, or a Google Ads or email campaign — never read as `automatic`.", func() {
 		Enum("automatic", "manual")
 		Example("manual")
 	})
@@ -2259,17 +2272,39 @@ var KeywordTargetingRemovals = Type("keyword-targeting-removals", func() {
 // KeywordTargetingAdditionResult is one positive keyword add's outcome (#564 gap 12 X, #891 Reddit).
 var KeywordTargetingAdditionResult = Type("keyword-targeting-addition-result", func() {
 	Attribute("keyword", String, "The keyword this result answers, as normalized: trimmed, first spelling of a case-insensitive duplicate kept.", func() { Example("kubernetes") })
-	Attribute("criterion_id", String, "The X targeting criterion that holds the keyword: the one this request created (APPLIED), or the one the line item already had (ALREADY_PRESENT). Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose keywords have no id.", func() { Example("2kzxf") })
-	Attribute("outcome", String, "APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a broad keyword) or ad group (Reddit) already targets it, so nothing was sent; FAILED — definitely not added (see error_code); UNCONFIRMED — may have been added, read the keyword targeting again before retrying.", negativeKeywordOutcomeEnum)
-	Attribute("error_code", String, "Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent) or REJECTED (the platform refused it). The platform's own text is never returned.", func() { Example("NOT_SENT") })
+	Attribute("criterion_id", String, "The X targeting criterion, or the Google Ads ad group criterion, that holds the keyword: the one this request created (APPLIED), or the one the line item or ad group already had (ALREADY_PRESENT). Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose keywords have no id.", func() { Example("2kzxf") })
+	Attribute("outcome", String, "APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a broad keyword) or ad group (Reddit; Google Ads with the same match type, ENABLED) already targets it, so nothing was sent (on Google Ads a cpc_bid sent with it is not applied); FAILED — definitely not added (see error_code); UNCONFIRMED — may have been added, read the keyword targeting again before retrying.", negativeKeywordOutcomeEnum)
+	Attribute("error_code", String, "Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent), REJECTED (the platform refused it) or, on Google Ads, PAUSED (the ad group already holds it with that match type but PAUSED, so nothing was sent and it does not serve; remove it with apply-keyword-actions and add it again). The platform's own text is never returned.", func() { Example("NOT_SENT") })
+	Attribute("match_type", String, "Google Ads only (G28): the keyword's match type, since one text may be added under two. Absent on X and Reddit.", negativeKeywordMatchTypeEnum)
 	Required("keyword", "outcome")
+})
+
+// KeywordAdditionInput is one positive keyword for a Google Ads Search ad group (G28, #926).
+var KeywordAdditionInput = Type("keyword-addition-input", func() {
+	Attribute("text", String, "The keyword text. Letters, digits, spaces and & ' - . only (the negative add's rule); 1-80 characters after trimming, internal whitespace collapsed.", func() {
+		MinLength(1)
+		MaxLength(200)
+		Pattern(`^[\p{L}\p{M}\p{N}\s&'.\-]+$`)
+		Example("kubernetes security")
+	})
+	Attribute("match_type", String, "Exact, Phrase or Broad.", func() {
+		negativeKeywordMatchTypeEnum()
+		Example("Phrase")
+	})
+	Attribute("cpc_bid", Float64, "Optional: the keyword's own max CPC in whole units of the ad account's currency (the create path's googleAdsConfig.keywords[].cpcBid, #869): 0.01 to 100000, 0 or absent for none (the ad group's bid applies). Only on a Manual CPC campaign; otherwise 409.", func() {
+		Minimum(0)
+		Maximum(100000)
+		Example(1.5)
+	})
+	Required("text", "match_type")
 })
 
 // KeywordTargetingAdditions is the outcome of an add-keyword-targeting request.
 var KeywordTargetingAdditions = Type("keyword-targeting-additions", func() {
 	Attribute("campaign_id", String, "The campaign whose targeting was changed", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
-	Attribute("results", ArrayOf(KeywordTargetingAdditionResult), "Exactly one entry per DISTINCT requested keyword after normalization (trimmed; a case-insensitive repeat is dropped, first spelling kept), in request order. On X one POST per keyword sent, each with its own outcome; on Reddit one PATCH carries every new keyword, which share its outcome.")
-	Attribute("applied_count", Int, "How many requested keywords the line item now targets: results whose outcome is APPLIED or ALREADY_PRESENT.", func() { Example(2) })
+	Attribute("ad_group_id", String, "Google Ads only (G28): the ad group the keywords were added to. Absent on X and Reddit.", func() { Example("158201342877") })
+	Attribute("results", ArrayOf(KeywordTargetingAdditionResult), "Exactly one entry per DISTINCT requested keyword after normalization (trimmed; a case-insensitive repeat is dropped, first spelling kept; on Google Ads per text and match type), in request order. On X one POST per keyword sent, each with its own outcome; on Reddit one PATCH carries every new keyword, which share its outcome; on Google Ads one mutate per keyword, each with its own outcome.")
+	Attribute("applied_count", Int, "How many requested keywords the line item or ad group now targets: results whose outcome is APPLIED or ALREADY_PRESENT.", func() { Example(2) })
 	Required("campaign_id", "results", "applied_count")
 	// A type-level example, for the reason NegativeKeywords has one: two results, both now
 	// targeted, so applied_count is 2.
@@ -2466,6 +2501,17 @@ var RedditEntityStatusChange = Type("reddit-entity-status-change", func() {
 	Attribute("deliberately_paused", Boolean, "This service's record after the call: true when the campaign row now holds a DELIBERATE pause of this ad group or ad, so toggle-campaign-status ACTIVE leaves it PAUSED; false after a confirmed resume. It is this service's record, not Reddit's.", func() { Example(true) })
 	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES when the call records or clears the deliberate pause; otherwise it is UNCHANGED — the entity's status itself is not stored on the campaign row.")
 	Required("campaign_id", "entity", "entity_id", "requested_status", "outcome", "deliberately_paused")
+})
+
+// RedditAdCreativeChange is the outcome of change-reddit-ad-creative (cs#945).
+var RedditAdCreativeChange = Type("reddit-ad-creative-change", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("ad_id", String, "The Reddit id of the ad whose creative was changed", func() { Example("2054937812345678999") })
+	Attribute("post_id", String, "The NEW promoted post this call authored, which the ad now shows.", func() { Example("t3_1abcdef") })
+	Attribute("previous_post_id", String, "The post the ad showed before, as the pre-write read observed it. That post is NOT deleted, and other ads may still use it: a split create points the ads of every ad group at the same post. Absent when Reddit reported none.", func() { Example("t3_0fedcba") })
+	Attribute("click_url_changed", Boolean, "true when `click_url` was supplied and sent as the ad's new click URL; false when the ad kept its click URL (the new post then points at it).", func() { Example(false) })
+	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES only when the campaign row records the ad's post (a one-ad-per-variant create's `variantAds`), which is updated to the new post; otherwise it is UNCHANGED.")
+	Required("campaign_id", "ad_id", "post_id", "click_url_changed")
 })
 
 // RedditCampaignEntity is one ad group or ad a Reddit campaign's create recorded, as
@@ -3238,6 +3284,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, " +
 			"is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED " +
 			"is off (#854). " +
+			"So is a redditConfig.trafficGoal that is not CLICKS or LANDING_PAGE_VISIT, is sent with an objective " +
+			"other than traffic, or is sent while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). " +
 			"So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while " +
 			"REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). " +
 			"So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent " +
@@ -4505,7 +4553,25 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"whitespace) are ALREADY_PRESENT and not sent, the rest share the PATCH's outcome, and no result carries a " +
 			"criterion_id. A campaign with no keyword-targeted ad group is **409** — none is created; over Reddit's " +
 			"1000 keywords on the ad group is **409**. OFF until REDDIT_KEYWORD_ADD_ENABLED and " +
-			"REDDIT_KEYWORD_TARGETING_WRITES_ENABLED are both \"true\". Any other platform is **400**. The rest of this " +
+			"REDDIT_KEYWORD_TARGETING_WRITES_ENABLED are both \"true\". " +
+			"GOOGLE ADS (G28, #926): send `keyword_entries` ({text, match_type, cpc_bid?}) instead of `keywords`, and " +
+			"`ad_group_id` naming an ad group the campaign row records (optional when it records exactly one; several " +
+			"without one is **409**; one it does not record is **400**). The campaign must be a live SEARCH campaign " +
+			"(otherwise **409**; gone or REMOVED in Google Ads is **404**) and a cpc_bid needs Manual CPC bidding (otherwise **409**). " +
+			"Before Google is contacted, a campaign with no platform campaign id (or one that is not a Google Ads campaign " +
+			"id) or no recorded ad group, one that does not " +
+			"record the customer it was created under, and one whose project connection now resolves to another customer " +
+			"are each **409**. The connection is the project's own, or the LF system one it falls back to: a project " +
+			"connection that cannot be used as configured (including a stored account id that is not digits only) is " +
+			"**409**, an unusable LF system connection is **500**. The create path's keyword " +
+			"rules apply (1-80 characters, the negative add's characters, a case-insensitive repeat of text and match " +
+			"type dropped, the same keyword with two bids 400). The ad group's live keywords are read first: one already " +
+			"there with the same match type is ALREADY_PRESENT with its criterion_id and not sent (a cpc_bid sent with it is not " +
+			"applied), and one there PAUSED is FAILED with error_code PAUSED, also not sent. Each other keyword is " +
+			"its own adGroupCriteria:mutate, sent once, in order: APPLIED (+ criterion_id), FAILED REJECTED (the next " +
+			"keyword is still sent), or UNCONFIRMED, after which the rest are FAILED NOT_SENT. Results carry match_type and " +
+			"the response carries ad_group_id. OFF until GOOGLE_ADS_KEYWORD_ADD_ENABLED is \"true\". " +
+			"Any other platform is **400**. The rest of this " +
 			"description is X's. " +
 			"A MUTATION on a live paid campaign that can WIDEN delivery, guarded like the removal, all before X is mutated: the " +
 			"batch, the campaign's provisioning, its recorded ad account (a row that records none is refused, never assumed) " +
@@ -4539,12 +4605,29 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("keywords", ArrayOf(String, func() {
 				MinLength(1)
 				MaxLength(200)
-			}), "The keywords to add (broad keywords on X): 1-80 characters each after trimming, no control character.", func() {
-				MinLength(1)
+			}), "X and Reddit: the keywords to add (broad keywords on X): 1-80 characters each after trimming, no control character. Required there; refused on Google Ads, which takes keyword_entries. No schema minimum: the field is absent on Google Ads, so the 1-20 rule is the service's.", func() {
 				MaxLength(20)
 				Example([]string{"kubernetes", "cloud native"})
 			})
-			Required("project_id", "brief_id", "campaign_id", "keywords")
+			Attribute("keyword_entries", ArrayOf(KeywordAdditionInput), "Google Ads only (G28): the keywords to add, each with its match type and optional CPC bid. Required there; refused on X and Reddit. No schema minimum: the field is absent on X and Reddit, so the 1-20 rule is the service's.", func() {
+				MaxLength(20)
+			})
+			Attribute("ad_group_id", String, "Google Ads only (G28): the ad group to add to, one this service created for the campaign. Optional when the campaign records exactly one ad group.", func() {
+				Pattern(`^[1-9][0-9]{0,18}$`)
+				Example("158201342877")
+			})
+			Required("project_id", "brief_id", "campaign_id")
+			// One example per platform: the two bodies are exclusive, so a generated example that
+			// combined keywords, keyword_entries and ad_group_id would be refused on every platform.
+			Example("X or Reddit", map[string]any{
+				"project_id": "cncf", "brief_id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "campaign_id": "6f9619ff-8b86-d011-b42d-00c04fc964fe",
+				"keywords": []string{"kubernetes", "cloud native"},
+			})
+			Example("Google Ads", map[string]any{
+				"project_id": "cncf", "brief_id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "campaign_id": "6f9619ff-8b86-d011-b42d-00c04fc964fe",
+				"keyword_entries": []map[string]any{{"text": "kubecon", "match_type": "Exact", "cpc_bid": 1.5}},
+				"ad_group_id":     "158201342877",
+			})
 		})
 		Result(KeywordTargetingAdditions)
 		commonBriefErrors()
@@ -4788,6 +4871,75 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		})
 	})
 
+	Method("change-reddit-ad-creative", func() {
+		Description("Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW promoted post the way the create authors an image post (always an IMAGE post, with this headline, call to action and image, from a stored image asset of this brief or an image URL; comments are off and no display URL is sent, whatever the original create set) and point the ad at it with ONE PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The ad's previous post is not deleted, and other ads may still use it: a split create points the ads of every ad group at the same post. " +
+			"Refused with 400 before anything else unless the deployment sets REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly \"true\" (off by default until a live change is verified on a paused test campaign). A MUTATION on a live paid campaign, guarded like toggle-reddit-ad-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"EVERY INPUT IS VALIDATED BEFORE ANY REQUEST, with the create path's rules (400, nothing sent): `headline` is required, at most 300 characters; `call_to_action` is one of Reddit's labels (default Learn More); exactly one of `image_url` (a public absolute http(s) URL with no embedded credentials) or `image_asset_id` (an image stored for THIS brief through upload-creative-asset, which needs the stored-asset path enabled); `click_url`, when given, is an absolute http(s) URL with a well-formed query and no embedded credentials, sent as given (no UTM parameters are added). " +
+			"The campaign must be in a toggleable state or 'created_degraded' (409 otherwise), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The ad must be one this service RECORDED for the campaign when it created it (the ads toggle-reddit-ad-status accepts); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection's is 409. The ad is then READ (GET /ads/{id}) and must be reported under the connection's ad account, THIS campaign and the ad group the campaign records it in (409 otherwise); an ad Reddit reports ARCHIVED or DELETED is 409. Without `click_url` the new post points at the ad's current click URL, and an ad that reports none usable is 400 — all before anything is written. " +
+			"Then the post is authored and the ad PATCHed: 200 when Reddit confirms the PATCH. A post Reddit definitely refused is 503 saying nothing was changed. A post whose creation is unconfirmed is 503 saying a post MAY exist and the ad was not changed. A PATCH Reddit refused after the post was authored is 503 naming the new post, which exists attached to no ad, and saying the ad STILL SHOWS its old post; a PATCH whose outcome is unknown is 503 naming the new post and saying the ad may show either — read the ad in Reddit Ads Manager before retrying — and the campaign's write lock is held for a cooldown. A retry after any of these authors another post. " +
+			"When the campaign row records the ad's post (`variantAds` of a one-ad-per-variant create), that record is updated to the new post and the ETag changes; if that write fails the answer is 409 (row changed or deleted concurrently) or 503, both stating that the creative WAS changed on Reddit; when the database did not confirm the write, the 503 says the record and the ETag may or may not have changed, so read the campaign for a fresh ETag before changing it again. No Reddit connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but Reddit is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			// Interpolated into the Reddit path, so the Pattern is the transport's half of the
+			// path-injection guard reddit.ValidateEntityID repeats (TestRedditEntityIDPattern_MatchesPlatformValidator).
+			Attribute("ad_id", String, "The Reddit ad id: letters, digits and underscores, at most 64.", func() {
+				Pattern(`^[A-Za-z0-9_]+$`)
+				MaxLength(64)
+				Example("2054937812345678999")
+			})
+			ifMatchAttr()
+			// The bounds mirror reddit.ValidateAdCreative (maxRedditHeadlineRunes); Goa counts runes, and
+			// trimming stays a runtime rule.
+			Attribute("headline", String, "The new promoted post's headline: required, at most 300 characters.", func() {
+				MinLength(1)
+				MaxLength(300)
+				Example("KubeCon + CloudNativeCon Europe: register now")
+			})
+			Attribute("call_to_action", String, "The post's call-to-action button label, one of Reddit's labels (case-insensitive, e.g. \"Learn More\", \"Sign Up\", \"Buy Tickets\"). Default Learn More.", func() { Example("Sign Up") })
+			Attribute("image_url", String, "The post's image as a public absolute http(s) URL Reddit fetches and re-hosts. Supply exactly one of image_url or image_asset_id.", func() {
+				MaxLength(2048)
+				Example("https://events.example.org/banner.png")
+			})
+			Attribute("image_asset_id", String, "The post's image as a creative asset stored for THIS brief (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived signed URL. Supply exactly one of image_url or image_asset_id.", func() {
+				Format(FormatUUID)
+				Example("0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11")
+			})
+			Attribute("click_url", String, "Optional new destination: the new post's destination URL AND the ad's new click URL, sent as given. Omit to keep the ad's current click URL.", func() {
+				MaxLength(2048)
+				Example("https://events.example.org/register?utm_source=reddit")
+			})
+			// A WHOLE-PAYLOAD example, because the attribute examples above combine into a body carrying
+			// BOTH image_url and image_asset_id, which ValidateAdCreative refuses (exactly one image source).
+			Example(map[string]any{
+				"project_id":     "cncf",
+				"brief_id":       "6f1c2b9e-8d4a-4f3b-9c2e-1a7d5e0b3c41",
+				"campaign_id":    "9d2e4f6a-1b3c-4d5e-8f7a-0b1c2d3e4f5a",
+				"ad_id":          "2054937812345678999",
+				"if_match":       "3",
+				"headline":       "KubeCon + CloudNativeCon Europe: register now",
+				"call_to_action": "Learn More",
+				"image_asset_id": "0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11",
+			})
+			Required("project_id", "brief_id", "campaign_id", "ad_id", "headline")
+		})
+		Result(RedditAdCreativeChange)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
 	Method("delete-campaign", func() {
 		Description("Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes the campaign from this service and frees its (brief, platform) slot so the brief can be re-dispatched to that platform. It does NOT delete, pause, or otherwise modify the campaign on the ad platform — a campaign already created upstream keeps running and spending until it is stopped there. Use the status-toggle endpoint to pause it first. A campaign that is mid-dispatch returns 409.")
 		Payload(func() {
@@ -4876,6 +5028,12 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	// The per-creative performance read (#917). Same reason: a helper call keeps its contract in
 	// its own file.
 	creativePerformanceMethod()
+
+	// The search terms read (#935). Same reason.
+	searchTermsMethod()
+
+	// The per-conversion-rule read (#938). Same reason.
+	conversionPerformanceMethod()
 })
 
 // ─── shared DSL helpers for briefs ───

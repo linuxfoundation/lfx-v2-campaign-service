@@ -11801,6 +11801,212 @@ func DecodeListRedditAdsPixelsResponse(decoder func(*http.Response) goahttp.Deco
 	}
 }
 
+// BuildCreateRedditAdsRetargetingAudienceRequest instantiates a HTTP request
+// object with method and path set to call the
+// "lfx-v2-campaign-service-connections" service
+// "create-reddit-ads-retargeting-audience" endpoint
+func (c *Client) BuildCreateRedditAdsRetargetingAudienceRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", "*lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CreateRedditAdsRetargetingAudienceLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeCreateRedditAdsRetargetingAudienceRequest returns an encoder for
+// requests sent to the lfx-v2-campaign-service-connections
+// create-reddit-ads-retargeting-audience server.
+func EncodeCreateRedditAdsRetargetingAudienceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", "*lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewCreateRedditAdsRetargetingAudienceRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+		}
+		return nil
+	}
+}
+
+// DecodeCreateRedditAdsRetargetingAudienceResponse returns a decoder for
+// responses returned by the lfx-v2-campaign-service-connections
+// create-reddit-ads-retargeting-audience endpoint. restoreBody controls
+// whether the response body should be restored after having been read.
+// DecodeCreateRedditAdsRetargetingAudienceResponse may return the following
+// errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeCreateRedditAdsRetargetingAudienceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body CreateRedditAdsRetargetingAudienceResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			err = ValidateCreateRedditAdsRetargetingAudienceResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			res := NewCreateRedditAdsRetargetingAudienceRedditAdsRetargetingAudienceCreated(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body CreateRedditAdsRetargetingAudienceBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			err = ValidateCreateRedditAdsRetargetingAudienceBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			return nil, NewCreateRedditAdsRetargetingAudienceBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body CreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			err = ValidateCreateRedditAdsRetargetingAudienceServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			return nil, NewCreateRedditAdsRetargetingAudienceServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body CreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			err = ValidateCreateRedditAdsRetargetingAudienceInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			return nil, NewCreateRedditAdsRetargetingAudienceInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body CreateRedditAdsRetargetingAudienceNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			err = ValidateCreateRedditAdsRetargetingAudienceNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			return nil, NewCreateRedditAdsRetargetingAudienceNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body CreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			err = ValidateCreateRedditAdsRetargetingAudiencePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			return nil, NewCreateRedditAdsRetargetingAudiencePayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body CreateRedditAdsRetargetingAudienceUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			err = ValidateCreateRedditAdsRetargetingAudienceUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			return nil, NewCreateRedditAdsRetargetingAudienceUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildSearchRedditAdsTargetingRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-connections"
 // service "search-reddit-ads-targeting" endpoint
@@ -20916,6 +21122,9 @@ func unmarshalAccountMonitorCampaignResponseBodyToLfxv2campaignserviceconnection
 	if v.CreativeReview != nil {
 		res.CreativeReview = unmarshalLinkedinCreativeReviewResponseBodyToLfxv2campaignserviceconnectionsLinkedinCreativeReview(v.CreativeReview)
 	}
+	if v.Engagement != nil {
+		res.Engagement = unmarshalLinkedinEngagementResponseBodyToLfxv2campaignserviceconnectionsLinkedinEngagement(v.Engagement)
+	}
 	if v.AdRejectionReasons != nil {
 		res.AdRejectionReasons = make([]string, len(v.AdRejectionReasons))
 		for i, val := range v.AdRejectionReasons {
@@ -20999,6 +21208,24 @@ func unmarshalLinkedinCreativeStatusResponseBodyToLfxv2campaignserviceconnection
 		for i, val := range v.ServingHoldReasonsRaw {
 			res.ServingHoldReasonsRaw[i] = val
 		}
+	}
+
+	return res
+}
+
+// unmarshalLinkedinEngagementResponseBodyToLfxv2campaignserviceconnectionsLinkedinEngagement
+// builds a value of type *lfxv2campaignserviceconnections.LinkedinEngagement
+// from a value of type *LinkedinEngagementResponseBody.
+func unmarshalLinkedinEngagementResponseBodyToLfxv2campaignserviceconnectionsLinkedinEngagement(v *LinkedinEngagementResponseBody) *lfxv2campaignserviceconnections.LinkedinEngagement {
+	res := &lfxv2campaignserviceconnections.LinkedinEngagement{
+		VideoViews:                       v.VideoViews,
+		VideoCompletions:                 v.VideoCompletions,
+		LandingPageClicks:                v.LandingPageClicks,
+		TotalEngagements:                 v.TotalEngagements,
+		DocumentFirstQuartileCompletions: v.DocumentFirstQuartileCompletions,
+		DocumentCompletions:              v.DocumentCompletions,
+		Reach:                            v.Reach,
+		Frequency:                        v.Frequency,
 	}
 
 	return res

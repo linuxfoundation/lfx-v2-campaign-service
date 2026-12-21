@@ -30,6 +30,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/infrastructure/metrics"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/membudget"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/middleware"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/service"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/log"
 
@@ -172,6 +173,13 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.SearchRedditAdsTargeting = refuseMalformedQuery(
 		&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage},
 		encodeRedditTargetingErr, connServer.SearchRedditAdsTargeting)
+	// The Reddit retargeting audience create (#947) answers "not supported" while its flag is off
+	// whatever the body holds. The generated handler decodes and validates the body before the
+	// service runs, so without this gate `{}` or an unknown type would get a validation error
+	// instead. Written through the route's generated error encoder, as the service's own 400 is.
+	connServer.CreateRedditAdsRetargetingAudience = gateRedditAudienceCreate(
+		connsvcsvr.EncodeCreateRedditAdsRetargetingAudienceError(nonEchoingResponseEncoder, nil),
+		connServer.CreateRedditAdsRetargetingAudience)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {
@@ -445,4 +453,22 @@ var untracedPaths = map[string]struct{}{
 func shouldTrace(path string) bool {
 	_, skip := untracedPaths[path]
 	return !skip
+}
+
+// gateRedditAudienceCreate answers the Reddit retargeting audience create with the service's typed
+// "not supported" 400 (service.RedditAudienceCreateDisabledError) while
+// REDDIT_AUDIENCE_CREATE_ENABLED is off, BEFORE next decodes the body, so a disabled deployment
+// gives that answer whatever the body holds. The flag is read per request, like the service's own
+// gate, which stays in place for every caller that does not come through this handler. encodeErr
+// is the route's generated error encoder, so the generated client decodes the answer as the
+// route's BadRequestError.
+func gateRedditAudienceCreate(encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if !service.RedditAudienceCreateEnabled() {
+			// The status line is already written if encoding fails; nothing more can be sent.
+			_ = encodeErr(r.Context(), w, service.RedditAudienceCreateDisabledError())
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }

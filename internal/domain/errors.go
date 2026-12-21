@@ -713,6 +713,14 @@ var (
 	// performance read (#917: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrCreativePerformanceUnsupported = errors.New("creative performance is not supported for this platform")
 
+	// ErrSearchTermsUnsupported indicates the campaign's platform has no search terms read (#935:
+	// Google Ads only). The platform is never contacted; mapped to 400.
+	ErrSearchTermsUnsupported = errors.New("search terms are not supported for this platform")
+
+	// ErrConversionPerformanceUnsupported indicates the campaign's platform has no per-conversion-rule
+	// read (#938: LinkedIn only). The platform is never contacted; mapped to 400.
+	ErrConversionPerformanceUnsupported = errors.New("conversion performance is not supported for this platform")
+
 	// ErrKeywordTargetingInvalid indicates a keyword-targeting removal was refused as a permanent
 	// input fault: empty or over-long, an item naming the wrong field for the platform, the same
 	// keyword twice, a keyword the current targeting does not contain, or a missing or misplaced
@@ -738,6 +746,21 @@ var (
 	// ErrKeywordTargetingUnaddressable, which sets the status; the service checks it first to say
 	// why. Mapped to 409 with nothing changed.
 	ErrNoKeywordAdGroup = errors.New("the campaign has no keyword ad group")
+
+	// ErrKeywordAddNotSearch indicates a Google Ads positive keyword add (G28, #926) refused
+	// because the campaign is not a Search campaign: only Search ad groups serve on keywords this
+	// way. Decided from a READ before any write, so nothing was changed. Mapped to 409.
+	ErrKeywordAddNotSearch = errors.New("keywords can be added to a Google Ads Search campaign only")
+
+	// ErrKeywordAddBidNotManualCPC indicates a Google Ads keyword add (G28) carrying a CPC bid on
+	// a campaign whose bidding strategy is not Manual CPC: Google would store the bid and never
+	// use it (the create path refuses the same, #869). Nothing was changed. Mapped to 409.
+	ErrKeywordAddBidNotManualCPC = errors.New("a keyword CPC bid applies under Manual CPC bidding only")
+
+	// ErrKeywordAddAdGroupNotOwned indicates a Google Ads keyword add (G28) naming an ad group
+	// this service did not record creating for the campaign. Refused before Google is contacted;
+	// mapped to 400.
+	ErrKeywordAddAdGroupNotOwned = errors.New("the ad group is not one this service created for the campaign")
 
 	// ErrKeywordTargetingChanged indicates a Reddit removal whose revision no longer matches the
 	// ad group's targeting: someone changed it since the caller read it. Nothing was written;
@@ -835,6 +858,16 @@ var (
 	// ErrRedditEntityUnwritable indicates the ad group or ad is ARCHIVED or DELETED on Reddit, so a
 	// pause/resume cannot address it. Nothing was changed; mapped to 409 (cs#900).
 	ErrRedditEntityUnwritable = errors.New("the ad group's or ad's status cannot be changed")
+
+	// ErrRedditAdCreativeUnsupported indicates a creative change of one ad (cs#945) on a campaign
+	// whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrRedditAdCreativeUnsupported = errors.New("ad creative changes are supported for Reddit campaigns only")
+
+	// ErrRedditAdCreativeInvalid indicates a new ad creative (cs#945) this service refuses: its
+	// headline, call to action, image or click URL breaks the create path's rules, or it names a
+	// stored image asset that cannot be used. Decided before any write; the wrapped
+	// domain.PreflightRefusal carries the operator-safe reason. Mapped to 400.
+	ErrRedditAdCreativeInvalid = errors.New("the new reddit ad creative is not valid")
 
 	// ErrRedditHeldAdGroupActive refuses a Reddit campaign ACTIVATE when an ad group the row holds as
 	// deliberately paused is ACTIVE on Reddit: activating the campaign would let it serve, so nothing

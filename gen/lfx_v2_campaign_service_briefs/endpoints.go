@@ -16,63 +16,66 @@ import (
 
 // Endpoints wraps the "lfx-v2-campaign-service-briefs" service endpoints.
 type Endpoints struct {
-	CreateBrief                    goa.Endpoint
-	FindBrief                      goa.Endpoint
-	GetBrief                       goa.Endpoint
-	UpdateBrief                    goa.Endpoint
-	ApproveBrief                   goa.Endpoint
-	DeleteBrief                    goa.Endpoint
-	FetchEventURL                  goa.Endpoint
-	UploadCreativeAsset            goa.Endpoint
-	ListCreativeAssets             goa.Endpoint
-	GetCreativeAsset               goa.Endpoint
-	GetAssetPlan                   goa.Endpoint
-	DeleteCreativeAsset            goa.Endpoint
-	CreateCampaigns                goa.Endpoint
-	CreateSendWorkflow             goa.Endpoint
-	AdoptCampaign                  goa.Endpoint
-	GetCampaign                    goa.Endpoint
-	GetCampaignMetrics             goa.Endpoint
-	GetCampaignSettings            goa.Endpoint
-	GetBriefMetrics                goa.Endpoint
-	GenerateEmailCopy              goa.Endpoint
-	UpdateCampaign                 goa.Endpoint
-	ToggleCampaignStatus           goa.Endpoint
-	UpdateCampaignBudget           goa.Endpoint
-	UpdateCampaignBid              goa.Endpoint
-	UpdateCampaignTargeting        goa.Endpoint
-	GetCampaignTargeting           goa.Endpoint
-	UpdateCampaignSchedule         goa.Endpoint
-	ApplyKeywordActions            goa.Endpoint
-	AddNegativeKeywords            goa.Endpoint
-	GetKeywordTargeting            goa.Endpoint
-	GetCampaignAdStrength          goa.Endpoint
-	RemoveKeywordTargeting         goa.Endpoint
-	AddKeywordTargeting            goa.Endpoint
-	ListMetaAdSets                 goa.Endpoint
-	ListMetaAds                    goa.Endpoint
-	ToggleMetaAdSetStatus          goa.Endpoint
-	ToggleMetaAdStatus             goa.Endpoint
-	ListRedditCampaignEntities     goa.Endpoint
-	ToggleRedditAdGroupStatus      goa.Endpoint
-	ToggleRedditAdStatus           goa.Endpoint
-	DeleteCampaign                 goa.Endpoint
-	AbandonCampaign                goa.Endpoint
-	GetJob                         goa.Endpoint
-	StartEmailWizardPlan           goa.Endpoint
-	PlanEmailWizard                goa.Endpoint
-	GenerateWizardContent          goa.Endpoint
-	UpdateWizardSections           goa.Endpoint
-	CloneWizardEmail               goa.Endpoint
-	SetWizardSendList              goa.Endpoint
-	ChatWizardTurn                 goa.Endpoint
-	GetWizardSession               goa.Endpoint
-	GetEmailConfiguration          goa.Endpoint
-	ResolveEmailConfiguration      goa.Endpoint
-	ValidateEmailConfiguration     goa.Endpoint
-	ApproveEmailConfiguration      goa.Endpoint
-	StageEmailConfiguration        goa.Endpoint
-	GetCampaignCreativePerformance goa.Endpoint
+	CreateBrief                      goa.Endpoint
+	FindBrief                        goa.Endpoint
+	GetBrief                         goa.Endpoint
+	UpdateBrief                      goa.Endpoint
+	ApproveBrief                     goa.Endpoint
+	DeleteBrief                      goa.Endpoint
+	FetchEventURL                    goa.Endpoint
+	UploadCreativeAsset              goa.Endpoint
+	ListCreativeAssets               goa.Endpoint
+	GetCreativeAsset                 goa.Endpoint
+	GetAssetPlan                     goa.Endpoint
+	DeleteCreativeAsset              goa.Endpoint
+	CreateCampaigns                  goa.Endpoint
+	CreateSendWorkflow               goa.Endpoint
+	AdoptCampaign                    goa.Endpoint
+	GetCampaign                      goa.Endpoint
+	GetCampaignMetrics               goa.Endpoint
+	GetCampaignSettings              goa.Endpoint
+	GetBriefMetrics                  goa.Endpoint
+	GenerateEmailCopy                goa.Endpoint
+	UpdateCampaign                   goa.Endpoint
+	ToggleCampaignStatus             goa.Endpoint
+	UpdateCampaignBudget             goa.Endpoint
+	UpdateCampaignBid                goa.Endpoint
+	UpdateCampaignTargeting          goa.Endpoint
+	GetCampaignTargeting             goa.Endpoint
+	UpdateCampaignSchedule           goa.Endpoint
+	ApplyKeywordActions              goa.Endpoint
+	AddNegativeKeywords              goa.Endpoint
+	GetKeywordTargeting              goa.Endpoint
+	GetCampaignAdStrength            goa.Endpoint
+	RemoveKeywordTargeting           goa.Endpoint
+	AddKeywordTargeting              goa.Endpoint
+	ListMetaAdSets                   goa.Endpoint
+	ListMetaAds                      goa.Endpoint
+	ToggleMetaAdSetStatus            goa.Endpoint
+	ToggleMetaAdStatus               goa.Endpoint
+	ListRedditCampaignEntities       goa.Endpoint
+	ToggleRedditAdGroupStatus        goa.Endpoint
+	ToggleRedditAdStatus             goa.Endpoint
+	ChangeRedditAdCreative           goa.Endpoint
+	DeleteCampaign                   goa.Endpoint
+	AbandonCampaign                  goa.Endpoint
+	GetJob                           goa.Endpoint
+	StartEmailWizardPlan             goa.Endpoint
+	PlanEmailWizard                  goa.Endpoint
+	GenerateWizardContent            goa.Endpoint
+	UpdateWizardSections             goa.Endpoint
+	CloneWizardEmail                 goa.Endpoint
+	SetWizardSendList                goa.Endpoint
+	ChatWizardTurn                   goa.Endpoint
+	GetWizardSession                 goa.Endpoint
+	GetEmailConfiguration            goa.Endpoint
+	ResolveEmailConfiguration        goa.Endpoint
+	ValidateEmailConfiguration       goa.Endpoint
+	ApproveEmailConfiguration        goa.Endpoint
+	StageEmailConfiguration          goa.Endpoint
+	GetCampaignCreativePerformance   goa.Endpoint
+	GetCampaignSearchTerms           goa.Endpoint
+	GetCampaignConversionPerformance goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "lfx-v2-campaign-service-briefs"
@@ -81,63 +84,66 @@ func NewEndpoints(s Service) *Endpoints {
 	// Casting service to Auther interface
 	a := s.(Auther)
 	return &Endpoints{
-		CreateBrief:                    NewCreateBriefEndpoint(s, a.JWTAuth),
-		FindBrief:                      NewFindBriefEndpoint(s, a.JWTAuth),
-		GetBrief:                       NewGetBriefEndpoint(s, a.JWTAuth),
-		UpdateBrief:                    NewUpdateBriefEndpoint(s, a.JWTAuth),
-		ApproveBrief:                   NewApproveBriefEndpoint(s, a.JWTAuth),
-		DeleteBrief:                    NewDeleteBriefEndpoint(s, a.JWTAuth),
-		FetchEventURL:                  NewFetchEventURLEndpoint(s, a.JWTAuth),
-		UploadCreativeAsset:            NewUploadCreativeAssetEndpoint(s, a.JWTAuth),
-		ListCreativeAssets:             NewListCreativeAssetsEndpoint(s, a.JWTAuth),
-		GetCreativeAsset:               NewGetCreativeAssetEndpoint(s, a.JWTAuth),
-		GetAssetPlan:                   NewGetAssetPlanEndpoint(s, a.JWTAuth),
-		DeleteCreativeAsset:            NewDeleteCreativeAssetEndpoint(s, a.JWTAuth),
-		CreateCampaigns:                NewCreateCampaignsEndpoint(s, a.JWTAuth),
-		CreateSendWorkflow:             NewCreateSendWorkflowEndpoint(s, a.JWTAuth),
-		AdoptCampaign:                  NewAdoptCampaignEndpoint(s, a.JWTAuth),
-		GetCampaign:                    NewGetCampaignEndpoint(s, a.JWTAuth),
-		GetCampaignMetrics:             NewGetCampaignMetricsEndpoint(s, a.JWTAuth),
-		GetCampaignSettings:            NewGetCampaignSettingsEndpoint(s, a.JWTAuth),
-		GetBriefMetrics:                NewGetBriefMetricsEndpoint(s, a.JWTAuth),
-		GenerateEmailCopy:              NewGenerateEmailCopyEndpoint(s, a.JWTAuth),
-		UpdateCampaign:                 NewUpdateCampaignEndpoint(s, a.JWTAuth),
-		ToggleCampaignStatus:           NewToggleCampaignStatusEndpoint(s, a.JWTAuth),
-		UpdateCampaignBudget:           NewUpdateCampaignBudgetEndpoint(s, a.JWTAuth),
-		UpdateCampaignBid:              NewUpdateCampaignBidEndpoint(s, a.JWTAuth),
-		UpdateCampaignTargeting:        NewUpdateCampaignTargetingEndpoint(s, a.JWTAuth),
-		GetCampaignTargeting:           NewGetCampaignTargetingEndpoint(s, a.JWTAuth),
-		UpdateCampaignSchedule:         NewUpdateCampaignScheduleEndpoint(s, a.JWTAuth),
-		ApplyKeywordActions:            NewApplyKeywordActionsEndpoint(s, a.JWTAuth),
-		AddNegativeKeywords:            NewAddNegativeKeywordsEndpoint(s, a.JWTAuth),
-		GetKeywordTargeting:            NewGetKeywordTargetingEndpoint(s, a.JWTAuth),
-		GetCampaignAdStrength:          NewGetCampaignAdStrengthEndpoint(s, a.JWTAuth),
-		RemoveKeywordTargeting:         NewRemoveKeywordTargetingEndpoint(s, a.JWTAuth),
-		AddKeywordTargeting:            NewAddKeywordTargetingEndpoint(s, a.JWTAuth),
-		ListMetaAdSets:                 NewListMetaAdSetsEndpoint(s, a.JWTAuth),
-		ListMetaAds:                    NewListMetaAdsEndpoint(s, a.JWTAuth),
-		ToggleMetaAdSetStatus:          NewToggleMetaAdSetStatusEndpoint(s, a.JWTAuth),
-		ToggleMetaAdStatus:             NewToggleMetaAdStatusEndpoint(s, a.JWTAuth),
-		ListRedditCampaignEntities:     NewListRedditCampaignEntitiesEndpoint(s, a.JWTAuth),
-		ToggleRedditAdGroupStatus:      NewToggleRedditAdGroupStatusEndpoint(s, a.JWTAuth),
-		ToggleRedditAdStatus:           NewToggleRedditAdStatusEndpoint(s, a.JWTAuth),
-		DeleteCampaign:                 NewDeleteCampaignEndpoint(s, a.JWTAuth),
-		AbandonCampaign:                NewAbandonCampaignEndpoint(s, a.JWTAuth),
-		GetJob:                         NewGetJobEndpoint(s, a.JWTAuth),
-		StartEmailWizardPlan:           NewStartEmailWizardPlanEndpoint(s, a.JWTAuth),
-		PlanEmailWizard:                NewPlanEmailWizardEndpoint(s, a.JWTAuth),
-		GenerateWizardContent:          NewGenerateWizardContentEndpoint(s, a.JWTAuth),
-		UpdateWizardSections:           NewUpdateWizardSectionsEndpoint(s, a.JWTAuth),
-		CloneWizardEmail:               NewCloneWizardEmailEndpoint(s, a.JWTAuth),
-		SetWizardSendList:              NewSetWizardSendListEndpoint(s, a.JWTAuth),
-		ChatWizardTurn:                 NewChatWizardTurnEndpoint(s, a.JWTAuth),
-		GetWizardSession:               NewGetWizardSessionEndpoint(s, a.JWTAuth),
-		GetEmailConfiguration:          NewGetEmailConfigurationEndpoint(s, a.JWTAuth),
-		ResolveEmailConfiguration:      NewResolveEmailConfigurationEndpoint(s, a.JWTAuth),
-		ValidateEmailConfiguration:     NewValidateEmailConfigurationEndpoint(s, a.JWTAuth),
-		ApproveEmailConfiguration:      NewApproveEmailConfigurationEndpoint(s, a.JWTAuth),
-		StageEmailConfiguration:        NewStageEmailConfigurationEndpoint(s, a.JWTAuth),
-		GetCampaignCreativePerformance: NewGetCampaignCreativePerformanceEndpoint(s, a.JWTAuth),
+		CreateBrief:                      NewCreateBriefEndpoint(s, a.JWTAuth),
+		FindBrief:                        NewFindBriefEndpoint(s, a.JWTAuth),
+		GetBrief:                         NewGetBriefEndpoint(s, a.JWTAuth),
+		UpdateBrief:                      NewUpdateBriefEndpoint(s, a.JWTAuth),
+		ApproveBrief:                     NewApproveBriefEndpoint(s, a.JWTAuth),
+		DeleteBrief:                      NewDeleteBriefEndpoint(s, a.JWTAuth),
+		FetchEventURL:                    NewFetchEventURLEndpoint(s, a.JWTAuth),
+		UploadCreativeAsset:              NewUploadCreativeAssetEndpoint(s, a.JWTAuth),
+		ListCreativeAssets:               NewListCreativeAssetsEndpoint(s, a.JWTAuth),
+		GetCreativeAsset:                 NewGetCreativeAssetEndpoint(s, a.JWTAuth),
+		GetAssetPlan:                     NewGetAssetPlanEndpoint(s, a.JWTAuth),
+		DeleteCreativeAsset:              NewDeleteCreativeAssetEndpoint(s, a.JWTAuth),
+		CreateCampaigns:                  NewCreateCampaignsEndpoint(s, a.JWTAuth),
+		CreateSendWorkflow:               NewCreateSendWorkflowEndpoint(s, a.JWTAuth),
+		AdoptCampaign:                    NewAdoptCampaignEndpoint(s, a.JWTAuth),
+		GetCampaign:                      NewGetCampaignEndpoint(s, a.JWTAuth),
+		GetCampaignMetrics:               NewGetCampaignMetricsEndpoint(s, a.JWTAuth),
+		GetCampaignSettings:              NewGetCampaignSettingsEndpoint(s, a.JWTAuth),
+		GetBriefMetrics:                  NewGetBriefMetricsEndpoint(s, a.JWTAuth),
+		GenerateEmailCopy:                NewGenerateEmailCopyEndpoint(s, a.JWTAuth),
+		UpdateCampaign:                   NewUpdateCampaignEndpoint(s, a.JWTAuth),
+		ToggleCampaignStatus:             NewToggleCampaignStatusEndpoint(s, a.JWTAuth),
+		UpdateCampaignBudget:             NewUpdateCampaignBudgetEndpoint(s, a.JWTAuth),
+		UpdateCampaignBid:                NewUpdateCampaignBidEndpoint(s, a.JWTAuth),
+		UpdateCampaignTargeting:          NewUpdateCampaignTargetingEndpoint(s, a.JWTAuth),
+		GetCampaignTargeting:             NewGetCampaignTargetingEndpoint(s, a.JWTAuth),
+		UpdateCampaignSchedule:           NewUpdateCampaignScheduleEndpoint(s, a.JWTAuth),
+		ApplyKeywordActions:              NewApplyKeywordActionsEndpoint(s, a.JWTAuth),
+		AddNegativeKeywords:              NewAddNegativeKeywordsEndpoint(s, a.JWTAuth),
+		GetKeywordTargeting:              NewGetKeywordTargetingEndpoint(s, a.JWTAuth),
+		GetCampaignAdStrength:            NewGetCampaignAdStrengthEndpoint(s, a.JWTAuth),
+		RemoveKeywordTargeting:           NewRemoveKeywordTargetingEndpoint(s, a.JWTAuth),
+		AddKeywordTargeting:              NewAddKeywordTargetingEndpoint(s, a.JWTAuth),
+		ListMetaAdSets:                   NewListMetaAdSetsEndpoint(s, a.JWTAuth),
+		ListMetaAds:                      NewListMetaAdsEndpoint(s, a.JWTAuth),
+		ToggleMetaAdSetStatus:            NewToggleMetaAdSetStatusEndpoint(s, a.JWTAuth),
+		ToggleMetaAdStatus:               NewToggleMetaAdStatusEndpoint(s, a.JWTAuth),
+		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesEndpoint(s, a.JWTAuth),
+		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusEndpoint(s, a.JWTAuth),
+		ToggleRedditAdStatus:             NewToggleRedditAdStatusEndpoint(s, a.JWTAuth),
+		ChangeRedditAdCreative:           NewChangeRedditAdCreativeEndpoint(s, a.JWTAuth),
+		DeleteCampaign:                   NewDeleteCampaignEndpoint(s, a.JWTAuth),
+		AbandonCampaign:                  NewAbandonCampaignEndpoint(s, a.JWTAuth),
+		GetJob:                           NewGetJobEndpoint(s, a.JWTAuth),
+		StartEmailWizardPlan:             NewStartEmailWizardPlanEndpoint(s, a.JWTAuth),
+		PlanEmailWizard:                  NewPlanEmailWizardEndpoint(s, a.JWTAuth),
+		GenerateWizardContent:            NewGenerateWizardContentEndpoint(s, a.JWTAuth),
+		UpdateWizardSections:             NewUpdateWizardSectionsEndpoint(s, a.JWTAuth),
+		CloneWizardEmail:                 NewCloneWizardEmailEndpoint(s, a.JWTAuth),
+		SetWizardSendList:                NewSetWizardSendListEndpoint(s, a.JWTAuth),
+		ChatWizardTurn:                   NewChatWizardTurnEndpoint(s, a.JWTAuth),
+		GetWizardSession:                 NewGetWizardSessionEndpoint(s, a.JWTAuth),
+		GetEmailConfiguration:            NewGetEmailConfigurationEndpoint(s, a.JWTAuth),
+		ResolveEmailConfiguration:        NewResolveEmailConfigurationEndpoint(s, a.JWTAuth),
+		ValidateEmailConfiguration:       NewValidateEmailConfigurationEndpoint(s, a.JWTAuth),
+		ApproveEmailConfiguration:        NewApproveEmailConfigurationEndpoint(s, a.JWTAuth),
+		StageEmailConfiguration:          NewStageEmailConfigurationEndpoint(s, a.JWTAuth),
+		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceEndpoint(s, a.JWTAuth),
+		GetCampaignSearchTerms:           NewGetCampaignSearchTermsEndpoint(s, a.JWTAuth),
+		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceEndpoint(s, a.JWTAuth),
 	}
 }
 
@@ -184,6 +190,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListRedditCampaignEntities = m(e.ListRedditCampaignEntities)
 	e.ToggleRedditAdGroupStatus = m(e.ToggleRedditAdGroupStatus)
 	e.ToggleRedditAdStatus = m(e.ToggleRedditAdStatus)
+	e.ChangeRedditAdCreative = m(e.ChangeRedditAdCreative)
 	e.DeleteCampaign = m(e.DeleteCampaign)
 	e.AbandonCampaign = m(e.AbandonCampaign)
 	e.GetJob = m(e.GetJob)
@@ -201,6 +208,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ApproveEmailConfiguration = m(e.ApproveEmailConfiguration)
 	e.StageEmailConfiguration = m(e.StageEmailConfiguration)
 	e.GetCampaignCreativePerformance = m(e.GetCampaignCreativePerformance)
+	e.GetCampaignSearchTerms = m(e.GetCampaignSearchTerms)
+	e.GetCampaignConversionPerformance = m(e.GetCampaignConversionPerformance)
 }
 
 // NewCreateBriefEndpoint returns an endpoint function that calls the method
@@ -1130,6 +1139,30 @@ func NewToggleRedditAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) 
 	}
 }
 
+// NewChangeRedditAdCreativeEndpoint returns an endpoint function that calls
+// the method "change-reddit-ad-creative" of service
+// "lfx-v2-campaign-service-briefs".
+func NewChangeRedditAdCreativeEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ChangeRedditAdCreativePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ChangeRedditAdCreative(ctx, p)
+	}
+}
+
 // NewDeleteCampaignEndpoint returns an endpoint function that calls the method
 // "delete-campaign" of service "lfx-v2-campaign-service-briefs".
 func NewDeleteCampaignEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
@@ -1523,5 +1556,53 @@ func NewGetCampaignCreativePerformanceEndpoint(s Service, authJWTFn security.Aut
 			return nil, err
 		}
 		return s.GetCampaignCreativePerformance(ctx, p)
+	}
+}
+
+// NewGetCampaignSearchTermsEndpoint returns an endpoint function that calls
+// the method "get-campaign-search-terms" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignSearchTermsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignSearchTermsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignSearchTerms(ctx, p)
+	}
+}
+
+// NewGetCampaignConversionPerformanceEndpoint returns an endpoint function
+// that calls the method "get-campaign-conversion-performance" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignConversionPerformanceEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignConversionPerformancePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignConversionPerformance(ctx, p)
 	}
 }

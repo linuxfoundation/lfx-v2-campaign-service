@@ -1203,6 +1203,7 @@ const (
 	opToggleRedditAdGroupStatus  = "toggle_reddit_ad_group_status"
 	opToggleRedditAdStatus       = "toggle_reddit_ad_status"
 	opListRedditEntities         = "list_reddit_entities"
+	opChangeRedditAdCreative     = "change_reddit_ad_creative"
 	opVerifyAccountOrg           = "verify_account_org"
 	opProbeConnection            = "probe_connection"
 	opListAccountCampaigns       = "list_account_campaigns"
@@ -5554,6 +5555,47 @@ func (o *Orchestrator) AddKeywordTargeting(ctx context.Context, projectID string
 		return nil, &unconfirmedOutcomeCountError{platform: string(platform), got: len(outcomes), want: len(keywords)}
 	}
 	return outcomes, nil
+}
+
+// GoogleKeywordAdder is an OPTIONAL dispatcher capability (G28, #926, Google Ads only): add
+// POSITIVE keyword criteria, each with its match type and optional CPC bid, to one ad group this
+// service created for a live Search campaign. adGroupID "" means the campaign's only recorded ad
+// group. It returns the ad group written to and exactly one outcome per keyword after normalization
+// (googleads.ValidateKeywordAdditions), in order, or an error when no keyword got a definite
+// answer. Type-asserted like KeywordTargetingAdder, whose X/Reddit string list cannot carry a match
+// type.
+type GoogleKeywordAdder interface {
+	AddGoogleKeywords(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, adGroupID string, keywords []model.KeywordAddition) (string, []model.KeywordTargetingOutcome, error)
+}
+
+// AddGoogleKeywords routes a Google Ads positive keyword add to its dispatcher, with the
+// KeywordTargetingAdder path's timeout, metrics and outcome-count check. want is the number of
+// distinct keywords the service validated, which the adapter must answer one-for-one.
+func (o *Orchestrator) AddGoogleKeywords(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, adGroupID string, keywords []model.KeywordAddition, want int) (string, []model.KeywordTargetingOutcome, error) {
+	if campaign == nil {
+		return "", nil, ErrCampaignNotProvisioned
+	}
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return "", nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordTargetingUnsupported, platform)
+	}
+	adder, ok := d.(GoogleKeywordAdder)
+	if !ok {
+		return "", nil, fmt.Errorf("%w: %s", domain.ErrKeywordTargetingUnsupported, platform)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, toggleCallTimeout)
+	defer cancel()
+	callCtx, lockWaited := domain.WithLockWaitRecorder(callCtx)
+	start := time.Now()
+	written, outcomes, aerr := adder.AddGoogleKeywords(callCtx, projectID, platform, campaign, adGroupID, keywords)
+	o.recordLockedUpstream(ctx, platform, opAddKeywordTargeting, start, lockWaited(), aerr)
+	if aerr != nil {
+		return "", nil, aerr
+	}
+	if len(outcomes) != want {
+		return "", nil, &unconfirmedOutcomeCountError{platform: string(platform), got: len(outcomes), want: want}
+	}
+	return written, outcomes, nil
 }
 
 // ReadKeywordTargeting reads a campaign's keyword targeting through its dispatcher's
