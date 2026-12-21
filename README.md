@@ -899,6 +899,16 @@ openssl rand -base64 32
   Only the exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_RESUME_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.demandGenChannels` (G14, #965): the
+  channels a Demand Gen campaign's ad groups serve on (`YOUTUBE_IN_STREAM`,
+  `YOUTUBE_IN_FEED`, `YOUTUBE_SHORTS`, `DISCOVER`, `GMAIL`, `DISPLAY`), sent
+  on every ad group as `demandGenAdGroupSettings.channelControls.selectedChannels`.
+  Omitted means all channels, as before. Demand Gen only. While off, a create
+  carrying the field is refused before anything is sent. Only the exact value
+  `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
   `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`

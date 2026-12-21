@@ -580,6 +580,12 @@ type CampaignInput struct {
 	// groups created that way showed optimized targeting off. DISPLAY ONLY: true on any other
 	// channel is refused at preflight.
 	DisplayOptimizedTargeting bool
+	// DemandGenChannels names the channels a Demand Gen campaign's ad groups serve on (G14):
+	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY, sent on
+	// every ad group as demandGenAdGroupSettings.channelControls.selectedChannels. nil, the
+	// default, sends nothing, so Google serves on all channels exactly as before G14. DEMAND GEN
+	// ONLY: set on any other channel it is refused at preflight. See validateDemandGenChannels.
+	DemandGenChannels []string
 	// FrequencyCap caps how often one user sees this campaign's ads (G13): impressions per day,
 	// week or month, sent as the Display campaign's frequencyCaps. nil, the default, sends
 	// nothing, exactly as before G13. DISPLAY ONLY: set on any other channel it is refused at
@@ -1524,6 +1530,9 @@ type campaignPreflight struct {
 	// whether a URL serves a 600x314 JPEG is not knowable from the string. See
 	// validateDemandGenCreative and fetchDemandGenGroupImages.
 	creative demandGenCreativePlan
+	// demandGenSettings is every Demand Gen ad group's channel controls (G14), nil for all
+	// channels and off Demand Gen. See validateDemandGenChannels.
+	demandGenSettings *demandGenAdGroupSettings
 	// demandGenGroups are the Demand Gen ad groups the cascade creates, each with its
 	// Audience and its ads (#474), each ad an image or video creative — the single
 	// campaign-level group when DemandGenAdGroups is empty, nil off Demand Gen. See
@@ -2207,6 +2216,12 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	// The Demand Gen channel controls (G14), after the ad groups because the image-ad check
+	// reads each group's ads.
+	demandGenSettings, err := validateDemandGenChannels(kind, in.DemandGenChannels, demandGenGroups)
+	if err != nil {
+		return nil, err
+	}
 	// The Demand Gen demographic Audience (#498), after the ad groups so its refusals of a
 	// group's own Audience come after that group's own checks.
 	demandGenDemographics, err := validateDemandGenDemographics(kind, c.account.CustomerID, campaignName, in)
@@ -2265,6 +2280,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		campaignAudienceSegments:  campaignAudienceSegments,
 		searchExcludedUserLists:   searchExcludedUserLists,
 		demandGenGroups:           demandGenGroups,
+		demandGenSettings:         demandGenSettings,
 		geo:                       geo,
 		criteria:                  criteria,
 		adGroupDemographics:       adGroupDemographics,

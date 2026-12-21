@@ -893,6 +893,13 @@ const (
 	// refusal.
 	EnvGoogleAdsDisplayResumeEnabled = "GOOGLE_ADS_DISPLAY_RESUME_ENABLED"
 
+	// EnvGoogleAdsDemandGenChannelsEnabled opts a deployment IN to
+	// googleAdsConfig.demandGenChannels (G14): the channels a Demand Gen campaign's ad groups
+	// serve on, sent as each ad group's demandGenAdGroupSettings.channelControls. Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a create naming any is
+	// refused before anything upstream exists. Turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsDemandGenChannelsEnabled = "GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED"
+
 	// EnvGoogleAdsFrequencyCapEnabled opts a deployment IN to googleAdsConfig.frequencyCap (G13):
 	// impressions per user per day, week or month, sent as a Display campaign's frequencyCaps.
 	// Only the exact value "true" enables it; unset or any other value fails closed, and a create

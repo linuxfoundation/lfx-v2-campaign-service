@@ -1017,6 +1017,16 @@ app:
     GOOGLE_ADS_DISPLAY_RESUME_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.demandGenChannels (G14, #965):
+    # the channels a Demand Gen campaign's ad groups serve on (YouTube
+    # in-stream, in-feed, Shorts, Discover, Gmail, Display), sent as each ad
+    # group's channel controls. Absent means all channels. Off until a paused
+    # live create has exercised it. While off, a create carrying the field is
+    # refused before anything is sent. Any value other than "true" is treated
+    # as off.
+    GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.frequencyCap (G13, #918):
     # impressions per user per day, week or month, sent as a Display
     # campaign's frequencyCaps. Off until a paused live create has exercised

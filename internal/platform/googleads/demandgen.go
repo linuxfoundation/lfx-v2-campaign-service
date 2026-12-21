@@ -131,6 +131,10 @@ type demandGenAdGroupCreate struct {
 	Name     string `json:"name"`
 	Campaign string `json:"campaign"`
 	Status   string `json:"status"`
+	// DemandGenAdGroupSettings is the caller's channel controls (G14). omitempty keeps an ad
+	// group created without them byte-identical to the payload sent before G14, which Google
+	// serves on all channels. See validateDemandGenChannels.
+	DemandGenAdGroupSettings *demandGenAdGroupSettings `json:"demandGenAdGroupSettings,omitempty"`
 }
 
 // CreateDemandGenCampaign creates a PAUSED Demand Gen campaign: the demographic Audience
@@ -488,9 +492,10 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		// ads, before the campaign.
 		adGroupName := g.name
 		adGroupReq := mutateRequest{Operations: []mutateOperation{{Create: demandGenAdGroupCreate{
-			Name:     adGroupName,
-			Campaign: campaignResource,
-			Status:   StatusPaused,
+			Name:                     adGroupName,
+			Campaign:                 campaignResource,
+			Status:                   StatusPaused,
+			DemandGenAdGroupSettings: pf.demandGenSettings,
 		}}}}
 		// The result carries the deterministic ad-group NAME on every failure arm below. A
 		// partial without it tells a reconciler an ad group may exist but not what to look
@@ -539,6 +544,9 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 			entry.ID = adGroupID
 		}
 		steps = append(steps, fmt.Sprintf("Ad group created: %s", adGroupID)+tag)
+		if line := demandGenChannelsStep(pf.demandGenSettings); line != "" {
+			steps = append(steps, line+tag)
+		}
 		res.Steps = steps
 
 		// Step 4: geo. Location criteria go on the AD GROUP here, NOT the campaign —

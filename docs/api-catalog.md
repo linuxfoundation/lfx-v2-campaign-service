@@ -4394,6 +4394,18 @@ displayOptimizedTargeting?:     — OPTIONAL, DISPLAY ONLY (#830). true sends
                                   anything is created; false is accepted anywhere. A value that is
                                   not a JSON boolean fails the config decode, before anything is
                                   created. No deployment flag.
+demandGenChannels?:             — OPTIONAL, DEMAND GEN ONLY (G14, #965). The channels every Demand
+  string[]                        Gen ad group serves on, sent as each ad group's
+                                  `demandGenAdGroupSettings.channelControls.selectedChannels`. Each
+                                  value is exactly `YOUTUBE_IN_STREAM`, `YOUTUBE_IN_FEED`,
+                                  `YOUTUBE_SHORTS`, `DISCOVER`, `GMAIL` or `DISPLAY`. Omitted sends no
+                                  field, so Google serves on all channels as before. A step per ad
+                                  group names the channels. REFUSED before any request on every
+                                  other `channel`, empty, with an unknown or repeated value, or when
+                                  it selects only `YOUTUBE_IN_STREAM` and any ad group has an image
+                                  ad (image ads have no in-stream format). REFUSED before any
+                                  request, `[]` included and on any channel, unless the deployment
+                                  sets GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED to exactly `"true"`.
 frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918). At most `impressions` ads
   {impressions: number,           of this campaign shown to one user per `timeUnit`, sent as the
    timeUnit: "day"|"week"|        campaign's `frequencyCaps`: one entry keyed level `CAMPAIGN`,

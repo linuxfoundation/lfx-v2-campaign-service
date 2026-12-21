@@ -770,6 +770,13 @@ type googleAdsConfig struct {
 	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
 	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
 	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
+	// DemandGenChannels names the channels the Demand Gen ad groups serve on (G14):
+	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY. Absent
+	// means all channels. DEMAND GEN ONLY. Any demandGenChannels list at all is refused unless
+	// GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED is "true" (googleAdsDemandGenChannelsEnabled); the
+	// channel, value and image-ad refusals are the client's preflight's
+	// (googleads.validateDemandGenChannels).
+	DemandGenChannels []string `json:"demandGenChannels"`
 	// FrequencyCap caps how often one user sees the campaign's ads (G13): {impressions,
 	// timeUnit} with timeUnit day, week or month. DISPLAY ONLY. Any frequencyCap object at all is
 	// refused unless GOOGLE_ADS_FREQUENCY_CAP_ENABLED is "true" (googleAdsFrequencyCapEnabled);
@@ -1055,6 +1062,14 @@ func googleAdsCountdownEnabled() bool {
 // lfx-v2-argocd. See constants.EnvGoogleAdsFrequencyCapEnabled.
 func googleAdsFrequencyCapEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsFrequencyCapEnabled) == "true"
+}
+
+// googleAdsDemandGenChannelsEnabled reports whether this deployment opted in to
+// googleAdsConfig.demandGenChannels (G14). Read per call, like the gates above; it keeps an ad
+// group shape no live create has exercised off the shared account until an operator turns it
+// on in lfx-v2-argocd. See constants.EnvGoogleAdsDemandGenChannelsEnabled.
+func googleAdsDemandGenChannelsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDemandGenChannelsEnabled) == "true"
 }
 
 // googleAdsTotalBudgetEnabled reports whether this deployment opted in to
@@ -1367,6 +1382,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("frequencyCap is",
 			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")
 	}
+	// The Demand Gen channel controls (G14), on the same terms: any demandGenChannels list at
+	// all, `[]` included and on any channel, so the refusal never depends on the client's
+	// validation.
+	if cfg.DemandGenChannels != nil && !googleAdsDemandGenChannelsEnabled() {
+		return nil, googleAdsInputDisabled("demandGenChannels is",
+			constants.EnvGoogleAdsDemandGenChannelsEnabled, "demandGenChannels")
+	}
 	// The total budget (G16), on the same terms: lifetimeBudget true on any channel, so the
 	// refusal never depends on the client's validation.
 	if cfg.LifetimeBudget && !googleAdsTotalBudgetEnabled() {
@@ -1514,6 +1536,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
 		// are the client's preflight's (validateFrequencyCap).
 		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
+		// Verbatim once the gate above has passed; every refusal is the client's preflight's
+		// (validateDemandGenChannels).
+		DemandGenChannels: cfg.DemandGenChannels,
 		// Mapped verbatim once the gate above has passed; the format refusals are the client's
 		// preflight's (validateURLTracking).
 		Tracking: googleAdsTracking(cfg),
