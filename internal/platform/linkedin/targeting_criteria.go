@@ -280,6 +280,10 @@ func cleanFacet(key string, values []string, where string, exclude, create bool)
 			k = employerKey(v)
 		}
 		if _, dup := seen[k]; dup {
+			if key == FacetYearsOfExperienceRanges {
+				// A repeated endpoint would collapse a bounded range into an open one (3 to 3 into 3+).
+				return nil, targetingInvalid("%s.%s repeats %s; send one value for a lower limit only, or two different values for a range", where, key, quoteValue(v))
+			}
 			continue
 		}
 		seen[k] = struct{}{}

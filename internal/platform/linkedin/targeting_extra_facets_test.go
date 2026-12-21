@@ -31,6 +31,8 @@ func TestValidateTargeting_ExtraFacets(t *testing.T) {
 		{"age range not LinkedIn's", inc(FacetAgeRanges, "urn:li:ageRange:(18,30)"), "is not one of LinkedIn's ageRange values"},
 		{"gender in lower case", inc(FacetGenders, "urn:li:gender:female"), "is not urn:li:gender:FEMALE or urn:li:gender:MALE"},
 		{"years out of range", inc(FacetYearsOfExperienceRanges, "urn:li:yearsOfExperience:13"), "is not urn:li:yearsOfExperience:<1 to 12>"},
+		{"repeated years value, include", inc(FacetYearsOfExperienceRanges, "urn:li:yearsOfExperience:3", "urn:li:yearsOfExperience:3"), "repeats"},
+		{"repeated years value, exclude", &Targeting{Include: []map[string][]string{{"skills": {"urn:li:skill:1"}}}, Exclude: map[string][]string{FacetYearsOfExperienceRanges: {"urn:li:yearsOfExperience:3", "urn:li:yearsOfExperience:3"}}}, "repeats"},
 		{"three years values", inc(FacetYearsOfExperienceRanges, "urn:li:yearsOfExperience:1", "urn:li:yearsOfExperience:2", "urn:li:yearsOfExperience:3"), "more than 2 distinct values"},
 		{"age excluded", &Targeting{Include: []map[string][]string{{"skills": {"urn:li:skill:1"}}}, Exclude: map[string][]string{FacetAgeRanges: {"urn:li:ageRange:(18,24)"}}}, "accepts ageRanges only under include"},
 		{"gender excluded", &Targeting{Include: []map[string][]string{{"skills": {"urn:li:skill:1"}}}, Exclude: map[string][]string{FacetGenders: {"urn:li:gender:MALE"}}}, "accepts genders only under include"},
