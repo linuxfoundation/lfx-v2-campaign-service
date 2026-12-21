@@ -960,6 +960,9 @@ func googleAdsDemandGenAdGroupAudiencesSet(cfg googleAdsConfig) string {
 // googleAdsDisplayAudienceFieldsSet names (service.GoogleAdsMarketingOpsInputs; dispatch's tests
 // pin the agreement), which is what makes the flag safe to turn on.
 //
+// combinedAudiences (#972) name account-owned segments too, but sit behind their own flag,
+// googleAdsCombinedAudiencesEnabled, at both levels; they still require global_marketing_ops.
+//
 // Two inputs are deliberately outside it, at both levels. userInterests name Google's own
 // affinity and in-market categories, the same ids on every account. And excludedPlacements are
 // public domains, not account resources. Neither names an account-owned segment.

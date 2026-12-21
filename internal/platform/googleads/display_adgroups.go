@@ -16,7 +16,7 @@ import (
 // ---------------------------------------------------------------------------
 //
 // A Display campaign used to get exactly one ad group, built from the campaign-level
-// DisplayCreative and the four audience lists, and could not exclude anyone.
+// DisplayCreative and the campaign-level audience lists, and could not exclude anyone.
 // CampaignInput.DisplayAdGroups lets a caller name several, each with its own responsive
 // display ad and its own audience lists — the shape of a live Display campaign split into
 // Retargeting and Prospecting. ExcludedAudienceSegments, on the campaign and on each named

@@ -3751,7 +3751,7 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
 - **Preflight.** `validateDisplayAdGroups` runs last in `preflightCampaignKind`. Without the
   list it returns ONE group built from the campaign-level creative and audience lists, named
   `displayAdGroupName`, which keeps that path byte-identical. With it: the campaign-level
-  `DisplayCreative` and four audience lists must be empty; each group is named
+  `DisplayCreative` and five audience lists (`CombinedAudiences` since #972) must be empty; each group is named
   `"<event> - Display Network | <label>"` (the label alone on a convention-named campaign,
   #766), held to 255 characters (`namedAdGroupNameTooLong`,
   which the Search and Demand Gen lists share, names the group and says to shorten `EventName`

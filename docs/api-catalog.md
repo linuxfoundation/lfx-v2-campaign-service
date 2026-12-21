@@ -2990,7 +2990,7 @@ userInterests?: string[]          `customers/{id}/customAudiences/{id}`, `custom
                                   the wrong kind (a user interest in `customAudiences`, say) is refused
                                   before the budget mutate, the last with the field it belongs in. An
                                   Audience resource (`customers/{id}/audiences/{id}`) is refused in any
-                                  of the four lists: a Display ad group is not audience-grouped, takes
+                                  of the four lists (and in `combinedAudiences`, #972): a Display ad group is not audience-grouped, takes
                                   segments directly, and Google refuses an `audience` criterion on it.
                                   `customAudiences` and `customAffinities` are per-deployment
                                   opt-ins, OFF by default, like Display `audienceSegments`: unless
@@ -4328,13 +4328,13 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
    customAudiences?,              REFUSED on every other `channel`. At most 5 groups.
    customAffinities?,
    userInterests?,                `name` is REQUIRED and is a label: the ad group is named
-   excludedAudienceSegments?}[]   `<event> - Display Network | <name>` (`<name>` alone when
-                                  `campaignName` is set, #766), at most 255 characters, and
+   combinedAudiences?,            `<event> - Display Network | <name>` (`<name>` alone when
+   excludedAudienceSegments?}[]   `campaignName` is set, #766), at most 255 characters, and
                                   two names equal under simple case folding (Go's
                                   `strings.EqualFold`, so `ſ` matches `s` and KELVIN SIGN matches
                                   `k`) are refused, as on Search's `adGroups`. `creative` is
                                   REQUIRED and takes the `displayCreative` shape and rules, images
-                                  included. The four audience lists take the shapes and rules of the
+                                  included. The five audience lists take the shapes and rules of the
                                   campaign-level fields of the same names and are attached as
                                   TARGETING on that group alone; every group with audiences is
                                   created with the AUDIENCE bidOnly false targeting setting.
@@ -4353,11 +4353,14 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
                                   (`displayAdGroups entry 2 excludedAudienceSegments`). Each also
                                   requires global_marketing_ops on the project at create, and the 403
                                   names it the same way. A group's
-                                  `userInterests`, name and creative are not gated.
+                                  `userInterests`, name and creative are not gated. A group's
+                                  `combinedAudiences` (#972) sits behind its own flag,
+                                  GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED, refused the same way while
+                                  it is not exactly "true", and also requires global_marketing_ops.
 
                                   With the list set, `displayCreative`, `audienceSegments`,
-                                  `customAudiences`, `customAffinities` and `userInterests` must be
-                                  empty — they describe the single group the list replaces — while
+                                  `customAudiences`, `customAffinities`, `userInterests` and
+                                  `combinedAudiences` must be empty — they describe the single group the list replaces — while
                                   geo, the other campaign criteria, `excludedPlacements` and
                                   `excludedAudienceSegments` stay campaign-level and cover every group.
                                   Every group's images are fetched in ONE pass before the budget mutate,
