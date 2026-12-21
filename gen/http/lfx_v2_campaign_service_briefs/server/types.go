@@ -2434,7 +2434,7 @@ type GetGoogleBidStrategyResponseBody struct {
 	// PERFORMANCE_MAX, VIDEO, ...).
 	ChannelType string `form:"channel_type" json:"channel_type" xml:"channel_type"`
 	// Google's bidding_strategy_type, verbatim. Absent when Google did not report
-	// one, and after a change (it is not re-read).
+	// one. After a change it is the campaign read again.
 	GoogleType *string `form:"google_type,omitempty" json:"google_type,omitempty" xml:"google_type,omitempty"`
 	// The create path's name for the strategy: target-cpa for maximize conversions
 	// with a target CPA, target-roas for maximize conversion value with a target
@@ -2450,8 +2450,8 @@ type GetGoogleBidStrategyResponseBody struct {
 	TargetRoas *float64 `form:"target_roas,omitempty" json:"target_roas,omitempty" xml:"target_roas,omitempty"`
 	// The strategies the create path sends on this campaign's channel, sorted: the
 	// ones update-google-bid-strategy accepts. Empty when the campaign cannot be
-	// changed here (adopted, removed, portfolio, or a channel this service does
-	// not create).
+	// changed here (not created by this service, removed, portfolio, or a channel
+	// this service does not create).
 	AllowedStrategies []string `form:"allowed_strategies" json:"allowed_strategies" xml:"allowed_strategies"`
 }
 
@@ -2467,7 +2467,7 @@ type UpdateGoogleBidStrategyResponseBody struct {
 	// PERFORMANCE_MAX, VIDEO, ...).
 	ChannelType string `form:"channel_type" json:"channel_type" xml:"channel_type"`
 	// Google's bidding_strategy_type, verbatim. Absent when Google did not report
-	// one, and after a change (it is not re-read).
+	// one. After a change it is the campaign read again.
 	GoogleType *string `form:"google_type,omitempty" json:"google_type,omitempty" xml:"google_type,omitempty"`
 	// The create path's name for the strategy: target-cpa for maximize conversions
 	// with a target CPA, target-roas for maximize conversion value with a target
@@ -2483,8 +2483,8 @@ type UpdateGoogleBidStrategyResponseBody struct {
 	TargetRoas *float64 `form:"target_roas,omitempty" json:"target_roas,omitempty" xml:"target_roas,omitempty"`
 	// The strategies the create path sends on this campaign's channel, sorted: the
 	// ones update-google-bid-strategy accepts. Empty when the campaign cannot be
-	// changed here (adopted, removed, portfolio, or a channel this service does
-	// not create).
+	// changed here (not created by this service, removed, portfolio, or a channel
+	// this service does not create).
 	AllowedStrategies []string `form:"allowed_strategies" json:"allowed_strategies" xml:"allowed_strategies"`
 }
 

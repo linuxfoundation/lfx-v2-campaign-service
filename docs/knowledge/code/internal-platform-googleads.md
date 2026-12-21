@@ -4727,12 +4727,18 @@ UTF-8 guards). It names the strategy in the create path's vocabulary: MAXIMIZE_C
 target is `target-cpa`, MAXIMIZE_CONVERSION_VALUE with one is `target-roas`. `PlanBidStrategyChange`
 maps the channel to its create kind and runs `validateBiddingPlan`, so a live change follows the
 create path's strategy sets and target bounds. `UpdateCampaignBidStrategy` sends one `campaigns:mutate`
-with the plan's one strategy field: mask `manual_cpc` or `target_spend`, or the target leaf
+with the plan's one strategy field, always masked by a leaf: `manual_cpc.enhanced_cpc_enabled`,
+`target_spend.cpc_bid_ceiling_micros` (both messages have subfields, and Google refuses a
+whole-message mask on an update with FIELD_HAS_SUBFIELDS), or the target leaf
 (`maximize_conversions.target_cpa_micros`, `target_cpa.target_cpa_micros`,
-`maximize_conversion_value.target_roas`), so a change with no target clears it. Outcomes are
+`maximize_conversion_value.target_roas`). The leaf is omitted from the body, so a change with no target
+clears it. Outcomes are
 `UpdateCampaignSchedule`'s, with `ErrBidStrategyRefused`. The plan names itself in the read's
 vocabulary too (`maximize-conversions` with a target CPA is `target-cpa`), so a repeat of the current
 state matches and sends nothing. A strategy the channel does not offer is refused with its own sentence
-listing the channel's strategies, not the create path's. Not probed live; the gate is off by default,
-and the probe must cover `manual-cpc` and `maximize-clicks`, whose whole-message masks Google may
-refuse (FIELD_HAS_SUBFIELDS); leaf masks are the fallback.
+listing the channel's strategies, not the create path's. Not probed live; the gate is off by default.
+The probe, on a paused campaign, must switch from a different strategy into each of the five masks
+(`manual-cpc`, `maximize-clicks`, `maximize-conversions` with no target, `target-cpa` on Search and on
+Display, `maximize-conversion-value` with and without a target ROAS) and confirm the leaf mask selects
+the new strategy. The dispatcher re-reads after every write, so a leaf mask Google accepts without
+switching is reported as unconfirmed, not as written.

@@ -318,16 +318,17 @@ type campaignBidStrategyUpdate struct {
 	biddingFields
 }
 
-// bidStrategyUpdateMask names the oneof member the plan sets. A strategy message with no field
-// this client sends (manual_cpc, target_spend) is named whole; one that carries a target is named
-// by its target field, so the mask covers the target whether it is set or cleared (omitted from
-// the body, which Google reads as "no target").
+// bidStrategyUpdateMask names the oneof member the plan sets, always by a leaf field: Google
+// refuses a mask that names a message with subfields for an update (FIELD_HAS_SUBFIELDS), and
+// manual_cpc and target_spend both have subfields even though this client sends none of them.
+// Each leaf is omitted from the body, which Google reads as cleared (no enhanced CPC, no CPC
+// ceiling, no target), so the mask covers the target whether it is set or cleared.
 func bidStrategyUpdateMask(f biddingFields) string {
 	switch {
 	case f.ManualCPC != nil:
-		return "manual_cpc"
+		return "manual_cpc.enhanced_cpc_enabled"
 	case f.TargetSpend != nil:
-		return "target_spend"
+		return "target_spend.cpc_bid_ceiling_micros"
 	case f.TargetCpa != nil:
 		return "target_cpa.target_cpa_micros"
 	case f.MaximizeConversions != nil:
@@ -346,7 +347,9 @@ func bidStrategyUpdateMask(f biddingFields) string {
 // UNCONFIRMED (IsOutcomeUnconfirmed).
 //
 // NOT probed live: the update masks are from Google's field-mask rules and the create payload
-// shapes, and the deployment gate stays off until a probe on a paused campaign passes.
+// shapes, and the deployment gate stays off until a probe on a paused campaign passes. The
+// dispatcher re-reads the campaign after this call, so a mask Google accepts without selecting
+// the new strategy is reported as unconfirmed, never as written.
 func (c *Client) UpdateCampaignBidStrategy(ctx context.Context, campaignID string, plan BidStrategyPlan) error {
 	if err := c.validateAccountIDs(); err != nil {
 		return err

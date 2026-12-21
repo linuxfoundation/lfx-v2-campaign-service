@@ -5,6 +5,7 @@ package dispatch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -81,6 +82,25 @@ func (d *GoogleAdsDispatcher) googleAdsBidStrategyClient(ctx context.Context, pr
 	return client, campaignID, nil
 }
 
+// googleAdsCampaignCreatedHere reports whether the row carries positive evidence that this
+// service created the campaign: no adoption marker AND a recorded campaign budget id. Only the
+// create path makes a budget; both adoption paths record none (adopt-campaign's blob is the
+// customer scope, and a dispatch-time adoption of an existing campaign records no budget), and a
+// row adopted before the marker existed carries no marker either. An unreadable blob is not
+// evidence.
+func googleAdsCampaignCreatedHere(campaign *model.Campaign) bool {
+	if campaign == nil || len(campaign.Result) == 0 || model.CampaignAdopted(campaign) {
+		return false
+	}
+	var blob struct {
+		CampaignBudgetID string `json:"campaignBudgetId"`
+	}
+	if err := json.Unmarshal(campaign.Result, &blob); err != nil {
+		return false
+	}
+	return strings.TrimSpace(blob.CampaignBudgetID) != ""
+}
+
 // googleAdsBidStrategyModel converts a read to the model, with the channel's allowed set.
 func googleAdsBidStrategyModel(st *googleads.BidStrategyState) *model.GoogleBidStrategy {
 	out := &model.GoogleBidStrategy{
@@ -113,7 +133,7 @@ func (d *GoogleAdsDispatcher) ReadBidStrategy(ctx context.Context, projectID str
 		return nil, fmt.Errorf("%w: google-ads campaign %s", domain.ErrPlatformCampaignAbsent, campaignID)
 	}
 	out := googleAdsBidStrategyModel(st)
-	if model.CampaignAdopted(campaign) {
+	if !googleAdsCampaignCreatedHere(campaign) {
 		out.AllowedStrategies = nil
 	}
 	return out, nil
@@ -124,11 +144,13 @@ func (d *GoogleAdsDispatcher) ReadBidStrategy(ctx context.Context, projectID str
 // campaigns:mutate, and returns the campaign's bidding as written.
 //
 // GUARDS, all before any write: the gate (400); provenance, an addressable id and the creating
-// customer (409); an adopted campaign (409); the campaign read on the connection: present (404),
-// not REMOVED, not on a portfolio strategy, its channel reported (409); the create path's
-// strategy set and target rules for that channel (400). A campaign already bidding exactly as
-// asked is answered without a write. Google's definite refusal is a 400; a 429-retried, transport
-// or unusable-2xx failure is UNCONFIRMED (503). Nothing is persisted.
+// customer (409); no creation evidence, as on an adopted campaign (409); the campaign read on the
+// connection: present (404), not REMOVED, not on a portfolio strategy, its channel reported
+// (409); the create path's strategy set and target rules for that channel (400). A campaign
+// already bidding exactly as asked is answered without a write. After the mutate the campaign is
+// re-read and the re-read is returned; one that fails or disagrees with the plan is UNCONFIRMED.
+// Google's definite refusal is a 400; a 429-retried, transport or unusable-2xx failure is
+// UNCONFIRMED (503). Nothing is persisted.
 //
 // An ad group's or keyword's stored CPC bid is left as it is: Google keeps it under an automated
 // strategy and bids it again after a switch back to manual-cpc.
@@ -137,13 +159,13 @@ func (d *GoogleAdsDispatcher) WriteBidStrategy(ctx context.Context, projectID st
 		return nil, googleAdsBidStrategyRefused(fmt.Sprintf("Google Ads bid strategy changes are disabled on this deployment (%s is not \"true\"); ask an operator to set it",
 			constants.EnvGoogleAdsBidStrategyUpdateEnabled), errors.New("deployment gate off"), domain.ErrBidStrategyRejected)
 	}
-	if model.CampaignAdopted(campaign) {
-		return nil, googleAdsBidStrategyRefused("this campaign was adopted, not created by this service, so its bid strategy is managed in Google Ads",
-			errors.New("adopted campaign"), domain.ErrBidStrategyUnwritable)
-	}
 	client, campaignID, err := d.googleAdsBidStrategyClient(ctx, projectID, platform, campaign)
 	if err != nil {
 		return nil, err
+	}
+	if !googleAdsCampaignCreatedHere(campaign) {
+		return nil, googleAdsBidStrategyRefused("this campaign was not created by this service (it was adopted, or its record shows no budget this service made), so its bid strategy is managed in Google Ads",
+			errors.New("no creation evidence"), domain.ErrBidStrategyUnwritable)
 	}
 	st, err := client.GetCampaignBidStrategy(ctx, campaignID)
 	if err != nil {
@@ -192,7 +214,18 @@ func (d *GoogleAdsDispatcher) WriteBidStrategy(ctx context.Context, projectID st
 		}
 		return nil, werr
 	}
-	// bidding_strategy_type is output-only and was not re-read; the written strategy names it.
-	written.GoogleType = ""
-	return googleAdsBidStrategyModel(written), nil
+	// Re-read rather than report the plan: a mask Google accepts without selecting the new
+	// strategy would otherwise be reported as written. The mutate was acknowledged, so a read
+	// that fails or disagrees leaves the outcome UNCONFIRMED, not refused.
+	after, err := client.GetCampaignBidStrategy(ctx, campaignID)
+	switch {
+	case err != nil:
+		return nil, &unconfirmedBidStrategyWriteError{err: fmt.Errorf("campaign %s: the change was acknowledged but the re-read failed: %w", campaignID, err)}
+	case after == nil:
+		return nil, &unconfirmedBidStrategyWriteError{err: fmt.Errorf("campaign %s: the change was acknowledged but the campaign no longer reads back", campaignID)}
+	case !plan.Matches(after):
+		return nil, &unconfirmedBidStrategyWriteError{err: fmt.Errorf("campaign %s: the change was acknowledged but the campaign reads back as %q (%s), not %q",
+			campaignID, after.Strategy, after.GoogleType, plan.Strategy())}
+	}
+	return googleAdsBidStrategyModel(after), nil
 }

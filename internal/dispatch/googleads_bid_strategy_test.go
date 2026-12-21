@@ -24,6 +24,13 @@ import (
 // (merged into the campaign identity), and returns the campaigns:mutate bodies it received.
 func gBidStrategyDispatcher(t *testing.T, row map[string]any, mutateStatus int) (*GoogleAdsDispatcher, func() []string) {
 	t.Helper()
+	return gBidStrategyDispatcherAfter(t, row, nil, mutateStatus)
+}
+
+// gBidStrategyDispatcherAfter is gBidStrategyDispatcher whose campaign reads back as after once a
+// mutate has been accepted (nil: unchanged, as if Google applied nothing).
+func gBidStrategyDispatcherAfter(t *testing.T, row, after map[string]any, mutateStatus int) (*GoogleAdsDispatcher, func() []string) {
+	t.Helper()
 	var (
 		mu      sync.Mutex
 		mutates []string
@@ -48,7 +55,13 @@ func gBidStrategyDispatcher(t *testing.T, row map[string]any, mutateStatus int) 
 			return
 		}
 		c := map[string]any{"resourceName": "customers/1234567890/campaigns/777", "id": "777"}
-		for k, v := range row {
+		current := row
+		mu.Lock()
+		if after != nil && len(mutates) > 0 {
+			current = after
+		}
+		mu.Unlock()
+		for k, v := range current {
 			c[k] = v
 		}
 		out, _ := json.Marshal(map[string]any{"campaign": c})
@@ -66,8 +79,10 @@ func gBidStrategyDispatcher(t *testing.T, row map[string]any, mutateStatus int) 
 	}
 }
 
+// gBidStrategyCampaign is a row this service created: its customer and the budget it made.
 func gBidStrategyCampaign() *model.Campaign {
-	return &model.Campaign{ID: "camp-1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "777", Result: settingsProvenance()}
+	return &model.Campaign{ID: "camp-1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "777",
+		Result: []byte(`{"customerId":"1234567890","campaignId":"777","campaignBudgetId":"555"}`)}
 }
 
 func searchManualRow() map[string]any {
@@ -105,14 +120,17 @@ func TestWriteBidStrategy_GateOffRefusesBeforeGoogle(t *testing.T) {
 
 func TestWriteBidStrategy_SwitchesWithOneMutate(t *testing.T) {
 	t.Setenv(constants.EnvGoogleAdsBidStrategyUpdateEnabled, "true")
-	d, mutates := gBidStrategyDispatcher(t, searchManualRow(), 0)
+	d, mutates := gBidStrategyDispatcherAfter(t, searchManualRow(), map[string]any{
+		"status": "ENABLED", "advertisingChannelType": "SEARCH", "biddingStrategyType": "MAXIMIZE_CONVERSIONS",
+		"maximizeConversions": map[string]any{"targetCpaMicros": "12500000"},
+	}, 0)
 	got, err := d.WriteBidStrategy(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(),
 		model.BidStrategyChange{Strategy: "target-cpa", TargetCPA: 12.5})
 	if err != nil {
 		t.Fatalf("WriteBidStrategy: %v", err)
 	}
-	if got.Strategy != "target-cpa" || got.TargetCPA != 12.5 {
-		t.Fatalf("got %+v", got)
+	if got.Strategy != "target-cpa" || got.TargetCPA != 12.5 || got.GoogleType != "MAXIMIZE_CONVERSIONS" {
+		t.Fatalf("got %+v, want the re-read target-cpa 12.5", got)
 	}
 	m := mutates()
 	if len(m) != 1 {
@@ -127,7 +145,13 @@ func TestWriteBidStrategy_SwitchesWithOneMutate(t *testing.T) {
 func TestWriteBidStrategy_Refusals(t *testing.T) {
 	t.Setenv(constants.EnvGoogleAdsBidStrategyUpdateEnabled, "true")
 	adopted := gBidStrategyCampaign()
-	adopted.Result = []byte(`{"customerId":"1234567890","adopted":true}`)
+	adopted.Result = []byte(`{"customerId":"1234567890","campaignBudgetId":"555","adopted":true}`)
+	// adopt-campaign's blob from before the adopted marker: the customer scope alone.
+	legacyAdopted := gBidStrategyCampaign()
+	legacyAdopted.Result = []byte(`{"customerId":"1234567890"}`)
+	// A dispatch-time adoption (campaignFromGoogleAdsAdoption): unmarked, no budget recorded.
+	dispatchAdopted := gBidStrategyCampaign()
+	dispatchAdopted.Result = []byte(`{"platform":"google-ads","customerId":"1234567890","campaignId":"777","campaignBudgetId":"","steps":["Campaign adopted: 777 (already exists on account, no budget/ad group created)"]}`)
 	cases := []struct {
 		name     string
 		row      map[string]any
@@ -136,6 +160,8 @@ func TestWriteBidStrategy_Refusals(t *testing.T) {
 		want     error
 	}{
 		{"adopted", searchManualRow(), adopted, model.BidStrategyChange{Strategy: "maximize-clicks"}, domain.ErrBidStrategyUnwritable},
+		{"unmarked adopt-campaign row", searchManualRow(), legacyAdopted, model.BidStrategyChange{Strategy: "maximize-clicks"}, domain.ErrBidStrategyUnwritable},
+		{"unmarked dispatch-time adoption", searchManualRow(), dispatchAdopted, model.BidStrategyChange{Strategy: "maximize-clicks"}, domain.ErrBidStrategyUnwritable},
 		{"removed", map[string]any{"status": "REMOVED", "advertisingChannelType": "SEARCH", "biddingStrategyType": "MANUAL_CPC"}, nil, model.BidStrategyChange{Strategy: "maximize-clicks"}, domain.ErrBidStrategyUnwritable},
 		{"portfolio", map[string]any{"status": "ENABLED", "advertisingChannelType": "SEARCH", "biddingStrategyType": "TARGET_SPEND", "biddingStrategy": "customers/1234567890/biddingStrategies/5"}, nil, model.BidStrategyChange{Strategy: "manual-cpc"}, domain.ErrBidStrategyUnwritable},
 		{"strategy not on channel", map[string]any{"status": "ENABLED", "advertisingChannelType": "PERFORMANCE_MAX", "biddingStrategyType": "MAXIMIZE_CONVERSIONS"}, nil, model.BidStrategyChange{Strategy: "manual-cpc"}, domain.ErrBidStrategyRejected},
@@ -242,5 +268,20 @@ func TestWriteBidStrategy_UnusableAcknowledgementIsUnconfirmed(t *testing.T) {
 	var u interface{ Unconfirmed() bool }
 	if !errors.As(err, &u) || !u.Unconfirmed() {
 		t.Fatalf("err = %v, want unconfirmed (acknowledged for another campaign)", err)
+	}
+}
+
+// Google acknowledges the mutate but the campaign reads back unchanged: reported as unconfirmed,
+// never as the planned strategy.
+func TestWriteBidStrategy_ReadBackDisagreesIsUnconfirmed(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsBidStrategyUpdateEnabled, "true")
+	d, mutates := gBidStrategyDispatcher(t, searchManualRow(), 0)
+	got, err := d.WriteBidStrategy(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(), model.BidStrategyChange{Strategy: "maximize-clicks"})
+	var u interface{ Unconfirmed() bool }
+	if got != nil || !errors.As(err, &u) || !u.Unconfirmed() {
+		t.Fatalf("got %+v, err = %v; want unconfirmed", got, err)
+	}
+	if m := mutates(); len(m) != 1 || !strings.Contains(m[0], `"updateMask":"target_spend.cpc_bid_ceiling_micros"`) {
+		t.Fatalf("mutates = %v, want one with the target_spend leaf mask", m)
 	}
 }
