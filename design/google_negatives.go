@@ -204,11 +204,13 @@ func googleNegativesMethods() {
 		})
 		Result(GoogleSharedNegativeListChanges)
 		commonBriefErrors()
+		Error("Forbidden", ForbiddenError, "The caller lacks global_marketing_ops")
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/shared-negative-lists")
 			Header("bearer_token:Authorization")
 			Response(StatusOK)
 			briefErrorResponses()
+			Response("Forbidden", StatusForbidden)
 		})
 	})
 }

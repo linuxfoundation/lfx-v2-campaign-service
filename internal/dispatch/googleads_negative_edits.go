@@ -170,7 +170,7 @@ func (d *GoogleAdsDispatcher) ChangeGoogleSharedNegativeLists(ctx context.Contex
 		return nil, fmt.Errorf("%w: %s: %s must be \"true\"", domain.ErrGoogleNegativesUnsupported, op, constants.EnvGoogleAdsNegativeKeywordRemoveEnabled)
 	}
 	if len(attach)+len(detach) == 0 || len(attach) > maxGoogleSharedNegativeLists || len(detach) > maxGoogleSharedNegativeLists {
-		return nil, fmt.Errorf("%w: send 1 to %d lists to attach and at most %d to detach", domain.ErrGoogleNegativesInvalid, maxGoogleSharedNegativeLists, maxGoogleSharedNegativeLists)
+		return nil, fmt.Errorf("%w: name at least one list in total, and at most %d to attach and %d to detach", domain.ErrGoogleNegativesInvalid, maxGoogleSharedNegativeLists, maxGoogleSharedNegativeLists)
 	}
 	named := make(map[string]bool, len(attach)+len(detach))
 	for _, l := range append(append([]string{}, attach...), detach...) {

@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"net/http"
 	"strings"
+	"unicode/utf8"
 )
 
 // Negative keyword edits on a live campaign (G29, #955): the read of the shared negative keyword
@@ -204,6 +205,12 @@ func (c *Client) sendNegativeEdit(ctx context.Context, endpoint, what, campaignI
 			return &unconfirmedNegativeKeywordError{err: fmt.Errorf("google-ads %s UNCONFIRMED (campaign %s; it may have been applied — verify in Google Ads before retrying): %w", what, campaignID, err)}
 		}
 		return fmt.Errorf("google-ads %s failed (campaign %s; the batch is atomic, so nothing changed): %w", what, campaignID, err)
+	}
+	// encoding/json keeps the last of two keys that fold together, so a body naming two
+	// resourceNames (or carrying bytes the decoder silently rewrites) cannot vouch for what was
+	// applied: it is unconfirmed, like a malformed one.
+	if !utf8.Valid(resp) || hasUnpairedSurrogateEscape(resp) || hasDuplicateKeys(resp) {
+		return &unconfirmedNegativeKeywordError{err: fmt.Errorf("google-ads %s UNCONFIRMED (campaign %s; 2xx with an ambiguous mutate response: invalid UTF-8, an unpaired surrogate escape or a repeated key — verify in Google Ads before retrying)", what, campaignID)}
 	}
 	var mr mutateResponse
 	if uErr := json.Unmarshal(resp, &mr); uErr != nil || len(mr.Results) != len(ops) {

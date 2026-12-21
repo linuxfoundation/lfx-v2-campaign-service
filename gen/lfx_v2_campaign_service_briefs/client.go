@@ -1514,6 +1514,7 @@ func (c *Client) RemoveGoogleNegativeKeywords(ctx context.Context, p *RemoveGoog
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "Forbidden" (type *ForbiddenError): The caller lacks global_marketing_ops
 //   - error: internal error
 func (c *Client) ChangeGoogleSharedNegativeLists(ctx context.Context, p *ChangeGoogleSharedNegativeListsPayload) (res *GoogleSharedNegativeListChanges, err error) {
 	var ires any

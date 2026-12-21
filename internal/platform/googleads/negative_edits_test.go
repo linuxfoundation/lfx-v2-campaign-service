@@ -73,6 +73,23 @@ func TestRemoveCampaignNegativeKeywords_MismatchedAcknowledgementIsUnconfirmed(t
 	}
 }
 
+func TestRemoveCampaignNegativeKeywords_AmbiguousAcknowledgementIsUnconfirmed(t *testing.T) {
+	for name, body := range map[string]string{
+		"repeated key":    `{"results":[{"resourceName":"customers/1234567890/campaignCriteria/777~99","resourceName":"customers/1234567890/campaignCriteria/777~11"}]}`,
+		"case-folded key": `{"results":[{"resourcename":"customers/1234567890/campaignCriteria/777~99","resourceName":"customers/1234567890/campaignCriteria/777~11"}]}`,
+		"unpaired escape": `{"results":[{"resourceName":"customers/1234567890/campaignCriteria/777~11","x":"\ud800"}]}`,
+		"invalid utf-8":   "{\"results\":[{\"resourceName\":\"customers/1234567890/campaignCriteria/777~11\",\"x\":\"\xff\"}]}",
+	} {
+		t.Run(name, func(t *testing.T) {
+			c, _ := negativeKeywordServers(t, func(string) string { return body })
+			err := c.RemoveCampaignNegativeKeywords(context.Background(), "777", []string{"11"})
+			if err == nil || !IsOutcomeUnconfirmed(err) {
+				t.Fatalf("err = %v, want UNCONFIRMED", err)
+			}
+		})
+	}
+}
+
 func TestRemoveCampaignNegativeKeywords_BadIDIsNotAttempted(t *testing.T) {
 	c, _ := negativeKeywordServers(t, func(string) string { return `{}` })
 	err := c.RemoveCampaignNegativeKeywords(context.Background(), "777", []string{"1~2"})

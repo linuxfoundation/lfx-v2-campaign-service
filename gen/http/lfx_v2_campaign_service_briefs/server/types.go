@@ -8123,6 +8123,17 @@ type ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ChangeGoogleSharedNegativeListsForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "Forbidden" error.
+type ChangeGoogleSharedNegativeListsForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody is the type
 // of the "lfx-v2-campaign-service-briefs" service
 // "change-google-shared-negative-lists" endpoint HTTP response body for the
@@ -18060,6 +18071,17 @@ func NewChangeGoogleSharedNegativeListsConflictResponseBody(res *lfxv2campaignse
 // "lfx-v2-campaign-service-briefs" service.
 func NewChangeGoogleSharedNegativeListsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody {
 	body := &ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleSharedNegativeListsForbiddenResponseBody builds the HTTP
+// response body from the result of the "change-google-shared-negative-lists"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleSharedNegativeListsForbiddenResponseBody(res *lfxv2campaignservicebriefs.ForbiddenError) *ChangeGoogleSharedNegativeListsForbiddenResponseBody {
+	body := &ChangeGoogleSharedNegativeListsForbiddenResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}

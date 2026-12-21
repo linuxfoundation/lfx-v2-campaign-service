@@ -8123,6 +8123,17 @@ type ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ChangeGoogleSharedNegativeListsForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint HTTP response body for the
+// "Forbidden" error.
+type ChangeGoogleSharedNegativeListsForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody is the type
 // of the "lfx-v2-campaign-service-briefs" service
 // "change-google-shared-negative-lists" endpoint HTTP response body for the
@@ -18709,6 +18720,18 @@ func NewChangeGoogleSharedNegativeListsServiceUnavailable(body *ChangeGoogleShar
 	return v
 }
 
+// NewChangeGoogleSharedNegativeListsForbidden builds a
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// endpoint Forbidden error.
+func NewChangeGoogleSharedNegativeListsForbidden(body *ChangeGoogleSharedNegativeListsForbiddenResponseBody) *lfxv2campaignservicebriefs.ForbiddenError {
+	v := &lfxv2campaignservicebriefs.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
 // NewChangeGoogleSharedNegativeListsInternalServerError builds a
 // lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
 // endpoint InternalServerError error.
@@ -27922,6 +27945,18 @@ func ValidateChangeGoogleSharedNegativeListsConflictResponseBody(body *ChangeGoo
 // the validations defined on
 // ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody
 func ValidateChangeGoogleSharedNegativeListsServiceUnavailableResponseBody(body *ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateChangeGoogleSharedNegativeListsForbiddenResponseBody runs the
+// validations defined on ChangeGoogleSharedNegativeListsForbiddenResponseBody
+func ValidateChangeGoogleSharedNegativeListsForbiddenResponseBody(body *ChangeGoogleSharedNegativeListsForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

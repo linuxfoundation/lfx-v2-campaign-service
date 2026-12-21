@@ -15526,6 +15526,7 @@ func EncodeChangeGoogleSharedNegativeListsRequest(encoder func(*http.Request) go
 //   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
 //   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
 //   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignservicebriefs.ForbiddenError): http.StatusForbidden
 //   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -15609,6 +15610,20 @@ func DecodeChangeGoogleSharedNegativeListsResponse(decoder func(*http.Response) 
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
 			}
 			return nil, NewChangeGoogleSharedNegativeListsServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ChangeGoogleSharedNegativeListsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsForbidden(&body)
 		case http.StatusInternalServerError:
 			var (
 				body ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody

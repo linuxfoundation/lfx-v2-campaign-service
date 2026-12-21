@@ -47,5 +47,8 @@ platform but Google Ads is 400 before the dispatcher.
 - Each write is sent once, never retried on a 429. Every sent item shares the mutate's outcome:
   APPLIED, FAILED (`NOT_SENT`, `REJECTED`) or UNCONFIRMED; an UNCONFIRMED write with no
   ALREADY_PRESENT item is a 503 telling the caller to read the negatives again.
+- A 2xx acknowledgement counts as APPLIED only when it is valid UTF-8 with no unpaired
+  surrogate escape and no repeated (or case-folded) key, has one result per operation, and each
+  result names what its operation addressed; anything else is UNCONFIRMED.
 - Nothing is persisted: no If-Match, ETag or index event.
 - Not exercised against a live Google Ads account.
