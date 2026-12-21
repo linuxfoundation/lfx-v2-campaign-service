@@ -4718,3 +4718,16 @@ a definite 400 is `ErrScheduleRefused` (a 401/403/404, or a 400 that is only CON
 Google holds the dates in (an absent zone is `ErrCustomerTimeZoneNotReported`, a 409), and `ParseCampaignDateTime` reads a start/end in it. `Now` exposes the
 client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DATE_IF_ALREADY_STARTED`,
 `CANNOT_SET_DATE_TO_PAST`. Not probed live; the dispatcher's gate is off by default.
+
+## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
+
+`GetCampaignBidStrategy` reads `bidding_strategy_type`, `bidding_strategy` (portfolio), the channel,
+the status and the four target fields in one GAQL query (REMOVED included; identity, duplicate-key and
+UTF-8 guards). It names the strategy in the create path's vocabulary: MAXIMIZE_CONVERSIONS with a
+target is `target-cpa`, MAXIMIZE_CONVERSION_VALUE with one is `target-roas`. `PlanBidStrategyChange`
+maps the channel to its create kind and runs `validateBiddingPlan`, so a live change follows the
+create path's strategy sets and target bounds. `UpdateCampaignBidStrategy` sends one `campaigns:mutate`
+with the plan's one strategy field: mask `manual_cpc` or `target_spend`, or the target leaf
+(`maximize_conversions.target_cpa_micros`, `target_cpa.target_cpa_micros`,
+`maximize_conversion_value.target_roas`), so a change with no target clears it. Outcomes are
+`UpdateCampaignSchedule`'s, with `ErrBidStrategyRefused`. Not probed live; the gate is off by default.

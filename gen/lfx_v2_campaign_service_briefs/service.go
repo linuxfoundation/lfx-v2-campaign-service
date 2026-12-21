@@ -1650,6 +1650,52 @@ type Service interface {
 	// conversion rule, more than one, or one twice, a count that is not a whole
 	// non-negative number, a next page, or 15,000 elements).
 	GetCampaignConversionPerformance(context.Context, *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error)
+	// Read a Google Ads campaign's BID STRATEGY and target (G27, #954): Google's
+	// bidding_strategy_type, the create path's name for it, the target CPA or
+	// ROAS, whether a portfolio strategy governs it, and the strategies
+	// update-google-bid-strategy accepts on its channel. One GAQL read; nothing is
+	// persisted and nothing is written, so there is no feature flag. Google Ads
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleBidStrategy(context.Context, *GetGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error)
+	// Change a live Google Ads campaign's BID STRATEGY and/or its target (G27,
+	// #954) in ONE campaigns:mutate that writes the strategy field and nothing
+	// else. The strategies and targets are the create path's
+	// (googleAdsConfig.biddingStrategy, targetCpa, targetRoas) for the campaign's
+	// channel, which is read from Google: Search takes all six; Display all but
+	// manual-cpc; Performance Max the four conversion strategies; Demand Gen
+	// maximize-clicks, maximize-conversions, target-cpa and
+	// maximize-conversion-value (no target ROAS); Video maximize-conversions and
+	// target-cpa. target-cpa and target-roas REQUIRE their target, a target on a
+	// strategy that carries none is refused, and the bounds are the create path's
+	// (target CPA 0.01 to 1000000 in the account currency, target ROAS 0.01 to
+	// 1000 as a ratio). A maximize-conversions or maximize-conversion-value change
+	// with no target clears the campaign's target. An ad group's stored CPC bid is
+	// left as it is (Google bids it only under manual-cpc; set it with
+	// update-campaign-bid). A campaign already bidding exactly as asked is
+	// answered with no write. Nothing is persisted on the campaign row. **400**
+	// for a request fault: an unknown strategy or one the channel does not take, a
+	// missing, misplaced or out-of-range target, Google's definite refusal, or
+	// while GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **409** also when the campaign was adopted, is REMOVED in Google
+	// Ads, is on a portfolio strategy, or Google did not report its status or
+	// channel; nothing was changed. **503** when the change is unconfirmed: read
+	// the strategy again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, its
+	// recorded Google id cannot address a request, it does not record the customer
+	// it was created under (re-dispatch), it belongs to a different customer than
+	// the project's connection, or the connection has no ad account selected or is
+	// not usable. **404** with no connection, or when Google holds no campaign
+	// with this id. **500** when the LF system connection is missing or unusable
+	// or credentials cannot be decrypted. **503** when Google could not be read or
+	// its answer could not be trusted.
+	UpdateGoogleBidStrategy(context.Context, *UpdateGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1672,7 +1718,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [60]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance"}
+var MethodNames = [62]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-bid-strategy", "update-google-bid-strategy"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -4290,6 +4336,19 @@ type GetEmailConfigurationPayload struct {
 	BriefID string
 }
 
+// GetGoogleBidStrategyPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-bid-strategy method.
+type GetGoogleBidStrategyPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service get-job method.
 type GetJobPayload struct {
@@ -4325,6 +4384,38 @@ type GetWizardSessionPayload struct {
 	BriefID string
 	// Wizard session UUID, as returned by plan-start
 	SessionID string
+}
+
+// GoogleBidStrategy is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-bid-strategy method.
+type GoogleBidStrategy struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, VIDEO, ...).
+	ChannelType string
+	// Google's bidding_strategy_type, verbatim. Absent when Google did not report
+	// one, and after a change (it is not re-read).
+	GoogleType *string
+	// The create path's name for the strategy: target-cpa for maximize conversions
+	// with a target CPA, target-roas for maximize conversion value with a target
+	// ROAS. Absent for a strategy the create path does not offer, or a portfolio
+	// strategy.
+	Strategy *string
+	// True when a portfolio (shared) bid strategy governs the campaign; it cannot
+	// be changed here.
+	Portfolio bool
+	// Target CPA in whole units of the ad account's currency. Absent when none.
+	TargetCpa *float64
+	// Target ROAS as a ratio (4.0 means 400%). Absent when none.
+	TargetRoas *float64
+	// The strategies the create path sends on this campaign's channel, sorted: the
+	// ones update-google-bid-strategy accepts. Empty when the campaign cannot be
+	// changed here (adopted, removed, portfolio, or a channel this service does
+	// not create).
+	AllowedStrategies []string
 }
 
 type IndexPendingError struct {
@@ -5816,6 +5907,27 @@ type UpdateCampaignTargetingPayload struct {
 	// REDDIT ONLY (#903): the audience members to replace on a Reddit campaign's
 	// ad groups. Send it INSTEAD of targeting and geo_targets.
 	RedditTargeting *RedditTargetingUpdate
+}
+
+// UpdateGoogleBidStrategyPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-bid-strategy method.
+type UpdateGoogleBidStrategyPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The strategy to set, in the create path's vocabulary.
+	Strategy string
+	// Target CPA in whole units of the ad account's currency, for target-cpa
+	// (required) or maximize-conversions (optional).
+	TargetCpa *float64
+	// Target ROAS as a ratio (4.0 means 400%), for target-roas (required) or
+	// maximize-conversion-value (optional).
+	TargetRoas *float64
 }
 
 // UpdateWizardSectionsPayload is the payload type of the

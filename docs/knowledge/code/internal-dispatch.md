@@ -6488,6 +6488,17 @@ unconfirmed outcome is `unconfirmedScheduleWriteError`, `googleads.ErrScheduleRe
 `recordGoogleAdsDates` sets `EndDate`/`StartDate` and the snapshot's `endDate`/`startDate` through
 `snapshotWithField` (which `snapshotWithEndDate` now wraps).
 
+**Google Ads bid strategy lever (G27, #954).** `googleads_bid_strategy.go` makes `GoogleAdsDispatcher`
+a `service.BidStrategyReader` and `service.BidStrategyWriter`. Both run provenance, an addressable id
+and the creating customer first. `ReadBidStrategy` returns `GetCampaignBidStrategy`'s strategy and
+target with the channel's allowed set (none for an adopted, removed or portfolio campaign).
+`WriteBidStrategy` refuses (400) while `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` is not exactly
+`"true"`, then refuses (409) an adopted campaign, and after the read an absent one (404), an unreported
+status or channel, REMOVED or a portfolio strategy (409). `googleads.PlanBidStrategyChange` applies the
+create path's rules for the channel (400 with its sentence). A campaign already bidding as asked gets no
+write; otherwise one `UpdateCampaignBidStrategy` (unconfirmed → `unconfirmedBidStrategyWriteError`,
+`ErrBidStrategyRefused` → 400). Nothing is persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
