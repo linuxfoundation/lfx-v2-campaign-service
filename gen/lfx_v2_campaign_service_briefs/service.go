@@ -1650,6 +1650,51 @@ type Service interface {
 	// conversion rule, more than one, or one twice, a count that is not a whole
 	// non-negative number, a next page, or 15,000 elements).
 	GetCampaignConversionPerformance(context.Context, *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error)
+	// Read the negatives of a Google Ads campaign this service created (G29,
+	// #955): its campaign-level negative keyword criteria and the shared negative
+	// keyword lists attached to it, read live from GAQL and never persisted.
+	// Provenance fails closed and the campaign's customer must match the project's
+	// connection before Google is read; every row must name this campaign. A pure
+	// read, so no flag. Any other platform is **400**. **409** when the campaign
+	// is unprovisioned, does not record which customer it was created under
+	// (re-dispatch), belongs to a different customer than the project's
+	// connection, or the connection is unusable. **404** with no connection.
+	// **500** when the LF system connection is unusable. **503** when Google could
+	// not be read or its answer could not be trusted.
+	GetGoogleCampaignNegatives(context.Context, *GetGoogleCampaignNegativesPayload) (res *GoogleCampaignNegatives, err error)
+	// Remove negative keyword criteria from a live Google Ads campaign this
+	// service created (G29, #955). A MUTATION that WIDENS delivery, so OFF until
+	// GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before
+	// Google is contacted). Guards, all before the mutate: the batch (1 to 60
+	// distinct criterion ids), provisioning, provenance (fails closed), the
+	// customer against the project's connection, then a read of the campaign's
+	// live negatives: every id must be a negative KEYWORD criterion of THIS
+	// campaign, or the request is **400** with nothing removed. One
+	// campaignCriteria:mutate of REMOVE operations, sent once and atomic, so every
+	// item shares one outcome: APPLIED, FAILED (REJECTED or NOT_SENT) or
+	// UNCONFIRMED. Persists nothing, so no If-Match. **409** as for the read.
+	// **503** when the read failed, or when the outcome is unconfirmed (read the
+	// negatives again before retrying).
+	RemoveGoogleNegativeKeywords(context.Context, *RemoveGoogleNegativeKeywordsPayload) (res *GoogleNegativeKeywordRemovals, err error)
+	// Attach or detach shared negative keyword lists on a live Google Ads campaign
+	// this service created (G29, #955). OFF until
+	// GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before
+	// Google is contacted). The lists live on the Google Ads customer every
+	// foundation shares, so, as at create, the caller must hold
+	// global_marketing_ops on the project (**403**; **503** when that cannot be
+	// checked). Guards, all before the mutate: the lists (each customers/{this
+	// customer}/sharedSets/{id}, no list twice, at least one in all, at most 20
+	// each way), provisioning, provenance (fails closed), the customer against the
+	// project's connection, then reads: an attached list must be an ENABLED
+	// NEGATIVE_KEYWORDS shared set of the customer, and a detached list must be
+	// attached to THIS campaign, or the request is **400** with nothing changed.
+	// An attach of a list already attached is ALREADY_PRESENT and not sent. More
+	// than 20 lists on the campaign afterwards is **409**. One
+	// campaignSharedSets:mutate carrying every create and remove, sent once and
+	// atomic, so every sent item shares one outcome. Persists nothing, so no
+	// If-Match. **409** otherwise as for the read. **503** when a read failed, or
+	// when the outcome is unconfirmed (read the negatives again before retrying).
+	ChangeGoogleSharedNegativeLists(context.Context, *ChangeGoogleSharedNegativeListsPayload) (res *GoogleSharedNegativeListChanges, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1672,7 +1717,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [60]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance"}
+var MethodNames = [63]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -3356,6 +3401,26 @@ type CampaignUpdateInput struct {
 	Config any
 }
 
+// ChangeGoogleSharedNegativeListsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// method.
+type ChangeGoogleSharedNegativeListsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Shared negative keyword lists to attach, as
+	// list-google-ads-shared-negative-keyword-lists returns them
+	Attach []string
+	// Shared negative keyword lists to detach, as get-google-campaign-negatives
+	// returns them
+	Detach []string
+}
+
 // ChangeRedditAdCreativePayload is the payload type of the
 // lfx-v2-campaign-service-briefs service change-reddit-ad-creative method.
 type ChangeRedditAdCreativePayload struct {
@@ -4290,6 +4355,19 @@ type GetEmailConfigurationPayload struct {
 	BriefID string
 }
 
+// GetGoogleCampaignNegativesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-negatives method.
+type GetGoogleCampaignNegativesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service get-job method.
 type GetJobPayload struct {
@@ -4325,6 +4403,90 @@ type GetWizardSessionPayload struct {
 	BriefID string
 	// Wizard session UUID, as returned by plan-start
 	SessionID string
+}
+
+type GoogleCampaignNegativeKeyword struct {
+	// Google's criterion id: what remove-google-negative-keywords takes
+	CriterionID string
+	// The keyword text as Google holds it
+	Text string
+	// The match type
+	MatchType string
+}
+
+// GoogleCampaignNegatives is the result type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-negatives method.
+type GoogleCampaignNegatives struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign-level negative keyword criteria the campaign holds now, in
+	// Google's order
+	NegativeKeywords []*GoogleCampaignNegativeKeyword
+	// The shared negative keyword lists attached to the campaign now
+	SharedNegativeLists []*GoogleCampaignSharedNegativeList
+}
+
+type GoogleCampaignSharedNegativeList struct {
+	// customers/{customerId}/sharedSets/{id}: what
+	// change-google-shared-negative-lists takes
+	ResourceName string
+	// The shared set id
+	ID string
+	// The list's display name. Not an identifier.
+	Name string
+}
+
+type GoogleNegativeKeywordRemovalResult struct {
+	// The criterion id as requested
+	CriterionID string
+	// APPLIED — removed by this request; FAILED — definitely not removed (see
+	// error_code); UNCONFIRMED — may have been removed, read the negatives again
+	// before retrying. Every item shares one outcome: the mutate is atomic.
+	Outcome string
+	// Set when FAILED: NOT_SENT (the request never left this service) or REJECTED
+	// (Google refused it)
+	ErrorCode *string
+}
+
+// GoogleNegativeKeywordRemovals is the result type of the
+// lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// method.
+type GoogleNegativeKeywordRemovals struct {
+	// This service's campaign id
+	CampaignID string
+	// One entry per requested criterion id, in request order
+	Results []*GoogleNegativeKeywordRemovalResult
+	// How many results are APPLIED
+	RemovedCount int
+}
+
+type GoogleSharedNegativeListChangeResult struct {
+	// The shared set as requested
+	ResourceName string
+	// attach or detach
+	Action string
+	// APPLIED — done by this request; ALREADY_PRESENT — an attach of a list the
+	// campaign already has, not sent; FAILED — definitely not done (see
+	// error_code); UNCONFIRMED — may have been done, read the negatives again
+	// before retrying. Every sent item shares one outcome: the mutate is atomic.
+	Outcome string
+	// Set when FAILED: NOT_SENT or REJECTED
+	ErrorCode *string
+}
+
+// GoogleSharedNegativeListChanges is the result type of the
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// method.
+type GoogleSharedNegativeListChanges struct {
+	// This service's campaign id
+	CampaignID string
+	// One entry per requested list: the attaches in request order, then the
+	// detaches
+	Results []*GoogleSharedNegativeListChangeResult
+	// How many results are APPLIED or ALREADY_PRESENT
+	AppliedCount int
 }
 
 type IndexPendingError struct {
@@ -5373,6 +5535,23 @@ type RedditTargetingUpdate struct {
 	// country targeted as a whole (REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED). An empty
 	// list clears them.
 	ExcludedGeolocations []string `json:"excluded_geolocations"`
+}
+
+// RemoveGoogleNegativeKeywordsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// method.
+type RemoveGoogleNegativeKeywordsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The negative keyword criteria to remove, as get-google-campaign-negatives
+	// returned them
+	CriterionIds []string
 }
 
 // RemoveKeywordTargetingPayload is the payload type of the

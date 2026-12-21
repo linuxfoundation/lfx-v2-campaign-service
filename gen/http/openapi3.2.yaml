@@ -6060,6 +6060,135 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-negatives:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-campaign-negatives lfx-v2-campaign-service-briefs
+            description: 'Read the negatives of a Google Ads campaign this service created (G29, #955): its campaign-level negative keyword criteria and the shared negative keyword lists attached to it, read live from GAQL and never persisted. Provenance fails closed and the campaign''s customer must match the project''s connection before Google is read; every row must name this campaign. A pure read, so no flag. Any other platform is **400**. **409** when the campaign is unprovisioned, does not record which customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection is unusable. **404** with no connection. **500** when the LF system connection is unusable. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-campaign-negatives
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 2e6d20c4-4656-412e-b21d-1a0ee51a8b40
+                    format: uuid
+                  example: 2e6d20c4-4656-412e-b21d-1a0ee51a8b40
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 15e6e4e8-5d7e-4223-8783-61db12f31d42
+                    format: uuid
+                  example: 15e6e4e8-5d7e-4223-8783-61db12f31d42
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleCampaignNegatives'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                negative_keywords:
+                                    - criterion_id: "4012345678"
+                                      match_type: Broad
+                                      text: free download
+                                platform_campaign_id: "21345678901"
+                                shared_negative_lists:
+                                    - id: "11223344"
+                                      name: KubeCon brand negatives
+                                      resource_name: customers/8666746580/sharedSets/11223344
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-actions:
         post:
             tags:
@@ -7623,6 +7752,140 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/negative-keywords/removals:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: remove-google-negative-keywords lfx-v2-campaign-service-briefs
+            description: 'Remove negative keyword criteria from a live Google Ads campaign this service created (G29, #955). A MUTATION that WIDENS delivery, so OFF until GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before Google is contacted). Guards, all before the mutate: the batch (1 to 60 distinct criterion ids), provisioning, provenance (fails closed), the customer against the project''s connection, then a read of the campaign''s live negatives: every id must be a negative KEYWORD criterion of THIS campaign, or the request is **400** with nothing removed. One campaignCriteria:mutate of REMOVE operations, sent once and atomic, so every item shares one outcome: APPLIED, FAILED (REJECTED or NOT_SENT) or UNCONFIRMED. Persists nothing, so no If-Match. **409** as for the read. **503** when the read failed, or when the outcome is unconfirmed (read the negatives again before retrying).'
+            operationId: lfx-v2-campaign-service-briefs#remove-google-negative-keywords
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 1ec43766-0f31-45e8-a220-cd0b3230c16e
+                    format: uuid
+                  example: 1ec43766-0f31-45e8-a220-cd0b3230c16e
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 5f086dba-6c3b-4a94-a06e-a82da346547d
+                    format: uuid
+                  example: 5f086dba-6c3b-4a94-a06e-a82da346547d
+            requestBody:
+                description: Request body for remove-google-negative-keywords.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RemoveGoogleNegativeKeywordsRequestBody'
+                        example:
+                            criterion_ids:
+                                - "4012345678"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleNegativeKeywordRemovals'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                removed_count: 1
+                                results:
+                                    - criterion_id: "4012345678"
+                                      outcome: APPLIED
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status:
         post:
             tags:
@@ -8758,6 +9021,143 @@ paths:
                                 platform_campaign_id: "21398765432"
                                 read_at: "2026-08-24T15:04:05Z"
                                 unknown_count: 6
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/shared-negative-lists:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: change-google-shared-negative-lists lfx-v2-campaign-service-briefs
+            description: 'Attach or detach shared negative keyword lists on a live Google Ads campaign this service created (G29, #955). OFF until GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before Google is contacted). The lists live on the Google Ads customer every foundation shares, so, as at create, the caller must hold global_marketing_ops on the project (**403**; **503** when that cannot be checked). Guards, all before the mutate: the lists (each customers/{this customer}/sharedSets/{id}, no list twice, at least one in all, at most 20 each way), provisioning, provenance (fails closed), the customer against the project''s connection, then reads: an attached list must be an ENABLED NEGATIVE_KEYWORDS shared set of the customer, and a detached list must be attached to THIS campaign, or the request is **400** with nothing changed. An attach of a list already attached is ALREADY_PRESENT and not sent. More than 20 lists on the campaign afterwards is **409**. One campaignSharedSets:mutate carrying every create and remove, sent once and atomic, so every sent item shares one outcome. Persists nothing, so no If-Match. **409** otherwise as for the read. **503** when a read failed, or when the outcome is unconfirmed (read the negatives again before retrying).'
+            operationId: lfx-v2-campaign-service-briefs#change-google-shared-negative-lists
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 8818251d-1a1a-4aa8-9209-dd27c0ff77c3
+                    format: uuid
+                  example: 8818251d-1a1a-4aa8-9209-dd27c0ff77c3
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: c3e446d6-04c8-4d57-9319-9981960013f1
+                    format: uuid
+                  example: c3e446d6-04c8-4d57-9319-9981960013f1
+            requestBody:
+                description: Request body for change-google-shared-negative-lists.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ChangeGoogleSharedNegativeListsRequestBody'
+                        example:
+                            attach:
+                                - customers/8666746580/sharedSets/11223344
+                            detach:
+                                - customers/8666746580/sharedSets/55667788
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleSharedNegativeListChanges'
+                            example:
+                                applied_count: 1
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                results:
+                                    - action: attach
+                                      outcome: APPLIED
+                                      resource_name: customers/8666746580/sharedSets/11223344
                 "400":
                     description: 'BadRequest: Bad request'
                     content:
@@ -29633,6 +30033,35 @@ components:
             required:
                 - campaign_name
                 - status
+        ChangeGoogleSharedNegativeListsRequestBody:
+            type: object
+            properties:
+                attach:
+                    type: array
+                    items:
+                        type: string
+                        example: customers/8/sharedSets/8
+                        pattern: ^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$
+                    description: Shared negative keyword lists to attach, as list-google-ads-shared-negative-keyword-lists returns them
+                    example:
+                        - customers/8666746580/sharedSets/11223344
+                    maxItems: 20
+                detach:
+                    type: array
+                    items:
+                        type: string
+                        example: customers/2/sharedSets/391
+                        pattern: ^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$
+                    description: Shared negative keyword lists to detach, as get-google-campaign-negatives returns them
+                    example:
+                        - customers/8666746580/sharedSets/55667788
+                    maxItems: 20
+            description: Request body for change-google-shared-negative-lists.
+            example:
+                attach:
+                    - customers/8666746580/sharedSets/11223344
+                detach:
+                    - customers/8666746580/sharedSets/55667788
         ChangeRedditAdCreativeRequestBody:
             type: object
             properties:
@@ -33701,6 +34130,233 @@ components:
                 - user_lists
                 - user_list_count
                 - truncated
+        GoogleCampaignNegativeKeyword:
+            type: object
+            properties:
+                criterion_id:
+                    type: string
+                    description: 'Google''s criterion id: what remove-google-negative-keywords takes'
+                    example: "4012345678"
+                    pattern: ^[1-9][0-9]{0,18}$
+                match_type:
+                    type: string
+                    description: The match type
+                    example: Broad
+                    enum:
+                        - Exact
+                        - Phrase
+                        - Broad
+                text:
+                    type: string
+                    description: The keyword text as Google holds it
+                    example: free download
+            example:
+                criterion_id: "4012345678"
+                match_type: Broad
+                text: free download
+            required:
+                - criterion_id
+                - text
+                - match_type
+        GoogleCampaignNegatives:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                negative_keywords:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleCampaignNegativeKeyword'
+                    description: The campaign-level negative keyword criteria the campaign holds now, in Google's order
+                    example:
+                        - criterion_id: "4012345678"
+                          match_type: Broad
+                          text: free download
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "21345678901"
+                shared_negative_lists:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleCampaignSharedNegativeList'
+                    description: The shared negative keyword lists attached to the campaign now
+                    example:
+                        - id: "11223344"
+                          name: KubeCon brand negatives
+                          resource_name: customers/8666746580/sharedSets/11223344
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                negative_keywords:
+                    - criterion_id: "4012345678"
+                      match_type: Broad
+                      text: free download
+                platform_campaign_id: "21345678901"
+                shared_negative_lists:
+                    - id: "11223344"
+                      name: KubeCon brand negatives
+                      resource_name: customers/8666746580/sharedSets/11223344
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - negative_keywords
+                - shared_negative_lists
+        GoogleCampaignSharedNegativeList:
+            type: object
+            properties:
+                id:
+                    type: string
+                    description: The shared set id
+                    example: "11223344"
+                name:
+                    type: string
+                    description: The list's display name. Not an identifier.
+                    example: KubeCon brand negatives
+                resource_name:
+                    type: string
+                    description: 'customers/{customerId}/sharedSets/{id}: what change-google-shared-negative-lists takes'
+                    example: customers/8666746580/sharedSets/11223344
+                    pattern: ^customers/[0-9]+/sharedSets/[1-9][0-9]{0,18}$
+            example:
+                id: "11223344"
+                name: KubeCon brand negatives
+                resource_name: customers/8666746580/sharedSets/11223344
+            required:
+                - resource_name
+                - id
+                - name
+        GoogleNegativeKeywordRemovalResult:
+            type: object
+            properties:
+                criterion_id:
+                    type: string
+                    description: The criterion id as requested
+                    example: "4012345678"
+                error_code:
+                    type: string
+                    description: 'Set when FAILED: NOT_SENT (the request never left this service) or REJECTED (Google refused it)'
+                    example: REJECTED
+                    enum:
+                        - NOT_SENT
+                        - REJECTED
+                outcome:
+                    type: string
+                    description: 'APPLIED — removed by this request; FAILED — definitely not removed (see error_code); UNCONFIRMED — may have been removed, read the negatives again before retrying. Every item shares one outcome: the mutate is atomic.'
+                    example: APPLIED
+                    enum:
+                        - APPLIED
+                        - FAILED
+                        - UNCONFIRMED
+            example:
+                criterion_id: "4012345678"
+                error_code: REJECTED
+                outcome: APPLIED
+            required:
+                - criterion_id
+                - outcome
+        GoogleNegativeKeywordRemovals:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                removed_count:
+                    type: integer
+                    description: How many results are APPLIED
+                    example: 1
+                    format: int64
+                results:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleNegativeKeywordRemovalResult'
+                    description: One entry per requested criterion id, in request order
+                    example:
+                        - criterion_id: "4012345678"
+                          outcome: APPLIED
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                removed_count: 1
+                results:
+                    - criterion_id: "4012345678"
+                      outcome: APPLIED
+            required:
+                - campaign_id
+                - results
+                - removed_count
+        GoogleSharedNegativeListChangeResult:
+            type: object
+            properties:
+                action:
+                    type: string
+                    description: attach or detach
+                    example: attach
+                    enum:
+                        - attach
+                        - detach
+                error_code:
+                    type: string
+                    description: 'Set when FAILED: NOT_SENT or REJECTED'
+                    example: REJECTED
+                    enum:
+                        - NOT_SENT
+                        - REJECTED
+                outcome:
+                    type: string
+                    description: 'APPLIED — done by this request; ALREADY_PRESENT — an attach of a list the campaign already has, not sent; FAILED — definitely not done (see error_code); UNCONFIRMED — may have been done, read the negatives again before retrying. Every sent item shares one outcome: the mutate is atomic.'
+                    example: APPLIED
+                    enum:
+                        - APPLIED
+                        - ALREADY_PRESENT
+                        - FAILED
+                        - UNCONFIRMED
+                resource_name:
+                    type: string
+                    description: The shared set as requested
+                    example: customers/8666746580/sharedSets/11223344
+            example:
+                action: attach
+                error_code: REJECTED
+                outcome: APPLIED
+                resource_name: customers/8666746580/sharedSets/11223344
+            required:
+                - resource_name
+                - action
+                - outcome
+        GoogleSharedNegativeListChanges:
+            type: object
+            properties:
+                applied_count:
+                    type: integer
+                    description: How many results are APPLIED or ALREADY_PRESENT
+                    example: 1
+                    format: int64
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                results:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSharedNegativeListChangeResult'
+                    description: 'One entry per requested list: the attaches in request order, then the detaches'
+                    example:
+                        - action: attach
+                          outcome: APPLIED
+                          resource_name: customers/8666746580/sharedSets/11223344
+            example:
+                applied_count: 1
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                results:
+                    - action: attach
+                      outcome: APPLIED
+                      resource_name: customers/8666746580/sharedSets/11223344
+            required:
+                - campaign_id
+                - results
+                - applied_count
         HubspotCampaign:
             type: object
             properties:
@@ -40616,6 +41272,26 @@ components:
                 geolocations:
                     - US
                     - CA
+        RemoveGoogleNegativeKeywordsRequestBody:
+            type: object
+            properties:
+                criterion_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: "105"
+                        pattern: ^[1-9][0-9]{0,18}$
+                    description: The negative keyword criteria to remove, as get-google-campaign-negatives returned them
+                    example:
+                        - "4012345678"
+                    minItems: 1
+                    maxItems: 60
+            description: Request body for remove-google-negative-keywords.
+            example:
+                criterion_ids:
+                    - "4012345678"
+            required:
+                - criterion_ids
         RemoveKeywordTargetingRequestBody:
             type: object
             properties:

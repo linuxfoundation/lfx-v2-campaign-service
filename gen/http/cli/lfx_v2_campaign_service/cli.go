@@ -31,7 +31,7 @@ func UsageCommands() []string {
 		"lfx-v2-campaign-service-audiences (create-audience|get-audience|list-audiences|update-audience|build-audience)",
 		"lfx-v2-campaign-service-audience-builder (get-audience-builder-capabilities|list-audience-upcoming-events|discover-audience-lists|search-audience-lists|get-audience-suppression-lists|get-audience-last-sent|get-audience-newsletter-brands|get-audience-brand-newsletters|get-existing-audience-master-lists|preview-audience-count|describe-audience-lists|compose-audience-master|attach-existing-audience|run-audience-qa|interpret-custom-audience|preview-custom-audience|create-custom-audience)",
 		"lfx-v2-campaign-service-svc (readyz|livez)",
-		"lfx-v2-campaign-service-briefs (create-brief|find-brief|get-brief|update-brief|approve-brief|delete-brief|fetch-event-url|upload-creative-asset|list-creative-assets|get-creative-asset|get-asset-plan|delete-creative-asset|create-campaigns|create-send-workflow|adopt-campaign|get-campaign|get-campaign-metrics|get-campaign-settings|get-brief-metrics|generate-email-copy|update-campaign|toggle-campaign-status|update-campaign-budget|update-campaign-bid|update-campaign-targeting|get-campaign-targeting|update-campaign-schedule|apply-keyword-actions|add-negative-keywords|get-keyword-targeting|get-campaign-ad-strength|remove-keyword-targeting|add-keyword-targeting|list-meta-ad-sets|list-meta-ads|toggle-meta-ad-set-status|toggle-meta-ad-status|list-reddit-campaign-entities|toggle-reddit-ad-group-status|toggle-reddit-ad-status|change-reddit-ad-creative|delete-campaign|abandon-campaign|get-job|start-email-wizard-plan|plan-email-wizard|generate-wizard-content|update-wizard-sections|clone-wizard-email|set-wizard-send-list|chat-wizard-turn|get-wizard-session|get-email-configuration|resolve-email-configuration|validate-email-configuration|approve-email-configuration|stage-email-configuration|get-campaign-creative-performance|get-campaign-search-terms|get-campaign-conversion-performance)",
+		"lfx-v2-campaign-service-briefs (create-brief|find-brief|get-brief|update-brief|approve-brief|delete-brief|fetch-event-url|upload-creative-asset|list-creative-assets|get-creative-asset|get-asset-plan|delete-creative-asset|create-campaigns|create-send-workflow|adopt-campaign|get-campaign|get-campaign-metrics|get-campaign-settings|get-brief-metrics|generate-email-copy|update-campaign|toggle-campaign-status|update-campaign-budget|update-campaign-bid|update-campaign-targeting|get-campaign-targeting|update-campaign-schedule|apply-keyword-actions|add-negative-keywords|get-keyword-targeting|get-campaign-ad-strength|remove-keyword-targeting|add-keyword-targeting|list-meta-ad-sets|list-meta-ads|toggle-meta-ad-set-status|toggle-meta-ad-status|list-reddit-campaign-entities|toggle-reddit-ad-group-status|toggle-reddit-ad-status|change-reddit-ad-creative|delete-campaign|abandon-campaign|get-job|start-email-wizard-plan|plan-email-wizard|generate-wizard-content|update-wizard-sections|clone-wizard-email|set-wizard-send-list|chat-wizard-turn|get-wizard-session|get-email-configuration|resolve-email-configuration|validate-email-configuration|approve-email-configuration|stage-email-configuration|get-campaign-creative-performance|get-campaign-search-terms|get-campaign-conversion-performance|get-google-campaign-negatives|remove-google-negative-keywords|change-google-shared-negative-lists)",
 		"lfx-v2-campaign-service-signed-assets get-signed-creative-asset",
 		"lfx-v2-campaign-service-connections (create-google-ads|get-google-ads|update-google-ads|delete-google-ads|test-google-ads|set-credential-google-ads|create-linkedin-ads|get-linkedin-ads|update-linkedin-ads|delete-linkedin-ads|test-linkedin-ads|set-credential-linkedin-ads|create-meta-ads|get-meta-ads|update-meta-ads|delete-meta-ads|test-meta-ads|set-credential-meta-ads|create-reddit-ads|get-reddit-ads|update-reddit-ads|delete-reddit-ads|test-reddit-ads|set-credential-reddit-ads|create-twitter-ads|get-twitter-ads|update-twitter-ads|delete-twitter-ads|test-twitter-ads|set-credential-twitter-ads|create-microsoft-ads|get-microsoft-ads|update-microsoft-ads|delete-microsoft-ads|test-microsoft-ads|set-credential-microsoft-ads|create-hubspot|get-hubspot|update-hubspot|delete-hubspot|test-hubspot|set-credential-hubspot|list-google-ads-accounts|get-google-ads-keywords|get-google-ads-audience|suggest-google-ads-geo-targets|list-google-ads-user-lists|list-google-ads-conversion-actions|list-google-ads-shared-negative-keyword-lists|list-google-ads-audiences|list-meta-custom-audiences|search-meta-targeting-options|list-meta-lead-forms|list-meta-publisher-block-lists|list-meta-pixels|list-reddit-ads-custom-audiences|list-reddit-ads-pixels|create-reddit-ads-retargeting-audience|search-reddit-ads-targeting|list-twitter-ads-custom-audiences|list-microsoft-ads-remarketing-lists|list-microsoft-ads-conversion-goals|get-meta-ads-audience|get-twitter-ads-audience|get-linkedin-ads-audience|list-linkedin-ads-audiences|list-linkedin-ads-conversions|list-linkedin-ads-lead-forms|list-linkedin-ads-adoptable-campaigns|get-linkedin-ads-create-account|search-linkedin-ads-targeting-entities|get-microsoft-ads-keywords|get-microsoft-ads-audience|get-reddit-ads-audience|get-reddit-ads-keywords|resolve-google-ads-campaign|resolve-microsoft-ads-campaign|resolve-meta-ads-campaign|resolve-reddit-ads-campaign|resolve-twitter-ads-campaign|resolve-linkedin-ads-campaign|list-meta-ads-accounts|list-linkedin-ads-accounts|list-microsoft-ads-accounts|list-twitter-ads-accounts|list-reddit-ads-accounts|list-hubspot-emails|search-hubspot-campaigns|create-hubspot-campaign|upload-hubspot-image|monitor-google-ads-account|monitor-linkedin-ads-account|monitor-meta-ads-account|monitor-reddit-ads-account|monitor-microsoft-ads-account|monitor-twitter-ads-account|monitor-hubspot-account)",
 	}
@@ -614,6 +614,26 @@ func ParseEndpoint(
 		lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignIDFlag  = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDaysFlag        = new(cliStringFlag)
 		lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesFlags           = flag.NewFlagSet("get-google-campaign-negatives", flag.ExitOnError)
+		lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesBriefIDFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesCampaignIDFlag  = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags           = flag.NewFlagSet("remove-google-negative-keywords", flag.ExitOnError)
+		lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBodyFlag        = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBriefIDFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsCampaignIDFlag  = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBearerTokenFlag = new(cliStringFlag)
+
+		lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags           = flag.NewFlagSet("change-google-shared-negative-lists", flag.ExitOnError)
+		lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBodyFlag        = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsProjectIDFlag   = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBriefIDFlag     = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsCampaignIDFlag  = new(cliStringFlag)
+		lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBearerTokenFlag = new(cliStringFlag)
 
 		lfxV2CampaignServiceSignedAssetsFlags = flag.NewFlagSet("lfx-v2-campaign-service-signed-assets", flag.ContinueOnError)
 
@@ -1450,6 +1470,20 @@ func ParseEndpoint(
 	lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignIDFlag, "campaign-id", "Campaign UUID")
 	lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDaysFlag, "days", "")
 	lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceFlags.Var(lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesFlags.Var(lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesFlags.Var(lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesBriefIDFlag, "brief-id", "Brief UUID")
+	lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesFlags.Var(lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesCampaignIDFlag, "campaign-id", "Campaign UUID")
+	lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesFlags.Var(lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags.Var(lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBodyFlag, "body", "")
+	lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags.Var(lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags.Var(lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBriefIDFlag, "brief-id", "Brief UUID")
+	lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags.Var(lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsCampaignIDFlag, "campaign-id", "Campaign UUID")
+	lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags.Var(lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBearerTokenFlag, "bearer-token", "")
+	lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags.Var(lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBodyFlag, "body", "")
+	lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags.Var(lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsProjectIDFlag, "project-id", "Project UUID or slug that scopes the connection")
+	lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags.Var(lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBriefIDFlag, "brief-id", "Brief UUID")
+	lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags.Var(lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsCampaignIDFlag, "campaign-id", "Campaign UUID")
+	lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags.Var(lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBearerTokenFlag, "bearer-token", "")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetProjectIDFlag, "project-id", "Project slug or UUID the asset belongs to")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetBriefIDFlag, "brief-id", "Brief UUID")
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Var(lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetAssetIDFlag, "asset-id", "Creative asset UUID")
@@ -1831,6 +1865,9 @@ func ParseEndpoint(
 	lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceFlags.Usage = lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceUsage
 	lfxV2CampaignServiceBriefsGetCampaignSearchTermsFlags.Usage = lfxV2CampaignServiceBriefsGetCampaignSearchTermsUsage
 	lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceFlags.Usage = lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceUsage
+	lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesFlags.Usage = lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesUsage
+	lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags.Usage = lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsUsage
+	lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags.Usage = lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsUsage
 
 	lfxV2CampaignServiceSignedAssetsFlags.Usage = lfxV2CampaignServiceSignedAssetsUsage
 	lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetFlags.Usage = lfxV2CampaignServiceSignedAssetsGetSignedCreativeAssetUsage
@@ -2241,6 +2278,15 @@ func ParseEndpoint(
 
 			case "get-campaign-conversion-performance":
 				epf = lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceFlags
+
+			case "get-google-campaign-negatives":
+				epf = lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesFlags
+
+			case "remove-google-negative-keywords":
+				epf = lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsFlags
+
+			case "change-google-shared-negative-lists":
+				epf = lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsFlags
 
 			}
 
@@ -2831,6 +2877,15 @@ func ParseEndpoint(
 			case "get-campaign-conversion-performance":
 				endpoint = c.GetCampaignConversionPerformance()
 				data, err = lfxv2campaignservicebriefsc.BuildGetCampaignConversionPerformancePayload(lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceProjectIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBriefIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignIDFlag.value, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDaysFlag.value, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerTokenFlag.value)
+			case "get-google-campaign-negatives":
+				endpoint = c.GetGoogleCampaignNegatives()
+				data, err = lfxv2campaignservicebriefsc.BuildGetGoogleCampaignNegativesPayload(lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesProjectIDFlag.value, lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesBriefIDFlag.value, lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesCampaignIDFlag.value, lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesBearerTokenFlag.value)
+			case "remove-google-negative-keywords":
+				endpoint = c.RemoveGoogleNegativeKeywords()
+				data, err = lfxv2campaignservicebriefsc.BuildRemoveGoogleNegativeKeywordsPayload(lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBodyFlag.value, lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsProjectIDFlag.value, lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBriefIDFlag.value, lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsCampaignIDFlag.value, lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsBearerTokenFlag.value)
+			case "change-google-shared-negative-lists":
+				endpoint = c.ChangeGoogleSharedNegativeLists()
+				data, err = lfxv2campaignservicebriefsc.BuildChangeGoogleSharedNegativeListsPayload(lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBodyFlag.value, lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsProjectIDFlag.value, lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBriefIDFlag.value, lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsCampaignIDFlag.value, lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsBearerTokenFlag.value)
 			}
 		case "lfx-v2-campaign-service-signed-assets":
 			c := lfxv2campaignservicesignedassetsc.NewClient(scheme, host, doer, enc, dec, restore)
@@ -3795,6 +3850,9 @@ func lfxV2CampaignServiceBriefsUsage() {
 	fmt.Fprintln(os.Stderr, `    get-campaign-creative-performance: Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `+"`"+`days`+"`"+` window as the account monitor (UTC days, today included), live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor's own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment sets LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements).`)
 	fmt.Fprintln(os.Stderr, `    get-campaign-search-terms: Read the SEARCH TERMS of one Google Ads campaign (#935, row G21): the queries that triggered its ads, each with its ad group, Google's targeting status (already a keyword, already excluded, both or neither), impressions, clicks, cost and conversions, over the same trailing `+"`"+`days`+"`"+` window as the account monitor (UTC days, today included). One GAQL search_term_view query filtered on the campaign's Google id, after a check that Google still holds the campaign ENABLED or PAUSED. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the read is sent to Google, so there is no feature flag. To stop the campaign serving on a term, add it with add-negative-keywords. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project's connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a row for another campaign, a row missing its term or a canonical ad group id, the same term twice in one ad group, or an unreadable or negative metric).`)
 	fmt.Fprintln(os.Stderr, `    get-campaign-conversion-performance: Read a LinkedIn campaign's conversions PER CONVERSION RULE (#938): conversions, post-click and post-view conversions and conversion value for each rule, with the rule's name, over the same trailing `+"`"+`days`+"`"+` window as the account monitor (UTC days, today included), live from LinkedIn's Ad Analytics API with one pivot=CONVERSION request filtered by this campaign and its ad account. Rule names come from one best-effort read of the ad account's conversion rules and the currency from the ad account; neither failing fails the read. A pure read: nothing is persisted and nothing but the reads is sent to LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no conversion rule, more than one, or one twice, a count that is not a whole non-negative number, a next page, or 15,000 elements).`)
+	fmt.Fprintln(os.Stderr, `    get-google-campaign-negatives: Read the negatives of a Google Ads campaign this service created (G29, #955): its campaign-level negative keyword criteria and the shared negative keyword lists attached to it, read live from GAQL and never persisted. Provenance fails closed and the campaign's customer must match the project's connection before Google is read; every row must name this campaign. A pure read, so no flag. Any other platform is **400**. **409** when the campaign is unprovisioned, does not record which customer it was created under (re-dispatch), belongs to a different customer than the project's connection, or the connection is unusable. **404** with no connection. **500** when the LF system connection is unusable. **503** when Google could not be read or its answer could not be trusted.`)
+	fmt.Fprintln(os.Stderr, `    remove-google-negative-keywords: Remove negative keyword criteria from a live Google Ads campaign this service created (G29, #955). A MUTATION that WIDENS delivery, so OFF until GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before Google is contacted). Guards, all before the mutate: the batch (1 to 60 distinct criterion ids), provisioning, provenance (fails closed), the customer against the project's connection, then a read of the campaign's live negatives: every id must be a negative KEYWORD criterion of THIS campaign, or the request is **400** with nothing removed. One campaignCriteria:mutate of REMOVE operations, sent once and atomic, so every item shares one outcome: APPLIED, FAILED (REJECTED or NOT_SENT) or UNCONFIRMED. Persists nothing, so no If-Match. **409** as for the read. **503** when the read failed, or when the outcome is unconfirmed (read the negatives again before retrying).`)
+	fmt.Fprintln(os.Stderr, `    change-google-shared-negative-lists: Attach or detach shared negative keyword lists on a live Google Ads campaign this service created (G29, #955). OFF until GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before Google is contacted). The lists live on the Google Ads customer every foundation shares, so, as at create, the caller must hold global_marketing_ops on the project (**403**; **503** when that cannot be checked). Guards, all before the mutate: the lists (each customers/{this customer}/sharedSets/{id}, no list twice, at least one in all, at most 20 each way), provisioning, provenance (fails closed), the customer against the project's connection, then reads: an attached list must be an ENABLED NEGATIVE_KEYWORDS shared set of the customer, and a detached list must be attached to THIS campaign, or the request is **400** with nothing changed. An attach of a list already attached is ALREADY_PRESENT and not sent. More than 20 lists on the campaign afterwards is **409**. One campaignSharedSets:mutate carrying every create and remove, sent once and atomic, so every sent item shares one outcome. Persists nothing, so no If-Match. **409** otherwise as for the read. **503** when a read failed, or when the outcome is unconfirmed (read the negatives again before retrying).`)
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Additional help:")
 	fmt.Fprintf(os.Stderr, "    %s lfx-v2-campaign-service-briefs COMMAND --help\n", os.Args[0])
@@ -5335,6 +5393,82 @@ func lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceUsage() {
 	fmt.Fprintln(os.Stderr)
 	fmt.Fprintln(os.Stderr, "Example:")
 	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs get-campaign-conversion-performance --project-id \"cncf\" --brief-id \"797463b1-3709-406a-958d-fb5ea46e2a71\" --campaign-id \"869031ab-c0ff-4e3c-bcfe-a9ce8ca8b77e\" --days 30 --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceBriefsGetGoogleCampaignNegativesUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-briefs get-google-campaign-negatives", os.Args[0])
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -brief-id STRING")
+	fmt.Fprint(os.Stderr, " -campaign-id STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Read the negatives of a Google Ads campaign this service created (G29, #955): its campaign-level negative keyword criteria and the shared negative keyword lists attached to it, read live from GAQL and never persisted. Provenance fails closed and the campaign's customer must match the project's connection before Google is read; every row must name this campaign. A pure read, so no flag. Any other platform is **400**. **409** when the campaign is unprovisioned, does not record which customer it was created under (re-dispatch), belongs to a different customer than the project's connection, or the connection is unusable. **404** with no connection. **500** when the LF system connection is unusable. **503** when Google could not be read or its answer could not be trusted.`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
+	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs get-google-campaign-negatives --project-id \"cncf\" --brief-id \"2e6d20c4-4656-412e-b21d-1a0ee51a8b40\" --campaign-id \"15e6e4e8-5d7e-4223-8783-61db12f31d42\" --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceBriefsRemoveGoogleNegativeKeywordsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-briefs remove-google-negative-keywords", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -brief-id STRING")
+	fmt.Fprint(os.Stderr, " -campaign-id STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Remove negative keyword criteria from a live Google Ads campaign this service created (G29, #955). A MUTATION that WIDENS delivery, so OFF until GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before Google is contacted). Guards, all before the mutate: the batch (1 to 60 distinct criterion ids), provisioning, provenance (fails closed), the customer against the project's connection, then a read of the campaign's live negatives: every id must be a negative KEYWORD criterion of THIS campaign, or the request is **400** with nothing removed. One campaignCriteria:mutate of REMOVE operations, sent once and atomic, so every item shares one outcome: APPLIED, FAILED (REJECTED or NOT_SENT) or UNCONFIRMED. Persists nothing, so no If-Match. **409** as for the read. **503** when the read failed, or when the outcome is unconfirmed (read the negatives again before retrying).`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
+	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs remove-google-negative-keywords --body '{\n      \"criterion_ids\": [\n         \"4012345678\"\n      ]\n   }' --project-id \"cncf\" --brief-id \"1ec43766-0f31-45e8-a220-cd0b3230c16e\" --campaign-id \"5f086dba-6c3b-4a94-a06e-a82da346547d\" --bearer-token \"eyJhbGci...\"")
+}
+
+func lfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsUsage() {
+	// Header with flags
+	fmt.Fprintf(os.Stderr, "%s [flags] lfx-v2-campaign-service-briefs change-google-shared-negative-lists", os.Args[0])
+	fmt.Fprint(os.Stderr, " -body JSON")
+	fmt.Fprint(os.Stderr, " -project-id STRING")
+	fmt.Fprint(os.Stderr, " -brief-id STRING")
+	fmt.Fprint(os.Stderr, " -campaign-id STRING")
+	fmt.Fprint(os.Stderr, " -bearer-token STRING")
+	fmt.Fprintln(os.Stderr)
+
+	// Description
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, `Attach or detach shared negative keyword lists on a live Google Ads campaign this service created (G29, #955). OFF until GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before Google is contacted). The lists live on the Google Ads customer every foundation shares, so, as at create, the caller must hold global_marketing_ops on the project (**403**; **503** when that cannot be checked). Guards, all before the mutate: the lists (each customers/{this customer}/sharedSets/{id}, no list twice, at least one in all, at most 20 each way), provisioning, provenance (fails closed), the customer against the project's connection, then reads: an attached list must be an ENABLED NEGATIVE_KEYWORDS shared set of the customer, and a detached list must be attached to THIS campaign, or the request is **400** with nothing changed. An attach of a list already attached is ALREADY_PRESENT and not sent. More than 20 lists on the campaign afterwards is **409**. One campaignSharedSets:mutate carrying every create and remove, sent once and atomic, so every sent item shares one outcome. Persists nothing, so no If-Match. **409** otherwise as for the read. **503** when a read failed, or when the outcome is unconfirmed (read the negatives again before retrying).`)
+
+	// Flags list
+	fmt.Fprintln(os.Stderr, `    -body JSON: `)
+	fmt.Fprintln(os.Stderr, `    -project-id STRING: Project UUID or slug that scopes the connection`)
+	fmt.Fprintln(os.Stderr, `    -brief-id STRING: Brief UUID`)
+	fmt.Fprintln(os.Stderr, `    -campaign-id STRING: Campaign UUID`)
+	fmt.Fprintln(os.Stderr, `    -bearer-token STRING: `)
+
+	fmt.Fprintln(os.Stderr)
+	fmt.Fprintln(os.Stderr, "Example:")
+	fmt.Fprintf(os.Stderr, "    %s %s\n", os.Args[0], "lfx-v2-campaign-service-briefs change-google-shared-negative-lists --body '{\n      \"attach\": [\n         \"customers/8666746580/sharedSets/11223344\"\n      ],\n      \"detach\": [\n         \"customers/8666746580/sharedSets/55667788\"\n      ]\n   }' --project-id \"cncf\" --brief-id \"8818251d-1a1a-4aa8-9209-dd27c0ff77c3\" --campaign-id \"c3e446d6-04c8-4d57-9319-9981960013f1\" --bearer-token \"eyJhbGci...\"")
 }
 
 // lfxV2CampaignServiceSignedAssetsUsage displays the usage of the
