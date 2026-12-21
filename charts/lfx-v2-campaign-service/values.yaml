@@ -1074,6 +1074,17 @@ app:
     META_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.attributionSetting (#964): the
+    # conversions objective's ad set attribution window, sent as its
+    # attribution_spec (click-through 1 or 7 days, view-through none or 1 day,
+    # engaged-view none or 1 day, engaged-view only with view-through). Off by
+    # default until the payload is verified against a live ad account; set
+    # exactly "true" in lfx-v2-argocd. While off, a create carrying the field is
+    # refused with a 400 before any job exists. It names no account resource.
+    # Any value other than "true" is treated as off.
+    META_ATTRIBUTION_SETTING_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.spendCap (#835): the campaign's
     # cap, in whole units of the ad account's currency like budget; the service
     # sends it as Meta's spend_cap in minor units (Meta's minimum is 100 USD or

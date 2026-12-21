@@ -4785,6 +4785,17 @@ frequencyCap?:                  — OPTIONAL impressions-per-person cap on the a
                                   missing or out-of-range field, or a non-object is a synchronous
                                   400. Refused with a 400 unless META_FREQUENCY_CAP_ENABLED is
                                   exactly "true". null/absent → no cap.
+attributionSetting?:            — OPTIONAL attribution window of the ad set (#964), for the
+  {clickThroughDays: integer,     `conversions` objective only (its ad set optimizes for a pixel
+   viewThroughDays?: integer,     event): `clickThroughDays` 1 or 7, `viewThroughDays` 0 or 1,
+   engagedViewDays?: integer}     `engagedViewDays` 0 or 1 and 1 only with `viewThroughDays` 1 →
+                                  `attribution_spec: [{"event_type": "CLICK_THROUGH",
+                                  "window_days"}, …VIEW_THROUGH, …ENGAGED_VIDEO_VIEW]` (0 omits
+                                  the entry). Another objective (leads included), another
+                                  combination or a non-object is a synchronous 400. Refused with a
+                                  400 unless META_ATTRIBUTION_SETTING_ENABLED is exactly "true".
+                                  null/absent → Meta's default window. A reused ad set keeps its
+                                  own window (a warning step says so).
 adSchedule?:                    — OPTIONAL ad scheduling (#550): the ad set runs only on `days`
   {days: integer[],               (0 Sunday … 6 Saturday, de-duplicated) between `startMinute` and
    startMinute: integer,          `endMinute` of the day, in the AD ACCOUNT's time zone →

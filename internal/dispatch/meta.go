@@ -99,6 +99,10 @@ type metaConfig struct {
 	// meta.NormalizeFrequencyCap's rules. Refused on any other objective and while
 	// META_FREQUENCY_CAP_ENABLED is not "true". Null or absent sends nothing.
 	FrequencyCap *meta.FrequencyCap `json:"frequencyCap,omitempty"`
+	// AttributionSetting is the conversions ad set's attribution window (#964), sent as its
+	// attribution_spec; meta.NormalizeAttributionSetting's rules. Refused on any other objective and
+	// while META_ATTRIBUTION_SETTING_ENABLED is not "true". Null or absent keeps Meta's default.
+	AttributionSetting *meta.AttributionSetting `json:"attributionSetting,omitempty"`
 	// LeadFormID is an existing Instant Form of the connection's Page (#550, gap 8). With the leads
 	// objective it makes the campaign a real lead ad (OUTCOME_LEADS, the form on every creative);
 	// empty keeps leads' interim traffic mapping. Refused on any other objective, with manual
@@ -221,6 +225,20 @@ func checkMetaFrequencyCap(objective string, f *meta.FrequencyCap) error {
 		return metaCreativeOptionDisabled("frequencyCap", constants.EnvMetaFrequencyCapEnabled)
 	}
 	return meta.NormalizeFrequencyCap(objective, f)
+}
+
+// checkMetaAttributionSetting refuses a metaConfig.attributionSetting while
+// META_ATTRIBUTION_SETTING_ENABLED is not exactly "true", and otherwise one
+// meta.NormalizeAttributionSetting refuses. Nil is Meta's default. Like checkMetaFrequencyCap,
+// PreflightCreate passes the setting decodeMetaAttributionSetting read.
+func checkMetaAttributionSetting(objective string, a *meta.AttributionSetting) error {
+	if a == nil {
+		return nil
+	}
+	if os.Getenv(constants.EnvMetaAttributionSettingEnabled) != "true" {
+		return metaCreativeOptionDisabled("attributionSetting", constants.EnvMetaAttributionSettingEnabled)
+	}
+	return meta.NormalizeAttributionSetting(objective, a)
 }
 
 // checkMetaAdSchedule refuses a metaConfig.adSchedule while META_AD_SCHEDULE_ENABLED is not exactly
@@ -1051,6 +1069,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaFrequencyCap(cfg.Objective, cfg.FrequencyCap); err != nil {
 		return nil, notCreated(err)
 	}
+	// The conversions attribution window gate and its rules (#964), before any Meta request.
+	if err := checkMetaAttributionSetting(cfg.Objective, cfg.AttributionSetting); err != nil {
+		return nil, notCreated(err)
+	}
 	// The ad schedule gate and its rules (#550), before any Meta request.
 	if err := checkMetaAdSchedule(cfg.LifetimeBudget, cfg.AdSchedule); err != nil {
 		return nil, notCreated(err)
@@ -1157,6 +1179,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		OptimizationGoal: cfg.OptimizationGoal,
 		// The awareness frequency cap; the client checks it again (#550). Gated above.
 		FrequencyCap: cfg.FrequencyCap,
+		// The conversions attribution window; the client checks it again (#964). Gated above.
+		AttributionSetting: cfg.AttributionSetting,
 		// The Instant Form as the caller sent it; the client checks it again and reads it (#550). Gated above.
 		LeadFormID: cfg.LeadFormID,
 		// The ad schedule; the client checks it again (#550). Gated above.
@@ -2099,6 +2123,15 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaFrequencyCap(cfg.Objective, fc); err != nil {
 		return err
 	}
+	// The attribution window (#964): decoded on its own for the same reason, then checked against
+	// the best-effort objective.
+	attr, err := decodeMetaAttributionSetting(config)
+	if err != nil {
+		return err
+	}
+	if err := checkMetaAttributionSetting(cfg.Objective, attr); err != nil {
+		return err
+	}
 	// The ad schedule (#550): decoded on its own for the same reason, then checked against the
 	// best-effort lifetimeBudget.
 	sched, err := decodeMetaAdSchedule(config)
@@ -2191,6 +2224,12 @@ func decodeMetaTargeting(config json.RawMessage) (*meta.AudienceTargeting, error
 // decodeMetaTargeting.
 func decodeMetaFrequencyCap(config json.RawMessage) (*meta.FrequencyCap, error) {
 	return decodeMetaConfigObject[meta.FrequencyCap](config, "frequencyCap", "maxImpressions and intervalDays (integers)")
+}
+
+// decodeMetaAttributionSetting decodes metaConfig.attributionSetting on its own, for the same reason
+// as decodeMetaTargeting.
+func decodeMetaAttributionSetting(config json.RawMessage) (*meta.AttributionSetting, error) {
+	return decodeMetaConfigObject[meta.AttributionSetting](config, "attributionSetting", "clickThroughDays, viewThroughDays and engagedViewDays (integers)")
 }
 
 // decodeMetaAdSchedule decodes metaConfig.adSchedule on its own, for the same reason as
