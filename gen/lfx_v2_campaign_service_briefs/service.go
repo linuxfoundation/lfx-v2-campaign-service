@@ -1655,9 +1655,11 @@ type Service interface {
 	// keyword lists attached to it, read live from GAQL and never persisted.
 	// Provenance fails closed and the campaign's customer must match the project's
 	// connection before Google is read; every row must name this campaign. A pure
-	// read, so no flag. Any other platform is **400**. **409** when the campaign
-	// is unprovisioned, does not record which customer it was created under
-	// (re-dispatch), belongs to a different customer than the project's
+	// read, so no flag. It does not check that the campaign still exists or is not
+	// REMOVED in Google Ads: a campaign id Google returns no rows for reads as
+	// empty lists, not an error. Any other platform is **400**. **409** when the
+	// campaign is unprovisioned, does not record which customer it was created
+	// under (re-dispatch), belongs to a different customer than the project's
 	// connection, or the connection is unusable. **404** with no connection.
 	// **500** when the LF system connection is unusable. **503** when Google could
 	// not be read or its answer could not be trusted.

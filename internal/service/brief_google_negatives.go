@@ -8,11 +8,13 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"os"
 	"time"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // GoogleNegativesEditor is an OPTIONAL dispatcher capability (G29, #955, Google Ads only): read a
@@ -196,6 +198,11 @@ func (s *BriefService) ChangeGoogleSharedNegativeLists(ctx context.Context, p *b
 	if len(p.Attach)+len(p.Detach) == 0 {
 		return nil, &briefs.BadRequestError{Code: "400", Message: "name at least one shared negative keyword list to attach or detach"}
 	}
+	// The deployment gate is checked before the role check, so a deployment with the edits off
+	// answers 400 "not enabled" without an access-check round trip (the dispatcher checks it too).
+	if os.Getenv(constants.EnvGoogleAdsNegativeKeywordRemoveEnabled) != "true" {
+		return nil, &briefs.BadRequestError{Code: "400", Message: googleNegativesNotEnabled}
+	}
 	if err := s.requireGlobalMarketingOps(ctx, p.ProjectID, "sharedNegativeKeywordLists",
 		&briefs.ConnServiceUnavailableError{Code: "503", Message: "could not verify the global_marketing_ops role that changing shared negative keyword lists requires; retry"},
 		&briefs.ForbiddenError{Code: "403", Message: "shared negative keyword lists belong to the Google Ads account every foundation shares; only global_marketing_ops may attach or detach them"},
@@ -215,6 +222,9 @@ func (s *BriefService) ChangeGoogleSharedNegativeLists(ctx context.Context, p *b
 	}
 	return res, nil
 }
+
+// googleNegativesNotEnabled is the 400 message when GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is off.
+const googleNegativesNotEnabled = "negative keyword removal and shared negative keyword list changes are not enabled in this deployment"
 
 // googleNegativesFailed is the one client message per verb for failures an operator cannot act
 // on beyond a retry; the specifics go to the log only.
@@ -237,7 +247,7 @@ func classifyGoogleNegativesError(ctx context.Context, projectID, briefID, campa
 	var unconfirmed interface{ Unconfirmed() bool }
 	switch {
 	case errors.Is(rerr, domain.ErrGoogleNegativesUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "negative keyword removal and shared negative keyword list changes are not enabled in this deployment"}
+		return &briefs.BadRequestError{Code: "400", Message: googleNegativesNotEnabled}
 	case errors.Is(rerr, domain.ErrGoogleNegativesInvalid):
 		slog.WarnContext(ctx, "google negatives edit refused before anything was written", append(logFields, "error", safeErrSummary(rerr))...)
 		return &briefs.BadRequestError{Code: "400", Message: "the request is not valid: name each criterion id or shared negative keyword list once, only negative keywords and attached lists this campaign holds, and only ENABLED negative keyword lists of this campaign's Google Ads account to attach — nothing was changed"}

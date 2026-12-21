@@ -12,6 +12,7 @@ import (
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // googleNegativesDispatcher stands in for the Google Ads adapter's GoogleNegativesEditor.
@@ -84,6 +85,8 @@ func TestRemoveGoogleNegativeKeywords_CountsAndClassifies(t *testing.T) {
 		{domain.ErrGoogleNegativesInvalid, "400"},
 		{domain.ErrCampaignProvenanceUnknown, "409"},
 		{&unconfirmedOutcomeCountError{platform: "google-ads", got: 0, want: 1}, "503"},
+		{unconfirmedErr{}, "503"},
+		{domain.ErrGoogleSharedNegativeListLimit, "409"},
 	} {
 		d.err = tc.err
 		_, err := s.RemoveGoogleNegativeKeywords(context.Background(), p)
@@ -93,8 +96,22 @@ func TestRemoveGoogleNegativeKeywords_CountsAndClassifies(t *testing.T) {
 	}
 }
 
+func TestChangeGoogleSharedNegativeLists_GateOffIs400BeforeTheRoleCheck(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsNegativeKeywordRemoveEnabled, "")
+	p := &briefs.ChangeGoogleSharedNegativeListsPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Attach: []string{"customers/1/sharedSets/5"}}
+	d := &googleNegativesDispatcher{}
+	s := keywordActionService(t, model.ProviderGoogleAds, d)
+	ops := &fakeMarketingOps{allow: true}
+	s.SetMarketingOpsChecker(ops)
+	_, err := s.ChangeGoogleSharedNegativeLists(ctxWithActor(testActor), p)
+	if briefErrorCode(err) != "400" || d.reached || len(ops.calls) != 0 {
+		t.Fatalf("err = %v, reached = %t, role checks = %d; want 400 before the role check", err, d.reached, len(ops.calls))
+	}
+}
+
 func TestChangeGoogleSharedNegativeLists_RequiresMarketingOps(t *testing.T) {
 	p := &briefs.ChangeGoogleSharedNegativeListsPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Attach: []string{"customers/1/sharedSets/5"}}
+	t.Setenv(constants.EnvGoogleAdsNegativeKeywordRemoveEnabled, "true")
 
 	d := &googleNegativesDispatcher{}
 	s := keywordActionService(t, model.ProviderGoogleAds, d)

@@ -21,7 +21,9 @@ platform but Google Ads is 400 before the dispatcher.
 - `GET .../campaigns/{campaign_id}/google-negatives` (`get-google-campaign-negatives`): the
   campaign-level negative KEYWORD criteria (`ListCampaignNegativeKeywords`, the add's pre-read)
   and the ENABLED `campaign_shared_set` links to NEGATIVE_KEYWORDS sets, every row checked to
-  name this campaign and this customer. A pure read, not gated.
+  name this campaign and this customer. A pure read, not gated. It does not check that the
+  campaign still exists or is not REMOVED in Google Ads: a campaign id Google returns no rows
+  for reads as empty lists, not an error.
 - `POST .../campaigns/{campaign_id}/negative-keywords/removals` (`remove-google-negative-keywords`):
   body `criterion_ids` (1-60, distinct). Every id must be in the read's set, so a positive
   keyword or another campaign's criterion is never addressed (400). One atomic
@@ -38,7 +40,8 @@ platform but Google Ads is 400 before the dispatcher.
 ## Shared rules
 
 - Gate: `GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED`, exact `"true"`, chart `"false"`. Off,
-  both writes are 400 before Google is contacted. A removal or detach widens delivery.
+  both writes are 400 before Google is contacted, and the shared-list change is 400 before the
+  global_marketing_ops check too. A removal or detach widens delivery.
 - Guards before Google: provisioning, provenance (fails closed), the customer against the
   connection (409).
 - Each write is sent once, never retried on a 429. Every sent item shares the mutate's outcome:

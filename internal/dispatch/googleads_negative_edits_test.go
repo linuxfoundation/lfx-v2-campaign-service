@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -147,6 +148,14 @@ func TestGoogleAds_RemoveGoogleNegativeKeywords(t *testing.T) {
 			t.Fatalf("err = %v, mutates = %d", err, negEditMutates(reqs()))
 		}
 	})
+	t.Run("an unconfirmed mutate is an unconfirmed error, not a list of unknowns", func(t *testing.T) {
+		d, _ := negEditDispatcher(t, answers, http.StatusOK, `{"results":[{"resourceName":"customers/1234567890/campaignCriteria/777~99"}]}`)
+		_, err := d.RemoveGoogleNegativeKeywords(context.Background(), "proj", model.ProviderGoogleAds, negCampaign(), []string{"11"})
+		var u interface{ Unconfirmed() bool }
+		if !errors.As(err, &u) || !u.Unconfirmed() {
+			t.Fatalf("err = %v, want an unconfirmed error", err)
+		}
+	})
 	t.Run("a refused mutate is FAILED REJECTED", func(t *testing.T) {
 		d, _ := negEditDispatcher(t, answers, http.StatusBadRequest, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`)
 		out, err := d.RemoveGoogleNegativeKeywords(context.Background(), "proj", model.ProviderGoogleAds, negCampaign(), []string{"11"})
@@ -160,11 +169,20 @@ func TestGoogleAds_RemoveGoogleNegativeKeywords(t *testing.T) {
 }
 
 func TestGoogleAds_ChangeGoogleSharedNegativeLists(t *testing.T) {
-	t.Setenv(constants.EnvGoogleAdsNegativeKeywordRemoveEnabled, "true")
 	answers := map[string]string{
 		"FROM campaign_shared_set": negSearchJSON(attachedRow("66")),
 		"FROM shared_set":          `{"results":[{"sharedSet":{"resourceName":"` + editList55 + `","type":"NEGATIVE_KEYWORDS","status":"ENABLED"}}]}`,
 	}
+
+	t.Run("gate off is unsupported before Google", func(t *testing.T) {
+		t.Setenv(constants.EnvGoogleAdsNegativeKeywordRemoveEnabled, "")
+		d, reqs := negEditDispatcher(t, answers, http.StatusOK, "")
+		_, err := d.ChangeGoogleSharedNegativeLists(context.Background(), "proj", model.ProviderGoogleAds, negCampaign(), []string{editList55}, nil)
+		if !errors.Is(err, domain.ErrGoogleNegativesUnsupported) || len(reqs()) != 0 {
+			t.Fatalf("err = %v, requests = %d", err, len(reqs()))
+		}
+	})
+	t.Setenv(constants.EnvGoogleAdsNegativeKeywordRemoveEnabled, "true")
 
 	t.Run("attach and detach in one mutate", func(t *testing.T) {
 		d, reqs := negEditDispatcher(t, answers, http.StatusOK,
@@ -210,6 +228,37 @@ func TestGoogleAds_ChangeGoogleSharedNegativeLists(t *testing.T) {
 		_, err := d.ChangeGoogleSharedNegativeLists(context.Background(), "proj", model.ProviderGoogleAds, negCampaign(), []string{editList55}, nil)
 		if !errors.Is(err, domain.ErrGoogleNegativesInvalid) || negEditMutates(reqs()) != 0 {
 			t.Fatalf("err = %v, mutates = %d", err, negEditMutates(reqs()))
+		}
+	})
+	t.Run("a name not in canonical form is refused before Google", func(t *testing.T) {
+		d, reqs := negEditDispatcher(t, answers, http.StatusOK, "")
+		_, err := d.ChangeGoogleSharedNegativeLists(context.Background(), "proj", model.ProviderGoogleAds, negCampaign(), []string{" " + editList55}, nil)
+		if !errors.Is(err, domain.ErrGoogleNegativesInvalid) || len(reqs()) != 0 {
+			t.Fatalf("err = %v, requests = %d", err, len(reqs()))
+		}
+	})
+	t.Run("more than 20 lists after the change is refused before the mutate", func(t *testing.T) {
+		rows := make([]string, 0, 20)
+		for i := 100; i < 120; i++ {
+			rows = append(rows, attachedRow(strconv.Itoa(i)))
+		}
+		d, reqs := negEditDispatcher(t, map[string]string{
+			"FROM campaign_shared_set": negSearchJSON(rows...),
+			"FROM shared_set":          answers["FROM shared_set"],
+		}, http.StatusOK, "")
+		_, err := d.ChangeGoogleSharedNegativeLists(context.Background(), "proj", model.ProviderGoogleAds, negCampaign(), []string{editList55}, nil)
+		if !errors.Is(err, domain.ErrGoogleSharedNegativeListLimit) || negEditMutates(reqs()) != 0 {
+			t.Fatalf("err = %v, mutates = %d", err, negEditMutates(reqs()))
+		}
+	})
+	t.Run("an unconfirmed mutate beside an ALREADY_PRESENT attach answers per list", func(t *testing.T) {
+		d, _ := negEditDispatcher(t, answers, http.StatusOK, `{"results":[{"resourceName":"customers/1234567890/campaignSharedSets/777~99"}]}`)
+		out, err := d.ChangeGoogleSharedNegativeLists(context.Background(), "proj", model.ProviderGoogleAds, negCampaign(), []string{editList66, editList55}, nil)
+		if err != nil {
+			t.Fatalf("err = %v", err)
+		}
+		if len(out) != 2 || out[0].Outcome != model.KeywordOutcomeAlreadyPresent || out[1].Outcome != model.KeywordOutcomeUnconfirmed {
+			t.Errorf("out = %+v", out)
 		}
 	})
 }
