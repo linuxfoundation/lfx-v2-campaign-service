@@ -139,8 +139,9 @@ func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, 
 		if err := assertCampaignInScope(row.Campaign.ID, inScope, describe); err != nil {
 			return nil, err
 		}
-		// The id is published under the design's ^[1-9][0-9]{0,18}$, and an action of another
-		// customer would mean the rows are not this campaign's.
+		// The id is published under the design's ^[1-9][0-9]{0,18}$, which canonicalCampaignID checks
+		// for any positive int64 id, not only a campaign's; an action of another customer would mean
+		// the rows are not this campaign's.
 		m := conversionActionResourceRE.FindStringSubmatch(row.Segments.ConversionAction)
 		if m == nil || m[1] != c.CustomerID() || canonicalCampaignID(m[2]) == "" {
 			return nil, fmt.Errorf("%s: no canonical conversion action of this customer", describe)
