@@ -1311,8 +1311,9 @@ channel, is refused through `googleAdsInputDisabled` before the budget unless th
 `"true"`. With it on the list is mapped to `googleads.CampaignInput.DemandGenChannels` verbatim;
 every other refusal is the client's `validateDemandGenChannels`. It names no account resource, so
 it is in `sharedAccountUngatedFields`. The same gate also runs synchronously in
-`GoogleAdsDispatcher.PreflightCreate` (`googleads_preflight.go`, a `service.CreatePreflighter`): a
-best-effort decode of `googleAdsConfig`, refused through `googleAdsCreateConfigDisabled` (the same
+`GoogleAdsDispatcher.PreflightCreate` (`googleads_preflight.go`, a `service.CreatePreflighter`): it
+decodes only the gated keys as raw JSON (so an unrelated wrong-typed field, such as a
+`marketingImages` entry, cannot stop the decode before the gated list is read), refused through `googleAdsCreateConfigDisabled` (the same
 sentence wrapped in `domain.ErrCreateConfigInvalid`), so the create endpoint answers 400 before any
 job exists; `ErrPreflightNotApplicable` otherwise, and the `Dispatch` guard stays as the backstop.
 Pinned by `TestGoogleAds_DemandGenChannelsGate`, `TestGoogleAds_PreflightCreate` and
@@ -1325,6 +1326,17 @@ exactly `"true"`. With it on the cap is mapped to `googleads.CampaignInput.Frequ
 verbatim; the channel, range and unit refusals are the client's `validateFrequencyCap`. It names
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
+
+`GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (G15, #966, `googleAdsContentSuitabilityEnabled`) gates
+`googleAdsConfig.excludedContentLabels` the same way: any non-empty list, on any channel and
+whatever it holds, is refused through `googleAdsInputDisabled` before the budget unless the value
+is exactly `"true"`; an empty list is not gated. With it on the list is mapped to
+`googleads.CampaignInput.ExcludedContentLabels` verbatim; the channel and vocabulary refusals are
+the client's `validateContentLabelExclusions`. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The same gate also runs synchronously in
+`GoogleAdsDispatcher.PreflightCreate` (a 400 before any job, as for G14 above). Pinned by
+`TestGoogleAds_ContentSuitabilityGate`, `TestGoogleAds_PreflightCreate` and
+`TestGoogleAds_ContentSuitabilityReachesTheDisplayCampaign`.
 
 `GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (G16, #956, `googleAdsTotalBudgetEnabled`) gates
 `googleAdsConfig.lifetimeBudget` the same way: `true` on any channel is refused through

@@ -919,6 +919,16 @@ openssl rand -base64 32
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `googleAdsConfig.excludedContentLabels` (G15, #966):
+  Google content labels (`SEXUALLY_SUGGESTIVE`, `TRAGEDY`, `SOCIAL_ISSUES`,
+  `PROFANITY`, `VIDEO_RATING_DV_MA`, `LIVE_STREAMING_VIDEO`, …) sent as
+  negative `CONTENT_LABEL` campaign criteria. Display and Demand Gen only;
+  refused on every other channel, Performance Max included. While off, a
+  create carrying a non-empty list is refused before anything is sent. Only
+  the exact value `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.lifetimeBudget` (G16, #956): `budget` is a
   campaign total budget for the whole flight (`period: CUSTOM_PERIOD`,

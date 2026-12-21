@@ -428,7 +428,8 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		steps = append(steps, goalStep)
 	}
 
-	// Ad schedules and device criteria are CAMPAIGN criteria on Demand Gen (#474), unlike
+	// Ad schedules, device criteria (#474) and content label exclusions (G15) are CAMPAIGN
+	// criteria on Demand Gen, unlike
 	// its geo, Audience and languages, which go on each ad group below. The languages are
 	// left out of this plan for that reason: Google refuses a campaign-level language here.
 	// After the goal and before the ad groups, as on Search, so a failure has as little
