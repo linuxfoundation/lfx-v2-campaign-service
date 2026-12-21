@@ -273,7 +273,7 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		AmountMicros:     amountMicros,
 		DeliveryMethod:   "STANDARD",
 		ExplicitlyShared: &shared,
-	}}}}
+	}.withTotal(in.LifetimeBudget)}}}
 	budgetResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaignBudgets:mutate"), budgetReq, false)
 	// The arms are a single switch rather than `if err != nil { switch }` so the
 	// DUPLICATE_NAME arm can resolve to a usable budget instead of only to an error; see
@@ -282,16 +282,16 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 	switch {
 	case err == nil:
 		var recovered string
-		budgetResource, budgetID, recovered, err = c.budgetFromCreateResponse(ctx, "demand gen", budgetName, amountMicros, budgetResp)
+		budgetResource, budgetID, recovered, err = c.budgetFromTotalCreateResponse(ctx, "demand gen", budgetName, amountMicros, budgetResp, in.LifetimeBudget)
 		if err != nil {
 			return namePartial(), err
 		}
-		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%.2f/day in account currency)", budgetID, in.Budget))
+		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%s in account currency)", budgetID, budgetAmountLabel(in.Budget, in.LifetimeBudget)))
 		if recovered != "" {
 			steps = append(steps, recovered)
 		}
 	case isDuplicateBudgetNameErr(err):
-		resource, id, reuseSteps, reuseErr := c.reuseBudgetAfterDuplicateName(ctx, budgetName, amountMicros, in.Budget)
+		resource, id, reuseSteps, reuseErr := c.reuseBudgetForCreate(ctx, budgetName, amountMicros, in.Budget, in.LifetimeBudget)
 		if reuseErr != nil {
 			// BOTH errors are wrapped, and the DUPLICATE_NAME refusal goes FIRST
 			// because that order is load-bearing: isDuplicateBudgetNameErr (and every

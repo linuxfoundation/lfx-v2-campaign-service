@@ -3952,6 +3952,33 @@ validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.f
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
 
+**A campaign total budget at create (`total_budget.go`, G16, #956).** `CampaignInput.LifetimeBudget`
+(the dispatcher's `googleAdsConfig.lifetimeBudget` behind `GOOGLE_ADS_TOTAL_BUDGET_ENABLED`) makes
+`Budget` the total for the flight. `validateTotalBudget` in the shared preflight refuses it on
+Display and Video (Google offers total budgets on Search, Performance Max, Demand Gen, Shopping and
+YouTube; this client's Video campaign is a Video action campaign), without both `StartDate` and
+`EndDate` (Google's `END_DATE_TIME_REQUIRED_FOR_TOTAL_BUDGET` would land after the budget), and for
+a flight outside 3..90 days, both days counted (365 on Demand Gen; Google's
+`DURATION_TOO_LONG_FOR_TOTAL_BUDGET`). Accepted, the Search, Performance Max and Demand Gen
+cascades send the budget through `campaignBudgetCreate.withTotal`: `period: CUSTOM_PERIOD` and
+`totalAmountMicros` instead of `amountMicros`, still `explicitlyShared: false`, and the step
+reads `… total for the flight`. A daily budget's body is unchanged (`amountMicros` is
+`omitempty`, and a daily amount is always > 0). A total-budget create never adopts an existing
+budget: its DUPLICATE_NAME arm goes through `reuseBudgetForCreate`, which refuses before any
+lookup (the reuse path adopts only a DAILY budget and aligns its daily amount, so adopting one
+would spend the whole-flight total every day). A 2xx that names no budget goes through
+`budgetFromTotalCreateResponse`, which refuses instead of calling the unreadable-2xx recovery
+(`budget_lookup.go`): that recovery accepts a DAILY budget at the amount passed in, the total here,
+so a stale same-named daily budget at that amount would be attached. Either way a total-budget
+orphan must be removed in Google Ads before a retry, as before #540's reuse existed. Pinned by
+`TestCreateCampaign_TotalBudgetNeverReusesABudget`,
+`TestCreateCampaign_TotalBudgetUnreadableCreateNeverRecovers` and the per-channel
+`…_TotalBudgetOnTheBudget` wire tests (Search, Performance Max, Demand Gen). The account monitor
+reads `campaign_budget.total_amount_micros` into `AccountCampaignRow.BudgetTotalUSD`
+(`model.AccountCampaignMetrics.TotalBudget`), so `EvaluateGoogleMonitor` reports a total-budget
+campaign's pacing as unknown and raises no placeholder-daily-budget item for its 0 daily amount
+(`TestListAccountCampaigns_ReadsTotalBudget`, `TestEvaluateGoogleMonitor_TotalBudgetIsNotAPlaceholder`).
+
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
 
@@ -4707,6 +4734,17 @@ fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
 `SearchTermAdded` / `SearchTermExcluded` derive the flags. See
 [Google Ads Search Terms Read](../architecture/search-terms-google.md).
 
+**Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
+campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
+search segmented by `segments.conversion_action` over the window, ordered by conversions then all
+conversions, sorted locally (probe row included, id last) and only then capped at
+`maxConversionsByActionRows` (100), then one unsegmented search for
+`metrics.view_through_conversions`. Every row passes `assertCampaignInScope` and
+`decodeGuardedRow`; an action that is not a canonical resource of this customer or of its conversion-tracking owner
+(`customer.conversion_tracking_setting.google_ads_conversion_customer`), a repeated action id, an
+unusable figure or more than one view-through row fails the read. See
+[Google Ads Conversions by Action Read](../architecture/conversions-by-action-google.md).
+
 ## Flight-date update (`schedule_update.go`, #925)
 
 `UpdateCampaignSchedule` sends one `campaigns:mutate` updating `end_date_time` (mask `end_date_time`),
@@ -4718,3 +4756,27 @@ a definite 400 is `ErrScheduleRefused` (a 401/403/404, or a 400 that is only CON
 Google holds the dates in (an absent zone is `ErrCustomerTimeZoneNotReported`, a 409), and `ParseCampaignDateTime` reads a start/end in it. `Now` exposes the
 client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DATE_IF_ALREADY_STARTED`,
 `CANNOT_SET_DATE_TO_PAST`. Not probed live; the dispatcher's gate is off by default.
+
+## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
+
+`GetCampaignBidStrategy` reads `bidding_strategy_type`, `bidding_strategy` (portfolio), the channel,
+the status and the four target fields in one GAQL query (REMOVED included; identity, duplicate-key and
+UTF-8 guards). It names the strategy in the create path's vocabulary: MAXIMIZE_CONVERSIONS with a
+target is `target-cpa`, MAXIMIZE_CONVERSION_VALUE with one is `target-roas`. `PlanBidStrategyChange`
+maps the channel to its create kind and runs `validateBiddingPlan`, so a live change follows the
+create path's strategy sets and target bounds. `UpdateCampaignBidStrategy` sends one `campaigns:mutate`
+with the plan's one strategy field, always masked by a leaf: `manual_cpc.enhanced_cpc_enabled`,
+`target_spend.cpc_bid_ceiling_micros` (both messages have subfields, and Google refuses a
+whole-message mask on an update with FIELD_HAS_SUBFIELDS), or the target leaf
+(`maximize_conversions.target_cpa_micros`, `target_cpa.target_cpa_micros`,
+`maximize_conversion_value.target_roas`). The leaf is omitted from the body, so a change with no target
+clears it. Outcomes are
+`UpdateCampaignSchedule`'s, with `ErrBidStrategyRefused`. The plan names itself in the read's
+vocabulary too (`maximize-conversions` with a target CPA is `target-cpa`), so a repeat of the current
+state matches and sends nothing. A strategy the channel does not offer is refused with its own sentence
+listing the channel's strategies, not the create path's. Not probed live; the gate is off by default.
+The probe, on a paused campaign, must switch from a different strategy into each of the five masks
+(`manual-cpc`, `maximize-clicks`, `maximize-conversions` with no target, `target-cpa` on Search and on
+Display, `maximize-conversion-value` with and without a target ROAS) and confirm the leaf mask selects
+the new strategy. The dispatcher re-reads after every write, so a leaf mask Google accepts without
+switching is reported as unconfirmed, not as written.

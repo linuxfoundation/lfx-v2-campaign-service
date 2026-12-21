@@ -1025,6 +1025,15 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.lifetimeBudget (G16, #956): a
+    # campaign total budget for the whole flight (period CUSTOM_PERIOD) instead
+    # of a daily one, on Search, Performance Max and Demand Gen. Off until a
+    # paused live create has exercised it. While off, a create asking for it is
+    # refused before anything is sent. Any value other than "true" is treated
+    # as off.
+    GOOGLE_ADS_TOTAL_BUDGET_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
     # ad, e.g. SIGN_UP or BUY_TICKETS instead of LEARN_MORE) and
     # metaConfig.conversionEvent (the conversions objective's custom_event_type,
@@ -1342,6 +1351,17 @@ app:
     # 400 for Google Ads campaigns before Google is contacted. Any value other
     # than "true" is treated as off.
     GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads bid strategy lever (G27,
+    # #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a
+    # live Google Ads campaign between the strategies the create path offers,
+    # or changes its target CPA or ROAS (one campaigns:mutate). No such mutate
+    # has been sent to a live Google Ads account. Set it to exactly "true" in
+    # lfx-v2-argocd once a paused probe campaign confirms it. While off, the
+    # PATCH answers 400 before Google is contacted. Any value other than
+    # "true" is treated as off.
+    GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion

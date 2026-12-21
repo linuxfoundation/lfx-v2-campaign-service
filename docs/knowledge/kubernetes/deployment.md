@@ -343,6 +343,13 @@ been sent to a live Google Ads account. Only exactly `"true"` enables it, read p
 (`googleAdsScheduleUpdateEnabled` in `internal/dispatch/googleads_schedule_update.go`); off, the endpoint
 answers 400 before Google is contacted.
 
+`GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` defaults to `"false"` (G27, #954) and gates
+`update-google-bid-strategy`, which sends one `campaigns:mutate` of a live Google Ads campaign's
+bidding strategy field. No such mutate has been sent to a live Google Ads account. Only exactly
+`"true"` enables it, read per call (`googleAdsBidStrategyUpdateEnabled` in
+`internal/dispatch/googleads_bid_strategy.go`); off, the PATCH answers 400 before Google is contacted.
+The read, `get-google-bid-strategy`, is not gated.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends

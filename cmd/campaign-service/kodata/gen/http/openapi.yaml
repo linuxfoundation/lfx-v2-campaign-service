@@ -3776,6 +3776,111 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversions-by-action:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-conversions-by-action lfx-v2-campaign-service-briefs
+            description: 'Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952, row G20): per conversion action its id and name, conversions, all conversions and conversion value, plus the campaign''s view-through conversions (Google cannot segment those by action, so they are campaign-level), over the same trailing `days` window as the account monitor (UTC days, today included). After a check that Google still holds the campaign ENABLED or PAUSED, one GAQL query on `campaign` segmented by segments.conversion_action and one unsegmented query for view-through conversions, both filtered on the campaign''s Google id. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the reads is sent to Google, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a row for another campaign, a row missing a canonical conversion action, the same action twice, more than one view-through row, or an unreadable or negative metric).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-conversions-by-action
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  required: false
+                  type: integer
+                  maximum: 90
+                  minimum: 7
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/CampaignConversionsByAction'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - platform
+                            - days
+                            - window_start
+                            - window_end
+                            - read_at
+                            - view_through_conversions
+                            - actions
+                            - truncated
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance:
         get:
             tags:
@@ -3822,6 +3927,198 @@ paths:
                             - window_end
                             - read_at
                             - creatives
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-bid-strategy lfx-v2-campaign-service-briefs
+            description: 'Read a Google Ads campaign''s BID STRATEGY and target (G27, #954): Google''s bidding_strategy_type, the create path''s name for it, the target CPA or ROAS, whether a portfolio strategy governs it, and the strategies update-google-bid-strategy accepts on its channel. One GAQL read; nothing is persisted and nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-bid-strategy
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleBidStrategy'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - channel_type
+                            - portfolio
+                            - allowed_strategies
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+        patch:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-bid-strategy lfx-v2-campaign-service-briefs
+            description: 'Change a live Google Ads campaign''s BID STRATEGY and/or its target (G27, #954) in ONE campaigns:mutate that writes the strategy field and nothing else. The strategies and targets are the create path''s (googleAdsConfig.biddingStrategy, targetCpa, targetRoas) for the campaign''s channel, which is read from Google: Search takes all six; Display all but manual-cpc; Performance Max the four conversion strategies; Demand Gen maximize-clicks, maximize-conversions, target-cpa and maximize-conversion-value (no target ROAS); Video maximize-conversions and target-cpa. target-cpa and target-roas REQUIRE their target, a target on a strategy that carries none is refused, and the bounds are the create path''s (target CPA 0.01 to 1000000 in the account currency, target ROAS 0.01 to 1000 as a ratio). A maximize-conversions or maximize-conversion-value change with no target clears the campaign''s target. An ad group''s stored CPC bid is left as it is (Google bids it only under manual-cpc; set it with update-campaign-bid). A campaign already bidding exactly as asked is answered with no write; otherwise the campaign is read again after the write and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: an unknown strategy or one the channel does not take, a missing, misplaced or out-of-range target, Google''s definite refusal, or while GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED is not "true" (before Google is contacted). **409** also when the campaign was not created by this service (it was adopted, or its row records no budget this service made), is REMOVED in Google Ads, is on a portfolio strategy, or Google did not report its status or channel; nothing was changed. **503** when the change is unconfirmed, including when the read after the write does not show the change: read the strategy again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-bid-strategy
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: Update-Google-Bid-StrategyRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsUpdateGoogleBidStrategyRequestBody'
+                    required:
+                        - strategy
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleBidStrategy'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - channel_type
+                            - portfolio
+                            - allowed_strategies
                 "400":
                     description: 'BadRequest: Bad request'
                     schema:
@@ -20552,6 +20849,97 @@ definitions:
             - window_end
             - read_at
             - conversion_rules
+    CampaignConversionsByAction:
+        title: CampaignConversionsByAction
+        type: object
+        properties:
+            actions:
+                type: array
+                items:
+                    $ref: '#/definitions/ConversionActionRow'
+                description: Every conversion action Google reported for the campaign in the window, by conversions, then all conversions, both descending, then id; at most 100. An action with nothing to report is ABSENT (Google omits it).
+                example:
+                    - all_conversions: 14
+                      conversion_action_id: "987654321"
+                      conversion_action_name: KubeCon registration
+                      conversions: 12.5
+                      conversions_value: 1250
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            currency:
+                type: string
+                description: ISO 4217 currency of `conversions_value`, the Google Ads customer's own (customer.currency_code). ABSENT when Google did not name one on every row, including when there are no rows.
+                example: USD
+                pattern: ^[A-Z]{3}$
+            days:
+                type: integer
+                description: The trailing days read, as requested
+                example: 30
+                format: int64
+            platform:
+                type: string
+                description: The campaign's platform
+                example: google-ads
+                enum:
+                    - google-ads
+            platform_campaign_id:
+                type: string
+                description: Google's campaign id that was read
+                example: "21345678901"
+            read_at:
+                type: string
+                description: When Google was read (RFC 3339, UTC)
+                example: "2026-12-19T10:00:00Z"
+                format: date-time
+            truncated:
+                type: boolean
+                description: True when the campaign had more than 100 conversion actions in the window; `actions` holds the first 100 by conversions.
+                example: false
+            view_through_conversions:
+                type: integer
+                description: 'metrics.view_through_conversions for the whole campaign over the window. Campaign-level only: Google cannot segment view-through conversions by conversion action.'
+                example: 3
+                format: int64
+            window_end:
+                type: string
+                description: Last UTC day of the window (today), inclusive
+                example: "2026-12-19"
+                format: date
+            window_start:
+                type: string
+                description: First UTC day of the window, inclusive
+                example: "2026-11-20"
+                format: date
+        example:
+            actions:
+                - all_conversions: 14
+                  conversion_action_id: "987654321"
+                  conversion_action_name: KubeCon registration
+                  conversions: 12.5
+                  conversions_value: 1250
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            currency: USD
+            days: 30
+            platform: google-ads
+            platform_campaign_id: "21345678901"
+            read_at: "2026-12-19T10:00:00Z"
+            truncated: false
+            view_through_conversions: 3
+            window_end: "2026-12-19"
+            window_start: "2026-11-20"
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - platform
+            - days
+            - window_start
+            - window_end
+            - read_at
+            - view_through_conversions
+            - actions
+            - truncated
     CampaignCreateInput:
         title: CampaignCreateInput
         type: object
@@ -21300,6 +21688,45 @@ definitions:
             ok: true
         required:
             - ok
+    ConversionActionRow:
+        title: ConversionActionRow
+        type: object
+        properties:
+            all_conversions:
+                type: number
+                description: 'metrics.all_conversions for this action: every conversion, including ones not counted in `conversions`.'
+                example: 14
+                format: double
+            conversion_action_id:
+                type: string
+                description: Google's id of the conversion action (segments.conversion_action), the tail of customers/<customer>/conversionActions/<id>.
+                example: "987654321"
+                pattern: ^[1-9][0-9]{0,18}$
+            conversion_action_name:
+                type: string
+                description: The conversion action's name (segments.conversion_action_name), as Google reported it. ABSENT when Google returned none.
+                example: KubeCon registration
+            conversions:
+                type: number
+                description: 'metrics.conversions for this action over the window: the conversions Google counts toward bidding. Fractional under data-driven attribution.'
+                example: 12.5
+                format: double
+            conversions_value:
+                type: number
+                description: metrics.conversions_value for this action, in the Google Ads customer's own currency, named by `currency`.
+                example: 1250
+                format: double
+        example:
+            all_conversions: 14
+            conversion_action_id: "987654321"
+            conversion_action_name: KubeCon registration
+            conversions: 12.5
+            conversions_value: 1250
+        required:
+            - conversion_action_id
+            - conversions
+            - all_conversions
+            - conversions_value
     ConversionRulePerformanceRow:
         title: ConversionRulePerformanceRow
         type: object
@@ -24509,6 +24936,86 @@ definitions:
             - user_lists
             - user_list_count
             - truncated
+    GoogleBidStrategy:
+        title: GoogleBidStrategy
+        type: object
+        properties:
+            allowed_strategies:
+                type: array
+                items:
+                    type: string
+                    example: Corporis eum blanditiis quia ut.
+                description: 'The strategies the create path sends on this campaign''s channel, sorted: the ones update-google-bid-strategy accepts. Empty when the campaign cannot be changed here (not created by this service, removed, portfolio, or a channel this service does not create).'
+                example:
+                    - manual-cpc
+                    - maximize-clicks
+                    - maximize-conversion-value
+                    - maximize-conversions
+                    - target-cpa
+                    - target-roas
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            channel_type:
+                type: string
+                description: Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN, PERFORMANCE_MAX, VIDEO, ...).
+                example: SEARCH
+            google_type:
+                type: string
+                description: Google's bidding_strategy_type, verbatim. Absent when Google did not report one. After a change it is the campaign read again.
+                example: MAXIMIZE_CONVERSIONS
+            platform_campaign_id:
+                type: string
+                description: Google's campaign id
+                example: "21345678901"
+            portfolio:
+                type: boolean
+                description: True when a portfolio (shared) bid strategy governs the campaign; it cannot be changed here.
+                example: false
+            strategy:
+                type: string
+                description: 'The create path''s name for the strategy: target-cpa for maximize conversions with a target CPA, target-roas for maximize conversion value with a target ROAS. Absent for a strategy the create path does not offer, or a portfolio strategy.'
+                example: target-cpa
+                enum:
+                    - manual-cpc
+                    - maximize-clicks
+                    - maximize-conversions
+                    - target-cpa
+                    - maximize-conversion-value
+                    - target-roas
+            target_cpa:
+                type: number
+                description: Target CPA in whole units of the ad account's currency. Absent when none.
+                example: 25
+                format: double
+            target_roas:
+                type: number
+                description: Target ROAS as a ratio (4.0 means 400%). Absent when none.
+                example: 4
+                format: double
+        example:
+            allowed_strategies:
+                - manual-cpc
+                - maximize-clicks
+                - maximize-conversion-value
+                - maximize-conversions
+                - target-cpa
+                - target-roas
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            channel_type: SEARCH
+            google_type: MAXIMIZE_CONVERSIONS
+            platform_campaign_id: "21345678901"
+            portfolio: false
+            strategy: target-cpa
+            target_cpa: 25
+            target_roas: 4
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - channel_type
+            - portfolio
+            - allowed_strategies
     GoogleCampaignNegativeKeyword:
         title: GoogleCampaignNegativeKeyword
         type: object
@@ -27911,6 +28418,41 @@ definitions:
                     - seniorities:
                         - urn:li:seniority:5
                         - urn:li:seniority:6
+    LfxV2CampaignServiceBriefsUpdateGoogleBidStrategyRequestBody:
+        title: LfxV2CampaignServiceBriefsUpdateGoogleBidStrategyRequestBody
+        type: object
+        properties:
+            strategy:
+                type: string
+                description: The strategy to set, in the create path's vocabulary.
+                example: target-cpa
+                enum:
+                    - manual-cpc
+                    - maximize-clicks
+                    - maximize-conversions
+                    - target-cpa
+                    - maximize-conversion-value
+                    - target-roas
+            target_cpa:
+                type: number
+                description: Target CPA in whole units of the ad account's currency, for target-cpa (required) or maximize-conversions (optional).
+                example: 25
+                format: double
+                minimum: 0
+                maximum: 1e+06
+            target_roas:
+                type: number
+                description: Target ROAS as a ratio (4.0 means 400%), for target-roas (required) or maximize-conversion-value (optional).
+                example: 4
+                format: double
+                minimum: 0
+                maximum: 1000
+        example:
+            strategy: target-cpa
+            target_cpa: 25
+            target_roas: 4
+        required:
+            - strategy
     LfxV2CampaignServiceBriefsUpdateWizardSectionsRequestBody:
         title: LfxV2CampaignServiceBriefsUpdateWizardSectionsRequestBody
         type: object
