@@ -438,6 +438,14 @@ type googleAdsConfig struct {
 	CustomAudiences  []string `json:"customAudiences"`
 	CustomAffinities []string `json:"customAffinities"`
 	UserInterests    []string `json:"userInterests"`
+	// CombinedAudiences are EXISTING customers/{id}/combinedAudiences/{id} resource names on the
+	// campaign's own account, targeted on the Display ad group as combinedAudience criteria
+	// (#972). DISPLAY ONLY; the channel, shape and account refusals are the client's
+	// (googleads.CampaignInput.CombinedAudiences). Any non-empty list, here or on a
+	// displayAdGroups entry, is refused unless GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED is "true"
+	// (googleAdsCombinedAudiencesEnabled), and it names the shared account's resources, so the
+	// create path requires global_marketing_ops for it (service.GoogleAdsMarketingOpsInputs).
+	CombinedAudiences []string `json:"combinedAudiences"`
 	// ExcludedPlacements are websites a Display campaign must never appear on, as bare
 	// domains ("example.com"), attached as campaign-level negative placement criteria
 	// (#462). DISPLAY ONLY, refused on every other channel; a scheme, path or port is
@@ -750,7 +758,7 @@ type googleAdsConfig struct {
 	// DisplayAdGroups names several Display ad groups (#475), each with its own responsive
 	// display ad, audience lists and user-list exclusions; geo, the other campaign criteria
 	// and both campaign-level exclusion lists apply to every one. Left empty the campaign
-	// gets the single ad group it always had, from displayCreative and the four audience
+	// gets the single ad group it always had, from displayCreative and the five audience
 	// lists — which must then be empty when this list is set. DISPLAY ONLY. Refusals are
 	// the client's preflight's.
 	DisplayAdGroups []googleAdsDisplayAdGroupConfig `json:"displayAdGroups"`
@@ -1088,6 +1096,33 @@ func googleAdsTotalBudgetEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsTotalBudgetEnabled) == "true"
 }
 
+// googleAdsCombinedAudiencesEnabled reports whether this deployment opted in to
+// googleAdsConfig.combinedAudiences and each displayAdGroups entry's combinedAudiences (#972).
+// Read per call, like the gates above. It keeps a criterion no live create has sent off the
+// shared account until an operator turns it on in lfx-v2-argocd. See
+// constants.EnvGoogleAdsCombinedAudiencesEnabled.
+func googleAdsCombinedAudiencesEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsCombinedAudiencesEnabled) == "true"
+}
+
+// googleAdsCombinedAudienceFieldsSet names, in config order, the combinedAudiences lists this
+// config sets: the campaign-level list, then each displayAdGroups entry's by 1-based position
+// ("displayAdGroups entry 2 combinedAudiences"). Every non-empty list counts, on any channel and
+// whatever its entries hold, so the refusal never depends on the client's validation; the names
+// are service-derived, so the sentence carries no caller value.
+func googleAdsCombinedAudienceFieldsSet(cfg googleAdsConfig) []string {
+	var set []string
+	if len(cfg.CombinedAudiences) > 0 {
+		set = append(set, "combinedAudiences")
+	}
+	for i, g := range cfg.DisplayAdGroups {
+		if len(g.CombinedAudiences) > 0 {
+			set = append(set, "displayAdGroups entry "+strconv.Itoa(i+1)+" combinedAudiences")
+		}
+	}
+	return set
+}
+
 // googleAdsContentSuitabilityEnabled reports whether this deployment opted in to
 // googleAdsConfig.excludedContentLabels (G15). Read per call, like the gates above, and like
 // googleAdsFrequencyCapEnabled it names no account resource: it keeps a request shape no live
@@ -1399,6 +1434,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("frequencyCap is",
 			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")
 	}
+	// The combined audiences (#972), at both levels, on the same terms.
+	if set := googleAdsCombinedAudienceFieldsSet(cfg); len(set) > 0 && !googleAdsCombinedAudiencesEnabled() {
+		fields := strings.Join(set, ", ")
+		return nil, googleAdsInputDisabled("Display combined audience targeting ("+fields+") is",
+			constants.EnvGoogleAdsCombinedAudiencesEnabled, fields)
+	}
 	// The content label exclusions (G15), on the same terms: any non-empty list, whatever its
 	// entries hold and on any channel, so the refusal never depends on the client's validation.
 	if len(cfg.ExcludedContentLabels) > 0 && !googleAdsContentSuitabilityEnabled() {
@@ -1576,6 +1617,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		CustomAudiences:          cfg.CustomAudiences,
 		CustomAffinities:         cfg.CustomAffinities,
 		UserInterests:            cfg.UserInterests,
+		CombinedAudiences:        cfg.CombinedAudiences,
 		ExcludedPlacements:       cfg.ExcludedPlacements,
 		ExcludedAudienceSegments: cfg.ExcludedAudienceSegments,
 		// Passed through verbatim: the client's preflight refuses them off Search and checks
@@ -2389,7 +2431,7 @@ func googleAdsDisplayCreative(in *googleAdsDisplayCreativeConfig) googleads.Disp
 }
 
 // googleAdsDisplayAdGroupConfig is one entry of displayAdGroups (#475): a name, a required
-// creative in the displayCreative shape, the four optional audience lists in the shapes of
+// creative in the displayCreative shape, the five optional audience lists in the shapes of
 // the campaign-level fields of the same names, and optional user-list exclusions for this
 // group alone.
 //
@@ -2398,13 +2440,16 @@ func googleAdsDisplayCreative(in *googleAdsDisplayCreativeConfig) googleads.Disp
 // campaign-level fields are; userInterests are not gated, at either level — see
 // googleAdsDisplayAudiencesEnabled.
 type googleAdsDisplayAdGroupConfig struct {
-	Name                     string                          `json:"name"`
-	Creative                 *googleAdsDisplayCreativeConfig `json:"creative"`
-	AudienceSegments         []string                        `json:"audienceSegments"`
-	CustomAudiences          []string                        `json:"customAudiences"`
-	CustomAffinities         []string                        `json:"customAffinities"`
-	UserInterests            []string                        `json:"userInterests"`
-	ExcludedAudienceSegments []string                        `json:"excludedAudienceSegments"`
+	Name             string                          `json:"name"`
+	Creative         *googleAdsDisplayCreativeConfig `json:"creative"`
+	AudienceSegments []string                        `json:"audienceSegments"`
+	CustomAudiences  []string                        `json:"customAudiences"`
+	CustomAffinities []string                        `json:"customAffinities"`
+	UserInterests    []string                        `json:"userInterests"`
+	// CombinedAudiences is gated by GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED, as the
+	// campaign-level list is (#972).
+	CombinedAudiences        []string `json:"combinedAudiences"`
+	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
 }
 
 // googleAdsDisplayDemographicsConfig is googleAdsConfig.displayDemographics on the wire (#499).
@@ -2443,6 +2488,7 @@ func googleAdsDisplayAdGroups(in []googleAdsDisplayAdGroupConfig) []googleads.Di
 			CustomAudiences:          g.CustomAudiences,
 			CustomAffinities:         g.CustomAffinities,
 			UserInterests:            g.UserInterests,
+			CombinedAudiences:        g.CombinedAudiences,
 			ExcludedAudienceSegments: g.ExcludedAudienceSegments,
 		}
 	}

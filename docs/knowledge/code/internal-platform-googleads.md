@@ -3978,6 +3978,17 @@ campaigns take content exclusions at the account level only. The Display resume 
 `campaign_criterion.content_label.type` and counts the labels like any other campaign criterion.
 No live create has sent one yet: the flag stays off until a paused create has.
 
+**Combined audiences on Display (`display_targeting.go`, #972).** `CampaignInput.CombinedAudiences`
+and `DisplayAdGroup.CombinedAudiences` (the dispatcher's `combinedAudiences` behind
+`GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED`) are a fifth Display segment list: checked by
+`validateDisplayAudienceList` with the `combinedAudiences` collection (shape, this account, canonical
+id, at most 20, deduped), refused off Display, and sent as `{combinedAudience: {combinedAudience}}`
+creates after the user interests in the same `createDisplayAudienceCriteria` mutate. Google's
+AdGroupCriterion has a `combined_audience` (CombinedAudienceInfo) arm, and Google's criteria guide
+lists combined audiences at the campaign and ad group levels; no validateOnly probe has sent one, so
+the flag stays off until a paused create has. The Display resume (#839) reads
+`ad_group_criterion.combined_audience.combined_audience` and counts them as `COMBINED_AUDIENCE`.
+
 **A campaign total budget at create (`total_budget.go`, G16, #956).** `CampaignInput.LifetimeBudget`
 (the dispatcher's `googleAdsConfig.lifetimeBudget` behind `GOOGLE_ADS_TOTAL_BUDGET_ENABLED`) makes
 `Budget` the total for the flight. `validateTotalBudget` in the shared preflight refuses it on

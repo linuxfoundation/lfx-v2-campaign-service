@@ -45,6 +45,17 @@ func TestGoogleAds_PreflightCreate(t *testing.T) {
 			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":[]}}`, ""},
 		{"excludedContentLabels gate on", "true", constants.EnvGoogleAdsContentSuitabilityEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":["TRAGEDY"]}}`, ""},
+		{"combinedAudiences gate off", unsetEnv, constants.EnvGoogleAdsCombinedAudiencesEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","combinedAudiences":["customers/1/combinedAudiences/2"]}}`,
+			"(combinedAudiences) is disabled"},
+		// A malformed entry before it must not hide a later group's list.
+		{"displayAdGroups combinedAudiences gate off", unsetEnv, constants.EnvGoogleAdsCombinedAudiencesEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","displayAdGroups":[{"name":"a","combinedAudiences":7},{"name":"b","combinedAudiences":["x"]}]}}`,
+			"(displayAdGroups entry 2 combinedAudiences) is disabled"},
+		{"combinedAudiences empty lists", unsetEnv, constants.EnvGoogleAdsCombinedAudiencesEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","combinedAudiences":[],"displayAdGroups":[{"name":"a","combinedAudiences":[]}]}}`, ""},
+		{"combinedAudiences gate on", "true", constants.EnvGoogleAdsCombinedAudiencesEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","combinedAudiences":["customers/1/combinedAudiences/2"]}}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			setGateEnv(t, tc.key, tc.env)

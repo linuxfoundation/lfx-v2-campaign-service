@@ -3332,7 +3332,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"GOOGLE ADS SHARED-ACCOUNT INPUTS: a googleAdsConfig that sets any input naming an existing audience, " +
 			"user list, custom segment, shared negative keyword list or conversion action on the Google Ads " +
 			"account (demandGenAudience or an audience on any demandGenAdGroups entry; audienceSegments, " +
-			"customAudiences, customAffinities or excludedAudienceSegments, on the campaign or on any " +
+			"customAudiences, customAffinities, excludedAudienceSegments or combinedAudiences, on the campaign or on any " +
 			"displayAdGroups entry; audienceSegments on any adGroups entry; campaignAudienceSegments (Search " +
 			"campaign-level observed user lists); performanceMaxAudienceSignal; sharedNegativeKeywordLists; " +
 			"conversionActions, demandGenDemographics.audienceSegments, demandGenDemographics.customAudiences, " +

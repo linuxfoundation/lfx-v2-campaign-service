@@ -7,6 +7,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"strconv"
+	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -36,6 +38,8 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 	var gated struct {
 		DemandGenChannels     json.RawMessage `json:"demandGenChannels"`
 		ExcludedContentLabels json.RawMessage `json:"excludedContentLabels"`
+		CombinedAudiences     json.RawMessage `json:"combinedAudiences"`
+		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
 	// G14: any demandGenChannels list at all, `[]` included and on any channel; null is absent,
@@ -52,5 +56,44 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		return googleAdsCreateConfigDisabled("excludedContentLabels is",
 			constants.EnvGoogleAdsContentSuitabilityEnabled, "excludedContentLabels")
 	}
+	// #972: any non-empty combinedAudiences list, campaign-level or on a displayAdGroups entry,
+	// whatever its entries hold and on any channel. A value of the wrong type is left to
+	// Dispatch's decode.
+	if !googleAdsCombinedAudiencesEnabled() {
+		if set := googleAdsPreflightCombinedAudiencesSet(gated.CombinedAudiences, gated.DisplayAdGroups); len(set) > 0 {
+			fields := strings.Join(set, ", ")
+			return googleAdsCreateConfigDisabled("Display combined audience targeting ("+fields+") is",
+				constants.EnvGoogleAdsCombinedAudiencesEnabled, fields)
+		}
+	}
 	return domain.ErrPreflightNotApplicable
+}
+
+// googleAdsPreflightCombinedAudiencesSet names the non-empty combinedAudiences lists in the raw
+// campaign-level value and the raw displayAdGroups list, as googleAdsCombinedAudienceFieldsSet
+// names them. Each group is decoded on its own, so one malformed entry does not hide another's
+// list.
+func googleAdsPreflightCombinedAudiencesSet(campaign, groups json.RawMessage) []string {
+	var set []string
+	var list []json.RawMessage
+	if json.Unmarshal(campaign, &list) == nil && len(list) > 0 {
+		set = append(set, "combinedAudiences")
+	}
+	var entries []json.RawMessage
+	if json.Unmarshal(groups, &entries) != nil {
+		return set
+	}
+	for i, raw := range entries {
+		var g struct {
+			CombinedAudiences json.RawMessage `json:"combinedAudiences"`
+		}
+		if json.Unmarshal(raw, &g) != nil {
+			continue
+		}
+		var l []json.RawMessage
+		if json.Unmarshal(g.CombinedAudiences, &l) == nil && len(l) > 0 {
+			set = append(set, "displayAdGroups entry "+strconv.Itoa(i+1)+" combinedAudiences")
+		}
+	}
+	return set
 }

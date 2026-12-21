@@ -8185,8 +8185,9 @@ type GoogleAdsAudienceResourceResponseBody struct {
 	// googleAdsConfig.customAudiences (Display), an audience in demandGenAudience
 	// or performanceMaxAudienceSignal, a user_interest in userInterests (Display),
 	// a custom_interest in customAffinities (Display, campaign-level or a
-	// displayAdGroups entry). No create input accepts a combined_audience today.
-	// The customer is the account a Google create for this project uses.
+	// displayAdGroups entry), a combined_audience in combinedAudiences (Display,
+	// campaign-level or a displayAdGroups entry). The customer is the account a
+	// Google create for this project uses.
 	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
 	// The entry's numeric id (user_interest_id for a user_interest)
 	ID string `form:"id" json:"id" xml:"id"`

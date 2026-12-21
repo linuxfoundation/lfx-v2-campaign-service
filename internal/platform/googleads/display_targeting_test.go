@@ -350,9 +350,12 @@ func TestPreflightRefusesDisplayTargetingOffDisplay(t *testing.T) {
 		mutate  func(*CampaignInput)
 		wantSub string
 	}{
-		"CustomAudiences":    {func(in *CampaignInput) { in.CustomAudiences = []string{"customers/1234567890/customAudiences/22"} }, "CustomAudiences are not supported on"},
-		"CustomAffinities":   {func(in *CampaignInput) { in.CustomAffinities = []string{"customers/1234567890/customInterests/33"} }, "CustomAffinities are not supported on"},
-		"UserInterests":      {func(in *CampaignInput) { in.UserInterests = []string{"customers/1234567890/userInterests/44"} }, "UserInterests are not supported on"},
+		"CustomAudiences":  {func(in *CampaignInput) { in.CustomAudiences = []string{"customers/1234567890/customAudiences/22"} }, "CustomAudiences are not supported on"},
+		"CustomAffinities": {func(in *CampaignInput) { in.CustomAffinities = []string{"customers/1234567890/customInterests/33"} }, "CustomAffinities are not supported on"},
+		"UserInterests":    {func(in *CampaignInput) { in.UserInterests = []string{"customers/1234567890/userInterests/44"} }, "UserInterests are not supported on"},
+		"CombinedAudiences": {func(in *CampaignInput) {
+			in.CombinedAudiences = []string{"customers/1234567890/combinedAudiences/55"}
+		}, "CombinedAudiences are not supported on"},
 		"ExcludedPlacements": {func(in *CampaignInput) { in.ExcludedPlacements = []string{"example.com"} }, "placement exclusions are not supported on"},
 	}
 	for _, kind := range []string{campaignKindSearch, campaignKindDemandGen, campaignKindPerformanceMax, campaignKindVideo} {
@@ -608,5 +611,52 @@ func TestCreateDisplayCampaign_ExclusionFailureSendsNoAudiencesOrPlacements(t *t
 	}
 	if res == nil || res.AdGroupID == "" || len(res.AudienceCriteriaIDs) != 0 || len(res.AdGroupDemographicCriteriaIDs) != 0 {
 		t.Errorf("res = %+v, want the ad group kept and no criterion ids", res)
+	}
+}
+
+// #972: a combined audience is sent as Google's combinedAudience criterion, after the other
+// segment kinds, in the same one adGroupCriteria:mutate, and counted in the step line.
+func TestCreateDisplayCampaign_SendsCombinedAudiences(t *testing.T) {
+	rec := &pathRecorder{}
+	adGroupH, _ := capturedMutate(1, displayAdGroupResource)
+	audienceH, readAudiences := capturedMutate(2, adGroupCriterionName)
+	c := displayTargetingServer(t, rec, adGroupH, audienceH, failHandler(t, "campaignCriteria:mutate"))
+	in := demandGenInput()
+	in.CustomAudiences = []string{"customers/1234567890/customAudiences/22"}
+	in.CombinedAudiences = []string{" customers/1234567890/combinedAudiences/55 ", "customers/1234567890/combinedAudiences/55"}
+
+	res, err := c.CreateDisplayCampaign(context.Background(), in)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	sameJSON(t, readAudiences(), `{"operations":[
+		{"create":{"adGroup":"customers/1234567890/adGroups/333","status":"ENABLED","customAudience":{"customAudience":"customers/1234567890/customAudiences/22"}}},
+		{"create":{"adGroup":"customers/1234567890/adGroups/333","status":"ENABLED","combinedAudience":{"combinedAudience":"customers/1234567890/combinedAudiences/55"}}}
+	]}`)
+	if steps := strings.Join(res.Steps, "\n"); !strings.Contains(steps, "1 custom audience(s); 1 combined audience(s)") {
+		t.Errorf("steps lack the combined audience count:\n%s", steps)
+	}
+}
+
+// #972: the combined audience list takes the same shape and account rules as the other Display
+// lists, and a name of another kind is pointed at its own field.
+func TestValidateDisplayTargeting_CombinedAudiences(t *testing.T) {
+	const acct = "1234567890"
+	for entry, want := range map[string]string{
+		"customers/999/combinedAudiences/55":         `not this campaign's account "1234567890"`,
+		"customers/1234567890/customAudiences/22":    "on Display it belongs in CustomAudiences",
+		"customers/1234567890/combinedAudiences/x":   "is not a customers/{customerId}/combinedAudiences/{id} resource name",
+		"customers/1234567890/combinedAudiences/055": "not the canonical base-10 spelling",
+	} {
+		in := demandGenInput()
+		in.CombinedAudiences = []string{entry}
+		if _, err := validateDisplayTargeting(campaignKindDisplay, acct, in); err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("CombinedAudiences %q: err = %v, want it to contain %q", entry, err, want)
+		}
+	}
+	in := demandGenInput()
+	in.CustomAudiences = []string{"customers/1234567890/combinedAudiences/55"}
+	if _, err := validateDisplayTargeting(campaignKindDisplay, acct, in); err == nil || !strings.Contains(err.Error(), "belongs in CombinedAudiences") {
+		t.Errorf("a combined audience in CustomAudiences: err = %v, want the CombinedAudiences hint", err)
 	}
 }
