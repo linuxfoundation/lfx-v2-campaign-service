@@ -501,7 +501,7 @@ func linkedinTargeting(cfg linkedinConfig) (*linkedin.Targeting, error) {
 	}
 	// cfg.EmployerExclusions is exactly the runtime EmployerExclusions Dispatch hands the client
 	// (no deployment default is added), so this checks the same merged list CreateCampaign does.
-	t, err := linkedin.ValidateTargeting(cfg.Targeting, cfg.EmployerExclusions)
+	t, err := linkedin.ValidateCreateTargeting(cfg.Targeting, cfg.EmployerExclusions, linkedinExtraTargetingFacetsEnabled())
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.targeting: %w", domain.ErrCreateConfigInvalid, err))
 	}

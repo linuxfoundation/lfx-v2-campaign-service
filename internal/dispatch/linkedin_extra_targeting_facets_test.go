@@ -35,6 +35,7 @@ func TestLinkedIn_ExtraTargetingFacetsPreflight(t *testing.T) {
 		{"named, flag off", "", extraFacetsTargeting, "facet ageRanges, yearsOfExperienceRanges disabled on this deployment (LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED"},
 		{"flag not exactly true", "TRUE", extraFacetsTargeting, "disabled on this deployment"},
 		{"named, flag on", "true", extraFacetsTargeting, ""},
+		{"misspelled facet, flag off, extras not offered", "", `{"include":[{"agerange":["urn:li:ageRange:(25,34)"]}]}`, "accepted: audienceMatchingSegments, dynamicSegments, employers, groups, industries, interests, interfaceLocales, jobFunctions, seniorities, skills, staffCountRanges, titles"},
 		{"bad value, flag on", "true", `{"include":[{"genders":["urn:li:gender:OTHER"]}]}`, "is not urn:li:gender:FEMALE or urn:li:gender:MALE"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

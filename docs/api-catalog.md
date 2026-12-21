@@ -2184,7 +2184,8 @@ Behind `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (off by default). While the
 before any job exists; Dispatch repeats the check. Values outside the fixed sets, ageRanges or genders
 under exclude, and more than two yearsOfExperienceRanges values are refused the same way. The
 targeting update lever (`PATCH .../targeting`) does not accept them: there they are unknown facets,
-as before. Values follow LinkedIn's "Targeting Criteria Facet URNs"; not yet sent to a live account.
+as before, and the targeting read reports a campaign carrying any of them as not editable, saying
+why. Values follow LinkedIn's "Targeting Criteria Facet URNs"; not yet sent to a live account.
 
 #### LinkedInConfig Lead Gen Form campaigns (#664)
 

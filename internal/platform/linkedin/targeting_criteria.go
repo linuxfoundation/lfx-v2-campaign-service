@@ -327,6 +327,13 @@ func ValidateTargeting(t *Targeting, employerExclusions []string) (*Targeting, e
 	return validateTargeting(t, employerExclusions, true)
 }
 
+// ValidateCreateTargeting is ValidateTargeting with the create-only facets (#975) accepted only
+// when extraFacets is set: the dispatcher passes its deployment gate, so while the gate is off an
+// unknown-facet refusal does not offer facets the gate would then refuse.
+func ValidateCreateTargeting(t *Targeting, employerExclusions []string, extraFacets bool) (*Targeting, error) {
+	return validateTargeting(t, employerExclusions, extraFacets)
+}
+
 // validateTargeting is ValidateTargeting; create accepts the createOnly facets (#975), which
 // PrepareTargetingUpdate's call (create false) refuses as unknown.
 func validateTargeting(t *Targeting, employerExclusions []string, create bool) (*Targeting, error) {
