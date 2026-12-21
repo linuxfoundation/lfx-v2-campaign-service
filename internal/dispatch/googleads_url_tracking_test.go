@@ -103,14 +103,34 @@ func TestGoogleAdsSnapshotConfig_RedactsTracking(t *testing.T) {
 			if snap.TrackingURLTemplate != tc.wantTpl {
 				t.Errorf("template = %q, want %q", snap.TrackingURLTemplate, tc.wantTpl)
 			}
-			if snap.FinalURLSuffix != "ref=&src=" {
-				t.Errorf("suffix = %q, want ref=&src=", snap.FinalURLSuffix)
+			if snap.FinalURLSuffix != "[redacted: 2 parameter(s)]" {
+				t.Errorf("suffix = %q, want the parameter count alone", snap.FinalURLSuffix)
 			}
 			if len(snap.URLCustomParameters) != 1 || snap.URLCustomParameters[0] != (googleAdsCustomParameterConfig{Key: "tok"}) {
 				t.Errorf("custom parameters = %+v, want the key alone", snap.URLCustomParameters)
 			}
 			if cfg.TrackingURLTemplate != tc.tpl || cfg.FinalURLSuffix != "ref=s3cr3t&src=x" || cfg.URLCustomParameters[0].Value != "s3cr3t" {
 				t.Errorf("the outbound config was changed: %+v", cfg)
+			}
+		})
+	}
+}
+
+// A suffix key is unchecked caller text too, so the snapshot keeps neither keys nor values, only
+// how many parameters the suffix holds.
+func TestSnapshotFinalURLSuffix(t *testing.T) {
+	for _, tc := range []struct{ name, in, want string }{
+		{"empty", "", ""},
+		{"one", "ref=lfx", "[redacted: 1 parameter(s)]"},
+		{"secret in key", "https://x.example.com/reset/s3cr3t=1&src=x", "[redacted: 2 parameter(s)]"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := snapshotFinalURLSuffix(tc.in)
+			if got != tc.want {
+				t.Errorf("snapshotFinalURLSuffix(%q) = %q, want %q", tc.in, got, tc.want)
+			}
+			if strings.Contains(got, "s3cr3t") || strings.Contains(got, "ref") {
+				t.Errorf("snapshot %q keeps caller text", got)
 			}
 		})
 	}

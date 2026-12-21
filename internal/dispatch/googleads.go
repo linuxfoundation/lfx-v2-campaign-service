@@ -1109,18 +1109,15 @@ func snapshotTrackingTemplate(tpl string) string {
 	return ""
 }
 
-// snapshotFinalURLSuffix is a final URL suffix as config_snapshot stores it: each key with its
-// value dropped (`ref=&src=`), so a token in a value never persists.
+// snapshotFinalURLSuffix is a final URL suffix as config_snapshot stores it: only how many
+// &-separated parameters it holds (`[redacted: 2 parameter(s)]`). Its keys are unchecked caller
+// text as well as its values, and a key can be a whole URL with a token in its path, so neither
+// persists. "" stays "".
 func snapshotFinalURLSuffix(suffix string) string {
 	if suffix == "" {
 		return ""
 	}
-	pairs := strings.Split(suffix, "&")
-	for i, pair := range pairs {
-		key, _, _ := strings.Cut(pair, "=")
-		pairs[i] = key + "="
-	}
-	return strings.Join(pairs, "&")
+	return fmt.Sprintf("[redacted: %d parameter(s)]", len(strings.Split(suffix, "&")))
 }
 
 // snapshotCustomParameters is a NEW list of the custom parameters with their values dropped,

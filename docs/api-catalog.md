@@ -4404,13 +4404,19 @@ trackingUrlTemplate?: string    — OPTIONAL, every channel (G34, #953). The cam
                                   spaces, and sets none of utm_source, utm_medium, utm_campaign,
                                   utm_term, utm_content (LFX sets those on every final URL),
                                   percent-encoded or not. A parameter name may not hold a `{tag}`.
+                                  No `{unescapedlpurl}` anywhere, no user[:pass]@ before an
+                                  https:// host, and valid UTF-8 only.
 finalUrlSuffix?: string         — OPTIONAL, every channel (G34). key=value pairs joined by `&`, no
                                   leading `?` or `&`, no `#`, no spaces, at most 2048 characters,
-                                  and none of the LFX utm_ keys above (same name rules).
+                                  and none of the LFX utm_ keys above (same name rules). No
+                                  `{lpurl}`-family tag or `{ignore}` (Google rejects them in a
+                                  suffix), valid UTF-8 only. config_snapshot keeps only its
+                                  parameter count.
 urlCustomParameters?:           — OPTIONAL, every channel (G34). At most 8; each key 1 to 16
   [{key, value}]                  letters or digits, unique, and not `utmcampaign` (any case: the
                                   account template fills utm_campaign from it, #828); each value 1
-                                  to 250 characters with no spaces, `&`, `=`, `?` or `#`. Used in a
+                                  to 250 characters, valid UTF-8, with no spaces, `&`, `=`, `?`,
+                                  `#` or `{unescapedlpurl}`. Used in a
                                   template as `{_key}`. A step names what was set.
                                   All three omitted send no field, as before. Malformed values are
                                   REFUSED before any request. A Display resume (#839) with any of

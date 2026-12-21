@@ -20,6 +20,9 @@ func TestValidateURLTracking_Accepts(t *testing.T) {
 		{"redirect template", URLTracking{TrackingURLTemplate: "https://t.example.com/r?url={escapedlpurl}"}},
 		{"value with ValueTrack", URLTracking{CustomParameters: []CustomParameter{{"kw", "{keyword}"}}}},
 		{"suffix", URLTracking{FinalURLSuffix: "ref=lfx&utm_id={campaignid}"}},
+		// An @ after the authority is a path or query character, not userinfo.
+		{"redirect with @ in query", URLTracking{TrackingURLTemplate: "https://t.example.com/r?by=a@b&url={escapedlpurl}"}},
+		{"unicode value", URLTracking{CustomParameters: []CustomParameter{{"city", "Zürich"}}}},
 		{"eight parameters", URLTracking{CustomParameters: []CustomParameter{
 			{"a", "1"}, {"b", "2"}, {"c", "3"}, {"d", "4"}, {"e", "5"}, {"f", "6"}, {"g", "7"}, {"Key0123456789abc", strings.Repeat("v", 250)},
 		}}},
@@ -65,6 +68,25 @@ func TestValidateURLTracking_Refuses(t *testing.T) {
 		{"template tag key", "{tag} in a parameter name", URLTracking{TrackingURLTemplate: "{lpurl}?{_k}=x"}},
 		{"template partial tag key", "{tag} in a parameter name", URLTracking{TrackingURLTemplate: "{lpurl}&utm_{_k}=x"}},
 		{"suffix tag key", "{tag} in a parameter name", URLTracking{FinalURLSuffix: "a=b&utm_{_k}=x"}},
+		// Google rejects a final-URL tag or {ignore} in a suffix, on the campaign mutate after the budget.
+		{"suffix lpurl", "must not use {lpurl}", URLTracking{FinalURLSuffix: "a={lpurl}"}},
+		{"suffix lpurl+2", "must not use {lpurl}", URLTracking{FinalURLSuffix: "a=b&c={LPURL+2}"}},
+		{"suffix lpurl+3", "must not use {lpurl}", URLTracking{FinalURLSuffix: "a={lpurl+3}"}},
+		{"suffix escapedlpurl", "must not use {lpurl}", URLTracking{FinalURLSuffix: "a={escapedlpurl}"}},
+		{"suffix unescapedlpurl", "must not use {lpurl}", URLTracking{FinalURLSuffix: "a={unescapedlpurl}"}},
+		{"suffix ignore", "{ignore}", URLTracking{FinalURLSuffix: "a=b{ignore}"}},
+		// The unescaped final URL brings its own ?utm_… query, wherever it is inserted.
+		{"template leading unescapedlpurl", "must not use {unescapedlpurl}", URLTracking{TrackingURLTemplate: "{unescapedlpurl}?src=x"}},
+		{"template nested unescapedlpurl", "must not use {unescapedlpurl}", URLTracking{TrackingURLTemplate: "{lpurl}?ref={UnescapedLPURL}"}},
+		{"redirect unescapedlpurl", "must not use {unescapedlpurl}", URLTracking{TrackingURLTemplate: "https://t.example.com/r?url={unescapedlpurl}"}},
+		{"value unescapedlpurl", "must not use {unescapedlpurl}", URLTracking{CustomParameters: []CustomParameter{{"u", "{unescapedlpurl}"}}}},
+		// A credential in the redirect's authority would ride in every click URL.
+		{"template userinfo", "username or password", URLTracking{TrackingURLTemplate: "https://user:pass@t.example.com/r?url={lpurl}"}},
+		{"template user only", "username or password", URLTracking{TrackingURLTemplate: "https://user@t.example.com?url={lpurl}"}},
+		// json.Marshal would rewrite invalid bytes to U+FFFD after the checks passed.
+		{"template invalid UTF-8", "valid UTF-8", URLTracking{TrackingURLTemplate: "{lpurl}?a=\xff"}},
+		{"suffix invalid UTF-8", "valid UTF-8", URLTracking{FinalURLSuffix: "a=\xc3"}},
+		{"value invalid UTF-8", "valid UTF-8", URLTracking{CustomParameters: []CustomParameter{{"a", "\xff"}}}},
 		{"nine parameters", "at most 8", URLTracking{CustomParameters: nine}},
 		{"key underscore", "letters or digits", URLTracking{CustomParameters: []CustomParameter{{"my_key", "v"}}}},
 		{"key too long", "letters or digits", URLTracking{CustomParameters: []CustomParameter{{strings.Repeat("k", 17), "v"}}}},

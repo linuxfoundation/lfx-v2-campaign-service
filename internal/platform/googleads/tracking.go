@@ -120,6 +120,17 @@ const customParameterValueForbidden = "&=?#"
 // {lpurl}", Google Ads help answer 6305348).
 var lpurlTags = []string{"{lpurl}", "{lpurl+2}", "{lpurl+3}", "{unescapedlpurl}", "{escapedlpurl}", "{escapedlpurl+2}", "{escapedlpurl+3}"}
 
+// unescapedLPURLTag inserts the final URL unescaped. Every LFX final URL already carries a query
+// of utm_* keys, so wherever the tag sits in a template's parameter value or a custom parameter
+// value, the inserted `?` and `&` add a second copy of each LFX utm_ key to the click URL. It is
+// refused anywhere in a template or custom parameter value, compared without case.
+const unescapedLPURLTag = "{unescapedlpurl}"
+
+// ignoreTag is the ValueTrack tag that marks the part of a final URL Google should ignore. Like
+// the final-URL tags, Google rejects it in a final URL suffix, and that rejection would come on
+// the campaign mutate, after the budget exists.
+const ignoreTag = "{ignore}"
+
 // trackingFields is the tracking half of a campaign create payload, embedded ANONYMOUSLY into
 // all five channel payloads, like biddingFields. omitempty keeps a create without tracking
 // byte-identical to the one sent before G34.
@@ -141,14 +152,17 @@ func (f trackingFields) set() bool {
 }
 
 // validateURLTracking refuses tracking the create cannot send and returns the payload fields:
-//   - a template must start with a final-URL tag or https:// and contain a final-URL tag;
-//   - a suffix is key=value pairs joined by &, with no leading ? or & and no #;
-//   - neither may hold whitespace, run past MaxTrackingURLLength, or name one of lfxUTMKeys
-//     (checkTrackingKeys: keys are percent-decoded first, and a key holding a {tag} is refused);
+//   - a template must start with a final-URL tag or https:// and contain a final-URL tag, may not
+//     hold unescapedLPURLTag, and an https:// template may not carry userinfo (user[:pass]@);
+//   - a suffix is key=value pairs joined by &, with no leading ? or & and no #, and holds no
+//     final-URL tag (lpurlTags) or ignoreTag, which Google rejects in a suffix;
+//   - neither may hold invalid UTF-8 or whitespace, run past MaxTrackingURLLength, or name one of
+//     lfxUTMKeys (checkTrackingKeys: keys are percent-decoded first, and a key holding a {tag} is
+//     refused);
 //   - at most MaxCustomParameters custom parameters, each with a unique alphanumeric key of 1 to
 //     MaxCustomParameterKeyLen characters that is not one of reservedCustomParameterKeys, and a
-//     value of 1 to MaxCustomParameterValueLen characters without whitespace or
-//     customParameterValueForbidden.
+//     value of 1 to MaxCustomParameterValueLen valid UTF-8 characters without whitespace,
+//     customParameterValueForbidden or unescapedLPURLTag.
 //
 // Caller text is not echoed in the errors, only which rule it broke.
 func validateURLTracking(t URLTracking) (trackingFields, error) {
@@ -165,6 +179,12 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 		if !containsAny(lower, lpurlTags) {
 			return f, fmt.Errorf("google-ads: trackingUrlTemplate must contain {lpurl} (or another tag that inserts the final URL)")
 		}
+		if strings.Contains(lower, unescapedLPURLTag) {
+			return f, fmt.Errorf("google-ads: trackingUrlTemplate must not use {unescapedlpurl}; the unescaped final URL repeats the LFX utm_ keys")
+		}
+		if hasUserinfo(lower) {
+			return f, fmt.Errorf("google-ads: trackingUrlTemplate must not carry a username or password before the host")
+		}
 		// Every ?- or &-separated part after the leading final-URL tag or https:// base, so
 		// `{lpurl}&utm_source=x` is caught as well as `?utm_source=x`.
 		if err := checkTrackingKeys("trackingUrlTemplate", tpl, true); err != nil {
@@ -178,6 +198,9 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 		}
 		if strings.HasPrefix(suffix, "?") || strings.HasPrefix(suffix, "&") || strings.Contains(suffix, "#") {
 			return f, fmt.Errorf("google-ads: finalUrlSuffix must be key=value pairs joined by & with no leading ? or & and no #")
+		}
+		if lower := strings.ToLower(suffix); containsAny(lower, lpurlTags) || strings.Contains(lower, ignoreTag) {
+			return f, fmt.Errorf("google-ads: finalUrlSuffix must not use {lpurl}, another final-URL tag or {ignore}")
 		}
 		for _, pair := range strings.Split(suffix, "&") {
 			if key, _, ok := strings.Cut(pair, "="); !ok || key == "" {
@@ -206,18 +229,29 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] key repeats an earlier key", i)
 		}
 		seen[p.Key] = struct{}{}
+		if !utf8.ValidString(p.Value) {
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be valid UTF-8", i)
+		}
 		if p.Value == "" || utf8.RuneCountInString(p.Value) > MaxCustomParameterValueLen ||
 			strings.IndexFunc(p.Value, unicode.IsSpace) >= 0 || strings.ContainsAny(p.Value, customParameterValueForbidden) {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be 1 to %d characters with no spaces, &, =, ? or #", i, MaxCustomParameterValueLen)
+		}
+		if strings.Contains(strings.ToLower(p.Value), unescapedLPURLTag) {
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must not use {unescapedlpurl}; the unescaped final URL repeats the LFX utm_ keys", i)
 		}
 		f.URLCustomParameters = append(f.URLCustomParameters, customParameter(p))
 	}
 	return f, nil
 }
 
-// checkTrackingText refuses a template or suffix that is too long or holds whitespace, which
-// Google says breaks the URL.
+// checkTrackingText refuses a template or suffix that is not valid UTF-8, is too long or holds
+// whitespace, which Google says breaks the URL. Invalid UTF-8 is refused because json.Marshal
+// would replace each bad byte with U+FFFD, so Google would receive text other than what passed
+// these checks.
 func checkTrackingText(field, s string) error {
+	if !utf8.ValidString(s) {
+		return fmt.Errorf("google-ads: %s must be valid UTF-8", field)
+	}
 	if utf8.RuneCountInString(s) > MaxTrackingURLLength {
 		return fmt.Errorf("google-ads: %s is longer than %d characters", field, MaxTrackingURLLength)
 	}
@@ -237,7 +271,8 @@ func checkTrackingText(field, s string) error {
 // refused too: Google substitutes ValueTrack tags and custom parameters ({_name}) before the
 // click, so `{_k}` or `utm_{_k}` would become whatever the parameter says, utm_source included,
 // which no check here can see. Tags stay allowed in VALUES, where a custom parameter value
-// cannot add a key (it may not hold &, =, ? or #).
+// cannot add a key (it may not hold &, =, ? or #), except unescapedLPURLTag, which
+// validateURLTracking refuses anywhere.
 func checkTrackingKeys(field, s string, hasBase bool) error {
 	for i, pair := range strings.FieldsFunc(s, func(r rune) bool { return r == '?' || r == '&' }) {
 		if i == 0 && hasBase {
@@ -259,6 +294,21 @@ func checkTrackingKeys(field, s string, hasBase bool) error {
 		}
 	}
 	return nil
+}
+
+// hasUserinfo reports whether an https:// template (lower-cased) carries userinfo
+// (user[:pass]@) in its authority, the part between https:// and the first /, ? or #. Google
+// requests the template on every click, so a credential there would ride in each click URL.
+// A template that starts with a final-URL tag has no authority of its own.
+func hasUserinfo(lower string) bool {
+	rest, ok := strings.CutPrefix(lower, "https://")
+	if !ok {
+		return false
+	}
+	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
+		rest = rest[:end]
+	}
+	return strings.Contains(rest, "@")
 }
 
 func isCustomParameterKey(k string) bool {
