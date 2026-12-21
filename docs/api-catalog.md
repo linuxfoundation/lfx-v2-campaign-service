@@ -3592,6 +3592,22 @@ excludedGenders?: string[]        campaign criteria on `search` and `video`, and
                                   REFUSED rather than ignored on `demand-gen` (the message says to
                                   put them inside the Audience; see `languages`) AND on
                                   `performance-max`; ACCEPTED on `video` and `display`.
+excludedContentLabels?:         — OPTIONAL content suitability (G15, #966): Google content labels the
+  string[]                        campaign's ads stay away from, each sent as a negative
+                                  `CONTENT_LABEL` campaign criterion in the campaign's targeting
+                                  criteria mutate (ids in `targetingCriterionIds`). One of
+                                  SEXUALLY_SUGGESTIVE, BELOW_THE_FOLD, PARKED_DOMAIN, JUVENILE,
+                                  PROFANITY, TRAGEDY, VIDEO, VIDEO_RATING_DV_G, VIDEO_RATING_DV_PG,
+                                  VIDEO_RATING_DV_T, VIDEO_RATING_DV_MA, VIDEO_NOT_YET_RATED,
+                                  EMBEDDED_VIDEO, LIVE_STREAMING_VIDEO or SOCIAL_ISSUES (Google's
+                                  ContentLabelType names; case-insensitive, repeats collapse, at most
+                                  20). DISPLAY and DEMAND GEN ONLY: REFUSED before any request on
+                                  every other `channel` (Google's Performance Max criteria guide does
+                                  not list content labels; new Video campaigns take them at account
+                                  level only). Brand lists and brand-safety placement lists are not
+                                  offered. Omitted/empty sends nothing, as before. REFUSED before
+                                  any request, on any channel, unless the deployment sets
+                                  GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED to exactly `"true"`.
 excludedIncomeRanges?:          — OPTIONAL demographic EXCLUSIONS (#473), attached as negative AD
   string[]                        GROUP criteria on every ad group the campaign gets — not campaign
 excludedParentalStatuses?:        criteria like the two above off Display, because the ad group is the level the

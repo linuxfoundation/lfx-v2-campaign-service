@@ -229,11 +229,12 @@ func typeValues[T any](items []T, typ func(T) string) []string {
 	return out
 }
 
-func ageValue(a ageRangeInfo) string            { return a.Type }
-func genderValue(g genderInfo) string           { return g.Type }
-func incomeValue(r incomeRangeInfo) string      { return r.Type }
-func parentalValue(p parentalStatusInfo) string { return p.Type }
-func languageValue(l languageInfo) string       { return l.LanguageConstant }
+func ageValue(a ageRangeInfo) string              { return a.Type }
+func genderValue(g genderInfo) string             { return g.Type }
+func incomeValue(r incomeRangeInfo) string        { return r.Type }
+func parentalValue(p parentalStatusInfo) string   { return p.Type }
+func languageValue(l languageInfo) string         { return l.LanguageConstant }
+func contentLabelValue(c contentLabelInfo) string { return c.Type }
 
 // displayResumeCampaignCriteria is what the create's campaign-level criteria steps send for
 // this plan: geo, the remaining campaign criteria, the placement exclusions and the
@@ -262,6 +263,7 @@ func displayResumeCampaignCriteria(pf *campaignPreflight) criterionCounts {
 	}
 	m.addValues("AGE_RANGE", true, typeValues(pf.criteria.ageRanges, ageValue))
 	m.addValues("GENDER", true, typeValues(pf.criteria.genders, genderValue))
+	m.addValues("CONTENT_LABEL", true, typeValues(pf.criteria.contentLabels, contentLabelValue))
 	m.addValues("PLACEMENT", true, pf.displayTargeting.excludedPlacements)
 	m.addValues("USER_LIST", true, pf.displayTargeting.excludedUserLists)
 	return m
@@ -349,6 +351,7 @@ type resumeCriterion struct {
 	Device         deviceInfo         `json:"device"`
 	AgeRange       ageRangeInfo       `json:"ageRange"`
 	Gender         genderInfo         `json:"gender"`
+	ContentLabel   contentLabelInfo   `json:"contentLabel"`
 	IncomeRange    incomeRangeInfo    `json:"incomeRange"`
 	ParentalStatus parentalStatusInfo `json:"parentalStatus"`
 	Placement      placementInfo      `json:"placement"`
@@ -378,6 +381,8 @@ func (cr resumeCriterion) key() criterionKey {
 		k.value = ageValue(cr.AgeRange)
 	case "GENDER":
 		k.value = genderValue(cr.Gender)
+	case "CONTENT_LABEL":
+		k.value = contentLabelValue(cr.ContentLabel)
 	case "INCOME_RANGE":
 		k.value = incomeValue(cr.IncomeRange)
 	case "PARENTAL_STATUS":
@@ -653,7 +658,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"campaign_criterion.ad_schedule.day_of_week, campaign_criterion.ad_schedule.start_hour, "+
 			"campaign_criterion.ad_schedule.start_minute, campaign_criterion.ad_schedule.end_hour, "+
 			"campaign_criterion.ad_schedule.end_minute, campaign_criterion.device.type, campaign_criterion.age_range.type, "+
-			"campaign_criterion.gender.type, campaign_criterion.placement.url, campaign_criterion.user_list.user_list "+
+			"campaign_criterion.gender.type, campaign_criterion.content_label.type, campaign_criterion.placement.url, "+
+			"campaign_criterion.user_list.user_list "+
 			"FROM campaign_criterion WHERE campaign.id = "+campaignID+" AND campaign_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()

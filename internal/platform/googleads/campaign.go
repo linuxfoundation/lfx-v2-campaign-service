@@ -437,6 +437,12 @@ type CampaignInput struct {
 	// belong inside the Audience DemandGenAudience references.
 	ExcludedAgeRanges []string
 	ExcludedGenders   []string
+	// ExcludedContentLabels are Google content labels to keep the campaign's ads away from
+	// (G15): ContentLabelType names such as SEXUALLY_SUGGESTIVE, TRAGEDY or SOCIAL_ISSUES, sent
+	// as negative CONTENT_LABEL campaign criteria. Optional; empty sends nothing, as before G15.
+	// Display and Demand Gen only: refused at preflight on every other channel. See
+	// validateContentLabelExclusions.
+	ExcludedContentLabels []string
 	// ExcludedIncomeRanges and ExcludedParentalStatuses are demographic EXCLUSIONS too
 	// (#473), but attached as negative AD GROUP criteria on every ad group the cascade
 	// creates — the level the validateOnly probes verified. Income ranges are taken on

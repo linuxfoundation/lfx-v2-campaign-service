@@ -1313,6 +1313,15 @@ verbatim; the channel, range and unit refusals are the client's `validateFrequen
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
 
+`GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (G15, #966, `googleAdsContentSuitabilityEnabled`) gates
+`googleAdsConfig.excludedContentLabels` the same way: any non-empty list, on any channel and
+whatever it holds, is refused through `googleAdsInputDisabled` before the budget unless the value
+is exactly `"true"`; an empty list is not gated. With it on the list is mapped to
+`googleads.CampaignInput.ExcludedContentLabels` verbatim; the channel and vocabulary refusals are
+the client's `validateContentLabelExclusions`. It names no account resource, so it is in
+`sharedAccountUngatedFields`. Pinned by `TestGoogleAds_ContentSuitabilityGate` and
+`TestGoogleAds_ContentSuitabilityReachesTheDisplayCampaign`.
+
 `GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (G16, #956, `googleAdsTotalBudgetEnabled`) gates
 `googleAdsConfig.lifetimeBudget` the same way: `true` on any channel is refused through
 `googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on the

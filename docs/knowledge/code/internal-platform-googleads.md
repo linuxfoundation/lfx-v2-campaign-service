@@ -3952,6 +3952,20 @@ validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.f
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
 
+**Content label exclusions are campaign criteria (`content_labels.go`, G15, #966).**
+`CampaignInput.ExcludedContentLabels` (the dispatcher's `googleAdsConfig.excludedContentLabels`
+behind `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED`) is resolved by `validateContentLabelExclusions`
+inside `validateCriteriaPlan`: refused on every channel but Display and Demand Gen, and for any
+name outside `contentLabelTypes` (Google's ContentLabelTypeEnum at v23 minus UNSPECIFIED, UNKNOWN
+and the BRAND_SUITABILITY_* values, which wait on a validateOnly probe). Accepted, each label is a
+`{negative: true, contentLabel: {type}}` create in the same `campaignCriteria:mutate` as the
+schedules and devices (`createCampaignTargetingCriteria`), on both channels, and the step names
+"N content label exclusion(s)". Performance Max is refused because Google's Performance Max
+criteria guide does not list content labels; Video because Google's help center says new Video
+campaigns take content exclusions at the account level only. The Display resume (#839) reads
+`campaign_criterion.content_label.type` and counts the labels like any other campaign criterion.
+No live create has sent one yet: the flag stays off until a paused create has.
+
 **A campaign total budget at create (`total_budget.go`, G16, #956).** `CampaignInput.LifetimeBudget`
 (the dispatcher's `googleAdsConfig.lifetimeBudget` behind `GOOGLE_ADS_TOTAL_BUDGET_ENABLED`) makes
 `Budget` the total for the flight. `validateTotalBudget` in the shared preflight refuses it on

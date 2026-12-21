@@ -629,6 +629,14 @@ type googleAdsConfig struct {
 	// excluded.
 	ExcludedAgeRanges []string `json:"excludedAgeRanges"`
 	ExcludedGenders   []string `json:"excludedGenders"`
+	// ExcludedContentLabels are Google content labels the campaign's ads stay away from (G15):
+	// ContentLabelType names (SEXUALLY_SUGGESTIVE, TRAGEDY, SOCIAL_ISSUES, PROFANITY,
+	// VIDEO_RATING_DV_MA, LIVE_STREAMING_VIDEO, …), sent as negative CONTENT_LABEL campaign
+	// criteria. "display" and "demand-gen" only. Any non-empty list is refused unless
+	// GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED is "true" (googleAdsContentSuitabilityEnabled);
+	// the channel and vocabulary refusals are the client's preflight's
+	// (googleads.validateContentLabelExclusions). Left empty, nothing is excluded.
+	ExcludedContentLabels []string `json:"excludedContentLabels"`
 	// ExcludedIncomeRanges ("INCOME_RANGE_0_50", …) and ExcludedParentalStatuses
 	// ("PARENT", "NOT_A_PARENT", "UNDETERMINED") are demographic EXCLUSIONS attached to every
 	// ad group the campaign gets, not to the campaign (#473). Income ranges are taken on
@@ -1058,6 +1066,15 @@ func googleAdsTotalBudgetEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsTotalBudgetEnabled) == "true"
 }
 
+// googleAdsContentSuitabilityEnabled reports whether this deployment opted in to
+// googleAdsConfig.excludedContentLabels (G15). Read per call, like the gates above, and like
+// googleAdsFrequencyCapEnabled it names no account resource: it keeps a request shape no live
+// create has exercised off the shared account until an operator turns it on in lfx-v2-argocd.
+// See constants.EnvGoogleAdsContentSuitabilityEnabled.
+func googleAdsContentSuitabilityEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsContentSuitabilityEnabled) == "true"
+}
+
 // googleAdsFrequencyCapConfig is googleAdsConfig.frequencyCap on the wire (G13).
 type googleAdsFrequencyCapConfig struct {
 	Impressions int    `json:"impressions"`
@@ -1296,6 +1313,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("frequencyCap is",
 			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")
 	}
+	// The content label exclusions (G15), on the same terms: any non-empty list, whatever its
+	// entries hold and on any channel, so the refusal never depends on the client's validation.
+	if len(cfg.ExcludedContentLabels) > 0 && !googleAdsContentSuitabilityEnabled() {
+		return nil, googleAdsInputDisabled("excludedContentLabels is",
+			constants.EnvGoogleAdsContentSuitabilityEnabled, "excludedContentLabels")
+	}
 	// The total budget (G16), on the same terms: lifetimeBudget true on any channel, so the
 	// refusal never depends on the client's validation.
 	if cfg.LifetimeBudget && !googleAdsTotalBudgetEnabled() {
@@ -1398,6 +1421,7 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DeviceBidModifiers:       deviceBidModifiers,
 		ExcludedAgeRanges:        cfg.ExcludedAgeRanges,
 		ExcludedGenders:          cfg.ExcludedGenders,
+		ExcludedContentLabels:    cfg.ExcludedContentLabels,
 		ExcludedIncomeRanges:     cfg.ExcludedIncomeRanges,
 		ExcludedParentalStatuses: cfg.ExcludedParentalStatuses,
 		ObservedDemographics:     cfg.ObservedDemographics,

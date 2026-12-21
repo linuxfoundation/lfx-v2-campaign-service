@@ -1015,6 +1015,14 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.excludedContentLabels (G15,
+    # #966): Google content labels sent as negative CONTENT_LABEL campaign
+    # criteria on Display and Demand Gen. Off until a paused live create has
+    # exercised it. While off, a create carrying the field is refused before
+    # anything is sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.lifetimeBudget (G16, #956): a
     # campaign total budget for the whole flight (period CUSTOM_PERIOD) instead
     # of a daily one, on Search, Performance Max and Demand Gen. Off until a

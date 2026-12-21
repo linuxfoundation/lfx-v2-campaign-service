@@ -195,6 +195,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"displayOptimizedTargeting": true, "performanceMaxFinalUrlExpansion": true,
 	// G13: a number and a time unit, naming no account resource.
 	"frequencyCap": true,
+	// G15: Google's own content label enum, naming no account resource.
+	"excludedContentLabels": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are
 	// gated above.
 	"displayDemographics":                    true,

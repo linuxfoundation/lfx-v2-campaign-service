@@ -529,6 +529,8 @@ type campaignCriterionCreate struct {
 	Device      *deviceInfo     `json:"device,omitempty"`
 	AgeRange    *ageRangeInfo   `json:"ageRange,omitempty"`
 	Gender      *genderInfo     `json:"gender,omitempty"`
+	// ContentLabel is a content label exclusion (G15), always sent with Negative.
+	ContentLabel *contentLabelInfo `json:"contentLabel,omitempty"`
 }
 
 // adGroupCriterionLocationCreate is the create payload for

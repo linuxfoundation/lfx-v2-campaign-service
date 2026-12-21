@@ -891,6 +891,15 @@ const (
 	// exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsFrequencyCapEnabled = "GOOGLE_ADS_FREQUENCY_CAP_ENABLED"
 
+	// EnvGoogleAdsContentSuitabilityEnabled opts a deployment IN to
+	// googleAdsConfig.excludedContentLabels (G15): Google content labels (SEXUALLY_SUGGESTIVE,
+	// TRAGEDY, SOCIAL_ISSUES, …) sent as negative CONTENT_LABEL campaign criteria on Display and
+	// Demand Gen. Only the exact value "true" enables it; unset or any other value fails closed,
+	// and a create naming any label is refused before anything upstream exists. Like
+	// EnvGoogleAdsFrequencyCapEnabled it keeps a request shape no live create has exercised off
+	// the shared account; turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsContentSuitabilityEnabled = "GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED"
+
 	// EnvGoogleAdsTotalBudgetEnabled opts a deployment IN to googleAdsConfig.lifetimeBudget (G16):
 	// the budget is a campaign total budget (period CUSTOM_PERIOD, total_amount_micros) for the
 	// whole flight instead of an average daily one. Only the exact value "true" enables it; unset
