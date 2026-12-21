@@ -22,10 +22,11 @@ Three read-only GAQL searches under the customer the campaign recorded:
 
 1. The live-campaign check shared with the search terms read (`checkLiveCampaign`): no ENABLED
    or PAUSED campaign is `ErrPlatformCampaignAbsent` (404).
-2. `SELECT campaign.id, customer.currency_code, segments.conversion_action,
+2. `SELECT campaign.id, customer.currency_code,
+   customer.conversion_tracking_setting.google_ads_conversion_customer, segments.conversion_action,
    segments.conversion_action_name, metrics.conversions, metrics.all_conversions,
    metrics.conversions_value FROM campaign WHERE segments.date BETWEEN '<start>' AND '<end>' AND
-   campaign.id IN (<id>) ORDER BY metrics.conversions DESC LIMIT 101`.
+   campaign.id IN (<id>) ORDER BY metrics.conversions DESC, metrics.all_conversions DESC LIMIT 101`.
 3. `SELECT campaign.id, metrics.view_through_conversions FROM campaign WHERE segments.date BETWEEN
    '<start>' AND '<end>' AND campaign.id IN (<id>)`: Google cannot select view-through
    conversions with `segments.conversion_action`, so they are one campaign-level figure.
@@ -34,8 +35,10 @@ Three read-only GAQL searches under the customer the campaign recorded:
   default 30.
 - **Aggregation:** `segments.date` is filtered but not selected, so query 2 returns one row per
   conversion action for the whole window and query 3 at most one row.
-- **Cap:** 100 actions with one probe row; `truncated` reports more. Rows are then ordered by
-  conversions, all conversions (both descending) and id.
+- **Cap:** 100 actions with one probe row; `truncated` reports more. All returned rows, the probe
+  included, are ordered by conversions, all conversions (both descending) and id, and then the
+  first 100 are kept. Which actions tied on both metrics fall inside Google's LIMIT stays Google's
+  choice, as the query orders only by metrics.
 - **Currency:** `customer.currency_code` from the action rows, absent when any row disagrees or
   there are none.
 
@@ -43,7 +46,9 @@ Three read-only GAQL searches under the customer the campaign recorded:
 
 The answer is refused (503) rather than reported in part when any row, the probe included, names
 another campaign (`assertCampaignInScope`), fails `decodeGuardedRow`, names no
-`customers/<this customer>/conversionActions/<canonical id>`, repeats an action, has a NaN,
+`customers/<owner>/conversionActions/<canonical id>` whose owner is this customer or the
+customer the row names as its conversion-tracking owner (cross-account conversion tracking makes
+that a manager), repeats an action id, has a NaN,
 infinite or negative conversion figure, or when the view-through query returns more than one row or
 an unreadable or negative count.
 

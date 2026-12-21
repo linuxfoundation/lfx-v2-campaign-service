@@ -102,6 +102,8 @@ func TestGetConversionsByAction_ReadsActionsAndViewThrough(t *testing.T) {
 	for _, want := range []string{
 		"segments.conversion_action,", "segments.conversion_action_name", "metrics.all_conversions", "metrics.conversions_value",
 		"segments.date BETWEEN '2026-11-20' AND '2026-12-19'", "campaign.id IN (555)",
+		"customer.conversion_tracking_setting.google_ads_conversion_customer",
+		"ORDER BY metrics.conversions DESC, metrics.all_conversions DESC",
 		fmt.Sprintf("LIMIT %d", maxConversionsByActionRows+1),
 	} {
 		if !strings.Contains(q[1], want) {
@@ -149,6 +151,8 @@ func TestGetConversionsByAction_RefusesUntrustedRows(t *testing.T) {
 		{"another campaign", []json.RawMessage{ok, actionRow("999", "43", "b", 1)}, nil, "outside the requested campaign scope"},
 		{"same action twice", []json.RawMessage{ok, actionRow("555", "42", "a", 1)}, nil, "repeats a conversion action"},
 		{"another customer's action", []json.RawMessage{json.RawMessage(strings.Replace(string(ok), "customers/1234567890", "customers/999", 1))}, nil, "no canonical conversion action"},
+		{"an action of a customer other than the tracking owner", []json.RawMessage{managerActionRow("555", "888", "42")}, nil, "no canonical conversion action"},
+		{"same action id under both owners", []json.RawMessage{ok, managerActionRow("555", "777", "42")}, nil, "repeats a conversion action"},
 		{"non-canonical action", []json.RawMessage{actionRow("555", "007", "a", 1)}, nil, "no canonical conversion action"},
 		{"no action", []json.RawMessage{json.RawMessage(`{"campaign":{"id":"555"},"metrics":{"conversions":1}}`)}, nil, "no canonical conversion action"},
 		{"negative conversions", []json.RawMessage{actionRow("555", "42", "a", -2)}, nil, "not a usable figure"},
@@ -165,6 +169,54 @@ func TestGetConversionsByAction_RefusesUntrustedRows(t *testing.T) {
 				t.Fatalf("err = %v, want %q", err, tc.want)
 			}
 		})
+	}
+}
+
+// managerActionRow builds one per-action row whose action belongs to customers/<owner> while the
+// row names customers/777 as the conversion-tracking owner (cross-account conversion tracking).
+func managerActionRow(campaignID, owner, actionID string) json.RawMessage {
+	return json.RawMessage(fmt.Sprintf(`{"campaign":{"id":%q},"customer":{"currencyCode":"USD",`+
+		`"conversionTrackingSetting":{"googleAdsConversionCustomer":"customers/777"}},`+
+		`"segments":{"conversionAction":"customers/%s/conversionActions/%s","conversionActionName":"Manager goal"},`+
+		`"metrics":{"conversions":2,"allConversions":2,"conversionsValue":0}}`, campaignID, owner, actionID))
+}
+
+func TestGetConversionsByAction_AcceptsTheConversionTrackingOwnersActions(t *testing.T) {
+	srv, _, _ := conversionsByActionServer(t, liveCampaign555, []json.RawMessage{
+		managerActionRow("555", "777", "42"), actionRow("555", "9", "Own", 1),
+	}, nil)
+	got, err := newAccountsTestClient(t, srv).GetConversionsByAction(context.Background(), "555", searchTermsWindow)
+	if err != nil {
+		t.Fatalf("GetConversionsByAction: %v", err)
+	}
+	if len(got.Rows) != 2 || got.Rows[0].ConversionActionID != "42" || got.Rows[1].ConversionActionID != "9" {
+		t.Errorf("rows = %+v, want the manager-owned action and the customer's own", got.Rows)
+	}
+}
+
+func TestGetConversionsByAction_TieAtTheCutOffKeepsThePublishedOrder(t *testing.T) {
+	// 101 actions tied on conversions; the probe row has the most all conversions, so it is kept
+	// and the action that sorts last is the one dropped.
+	rows := make([]json.RawMessage, 0, maxConversionsByActionRows+1)
+	for i := range maxConversionsByActionRows + 1 {
+		all := 5
+		if i == maxConversionsByActionRows {
+			all = 9
+		}
+		rows = append(rows, json.RawMessage(fmt.Sprintf(`{"campaign":{"id":"555"},"customer":{"currencyCode":"USD"},`+
+			`"segments":{"conversionAction":"customers/1234567890/conversionActions/%d"},`+
+			`"metrics":{"conversions":5,"allConversions":%d}}`, 1000+i, all)))
+	}
+	srv, _, _ := conversionsByActionServer(t, liveCampaign555, rows, nil)
+	got, err := newAccountsTestClient(t, srv).GetConversionsByAction(context.Background(), "555", searchTermsWindow)
+	if err != nil {
+		t.Fatalf("GetConversionsByAction: %v", err)
+	}
+	if len(got.Rows) != maxConversionsByActionRows || !got.Truncated {
+		t.Fatalf("rows = %d truncated = %v", len(got.Rows), got.Truncated)
+	}
+	if first, last := got.Rows[0].ConversionActionID, got.Rows[len(got.Rows)-1].ConversionActionID; first != "1100" || last != "1098" {
+		t.Errorf("first = %s last = %s, want 1100 kept first and 1099 dropped", first, last)
 	}
 }
 

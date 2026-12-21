@@ -4736,10 +4736,12 @@ fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
 
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
-search segmented by `segments.conversion_action` over the window, ordered by conversions and capped
-at `maxConversionsByActionRows` (100) with a probe row, then one unsegmented search for
+search segmented by `segments.conversion_action` over the window, ordered by conversions then all
+conversions, sorted locally (probe row included, id last) and only then capped at
+`maxConversionsByActionRows` (100), then one unsegmented search for
 `metrics.view_through_conversions`. Every row passes `assertCampaignInScope` and
-`decodeGuardedRow`; an action that is not this customer's canonical resource, a repeated action, an
+`decodeGuardedRow`; an action that is not a canonical resource of this customer or of its conversion-tracking owner
+(`customer.conversion_tracking_setting.google_ads_conversion_customer`), a repeated action id, an
 unusable figure or more than one view-through row fails the read. See
 [Google Ads Conversions by Action Read](../architecture/conversions-by-action-google.md).
 

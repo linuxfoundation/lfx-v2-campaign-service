@@ -54,7 +54,10 @@ type gaqlConversionsByActionRow struct {
 		ID string `json:"id"`
 	} `json:"campaign"`
 	Customer struct {
-		CurrencyCode json.RawMessage `json:"currencyCode"`
+		CurrencyCode              json.RawMessage `json:"currencyCode"`
+		ConversionTrackingSetting struct {
+			GoogleAdsConversionCustomer string `json:"googleAdsConversionCustomer"`
+		} `json:"conversionTrackingSetting"`
 	} `json:"customer"`
 	Segments struct {
 		ConversionAction     string `json:"conversionAction"`
@@ -92,7 +95,9 @@ type gaqlViewThroughRow struct {
 // segments.conversion_action (one row per action), one unsegmented for view-through conversions
 // (at most one row), because view_through_conversions cannot be selected with that segment. Every
 // row must name the requested campaign (assertCampaignInScope), and every action must belong to
-// this client's customer.
+// this client's customer or to the customer that row names as its conversion-tracking owner
+// (customer.conversion_tracking_setting.google_ads_conversion_customer: under cross-account
+// conversion tracking the actions are the manager's).
 func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, window model.MonitorWindow) (*ConversionsByAction, error) {
 	const op = "conversions by action"
 	if err := c.validateAccountIDs(); err != nil {
@@ -114,10 +119,11 @@ func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, 
 	between := fmt.Sprintf("segments.date BETWEEN '%s' AND '%s'", window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"))
 
 	rows, err := c.gaqlSearch(ctx, fmt.Sprintf(
-		"SELECT campaign.id, customer.currency_code, segments.conversion_action, segments.conversion_action_name, "+
+		"SELECT campaign.id, customer.currency_code, customer.conversion_tracking_setting.google_ads_conversion_customer, "+
+			"segments.conversion_action, segments.conversion_action_name, "+
 			"metrics.conversions, metrics.all_conversions, metrics.conversions_value "+
 			"FROM campaign WHERE %s AND %s "+
-			"ORDER BY metrics.conversions DESC LIMIT %d",
+			"ORDER BY metrics.conversions DESC, metrics.all_conversions DESC LIMIT %d",
 		between, scope, maxConversionsByActionRows+1))
 	if err != nil {
 		return nil, fmt.Errorf("google-ads %s: %w", op, err)
@@ -125,11 +131,11 @@ func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, 
 	out := &ConversionsByAction{
 		CampaignID: campaignID,
 		Window:     window,
-		Rows:       make([]ConversionActionRow, 0, min(len(rows), maxConversionsByActionRows)),
+		Rows:       make([]ConversionActionRow, 0, len(rows)),
 	}
 	seen := make(map[string]struct{}, len(rows))
 	currencyOK := true
-	// Every row is decoded and checked, the probe row included; only the append is capped.
+	// Every row is decoded and checked, the probe row included; the cap is applied after the sort.
 	for i, raw := range rows {
 		var row gaqlConversionsByActionRow
 		if err := c.decodeGuardedRow(raw, i, op, "conversion action", &row); err != nil {
@@ -140,15 +146,18 @@ func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, 
 			return nil, err
 		}
 		// The id is published under the design's ^[1-9][0-9]{0,18}$, which canonicalCampaignID checks
-		// for any positive int64 id, not only a campaign's; an action of another customer would mean
-		// the rows are not this campaign's.
+		// for any positive int64 id, not only a campaign's. The action's owner must be this customer
+		// or its conversion-tracking owner (a manager, under cross-account conversion tracking); any
+		// other owner would mean the rows are not this campaign's.
 		m := conversionActionResourceRE.FindStringSubmatch(row.Segments.ConversionAction)
-		if m == nil || m[1] != c.CustomerID() || canonicalCampaignID(m[2]) == "" {
-			return nil, fmt.Errorf("%s: no canonical conversion action of this customer", describe)
+		if m == nil || canonicalCampaignID(m[2]) == "" ||
+			(m[1] != c.CustomerID() && "customers/"+m[1] != row.Customer.ConversionTrackingSetting.GoogleAdsConversionCustomer) {
+			return nil, fmt.Errorf("%s: no canonical conversion action of this customer or its conversion-tracking owner", describe)
 		}
 		id := m[2]
 		// Without a date segment there is one row per action, so a repeat means the rows are not
-		// what they seem; summing or dropping it would publish a figure Google did not report.
+		// what they seem; summing or dropping it would publish a figure Google did not report. The
+		// published identity is the bare id, so a repeat of it is refused whichever customer owns it.
 		if _, dup := seen[id]; dup {
 			return nil, fmt.Errorf("%s: repeats a conversion action; refusing to trust this response", describe)
 		}
@@ -162,10 +171,6 @@ func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, 
 			currencyOK = false
 		}
 		out.Currency = code
-		if i >= maxConversionsByActionRows {
-			out.Truncated = true
-			continue
-		}
 		out.Rows = append(out.Rows, ConversionActionRow{
 			ConversionActionID: id,
 			Name:               row.Segments.ConversionActionName,
@@ -177,7 +182,10 @@ func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, 
 	if !currencyOK {
 		out.Currency = ""
 	}
-	// Google orders by conversions only; ties are broken here so the order is stable.
+	// Google orders by conversions, then all conversions; ties on both are broken here by id, and
+	// the probe row is sorted with the rest, so the 100 kept are the first 100 in the published
+	// order among the rows Google returned. Which rows tie on both metrics at Google's own LIMIT
+	// stays Google's choice, because the query orders only by metrics, which are always sortable.
 	slices.SortStableFunc(out.Rows, func(a, b ConversionActionRow) int {
 		return cmp.Or(
 			cmp.Compare(b.Conversions, a.Conversions),
@@ -186,6 +194,10 @@ func (c *Client) GetConversionsByAction(ctx context.Context, campaignID string, 
 			cmp.Compare(a.ConversionActionID, b.ConversionActionID),
 		)
 	})
+	if len(out.Rows) > maxConversionsByActionRows {
+		out.Rows = out.Rows[:maxConversionsByActionRows]
+		out.Truncated = true
+	}
 
 	vtRows, err := c.gaqlSearch(ctx, fmt.Sprintf(
 		"SELECT campaign.id, metrics.view_through_conversions FROM campaign WHERE %s AND %s", between, scope))
