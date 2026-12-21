@@ -38,6 +38,12 @@ type AccountCampaignRow struct {
 	// when a row carried a value that is not a usable non-negative number.
 	ConversionValue *float64
 	BudgetDailyUSD  float64
+	// BudgetTotalUSD is campaign_budget.total_amount_micros (G16, #956): the whole-flight amount of
+	// a campaign total budget (period CUSTOM_PERIOD), in the account currency. 0 on a daily
+	// budget, whose BudgetDailyUSD is set instead; Google sends only one of the two amounts, so a
+	// total-budget campaign reads BudgetDailyUSD 0 and the rule engine must not call that a
+	// placeholder daily budget.
+	BudgetTotalUSD float64
 	// PrimaryStatus is campaign.primary_status (#814): Google's own verdict on whether and how the
 	// campaign is serving — ELIGIBLE, LIMITED, LEARNING, PAUSED, NOT_ELIGIBLE and so on
 	// (CampaignPrimaryStatusEnum, v23). Status (campaign.status) only ever holds ENABLED, PAUSED
@@ -91,7 +97,8 @@ type monitorGaqlRow struct {
 		AdvertisingChannelType string `json:"advertisingChannelType"`
 	} `json:"campaign"`
 	CampaignBudget struct {
-		AmountMicros string `json:"amountMicros"`
+		AmountMicros      string `json:"amountMicros"`
+		TotalAmountMicros string `json:"totalAmountMicros"`
 	} `json:"campaignBudget"`
 	Metrics struct {
 		Impressions string   `json:"impressions"`
@@ -257,7 +264,7 @@ const (
 	// campaign.primary_status and primary_status_reasons (#814) are NOT here: readPrimaryStatus
 	// reads them in a query of their own, so a refusal of those fields costs only the status.
 	monitorAttributeSelect = "SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, " +
-		"campaign.advertising_channel_type, campaign_budget.amount_micros"
+		"campaign.advertising_channel_type, campaign_budget.amount_micros, campaign_budget.total_amount_micros"
 	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value"
 	// monitorCampaignFilter is the scoped read's (ListAccountCampaignsIn) channel-type and status
 	// filter: the project's own ENABLED and PAUSED campaigns. The account read keeps the same
@@ -522,6 +529,7 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 		}
 		existing, ok := byID[id]
 		budgetUSD, budgetOK := microsToUSD(row.CampaignBudget.AmountMicros)
+		totalUSD, totalOK := microsToUSD(row.CampaignBudget.TotalAmountMicros)
 		currency := monitorCurrencyField(row.Customer.CurrencyCode)
 		if !ok {
 			existing = &AccountCampaignRow{
@@ -552,8 +560,11 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 			existing.BudgetDailyUSD = budgetUSD
 			budgetTrusted[id] = true
 		}
-		if !budgetOK {
-			// A present but unparseable amount_micros is malformed upstream data, not a
+		if totalOK && existing.BudgetTotalUSD == 0 {
+			existing.BudgetTotalUSD = totalUSD
+		}
+		if !budgetOK || !totalOK {
+			// A present but unparseable amount_micros (or total_amount_micros) is malformed upstream data, not a
 			// legitimate "no budget set" (that's the empty-string / -1-sentinel case, which
 			// budgetOK still reports true for). Mark FetchFailed so the rule engine treats
 			// this row's budget as unknown rather than a real $0 (round-24 review). Checked on

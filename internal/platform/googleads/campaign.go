@@ -2396,9 +2396,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	case err == nil:
 		// A 2xx with no/malformed resourceName is a malformed success: the budget WAS
 		// created and only its id is lost, so budgetFromCreateResponse goes and finds it
-		// rather than dead-ending on an orphan nobody can see.
+		// rather than dead-ending on an orphan nobody can see. A total budget is refused
+		// instead (budgetFromTotalCreateResponse).
 		var recovered string
-		budgetResource, budgetID, recovered, err = c.budgetFromCreateResponse(ctx, "campaign", budgetName, amountMicros, budgetResp)
+		budgetResource, budgetID, recovered, err = c.budgetFromTotalCreateResponse(ctx, "campaign", budgetName, amountMicros, budgetResp, in.LifetimeBudget)
 		if err != nil {
 			return campaignNamePartial(), err
 		}

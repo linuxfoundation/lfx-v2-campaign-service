@@ -3228,6 +3228,8 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 			Ctr:                r.Ctr,
 			Conversions:        r.Conversions,
 			BudgetDay:          r.BudgetDailyUSD,
+			// G16: a campaign total budget's whole-flight amount; BudgetDay is then 0.
+			TotalBudget: r.BudgetTotalUSD,
 			// #814/#817/#818: read by googleads.Client's monitor queries; nil/"" when absent.
 			ConversionValue:                 r.ConversionValue,
 			PrimaryStatus:                   r.PrimaryStatus,

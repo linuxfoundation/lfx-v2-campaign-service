@@ -282,7 +282,7 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 	switch {
 	case err == nil:
 		var recovered string
-		budgetResource, budgetID, recovered, err = c.budgetFromCreateResponse(ctx, "demand gen", budgetName, amountMicros, budgetResp)
+		budgetResource, budgetID, recovered, err = c.budgetFromTotalCreateResponse(ctx, "demand gen", budgetName, amountMicros, budgetResp, in.LifetimeBudget)
 		if err != nil {
 			return namePartial(), err
 		}

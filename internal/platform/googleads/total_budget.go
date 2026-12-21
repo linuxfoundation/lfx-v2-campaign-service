@@ -104,3 +104,20 @@ func (c *Client) reuseBudgetForCreate(ctx context.Context, budgetName string, am
 	}
 	return c.reuseBudgetAfterDuplicateName(ctx, budgetName, amountMicros, budget)
 }
+
+// budgetFromTotalCreateResponse is budgetFromCreateResponse for a create that may ask for a total
+// budget. A daily create goes there unchanged. A total-budget create whose 2xx names no budget is
+// refused rather than recovered: recoverBudgetAfterUnreadableCreate accepts only a DAILY budget
+// whose amount_micros equals the amount passed in, which for a total create is the whole-flight
+// total, so a stale same-named daily budget at that amount would be attached and spend the total
+// every day. The new budget stays in the account for an operator to find, as on the reuse refusal.
+func (c *Client) budgetFromTotalCreateResponse(ctx context.Context, channel, budgetName string, amountMicros int64, body []byte, lifetime bool) (resourceName, budgetID, recoveryStep string, err error) {
+	if !lifetime {
+		return c.budgetFromCreateResponse(ctx, channel, budgetName, amountMicros, body)
+	}
+	resourceName, budgetID, parseErr := firstResourceName(body)
+	if parseErr != nil {
+		return "", "", "", fmt.Errorf("google-ads %s budget %q WAS created (campaignBudgets:mutate answered success) but its response carried no usable resource name, and a total budget is never recovered by lookup, so the campaign was never attempted; find it by name in Google Ads change history before retrying: %w", channel, budgetName, parseErr)
+	}
+	return resourceName, budgetID, "", nil
+}

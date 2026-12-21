@@ -3966,11 +3966,18 @@ reads `… total for the flight`. A daily budget's body is unchanged (`amountMic
 `omitempty`, and a daily amount is always > 0). A total-budget create never adopts an existing
 budget: its DUPLICATE_NAME arm goes through `reuseBudgetForCreate`, which refuses before any
 lookup (the reuse path adopts only a DAILY budget and aligns its daily amount, so adopting one
-would spend the whole-flight total every day), and the unreadable-2xx recovery (`budget_lookup.go`)
-accepts only DAILY budgets, so it refuses too. Either way a total-budget orphan must be removed in
-Google Ads before a retry, as before #540's reuse existed. Pinned by
-`TestCreateCampaign_TotalBudgetNeverReusesABudget` and the per-channel
-`…_TotalBudgetOnTheBudget` wire tests (Search, Performance Max, Demand Gen).
+would spend the whole-flight total every day). A 2xx that names no budget goes through
+`budgetFromTotalCreateResponse`, which refuses instead of calling the unreadable-2xx recovery
+(`budget_lookup.go`): that recovery accepts a DAILY budget at the amount passed in, the total here,
+so a stale same-named daily budget at that amount would be attached. Either way a total-budget
+orphan must be removed in Google Ads before a retry, as before #540's reuse existed. Pinned by
+`TestCreateCampaign_TotalBudgetNeverReusesABudget`,
+`TestCreateCampaign_TotalBudgetUnreadableCreateNeverRecovers` and the per-channel
+`…_TotalBudgetOnTheBudget` wire tests (Search, Performance Max, Demand Gen). The account monitor
+reads `campaign_budget.total_amount_micros` into `AccountCampaignRow.BudgetTotalUSD`
+(`model.AccountCampaignMetrics.TotalBudget`), so `EvaluateGoogleMonitor` reports a total-budget
+campaign's pacing as unknown and raises no placeholder-daily-budget item for its 0 daily amount
+(`TestListAccountCampaigns_ReadsTotalBudget`, `TestEvaluateGoogleMonitor_TotalBudgetIsNotAPlaceholder`).
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)

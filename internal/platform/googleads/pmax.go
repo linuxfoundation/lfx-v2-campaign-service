@@ -292,7 +292,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	switch {
 	case err == nil:
 		var recovered string
-		budgetResource, budgetID, recovered, err = c.budgetFromCreateResponse(ctx, "performance max", budgetName, pf.amountMicros, budgetResp)
+		budgetResource, budgetID, recovered, err = c.budgetFromTotalCreateResponse(ctx, "performance max", budgetName, pf.amountMicros, budgetResp, in.LifetimeBudget)
 		if err != nil {
 			return namePartial(), err
 		}
