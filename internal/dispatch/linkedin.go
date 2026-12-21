@@ -264,6 +264,10 @@ type linkedinConfig struct {
 	// linkedinDeliveryOptions.
 	AudienceExpansionEnabled *bool `json:"audienceExpansionEnabled,omitempty"`
 	OffsiteDeliveryEnabled   *bool `json:"offsiteDeliveryEnabled,omitempty"`
+	// CreativeSelection is the campaign's creative rotation (#963), "OPTIMIZED" or "ROUND_ROBIN",
+	// behind LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED. Omitted, none is sent and LinkedIn applies its
+	// default. See linkedinCreativeSelection.
+	CreativeSelection string `json:"creativeSelection,omitempty"`
 	// LeadGenForm is the Lead Gen Form (an id, or urn:li:adForm:<id>) a "lead_generation" create's
 	// creatives open, and LeadGenCallToAction their button label (#664), behind
 	// LINKEDIN_ADS_LEAD_GEN_ENABLED. See linkedinLeadGen.
@@ -852,7 +856,10 @@ func derefFloat(p *float64) float64 {
 //   - delivery options (#667): an `audienceExpansionEnabled` or `offsiteDeliveryEnabled` that is
 //     not a JSON boolean (checkDeliveryOptionsShape; null reads as omitted), or one
 //     linkedinDeliveryOptions refuses (the deployment gate off, or the Audience Network on a text
-//     create).
+//     create);
+//   - creative rotation (#963): a `creativeSelection` that is not a JSON string
+//     (checkCreativeSelectionShape; null reads as omitted), or one linkedinCreativeSelection
+//     refuses (the deployment gate off, or a value other than OPTIMIZED or ROUND_ROBIN).
 //
 // It never calls LinkedIn (adAccountId needs only the database read a create's resolution makes),
 // so every other outcome is ErrPreflightNotApplicable; a config that does not decode is otherwise
@@ -977,6 +984,13 @@ func (d *LinkedInDispatcher) PreflightCreate(ctx context.Context, projectID stri
 	if err != nil {
 		return err
 	}
+	// Creative rotation (#963) likewise, a wrong JSON type included.
+	if err := checkCreativeSelectionShape(config); err != nil {
+		return err
+	}
+	if _, err := linkedinCreativeSelection(cfg); err != nil {
+		return err
+	}
 	// Lead Gen Form campaigns (#664) likewise, a wrong JSON type included, after the delivery
 	// options so the Audience Network rule sees the validated choice.
 	if err := checkLeadGenShape(config); err != nil {
@@ -1074,6 +1088,10 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	}
 	// And a wrong-typed leadGenForm or leadGenCallToAction (#664).
 	if err := checkLeadGenShape(config); err != nil {
+		return nil, notCreated(err)
+	}
+	// And a wrong-typed creativeSelection (#963).
+	if err := checkCreativeSelectionShape(config); err != nil {
 		return nil, notCreated(err)
 	}
 	// And a wrong-typed documentAssetId, documentTitle or documentIntroText (#665).
@@ -1193,6 +1211,12 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	if err != nil {
 		return nil, notCreated(err)
 	}
+	// Creative rotation (#963), gated and validated before any upstream call. Its JSON type is
+	// checked before the strict decode, above.
+	creativeSelection, err := linkedinCreativeSelection(cfg)
+	if err != nil {
+		return nil, notCreated(err)
+	}
 	// Lead Gen Form campaigns (#664), gated and validated before any upstream call. Their JSON
 	// type is checked before the strict decode, above.
 	leadGen, err := linkedinLeadGen(cfg, delivery)
@@ -1309,6 +1333,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		BoostPost:         cfg.BoostPost,
 		JobFunctions:      cfg.JobFunctions,
 		DeliveryOptions:   delivery,
+		CreativeSelection: creativeSelection,
 		LeadGen:           leadGen,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-4): its stored funnel stage and

@@ -634,6 +634,16 @@ const (
 	// no live add has run yet. Turn it on per environment, in lfx-v2-argocd.
 	EnvGoogleAdsKeywordAddEnabled = "GOOGLE_ADS_KEYWORD_ADD_ENABLED"
 
+	// EnvGoogleAdsNegativeKeywordRemoveEnabled opts a deployment IN to the negative keyword edits on
+	// a live Google Ads campaign this service created (G29, #955): removing negative keyword criteria
+	// the campaign holds (POST .../negative-keywords/removals) and attaching or detaching shared
+	// negative keyword lists (POST .../shared-negative-lists). Only the exact value "true" enables
+	// them; otherwise both answer 400 before Google is contacted. A gate of its own because a
+	// removal or a detach WIDENS delivery on a live paid campaign and no live edit has run yet.
+	// The read of the campaign's negatives (GET .../google-negatives) is not gated. Turn it on per
+	// environment, in lfx-v2-argocd.
+	EnvGoogleAdsNegativeKeywordRemoveEnabled = "GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED"
+
 	// EnvRedditTargetingUpdateEnabled opts a deployment IN to the Reddit arm of
 	// update-campaign-targeting (#903): PATCH .../campaigns/{campaign_id}/targeting with
 	// reddit_targeting replaces the communities, interests, geolocations and excluded
@@ -906,6 +916,13 @@ const (
 	// create has exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsTotalBudgetEnabled = "GOOGLE_ADS_TOTAL_BUDGET_ENABLED"
 
+	// EnvGoogleAdsTrackingEnabled opts a deployment IN to googleAdsConfig.trackingUrlTemplate,
+	// finalUrlSuffix and urlCustomParameters (G34): the campaign's tracking template, final URL
+	// suffix and custom parameters, set at create on every channel. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming any of them is
+	// refused before anything upstream exists. Turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsTrackingEnabled = "GOOGLE_ADS_TRACKING_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying
@@ -933,6 +950,14 @@ const (
 	// carrying the field while it is off is a 400 before any job exists, and it is off by default
 	// until the payload is verified against a live ad account. It names no account resource.
 	EnvMetaFrequencyCapEnabled = "META_FREQUENCY_CAP_ENABLED"
+
+	// EnvMetaAttributionSettingEnabled opts a deployment IN to metaConfig.attributionSetting (#964):
+	// the conversions objective's ad set attribution window (attribution_spec: click-through 1 or 7
+	// days, view-through none or 1 day, engaged-view none or 1 day). Same rules as
+	// EnvMetaFrequencyCapEnabled: only the exact value "true" enables it, a create carrying the field
+	// while it is off is a 400 before any job exists, and it is off by default until the payload is
+	// verified against a live ad account. It names no account resource.
+	EnvMetaAttributionSettingEnabled = "META_ATTRIBUTION_SETTING_ENABLED"
 
 	// EnvMetaSpendCapEnabled opts a deployment IN to metaConfig.spendCap (#835): the campaign's
 	// cap, in whole units of the ad account's currency like budget; the service sends it as Meta's
@@ -1251,6 +1276,12 @@ const (
 	// always has. It keeps both fields, sent as true, off the live ad account until the probe in
 	// the field's docs passes.
 	EnvLinkedInAdsDeliveryOptionsEnabled = "LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED"
+
+	// EnvLinkedInAdsCreativeRotationEnabled opts a deployment IN to linkedInConfig.creativeSelection
+	// (#963): the campaign's creative rotation, OPTIMIZED or ROUND_ROBIN. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming one is refused before a
+	// job exists. Off, every create sends no creativeSelection (LinkedIn's default), as it always has.
+	EnvLinkedInAdsCreativeRotationEnabled = "LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED"
 
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional

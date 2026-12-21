@@ -94,6 +94,9 @@ type demandGenCampaignCreate struct {
 	// strategies may be sent, and that lives in validateBiddingPlan — see
 	// demandGenBiddingStrategies and the note at the campaign create below.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// Carried even though this channel attaches its geo criteria at the AD GROUP level:
 	// geoTargetTypeSetting is a CAMPAIGN-level field in the Google Ads API and governs how
 	// location criteria are interpreted for the whole campaign, ad-group criteria included.
@@ -364,7 +367,8 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		// strategies, and a target CPA renders as the standalone `targetCpa`
 		// (biddingPlan.standaloneTargetCPA). Widening it further is still a live-API
 		// question, not a code-reading one.
-		biddingFields: pf.bidding.fields(),
+		biddingFields:  pf.bidding.fields(),
+		trackingFields: pf.tracking,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -385,6 +389,9 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		return budgetPartial(), fmt.Errorf("google-ads demand gen campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, err)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, DEMAND_GEN, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 
 	// The campaign-level criteria and sitelink ids (#474), set by the two steps after the
 	// conversion goal and carried on every later partial.

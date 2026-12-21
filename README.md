@@ -600,6 +600,16 @@ openssl rand -base64 32
   groups' live keywords and allows the activation if one is ENABLED (#930); a
   failed read refuses it. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_KEYWORD_ADD_ENABLED.value`).
+- `GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to the negative keyword edits on a live Google Ads campaign
+  this service created (G29, #955): `POST .../negative-keywords/removals`
+  (`remove-google-negative-keywords`) removes negative keyword criteria the
+  campaign holds, and `POST .../shared-negative-lists`
+  (`change-google-shared-negative-lists`, global_marketing_ops only) attaches
+  or detaches shared negative keyword lists. Only the exact value `true`
+  enables them; otherwise both answer 400 before Google is contacted. The read
+  (`GET .../google-negatives`) is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED.value`).
 - `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of `update-campaign-targeting` (#903):
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`
@@ -919,6 +929,16 @@ openssl rand -base64 32
   create asking for it is refused before anything is sent. Only the exact value `true` enables it. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_TOTAL_BUDGET_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TRACKING_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and
+  `urlCustomParameters` (G34, #953): the campaign's tracking template, final
+  URL suffix and custom parameters, set at create on every channel. The
+  automatic UTMs on every final URL are unchanged; a template or suffix that
+  sets `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` or `utm_content`
+  is refused. While off, a create carrying any of them is refused before
+  anything is sent. Only the exact value `true` enables it. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_TRACKING_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
@@ -940,6 +960,14 @@ openssl rand -base64 32
   `intervalDays` (1–90 each) on the awareness objective's ad set, sent as
   `frequency_control_specs`. Only the exact value `true` enables it;
   anything else fails closed, and a create carrying the field is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
+- `META_ATTRIBUTION_SETTING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.attributionSetting` (#964): the conversions
+  objective's ad set attribution window, sent as `attribution_spec`
+  (click-through 1 or 7 days, view-through none or 1 day, engaged-view none
+  or 1 day and only with view-through). Only the exact value `true` enables
+  it; anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
 - `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
@@ -1219,6 +1247,13 @@ openssl rand -base64 32
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.creativeSelection` (#963), the campaign's
+  creative rotation (`OPTIMIZED` or `ROUND_ROBIN`). Only the exact value `true`
+  enables it; anything else fails closed, and a create naming one is refused
+  with a 400 before a job exists. Off, every create sends no
+  `creativeSelection` (LinkedIn's default), as before. The chart sets it to
+  `"false"` (`app.environment.LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,

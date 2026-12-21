@@ -2904,6 +2904,11 @@ type CampaignInput struct {
 	// #550), sent as frequency_control_specs. Nil sends nothing. Refused before any request on any
 	// other objective or with a value outside 1..90 (NormalizeFrequencyCap).
 	FrequencyCap *FrequencyCap
+	// AttributionSetting is the conversions ad set's attribution window
+	// (metaConfig.attributionSetting, #964), sent as attribution_spec. Nil sends nothing (Meta's
+	// default). Refused before any request on any other objective or with a window combination
+	// NormalizeAttributionSetting does not allow.
+	AttributionSetting *AttributionSetting
 	// SpendCap is the campaign's spend_cap (metaConfig.spendCap, #835) in whole units of the ad
 	// ACCOUNT's currency, like Budget; nil sends nothing. Refused before any request when not
 	// positive (CheckSpendCap), and before the first write when it is finer than the currency's
@@ -3319,6 +3324,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 	if err := NormalizeFrequencyCap(objective, in.FrequencyCap); err != nil {
+		return nil, err
+	}
+	// The conversions ad set's attribution window (#964), before any request.
+	if err := NormalizeAttributionSetting(objective, in.AttributionSetting); err != nil {
 		return nil, err
 	}
 	// The campaign spend cap and the ad set's brand-safety controls (#835), before any request.
@@ -3852,6 +3861,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if in.FrequencyCap != nil {
 		adSetBody["frequency_control_specs"] = frequencyControlSpecs(in.FrequencyCap)
 	}
+	// The conversions attribution window (#964), checked with the deterministic inputs above.
+	if in.AttributionSetting != nil {
+		adSetBody["attribution_spec"] = attributionSpec(in.AttributionSetting)
+	}
 	// The ad schedule in the ad account's time zone, with the day-parting pacing it needs (#550,
 	// gap 16), checked with the deterministic inputs above.
 	if schedule != nil {
@@ -3950,6 +3963,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		adSetID = existingAdSetID
 		steps = append(steps, fmt.Sprintf("Ad set already exists by name: %s (not re-created)", adSetID))
 		steps = append(steps, fmt.Sprintf("Warning: bid NOT applied to reused ad set %s; its existing bidding is unchanged — verify its bid strategy in Meta Ads Manager", adSetID))
+		if in.AttributionSetting != nil {
+			steps = append(steps, fmt.Sprintf("Warning: attribution setting NOT applied to reused ad set %s; its existing attribution window is unchanged — verify it in Meta Ads Manager", adSetID))
+		}
 	} else {
 		adSetCreated = true
 		var adSetResp createResponse

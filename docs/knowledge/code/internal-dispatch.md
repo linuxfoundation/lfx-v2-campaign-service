@@ -1330,6 +1330,19 @@ refusals are the client's `validateTotalBudget`), and `applyCampaignConfig` reco
 resource, so it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TotalBudgetGate` and
 `TestGoogleAds_TotalBudgetRecordedAsLifetime` and `TestGoogleAds_TotalBudgetRecordedOnAdoption`.
 
+`GOOGLE_ADS_TRACKING_ENABLED` (G34, #953, `googleAdsTrackingEnabled`) gates
+`googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters` the same way:
+any of them set, an empty `urlCustomParameters` list included, is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on they
+are mapped to `googleads.CampaignInput.Tracking` verbatim; the format refusals are the client's
+`validateURLTracking`. `googleAdsSnapshotConfig` stores only their shape in config_snapshot: an
+https:// template reduced to scheme+host (an `{lpurl}` one to the tag alone), the suffix as its
+parameter count alone (`[redacted: N parameter(s)]`: a suffix key is unchecked caller text and
+can be a URL with a token in it, `TestSnapshotFinalURLSuffix`), and the custom parameters' keys (`TestGoogleAdsSnapshotConfig_RedactsTracking`).
+They name no account resource, so they are in
+`sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TrackingGate` and
+`TestGoogleAds_TrackingReachesTheCampaign`.
+
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
 meets this brief's own stuck campaign add the missing responsive display ad to the existing ad
@@ -6368,6 +6381,14 @@ is not a JSON boolean (null reads as omitted); `Dispatch` runs it before the str
 `CampaignInput.DeliveryOptions`. `ReadSettings` reports both fields upstream-only
 (`audience_expansion_enabled`, `offsite_delivery_enabled`) through `boolToStrPtr`, so an
 unreported value is absent, not `"false"`.
+
+**LinkedIn creative rotation (#963).** `linkedin_creative_rotation.go`.
+`checkCreativeSelectionShape` refuses a `creativeSelection` that is not a JSON string (null reads as
+omitted); `Dispatch` runs it before the strict decode. `linkedinCreativeSelection` refuses any value
+while `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` is off, then runs
+`linkedin.ValidateCreativeSelection`. `PreflightCreate` (synchronous 400) and `Dispatch`
+(not-created refusal) both run them; the result reaches the client as
+`CampaignInput.CreativeSelection`.
 
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused

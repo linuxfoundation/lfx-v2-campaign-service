@@ -237,42 +237,48 @@ type Service interface {
 	// META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a
 	// metaConfig.frequencyCap on an objective other than awareness, with
 	// maxImpressions or intervalDays outside 1-90, or while
-	// META_FREQUENCY_CAP_ENABLED is not "true". So is a metaConfig.adSchedule
-	// (days 0-6 and whole-hour startMinute/endMinute in the ad account's time
-	// zone) on a daily budget (Meta schedules only lifetime budgets), with invalid
-	// days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a
-	// metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the
-	// ad account's currency like budget) that is not a positive number, or sent
-	// while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under
-	// Meta's 100 USD minimum, or one finer than the currency's minor unit, or one
-	// at or above Meta's remove-the-cap value 922337203685478 minor units, fails
-	// the job before anything is created. So is a metaConfig.brandSafety (#835:
-	// contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or
-	// STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher
-	// Block List ids, at most 200), sent in the ad set's targeting, that breaks
-	// those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an
-	// excluded list id that is not a block list of the ad account fails the job
-	// before anything is created. So is a metaConfig.advantageCreative that is not
-	// a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true"
-	// (#831); while the flag is on every Meta creative sets each Advantage+
-	// creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or
-	// absent) and multi-advertiser ads OPT_OUT, at create only. So is a
-	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
-	// than leads, that is not a numeric id, with manual bidding, with a
-	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
-	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
-	// before anything is created (another Page's or an inactive form fails the job
-	// with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig
-	// that sets customAudienceIds or excludedCustomAudienceIds (any non-empty
-	// list) on a create that selects reddit-ads requires global_marketing_ops on
-	// this project in the same single check, with the same 403 and 503; the custom
-	// audiences belong to the LF Reddit ad account every foundation shares. X
-	// SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets
-	// customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a
-	// create that selects twitter-ads requires global_marketing_ops on this
-	// project in the same single check; those audiences belong to the LF X ad
-	// account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig
-	// that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
+	// META_FREQUENCY_CAP_ENABLED is not "true". So is a
+	// metaConfig.attributionSetting (#964: the conversions ad set's
+	// attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1,
+	// engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective
+	// other than conversions, with another combination, or while
+	// META_ATTRIBUTION_SETTING_ENABLED is not "true". So is a
+	// metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the
+	// ad account's time zone) on a daily budget (Meta schedules only lifetime
+	// budgets), with invalid days or minutes, or while META_AD_SCHEDULE_ENABLED is
+	// not "true". So is a metaConfig.spendCap (#835: the campaign's spend_cap, in
+	// whole units of the ad account's currency like budget) that is not a positive
+	// number, or sent while META_SPEND_CAP_ENABLED is not "true"; on a USD account
+	// one under Meta's 100 USD minimum, or one finer than the currency's minor
+	// unit, or one at or above Meta's remove-the-cap value 922337203685478 minor
+	// units, fails the job before anything is created. So is a
+	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
+	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
+	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
+	// sent in the ad set's targeting, that breaks those rules or is sent while
+	// META_BRAND_SAFETY_ENABLED is not "true"; an excluded list id that is not a
+	// block list of the ad account fails the job before anything is created. So is
+	// a metaConfig.advantageCreative that is not a boolean, or true while
+	// META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on
+	// every Meta creative sets each Advantage+ creative feature OPT_IN
+	// (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser
+	// ads OPT_OUT, at create only. So is a metaConfig.leadFormId (an existing
+	// Instant Form, #550) on an objective other than leads, that is not a numeric
+	// id, with manual bidding, with a callToAction a form cannot carry, or while
+	// META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS
+	// lead ad, and the form is read before anything is created (another Page's or
+	// an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT
+	// INPUTS (#549): a redditConfig that sets customAudienceIds or
+	// excludedCustomAudienceIds (any non-empty list) on a create that selects
+	// reddit-ads requires global_marketing_ops on this project in the same single
+	// check, with the same 403 and 503; the custom audiences belong to the LF
+	// Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564):
+	// likewise a twitterConfig that sets customAudienceIds or
+	// excludedCustomAudienceIds (any non-empty list) on a create that selects
+	// twitter-ads requires global_marketing_ops on this project in the same single
+	// check; those audiences belong to the LF X ad account. MICROSOFT
+	// SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets
+	// audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
 	// conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups
 	// entry (any non-empty list), on a create that selects microsoft-ads requires
 	// global_marketing_ops on this project in the same single check; those
@@ -1722,6 +1728,53 @@ type Service interface {
 	// same action twice, more than one view-through row, or an unreadable or
 	// negative metric).
 	GetCampaignConversionsByAction(context.Context, *GetCampaignConversionsByActionPayload) (res *CampaignConversionsByAction, err error)
+	// Read the negatives of a Google Ads campaign this service created (G29,
+	// #955): its campaign-level negative keyword criteria and the shared negative
+	// keyword lists attached to it, read live from GAQL and never persisted.
+	// Provenance fails closed and the campaign's customer must match the project's
+	// connection before Google is read; every row must name this campaign. A pure
+	// read, so no flag. It does not check that the campaign still exists or is not
+	// REMOVED in Google Ads: a campaign id Google returns no rows for reads as
+	// empty lists, not an error. Any other platform is **400**. **409** when the
+	// campaign is unprovisioned, does not record which customer it was created
+	// under (re-dispatch), belongs to a different customer than the project's
+	// connection, or the connection is unusable. **404** with no connection.
+	// **500** when the LF system connection is unusable. **503** when Google could
+	// not be read or its answer could not be trusted.
+	GetGoogleCampaignNegatives(context.Context, *GetGoogleCampaignNegativesPayload) (res *GoogleCampaignNegatives, err error)
+	// Remove negative keyword criteria from a live Google Ads campaign this
+	// service created (G29, #955). A MUTATION that WIDENS delivery, so OFF until
+	// GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before
+	// Google is contacted). Guards, all before the mutate: the batch (1 to 60
+	// distinct criterion ids), provisioning, provenance (fails closed), the
+	// customer against the project's connection, then a read of the campaign's
+	// live negatives: every id must be a negative KEYWORD criterion of THIS
+	// campaign, or the request is **400** with nothing removed. One
+	// campaignCriteria:mutate of REMOVE operations, sent once and atomic, so every
+	// item shares one outcome: APPLIED, FAILED (REJECTED or NOT_SENT) or
+	// UNCONFIRMED. Persists nothing, so no If-Match. **409** as for the read.
+	// **503** when the read failed, or when the outcome is unconfirmed (read the
+	// negatives again before retrying).
+	RemoveGoogleNegativeKeywords(context.Context, *RemoveGoogleNegativeKeywordsPayload) (res *GoogleNegativeKeywordRemovals, err error)
+	// Attach or detach shared negative keyword lists on a live Google Ads campaign
+	// this service created (G29, #955). OFF until
+	// GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before
+	// Google is contacted). The lists live on the Google Ads customer every
+	// foundation shares, so, as at create, the caller must hold
+	// global_marketing_ops on the project (**403**; **503** when that cannot be
+	// checked). Guards, all before the mutate: the lists (each customers/{this
+	// customer}/sharedSets/{id}, no list twice, at least one in all, at most 20
+	// each way), provisioning, provenance (fails closed), the customer against the
+	// project's connection, then reads: an attached list must be an ENABLED
+	// NEGATIVE_KEYWORDS shared set of the customer, and a detached list must be
+	// attached to THIS campaign, or the request is **400** with nothing changed.
+	// An attach of a list already attached is ALREADY_PRESENT and not sent. More
+	// than 20 lists on the campaign afterwards is **409**. One
+	// campaignSharedSets:mutate carrying every create and remove, sent once and
+	// atomic, so every sent item shares one outcome. Persists nothing, so no
+	// If-Match. **409** otherwise as for the read. **503** when a read failed, or
+	// when the outcome is unconfirmed (read the negatives again before retrying).
+	ChangeGoogleSharedNegativeLists(context.Context, *ChangeGoogleSharedNegativeListsPayload) (res *GoogleSharedNegativeListChanges, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1744,7 +1797,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [63]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action"}
+var MethodNames = [66]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2495,9 +2548,18 @@ type CampaignCreateInput struct {
 	// included, while the deployment has not set
 	// LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED to "true". The settings readback
 	// reports both as audience_expansion_enabled and offsite_delivery_enabled.
-	// REDDIT CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel
-	// event a conversions campaign optimizes toward, sent as the campaign's and
-	// the ad group's optimization_goal: PURCHASE, SIGN_UP, LEAD, PAGE_VISIT,
+	// LINKEDIN CREATIVE ROTATION (#963): linkedInConfig.creativeSelection is
+	// optional, "OPTIMIZED" (LinkedIn shows the best-performing creatives more) or
+	// "ROUND_ROBIN" (rotates them evenly), sent as the campaign's
+	// creativeSelection on a campaign the create makes (a campaign reused by name
+	// keeps its own, with a warning step). Omitted, null or empty, none is sent
+	// and LinkedIn applies its default (OPTIMIZED), as every create always has.
+	// Refused with a 400 before any job exists: a value that is not a string, any
+	// other value (spelled exactly as above), and any value while the deployment
+	// has not set LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to "true". REDDIT
+	// CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event
+	// a conversions campaign optimizes toward, sent as the campaign's and the ad
+	// group's optimization_goal: PURCHASE, SIGN_UP, LEAD, PAGE_VISIT,
 	// VIEW_CONTENT, ADD_TO_CART, ADD_TO_WISHLIST or SEARCH, case-insensitive.
 	// Omitted means PURCHASE, as before. It is accepted only with objective
 	// conversions (also the default when objective is omitted) and only while the
@@ -3461,6 +3523,26 @@ type CampaignUpdateInput struct {
 	Status string
 	// Campaign configuration snapshot
 	Config any
+}
+
+// ChangeGoogleSharedNegativeListsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// method.
+type ChangeGoogleSharedNegativeListsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Shared negative keyword lists to attach, as
+	// list-google-ads-shared-negative-keyword-lists returns them
+	Attach []string
+	// Shared negative keyword lists to detach, as get-google-campaign-negatives
+	// returns them
+	Detach []string
 }
 
 // ChangeRedditAdCreativePayload is the payload type of the
@@ -4445,6 +4527,19 @@ type GetGoogleBidStrategyPayload struct {
 	CampaignID string
 }
 
+// GetGoogleCampaignNegativesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-negatives method.
+type GetGoogleCampaignNegativesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service get-job method.
 type GetJobPayload struct {
@@ -4512,6 +4607,90 @@ type GoogleBidStrategy struct {
 	// changed here (not created by this service, removed, portfolio, or a channel
 	// this service does not create).
 	AllowedStrategies []string
+}
+
+type GoogleCampaignNegativeKeyword struct {
+	// Google's criterion id: what remove-google-negative-keywords takes
+	CriterionID string
+	// The keyword text as Google holds it
+	Text string
+	// The match type
+	MatchType string
+}
+
+// GoogleCampaignNegatives is the result type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-negatives method.
+type GoogleCampaignNegatives struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign-level negative keyword criteria the campaign holds now, in
+	// Google's order
+	NegativeKeywords []*GoogleCampaignNegativeKeyword
+	// The shared negative keyword lists attached to the campaign now
+	SharedNegativeLists []*GoogleCampaignSharedNegativeList
+}
+
+type GoogleCampaignSharedNegativeList struct {
+	// customers/{customerId}/sharedSets/{id}: what
+	// change-google-shared-negative-lists takes
+	ResourceName string
+	// The shared set id
+	ID string
+	// The list's display name. Not an identifier.
+	Name string
+}
+
+type GoogleNegativeKeywordRemovalResult struct {
+	// The criterion id as requested
+	CriterionID string
+	// APPLIED — removed by this request; FAILED — definitely not removed (see
+	// error_code); UNCONFIRMED — may have been removed, read the negatives again
+	// before retrying. Every item shares one outcome: the mutate is atomic.
+	Outcome string
+	// Set when FAILED: NOT_SENT (the request never left this service) or REJECTED
+	// (Google refused it)
+	ErrorCode *string
+}
+
+// GoogleNegativeKeywordRemovals is the result type of the
+// lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// method.
+type GoogleNegativeKeywordRemovals struct {
+	// This service's campaign id
+	CampaignID string
+	// One entry per requested criterion id, in request order
+	Results []*GoogleNegativeKeywordRemovalResult
+	// How many results are APPLIED
+	RemovedCount int
+}
+
+type GoogleSharedNegativeListChangeResult struct {
+	// The shared set as requested
+	ResourceName string
+	// attach or detach
+	Action string
+	// APPLIED — done by this request; ALREADY_PRESENT — an attach of a list the
+	// campaign already has, not sent; FAILED — definitely not done (see
+	// error_code); UNCONFIRMED — may have been done, read the negatives again
+	// before retrying. Every sent item shares one outcome: the mutate is atomic.
+	Outcome string
+	// Set when FAILED: NOT_SENT or REJECTED
+	ErrorCode *string
+}
+
+// GoogleSharedNegativeListChanges is the result type of the
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// method.
+type GoogleSharedNegativeListChanges struct {
+	// This service's campaign id
+	CampaignID string
+	// One entry per requested list: the attaches in request order, then the
+	// detaches
+	Results []*GoogleSharedNegativeListChangeResult
+	// How many results are APPLIED or ALREADY_PRESENT
+	AppliedCount int
 }
 
 type IndexPendingError struct {
@@ -5560,6 +5739,23 @@ type RedditTargetingUpdate struct {
 	// country targeted as a whole (REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED). An empty
 	// list clears them.
 	ExcludedGeolocations []string `json:"excluded_geolocations"`
+}
+
+// RemoveGoogleNegativeKeywordsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// method.
+type RemoveGoogleNegativeKeywordsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The negative keyword criteria to remove, as get-google-campaign-negatives
+	// returned them
+	CriterionIds []string
 }
 
 // RemoveKeywordTargetingPayload is the payload type of the

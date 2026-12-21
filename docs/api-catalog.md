@@ -301,6 +301,9 @@ Each optimization action is scoped to a single campaign under its brief and is i
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-bid-strategy` | `campaign_manager` | JSON | **Read a Google Ads campaign's bid strategy (G27, #954, `get-google-bid-strategy`).** One GAQL read: `channel_type`, `google_type` (bidding_strategy_type), `strategy` in the create path's vocabulary, `target_cpa`, `target_roas`, `portfolio`, and `allowed_strategies` (the channel's create-path set; empty for an adopted, removed or portfolio campaign). Not gated. 400 for a non-Google campaign. |
 | PATCH | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-bid-strategy` | `campaign_manager` | JSON | **Change a live Google Ads campaign's bid strategy and/or target (G27, #954, `update-google-bid-strategy`).** Body: `strategy` (manual-cpc, maximize-clicks, maximize-conversions, target-cpa, maximize-conversion-value, target-roas) and optional `target_cpa` / `target_roas`, under the create path's rules for the campaign's channel. One `campaigns:mutate`; nothing persisted. 400 while `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` is not `true`, or for a strategy or target the channel refuses; 409 for an adopted, removed or portfolio campaign; 503 when unconfirmed. |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/conversions-by-action` | `campaign_manager` | JSON | **Read a Google Ads campaign's conversions by conversion action (#952, `get-campaign-conversions-by-action`).** After the search terms read's live-campaign check, one GAQL query on `campaign` segmented by `segments.conversion_action` and one unsegmented query for view-through conversions, both filtered on the campaign's Google id, over the account monitor's trailing `days` (7..90, default 30) UTC days. Per action: `conversion_action_id`, `conversion_action_name` (absent when Google returned none), `conversions`, `all_conversions` and `conversions_value` (in `currency`, the customer's own, absent when not named consistently); at most 100 by conversions, `truncated` when there were more. `view_through_conversions` is campaign-level, because Google cannot segment it by action. Read live, never persisted, no flag. Guards and statuses are the search terms read's; **503** also for an action owned by neither this customer nor its conversion-tracking owner, a repeated action, an unusable figure or more than one view-through row. See [conversions-by-action-google](knowledge/architecture/conversions-by-action-google.md). |
+| GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-negatives` | `campaign_manager` | JSON | **Read a Google Ads campaign's negatives (G29, #955, `get-google-campaign-negatives`).** `negative_keywords` (`criterion_id`, `text`, `match_type` Exact/Phrase/Broad: the campaign-level negative KEYWORD criteria) and `shared_negative_lists` (`resource_name`, `id`, `name`: ENABLED links to NEGATIVE_KEYWORDS shared sets), every row checked to name this campaign and customer. Read live, never persisted, no flag. It does not check that the campaign still exists or is not REMOVED in Google Ads: a campaign id Google returns no rows for reads as empty lists, not an error. Any platform but Google Ads **400**; unprovisioned, no recorded customer, another customer or an unusable connection **409**; no connection **404**; LF system connection unusable **500**; upstream or untrusted answer **503**. See [negative-edits-google](knowledge/architecture/negative-edits-google.md). |
+| POST | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/negative-keywords/removals` | `campaign_manager` | JSON | **Remove negative keywords from a live Google Ads campaign (G29, #955, `remove-google-negative-keywords`).** Gate `GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` (exact `"true"`, off **400**). Body `{"criterion_ids": ["4012345678"]}` (1-60, distinct). Guards as for the read, then every id must be a negative keyword criterion the campaign holds (**400**, nothing removed). One atomic `campaignCriteria:mutate` of REMOVE operations, sent once: every result `APPLIED`, `FAILED` (`NOT_SENT`/`REJECTED`), or the unconfirmed **503**. Response `{campaign_id, results: [{criterion_id, outcome, error_code?}], removed_count}`. Persists nothing. |
+| POST | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/shared-negative-lists` | `campaign_manager` + global_marketing_ops | JSON | **Attach or detach shared negative keyword lists on a live Google Ads campaign (G29, #955, `change-google-shared-negative-lists`).** Same gate. Body `{"attach": [...], "detach": [...]}` of `customers/{id}/sharedSets/{id}` (at most 20 each, at least one in all, none twice). global_marketing_ops on the project is required (**403**; **503** when it cannot be checked), as at create. Attaches must be ENABLED NEGATIVE_KEYWORDS sets of the campaign's customer and detaches attached to the campaign (**400**); an attach already there is `ALREADY_PRESENT`, not sent; more than 20 lists afterwards **409**. One atomic `campaignSharedSets:mutate`, sent once. Response `{campaign_id, results: [{resource_name, action, outcome, error_code?}], applied_count}`. Persists nothing. |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/creative-performance` | `campaign_manager` | JSON | **Read a LinkedIn campaign's delivery per creative (#917, `get-campaign-creative-performance`).** One Ad Analytics `pivot=CREATIVE` request filtered by the campaign and its recorded ad account, over the account monitor's trailing `days` (7..90, default 30) UTC days, projecting the monitor's field set: per creative `impressions`, `clicks`, `ctr` (percent), `spend` (costInLocalCurrency, in `currency`, the ad account's), `conversions`, `leads`, `lead_form_opens`, and `engagement` (#931: `video_views`, `video_completions`, `landing_page_clicks`, `total_engagements`, `document_first_quartile_completions`, `document_completions`, and `reach` / `frequency` where `LINKEDIN_ADS_REACH_ENABLED` is `"true"`; each absent when not measured, the object absent when nothing was). `spend` is **absent** when LinkedIn's value is an explicit null or would not parse, and `conversions`, `leads` and `lead_form_opens` when LinkedIn did not report them, never a stand-in 0 (an omitted `costInLocalCurrency` reads as 0 spend, as on the account monitor). A creative with no delivery is absent. Read live, never persisted; the read itself has no flag, but `engagement.reach` and `engagement.frequency` need `LINKEDIN_ADS_REACH_ENABLED` and are absent without it. Guards: any platform but LinkedIn **400**; unprovisioned, no recorded account, another account than the connection, no account selected or connection not usable **409**; no connection **404**; LF system connection missing or unusable, or undecryptable credentials, **500**; any upstream or untrusted answer (repeated key, next page, 15,000 elements, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions) **503** with no platform text. See [linkedin-creative-performance](knowledge/architecture/linkedin-creative-performance.md). |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/conversion-performance` | `campaign_manager` | JSON | **Read a LinkedIn campaign's conversions per conversion rule (#938, `get-campaign-conversion-performance`).** One Ad Analytics `pivot=CONVERSION` request filtered by the campaign and its recorded ad account, over the account monitor's trailing `days` (7..90, default 30) UTC days, projecting only documented conversion fields. Per rule: `rule_id`, `rule_name` (best-effort from the account's conversion rules), `conversions`, `post_click_conversions`, `post_view_conversions` and `conversion_value` in the account's `currency`; an unreported count or value is absent, never 0, and a rule with nothing to report is absent. Read-only, no flag. **400** other platforms; **409** unprovisioned, provenance or account mismatch, or connection unusable; **404** no connection; **500** system connection or credentials; **503** LinkedIn failed or its answer could not be trusted (repeated key, next page, element ceiling, an element naming no rule or one twice, a count that is not a whole non-negative number). See [LinkedIn Conversion Performance](knowledge/architecture/linkedin-conversion-performance.md). |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/keyword-targeting` | `campaign_manager` | JSON | **Read the keyword TARGETING of a Reddit or X campaign (LFXV2-2665, `get-keyword-targeting`).** On these two platforms a keyword is an entry in the targeting of the ONE ad group (Reddit) or line item (X) this service created, not a criterion with a status, so it cannot be paused — only removed. Read live, never persisted. Response: `platform`, `targeting_entity_id` (the ad group / line item), `keywords` (positive keywords only, in the platform's order; each `{keyword}` on Reddit, `{keyword, criterion_id, match_type}` on X), and on Reddit `revision` — a `sha256:` fingerprint of the ad group's WHOLE targeting, which a removal must send back. **Reddit** keywords come from `redditConfig.keywords` at create. **X: the create path sets NO targeting criteria**, so a campaign this service created reads as an empty list until an operator adds keywords in X Ads Manager. Before anything is returned the row must record the ad group / line item, the campaign's ad account must match the connection, and the platform must report the ad group / line item under THIS campaign. Any other platform is **400**. **409** unprovisioned, no recorded ad group / line item, a different ad account, the ad group / line item gone or reporting another campaign, or a targeting that is not a legible keyword list. **503** when the platform could not be read. No per-keyword metrics: see `docs/knowledge/architecture/keyword-targeting-reddit-x.md`. |
@@ -2146,6 +2149,25 @@ again, so a refused value creates nothing. They are written only into a campaign
 makes: a campaign reused by name keeps its own settings, and the result carries a warning step.
 The settings readback reports both upstream-only (`audience_expansion_enabled`,
 `offsite_delivery_enabled`). Not yet sent as `true` to a live account; the probe is in the PR.
+
+#### LinkedInConfig creative rotation (#963)
+
+```
+creativeSelection?: "OPTIMIZED" | "ROUND_ROBIN" — OPTIONAL. Sent as the campaign's
+                                     creativeSelection: OPTIMIZED shows the best-performing
+                                     creatives more, ROUND_ROBIN rotates them evenly.
+                                     Omitted (null or "" too): not sent (LinkedIn's default,
+                                     OPTIMIZED).
+```
+
+Behind `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` (off by default). Refused with a synchronous 400
+before any job exists: any value while the flag is not exactly `"true"`; a value that is not a
+JSON string; and any other value (the spelling is exact). LinkedIn (li-lms-2026-11) refuses
+OPTIMIZED only on Message, Conversation and Connected TV campaigns, none of which this service
+creates, so no format or objective is refused. Dispatch repeats every check and the client checks
+the value again, so a refused value creates nothing. It is written only into a campaign the
+create makes: a campaign reused by name keeps its own rotation, and the result carries a warning
+step.
 
 #### LinkedInConfig Lead Gen Form campaigns (#664)
 
@@ -4411,6 +4433,31 @@ lifetimeBudget?: boolean         — OPTIONAL (G16, #956). `true` makes `budget`
                                   Google Ads before retrying. REFUSED before any
                                   request, on any channel, unless the deployment sets
                                   GOOGLE_ADS_TOTAL_BUDGET_ENABLED to exactly `"true"`.
+trackingUrlTemplate?: string    — OPTIONAL, every channel (G34, #953). The campaign's tracking
+                                  template. Starts with `{lpurl}` (or another final-URL tag) or
+                                  https://, contains a final-URL tag, at most 2048 characters, no
+                                  spaces, and sets none of utm_source, utm_medium, utm_campaign,
+                                  utm_term, utm_content (LFX sets those on every final URL),
+                                  percent-encoded or not. A parameter name may not hold a `{tag}`.
+                                  No `{unescapedlpurl}` anywhere, no user[:pass]@ before an
+                                  https:// host, and valid UTF-8 only.
+finalUrlSuffix?: string         — OPTIONAL, every channel (G34). key=value pairs joined by `&`, no
+                                  leading `?` or `&`, no `#`, no spaces, at most 2048 characters,
+                                  and none of the LFX utm_ keys above (same name rules). No
+                                  `{lpurl}`-family tag or `{ignore}` (Google rejects them in a
+                                  suffix), valid UTF-8 only. config_snapshot keeps only its
+                                  parameter count.
+urlCustomParameters?:           — OPTIONAL, every channel (G34). At most 8; each key 1 to 16
+  [{key, value}]                  letters or digits, unique, and not `utmcampaign` (any case: the
+                                  account template fills utm_campaign from it, #828); each value 1
+                                  to 200 bytes, valid UTF-8, with no spaces, `&`, `=`, `?`,
+                                  `#` or `{unescapedlpurl}`. Used in a
+                                  template as `{_key}`. A step names what was set.
+                                  All three omitted send no field, as before. Malformed values are
+                                  REFUSED before any request. A Display resume (#839) with any of
+                                  them is refused: it writes no campaign field. All three are
+                                  REFUSED before any request, an empty list included, unless the
+                                  deployment sets GOOGLE_ADS_TRACKING_ENABLED to exactly `"true"`.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each
   {adImages?: ImageRef[],         linked to the CAMPAIGN. SEARCH ONLY, and REFUSED on every other
    landscapeAdImages?:            `channel` before any request (the other channels carry their own
@@ -4769,6 +4816,17 @@ frequencyCap?:                  — OPTIONAL impressions-per-person cap on the a
                                   missing or out-of-range field, or a non-object is a synchronous
                                   400. Refused with a 400 unless META_FREQUENCY_CAP_ENABLED is
                                   exactly "true". null/absent → no cap.
+attributionSetting?:            — OPTIONAL attribution window of the ad set (#964), for the
+  {clickThroughDays: integer,     `conversions` objective only (its ad set optimizes for a pixel
+   viewThroughDays?: integer,     event): `clickThroughDays` 1 or 7, `viewThroughDays` 0 or 1,
+   engagedViewDays?: integer}     `engagedViewDays` 0 or 1 and 1 only with `viewThroughDays` 1 →
+                                  `attribution_spec: [{"event_type": "CLICK_THROUGH",
+                                  "window_days"}, …VIEW_THROUGH, …ENGAGED_VIDEO_VIEW]` (0 omits
+                                  the entry). Another objective (leads included), another
+                                  combination or a non-object is a synchronous 400. Refused with a
+                                  400 unless META_ATTRIBUTION_SETTING_ENABLED is exactly "true".
+                                  null/absent → Meta's default window. A reused ad set keeps its
+                                  own window (a warning step says so).
 adSchedule?:                    — OPTIONAL ad scheduling (#550): the ad set runs only on `days`
   {days: integer[],               (0 Sunday … 6 Saturday, de-duplicated) between `startMinute` and
    startMinute: integer,          `endMinute` of the day, in the AD ACCOUNT's time zone →

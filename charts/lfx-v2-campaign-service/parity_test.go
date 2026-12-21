@@ -1004,6 +1004,12 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// rows fail if a narrowing drops either.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/keyword-targeting", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/keyword-targeting/removals", true},
+		// The Google negatives read and its two spend-affecting mutations, negative keyword removal
+		// and shared negative list attach / detach (G29, #955): all three inherit the briefs match
+		// and the campaign_manager rule; these rows fail if a narrowing drops any.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-negatives", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/negative-keywords/removals", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/shared-negative-lists", true},
 		// The X positive keyword add (#564 gap 12, add-keyword-targeting), the removal's
 		// counterpart and the same depth: it can WIDEN delivery on a live line item. It inherits
 		// the briefs match and the campaign_manager rule; this row fails if a narrowing drops it.
