@@ -6361,6 +6361,14 @@ is not a JSON boolean (null reads as omitted); `Dispatch` runs it before the str
 (`audience_expansion_enabled`, `offsite_delivery_enabled`) through `boolToStrPtr`, so an
 unreported value is absent, not `"false"`.
 
+**LinkedIn creative rotation (#963).** `linkedin_creative_rotation.go`.
+`checkCreativeSelectionShape` refuses a `creativeSelection` that is not a JSON string (null reads as
+omitted); `Dispatch` runs it before the strict decode. `linkedinCreativeSelection` refuses any value
+while `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` is off, then runs
+`linkedin.ValidateCreativeSelection`. `PreflightCreate` (synchronous 400) and `Dispatch`
+(not-created refusal) both run them; the result reaches the client as
+`CampaignInput.CreativeSelection`.
+
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused
 with a manual bid. `checkLeadGenShape` refuses a `leadGenForm` or `leadGenCallToAction` that is not a

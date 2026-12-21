@@ -1501,6 +1501,14 @@ app:
     LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.creativeSelection (#963): the
+    # campaign's creative rotation, OPTIMIZED (LinkedIn's default) or
+    # ROUND_ROBIN. Off, every create sends no creativeSelection, as before.
+    # While off, a create naming one is refused before a job exists. Any value
+    # other than "true" is treated as off.
+    LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to LinkedIn Lead Gen Form campaigns (#664):
     # linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm
     # (and leadGenCallToAction), and the lead form picker
