@@ -3952,6 +3952,33 @@ validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.f
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
 
+**A campaign total budget at create (`total_budget.go`, G16, #956).** `CampaignInput.LifetimeBudget`
+(the dispatcher's `googleAdsConfig.lifetimeBudget` behind `GOOGLE_ADS_TOTAL_BUDGET_ENABLED`) makes
+`Budget` the total for the flight. `validateTotalBudget` in the shared preflight refuses it on
+Display and Video (Google offers total budgets on Search, Performance Max, Demand Gen, Shopping and
+YouTube; this client's Video campaign is a Video action campaign), without both `StartDate` and
+`EndDate` (Google's `END_DATE_TIME_REQUIRED_FOR_TOTAL_BUDGET` would land after the budget), and for
+a flight outside 3..90 days, both days counted (365 on Demand Gen; Google's
+`DURATION_TOO_LONG_FOR_TOTAL_BUDGET`). Accepted, the Search, Performance Max and Demand Gen
+cascades send the budget through `campaignBudgetCreate.withTotal`: `period: CUSTOM_PERIOD` and
+`totalAmountMicros` instead of `amountMicros`, still `explicitlyShared: false`, and the step
+reads `… total for the flight`. A daily budget's body is unchanged (`amountMicros` is
+`omitempty`, and a daily amount is always > 0). A total-budget create never adopts an existing
+budget: its DUPLICATE_NAME arm goes through `reuseBudgetForCreate`, which refuses before any
+lookup (the reuse path adopts only a DAILY budget and aligns its daily amount, so adopting one
+would spend the whole-flight total every day). A 2xx that names no budget goes through
+`budgetFromTotalCreateResponse`, which refuses instead of calling the unreadable-2xx recovery
+(`budget_lookup.go`): that recovery accepts a DAILY budget at the amount passed in, the total here,
+so a stale same-named daily budget at that amount would be attached. Either way a total-budget
+orphan must be removed in Google Ads before a retry, as before #540's reuse existed. Pinned by
+`TestCreateCampaign_TotalBudgetNeverReusesABudget`,
+`TestCreateCampaign_TotalBudgetUnreadableCreateNeverRecovers` and the per-channel
+`…_TotalBudgetOnTheBudget` wire tests (Search, Performance Max, Demand Gen). The account monitor
+reads `campaign_budget.total_amount_micros` into `AccountCampaignRow.BudgetTotalUSD`
+(`model.AccountCampaignMetrics.TotalBudget`), so `EvaluateGoogleMonitor` reports a total-budget
+campaign's pacing as unknown and raises no placeholder-daily-budget item for its 0 daily amount
+(`TestListAccountCampaigns_ReadsTotalBudget`, `TestEvaluateGoogleMonitor_TotalBudgetIsNotAPlaceholder`).
+
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
 

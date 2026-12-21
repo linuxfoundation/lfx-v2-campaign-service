@@ -891,6 +891,14 @@ const (
 	// exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsFrequencyCapEnabled = "GOOGLE_ADS_FREQUENCY_CAP_ENABLED"
 
+	// EnvGoogleAdsTotalBudgetEnabled opts a deployment IN to googleAdsConfig.lifetimeBudget (G16):
+	// the budget is a campaign total budget (period CUSTOM_PERIOD, total_amount_micros) for the
+	// whole flight instead of an average daily one. Only the exact value "true" enables it; unset
+	// or any other value fails closed, and a create asking for it is refused before anything
+	// upstream exists. Like EnvGoogleAdsFrequencyCapEnabled it keeps a request shape no live
+	// create has exercised off the shared account; turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsTotalBudgetEnabled = "GOOGLE_ADS_TOTAL_BUDGET_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying

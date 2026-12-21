@@ -178,7 +178,9 @@ var sharedAccountUngatedFields = map[string]bool{
 	"negativeKeywords": true, "searchPartners": true, "cpcBid": true, "biddingStrategy": true,
 	"targetCpa": true, "targetRoas": true, "startDate": true,
 	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
-	"languages": true, "adSchedules": true, "deviceBidModifiers": true, "excludedAgeRanges": true,
+	// G16: a boolean that names no account resource.
+	"lifetimeBudget": true,
+	"languages":      true, "adSchedules": true, "deviceBidModifiers": true, "excludedAgeRanges": true,
 	"excludedGenders": true, "excludedIncomeRanges": true, "excludedParentalStatuses": true,
 	"sitelinks": true, "callouts": true, "structuredSnippets": true, "callExtensions": true,
 	"promotions": true, "prices": true, "leadForms": true, "demandGenCreative": true,

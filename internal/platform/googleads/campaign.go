@@ -270,6 +270,11 @@ type CampaignInput struct {
 	// a start date Google accepts for an account several hours behind.
 	StartDate string
 	EndDate   string
+	// LifetimeBudget makes Budget the TOTAL for the whole flight (G16, a campaign total budget:
+	// period CUSTOM_PERIOD, total_amount_micros) instead of an average daily amount. False, the
+	// default, creates the daily budget exactly as before. Search, Performance Max and Demand Gen
+	// only, and it needs StartDate and EndDate; see validateTotalBudget.
+	LifetimeBudget bool
 	// AudienceSegments are EXISTING Google Ads audience resource names (Customer
 	// Match "user list" resources the caller has already built elsewhere — this
 	// client does not create audiences) attached to the ad group. SEARCH and DISPLAY,
@@ -1030,9 +1035,17 @@ func ValidateBudgetMicros(budget float64) (int64, error) {
 
 // campaignBudgetCreate is the create payload for campaignBudgets:mutate.
 type campaignBudgetCreate struct {
-	Name           string `json:"name"`
-	AmountMicros   int64  `json:"amountMicros"`
-	DeliveryMethod string `json:"deliveryMethod"`
+	Name string `json:"name"`
+	// AmountMicros is the DAILY amount. omitempty because a total budget (G16, withTotal)
+	// carries TotalAmountMicros instead and the two are mutually exclusive; a daily amount is
+	// always > 0, so the daily body is unchanged.
+	AmountMicros int64 `json:"amountMicros,omitempty"`
+	// Period and TotalAmountMicros are set only on a campaign total budget (G16): CUSTOM_PERIOD
+	// and the whole-flight amount. Both omitted on a daily budget, whose period Google defaults
+	// to DAILY.
+	Period            string `json:"period,omitempty"`
+	TotalAmountMicros *int64 `json:"totalAmountMicros,omitempty"`
+	DeliveryMethod    string `json:"deliveryMethod"`
 	// ExplicitlyShared=false makes this a non-shared budget bound to one campaign
 	// (Google defaults budgets to shared). A pointer so the false value is always
 	// emitted rather than omitted.
@@ -2145,6 +2158,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	if err := validateTotalBudget(kind, in.LifetimeBudget, in.StartDate, in.EndDate); err != nil {
+		return nil, err
+	}
 	// The ad group list is resolved LAST of the pre-mutate block because it is the
 	// only validator that needs other preflight results: every per-group fallback
 	// — the composed name, the bid, the keywords, the audiences, the ad copy —
@@ -2369,7 +2385,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		AmountMicros:     amountMicros,
 		DeliveryMethod:   "STANDARD",
 		ExplicitlyShared: &shared,
-	}}}}
+	}.withTotal(in.LifetimeBudget)}}}
 	budgetPath := c.customerPath("campaignBudgets:mutate")
 	budgetResp, err := c.doRequest(ctx, http.MethodPost, budgetPath, budgetReq, false)
 	// The arms are a single switch rather than `if err != nil { switch }` so the
@@ -2380,13 +2396,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	case err == nil:
 		// A 2xx with no/malformed resourceName is a malformed success: the budget WAS
 		// created and only its id is lost, so budgetFromCreateResponse goes and finds it
-		// rather than dead-ending on an orphan nobody can see.
+		// rather than dead-ending on an orphan nobody can see. A total budget is refused
+		// instead (budgetFromTotalCreateResponse).
 		var recovered string
-		budgetResource, budgetID, recovered, err = c.budgetFromCreateResponse(ctx, "campaign", budgetName, amountMicros, budgetResp)
+		budgetResource, budgetID, recovered, err = c.budgetFromTotalCreateResponse(ctx, "campaign", budgetName, amountMicros, budgetResp, in.LifetimeBudget)
 		if err != nil {
 			return campaignNamePartial(), err
 		}
-		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%.2f/day in account currency, STANDARD delivery, non-shared)", budgetID, in.Budget))
+		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%s in account currency, STANDARD delivery, non-shared)", budgetID, budgetAmountLabel(in.Budget, in.LifetimeBudget)))
 		if recovered != "" {
 			steps = append(steps, recovered)
 		}
@@ -2398,7 +2415,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// dispatched again: a non-shared budget with no campaign on it has no Google Ads UI
 		// surface the operator could delete it from. Anything short of proof keeps the
 		// original refusal, with the reason the reuse was declined carried in it.
-		resource, id, reuseSteps, reuseErr := c.reuseBudgetAfterDuplicateName(ctx, budgetName, amountMicros, in.Budget)
+		resource, id, reuseSteps, reuseErr := c.reuseBudgetForCreate(ctx, budgetName, amountMicros, in.Budget, in.LifetimeBudget)
 		if reuseErr != nil {
 			// BOTH errors are wrapped, and the DUPLICATE_NAME refusal goes FIRST
 			// because that order is load-bearing: isDuplicateBudgetNameErr (and every

@@ -480,3 +480,21 @@ func TestGoogleLimitedAdvice_DisapprovedOnly(t *testing.T) {
 		}
 	}
 }
+
+// A campaign total budget (G16) reads BudgetDay 0 because Google sends only the total. It is
+// not a placeholder daily budget, and with no daily amount its pacing is unknown, not
+// underspending.
+func TestEvaluateGoogleMonitor_TotalBudgetIsNotAPlaceholder(t *testing.T) {
+	rows := []model.AccountCampaignMetrics{
+		{PlatformCampaignID: "1", Name: "KubeCon NA 2026", Status: "enabled", TotalBudget: 500, Spend: 40, Impressions: 2000, Clicks: 40, Ctr: 2},
+	}
+	out, items := EvaluateGoogleMonitor(rows, 7, "USD")
+	if len(out) != 1 || !out[0].Metrics.PacingUnknown {
+		t.Fatalf("rows = %+v, want one row with PacingUnknown", out)
+	}
+	for _, it := range items {
+		if strings.Contains(it.Issue, "placeholder") || strings.Contains(it.Issue, "daily budget") {
+			t.Errorf("item %q, want no daily-budget item on a total budget", it.Issue)
+		}
+	}
+}
