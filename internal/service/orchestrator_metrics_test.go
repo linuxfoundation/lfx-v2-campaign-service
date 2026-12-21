@@ -637,6 +637,22 @@ func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, st
 	return &model.CampaignConversionPerformance{}, nil
 }
 
+// ReadBidStrategy (G27, #954).
+func (d upstreamCapableDispatcher) ReadBidStrategy(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleBidStrategy, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleBidStrategy{}, nil
+}
+
+// WriteBidStrategy (G27, #954).
+func (d upstreamCapableDispatcher) WriteBidStrategy(context.Context, string, model.Provider, *model.Campaign, model.BidStrategyChange) (*model.GoogleBidStrategy, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleBidStrategy{}, nil
+}
+
 func (d upstreamCapableDispatcher) RemoveKeywordTargeting(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, removals []model.KeywordTargetingRemoval, _ string) ([]model.KeywordTargetingOutcome, error) {
 	if d.err != nil {
 		return nil, d.err
@@ -1093,6 +1109,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadConversionPerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read bid strategy",
+			op:   opReadBidStrategy,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignBidStrategy(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write bid strategy",
+			op:   opWriteBidStrategy,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignBidStrategy(ctx, "p1", platform, campaign, model.BidStrategyChange{Strategy: "manual-cpc"})
 				return err
 			},
 		},

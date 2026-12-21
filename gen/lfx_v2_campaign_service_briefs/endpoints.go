@@ -76,6 +76,8 @@ type Endpoints struct {
 	GetCampaignCreativePerformance   goa.Endpoint
 	GetCampaignSearchTerms           goa.Endpoint
 	GetCampaignConversionPerformance goa.Endpoint
+	GetGoogleBidStrategy             goa.Endpoint
+	UpdateGoogleBidStrategy          goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "lfx-v2-campaign-service-briefs"
@@ -144,6 +146,8 @@ func NewEndpoints(s Service) *Endpoints {
 		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceEndpoint(s, a.JWTAuth),
 		GetCampaignSearchTerms:           NewGetCampaignSearchTermsEndpoint(s, a.JWTAuth),
 		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceEndpoint(s, a.JWTAuth),
+		GetGoogleBidStrategy:             NewGetGoogleBidStrategyEndpoint(s, a.JWTAuth),
+		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyEndpoint(s, a.JWTAuth),
 	}
 }
 
@@ -210,6 +214,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetCampaignCreativePerformance = m(e.GetCampaignCreativePerformance)
 	e.GetCampaignSearchTerms = m(e.GetCampaignSearchTerms)
 	e.GetCampaignConversionPerformance = m(e.GetCampaignConversionPerformance)
+	e.GetGoogleBidStrategy = m(e.GetGoogleBidStrategy)
+	e.UpdateGoogleBidStrategy = m(e.UpdateGoogleBidStrategy)
 }
 
 // NewCreateBriefEndpoint returns an endpoint function that calls the method
@@ -1604,5 +1610,52 @@ func NewGetCampaignConversionPerformanceEndpoint(s Service, authJWTFn security.A
 			return nil, err
 		}
 		return s.GetCampaignConversionPerformance(ctx, p)
+	}
+}
+
+// NewGetGoogleBidStrategyEndpoint returns an endpoint function that calls the
+// method "get-google-bid-strategy" of service "lfx-v2-campaign-service-briefs".
+func NewGetGoogleBidStrategyEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetGoogleBidStrategyPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetGoogleBidStrategy(ctx, p)
+	}
+}
+
+// NewUpdateGoogleBidStrategyEndpoint returns an endpoint function that calls
+// the method "update-google-bid-strategy" of service
+// "lfx-v2-campaign-service-briefs".
+func NewUpdateGoogleBidStrategyEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UpdateGoogleBidStrategyPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UpdateGoogleBidStrategy(ctx, p)
 	}
 }

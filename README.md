@@ -1237,6 +1237,16 @@ openssl rand -base64 32
   `"false"` (`app.environment.GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay once a paused probe campaign
   passes.
+- `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Google Ads bid strategy lever (G27, #954):
+  `PATCH .../campaigns/{campaign_id}/google-bid-strategy` switches a live
+  campaign between the strategies the create path offers on its channel, or
+  changes its target CPA or ROAS, in one `campaigns:mutate`. Only the exact
+  value `true` enables it; anything else fails closed and the PATCH answers 400
+  before Google is contacted. The GET of the same path is a read and is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

@@ -4718,3 +4718,27 @@ a definite 400 is `ErrScheduleRefused` (a 401/403/404, or a 400 that is only CON
 Google holds the dates in (an absent zone is `ErrCustomerTimeZoneNotReported`, a 409), and `ParseCampaignDateTime` reads a start/end in it. `Now` exposes the
 client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DATE_IF_ALREADY_STARTED`,
 `CANNOT_SET_DATE_TO_PAST`. Not probed live; the dispatcher's gate is off by default.
+
+## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
+
+`GetCampaignBidStrategy` reads `bidding_strategy_type`, `bidding_strategy` (portfolio), the channel,
+the status and the four target fields in one GAQL query (REMOVED included; identity, duplicate-key and
+UTF-8 guards). It names the strategy in the create path's vocabulary: MAXIMIZE_CONVERSIONS with a
+target is `target-cpa`, MAXIMIZE_CONVERSION_VALUE with one is `target-roas`. `PlanBidStrategyChange`
+maps the channel to its create kind and runs `validateBiddingPlan`, so a live change follows the
+create path's strategy sets and target bounds. `UpdateCampaignBidStrategy` sends one `campaigns:mutate`
+with the plan's one strategy field, always masked by a leaf: `manual_cpc.enhanced_cpc_enabled`,
+`target_spend.cpc_bid_ceiling_micros` (both messages have subfields, and Google refuses a
+whole-message mask on an update with FIELD_HAS_SUBFIELDS), or the target leaf
+(`maximize_conversions.target_cpa_micros`, `target_cpa.target_cpa_micros`,
+`maximize_conversion_value.target_roas`). The leaf is omitted from the body, so a change with no target
+clears it. Outcomes are
+`UpdateCampaignSchedule`'s, with `ErrBidStrategyRefused`. The plan names itself in the read's
+vocabulary too (`maximize-conversions` with a target CPA is `target-cpa`), so a repeat of the current
+state matches and sends nothing. A strategy the channel does not offer is refused with its own sentence
+listing the channel's strategies, not the create path's. Not probed live; the gate is off by default.
+The probe, on a paused campaign, must switch from a different strategy into each of the five masks
+(`manual-cpc`, `maximize-clicks`, `maximize-conversions` with no target, `target-cpa` on Search and on
+Display, `maximize-conversion-value` with and without a target ROAS) and confirm the leaf mask selects
+the new strategy. The dispatcher re-reads after every write, so a leaf mask Google accepts without
+switching is reported as unconfirmed, not as written.
