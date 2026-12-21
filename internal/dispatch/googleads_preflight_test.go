@@ -29,6 +29,22 @@ func TestGoogleAds_PreflightCreate(t *testing.T) {
 			demandGenChannelsConfig, ""},
 		{"demandGenChannels absent", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen"}}`, ""},
+		{"demandGenChannels null", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":null}}`, ""},
+		// An unrelated wrong-typed field before the gated list must not skip the gate (#967 review).
+		{"demandGenChannels after a wrong-typed creative", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","demandGenAdGroups":[{"name":"G","creative":{"marketingImages":[42]}}],"demandGenChannels":["GMAIL"]}}`,
+			"demandGenChannels is disabled"},
+		{"excludedContentLabels gate off", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":["TRAGEDY"]}}`,
+			"excludedContentLabels is disabled"},
+		{"excludedContentLabels after a wrong-typed creative", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","demandGenAdGroups":[{"name":"G","creative":{"marketingImages":[42]}}],"excludedContentLabels":["TRAGEDY"]}}`,
+			"excludedContentLabels is disabled"},
+		{"excludedContentLabels empty list", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":[]}}`, ""},
+		{"excludedContentLabels gate on", "true", constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":["TRAGEDY"]}}`, ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			setGateEnv(t, tc.key, tc.env)
