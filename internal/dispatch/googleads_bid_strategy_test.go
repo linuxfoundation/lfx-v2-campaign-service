@@ -182,3 +182,65 @@ func TestWriteBidStrategy_GoogleRefusalIsRejected(t *testing.T) {
 		t.Fatalf("err = %v, want ErrBidStrategyRejected", err)
 	}
 }
+
+func TestWriteBidStrategy_AccountGuardsSendNothing(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsBidStrategyUpdateEnabled, "true")
+	other := gBidStrategyCampaign()
+	other.Result = []byte(`{"customerId":"9999999999"}`)
+	unknown := gBidStrategyCampaign()
+	unknown.Result = []byte(`{}`)
+	for name, c := range map[string]*model.Campaign{"another customer": other, "no recorded customer": unknown} {
+		t.Run(name, func(t *testing.T) {
+			d, mutates := gBidStrategyDispatcher(t, searchManualRow(), 0)
+			_, err := d.WriteBidStrategy(context.Background(), "p1", model.ProviderGoogleAds, c, model.BidStrategyChange{Strategy: "maximize-clicks"})
+			if !errors.Is(err, domain.ErrCampaignAccountMismatch) {
+				t.Fatalf("err = %v, want ErrCampaignAccountMismatch", err)
+			}
+			if len(mutates()) != 0 {
+				t.Fatal("a mutate was sent")
+			}
+		})
+	}
+}
+
+// maximize-conversions with a target CPA is the state Google reports as MAXIMIZE_CONVERSIONS with that target, which the
+// read names target-cpa: a repeat is answered without a write, and in the read's vocabulary.
+func TestWriteBidStrategy_FoldedTargetMatchesWithoutWrite(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsBidStrategyUpdateEnabled, "true")
+	d, mutates := gBidStrategyDispatcher(t, map[string]any{
+		"status": "ENABLED", "advertisingChannelType": "SEARCH", "biddingStrategyType": "MAXIMIZE_CONVERSIONS",
+		"maximizeConversions": map[string]any{"targetCpaMicros": "20000000"},
+	}, 0)
+	got, err := d.WriteBidStrategy(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(),
+		model.BidStrategyChange{Strategy: "maximize-conversions", TargetCPA: 20})
+	if err != nil {
+		t.Fatalf("WriteBidStrategy: %v", err)
+	}
+	if got.Strategy != "target-cpa" || len(mutates()) != 0 {
+		t.Fatalf("strategy = %q, mutates = %d; want target-cpa and none", got.Strategy, len(mutates()))
+	}
+}
+
+func TestWriteBidStrategy_UnusableAcknowledgementIsUnconfirmed(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsBidStrategyUpdateEnabled, "true")
+	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		_, _ = io.WriteString(w, `{"access_token":"tok","expires_in":3600,"token_type":"Bearer"}`)
+	}))
+	t.Cleanup(tokenSrv.Close)
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if strings.Contains(r.URL.Path, "campaigns:mutate") {
+			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/campaigns/888"}]}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"results":[{"campaign":{"resourceName":"customers/1234567890/campaigns/777","id":"777","status":"ENABLED","advertisingChannelType":"SEARCH","biddingStrategyType":"MANUAL_CPC"}}]}`)
+	}))
+	t.Cleanup(apiSrv.Close)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{},
+		googleads.WithTokenURL(tokenSrv.URL), googleads.WithBaseURL(apiSrv.URL))
+	_, err := d.WriteBidStrategy(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(), model.BidStrategyChange{Strategy: "maximize-clicks"})
+	var u interface{ Unconfirmed() bool }
+	if !errors.As(err, &u) || !u.Unconfirmed() {
+		t.Fatalf("err = %v, want unconfirmed (acknowledged for another campaign)", err)
+	}
+}

@@ -4730,4 +4730,9 @@ create path's strategy sets and target bounds. `UpdateCampaignBidStrategy` sends
 with the plan's one strategy field: mask `manual_cpc` or `target_spend`, or the target leaf
 (`maximize_conversions.target_cpa_micros`, `target_cpa.target_cpa_micros`,
 `maximize_conversion_value.target_roas`), so a change with no target clears it. Outcomes are
-`UpdateCampaignSchedule`'s, with `ErrBidStrategyRefused`. Not probed live; the gate is off by default.
+`UpdateCampaignSchedule`'s, with `ErrBidStrategyRefused`. The plan names itself in the read's
+vocabulary too (`maximize-conversions` with a target CPA is `target-cpa`), so a repeat of the current
+state matches and sends nothing. A strategy the channel does not offer is refused with its own sentence
+listing the channel's strategies, not the create path's. Not probed live; the gate is off by default,
+and the probe must cover `manual-cpc` and `maximize-clicks`, whose whole-message masks Google may
+refuse (FIELD_HAS_SUBFIELDS); leaf masks are the fallback.

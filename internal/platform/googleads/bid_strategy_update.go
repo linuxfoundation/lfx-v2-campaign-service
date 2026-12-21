@@ -258,8 +258,18 @@ type BidStrategyPlan struct {
 	plan biddingPlan
 }
 
-// Strategy is the normalized caller strategy.
-func (p BidStrategyPlan) Strategy() string { return p.plan.strategy }
+// Strategy is the plan's strategy in the vocabulary GetCampaignBidStrategy reads back:
+// maximize-conversions with a target CPA is target-cpa, and maximize-conversion-value with a
+// target ROAS is target-roas, since Google stores both pairs as the same state.
+func (p BidStrategyPlan) Strategy() string {
+	switch {
+	case p.plan.strategy == biddingMaximizeConversions && p.plan.targetCPAMicros != 0:
+		return biddingTargetCPA
+	case p.plan.strategy == biddingMaximizeConversionValue && p.plan.targetROAS != 0:
+		return biddingTargetROAS
+	}
+	return p.plan.strategy
+}
 
 // TargetCPAMicros is the target CPA in micros; 0 when none.
 func (p BidStrategyPlan) TargetCPAMicros() int64 { return p.plan.targetCPAMicros }
@@ -269,7 +279,7 @@ func (p BidStrategyPlan) TargetROAS() float64 { return p.plan.targetROAS }
 
 // Matches reports whether the campaign already bids exactly as planned, so no write is needed.
 func (p BidStrategyPlan) Matches(st *BidStrategyState) bool {
-	return st != nil && !st.Portfolio && st.Strategy == p.plan.strategy &&
+	return st != nil && !st.Portfolio && st.Strategy == p.Strategy() &&
 		st.TargetCPAMicros == p.plan.targetCPAMicros && st.TargetROAS == p.plan.targetROAS
 }
 
@@ -285,6 +295,13 @@ func PlanBidStrategyChange(channelType, strategy string, targetCPA, targetROAS f
 	}
 	if strings.TrimSpace(strategy) == "" {
 		return BidStrategyPlan{}, errors.New("google-ads: name the bidding strategy to set")
+	}
+	// A known strategy the channel does not take gets the live change's own sentence: the create
+	// path's speaks of budgets and of creating another campaign.
+	name := strings.ToLower(strings.TrimSpace(strategy))
+	if allowed := biddingStrategiesFor(kind); knownBiddingStrategies[name] && !allowed[name] {
+		return BidStrategyPlan{}, fmt.Errorf("google-ads: the %q bidding strategy is not offered on %s campaigns; choose one of: %s",
+			name, strings.ToLower(channelType), strings.Join(sortedKeys(allowed), ", "))
 	}
 	// The customer id only qualifies conversion actions, and a live change sends none.
 	plan, err := validateBiddingPlan(kind, "", CampaignInput{BiddingStrategy: strategy, TargetCPA: targetCPA, TargetROAS: targetROAS})
