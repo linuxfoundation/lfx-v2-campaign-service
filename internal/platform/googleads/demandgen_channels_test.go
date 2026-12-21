@@ -19,14 +19,17 @@ func TestValidateDemandGenChannels(t *testing.T) {
 		channels []string
 		groups   []demandGenGroupPlan
 		want     string
+		step     string
 		error    string
 	}{
 		{name: "absent sends nothing", kind: campaignKindDemandGen, channels: nil, groups: image},
 		{name: "absent on search", kind: campaignKindSearch, channels: nil},
 		{name: "two channels", kind: campaignKindDemandGen, channels: []string{"YOUTUBE_SHORTS", "GMAIL"}, groups: image,
-			want: `{"channelControls":{"selectedChannels":{"youtubeInStream":false,"youtubeInFeed":false,"youtubeShorts":true,"discover":false,"gmail":true,"display":false}}}`},
+			want: `{"channelControls":{"selectedChannels":{"youtubeInStream":false,"youtubeInFeed":false,"youtubeShorts":true,"discover":false,"gmail":true,"display":false}}}`,
+			step: "Demand Gen channels: YOUTUBE_SHORTS, GMAIL"},
 		{name: "in-stream only with a video ad", kind: campaignKindDemandGen, channels: []string{"YOUTUBE_IN_STREAM"}, groups: video,
-			want: `{"channelControls":{"selectedChannels":{"youtubeInStream":true,"youtubeInFeed":false,"youtubeShorts":false,"discover":false,"gmail":false,"display":false}}}`},
+			want: `{"channelControls":{"selectedChannels":{"youtubeInStream":true,"youtubeInFeed":false,"youtubeShorts":false,"discover":false,"gmail":false,"display":false}}}`,
+			step: "Demand Gen channels: YOUTUBE_IN_STREAM"},
 		{name: "in-stream only with an image ad", kind: campaignKindDemandGen, channels: []string{"YOUTUBE_IN_STREAM"}, groups: append(video, image...),
 			error: `Demand Gen ad group "G" has an image ad`},
 		{name: "not demand gen", kind: campaignKindDisplay, channels: []string{"GMAIL"}, error: "demandGenChannels is not supported on Display Campaign"},
@@ -55,8 +58,8 @@ func TestValidateDemandGenChannels(t *testing.T) {
 			if string(b) != tc.want {
 				t.Errorf("got %s, want %s", b, tc.want)
 			}
-			if line := demandGenChannelsStep(got); !strings.HasPrefix(line, "Demand Gen channels: ") {
-				t.Errorf("step = %q", line)
+			if line := demandGenChannelsStep(got); line != tc.step {
+				t.Errorf("step = %q, want %q", line, tc.step)
 			}
 		})
 	}

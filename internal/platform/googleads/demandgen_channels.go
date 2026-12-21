@@ -66,10 +66,9 @@ type demandGenSelectedChannels struct {
 //
 // Refused: the field on any channel but Demand Gen; an empty list (Google requires at least
 // one true value, and "all channels" is the field left out); an unknown or repeated channel;
-// and a list on which one of the campaign's ads could not serve. Demand Gen IMAGE ads (single
-// image or carousel) have no YouTube in-stream format, which is a video placement, so a group
-// holding an image ad needs a channel other than YOUTUBE_IN_STREAM; video ads serve on all
-// six. The check is per ad, so an image ad next to a video ad is refused too, rather than
+// and a list on which one of the campaign's ads could not serve. Demand Gen IMAGE ads have no
+// YouTube in-stream format, which is a video placement, so a group holding an image ad needs a
+// channel other than YOUTUBE_IN_STREAM; video ads serve on all six. The check is per ad, so an image ad next to a video ad is refused too, rather than
 // created in a group where it can never serve.
 func validateDemandGenChannels(kind string, channels []string, groups []demandGenGroupPlan) (*demandGenAdGroupSettings, error) {
 	if channels == nil {

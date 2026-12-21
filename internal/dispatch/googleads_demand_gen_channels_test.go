@@ -55,8 +55,12 @@ func TestGoogleAds_DemandGenChannelsReachTheAdGroup(t *testing.T) {
 	setGateEnv(t, constants.EnvGoogleAdsDemandGenChannelsEnabled, "true")
 	opts, cap := targetingServers(t)
 	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
-	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, json.RawMessage(demandGenChannelsConfig)); err != nil {
+	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, json.RawMessage(demandGenChannelsConfig))
+	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
+	}
+	if step := "Demand Gen channels: YOUTUBE_SHORTS, DISCOVER"; !strings.Contains(string(camp.Result), step) {
+		t.Errorf("result %s, want the step %q", camp.Result, step)
 	}
 	cap.mu.Lock()
 	defer cap.mu.Unlock()
