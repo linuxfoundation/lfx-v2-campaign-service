@@ -776,6 +776,13 @@ type googleAdsConfig struct {
 	// the range, unit and channel refusals are the client's preflight's
 	// (googleads.validateFrequencyCap).
 	FrequencyCap *googleAdsFrequencyCapConfig `json:"frequencyCap"`
+	// TrackingURLTemplate, FinalURLSuffix and URLCustomParameters are the campaign's tracking
+	// template, final URL suffix and custom parameters (G34), on every channel. Any of them set
+	// is refused unless GOOGLE_ADS_TRACKING_ENABLED is "true" (googleAdsTrackingEnabled); the
+	// format refusals are the client's preflight's (googleads.validateURLTracking).
+	TrackingURLTemplate string                           `json:"trackingUrlTemplate"`
+	FinalURLSuffix      string                           `json:"finalUrlSuffix"`
+	URLCustomParameters []googleAdsCustomParameterConfig `json:"urlCustomParameters"`
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the campaign. SEARCH ONLY, refused on every other channel. Its two image
 	// lists take the same ImageRef entries as the creatives above, so they are resolved,
@@ -1072,6 +1079,70 @@ func googleAdsFrequencyCap(f *googleAdsFrequencyCapConfig) *googleads.FrequencyC
 	return &googleads.FrequencyCap{Impressions: f.Impressions, TimeUnit: f.TimeUnit}
 }
 
+// googleAdsTrackingEnabled reports whether this deployment opted in to googleAdsConfig's
+// campaign tracking fields (G34). Read per call, like the gates above. See
+// constants.EnvGoogleAdsTrackingEnabled.
+func googleAdsTrackingEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsTrackingEnabled) == "true"
+}
+
+// googleAdsCustomParameterConfig is one googleAdsConfig.urlCustomParameters entry on the wire
+// (G34).
+type googleAdsCustomParameterConfig struct {
+	Key   string `json:"key"`
+	Value string `json:"value"`
+}
+
+// snapshotTrackingTemplate is a tracking template as config_snapshot stores it: an https://
+// redirect reduced to scheme+host like every other caller URL, otherwise only the leading
+// final-URL tag (`{lpurl}`), since the parameters after it can carry a token. "" stays "".
+func snapshotTrackingTemplate(tpl string) string {
+	if tpl == "" {
+		return ""
+	}
+	if strings.HasPrefix(strings.ToLower(tpl), "https://") {
+		return sanitizeSnapshotURL(tpl)
+	}
+	if end := strings.IndexByte(tpl, '}'); strings.HasPrefix(tpl, "{") && end > 0 {
+		return tpl[:end+1]
+	}
+	return ""
+}
+
+// snapshotFinalURLSuffix is a final URL suffix as config_snapshot stores it: only how many
+// &-separated parameters it holds (`[redacted: 2 parameter(s)]`). Its keys are unchecked caller
+// text as well as its values, and a key can be a whole URL with a token in its path, so neither
+// persists. "" stays "".
+func snapshotFinalURLSuffix(suffix string) string {
+	if suffix == "" {
+		return ""
+	}
+	return fmt.Sprintf("[redacted: %d parameter(s)]", len(strings.Split(suffix, "&")))
+}
+
+// snapshotCustomParameters is a NEW list of the custom parameters with their values dropped,
+// for config_snapshot. nil stays nil and an empty list stays empty, so the snapshot records
+// what the caller sent.
+func snapshotCustomParameters(in []googleAdsCustomParameterConfig) []googleAdsCustomParameterConfig {
+	if in == nil {
+		return nil
+	}
+	out := make([]googleAdsCustomParameterConfig, len(in))
+	for i, p := range in {
+		out[i] = googleAdsCustomParameterConfig{Key: p.Key}
+	}
+	return out
+}
+
+// googleAdsTracking maps the wire tracking fields to the client's.
+func googleAdsTracking(cfg googleAdsConfig) googleads.URLTracking {
+	t := googleads.URLTracking{TrackingURLTemplate: cfg.TrackingURLTemplate, FinalURLSuffix: cfg.FinalURLSuffix}
+	for _, p := range cfg.URLCustomParameters {
+		t.CustomParameters = append(t.CustomParameters, googleads.CustomParameter{Key: p.Key, Value: p.Value})
+	}
+	return t
+}
+
 // googleAdsInputDisabled is the refusal for an input a deployment gate keeps off: not-created,
 // so the claim is released, and a domain.PreflightRefusal, so the asynchronous create job
 // copies the sentence verbatim instead of reporting a generic failure. The sentence is
@@ -1302,6 +1373,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("lifetimeBudget is",
 			constants.EnvGoogleAdsTotalBudgetEnabled, "lifetimeBudget")
 	}
+	// Campaign tracking (G34), on the same terms: any of the three fields set, an empty
+	// urlCustomParameters list included.
+	if (cfg.TrackingURLTemplate != "" || cfg.FinalURLSuffix != "" || cfg.URLCustomParameters != nil) && !googleAdsTrackingEnabled() {
+		return nil, googleAdsInputDisabled("trackingUrlTemplate, finalUrlSuffix and urlCustomParameters are",
+			constants.EnvGoogleAdsTrackingEnabled, "trackingUrlTemplate, finalUrlSuffix and urlCustomParameters")
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
 		return nil, notCreated(err)
@@ -1437,6 +1514,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
 		// are the client's preflight's (validateFrequencyCap).
 		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
+		// Mapped verbatim once the gate above has passed; the format refusals are the client's
+		// preflight's (validateURLTracking).
+		Tracking: googleAdsTracking(cfg),
 		// The asset group's signals (#461), verbatim like the creative they attach to.
 		PerformanceMaxSearchThemes:   cfg.PerformanceMaxSearchThemes,
 		PerformanceMaxAudienceSignal: cfg.PerformanceMaxAudienceSignal,
@@ -2362,7 +2442,9 @@ func googleAdsSearchAssets(in *googleAdsSearchAssetsConfig) googleads.SearchCamp
 // price offering, each row of a price table carrying its own — and the image URLs of
 // the Demand Gen creative, the Demand Gen video ad's logo, every Demand Gen ad group's
 // creative (#460), the Performance Max asset group, the Display creative, every Display ad
-// group's creative (#475) and the Search campaign assets (#477).
+// group's creative (#475) and the Search campaign assets (#477). The campaign tracking (G34)
+// keeps only its shape: snapshotTrackingTemplate, snapshotFinalURLSuffix and
+// snapshotCustomParameters.
 // The Video channel's creative is the one with nothing to sanitize: it references a
 // YouTube video by bare id and carries no URL field at all, which is why it is the
 // only one absent from the early return below. Call extensions carry a phone number
@@ -2378,10 +2460,17 @@ func googleAdsSnapshotConfig(cfg googleAdsConfig) googleAdsConfig {
 		len(cfg.LeadForms) == 0 && cfg.DemandGenCreative == nil &&
 		cfg.DemandGenVideoCreative == nil && len(cfg.DemandGenAds) == 0 && len(cfg.DemandGenAdGroups) == 0 &&
 		cfg.PerformanceMaxCreative == nil && cfg.DisplayCreative == nil &&
-		len(cfg.DisplayAdGroups) == 0 && cfg.SearchAssets == nil {
+		len(cfg.DisplayAdGroups) == 0 && cfg.SearchAssets == nil &&
+		cfg.TrackingURLTemplate == "" && cfg.FinalURLSuffix == "" && len(cfg.URLCustomParameters) == 0 {
 		return cfg
 	}
 	snapshot := cfg
+	// The campaign tracking (G34) is caller text that a redirect or a parameter value can put a
+	// token in, so the snapshot keeps its shape, not its values; the full values still reach
+	// Google from cfg.
+	snapshot.TrackingURLTemplate = snapshotTrackingTemplate(cfg.TrackingURLTemplate)
+	snapshot.FinalURLSuffix = snapshotFinalURLSuffix(cfg.FinalURLSuffix)
+	snapshot.URLCustomParameters = snapshotCustomParameters(cfg.URLCustomParameters)
 	// Copy the slice before mutating: cfg is passed by value but Sitelinks shares its
 	// backing array with the caller's config, and the FULL url must still reach Google.
 	if len(cfg.Sitelinks) > 0 {

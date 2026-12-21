@@ -4421,6 +4421,31 @@ lifetimeBudget?: boolean         — OPTIONAL (G16, #956). `true` makes `budget`
                                   Google Ads before retrying. REFUSED before any
                                   request, on any channel, unless the deployment sets
                                   GOOGLE_ADS_TOTAL_BUDGET_ENABLED to exactly `"true"`.
+trackingUrlTemplate?: string    — OPTIONAL, every channel (G34, #953). The campaign's tracking
+                                  template. Starts with `{lpurl}` (or another final-URL tag) or
+                                  https://, contains a final-URL tag, at most 2048 characters, no
+                                  spaces, and sets none of utm_source, utm_medium, utm_campaign,
+                                  utm_term, utm_content (LFX sets those on every final URL),
+                                  percent-encoded or not. A parameter name may not hold a `{tag}`.
+                                  No `{unescapedlpurl}` anywhere, no user[:pass]@ before an
+                                  https:// host, and valid UTF-8 only.
+finalUrlSuffix?: string         — OPTIONAL, every channel (G34). key=value pairs joined by `&`, no
+                                  leading `?` or `&`, no `#`, no spaces, at most 2048 characters,
+                                  and none of the LFX utm_ keys above (same name rules). No
+                                  `{lpurl}`-family tag or `{ignore}` (Google rejects them in a
+                                  suffix), valid UTF-8 only. config_snapshot keeps only its
+                                  parameter count.
+urlCustomParameters?:           — OPTIONAL, every channel (G34). At most 8; each key 1 to 16
+  [{key, value}]                  letters or digits, unique, and not `utmcampaign` (any case: the
+                                  account template fills utm_campaign from it, #828); each value 1
+                                  to 200 bytes, valid UTF-8, with no spaces, `&`, `=`, `?`,
+                                  `#` or `{unescapedlpurl}`. Used in a
+                                  template as `{_key}`. A step names what was set.
+                                  All three omitted send no field, as before. Malformed values are
+                                  REFUSED before any request. A Display resume (#839) with any of
+                                  them is refused: it writes no campaign field. All three are
+                                  REFUSED before any request, an empty list included, unless the
+                                  deployment sets GOOGLE_ADS_TRACKING_ENABLED to exactly `"true"`.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each
   {adImages?: ImageRef[],         linked to the CAMPAIGN. SEARCH ONLY, and REFUSED on every other
    landscapeAdImages?:            `channel` before any request (the other channels carry their own
@@ -4779,6 +4804,17 @@ frequencyCap?:                  — OPTIONAL impressions-per-person cap on the a
                                   missing or out-of-range field, or a non-object is a synchronous
                                   400. Refused with a 400 unless META_FREQUENCY_CAP_ENABLED is
                                   exactly "true". null/absent → no cap.
+attributionSetting?:            — OPTIONAL attribution window of the ad set (#964), for the
+  {clickThroughDays: integer,     `conversions` objective only (its ad set optimizes for a pixel
+   viewThroughDays?: integer,     event): `clickThroughDays` 1 or 7, `viewThroughDays` 0 or 1,
+   engagedViewDays?: integer}     `engagedViewDays` 0 or 1 and 1 only with `viewThroughDays` 1 →
+                                  `attribution_spec: [{"event_type": "CLICK_THROUGH",
+                                  "window_days"}, …VIEW_THROUGH, …ENGAGED_VIDEO_VIEW]` (0 omits
+                                  the entry). Another objective (leads included), another
+                                  combination or a non-object is a synchronous 400. Refused with a
+                                  400 unless META_ATTRIBUTION_SETTING_ENABLED is exactly "true".
+                                  null/absent → Meta's default window. A reused ad set keeps its
+                                  own window (a warning step says so).
 adSchedule?:                    — OPTIONAL ad scheduling (#550): the ad set runs only on `days`
   {days: integer[],               (0 Sunday … 6 Saturday, de-duplicated) between `startMinute` and
    startMinute: integer,          `endMinute` of the day, in the AD ACCOUNT's time zone →

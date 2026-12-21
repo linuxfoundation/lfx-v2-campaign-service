@@ -3359,6 +3359,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META_OPTIMIZATION_GOAL_ENABLED is not \"true\", is a synchronous 400. " +
 			"So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or " +
 			"intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not \"true\". " +
+			"So is a metaConfig.attributionSetting (#964: the conversions ad set's attribution_spec, " +
+			"clickThroughDays 1 or 7, viewThroughDays 0 or 1, engagedViewDays 0 or 1 and only with " +
+			"viewThroughDays 1) on an objective other than conversions, with another combination, or while " +
+			"META_ATTRIBUTION_SETTING_ENABLED is not \"true\". " +
 			"So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account's " +
 			"time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, " +
 			"or while META_AD_SCHEDULE_ENABLED is not \"true\". " +

@@ -1322,6 +1322,19 @@ refusals are the client's `validateTotalBudget`), and `applyCampaignConfig` reco
 resource, so it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TotalBudgetGate` and
 `TestGoogleAds_TotalBudgetRecordedAsLifetime` and `TestGoogleAds_TotalBudgetRecordedOnAdoption`.
 
+`GOOGLE_ADS_TRACKING_ENABLED` (G34, #953, `googleAdsTrackingEnabled`) gates
+`googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters` the same way:
+any of them set, an empty `urlCustomParameters` list included, is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on they
+are mapped to `googleads.CampaignInput.Tracking` verbatim; the format refusals are the client's
+`validateURLTracking`. `googleAdsSnapshotConfig` stores only their shape in config_snapshot: an
+https:// template reduced to scheme+host (an `{lpurl}` one to the tag alone), the suffix as its
+parameter count alone (`[redacted: N parameter(s)]`: a suffix key is unchecked caller text and
+can be a URL with a token in it, `TestSnapshotFinalURLSuffix`), and the custom parameters' keys (`TestGoogleAdsSnapshotConfig_RedactsTracking`).
+They name no account resource, so they are in
+`sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TrackingGate` and
+`TestGoogleAds_TrackingReachesTheCampaign`.
+
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
 meets this brief's own stuck campaign add the missing responsive display ad to the existing ad

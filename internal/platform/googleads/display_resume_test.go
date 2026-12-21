@@ -769,6 +769,12 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 		{name: "ad group read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
 		{name: "criteria read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
 		{name: "a named group missing", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups = a.adGroups[:1] }, why: "has 1 ad group(s) and this brief names 2"},
+		// G34: the resume writes no campaign field, so a brief with tracking is refused outright.
+		{name: "campaign tracking set", input: func(base string) CampaignInput {
+			in := resumeInput(base)
+			in.Tracking = URLTracking{FinalURLSuffix: "ref=lfx"}
+			return in
+		}, edit: func(*testing.T, *resumeAccount) {}, why: "cannot be resumed with campaign tracking set"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := tc.input

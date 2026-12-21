@@ -919,6 +919,16 @@ openssl rand -base64 32
   create asking for it is refused before anything is sent. Only the exact value `true` enables it. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_TOTAL_BUDGET_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TRACKING_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and
+  `urlCustomParameters` (G34, #953): the campaign's tracking template, final
+  URL suffix and custom parameters, set at create on every channel. The
+  automatic UTMs on every final URL are unchanged; a template or suffix that
+  sets `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` or `utm_content`
+  is refused. While off, a create carrying any of them is refused before
+  anything is sent. Only the exact value `true` enables it. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_TRACKING_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
@@ -940,6 +950,14 @@ openssl rand -base64 32
   `intervalDays` (1–90 each) on the awareness objective's ad set, sent as
   `frequency_control_specs`. Only the exact value `true` enables it;
   anything else fails closed, and a create carrying the field is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
+- `META_ATTRIBUTION_SETTING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.attributionSetting` (#964): the conversions
+  objective's ad set attribution window, sent as `attribution_spec`
+  (click-through 1 or 7 days, view-through none or 1 day, engaged-view none
+  or 1 day and only with view-through). Only the exact value `true` enables
+  it; anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
 - `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN

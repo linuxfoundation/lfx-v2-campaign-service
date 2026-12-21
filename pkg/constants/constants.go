@@ -909,6 +909,13 @@ const (
 	// create has exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsTotalBudgetEnabled = "GOOGLE_ADS_TOTAL_BUDGET_ENABLED"
 
+	// EnvGoogleAdsTrackingEnabled opts a deployment IN to googleAdsConfig.trackingUrlTemplate,
+	// finalUrlSuffix and urlCustomParameters (G34): the campaign's tracking template, final URL
+	// suffix and custom parameters, set at create on every channel. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming any of them is
+	// refused before anything upstream exists. Turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsTrackingEnabled = "GOOGLE_ADS_TRACKING_ENABLED"
+
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
 	// exact value "true" enables it; unset or any other value fails closed, and a create carrying
@@ -936,6 +943,14 @@ const (
 	// carrying the field while it is off is a 400 before any job exists, and it is off by default
 	// until the payload is verified against a live ad account. It names no account resource.
 	EnvMetaFrequencyCapEnabled = "META_FREQUENCY_CAP_ENABLED"
+
+	// EnvMetaAttributionSettingEnabled opts a deployment IN to metaConfig.attributionSetting (#964):
+	// the conversions objective's ad set attribution window (attribution_spec: click-through 1 or 7
+	// days, view-through none or 1 day, engaged-view none or 1 day). Same rules as
+	// EnvMetaFrequencyCapEnabled: only the exact value "true" enables it, a create carrying the field
+	// while it is off is a 400 before any job exists, and it is off by default until the payload is
+	// verified against a live ad account. It names no account resource.
+	EnvMetaAttributionSettingEnabled = "META_ATTRIBUTION_SETTING_ENABLED"
 
 	// EnvMetaSpendCapEnabled opts a deployment IN to metaConfig.spendCap (#835): the campaign's
 	// cap, in whole units of the ad account's currency like budget; the service sends it as Meta's
