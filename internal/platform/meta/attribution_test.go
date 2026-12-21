@@ -6,10 +6,12 @@ package meta
 import (
 	"context"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -82,5 +84,52 @@ func TestCreateCampaign_AttributionSettingRefusalsSendNothing(t *testing.T) {
 				t.Fatalf("CreateCampaign = %+v, %v; want a config-invalid pre-flight refusal containing %q", res, err, tc.want)
 			}
 		})
+	}
+}
+
+// TestCreateCampaign_AttributionSettingOnAReusedAdSetWarns: a create that adopts an ad set a prior
+// attempt left sends no ad set write, so the requested window is not applied, and a step says so.
+func TestCreateCampaign_AttributionSettingOnAReusedAdSetWarns(t *testing.T) {
+	var mu sync.Mutex
+	adSetPosts := 0
+	rt := roundTripFunc(func(req *http.Request) (*http.Response, error) {
+		body := `{"id":"120100000000012"}`
+		switch {
+		case req.Method == http.MethodGet && strings.Contains(req.URL.RawQuery, "filtering") && strings.HasSuffix(req.URL.Path, "/campaigns"):
+			body = `{"data":[{"id":"120200000000123","status":"PAUSED","objective":"OUTCOME_SALES"}]}`
+		case req.Method == http.MethodGet && strings.Contains(req.URL.RawQuery, "filtering") && strings.HasSuffix(req.URL.Path, "/adsets"):
+			body = `{"data":[{"id":"120300000000456","status":"PAUSED"}],"paging":{}}`
+		case req.Method == http.MethodGet:
+			body = `{"name":"x"}`
+		case req.Method == http.MethodPost && strings.HasSuffix(req.URL.Path, "/adsets"):
+			mu.Lock()
+			adSetPosts++
+			mu.Unlock()
+		case strings.HasSuffix(req.URL.Path, "/adcreatives"):
+			body = `{"id":"creative_1"}`
+		case strings.HasSuffix(req.URL.Path, "/ads"):
+			body = `{"id":"ad_1"}`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{"Content-Type": []string{"application/json"}}, Body: io.NopCloser(strings.NewReader(body)), Request: req}, nil
+	})
+	c := NewClient(Credentials{AccessToken: "t"}, AccountConfig{AccountID: "act_1", PageID: "100", CurrencyOffset: 100},
+		WithBaseURL("http://meta.test"), WithHTTPClient(&http.Client{Transport: rt}), WithClock(fixedMetaClock()))
+	res, err := c.CreateCampaign(context.Background(), CampaignInput{
+		EventName: "E", Project: "tlf", RegistrationURL: "https://x.example.org/e", GeoTargets: []string{"US"},
+		Budget: 10, StartDate: "2026-08-01", EndDate: "2026-08-31", Variants: []AdVariant{{PrimaryText: "p", Headline: "h"}},
+		Objective: "conversions", PixelID: "1234567890", AttributionSetting: &AttributionSetting{ClickThroughDays: 7},
+		ReconcileByName: true,
+	})
+	if err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	mu.Lock()
+	posts := adSetPosts
+	mu.Unlock()
+	if res.AdSetID != "120300000000456" || posts != 0 {
+		t.Fatalf("ad set = %q with %d ad set POSTs; want the reused 120300000000456 and none", res.AdSetID, posts)
+	}
+	if !anyStepContains(res.Steps, "attribution setting NOT applied to reused ad set 120300000000456") {
+		t.Fatalf("steps = %v; want the attribution warning", res.Steps)
 	}
 }
