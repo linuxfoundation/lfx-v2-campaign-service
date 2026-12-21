@@ -92,7 +92,8 @@ func PrepareTargetingUpdate(t *Targeting, geoURNs, employerExclusions []string) 
 	if err != nil {
 		return nil, err
 	}
-	clean, err := ValidateTargeting(t, employerExclusions)
+	// Not a create: the create-only facets (#975) stay unknown here, as before they existed.
+	clean, err := validateTargeting(t, employerExclusions, false)
 	if err != nil {
 		return nil, err
 	}

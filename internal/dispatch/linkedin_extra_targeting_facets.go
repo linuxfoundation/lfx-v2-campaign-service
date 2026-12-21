@@ -1,0 +1,40 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package dispatch
+
+import (
+	"fmt"
+	"os"
+	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+)
+
+// LinkedIn extra targeting facets at create time (#975): ageRanges, genders and
+// yearsOfExperienceRanges in linkedInConfig.targeting. The value rules live once, in
+// linkedin.ValidateTargeting; this file adds the deployment gate. linkedinTargeting runs it, so
+// PreflightCreate (synchronous 400) and Dispatch (not-created refusal) both refuse before any
+// upstream call.
+
+// linkedinExtraTargetingFacetsEnabled reports whether this deployment opted in. Read per call,
+// like linkedinCreativeRotationEnabled, so it flips without a rebuild.
+func linkedinExtraTargetingFacetsEnabled() bool {
+	return os.Getenv(constants.EnvLinkedInAdsExtraTargetingFacetsEnabled) == "true"
+}
+
+// linkedinExtraTargetingFacetsGate refuses a targeting naming any create-only facet, under include
+// or exclude, while the deployment gate is off. The refusal is a domain.ErrCreateConfigInvalid
+// wrapped as a PreflightRefusal, like every other linkedInConfig.targeting refusal.
+func linkedinExtraTargetingFacetsGate(t *linkedin.Targeting) error {
+	used := linkedin.ExtraTargetingFacetsUsed(t)
+	if len(used) == 0 || linkedinExtraTargetingFacetsEnabled() {
+		return nil
+	}
+	env := constants.EnvLinkedInAdsExtraTargetingFacetsEnabled
+	return domain.WrapPreflightRefusal(fmt.Errorf(
+		"%w: linkedInConfig.targeting facet %s disabled on this deployment (%s is not \"true\"); omit it, or ask an operator to set %s to \"true\"",
+		domain.ErrCreateConfigInvalid, strings.Join(used, ", "), env, env))
+}

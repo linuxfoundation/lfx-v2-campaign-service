@@ -1301,6 +1301,12 @@ const (
 	// job exists. Off, every create sends no creativeSelection (LinkedIn's default), as it always has.
 	EnvLinkedInAdsCreativeRotationEnabled = "LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED"
 
+	// EnvLinkedInAdsExtraTargetingFacetsEnabled opts a deployment IN to the create-only
+	// linkedInConfig.targeting facets ageRanges, genders and yearsOfExperienceRanges (#975). Only the
+	// exact value "true" enables them; unset or any other value fails closed, and a create naming any
+	// of them is refused before a job exists. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsExtraTargetingFacetsEnabled = "LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED"
+
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional
 	// linkedInConfig.leadGenCallToAction), and the lead form picker read. Only the exact value
