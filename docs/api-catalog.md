@@ -4382,6 +4382,17 @@ frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918). At most 
                                   cap. REFUSED before any request, `{}` included and on any
                                   channel, unless the deployment sets
                                   GOOGLE_ADS_FREQUENCY_CAP_ENABLED to exactly `"true"`.
+lifetimeBudget?: boolean         — OPTIONAL (G16, #956). `true` makes `budget` the campaign TOTAL
+                                  for the whole flight: the budget is created with `period`
+                                  `CUSTOM_PERIOD` and `totalAmountMicros` instead of a daily
+                                  `amountMicros`, and the row's `budget_type` is `lifetime`. False or
+                                  omitted keeps the daily budget, byte for byte. SEARCH, PERFORMANCE
+                                  MAX and DEMAND GEN only; REFUSED before any request on `display` and
+                                  `video`, without both `startDate` and `endDate`, or for a flight
+                                  (both days counted) under 3 days or over 90 (365 on Demand Gen).
+                                  Google allows no change of budget type later. REFUSED before any
+                                  request, on any channel, unless the deployment sets
+                                  GOOGLE_ADS_TOTAL_BUDGET_ENABLED to exactly `"true"`.
 searchAssets?:                  — OPTIONAL Search campaign image, logo and name assets (#477), each
   {adImages?: ImageRef[],         linked to the CAMPAIGN. SEARCH ONLY, and REFUSED on every other
    landscapeAdImages?:            `channel` before any request (the other channels carry their own

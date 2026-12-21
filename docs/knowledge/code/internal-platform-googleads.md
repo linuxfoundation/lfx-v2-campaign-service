@@ -3952,6 +3952,22 @@ validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.f
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
 
+**A campaign total budget at create (`total_budget.go`, G16, #956).** `CampaignInput.LifetimeBudget`
+(the dispatcher's `googleAdsConfig.lifetimeBudget` behind `GOOGLE_ADS_TOTAL_BUDGET_ENABLED`) makes
+`Budget` the total for the flight. `validateTotalBudget` in the shared preflight refuses it on
+Display and Video (Google offers total budgets on Search, Performance Max, Demand Gen, Shopping and
+YouTube; this client's Video campaign is a Video action campaign), without both `StartDate` and
+`EndDate` (Google's `END_DATE_TIME_REQUIRED_FOR_TOTAL_BUDGET` would land after the budget), and for
+a flight outside 3..90 days, both days counted (365 on Demand Gen; Google's
+`DURATION_TOO_LONG_FOR_TOTAL_BUDGET`). Accepted, the Search, Performance Max and Demand Gen
+cascades send the budget through `campaignBudgetCreate.withTotal`: `period: CUSTOM_PERIOD` and
+`totalAmountMicros` instead of `amountMicros`, still `explicitlyShared: false`, and the step
+reads `… total for the flight`. A daily budget's body is unchanged (`amountMicros` is
+`omitempty`, and a daily amount is always > 0). The DUPLICATE_NAME reuse and the unreadable-2xx
+recovery (`budget_lookup.go`) still accept only DAILY budgets, so on a total budget they refuse
+rather than adopt: a retry of a total-budget create that left an orphan budget fails as before
+#540's reuse existed.
+
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
 

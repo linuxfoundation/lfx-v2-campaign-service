@@ -1313,6 +1313,15 @@ verbatim; the channel, range and unit refusals are the client's `validateFrequen
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
 
+`GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (G16, #956, `googleAdsTotalBudgetEnabled`) gates
+`googleAdsConfig.lifetimeBudget` the same way: `true` on any channel is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on the
+flag is mapped to `googleads.CampaignInput.LifetimeBudget` verbatim (the channel, date and duration
+refusals are the client's `validateTotalBudget`), and `applyCampaignConfig` records the row's
+`budget_type` as `lifetime` on both the create and the adoption path. It names no account
+resource, so it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TotalBudgetGate` and
+`TestGoogleAds_TotalBudgetRecordedAsLifetime`.
+
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
 meets this brief's own stuck campaign add the missing responsive display ad to the existing ad
