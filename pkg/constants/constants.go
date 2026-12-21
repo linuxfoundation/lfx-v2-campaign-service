@@ -634,6 +634,16 @@ const (
 	// no live add has run yet. Turn it on per environment, in lfx-v2-argocd.
 	EnvGoogleAdsKeywordAddEnabled = "GOOGLE_ADS_KEYWORD_ADD_ENABLED"
 
+	// EnvGoogleAdsNegativeKeywordRemoveEnabled opts a deployment IN to the negative keyword edits on
+	// a live Google Ads campaign this service created (G29, #955): removing negative keyword criteria
+	// the campaign holds (POST .../negative-keywords/removals) and attaching or detaching shared
+	// negative keyword lists (POST .../shared-negative-lists). Only the exact value "true" enables
+	// them; otherwise both answer 400 before Google is contacted. A gate of its own because a
+	// removal or a detach WIDENS delivery on a live paid campaign and no live edit has run yet.
+	// The read of the campaign's negatives (GET .../google-negatives) is not gated. Turn it on per
+	// environment, in lfx-v2-argocd.
+	EnvGoogleAdsNegativeKeywordRemoveEnabled = "GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED"
+
 	// EnvRedditTargetingUpdateEnabled opts a deployment IN to the Reddit arm of
 	// update-campaign-targeting (#903): PATCH .../campaigns/{campaign_id}/targeting with
 	// reddit_targeting replaces the communities, interests, geolocations and excluded

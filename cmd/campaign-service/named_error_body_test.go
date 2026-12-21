@@ -73,6 +73,10 @@ func TestNamedErrorBodies_AreTheGeneratedBodies(t *testing.T) {
 	briefEndpoints.AdoptCampaign = failingEndpoint(adoptConflict)
 	briefEndpoints.ApproveBrief = failingEndpoint(indexPending)
 	briefEndpoints.DeleteCampaign = failingEndpoint(indexRejected)
+	// change-google-shared-negative-lists (G29, #955) refuses a caller without global_marketing_ops
+	// with briefs.ForbiddenError, which must reach the wire as the declared 403, not a 500.
+	sharedNegativesForbidden := &briefsvc.ForbiddenError{Code: "403", Message: "global_marketing_ops is required to change shared negative keyword lists"}
+	briefEndpoints.ChangeGoogleSharedNegativeLists = failingEndpoint(sharedNegativesForbidden)
 	audienceEndpoints := audiencesvc.NewEndpoints(service.NewAudienceService(nil))
 	audienceEndpoints.GetAudience = failingEndpoint(notFound)
 	campaignEndpoints := svc.NewEndpoints(service.NewCampaignService(nil))
@@ -108,6 +112,8 @@ func TestNamedErrorBodies_AreTheGeneratedBodies(t *testing.T) {
 			http.StatusGatewayTimeout, "IndexPending", briefsvcsvr.NewApproveBriefIndexPendingResponseBody(indexPending)},
 		{"briefs x-sync index rejected", http.MethodDelete, "/projects/cncf/briefs/" + briefID + "/campaigns/" + audienceID, "",
 			http.StatusBadGateway, "IndexRejected", briefsvcsvr.NewDeleteCampaignIndexRejectedResponseBody(indexRejected)},
+		{"briefs shared negative lists forbidden", http.MethodPost, "/projects/cncf/briefs/" + briefID + "/campaigns/" + audienceID + "/shared-negative-lists", `{"attach":["customers/8666746580/sharedSets/11223344"]}`,
+			http.StatusForbidden, "Forbidden", briefsvcsvr.NewChangeGoogleSharedNegativeListsForbiddenResponseBody(sharedNegativesForbidden)},
 		{"audiences not found", http.MethodGet, "/projects/cncf/briefs/" + briefID + "/audiences/" + audienceID, "",
 			http.StatusNotFound, "NotFound", audiencesvcsvr.NewGetAudienceNotFoundResponseBody(notFound)},
 		{"campaign svc service unavailable", http.MethodGet, "/readyz", "",

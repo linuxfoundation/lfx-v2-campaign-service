@@ -88,6 +88,13 @@ exactly `"true"` enables it, read per call (`googleAdsKeywordAddEnabled` in
 `internal/dispatch/googleads_keyword_add.go`); off, the endpoint answers 400 before Google is
 contacted.
 
+`GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` defaults to `"false"` (G29, #955): it opts a cluster
+in to removing negative keyword criteria from, and attaching or detaching shared negative keyword
+lists on, a live Google Ads campaign this service created. Only exactly `"true"` enables it, read
+per call (`googleAdsNegativeKeywordRemoveEnabled` in
+`internal/dispatch/googleads_negative_edits.go`); off, both writes answer 400 before Google is
+contacted.
+
 `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is a plain feature gate, defaulting to `"false"`
 (#459): it opts a cluster in to `googleAdsConfig.demandGenAudience`, one existing Google Ads
 Audience on a Demand Gen ad group. It is a per-deployment opt-in, turned on by setting it to

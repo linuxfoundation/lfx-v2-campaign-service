@@ -600,6 +600,16 @@ openssl rand -base64 32
   groups' live keywords and allows the activation if one is ENABLED (#930); a
   failed read refuses it. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_KEYWORD_ADD_ENABLED.value`).
+- `GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to the negative keyword edits on a live Google Ads campaign
+  this service created (G29, #955): `POST .../negative-keywords/removals`
+  (`remove-google-negative-keywords`) removes negative keyword criteria the
+  campaign holds, and `POST .../shared-negative-lists`
+  (`change-google-shared-negative-lists`, global_marketing_ops only) attaches
+  or detaches shared negative keyword lists. Only the exact value `true`
+  enables them; otherwise both answer 400 before Google is contacted. The read
+  (`GET .../google-negatives`) is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED.value`).
 - `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of `update-campaign-targeting` (#903):
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`

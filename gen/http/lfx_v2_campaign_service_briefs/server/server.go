@@ -83,6 +83,9 @@ type Server struct {
 	GetGoogleBidStrategy             http.Handler
 	UpdateGoogleBidStrategy          http.Handler
 	GetCampaignConversionsByAction   http.Handler
+	GetGoogleCampaignNegatives       http.Handler
+	RemoveGoogleNegativeKeywords     http.Handler
+	ChangeGoogleSharedNegativeLists  http.Handler
 }
 
 // MountPoint holds information about the mounted endpoints.
@@ -175,6 +178,9 @@ func New(
 			{"GetGoogleBidStrategy", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy"},
 			{"UpdateGoogleBidStrategy", "PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy"},
 			{"GetCampaignConversionsByAction", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversions-by-action"},
+			{"GetGoogleCampaignNegatives", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-negatives"},
+			{"RemoveGoogleNegativeKeywords", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/negative-keywords/removals"},
+			{"ChangeGoogleSharedNegativeLists", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/shared-negative-lists"},
 		},
 		CreateBrief:                      NewCreateBriefHandler(e.CreateBrief, mux, decoder, encoder, errhandler, formatter),
 		FindBrief:                        NewFindBriefHandler(e.FindBrief, mux, decoder, encoder, errhandler, formatter),
@@ -239,6 +245,9 @@ func New(
 		GetGoogleBidStrategy:             NewGetGoogleBidStrategyHandler(e.GetGoogleBidStrategy, mux, decoder, encoder, errhandler, formatter),
 		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyHandler(e.UpdateGoogleBidStrategy, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionHandler(e.GetCampaignConversionsByAction, mux, decoder, encoder, errhandler, formatter),
+		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesHandler(e.GetGoogleCampaignNegatives, mux, decoder, encoder, errhandler, formatter),
+		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsHandler(e.RemoveGoogleNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
+		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsHandler(e.ChangeGoogleSharedNegativeLists, mux, decoder, encoder, errhandler, formatter),
 	}
 }
 
@@ -310,6 +319,9 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetGoogleBidStrategy = m(s.GetGoogleBidStrategy)
 	s.UpdateGoogleBidStrategy = m(s.UpdateGoogleBidStrategy)
 	s.GetCampaignConversionsByAction = m(s.GetCampaignConversionsByAction)
+	s.GetGoogleCampaignNegatives = m(s.GetGoogleCampaignNegatives)
+	s.RemoveGoogleNegativeKeywords = m(s.RemoveGoogleNegativeKeywords)
+	s.ChangeGoogleSharedNegativeLists = m(s.ChangeGoogleSharedNegativeLists)
 }
 
 // MethodNames returns the methods served.
@@ -381,6 +393,9 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetGoogleBidStrategyHandler(mux, h.GetGoogleBidStrategy)
 	MountUpdateGoogleBidStrategyHandler(mux, h.UpdateGoogleBidStrategy)
 	MountGetCampaignConversionsByActionHandler(mux, h.GetCampaignConversionsByAction)
+	MountGetGoogleCampaignNegativesHandler(mux, h.GetGoogleCampaignNegatives)
+	MountRemoveGoogleNegativeKeywordsHandler(mux, h.RemoveGoogleNegativeKeywords)
+	MountChangeGoogleSharedNegativeListsHandler(mux, h.ChangeGoogleSharedNegativeLists)
 }
 
 // Mount configures the mux to serve the lfx-v2-campaign-service-briefs
@@ -3779,6 +3794,171 @@ func NewGetCampaignConversionsByActionHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-conversions-by-action")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetGoogleCampaignNegativesHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
+// endpoint.
+func MountGetGoogleCampaignNegativesHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-negatives", f)
+}
+
+// NewGetGoogleCampaignNegativesHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-google-campaign-negatives" endpoint.
+func NewGetGoogleCampaignNegativesHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetGoogleCampaignNegativesRequest(mux, decoder)
+		encodeResponse = EncodeGetGoogleCampaignNegativesResponse(encoder)
+		encodeError    = EncodeGetGoogleCampaignNegativesError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-google-campaign-negatives")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountRemoveGoogleNegativeKeywordsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
+// endpoint.
+func MountRemoveGoogleNegativeKeywordsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/negative-keywords/removals", f)
+}
+
+// NewRemoveGoogleNegativeKeywordsHandler creates a HTTP handler which loads
+// the HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "remove-google-negative-keywords" endpoint.
+func NewRemoveGoogleNegativeKeywordsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeRemoveGoogleNegativeKeywordsRequest(mux, decoder)
+		encodeResponse = EncodeRemoveGoogleNegativeKeywordsResponse(encoder)
+		encodeError    = EncodeRemoveGoogleNegativeKeywordsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "remove-google-negative-keywords")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountChangeGoogleSharedNegativeListsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint.
+func MountChangeGoogleSharedNegativeListsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/shared-negative-lists", f)
+}
+
+// NewChangeGoogleSharedNegativeListsHandler creates a HTTP handler which loads
+// the HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "change-google-shared-negative-lists" endpoint.
+func NewChangeGoogleSharedNegativeListsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeChangeGoogleSharedNegativeListsRequest(mux, decoder)
+		encodeResponse = EncodeChangeGoogleSharedNegativeListsResponse(encoder)
+		encodeError    = EncodeChangeGoogleSharedNegativeListsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "change-google-shared-negative-lists")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {
