@@ -37,6 +37,23 @@ func TestValidateCreativeSelection(t *testing.T) {
 	}
 }
 
+// TestValidateCreativeSelection_WithholdsSecretShapedInput: the refusal is copied into job
+// errors, so a pasted token or signed URL must not be echoed back.
+func TestValidateCreativeSelection_WithholdsSecretShapedInput(t *testing.T) {
+	for _, v := range []string{
+		"https://example.com/a?X-Amz-Signature=deadbeefdeadbeefdeadbeef",
+		"Bearer AQXdeadbeefdeadbeefdeadbeefdeadbeefdeadbeef",
+	} {
+		err := ValidateCreativeSelection(v)
+		if err == nil {
+			t.Fatalf("ValidateCreativeSelection(%q) accepted", v)
+		}
+		if strings.Contains(err.Error(), v) || !strings.Contains(err.Error(), "(value withheld)") {
+			t.Errorf("ValidateCreativeSelection(%q) = %v, want the value withheld", v, err)
+		}
+	}
+}
+
 // TestApplyCreativeSelection pins the body: the key only when a value was chosen.
 func TestApplyCreativeSelection(t *testing.T) {
 	for _, tc := range []struct {

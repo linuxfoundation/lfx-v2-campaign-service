@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
 
 // Creative rotation at create time (#963).
@@ -39,13 +41,14 @@ const (
 var ErrCreativeSelectionInvalid = errors.New("linkedin: creative selection not accepted")
 
 // ValidateCreativeSelection refuses a value outside the two LinkedIn documents. "" means not
-// chosen and is accepted. The value must be spelled exactly as LinkedIn spells it.
+// chosen and is accepted. The value must be spelled exactly as LinkedIn spells it. The rejected
+// value is echoed only through domain.CallerValue, so a pasted token or signed URL is withheld.
 func ValidateCreativeSelection(v string) error {
 	switch v {
 	case "", CreativeSelectionOptimized, CreativeSelectionRoundRobin:
 		return nil
 	}
-	return fmt.Errorf("%w: %s %q: must be %s", ErrCreativeSelectionInvalid, FieldCreativeSelection, v,
+	return fmt.Errorf("%w: %s %s: must be %s", ErrCreativeSelectionInvalid, FieldCreativeSelection, domain.CallerValue(v),
 		strings.Join([]string{CreativeSelectionOptimized, CreativeSelectionRoundRobin}, " or "))
 }
 
