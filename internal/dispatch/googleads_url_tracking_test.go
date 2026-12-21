@@ -84,3 +84,61 @@ func TestGoogleAds_TrackingRefusesLFXUTMKey(t *testing.T) {
 		t.Error("the refusal must happen BEFORE the budget mutate")
 	}
 }
+
+// config_snapshot is unencrypted: the tracking keeps its shape and drops every value a token
+// could ride in, alone as well as beside other sanitized fields, while the config sent to
+// Google keeps the full values.
+func TestGoogleAdsSnapshotConfig_RedactsTracking(t *testing.T) {
+	for _, tc := range []struct{ name, tpl, wantTpl string }{
+		{"redirect", "https://t.example.com/click/s3cr3t?token=s3cr3t&u={lpurl}", "https://t.example.com"},
+		{"lpurl", "{lpurl}?token=s3cr3t", "{lpurl}"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cfg := googleAdsConfig{
+				TrackingURLTemplate: tc.tpl,
+				FinalURLSuffix:      "ref=s3cr3t&src=x",
+				URLCustomParameters: []googleAdsCustomParameterConfig{{Key: "tok", Value: "s3cr3t"}},
+			}
+			snap := googleAdsSnapshotConfig(cfg)
+			if snap.TrackingURLTemplate != tc.wantTpl {
+				t.Errorf("template = %q, want %q", snap.TrackingURLTemplate, tc.wantTpl)
+			}
+			if snap.FinalURLSuffix != "ref=&src=" {
+				t.Errorf("suffix = %q, want ref=&src=", snap.FinalURLSuffix)
+			}
+			if len(snap.URLCustomParameters) != 1 || snap.URLCustomParameters[0] != (googleAdsCustomParameterConfig{Key: "tok"}) {
+				t.Errorf("custom parameters = %+v, want the key alone", snap.URLCustomParameters)
+			}
+			if cfg.TrackingURLTemplate != tc.tpl || cfg.FinalURLSuffix != "ref=s3cr3t&src=x" || cfg.URLCustomParameters[0].Value != "s3cr3t" {
+				t.Errorf("the outbound config was changed: %+v", cfg)
+			}
+		})
+	}
+}
+
+// G34 beside G16: one create carrying both a total budget and tracking sends both, the total on
+// the budget and the tracking on the campaign.
+func TestGoogleAds_TrackingWithTotalBudget(t *testing.T) {
+	setGateEnv(t, constants.EnvGoogleAdsTrackingEnabled, "true")
+	setGateEnv(t, constants.EnvGoogleAdsTotalBudgetEnabled, "true")
+	opts, cap := targetingServers(t)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	cfg := `{"googleAdsConfig":{"budget":500,"lifetimeBudget":true,"startDate":"2027-01-01","endDate":"2027-01-31",` +
+		`"trackingUrlTemplate":"{lpurl}?src={_src}","urlCustomParameters":[{"key":"src","value":"kubecon"}]}}`
+	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, json.RawMessage(cfg))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if camp.BudgetType == nil || *camp.BudgetType != model.BudgetLifetime {
+		t.Errorf("budget type = %v, want lifetime", camp.BudgetType)
+	}
+	if !strings.Contains(string(camp.Result), "500.00 total for the flight") {
+		t.Errorf("result = %s, want the total budget step", camp.Result)
+	}
+	cap.mu.Lock()
+	defer cap.mu.Unlock()
+	want := `"trackingUrlTemplate":"{lpurl}?src={_src}"`
+	if len(cap.campaigns) != 1 || !strings.Contains(string(cap.campaigns[0]), want) {
+		t.Errorf("campaign creates = %s, want %s", cap.campaigns, want)
+	}
+}

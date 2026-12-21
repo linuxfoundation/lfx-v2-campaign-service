@@ -5,6 +5,7 @@ package googleads
 
 import (
 	"fmt"
+	"net/url"
 	"strings"
 	"unicode"
 	"unicode/utf8"
@@ -142,7 +143,8 @@ func (f trackingFields) set() bool {
 // validateURLTracking refuses tracking the create cannot send and returns the payload fields:
 //   - a template must start with a final-URL tag or https:// and contain a final-URL tag;
 //   - a suffix is key=value pairs joined by &, with no leading ? or & and no #;
-//   - neither may hold whitespace, run past MaxTrackingURLLength, or name one of lfxUTMKeys;
+//   - neither may hold whitespace, run past MaxTrackingURLLength, or name one of lfxUTMKeys
+//     (checkTrackingKeys: keys are percent-decoded first, and a key holding a {tag} is refused);
 //   - at most MaxCustomParameters custom parameters, each with a unique alphanumeric key of 1 to
 //     MaxCustomParameterKeyLen characters that is not one of reservedCustomParameterKeys, and a
 //     value of 1 to MaxCustomParameterValueLen characters without whitespace or
@@ -163,9 +165,10 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 		if !containsAny(lower, lpurlTags) {
 			return f, fmt.Errorf("google-ads: trackingUrlTemplate must contain {lpurl} (or another tag that inserts the final URL)")
 		}
-		// Every ?- or &-separated part, so `{lpurl}&utm_source=x` is caught as well as `?utm_source=x`.
-		if key := lfxUTMKeyIn(tpl); key != "" {
-			return f, fmt.Errorf("google-ads: trackingUrlTemplate must not set %s; LFX sets it on every final URL", key)
+		// Every ?- or &-separated part after the leading final-URL tag or https:// base, so
+		// `{lpurl}&utm_source=x` is caught as well as `?utm_source=x`.
+		if err := checkTrackingKeys("trackingUrlTemplate", tpl, true); err != nil {
+			return f, err
 		}
 		f.TrackingURLTemplate = tpl
 	}
@@ -181,8 +184,8 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 				return f, fmt.Errorf("google-ads: finalUrlSuffix must be key=value pairs joined by &")
 			}
 		}
-		if key := lfxUTMKeyIn(suffix); key != "" {
-			return f, fmt.Errorf("google-ads: finalUrlSuffix must not set %s; LFX sets it on every final URL", key)
+		if err := checkTrackingKeys("finalUrlSuffix", suffix, false); err != nil {
+			return f, err
 		}
 		f.FinalURLSuffix = suffix
 	}
@@ -224,19 +227,38 @@ func checkTrackingText(field, s string) error {
 	return nil
 }
 
-// lfxUTMKeyIn returns the first of lfxUTMKeys named as a key in any ?- or &-separated part of s,
-// compared without case, or "" for none.
-func lfxUTMKeyIn(s string) string {
-	for _, pair := range strings.FieldsFunc(s, func(r rune) bool { return r == '?' || r == '&' }) {
-		key, _, _ := strings.Cut(pair, "=")
+// checkTrackingKeys refuses a template or suffix whose ?- or &-separated parts set one of
+// lfxUTMKeys, compared without case. hasBase skips the first part, a template's leading
+// final-URL tag or https:// URL, which is not a key.
+//
+// Each key is percent-decoded before the comparison, because the landing page decodes it:
+// `utm%5Fsource` or `%75tm_source` is utm_source by the time analytics reads it. A key that
+// does not decode is refused rather than compared undecoded. A key holding a `{` or `}` is
+// refused too: Google substitutes ValueTrack tags and custom parameters ({_name}) before the
+// click, so `{_k}` or `utm_{_k}` would become whatever the parameter says, utm_source included,
+// which no check here can see. Tags stay allowed in VALUES, where a custom parameter value
+// cannot add a key (it may not hold &, =, ? or #).
+func checkTrackingKeys(field, s string, hasBase bool) error {
+	for i, pair := range strings.FieldsFunc(s, func(r rune) bool { return r == '?' || r == '&' }) {
+		if i == 0 && hasBase {
+			continue
+		}
+		raw, _, _ := strings.Cut(pair, "=")
+		if strings.ContainsAny(raw, "{}") {
+			return fmt.Errorf("google-ads: %s must not use a {tag} in a parameter name", field)
+		}
+		key, err := url.QueryUnescape(raw)
+		if err != nil {
+			return fmt.Errorf("google-ads: %s has a malformed percent-escape in a parameter name", field)
+		}
 		key = strings.ToLower(key)
 		for _, k := range lfxUTMKeys {
 			if key == k {
-				return k
+				return fmt.Errorf("google-ads: %s must not set %s; LFX sets it on every final URL", field, k)
 			}
 		}
 	}
-	return ""
+	return nil
 }
 
 func isCustomParameterKey(k string) bool {

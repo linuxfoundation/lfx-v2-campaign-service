@@ -55,6 +55,16 @@ func TestValidateURLTracking_Refuses(t *testing.T) {
 		{"suffix fragment", "no #", URLTracking{FinalURLSuffix: "a=b#c"}},
 		{"suffix no value", "key=value pairs", URLTracking{FinalURLSuffix: "a=b&c"}},
 		{"suffix utm key", "must not set utm_term", URLTracking{FinalURLSuffix: "a=b&utm_term=x"}},
+		// Percent-encoded names decode to an LFX key on the landing page.
+		{"suffix encoded utm key", "must not set utm_source", URLTracking{FinalURLSuffix: "%75tm_source=x"}},
+		{"suffix encoded underscore", "must not set utm_medium", URLTracking{FinalURLSuffix: "a=b&utm%5Fmedium=x"}},
+		{"template encoded utm key", "must not set utm_campaign", URLTracking{TrackingURLTemplate: "{lpurl}?utm%5Fcampaign=x"}},
+		{"suffix bad escape", "malformed percent-escape", URLTracking{FinalURLSuffix: "utm%zzsource=x"}},
+		{"template bad escape", "malformed percent-escape", URLTracking{TrackingURLTemplate: "{lpurl}?a%G1=x"}},
+		// A tag in a name becomes whatever Google substitutes, an LFX key included.
+		{"template tag key", "{tag} in a parameter name", URLTracking{TrackingURLTemplate: "{lpurl}?{_k}=x"}},
+		{"template partial tag key", "{tag} in a parameter name", URLTracking{TrackingURLTemplate: "{lpurl}&utm_{_k}=x"}},
+		{"suffix tag key", "{tag} in a parameter name", URLTracking{FinalURLSuffix: "a=b&utm_{_k}=x"}},
 		{"nine parameters", "at most 8", URLTracking{CustomParameters: nine}},
 		{"key underscore", "letters or digits", URLTracking{CustomParameters: []CustomParameter{{"my_key", "v"}}}},
 		{"key too long", "letters or digits", URLTracking{CustomParameters: []CustomParameter{{strings.Repeat("k", 17), "v"}}}},

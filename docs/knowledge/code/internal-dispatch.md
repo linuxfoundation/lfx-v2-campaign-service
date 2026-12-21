@@ -1327,7 +1327,10 @@ resource, so it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_Tot
 any of them set, an empty `urlCustomParameters` list included, is refused through
 `googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on they
 are mapped to `googleads.CampaignInput.Tracking` verbatim; the format refusals are the client's
-`validateURLTracking`. They name no account resource, so they are in
+`validateURLTracking`. `googleAdsSnapshotConfig` stores only their shape in config_snapshot: an
+https:// template reduced to scheme+host (an `{lpurl}` one to the tag alone), the suffix's keys
+with empty values, and the custom parameters' keys (`TestGoogleAdsSnapshotConfig_RedactsTracking`).
+They name no account resource, so they are in
 `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TrackingGate` and
 `TestGoogleAds_TrackingReachesTheCampaign`.
 

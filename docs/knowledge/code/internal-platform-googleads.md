@@ -3986,7 +3986,10 @@ dispatcher's googleAdsConfig fields behind `GOOGLE_ADS_TRACKING_ENABLED`) is che
 (`{lpurl}` and its variants) or https:// and contain one; a suffix is `key=value` pairs joined by
 `&` with no leading `?`/`&` and no `#`; neither may hold whitespace, run past 2048 characters, or
 set one of the utm_ keys `buildTaggedFinalURL` puts on every final URL (the automatic UTMs stay
-and are never duplicated, the template checked across every `?`/`&` part); at most 8 custom
+and are never duplicated, the template checked across every `?`/`&` part after its base, each
+parameter name percent-decoded first and refused when it holds a `{tag}` or a malformed escape,
+in `checkTrackingKeys`: `utm%5Fsource` and `utm_{_k}` would both reach the landing page as an
+LFX key); at most 8 custom
 parameters with unique alphanumeric keys of 1–16 characters (Google's limits), none of them
 `utmcampaign` in any case (the account template fills utm_campaign from it, #828), and values of
 1–250 characters without whitespace, `&`, `=`, `?` or `#` (which would add query keys when

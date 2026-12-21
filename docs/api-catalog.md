@@ -4402,10 +4402,11 @@ trackingUrlTemplate?: string    — OPTIONAL, every channel (G34, #953). The cam
                                   template. Starts with `{lpurl}` (or another final-URL tag) or
                                   https://, contains a final-URL tag, at most 2048 characters, no
                                   spaces, and sets none of utm_source, utm_medium, utm_campaign,
-                                  utm_term, utm_content (LFX sets those on every final URL).
+                                  utm_term, utm_content (LFX sets those on every final URL),
+                                  percent-encoded or not. A parameter name may not hold a `{tag}`.
 finalUrlSuffix?: string         — OPTIONAL, every channel (G34). key=value pairs joined by `&`, no
                                   leading `?` or `&`, no `#`, no spaces, at most 2048 characters,
-                                  and none of the LFX utm_ keys above.
+                                  and none of the LFX utm_ keys above (same name rules).
 urlCustomParameters?:           — OPTIONAL, every channel (G34). At most 8; each key 1 to 16
   [{key, value}]                  letters or digits, unique, and not `utmcampaign` (any case: the
                                   account template fills utm_campaign from it, #828); each value 1
