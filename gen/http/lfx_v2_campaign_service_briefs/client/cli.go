@@ -4099,3 +4099,74 @@ func BuildUpdateGoogleBidStrategyPayload(lfxV2CampaignServiceBriefsUpdateGoogleB
 
 	return v, nil
 }
+
+// BuildGetCampaignConversionsByActionPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-conversions-by-action endpoint
+// from CLI flags.
+func BuildGetCampaignConversionsByActionPayload(lfxV2CampaignServiceBriefsGetCampaignConversionsByActionProjectID *string, lfxV2CampaignServiceBriefsGetCampaignConversionsByActionBriefID *string, lfxV2CampaignServiceBriefsGetCampaignConversionsByActionCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignConversionsByActionDays *string, lfxV2CampaignServiceBriefsGetCampaignConversionsByActionBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionsByActionProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignConversionsByActionProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionsByActionBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignConversionsByActionBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionsByActionCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignConversionsByActionCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var days *int
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionsByActionDays != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceBriefsGetCampaignConversionsByActionDays, 10, strconv.IntSize)
+			val := int(v)
+			days = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for days, must be INT")
+			}
+			if val < 7 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 7, true))
+			}
+			if val > 90 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 90, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionsByActionBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignConversionsByActionBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v, nil
+}

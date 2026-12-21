@@ -187,6 +187,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.GetCampaignConversionPerformance(),
 			brHTTP.GetGoogleBidStrategy(),
 			brHTTP.UpdateGoogleBidStrategy(),
+			brHTTP.GetCampaignConversionsByAction(),
 		),
 		token:   token,
 		host:    host,

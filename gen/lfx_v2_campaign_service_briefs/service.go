@@ -1699,6 +1699,29 @@ type Service interface {
 	// is missing or unusable or credentials cannot be decrypted. **503** when
 	// Google could not be read or its answer could not be trusted.
 	UpdateGoogleBidStrategy(context.Context, *UpdateGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error)
+	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
+	// row G20): per conversion action its id and name, conversions, all
+	// conversions and conversion value, plus the campaign's view-through
+	// conversions (Google cannot segment those by action, so they are
+	// campaign-level), over the same trailing `days` window as the account monitor
+	// (UTC days, today included). After a check that Google still holds the
+	// campaign ENABLED or PAUSED, one GAQL query on `campaign` segmented by
+	// segments.conversion_action and one unsegmented query for view-through
+	// conversions, both filtered on the campaign's Google id. Every returned row
+	// must name this campaign, because the Google Ads customer is shared across
+	// foundations. A pure read: nothing is persisted and nothing but the reads is
+	// sent to Google, so there is no feature flag. Google Ads only: a campaign on
+	// any other platform is **400**. **409** when the campaign is not provisioned,
+	// does not record the customer it was created under (re-dispatch), belongs to
+	// a different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF
+	// system connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// row for another campaign, a row missing a canonical conversion action, the
+	// same action twice, more than one view-through row, or an unreadable or
+	// negative metric).
+	GetCampaignConversionsByAction(context.Context, *GetCampaignConversionsByActionPayload) (res *CampaignConversionsByAction, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1721,7 +1744,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [62]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-bid-strategy", "update-google-bid-strategy"}
+var MethodNames = [63]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2176,6 +2199,41 @@ type CampaignConversionPerformance struct {
 	// rule id. A rule with nothing to report is ABSENT (LinkedIn omits it), so
 	// read a rule associated with the campaign but missing here as no conversions.
 	ConversionRules []*ConversionRulePerformanceRow
+}
+
+// CampaignConversionsByAction is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action
+// method.
+type CampaignConversionsByAction struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `conversions_value`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// metrics.view_through_conversions for the whole campaign over the window.
+	// Campaign-level only: Google cannot segment view-through conversions by
+	// conversion action.
+	ViewThroughConversions int64
+	// Every conversion action Google reported for the campaign in the window, by
+	// conversions, then all conversions, both descending, then id; at most 100. An
+	// action with nothing to report is ABSENT (Google omits it).
+	Actions []*ConversionActionRow
+	// True when the campaign had more than 100 conversion actions in the window;
+	// `actions` holds the first 100 by conversions.
+	Truncated bool
 }
 
 type CampaignCreateInput struct {
@@ -3495,6 +3553,24 @@ type ConnServiceUnavailableError struct {
 	Message string
 }
 
+type ConversionActionRow struct {
+	// Google's id of the conversion action (segments.conversion_action), the tail
+	// of customers/<customer>/conversionActions/<id>.
+	ConversionActionID string
+	// The conversion action's name (segments.conversion_action_name), as Google
+	// reported it. ABSENT when Google returned none.
+	ConversionActionName *string
+	// metrics.conversions for this action over the window: the conversions Google
+	// counts toward bidding. Fractional under data-driven attribution.
+	Conversions float64
+	// metrics.all_conversions for this action: every conversion, including ones
+	// not counted in `conversions`.
+	AllConversions float64
+	// metrics.conversions_value for this action, in the Google Ads customer's own
+	// currency, named by `currency`.
+	ConversionsValue float64
+}
+
 type ConversionRulePerformanceRow struct {
 	// LinkedIn's numeric conversion rule id, the tail of
 	// urn:lla:llaPartnerConversion:<id> — the id linkedInConfig.conversions and
@@ -4213,6 +4289,23 @@ type GetCampaignAdStrengthPayload struct {
 // lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
 // method.
 type GetCampaignConversionPerformancePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
+}
+
+// GetCampaignConversionsByActionPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action
+// method.
+type GetCampaignConversionsByActionPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
 	// Project UUID or slug that scopes the connection

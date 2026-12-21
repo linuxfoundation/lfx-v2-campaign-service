@@ -318,3 +318,8 @@ func GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID string, briefI
 func UpdateGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-bid-strategy", projectID, briefID, campaignID)
 }
+
+// GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action HTTP endpoint.
+func GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversions-by-action", projectID, briefID, campaignID)
+}

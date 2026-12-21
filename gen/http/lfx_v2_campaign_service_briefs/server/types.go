@@ -2488,6 +2488,41 @@ type UpdateGoogleBidStrategyResponseBody struct {
 	AllowedStrategies []string `form:"allowed_strategies" json:"allowed_strategies" xml:"allowed_strategies"`
 }
 
+// GetCampaignConversionsByActionResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body.
+type GetCampaignConversionsByActionResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The trailing days read, as requested
+	Days int `form:"days" json:"days" xml:"days"`
+	// First UTC day of the window, inclusive
+	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
+	// ISO 4217 currency of `conversions_value`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// metrics.view_through_conversions for the whole campaign over the window.
+	// Campaign-level only: Google cannot segment view-through conversions by
+	// conversion action.
+	ViewThroughConversions int64 `form:"view_through_conversions" json:"view_through_conversions" xml:"view_through_conversions"`
+	// Every conversion action Google reported for the campaign in the window, by
+	// conversions, then all conversions, both descending, then id; at most 100. An
+	// action with nothing to report is ABSENT (Google omits it).
+	Actions []*ConversionActionRowResponseBody `form:"actions" json:"actions" xml:"actions"`
+	// True when the campaign had more than 100 conversion actions in the window;
+	// `actions` holds the first 100 by conversions.
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
 // CreateBriefBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "create-brief" endpoint HTTP
 // response body for the "BadRequest" error.
@@ -7763,6 +7798,86 @@ type UpdateGoogleBidStrategyUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignConversionsByActionBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body for the
+// "BadRequest" error.
+type GetCampaignConversionsByActionBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignConversionsByActionConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body for the
+// "Conflict" error.
+type GetCampaignConversionsByActionConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignConversionsByActionServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type GetCampaignConversionsByActionServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignConversionsByActionInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignConversionsByActionInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignConversionsByActionNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body for the
+// "NotFound" error.
+type GetCampaignConversionsByActionNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignConversionsByActionPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type GetCampaignConversionsByActionPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignConversionsByActionUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service
+// "get-campaign-conversions-by-action" endpoint HTTP response body for the
+// "Unauthorized" error.
+type GetCampaignConversionsByActionUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // CreativeAssetResponseBody is used to define fields on response body types.
 type CreativeAssetResponseBody struct {
 	// Creative asset UUID
@@ -8997,6 +9112,26 @@ type ConversionRulePerformanceRowResponseBody struct {
 	// `currency`). ABSENT when LinkedIn did not report it or it would not parse:
 	// not measured, never 0.
 	ConversionValue *float64 `form:"conversion_value,omitempty" json:"conversion_value,omitempty" xml:"conversion_value,omitempty"`
+}
+
+// ConversionActionRowResponseBody is used to define fields on response body
+// types.
+type ConversionActionRowResponseBody struct {
+	// Google's id of the conversion action (segments.conversion_action), the tail
+	// of customers/<customer>/conversionActions/<id>.
+	ConversionActionID string `form:"conversion_action_id" json:"conversion_action_id" xml:"conversion_action_id"`
+	// The conversion action's name (segments.conversion_action_name), as Google
+	// reported it. ABSENT when Google returned none.
+	ConversionActionName *string `form:"conversion_action_name,omitempty" json:"conversion_action_name,omitempty" xml:"conversion_action_name,omitempty"`
+	// metrics.conversions for this action over the window: the conversions Google
+	// counts toward bidding. Fractional under data-driven attribution.
+	Conversions float64 `form:"conversions" json:"conversions" xml:"conversions"`
+	// metrics.all_conversions for this action: every conversion, including ones
+	// not counted in `conversions`.
+	AllConversions float64 `form:"all_conversions" json:"all_conversions" xml:"all_conversions"`
+	// metrics.conversions_value for this action, in the Google Ads customer's own
+	// currency, named by `currency`.
+	ConversionsValue float64 `form:"conversions_value" json:"conversions_value" xml:"conversions_value"`
 }
 
 // BriefInputRequestBody is used to define fields on request body types.
@@ -11640,6 +11775,37 @@ func NewUpdateGoogleBidStrategyResponseBody(res *lfxv2campaignservicebriefs.Goog
 		}
 	} else {
 		body.AllowedStrategies = []string{}
+	}
+	return body
+}
+
+// NewGetCampaignConversionsByActionResponseBody builds the HTTP response body
+// from the result of the "get-campaign-conversions-by-action" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionResponseBody(res *lfxv2campaignservicebriefs.CampaignConversionsByAction) *GetCampaignConversionsByActionResponseBody {
+	body := &GetCampaignConversionsByActionResponseBody{
+		CampaignID:             res.CampaignID,
+		PlatformCampaignID:     res.PlatformCampaignID,
+		Platform:               res.Platform,
+		Days:                   res.Days,
+		WindowStart:            res.WindowStart,
+		WindowEnd:              res.WindowEnd,
+		Currency:               res.Currency,
+		ReadAt:                 res.ReadAt,
+		ViewThroughConversions: res.ViewThroughConversions,
+		Truncated:              res.Truncated,
+	}
+	if res.Actions != nil {
+		body.Actions = make([]*ConversionActionRowResponseBody, len(res.Actions))
+		for i, val := range res.Actions {
+			if val == nil {
+				body.Actions[i] = nil
+				continue
+			}
+			body.Actions[i] = marshalLfxv2campaignservicebriefsConversionActionRowToConversionActionRowResponseBody(val)
+		}
+	} else {
+		body.Actions = []*ConversionActionRowResponseBody{}
 	}
 	return body
 }
@@ -17206,6 +17372,86 @@ func NewUpdateGoogleBidStrategyUnauthorizedResponseBody(res *lfxv2campaignservic
 	return body
 }
 
+// NewGetCampaignConversionsByActionBadRequestResponseBody builds the HTTP
+// response body from the result of the "get-campaign-conversions-by-action"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignConversionsByActionBadRequestResponseBody {
+	body := &GetCampaignConversionsByActionBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignConversionsByActionConflictResponseBody builds the HTTP
+// response body from the result of the "get-campaign-conversions-by-action"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignConversionsByActionConflictResponseBody {
+	body := &GetCampaignConversionsByActionConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignConversionsByActionServiceUnavailableResponseBody builds the
+// HTTP response body from the result of the
+// "get-campaign-conversions-by-action" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignConversionsByActionServiceUnavailableResponseBody {
+	body := &GetCampaignConversionsByActionServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignConversionsByActionInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the
+// "get-campaign-conversions-by-action" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignConversionsByActionInternalServerErrorResponseBody {
+	body := &GetCampaignConversionsByActionInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignConversionsByActionNotFoundResponseBody builds the HTTP
+// response body from the result of the "get-campaign-conversions-by-action"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignConversionsByActionNotFoundResponseBody {
+	body := &GetCampaignConversionsByActionNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignConversionsByActionPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-campaign-conversions-by-action"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignConversionsByActionPayloadTooLargeResponseBody {
+	body := &GetCampaignConversionsByActionPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignConversionsByActionUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-campaign-conversions-by-action"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignConversionsByActionUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignConversionsByActionUnauthorizedResponseBody {
+	body := &GetCampaignConversionsByActionUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewCreateBriefPayload builds a lfx-v2-campaign-service-briefs service
 // create-brief endpoint payload.
 func NewCreateBriefPayload(body *CreateBriefRequestBody, projectID string, bearerToken *string, xSync bool) *lfxv2campaignservicebriefs.CreateBriefPayload {
@@ -18145,6 +18391,20 @@ func NewUpdateGoogleBidStrategyPayload(body *UpdateGoogleBidStrategyRequestBody,
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignConversionsByActionPayload builds a
+// lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action
+// endpoint payload.
+func NewGetCampaignConversionsByActionPayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
 	v.BearerToken = bearerToken
 
 	return v

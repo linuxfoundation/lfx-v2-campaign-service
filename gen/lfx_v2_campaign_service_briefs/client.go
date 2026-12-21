@@ -77,11 +77,12 @@ type Client struct {
 	GetCampaignConversionPerformanceEndpoint goa.Endpoint
 	GetGoogleBidStrategyEndpoint             goa.Endpoint
 	UpdateGoogleBidStrategyEndpoint          goa.Endpoint
+	GetCampaignConversionsByActionEndpoint   goa.Endpoint
 }
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getGoogleBidStrategy, updateGoogleBidStrategy goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, getCampaignConversionsByAction goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                      createBrief,
 		FindBriefEndpoint:                        findBrief,
@@ -145,6 +146,7 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		GetCampaignConversionPerformanceEndpoint: getCampaignConversionPerformance,
 		GetGoogleBidStrategyEndpoint:             getGoogleBidStrategy,
 		UpdateGoogleBidStrategyEndpoint:          updateGoogleBidStrategy,
+		GetCampaignConversionsByActionEndpoint:   getCampaignConversionsByAction,
 	}
 }
 
@@ -1432,4 +1434,25 @@ func (c *Client) UpdateGoogleBidStrategy(ctx context.Context, p *UpdateGoogleBid
 		return
 	}
 	return ires.(*GoogleBidStrategy), nil
+}
+
+// GetCampaignConversionsByAction calls the
+// "get-campaign-conversions-by-action" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetCampaignConversionsByAction may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignConversionsByAction(ctx context.Context, p *GetCampaignConversionsByActionPayload) (res *CampaignConversionsByAction, err error) {
+	var ires any
+	ires, err = c.GetCampaignConversionsByActionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignConversionsByAction), nil
 }

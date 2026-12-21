@@ -731,6 +731,10 @@ var (
 	// or Google did not report what the change needs. Mapped to 409.
 	ErrBidStrategyUnwritable = errors.New("the campaign's bid strategy could not be changed")
 
+	// ErrConversionsByActionUnsupported indicates the campaign's platform has no conversions by
+	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")
+
 	// ErrConversionPerformanceUnsupported indicates the campaign's platform has no per-conversion-rule
 	// read (#938: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrConversionPerformanceUnsupported = errors.New("conversion performance is not supported for this platform")

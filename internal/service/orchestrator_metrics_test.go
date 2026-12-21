@@ -621,6 +621,14 @@ func (d upstreamCapableDispatcher) ReadSearchTerms(context.Context, string, mode
 	return &model.CampaignSearchTerms{}, nil
 }
 
+// ReadConversionsByAction (#952).
+func (d upstreamCapableDispatcher) ReadConversionsByAction(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignConversionsByAction, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignConversionsByAction{}, nil
+}
+
 // ReadCreativePerformance (#917).
 func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignCreativePerformance, error) {
 	if d.err != nil {
@@ -1101,6 +1109,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadSearchTerms,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignSearchTerms(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read conversions by action",
+			op:   opReadConversionsByAction,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignConversionsByAction(ctx, "p1", platform, campaign, 30)
 				return err
 			},
 		},
