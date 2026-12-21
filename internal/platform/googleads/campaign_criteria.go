@@ -1421,7 +1421,7 @@ type campaignCriterionBidModifierUpdate struct {
 // createCampaignTargetingCriteria attaches the campaign-level criteria in plan —
 // language, ad schedule, device, demographic and content label (G15) — to a just-created campaign as a single
 // campaignCriteria:mutate. Search, Display, Video and Performance Max send what their
-// preflight admitted; Demand Gen sends only its ad schedules and devices (#474), its
+// preflight admitted; Demand Gen sends its ad schedules, devices (#474) and content label exclusions (G15), its
 // languages going on the ad group. On Performance Max the devices are UPDATES of the rows
 // Google created with the campaign (#500), in the same batch as the creates — a
 // validateOnly probe on 2026-11-05 accepted a create and a device update together in one
@@ -1430,7 +1430,7 @@ type campaignCriterionBidModifierUpdate struct {
 // The failure text names only the kinds in plan
 // (criteriaFailureKinds), so it never claims a criterion this call was not sending.
 //
-// ONE BATCH, and it must be. The four kinds are not independent settings that
+// ONE BATCH, and it must be. The kinds are not independent settings that
 // happen to arrive together: a campaign whose languages committed and whose
 // device exclusions did not is serving on exactly the devices the caller paid to
 // stay off, and a campaign whose schedule committed and whose demographic
