@@ -288,7 +288,17 @@ func cleanFacet(key string, values []string, where string, exclude, create bool)
 			return nil, targetingInvalid("%s.%s holds more than %d distinct values; LinkedIn allows at most %d", where, key, f.max, f.max)
 		}
 	}
+	if key == FacetYearsOfExperienceRanges {
+		// The pair is a lower and an upper limit; send it lowest first whatever order the caller used.
+		slices.SortFunc(out, func(a, b string) int { return yearsOfExperienceRank(a) - yearsOfExperienceRank(b) })
+	}
 	return out, nil
+}
+
+// yearsOfExperienceRank is the number in a validated urn:li:yearsOfExperience:<n> value.
+func yearsOfExperienceRank(v string) int {
+	n, _ := strconv.Atoi(strings.TrimPrefix(v, "urn:li:yearsOfExperience:"))
+	return n
 }
 
 // ValidateJobFunctions checks linkedInConfig.jobFunctions (#585), the job functions that replace

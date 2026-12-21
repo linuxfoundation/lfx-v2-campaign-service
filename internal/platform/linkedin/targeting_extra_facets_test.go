@@ -116,3 +116,19 @@ func TestExtraTargetingFacetsUsed(t *testing.T) {
 		t.Errorf("ExtraTargetingFacetKeys = %v", got)
 	}
 }
+
+// TestValidateTargeting_YearsPairLowestFirst pins that a reversed lower/upper pair is sent lowest
+// first, so LinkedIn never sees an inverted range.
+func TestValidateTargeting_YearsPairLowestFirst(t *testing.T) {
+	in := &Targeting{Include: []map[string][]string{
+		{FacetYearsOfExperienceRanges: {"urn:li:yearsOfExperience:12", "urn:li:yearsOfExperience:3"}},
+	}}
+	out, err := ValidateTargeting(in, nil)
+	if err != nil {
+		t.Fatalf("refused: %v", err)
+	}
+	got := out.Include[0][FacetYearsOfExperienceRanges]
+	if want := []string{"urn:li:yearsOfExperience:3", "urn:li:yearsOfExperience:12"}; !slices.Equal(got, want) {
+		t.Errorf("years = %v, want %v", got, want)
+	}
+}
