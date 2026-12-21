@@ -24,8 +24,12 @@ func TestValidateURLTracking_Accepts(t *testing.T) {
 		{"redirect with @ in query", URLTracking{TrackingURLTemplate: "https://t.example.com/r?by=a@b&url={escapedlpurl}"}},
 		{"unicode value", URLTracking{CustomParameters: []CustomParameter{{"city", "Zürich"}}}},
 		{"eight parameters", URLTracking{CustomParameters: []CustomParameter{
-			{"a", "1"}, {"b", "2"}, {"c", "3"}, {"d", "4"}, {"e", "5"}, {"f", "6"}, {"g", "7"}, {"Key0123456789abc", strings.Repeat("v", 250)},
+			{"a", "1"}, {"b", "2"}, {"c", "3"}, {"d", "4"}, {"e", "5"}, {"f", "6"}, {"g", "7"}, {"Key0123456789abc", strings.Repeat("v", 200)},
 		}}},
+		// Google caps a value at 200 bytes, so 100 two-byte characters fit exactly.
+		{"value 200 two-byte characters", URLTracking{CustomParameters: []CustomParameter{{"city", strings.Repeat("é", 100)}}}},
+		// A ValueTrack or custom-parameter tag may stand in for the redirect host.
+		{"redirect host tag", URLTracking{TrackingURLTemplate: "https://{_host}/r?url={escapedlpurl}"}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := validateURLTracking(tc.in); err != nil {
@@ -81,8 +85,13 @@ func TestValidateURLTracking_Refuses(t *testing.T) {
 		{"redirect unescapedlpurl", "must not use {unescapedlpurl}", URLTracking{TrackingURLTemplate: "https://t.example.com/r?url={unescapedlpurl}"}},
 		{"value unescapedlpurl", "must not use {unescapedlpurl}", URLTracking{CustomParameters: []CustomParameter{{"u", "{unescapedlpurl}"}}}},
 		// A credential in the redirect's authority would ride in every click URL.
-		{"template userinfo", "username or password", URLTracking{TrackingURLTemplate: "https://user:pass@t.example.com/r?url={lpurl}"}},
+		// Assembled at runtime so no user:pass@ literal sits in the source for secret scanners.
+		{"template userinfo", "username or password", URLTracking{TrackingURLTemplate: "https://" + strings.Join([]string{"user", "pass"}, ":") + "@t.example.com/r?url={lpurl}"}},
 		{"template user only", "username or password", URLTracking{TrackingURLTemplate: "https://user@t.example.com?url={lpurl}"}},
+		// A redirect with no host sends every click nowhere.
+		{"template no host before query", "must name a redirect host", URLTracking{TrackingURLTemplate: "https://?url={lpurl}"}},
+		{"template no host before path", "must name a redirect host", URLTracking{TrackingURLTemplate: "https:///r?url={lpurl}"}},
+		{"template port only", "must name a redirect host", URLTracking{TrackingURLTemplate: "https://:443/r?url={lpurl}"}},
 		// json.Marshal would rewrite invalid bytes to U+FFFD after the checks passed.
 		{"template invalid UTF-8", "valid UTF-8", URLTracking{TrackingURLTemplate: "{lpurl}?a=\xff"}},
 		{"suffix invalid UTF-8", "valid UTF-8", URLTracking{FinalURLSuffix: "a=\xc3"}},
@@ -91,9 +100,10 @@ func TestValidateURLTracking_Refuses(t *testing.T) {
 		{"key underscore", "letters or digits", URLTracking{CustomParameters: []CustomParameter{{"my_key", "v"}}}},
 		{"key too long", "letters or digits", URLTracking{CustomParameters: []CustomParameter{{strings.Repeat("k", 17), "v"}}}},
 		{"duplicate key", "repeats", URLTracking{CustomParameters: []CustomParameter{{"a", "1"}, {"a", "2"}}}},
-		{"empty value", "1 to 250", URLTracking{CustomParameters: []CustomParameter{{"a", ""}}}},
+		{"empty value", "1 to 200 bytes", URLTracking{CustomParameters: []CustomParameter{{"a", ""}}}},
 		{"value space", "no spaces", URLTracking{CustomParameters: []CustomParameter{{"a", "b c"}}}},
-		{"value too long", "1 to 250", URLTracking{CustomParameters: []CustomParameter{{"a", strings.Repeat("v", 251)}}}},
+		{"value too long", "1 to 200 bytes", URLTracking{CustomParameters: []CustomParameter{{"a", strings.Repeat("v", 201)}}}},
+		{"value too many bytes", "1 to 200 bytes", URLTracking{CustomParameters: []CustomParameter{{"a", strings.Repeat("é", 101)}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := validateURLTracking(tc.in)

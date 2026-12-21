@@ -3991,14 +3991,15 @@ parameter name percent-decoded first and refused when it holds a `{tag}` or a ma
 in `checkTrackingKeys`: `utm%5Fsource` and `utm_{_k}` would both reach the landing page as an
 LFX key). A template may not hold `{unescapedlpurl}` anywhere, nor a custom parameter value
 (LFX final URLs already carry a utm_ query, so the unescaped insertion repeats every LFX key),
-and an https:// template may not carry userinfo (`hasUserinfo`); a suffix may not hold a
+and an https:// template must name a redirect host (`hasEmptyHost`: `https://?url={lpurl}` and
+`https:///r?…` are refused, a `{_host}` tag is not) and may not carry userinfo (`hasUserinfo`); a suffix may not hold a
 final-URL tag or `{ignore}`, which Google rejects there only on the campaign mutate, after the
 budget; the template, suffix and values must be valid UTF-8, since `json.Marshal` would rewrite a
 bad byte to U+FFFD after the checks passed. At most 8 custom
 parameters with unique alphanumeric keys of 1–16 characters (Google's limits), none of them
 `utmcampaign` in any case (the account template fills utm_campaign from it, #828), and values of
-1–250 characters without whitespace, `&`, `=`, `?` or `#` (which would add query keys when
-substituted). Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
+1–200 bytes of UTF-8 (the Google Ads API's limit, so 100 `é` fit and 101 do not) without
+whitespace, `&`, `=`, `?` or `#` (which would add query keys when substituted). Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
 and the "campaign tracking set" row of `TestCreateDisplayCampaign_ResumeRefusals`. Accepted, the
 embedded `trackingFields` puts `trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters`
 on all five channel payloads and a `Campaign tracking set:` step follows the campaign step; the

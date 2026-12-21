@@ -92,14 +92,16 @@ type CustomParameter struct {
 }
 
 // Limits on URLTracking. The custom parameter limits are Google's ("up to 8 custom parameters",
-// a name of "up to 16 alphanumeric characters", a value of "up to 250 characters", Google Ads
-// help answer 6325879). Google states no length for a template or suffix; 2048, the longest URL
-// Google Ads takes in a URL field, is this service's ceiling for both.
+// a name of "up to 16 alphanumeric characters", Google Ads help answer 6325879). A value is
+// capped at 200 bytes of UTF-8, the Google Ads API's limit, which is tighter than the help
+// page's "up to 250 characters" (PR #960 review). Google states no length for a template or
+// suffix; 2048, the longest URL Google Ads takes in a URL field, is this service's ceiling for
+// both.
 const (
 	MaxTrackingURLLength       = 2048
 	MaxCustomParameters        = 8
 	MaxCustomParameterKeyLen   = 16
-	MaxCustomParameterValueLen = 250
+	MaxCustomParameterValueLen = 200
 )
 
 // lfxUTMKeys are the utm_* keys buildTaggedFinalURL sets on every final URL.
@@ -153,7 +155,8 @@ func (f trackingFields) set() bool {
 
 // validateURLTracking refuses tracking the create cannot send and returns the payload fields:
 //   - a template must start with a final-URL tag or https:// and contain a final-URL tag, may not
-//     hold unescapedLPURLTag, and an https:// template may not carry userinfo (user[:pass]@);
+//     hold unescapedLPURLTag, and an https:// template must name a host and may not carry
+//     userinfo (user[:pass]@);
 //   - a suffix is key=value pairs joined by &, with no leading ? or & and no #, and holds no
 //     final-URL tag (lpurlTags) or ignoreTag, which Google rejects in a suffix;
 //   - neither may hold invalid UTF-8 or whitespace, run past MaxTrackingURLLength, or name one of
@@ -161,7 +164,7 @@ func (f trackingFields) set() bool {
 //     refused);
 //   - at most MaxCustomParameters custom parameters, each with a unique alphanumeric key of 1 to
 //     MaxCustomParameterKeyLen characters that is not one of reservedCustomParameterKeys, and a
-//     value of 1 to MaxCustomParameterValueLen valid UTF-8 characters without whitespace,
+//     value of 1 to MaxCustomParameterValueLen bytes of valid UTF-8 without whitespace,
 //     customParameterValueForbidden or unescapedLPURLTag.
 //
 // Caller text is not echoed in the errors, only which rule it broke.
@@ -184,6 +187,9 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 		}
 		if hasUserinfo(lower) {
 			return f, fmt.Errorf("google-ads: trackingUrlTemplate must not carry a username or password before the host")
+		}
+		if hasEmptyHost(lower) {
+			return f, fmt.Errorf("google-ads: trackingUrlTemplate must name a redirect host after https://")
 		}
 		// Every ?- or &-separated part after the leading final-URL tag or https:// base, so
 		// `{lpurl}&utm_source=x` is caught as well as `?utm_source=x`.
@@ -232,9 +238,10 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 		if !utf8.ValidString(p.Value) {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be valid UTF-8", i)
 		}
-		if p.Value == "" || utf8.RuneCountInString(p.Value) > MaxCustomParameterValueLen ||
+		// Google counts the value limit in bytes, so a multi-byte character uses more than one.
+		if p.Value == "" || len(p.Value) > MaxCustomParameterValueLen ||
 			strings.IndexFunc(p.Value, unicode.IsSpace) >= 0 || strings.ContainsAny(p.Value, customParameterValueForbidden) {
-			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be 1 to %d characters with no spaces, &, =, ? or #", i, MaxCustomParameterValueLen)
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must be 1 to %d bytes (UTF-8) with no spaces, &, =, ? or #", i, MaxCustomParameterValueLen)
 		}
 		if strings.Contains(strings.ToLower(p.Value), unescapedLPURLTag) {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must not use {unescapedlpurl}; the unescaped final URL repeats the LFX utm_ keys", i)
@@ -296,19 +303,38 @@ func checkTrackingKeys(field, s string, hasBase bool) error {
 	return nil
 }
 
-// hasUserinfo reports whether an https:// template (lower-cased) carries userinfo
-// (user[:pass]@) in its authority, the part between https:// and the first /, ? or #. Google
-// requests the template on every click, so a credential there would ride in each click URL.
-// A template that starts with a final-URL tag has no authority of its own.
-func hasUserinfo(lower string) bool {
+// httpsAuthority returns an https:// template's authority, the part between https:// and the
+// first /, ? or #, and false for a template that starts with a final-URL tag, which has no
+// authority of its own.
+func httpsAuthority(lower string) (string, bool) {
 	rest, ok := strings.CutPrefix(lower, "https://")
 	if !ok {
-		return false
+		return "", false
 	}
 	if end := strings.IndexAny(rest, "/?#"); end >= 0 {
 		rest = rest[:end]
 	}
-	return strings.Contains(rest, "@")
+	return rest, true
+}
+
+// hasUserinfo reports whether an https:// template (lower-cased) carries userinfo
+// (user[:pass]@) in its authority. Google requests the template on every click, so a
+// credential there would ride in each click URL.
+func hasUserinfo(lower string) bool {
+	authority, ok := httpsAuthority(lower)
+	return ok && strings.Contains(authority, "@")
+}
+
+// hasEmptyHost reports whether an https:// template (lower-cased) names no redirect host:
+// `https://?url={lpurl}`, `https:///r?url={lpurl}` or `https://:443/r?…`. A host holding a
+// ValueTrack or custom-parameter tag (`https://{_host}/r?…`) is not empty and stays allowed.
+func hasEmptyHost(lower string) bool {
+	authority, ok := httpsAuthority(lower)
+	if !ok {
+		return false
+	}
+	host, _, _ := strings.Cut(authority, ":")
+	return host == ""
 }
 
 func isCustomParameterKey(k string) bool {
