@@ -2150,6 +2150,25 @@ makes: a campaign reused by name keeps its own settings, and the result carries 
 The settings readback reports both upstream-only (`audience_expansion_enabled`,
 `offsite_delivery_enabled`). Not yet sent as `true` to a live account; the probe is in the PR.
 
+#### LinkedInConfig creative rotation (#963)
+
+```
+creativeSelection?: "OPTIMIZED" | "ROUND_ROBIN" — OPTIONAL. Sent as the campaign's
+                                     creativeSelection: OPTIMIZED shows the best-performing
+                                     creatives more, ROUND_ROBIN rotates them evenly.
+                                     Omitted (null or "" too): not sent (LinkedIn's default,
+                                     OPTIMIZED).
+```
+
+Behind `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` (off by default). Refused with a synchronous 400
+before any job exists: any value while the flag is not exactly `"true"`; a value that is not a
+JSON string; and any other value (the spelling is exact). LinkedIn (li-lms-2026-11) refuses
+OPTIMIZED only on Message, Conversation and Connected TV campaigns, none of which this service
+creates, so no format or objective is refused. Dispatch repeats every check and the client checks
+the value again, so a refused value creates nothing. It is written only into a campaign the
+create makes: a campaign reused by name keeps its own rotation, and the result carries a warning
+step.
+
 #### LinkedInConfig Lead Gen Form campaigns (#664)
 
 ```

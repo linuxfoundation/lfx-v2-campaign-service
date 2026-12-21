@@ -403,6 +403,13 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"Network serves Sponsored Content only), and either field, false included, while the deployment has "+
 		"not set LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED to \"true\". The settings readback reports both as "+
 		"audience_expansion_enabled and offsite_delivery_enabled. "+
+		"LINKEDIN CREATIVE ROTATION (#963): linkedInConfig.creativeSelection is optional, \"OPTIMIZED\" "+
+		"(LinkedIn shows the best-performing creatives more) or \"ROUND_ROBIN\" (rotates them evenly), sent as "+
+		"the campaign's creativeSelection on a campaign the create makes (a campaign reused by name keeps its "+
+		"own, with a warning step). Omitted, null or empty, none is sent and LinkedIn applies its default "+
+		"(OPTIMIZED), as every create always has. Refused with a 400 before any job exists: a value that is not "+
+		"a string, any other value (spelled exactly as above), and any value while the deployment has not set "+
+		"LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to \"true\". "+
 		"REDDIT CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event a conversions "+
 		"campaign optimizes toward, sent as the campaign's and the ad group's optimization_goal: "+
 		"PURCHASE, SIGN_UP, LEAD, PAGE_VISIT, VIEW_CONTENT, ADD_TO_CART, ADD_TO_WISHLIST or SEARCH, "+

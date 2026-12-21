@@ -1270,6 +1270,12 @@ const (
 	// the field's docs passes.
 	EnvLinkedInAdsDeliveryOptionsEnabled = "LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED"
 
+	// EnvLinkedInAdsCreativeRotationEnabled opts a deployment IN to linkedInConfig.creativeSelection
+	// (#963): the campaign's creative rotation, OPTIMIZED or ROUND_ROBIN. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming one is refused before a
+	// job exists. Off, every create sends no creativeSelection (LinkedIn's default), as it always has.
+	EnvLinkedInAdsCreativeRotationEnabled = "LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED"
+
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional
 	// linkedInConfig.leadGenCallToAction), and the lead form picker read. Only the exact value

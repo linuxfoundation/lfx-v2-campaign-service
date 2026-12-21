@@ -1237,6 +1237,13 @@ openssl rand -base64 32
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.creativeSelection` (#963), the campaign's
+  creative rotation (`OPTIMIZED` or `ROUND_ROBIN`). Only the exact value `true`
+  enables it; anything else fails closed, and a create naming one is refused
+  with a 400 before a job exists. Off, every create sends no
+  `creativeSelection` (LinkedIn's default), as before. The chart sets it to
+  `"false"` (`app.environment.LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,

@@ -360,6 +360,10 @@ campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every 
 `offsiteDeliveryEnabled: false` and no `audienceExpansionEnabled`, as before; a create naming
 either (`false` included) is refused with a 400 before a job exists.
 
+`LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` defaults to `"false"` (#963) and is the same kind of gate
+for `linkedInConfig.creativeSelection`, the campaign's creative rotation. Off, every create sends no
+`creativeSelection`, as before; a create naming one is refused with a 400 before a job exists.
+
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and
 `linkedInConfig.leadGenCallToAction`, and the `linkedin-ads/lead-forms` picker. Off, a create
