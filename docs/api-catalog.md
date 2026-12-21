@@ -2169,6 +2169,25 @@ the value again, so a refused value creates nothing. It is written only into a c
 create makes: a campaign reused by name keeps its own rotation, and the result carries a warning
 step.
 
+#### LinkedInConfig targeting: age, gender and years of experience (#975)
+
+```
+targeting.include[] / targeting.exclude may also name, at create only:
+  ageRanges               — urn:li:ageRange:(18,24), (25,34), (35,54) or (55,2147483647). Include only.
+  genders                 — urn:li:gender:FEMALE or urn:li:gender:MALE. Include only.
+  yearsOfExperienceRanges — at most 2 of urn:li:yearsOfExperience:1 to :12. One value is a lower
+                            limit with no upper limit; two different values set a lower and an
+                            upper limit, sent lowest first.
+```
+
+Behind `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (off by default). While the flag is not exactly
+`"true"`, a create naming any of them, under include or exclude, is refused with a synchronous 400
+before any job exists; Dispatch repeats the check. Values outside the fixed sets, ageRanges or genders
+under exclude, more than two yearsOfExperienceRanges values, and a repeated one, are refused the same way. The
+targeting update lever (`PATCH .../targeting`) does not accept them: there they are unknown facets,
+as before, and the targeting read reports a campaign carrying any of them as not editable, saying
+why. Values follow LinkedIn's "Targeting Criteria Facet URNs"; not yet sent to a live account.
+
 #### LinkedInConfig Lead Gen Form campaigns (#664)
 
 ```

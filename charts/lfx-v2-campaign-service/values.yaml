@@ -1555,6 +1555,14 @@ app:
     LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the create-only linkedInConfig.targeting facets
+    # ageRanges, genders and yearsOfExperienceRanges (#975). Off, targeting
+    # accepts the facets it always has. While off, a create naming any of them
+    # is refused before a job exists. Any value other than "true" is treated as
+    # off.
+    LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to LinkedIn Lead Gen Form campaigns (#664):
     # linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm
     # (and leadGenCallToAction), and the lead form picker

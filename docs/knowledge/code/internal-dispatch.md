@@ -6421,6 +6421,16 @@ while `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` is off, then runs
 (not-created refusal) both run them; the result reaches the client as
 `CampaignInput.CreativeSelection`.
 
+**LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
+`linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or
+`yearsOfExperienceRanges` (`linkedin.ExtraTargetingFacetsUsed`) while
+`LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` is off. `linkedinTargeting` runs it before
+`linkedin.ValidateTargeting`, so `PreflightCreate` (synchronous 400) and `Dispatch` (not-created
+refusal) both refuse before any request; it then validates with `linkedin.ValidateCreateTargeting`,
+accepting the three only while the gate is on, so an unknown-facet refusal lists them only then.
+`linkedinTargetingNotEditable` reports a live campaign carrying any of them as not editable, since
+the update lever does not carry them.
+
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused
 with a manual bid. `checkLeadGenShape` refuses a `leadGenForm` or `leadGenCallToAction` that is not a

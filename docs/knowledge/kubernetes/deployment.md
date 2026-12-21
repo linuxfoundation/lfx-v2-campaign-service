@@ -364,6 +364,11 @@ either (`false` included) is refused with a 400 before a job exists.
 for `linkedInConfig.creativeSelection`, the campaign's creative rotation. Off, every create sends no
 `creativeSelection`, as before; a create naming one is refused with a 400 before a job exists.
 
+`LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` defaults to `"false"` (#975) and is the same kind of
+gate for the `linkedInConfig.targeting` facets `ageRanges`, `genders` and
+`yearsOfExperienceRanges`. Off, targeting accepts the facets it always has; a create naming any of
+them is refused with a 400 before a job exists.
+
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and
 `linkedInConfig.leadGenCallToAction`, and the `linkedin-ads/lead-forms` picker. Off, a create

@@ -1274,6 +1274,13 @@ openssl rand -base64 32
   with a 400 before a job exists. Off, every create sends no
   `creativeSelection` (LinkedIn's default), as before. The chart sets it to
   `"false"` (`app.environment.LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED.value`).
+- `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets `ageRanges`,
+  `genders` and `yearsOfExperienceRanges` (#975), at create only. Only the
+  exact value `true` enables them; anything else fails closed, and a create
+  naming any of them is refused with a 400 before a job exists. The targeting
+  update lever never accepts them. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,

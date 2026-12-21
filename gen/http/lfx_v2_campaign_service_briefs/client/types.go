@@ -9642,13 +9642,19 @@ type CampaignCreateInputRequestBody struct {
 	// employers, staffCountRanges, interfaceLocales, interests,
 	// audienceMatchingSegments and dynamicSegments, with LinkedIn's URN values
 	// (urn:li:skill:<id>, urn:li:interest:<id>, urn:li:adSegment:<id>, ...);
-	// groups and interfaceLocales only under include. Set, it replaces
-	// targetingProfile and the fixed job-function and seniority targeting; the
-	// config's employerExclusions still join exclude.employers. Refused with a 400
-	// before any job exists: a targeting with an unknown key (a misspelled
-	// exclude) or the wrong JSON shape, an unknown facet, a malformed value, an
-	// empty clause or facet, more than 100 values in a facet (200 for employers),
-	// a value both included and excluded (audienceMatchingSegments and
+	// groups and interfaceLocales only under include. With
+	// LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED (#975) a create also takes
+	// ageRanges (urn:li:ageRange:(18,24), (25,34), (35,54) or (55,2147483647)) and
+	// genders (urn:li:gender:FEMALE or MALE), both only under include, and
+	// yearsOfExperienceRanges (at most two of urn:li:yearsOfExperience:1 to 12, a
+	// lower and an optional upper limit); while that flag is off, a targeting
+	// naming any of them is refused with a 400 before any job exists. Set, it
+	// replaces targetingProfile and the fixed job-function and seniority
+	// targeting; the config's employerExclusions still join exclude.employers.
+	// Refused with a 400 before any job exists: a targeting with an unknown key (a
+	// misspelled exclude) or the wrong JSON shape, an unknown facet, a malformed
+	// value, an empty clause or facet, more than 100 values in a facet (200 for
+	// employers), a value both included and excluded (audienceMatchingSegments and
 	// dynamicSegments count as one facet here), staffCountRanges both included and
 	// excluded, titles included with seniorities or jobFunctions, employers
 	// included with industries or staffCountRanges, an employerExclusions that is

@@ -495,9 +495,13 @@ func linkedinTargeting(cfg linkedinConfig) (*linkedin.Targeting, error) {
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.targeting is disabled on this deployment (%s is not \"true\"); omit it, or ask an operator to set %s to \"true\"",
 			domain.ErrCreateConfigInvalid, constants.EnvLinkedInAdsTargetingEnabled, constants.EnvLinkedInAdsTargetingEnabled))
 	}
+	// The create-only facets (#975) have their own gate, checked before the value rules.
+	if err := linkedinExtraTargetingFacetsGate(cfg.Targeting); err != nil {
+		return nil, err
+	}
 	// cfg.EmployerExclusions is exactly the runtime EmployerExclusions Dispatch hands the client
 	// (no deployment default is added), so this checks the same merged list CreateCampaign does.
-	t, err := linkedin.ValidateTargeting(cfg.Targeting, cfg.EmployerExclusions)
+	t, err := linkedin.ValidateCreateTargeting(cfg.Targeting, cfg.EmployerExclusions, linkedinExtraTargetingFacetsEnabled())
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.targeting: %w", domain.ErrCreateConfigInvalid, err))
 	}
