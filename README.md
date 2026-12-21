@@ -899,6 +899,16 @@ openssl rand -base64 32
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.lifetimeBudget` (G16, #956): `budget` is a
+  campaign total budget for the whole flight (`period: CUSTOM_PERIOD`,
+  `totalAmountMicros`) instead of an average daily one. Search, Performance Max
+  and Demand Gen only; it needs `startDate` and `endDate`, a flight of 3 to 90
+  days (Demand Gen: up to 365). A total-budget create never reuses a left-over
+  budget of the same name; remove it in Google Ads before a retry. While off, a
+  create asking for it is refused before anything is sent. Only the exact value `true` enables it. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_TOTAL_BUDGET_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
@@ -1237,6 +1247,16 @@ openssl rand -base64 32
   `"false"` (`app.environment.GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay once a paused probe campaign
   passes.
+- `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Google Ads bid strategy lever (G27, #954):
+  `PATCH .../campaigns/{campaign_id}/google-bid-strategy` switches a live
+  campaign between the strategies the create path offers on its channel, or
+  changes its target CPA or ROAS, in one `campaigns:mutate`. Only the exact
+  value `true` enables it; anything else fails closed and the PATCH answers 400
+  before Google is contacted. The GET of the same path is a read and is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

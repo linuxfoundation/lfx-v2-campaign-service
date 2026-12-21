@@ -539,6 +539,12 @@ type googleAdsConfig struct {
 	// window — only the one whose readback made the absence visible.
 	StartDate string `json:"startDate"` // YYYY-MM-DD
 	EndDate   string `json:"endDate"`   // YYYY-MM-DD
+	// LifetimeBudget makes Budget the TOTAL for the whole flight (G16, a Google campaign total
+	// budget) instead of an average daily amount, spelled as the meta and linkedin configs spell
+	// it. False or absent keeps the daily budget. true is refused unless
+	// GOOGLE_ADS_TOTAL_BUDGET_ENABLED is "true" (googleAdsTotalBudgetEnabled); the channel, date
+	// and duration refusals are the client's preflight's (googleads.validateTotalBudget).
+	LifetimeBudget bool `json:"lifetimeBudget"`
 	// GeoTargets are ISO 3166-1 alpha-2 country codes the campaign should serve in
 	// (LFXV2-3283), spelled exactly as the meta and reddit configs spell them so a
 	// caller does not have to learn a third vocabulary for the same idea. The client
@@ -1044,6 +1050,14 @@ func googleAdsFrequencyCapEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsFrequencyCapEnabled) == "true"
 }
 
+// googleAdsTotalBudgetEnabled reports whether this deployment opted in to
+// googleAdsConfig.lifetimeBudget (G16). Read per call, like the gates above; it keeps a budget
+// shape no live create has exercised off the shared account until an operator turns it on in
+// lfx-v2-argocd. See constants.EnvGoogleAdsTotalBudgetEnabled.
+func googleAdsTotalBudgetEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsTotalBudgetEnabled) == "true"
+}
+
 // googleAdsFrequencyCapConfig is googleAdsConfig.frequencyCap on the wire (G13).
 type googleAdsFrequencyCapConfig struct {
 	Impressions int    `json:"impressions"`
@@ -1282,6 +1296,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("frequencyCap is",
 			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")
 	}
+	// The total budget (G16), on the same terms: lifetimeBudget true on any channel, so the
+	// refusal never depends on the client's validation.
+	if cfg.LifetimeBudget && !googleAdsTotalBudgetEnabled() {
+		return nil, googleAdsInputDisabled("lifetimeBudget is",
+			constants.EnvGoogleAdsTotalBudgetEnabled, "lifetimeBudget")
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
 		return nil, notCreated(err)
@@ -1361,6 +1381,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		TargetROAS:        cfg.TargetROAS,
 		ConversionActions: cfg.ConversionActions,
 		EndDate:           cfg.EndDate,
+		// Mapped verbatim once the gate above has passed; the channel, date and duration
+		// refusals are the client's preflight's (validateTotalBudget).
+		LifetimeBudget: cfg.LifetimeBudget,
 		// The LFXV2-2665 targeting/extension/ad-group inputs. Every one of these is
 		// passed through verbatim: the channel rules (which channels take proximity,
 		// languages, schedules, devices, demographics, extensions and ad groups) are enforced
@@ -2537,9 +2560,9 @@ func campaignFromGoogleAds(ctx context.Context, r *googleads.CampaignResult, cfg
 	}
 	// Persist the caller-supplied budget + validated config, mirroring the sibling adapters
 	// (a NULL budget/type/config_snapshot row otherwise loses the campaign's configuration).
-	// GA's shell uses a DAILY budget (no lifetime flag) and sets no flight dates here — those
-	// land with GA-3+; ConfigSnapshot captures the validated config regardless.
-	applyCampaignConfig(ctx, c, cfg.Budget, false, cfg.StartDate, cfg.EndDate, googleAdsSnapshotConfig(cfg))
+	// lifetimeBudget (G16) records the budget as a lifetime one, as the meta and linkedin
+	// adapters do; ConfigSnapshot captures the validated config regardless.
+	applyCampaignConfig(ctx, c, cfg.Budget, cfg.LifetimeBudget, cfg.StartDate, cfg.EndDate, googleAdsSnapshotConfig(cfg))
 	if raw, err := json.Marshal(r); err != nil {
 		// A marshal failure should be near-impossible for this plain struct, but do NOT
 		// swallow it: Result is the sole carrier of the reconcile-by-name payload (the
@@ -2602,7 +2625,7 @@ func campaignFromGoogleAdsAdoption(ctx context.Context, campaignID, campaignName
 	// written over them would destroy the only record of the request. Divergence is
 	// surfaced for an operator to act on, on demand; nothing polls, and no status is
 	// stored.
-	applyCampaignConfig(ctx, c, cfg.Budget, false, cfg.StartDate, cfg.EndDate, googleAdsSnapshotConfig(cfg))
+	applyCampaignConfig(ctx, c, cfg.Budget, cfg.LifetimeBudget, cfg.StartDate, cfg.EndDate, googleAdsSnapshotConfig(cfg))
 	// The blob must carry CustomerID: googleAdsCreationCustomerID reads it as this row's
 	// provenance, and what an ABSENT one costs is per-operation, not one rule (see that
 	// helper's comment). Comparison-only callers — the account-mismatch check on read and
@@ -3205,6 +3228,8 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 			Ctr:                r.Ctr,
 			Conversions:        r.Conversions,
 			BudgetDay:          r.BudgetDailyUSD,
+			// G16: a campaign total budget's whole-flight amount; BudgetDay is then 0.
+			TotalBudget: r.BudgetTotalUSD,
 			// #814/#817/#818: read by googleads.Client's monitor queries; nil/"" when absent.
 			ConversionValue:                 r.ConversionValue,
 			PrimaryStatus:                   r.PrimaryStatus,

@@ -89,8 +89,12 @@ func EvaluateGoogleMonitor(rows []model.AccountCampaignMetrics, days int, curren
 		// googleActionItems still fires (a zero budget is a placeholder in every currency), and
 		// says the accurate thing — that the budget is a placeholder — at HIGH rather than
 		// burying it in a pacing complaint at MED.
+		// A campaign total budget (G16) has no daily amount to pace a window against: Google
+		// spreads the total over the flight, and this port's formula reads no flight dates. Its
+		// pacing is unknown rather than "underspending a $0 daily budget"; the rules that read
+		// BudgetDay skip it (see googleActionItems).
 		expectedSpend := m.BudgetDay * float64(days)
-		if expectedSpend <= 0 {
+		if expectedSpend <= 0 || m.TotalBudget > 0 {
 			row := unknownPacingRow(m)
 			out = append(out, row)
 			items = append(items, googleActionItems(row.Metrics, 0, row.PacingLabel, days, currency)...)
@@ -157,10 +161,11 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 	if m.PrimaryStatus == googlePrimaryStatusLimited && !googleLimitedOnlyByBudgetAndPaced(m, label, status) &&
 		!googleLimitedOnlyByDisapprovedAds(m) {
 		add(model.MonitorPriorityMed,
-			fmt.Sprintf("Campaign limited by Google%s — %d impressions on a daily budget of %s", googleLimitedReasons(m.PrimaryStatusReasons), m.Impressions, accountMoney(m.BudgetDay)),
+			fmt.Sprintf("Campaign limited by Google%s — %d impressions on %s", googleLimitedReasons(m.PrimaryStatusReasons), m.Impressions, googleBudgetPhrase(m)),
 			googleLimitedAdvice(m))
 	}
-	if status == googleStatusEnabled && isPlaceholderBudget(m.BudgetDay, currency) {
+	// A campaign total budget has BudgetDay 0 by design, not a placeholder daily budget.
+	if status == googleStatusEnabled && m.TotalBudget <= 0 && isPlaceholderBudget(m.BudgetDay, currency) {
 		add(model.MonitorPriorityHigh,
 			fmt.Sprintf("Daily budget is %s — this is a placeholder and won't generate meaningful traffic", accountMoney(m.BudgetDay)),
 			"Set a realistic daily budget for the campaign's goal and audience before expecting results")
@@ -215,10 +220,19 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 	}
 	if status == googleStatusDraft {
 		add(model.MonitorPriorityMed,
-			fmt.Sprintf("Campaign is still in draft — a daily budget of %s allocated but not running", accountMoney(m.BudgetDay)),
+			fmt.Sprintf("Campaign is still in draft — %s allocated but not running", googleBudgetPhrase(m)),
 			"Upload creative assets, review ad groups, publish the campaign (then pause if not ready to go live)")
 	}
 	return items
+}
+
+// googleBudgetPhrase names m's budget for an item's text: "a daily budget of X", or "a campaign
+// total budget of X" for a G16 total budget, whose BudgetDay is 0.
+func googleBudgetPhrase(m model.AccountCampaignMetrics) string {
+	if m.TotalBudget > 0 {
+		return "a campaign total budget of " + accountMoney(m.TotalBudget)
+	}
+	return "a daily budget of " + accountMoney(m.BudgetDay)
 }
 
 // googleAdvice picks the action text for m's channel (#816): search for a SEARCH campaign, other

@@ -717,6 +717,20 @@ var (
 	// Google Ads only). The platform is never contacted; mapped to 400.
 	ErrSearchTermsUnsupported = errors.New("search terms are not supported for this platform")
 
+	// ErrBidStrategyUnsupported indicates the campaign's platform has no bid strategy lever (G27,
+	// #954: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrBidStrategyUnsupported = errors.New("bid strategy changes are not supported for this platform")
+
+	// ErrBidStrategyRejected indicates a requested bid strategy change was refused and the
+	// platform was NOT changed: by the deployment gate, by the create path's strategy and target
+	// rules for the campaign's channel, or by the platform's definite refusal. Mapped to 400.
+	ErrBidStrategyRejected = errors.New("the requested bid strategy was rejected")
+
+	// ErrBidStrategyUnwritable indicates the campaign's bid strategy cannot be changed through
+	// this service and was NOT changed: it was adopted, is removed, is on a portfolio strategy,
+	// or Google did not report what the change needs. Mapped to 409.
+	ErrBidStrategyUnwritable = errors.New("the campaign's bid strategy could not be changed")
+
 	// ErrConversionsByActionUnsupported indicates the campaign's platform has no conversions by
 	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")

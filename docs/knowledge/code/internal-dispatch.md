@@ -1313,6 +1313,15 @@ verbatim; the channel, range and unit refusals are the client's `validateFrequen
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
 
+`GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (G16, #956, `googleAdsTotalBudgetEnabled`) gates
+`googleAdsConfig.lifetimeBudget` the same way: `true` on any channel is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on the
+flag is mapped to `googleads.CampaignInput.LifetimeBudget` verbatim (the channel, date and duration
+refusals are the client's `validateTotalBudget`), and `applyCampaignConfig` records the row's
+`budget_type` as `lifetime` on both the create and the adoption path. It names no account
+resource, so it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TotalBudgetGate` and
+`TestGoogleAds_TotalBudgetRecordedAsLifetime` and `TestGoogleAds_TotalBudgetRecordedOnAdoption`.
+
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
 meets this brief's own stuck campaign add the missing responsive display ad to the existing ad
@@ -6487,6 +6496,22 @@ today (400), the end not past and not before the start (400). One `UpdateCampaig
 unconfirmed outcome is `unconfirmedScheduleWriteError`, `googleads.ErrScheduleRefused` is a 400.
 `recordGoogleAdsDates` sets `EndDate`/`StartDate` and the snapshot's `endDate`/`startDate` through
 `snapshotWithField` (which `snapshotWithEndDate` now wraps).
+
+**Google Ads bid strategy lever (G27, #954).** `googleads_bid_strategy.go` makes `GoogleAdsDispatcher`
+a `service.BidStrategyReader` and `service.BidStrategyWriter`. Both run provenance, an addressable id
+and the creating customer first. `ReadBidStrategy` returns `GetCampaignBidStrategy`'s strategy and
+target with the channel's allowed set (none for a campaign without creation evidence, a removed or a
+portfolio one). `WriteBidStrategy` refuses (400) while `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` is not
+exactly `"true"`, then refuses (409) a campaign without creation evidence, and after the read an absent
+one (404), an unreported status or channel, REMOVED or a portfolio strategy (409). Creation evidence
+(`googleAdsCampaignCreatedHere`) is no `adopted` marker AND a recorded `campaignBudgetId`: neither
+adoption path records a budget, so an unmarked adopted row (adopt-campaign before the marker, or a
+dispatch-time `adoptExisting` row) is refused too. `googleads.PlanBidStrategyChange` applies the create
+path's rules for the channel (400 with its sentence). A campaign already bidding as asked gets no write;
+otherwise one `UpdateCampaignBidStrategy` (unconfirmed → `unconfirmedBidStrategyWriteError`,
+`ErrBidStrategyRefused` → 400), then a re-read that is returned; a re-read that fails or does not match
+the plan is unconfirmed (503), so a mask Google accepts without switching is never reported as written.
+Nothing is persisted.
 
 ### Newsletter slot lines under the full rebuild
 

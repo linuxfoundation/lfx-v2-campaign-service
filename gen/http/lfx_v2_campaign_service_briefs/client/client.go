@@ -257,6 +257,14 @@ type Client struct {
 	// requests to the get-campaign-conversion-performance endpoint.
 	GetCampaignConversionPerformanceDoer goahttp.Doer
 
+	// GetGoogleBidStrategy Doer is the HTTP client used to make requests to the
+	// get-google-bid-strategy endpoint.
+	GetGoogleBidStrategyDoer goahttp.Doer
+
+	// UpdateGoogleBidStrategy Doer is the HTTP client used to make requests to the
+	// update-google-bid-strategy endpoint.
+	UpdateGoogleBidStrategyDoer goahttp.Doer
+
 	// GetCampaignConversionsByAction Doer is the HTTP client used to make requests
 	// to the get-campaign-conversions-by-action endpoint.
 	GetCampaignConversionsByActionDoer goahttp.Doer
@@ -342,6 +350,8 @@ func NewClient(
 		GetCampaignCreativePerformanceDoer:   doer,
 		GetCampaignSearchTermsDoer:           doer,
 		GetCampaignConversionPerformanceDoer: doer,
+		GetGoogleBidStrategyDoer:             doer,
+		UpdateGoogleBidStrategyDoer:          doer,
 		GetCampaignConversionsByActionDoer:   doer,
 		RestoreResponseBody:                  restoreBody,
 		scheme:                               scheme,
@@ -1793,6 +1803,54 @@ func (c *Client) GetCampaignConversionPerformance() goa.Endpoint {
 		resp, err := c.GetCampaignConversionPerformanceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleBidStrategy returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-bid-strategy server.
+func (c *Client) GetGoogleBidStrategy() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleBidStrategyRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleBidStrategyResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleBidStrategyRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleBidStrategyDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleBidStrategy returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-bid-strategy server.
+func (c *Client) UpdateGoogleBidStrategy() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleBidStrategyRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleBidStrategyResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleBidStrategyRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleBidStrategyDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
 		}
 		return decodeResponse(resp)
 	}
