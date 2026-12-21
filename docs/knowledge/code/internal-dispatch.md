@@ -1310,7 +1310,12 @@ because a Display refusal joins several fields with `, `.
 channel, is refused through `googleAdsInputDisabled` before the budget unless the value is exactly
 `"true"`. With it on the list is mapped to `googleads.CampaignInput.DemandGenChannels` verbatim;
 every other refusal is the client's `validateDemandGenChannels`. It names no account resource, so
-it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_DemandGenChannelsGate` and
+it is in `sharedAccountUngatedFields`. The same gate also runs synchronously in
+`GoogleAdsDispatcher.PreflightCreate` (`googleads_preflight.go`, a `service.CreatePreflighter`): a
+best-effort decode of `googleAdsConfig`, refused through `googleAdsCreateConfigDisabled` (the same
+sentence wrapped in `domain.ErrCreateConfigInvalid`), so the create endpoint answers 400 before any
+job exists; `ErrPreflightNotApplicable` otherwise, and the `Dispatch` guard stays as the backstop.
+Pinned by `TestGoogleAds_DemandGenChannelsGate`, `TestGoogleAds_PreflightCreate` and
 `TestGoogleAds_DemandGenChannelsReachTheAdGroup`.
 
 `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (G13, #918, `googleAdsFrequencyCapEnabled`) gates
