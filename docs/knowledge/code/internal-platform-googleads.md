@@ -1950,6 +1950,14 @@ the geo and negative-keyword calls — the same reasoning the negatives section
 gives: a shared mutate would make either list's failure discard the other, and
 each call's failure sentence would then be false for the other's contents.
 
+**Search sends no languages (#977).** Google ends manual language targeting on Search in
+January 2027 and then refuses the criterion with `OPERATION_NOT_PERMITTED_FOR_CONTEXT`. In
+this one batch that would lose the schedules, devices and demographics too, and stop the
+create before its ad group. So `validateCriteriaPlan` validates the list on Search, leaves it
+out of the plan and counts it in `languagesNotSent`, and the cascade adds the step
+`Languages not applied: N requested, …`. It is dropped rather than refused because self-serve
+sends EN by default. Display, Video, Performance Max and Demand Gen still send theirs.
+
 `Languages` resolve ISO 639-1 codes or raw numeric constant ids by the same
 shape test the geo list uses, deduped by resolved id — and, exactly as on the
 geo side, a numeric entry must be the CANONICAL spelling of its id.

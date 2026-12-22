@@ -339,6 +339,10 @@ type criteriaPlan struct {
 	// contentLabels are the content label exclusions (G15), sent as negative CONTENT_LABEL
 	// criteria. Display and Demand Gen only; see validateContentLabelExclusions.
 	contentLabels []contentLabelInfo
+	// languagesNotSent is how many languages a Search create named that are left out of
+	// languages, because Google no longer takes them there (#977). Not a criterion, so
+	// count ignores it; it only drives searchLanguagesNotSentStep.
+	languagesNotSent int
 }
 
 func (p criteriaPlan) empty() bool { return p.count() == 0 }
@@ -451,8 +455,17 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	if err != nil {
 		return criteriaPlan{}, err
 	}
-	for _, id := range languageIDs {
-		plan.languages = append(plan.languages, languageInfo{LanguageConstant: languageResource(id)})
+	if kind == campaignKindSearch {
+		// Google ends manual language targeting on Search in January 2027 and then refuses the
+		// criterion (OPERATION_NOT_PERMITTED_FOR_CONTEXT), which would fail the whole criteria
+		// batch and stop the create before its ad group (#977). Dropped, not refused: self-serve
+		// sends EN by default, so a refusal would block Search creates. The list is still
+		// validated above, and the create says in its steps that it was not applied.
+		plan.languagesNotSent = len(languageIDs)
+	} else {
+		for _, id := range languageIDs {
+			plan.languages = append(plan.languages, languageInfo{LanguageConstant: languageResource(id)})
+		}
 	}
 
 	schedules, modifiers, err := validateAdSchedules(in.AdSchedules)
@@ -1372,6 +1385,15 @@ func criteriaStep(plan criteriaPlan) string {
 		parts = append(parts, fmt.Sprintf("%d content label exclusion(s)", n))
 	}
 	return strings.Join(parts, "; ")
+}
+
+// searchLanguagesNotSentStep tells the operator that a Search create's languages were left
+// out, or "" when it named none (#977).
+func searchLanguagesNotSentStep(plan criteriaPlan) string {
+	if plan.languagesNotSent == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Languages not applied: %d requested, but Google no longer supports language targeting on Search campaigns", plan.languagesNotSent)
 }
 
 // criteriaFailureKinds names the criterion kinds plan carries ("schedule or device") and

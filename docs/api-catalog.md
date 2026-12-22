@@ -3480,6 +3480,11 @@ languages?: string[]            — OPTIONAL languages the campaign targets (LFX
                                   resolved id; at most 40 entries. Targets the user's Google INTERFACE
                                   language, not the ad copy's language — Google does not translate.
 
+                                  On `channel: "search"` the list is validated but NOT SENT: Google ends
+                                  language targeting on Search campaigns in January 2027 and refuses the
+                                  criterion (#977). The create goes on, and its steps say the languages
+                                  were not applied.
+
                                   Omitted/empty, NO language criteria are created and the campaign is
                                   eligible in every language, which is what every campaign created
                                   before this field existed did.

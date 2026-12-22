@@ -418,9 +418,11 @@ type CampaignInput struct {
 	// an event campaign wants.
 	//
 	// The ATTACH LEVEL differs per channel, as it does for GeoTargets: campaign
-	// criteria on Search, Performance Max, Video and Display, and AD GROUP criteria on
-	// Demand Gen (#459), which refuses a campaign-level language. See
-	// validateCriteriaPlan and createDemandGenAdGroupTargeting.
+	// criteria on Performance Max, Video and Display, and AD GROUP criteria on
+	// Demand Gen (#459), which refuses a campaign-level language. On SEARCH they are
+	// validated and then NOT SENT, with a step saying so, because Google ends language
+	// targeting there in January 2027 (#977). See validateCriteriaPlan and
+	// createDemandGenAdGroupTargeting.
 	Languages []string
 	// AdSchedules restrict WHEN the campaign serves, one interval per day of week,
 	// optionally each with its own bid modifier. Optional; left empty the campaign
@@ -2626,7 +2628,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		res.Steps = steps
 	}
 
-	// Language, ad schedule, device and demographic criteria are campaign-level too,
+	// Search languages are never sent (#977); say so before the mutate below can fail.
+	if line := searchLanguagesNotSentStep(pf.criteria); line != "" {
+		steps = append(steps, line)
+		res.Steps = steps
+	}
+
+	// Ad schedule, device and demographic criteria are campaign-level too,
 	// and go in last of the three criteria steps — still before the ad group, so a
 	// failure has as little built on top of it as possible. Separate mutate from both
 	// of the above, for the reason createCampaignTargetingCriteria documents. Same
