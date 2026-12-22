@@ -415,7 +415,7 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	// for is nowhere upstream.
 	//
 	// Video and Display both take the UN-NARROWED set — every one of the five kinds,
-	// exactly as Search does — and that is why the Demand Gen arm above names one channel
+	// where Search sends no languages (#977) — and that is why the Demand Gen arm above names one channel
 	// rather than every non-Search one. A VIDEO campaign carries LANGUAGE, AD_SCHEDULE,
 	// DEVICE (with a bid modifier) and AGE_RANGE/GENDER exclusions as campaign criteria. A
 	// DISPLAY campaign carries the first three there and its AGE_RANGE/GENDER exclusions on

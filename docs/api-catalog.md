@@ -3519,7 +3519,7 @@ languages?: string[]            — OPTIONAL languages the campaign targets (LFX
 
                                   ACCEPTED on `video` AND on `display`, along with `adSchedules`,
                                   `deviceBidModifiers`, `excludedAgeRanges` and `excludedGenders` — the
-                                  whole set, exactly as on Search. A VIDEO or DISPLAY campaign carries
+                                  whole set, `languages` included, which Search does not send. A VIDEO or DISPLAY campaign carries
                                   all five as CAMPAIGN criteria and each cascade attaches all five, so
                                   none of them is dropped. One NAMED GAP inside `deviceBidModifiers`:
                                   Google supports a TV-screen device on these two channels and this

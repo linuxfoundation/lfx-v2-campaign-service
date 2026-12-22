@@ -411,8 +411,7 @@ func TestValidateCriteriaPlan_AcceptsSchedulesAndDeviceExclusionsOnDemandGen(t *
 
 // Languages are the one criterion Demand Gen takes (#459): a validateOnly probe on
 // 2026-11-03 showed its ad group accepts `language` criteria. They resolve into the
-// plan exactly as on Search — deduped by the resolved id — for the Demand Gen cascade
-// to attach on the ad group.
+// plan, deduped by the resolved id, for the Demand Gen cascade to attach on the ad group.
 func TestValidateCriteriaPlan_AcceptsLanguagesOnDemandGen(t *testing.T) {
 	in := sampleInput()
 	in.Languages = []string{"EN", "1000", "de"}
@@ -690,6 +689,7 @@ func TestCreateCampaign_TargetingCriteriaFailureKeepsCampaignPartial(t *testing.
 		failHandler(t, "adGroupCriteria:mutate"))
 
 	in := sampleInput()
+	in.Languages = []string{"EN"}
 	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}}
 
 	res, err := c.CreateCampaign(context.Background(), in)
@@ -704,6 +704,10 @@ func TestCreateCampaign_TargetingCriteriaFailureKeepsCampaignPartial(t *testing.
 	}
 	if len(res.TargetingCriterionIDs) != 0 {
 		t.Errorf("no criterion ids may be recorded from a failed mutate, got %v", res.TargetingCriterionIDs)
+	}
+	// The step is recorded before the mutate that failed, so the partial result keeps it (#977).
+	if steps := strings.Join(res.Steps, "\n"); !strings.Contains(steps, "Languages not applied: 1 requested") {
+		t.Errorf("a failed criteria mutate must not lose the languages step, got:\n%s", steps)
 	}
 }
 

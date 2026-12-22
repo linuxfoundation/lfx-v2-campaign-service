@@ -3542,7 +3542,7 @@ widening the set later needs to know which channels have evidence behind them an
 have only Google's documentation. Conversion actions ARE accepted here and become a
 campaign-level goal after the create, as on every channel (#436).
 
-**Targeting is the un-narrowed Search set, deliberately.** Geo is attached at CAMPAIGN
+**Targeting is the un-narrowed set, deliberately (Search sends no languages, #977).** Geo is attached at CAMPAIGN
 level, proximity included, and all five campaign-criteria kinds — languages, ad schedules,
 device bid modifiers, excluded age ranges, excluded genders — are attached on the criteria
 step. That is why the two fences that name Demand Gen by name (`geo.go`'s proximity
@@ -3652,7 +3652,7 @@ the PROBED spelling, because Google's own matching is irregular ("learn more" re
 "LEARN MORE" accepted on Display only). An unaccepted value fails the pure preflight; blank
 sends none. This replaces the earlier 30-rune bound on both ad types.
 
-**Targeting is the un-narrowed Search set, as on Video.** Campaign-level geo INCLUDING
+**Targeting is the un-narrowed set, as on Video.** Campaign-level geo INCLUDING
 proximity, and all five campaign-criteria kinds. Conversion actions are ACCEPTED and become
 a campaign-level goal after the create, as on every channel (#436). Keywords, campaign-level
 negative keywords, a CPC bid and extension assets are all REFUSED by the pre-existing
