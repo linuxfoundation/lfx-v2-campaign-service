@@ -411,8 +411,7 @@ func TestValidateCriteriaPlan_AcceptsSchedulesAndDeviceExclusionsOnDemandGen(t *
 
 // Languages are the one criterion Demand Gen takes (#459): a validateOnly probe on
 // 2026-11-03 showed its ad group accepts `language` criteria. They resolve into the
-// plan exactly as on Search — deduped by the resolved id — for the Demand Gen cascade
-// to attach on the ad group.
+// plan, deduped by the resolved id, for the Demand Gen cascade to attach on the ad group.
 func TestValidateCriteriaPlan_AcceptsLanguagesOnDemandGen(t *testing.T) {
 	in := sampleInput()
 	in.Languages = []string{"EN", "1000", "de"}
@@ -453,16 +452,17 @@ func TestValidateCriteriaPlan_EmptyInputIsAnEmptyPlan(t *testing.T) {
 // The wire
 // ---------------------------------------------------------------------------
 
-// All five kinds in ONE campaignCriteria:mutate, each in its own criterion arm.
+// Every kind Search takes in ONE campaignCriteria:mutate, each in its own criterion arm. The
+// language it names is not one of them: Google refuses it there (#977), and it must not take
+// the rest of the batch down with it.
 //
-// The assertions are against raw JSON rather than a typed struct because three of
+// The assertions are against raw JSON rather than a typed struct because two of
 // the defects this feature can have are invisible to a typed decode: a device
 // opt-out whose `bidModifier: 0` was dropped by omitempty (which turns "do not
-// serve on tablets" into "bid normally on tablets"), a demographic exclusion that
-// lost its `negative` (which TARGETS the age range the caller excluded), and a
-// language criterion that gained one.
+// serve on tablets" into "bid normally on tablets"), and a demographic exclusion that
+// lost its `negative` (which TARGETS the age range the caller excluded).
 func TestCreateCampaign_SendsEveryCampaignCriterionInOneMutate(t *testing.T) {
-	h, readBody := capturedMutate(5, campaignCriterionName)
+	h, readBody := capturedMutate(4, campaignCriterionName)
 	c := newGeoClient(t, h, failHandler(t, "adGroupCriteria:mutate"))
 
 	in := sampleInput()
@@ -486,8 +486,8 @@ func TestCreateCampaign_SendsEveryCampaignCriterionInOneMutate(t *testing.T) {
 	if err := json.Unmarshal([]byte(body), &req); err != nil {
 		t.Fatalf("decode captured body: %v (body=%s)", err, body)
 	}
-	if len(req.Operations) != 5 {
-		t.Fatalf("got %d operations, want 5 in ONE mutate (body=%s)", len(req.Operations), body)
+	if len(req.Operations) != 4 {
+		t.Fatalf("got %d operations, want 4 in ONE mutate (body=%s)", len(req.Operations), body)
 	}
 	for i, op := range req.Operations {
 		if op.Create["campaign"] != "customers/1234567890/campaigns/222" {
@@ -495,74 +495,90 @@ func TestCreateCampaign_SendsEveryCampaignCriterionInOneMutate(t *testing.T) {
 		}
 	}
 
-	// 0: language, positive, no bid modifier.
-	language, _ := req.Operations[0].Create["language"].(map[string]any)
-	if language == nil || language["languageConstant"] != "languageConstants/1000" {
-		t.Errorf("operation 0: language = %v, want languageConstants/1000", req.Operations[0].Create["language"])
-	}
-	if _, present := req.Operations[0].Create["negative"]; present {
-		t.Errorf("operation 0 is a positive criterion and must carry no negative key, got %v", req.Operations[0].Create["negative"])
-	}
-	if _, present := req.Operations[0].Create["bidModifier"]; present {
-		t.Errorf("operation 0 must carry no bidModifier, got %v", req.Operations[0].Create["bidModifier"])
+	if strings.Contains(body, "languageConstant") {
+		t.Errorf("a Search campaign must be sent no language criterion, got %s", body)
 	}
 
-	// 1: ad schedule, with its enum minutes and its modifier.
-	schedule, _ := req.Operations[1].Create["adSchedule"].(map[string]any)
+	// 0: ad schedule, with its enum minutes and its modifier.
+	schedule, _ := req.Operations[0].Create["adSchedule"].(map[string]any)
 	if schedule == nil {
-		t.Fatalf("operation 1 carries no adSchedule (body=%s)", body)
+		t.Fatalf("operation 0 carries no adSchedule (body=%s)", body)
 	}
 	for key, want := range map[string]any{
 		"dayOfWeek": "MONDAY", "startHour": float64(9), "startMinute": "THIRTY",
 		"endHour": float64(17), "endMinute": "ZERO",
 	} {
 		if schedule[key] != want {
-			t.Errorf("operation 1: adSchedule.%s = %v, want %v", key, schedule[key], want)
+			t.Errorf("operation 0: adSchedule.%s = %v, want %v", key, schedule[key], want)
 		}
 	}
-	if req.Operations[1].Create["bidModifier"] != float64(1.25) {
-		t.Errorf("operation 1: bidModifier = %v, want 1.25", req.Operations[1].Create["bidModifier"])
+	if req.Operations[0].Create["bidModifier"] != float64(1.25) {
+		t.Errorf("operation 0: bidModifier = %v, want 1.25", req.Operations[0].Create["bidModifier"])
 	}
 
-	// 2: device opt-out. The zero MUST be on the wire.
-	device, _ := req.Operations[2].Create["device"].(map[string]any)
+	// 1: device opt-out. The zero MUST be on the wire.
+	device, _ := req.Operations[1].Create["device"].(map[string]any)
 	if device == nil || device["type"] != "TABLET" {
-		t.Errorf("operation 2: device = %v, want TABLET", req.Operations[2].Create["device"])
+		t.Errorf("operation 1: device = %v, want TABLET", req.Operations[1].Create["device"])
 	}
-	modifier, present := req.Operations[2].Create["bidModifier"]
+	modifier, present := req.Operations[1].Create["bidModifier"]
 	if !present {
-		t.Errorf("operation 2: the -100%% opt-out must be sent as an explicit bidModifier:0, not omitted (body=%s)", body)
+		t.Errorf("operation 1: the -100%% opt-out must be sent as an explicit bidModifier:0, not omitted (body=%s)", body)
 	} else if modifier != float64(0) {
-		t.Errorf("operation 2: bidModifier = %v, want 0", modifier)
+		t.Errorf("operation 1: bidModifier = %v, want 0", modifier)
 	}
 
-	// 3 and 4: demographic EXCLUSIONS, both explicitly negative.
-	ageRange, _ := req.Operations[3].Create["ageRange"].(map[string]any)
+	// 2 and 3: demographic EXCLUSIONS, both explicitly negative.
+	ageRange, _ := req.Operations[2].Create["ageRange"].(map[string]any)
 	if ageRange == nil || ageRange["type"] != "AGE_RANGE_18_24" {
-		t.Errorf("operation 3: ageRange = %v, want AGE_RANGE_18_24", req.Operations[3].Create["ageRange"])
+		t.Errorf("operation 2: ageRange = %v, want AGE_RANGE_18_24", req.Operations[2].Create["ageRange"])
 	}
-	gender, _ := req.Operations[4].Create["gender"].(map[string]any)
+	gender, _ := req.Operations[3].Create["gender"].(map[string]any)
 	if gender == nil || gender["type"] != "UNDETERMINED" {
-		t.Errorf("operation 4: gender = %v, want UNDETERMINED", req.Operations[4].Create["gender"])
+		t.Errorf("operation 3: gender = %v, want UNDETERMINED", req.Operations[3].Create["gender"])
 	}
-	for _, i := range []int{3, 4} {
+	for _, i := range []int{2, 3} {
 		if req.Operations[i].Create["negative"] != true {
 			t.Errorf("operation %d is a demographic EXCLUSION and must carry negative:true, got %v", i, req.Operations[i].Create["negative"])
 		}
 	}
 
-	if len(res.TargetingCriterionIDs) != 5 {
-		t.Errorf("TargetingCriterionIDs = %v, want 5 ids", res.TargetingCriterionIDs)
+	if len(res.TargetingCriterionIDs) != 4 {
+		t.Errorf("TargetingCriterionIDs = %v, want 4 ids", res.TargetingCriterionIDs)
 	}
-	if !strings.Contains(strings.Join(res.Steps, "\n"), "Campaign targeting applied: 5 criteria") {
+	if !strings.Contains(strings.Join(res.Steps, "\n"), "Campaign targeting applied: 4 criteria") {
 		t.Errorf("steps should report the criteria, got:\n%s", strings.Join(res.Steps, "\n"))
+	}
+}
+
+// A Search create that names only languages sends no criteria mutate, still completes, and
+// says in its steps that they were not applied (#977). self-serve sends EN by default, so a
+// refusal here would block Search creates.
+func TestCreateCampaign_SearchLanguagesAreDroppedAndReported(t *testing.T) {
+	c := newGeoClient(t, failHandler(t, "campaignCriteria:mutate"), failHandler(t, "adGroupCriteria:mutate"))
+
+	in := sampleInput()
+	in.Languages = []string{"EN", "1000", "DE"}
+
+	res, err := c.CreateCampaign(context.Background(), in)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if res.AdGroupID == "" {
+		t.Error("the create must go on to its ad group")
+	}
+	if len(res.TargetingCriterionIDs) != 0 {
+		t.Errorf("TargetingCriterionIDs = %v, want none", res.TargetingCriterionIDs)
+	}
+	if steps := strings.Join(res.Steps, "\n"); !strings.Contains(steps, "Languages not applied: 2 requested") {
+		t.Errorf("steps should say the languages were not applied, got:\n%s", steps)
 	}
 }
 
 // Geo and these criteria are SEPARATE mutates on purpose: a shared batch would
 // make either set's failure discard the other, and geo's failure sentence ("it has
 // NO location criteria and would serve worldwide") would be false for a dropped
-// language criterion. Two requests, each carrying only its own operations.
+// device criterion. Two requests, each carrying only its own operations.
 func TestCreateCampaign_GeoAndTargetingCriteriaAreSeparateMutates(t *testing.T) {
 	type capture struct {
 		bodies []string
@@ -587,7 +603,7 @@ func TestCreateCampaign_GeoAndTargetingCriteriaAreSeparateMutates(t *testing.T) 
 
 	in := sampleInput()
 	in.GeoTargets = []string{"US"}
-	in.Languages = []string{"EN"}
+	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}}
 
 	if _, err := c.CreateCampaign(context.Background(), in); err != nil {
 		t.Fatalf("unexpected error: %v", err)
@@ -600,10 +616,10 @@ func TestCreateCampaign_GeoAndTargetingCriteriaAreSeparateMutates(t *testing.T) 
 	if len(got.bodies) != 2 {
 		t.Fatalf("got %d campaignCriteria:mutate calls, want 2 (geo and targeting are separate)", len(got.bodies))
 	}
-	if !strings.Contains(got.bodies[0], "geoTargetConstant") || strings.Contains(got.bodies[0], "languageConstant") {
+	if !strings.Contains(got.bodies[0], "geoTargetConstant") || strings.Contains(got.bodies[0], `"device"`) {
 		t.Errorf("the first mutate must carry only the geo criteria, got %s", got.bodies[0])
 	}
-	if !strings.Contains(got.bodies[1], "languageConstant") || strings.Contains(got.bodies[1], "geoTargetConstant") {
+	if !strings.Contains(got.bodies[1], `"device"`) || strings.Contains(got.bodies[1], "geoTargetConstant") {
 		t.Errorf("the second mutate must carry only the targeting criteria, got %s", got.bodies[1])
 	}
 }
@@ -674,6 +690,7 @@ func TestCreateCampaign_TargetingCriteriaFailureKeepsCampaignPartial(t *testing.
 
 	in := sampleInput()
 	in.Languages = []string{"EN"}
+	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}}
 
 	res, err := c.CreateCampaign(context.Background(), in)
 	if err == nil {
@@ -688,6 +705,10 @@ func TestCreateCampaign_TargetingCriteriaFailureKeepsCampaignPartial(t *testing.
 	if len(res.TargetingCriterionIDs) != 0 {
 		t.Errorf("no criterion ids may be recorded from a failed mutate, got %v", res.TargetingCriterionIDs)
 	}
+	// The step is recorded before the mutate that failed, so the partial result keeps it (#977).
+	if steps := strings.Join(res.Steps, "\n"); !strings.Contains(steps, "Languages not applied: 1 requested") {
+		t.Errorf("a failed criteria mutate must not lose the languages step, got:\n%s", steps)
+	}
 }
 
 // A 2xx with fewer results than operations is UNCONFIRMED, not a success: criteria
@@ -701,7 +722,7 @@ func TestCreateCampaign_ShortTargetingMutateResponseIsUnconfirmed(t *testing.T) 
 		failHandler(t, "adGroupCriteria:mutate"))
 
 	in := sampleInput()
-	in.Languages = []string{"EN", "DE"}
+	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}, {Device: "MOBILE", BidModifier: 0}}
 
 	res, err := c.CreateCampaign(context.Background(), in)
 	if err == nil {

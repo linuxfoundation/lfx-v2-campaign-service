@@ -338,7 +338,7 @@ func (c *Client) createVideoCampaignCascade(ctx context.Context, in CampaignInpu
 		res.Steps = steps
 	}
 
-	// Step 4: the remaining campaign criteria — all five kinds, as on Search. See
+	// Step 4: the remaining campaign criteria — all five kinds, where Search sends no languages. See
 	// validateCriteriaPlan for why this channel takes the un-narrowed set where
 	// Demand Gen splits it across two levels and refuses demographics, and Performance Max
 	// takes half.

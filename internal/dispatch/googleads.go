@@ -601,7 +601,9 @@ type googleAdsConfig struct {
 	// which belong inside the Audience demandGenAudience references; "performance-max"
 	// takes languages, ad schedules (Google documents them as PMax campaign criteria) and
 	// DeviceBidModifiers with bidModifier 0 only (#500), and refuses the two demographic
-	// exclusions. Refused, never silently dropped.
+	// exclusions. Refused, never silently dropped. The one exception is Languages on "search":
+	// validated, not sent, and reported in the create's steps (#977), because Google ends
+	// language targeting on Search in January 2027 and self-serve sends EN by default.
 	//
 	// Left empty the campaign serves in EVERY language, which is Google's default and
 	// rarely what an event campaign wants.

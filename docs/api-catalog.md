@@ -3480,6 +3480,11 @@ languages?: string[]            — OPTIONAL languages the campaign targets (LFX
                                   resolved id; at most 40 entries. Targets the user's Google INTERFACE
                                   language, not the ad copy's language — Google does not translate.
 
+                                  On `channel: "search"` the list is validated but NOT SENT: Google ends
+                                  language targeting on Search campaigns in January 2027 and refuses the
+                                  criterion (#977). The create goes on, and its steps say the languages
+                                  were not applied.
+
                                   Omitted/empty, NO language criteria are created and the campaign is
                                   eligible in every language, which is what every campaign created
                                   before this field existed did.
@@ -3514,7 +3519,7 @@ languages?: string[]            — OPTIONAL languages the campaign targets (LFX
 
                                   ACCEPTED on `video` AND on `display`, along with `adSchedules`,
                                   `deviceBidModifiers`, `excludedAgeRanges` and `excludedGenders` — the
-                                  whole set, exactly as on Search. A VIDEO or DISPLAY campaign carries
+                                  whole set, `languages` included, which Search does not send. A VIDEO or DISPLAY campaign carries
                                   all five as CAMPAIGN criteria and each cascade attaches all five, so
                                   none of them is dropped. One NAMED GAP inside `deviceBidModifiers`:
                                   Google supports a TV-screen device on these two channels and this
