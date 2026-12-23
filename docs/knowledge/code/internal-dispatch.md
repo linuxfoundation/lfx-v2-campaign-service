@@ -7046,6 +7046,22 @@ campaign with no active group. `ToggleStatus` ACTIVE also honours `userPausedAdG
 Google reports PAUSED stays PAUSED while its unheld ads are enabled beneath it
 (`AdGroupStatusTarget.AdsOnly`), so resuming the group later serves them. `googleads_adgroup_status_test.go` pins each case.
 
+## Google Ads ad group add (`googleads_adgroup_add.go`, C17 step 3 #1116)
+
+`GoogleAdsDispatcher.AddGoogleSearchAdGroup` implements `service.GoogleAdGroupAdder`. Before any
+create: the gate (`GOOGLE_ADS_AD_GROUP_ADD_ENABLED`); `googleads.PlanSearchAdGroupAddition` (the
+create's name, bid, keyword and ad rules, no copy padding) as `ErrGoogleAdGroupAddRejected`;
+provenance, `googleAdsCampaignCreatedHere`, a row with an `adGroups` list (a legacy scalar-only row
+would hide its first group from every reader's fallback) and the creating customer. Then reads:
+`GetCampaignSettings` (absent or REMOVED is `ErrPlatformCampaignAbsent`, not SEARCH is
+`ErrGoogleAdGroupAddUnwritable`), `ListCampaignAdGroups` (a non-REMOVED group with the same
+`textfold.Key` name, or 20 non-REMOVED groups, refuses) and `ListCampaignSearchAdFinalURLs` (exactly
+one URL, which the new ads copy). `AddSearchAdGroup` is sent once; a definite refusal of the group is
+`ErrGoogleAdGroupAddRejected`, anything else returns the confirmed group (its `AdGroupResult` as
+JSON in `Group`) beside an `Unconfirmed()` error. A refusal carries `AdGroupAddRefusalReason`.
+`googleads_adgroup_add_test.go` pins each case, and that a campaign resume leaves the recorded group
+PAUSED.
+
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 
 `LinkedInDispatcher.AddLinkedInCreative` implements `service.LinkedInCreativeAdder`. Before any

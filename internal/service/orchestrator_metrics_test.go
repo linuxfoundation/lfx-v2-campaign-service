@@ -779,6 +779,14 @@ func (d upstreamCapableDispatcher) ToggleGoogleAdGroupStatus(context.Context, st
 	return &model.GoogleAdGroupStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// AddGoogleSearchAdGroup (#1116).
+func (d upstreamCapableDispatcher) AddGoogleSearchAdGroup(context.Context, string, model.Provider, *model.Campaign, model.GoogleSearchAdGroupAdd) (*model.GoogleAdGroupAddResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdGroupAddResult{AdGroupID: "900"}, nil
+}
+
 // ListGoogleAds (#1021).
 func (d upstreamCapableDispatcher) ListGoogleAds(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAds, error) {
 	if d.err != nil {
@@ -1467,6 +1475,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opToggleGoogleAdGroupStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ToggleGoogleAdGroupStatus(ctx, "p1", platform, campaign, "11", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			name: "add google ad group",
+			op:   opAddGoogleAdGroup,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.AddGoogleSearchAdGroup(ctx, "p1", platform, campaign, model.GoogleSearchAdGroupAdd{Name: "x"})
 				return err
 			},
 		},

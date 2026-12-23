@@ -85,6 +85,7 @@ type Endpoints struct {
 	ListGoogleAds                    goa.Endpoint
 	ToggleGoogleAdStatus             goa.Endpoint
 	ToggleGoogleAdGroupStatus        goa.Endpoint
+	AddGoogleAdGroup                 goa.Endpoint
 	GetGoogleLocations               goa.Endpoint
 	UpdateGoogleLocations            goa.Endpoint
 	GetGoogleCampaignAssets          goa.Endpoint
@@ -180,6 +181,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListGoogleAds:                    NewListGoogleAdsEndpoint(s, a.JWTAuth),
 		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusEndpoint(s, a.JWTAuth),
 		ToggleGoogleAdGroupStatus:        NewToggleGoogleAdGroupStatusEndpoint(s, a.JWTAuth),
+		AddGoogleAdGroup:                 NewAddGoogleAdGroupEndpoint(s, a.JWTAuth),
 		GetGoogleLocations:               NewGetGoogleLocationsEndpoint(s, a.JWTAuth),
 		UpdateGoogleLocations:            NewUpdateGoogleLocationsEndpoint(s, a.JWTAuth),
 		GetGoogleCampaignAssets:          NewGetGoogleCampaignAssetsEndpoint(s, a.JWTAuth),
@@ -273,6 +275,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListGoogleAds = m(e.ListGoogleAds)
 	e.ToggleGoogleAdStatus = m(e.ToggleGoogleAdStatus)
 	e.ToggleGoogleAdGroupStatus = m(e.ToggleGoogleAdGroupStatus)
+	e.AddGoogleAdGroup = m(e.AddGoogleAdGroup)
 	e.GetGoogleLocations = m(e.GetGoogleLocations)
 	e.UpdateGoogleLocations = m(e.UpdateGoogleLocations)
 	e.GetGoogleCampaignAssets = m(e.GetGoogleCampaignAssets)
@@ -1897,6 +1900,29 @@ func NewToggleGoogleAdGroupStatusEndpoint(s Service, authJWTFn security.AuthJWTF
 			return nil, err
 		}
 		return s.ToggleGoogleAdGroupStatus(ctx, p)
+	}
+}
+
+// NewAddGoogleAdGroupEndpoint returns an endpoint function that calls the
+// method "add-google-ad-group" of service "lfx-v2-campaign-service-briefs".
+func NewAddGoogleAdGroupEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AddGoogleAdGroupPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.AddGoogleAdGroup(ctx, p)
 	}
 }
 

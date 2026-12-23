@@ -16583,6 +16583,268 @@ func DecodeToggleGoogleAdGroupStatusResponse(decoder func(*http.Response) goahtt
 	}
 }
 
+// BuildAddGoogleAdGroupRequest instantiates a HTTP request object with method
+// and path set to call the "lfx-v2-campaign-service-briefs" service
+// "add-google-ad-group" endpoint
+func (c *Client) BuildAddGoogleAdGroupRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.AddGoogleAdGroupPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "add-google-ad-group", "*lfxv2campaignservicebriefs.AddGoogleAdGroupPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AddGoogleAdGroupLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "add-google-ad-group", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeAddGoogleAdGroupRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs add-google-ad-group server.
+func EncodeAddGoogleAdGroupRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.AddGoogleAdGroupPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "add-google-ad-group", "*lfxv2campaignservicebriefs.AddGoogleAdGroupPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewAddGoogleAdGroupRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+		}
+		return nil
+	}
+}
+
+// DecodeAddGoogleAdGroupResponse returns a decoder for responses returned by
+// the lfx-v2-campaign-service-briefs add-google-ad-group endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeAddGoogleAdGroupResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeAddGoogleAdGroupResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body AddGoogleAdGroupResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewAddGoogleAdGroupGoogleAdGroupAddedCreated(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body AddGoogleAdGroupBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body AddGoogleAdGroupConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body AddGoogleAdGroupServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body AddGoogleAdGroupInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body AddGoogleAdGroupNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body AddGoogleAdGroupPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body AddGoogleAdGroupPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body AddGoogleAdGroupPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body AddGoogleAdGroupUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			err = ValidateAddGoogleAdGroupUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, NewAddGoogleAdGroupUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-google-ad-group", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "add-google-ad-group", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetGoogleLocationsRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-briefs" service
 // "get-google-locations" endpoint
@@ -22352,6 +22614,86 @@ func unmarshalGoogleCampaignAdResponseBodyToLfxv2campaignservicebriefsGoogleCamp
 		Status:                    *v.Status,
 		DeliberatelyPaused:        *v.DeliberatelyPaused,
 		AdGroupDeliberatelyPaused: *v.AdGroupDeliberatelyPaused,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsGoogleAdGroupKeywordInputToGoogleAdGroupKeywordInputRequestBody
+// builds a value of type *GoogleAdGroupKeywordInputRequestBody from a value of
+// type *lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput.
+func marshalLfxv2campaignservicebriefsGoogleAdGroupKeywordInputToGoogleAdGroupKeywordInputRequestBody(v *lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput) *GoogleAdGroupKeywordInputRequestBody {
+	res := &GoogleAdGroupKeywordInputRequestBody{
+		Text:      v.Text,
+		MatchType: v.MatchType,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsGoogleSearchAdInputToGoogleSearchAdInputRequestBody
+// builds a value of type *GoogleSearchAdInputRequestBody from a value of type
+// *lfxv2campaignservicebriefs.GoogleSearchAdInput.
+func marshalLfxv2campaignservicebriefsGoogleSearchAdInputToGoogleSearchAdInputRequestBody(v *lfxv2campaignservicebriefs.GoogleSearchAdInput) *GoogleSearchAdInputRequestBody {
+	res := &GoogleSearchAdInputRequestBody{
+		Path1: v.Path1,
+		Path2: v.Path2,
+	}
+	if v.Headlines != nil {
+		res.Headlines = make([]string, len(v.Headlines))
+		for i, val := range v.Headlines {
+			res.Headlines[i] = val
+		}
+	} else {
+		res.Headlines = []string{}
+	}
+	if v.Descriptions != nil {
+		res.Descriptions = make([]string, len(v.Descriptions))
+		for i, val := range v.Descriptions {
+			res.Descriptions[i] = val
+		}
+	} else {
+		res.Descriptions = []string{}
+	}
+
+	return res
+}
+
+// marshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput
+// builds a value of type *lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput
+// from a value of type *GoogleAdGroupKeywordInputRequestBody.
+func marshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput(v *GoogleAdGroupKeywordInputRequestBody) *lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput {
+	res := &lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput{
+		Text:      v.Text,
+		MatchType: v.MatchType,
+	}
+
+	return res
+}
+
+// marshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput
+// builds a value of type *lfxv2campaignservicebriefs.GoogleSearchAdInput from
+// a value of type *GoogleSearchAdInputRequestBody.
+func marshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput(v *GoogleSearchAdInputRequestBody) *lfxv2campaignservicebriefs.GoogleSearchAdInput {
+	res := &lfxv2campaignservicebriefs.GoogleSearchAdInput{
+		Path1: v.Path1,
+		Path2: v.Path2,
+	}
+	if v.Headlines != nil {
+		res.Headlines = make([]string, len(v.Headlines))
+		for i, val := range v.Headlines {
+			res.Headlines[i] = val
+		}
+	} else {
+		res.Headlines = []string{}
+	}
+	if v.Descriptions != nil {
+		res.Descriptions = make([]string, len(v.Descriptions))
+		for i, val := range v.Descriptions {
+			res.Descriptions[i] = val
+		}
+	} else {
+		res.Descriptions = []string{}
 	}
 
 	return res

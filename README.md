@@ -1579,6 +1579,15 @@ openssl rand -base64 32
   that ad group PAUSED. Only the exact value `true` enables the lever; otherwise
   it answers 400 before Google is contacted. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_AD_GROUP_STATUS_ENABLED.value`).
+- `GOOGLE_ADS_AD_GROUP_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to adding ONE ad group to a live Google Ads Search campaign
+  (C17 step 3, #1116), `POST .../campaigns/{campaign_id}/google-ad-groups`
+  (`add-google-ad-group`). The group is created PAUSED with its keywords and 1-3
+  responsive search ads, by the campaign create's rules and cascade, and recorded
+  on the campaign row as deliberately paused, so it goes live only through
+  `toggle-google-ad-group-status`. Only the exact value `true` enables it;
+  otherwise it answers 400 before Google is contacted. The chart sets it to
+  `"false"` (`app.environment.GOOGLE_ADS_AD_GROUP_ADD_ENABLED.value`).
 - `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's locations (C18, #1060):
   `PUT .../campaigns/{campaign_id}/google-locations` (`update-google-locations`)

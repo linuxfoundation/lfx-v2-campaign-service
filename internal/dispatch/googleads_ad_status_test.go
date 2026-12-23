@@ -36,8 +36,12 @@ type gAdAPI struct {
 	groups            []googleads.CampaignAdGroup
 	groupStuck        bool
 	groupMutateStatus int
-	paths             []string
-	bodies            []string
+	// finalURLs answer the final URL read (#1116); createStatus fails a create mutate by path
+	// suffix (adGroups:mutate, adGroupAds:mutate, adGroupCriteria:mutate) with that status.
+	finalURLs    []string
+	createStatus map[string]int
+	paths        []string
+	bodies       []string
 }
 
 func (a *gAdAPI) seen() ([]string, []string) {
@@ -79,6 +83,10 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 			if strings.Contains(r.URL.Path, "adGroups:mutate") && api.groupMutateStatus != 0 {
 				w.WriteHeader(api.groupMutateStatus)
 				_, _ = fmt.Fprintf(w, `{"error":{"code":%d}}`, api.groupMutateStatus)
+				return
+			}
+			if strings.Contains(string(raw), `"create"`) {
+				gAdAnswerCreate(w, r.URL.Path, raw, api.createStatus)
 				return
 			}
 			var req struct {
@@ -123,6 +131,11 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 					})
 				}
 			}
+		case strings.Contains(q.Query, "ad_group_ad.ad.final_urls"):
+			for _, u := range api.finalURLs {
+				rows = append(rows, map[string]any{"campaign": map[string]any{"id": "777"},
+					"adGroupAd": map[string]any{"ad": map[string]any{"finalUrls": []string{u}}}})
+			}
 		case strings.Contains(q.Query, "FROM ad_group_ad"):
 			for _, ad := range api.ads {
 				rows = append(rows, map[string]any{
@@ -152,6 +165,35 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 		fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{},
 		googleads.WithTokenURL(tokenSrv.URL), googleads.WithBaseURL(apiSrv.URL),
 	)
+}
+
+// gAdAnswerCreate answers a create mutate (#1116): the new ad group is 900, its ads 900~801.., its
+// criteria 900~701.., unless status names a failure for the path.
+func gAdAnswerCreate(w http.ResponseWriter, path string, raw []byte, status map[string]int) {
+	for suffix, code := range status {
+		if strings.HasSuffix(path, suffix) {
+			w.WriteHeader(code)
+			_, _ = fmt.Fprintf(w, `{"error":{"code":%d}}`, code)
+			return
+		}
+	}
+	var req struct {
+		Operations []json.RawMessage `json:"operations"`
+	}
+	_ = json.Unmarshal(raw, &req)
+	results := make([]map[string]string, 0, len(req.Operations))
+	for i := range req.Operations {
+		name := "customers/1234567890/adGroups/900"
+		switch {
+		case strings.HasSuffix(path, "adGroupAds:mutate"):
+			name = fmt.Sprintf("customers/1234567890/adGroupAds/900~%d", 801+i)
+		case strings.HasSuffix(path, "adGroupCriteria:mutate"):
+			name = fmt.Sprintf("customers/1234567890/adGroupCriteria/900~%d", 701+i)
+		}
+		results = append(results, map[string]string{"resourceName": name})
+	}
+	out, _ := json.Marshal(map[string]any{"results": results})
+	_, _ = w.Write(out)
 }
 
 // twoAdSearchAPI is an ENABLED Search campaign with one ad group of two ads, both ENABLED.

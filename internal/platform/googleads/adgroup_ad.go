@@ -462,11 +462,12 @@ func (c *Client) createAdGroupAndAd(ctx context.Context, campaignResource, campa
 	// none — which is the outcome worth having, because a group holding one of the
 	// three ads a caller asked for reads as complete in the UI and quietly rotates
 	// less copy than the campaign was built to test.
+	adStatus := plan.adStatus()
 	adOps := make([]mutateOperation, 0, len(plan.ads))
 	for _, ad := range plan.ads {
 		adOps = append(adOps, mutateOperation{Create: adGroupAdCreate{
 			AdGroup: adGroupResource,
-			Status:  StatusPaused,
+			Status:  adStatus,
 			Ad: adCreate{
 				FinalUrls: []string{finalURL},
 				ResponsiveSearchAd: &responsiveSearchAd{
@@ -527,9 +528,9 @@ func (c *Client) createAdGroupAndAd(ctx context.Context, campaignResource, campa
 		res.AdID = adIDs[0]
 	}
 	if len(adIDs) == 1 {
-		res.Steps = append(res.Steps, fmt.Sprintf("Responsive search ad created: %s (PAUSED, %d headlines, %d descriptions)", adIDs[0], len(plan.ads[0].headlines), len(plan.ads[0].descriptions)))
+		res.Steps = append(res.Steps, fmt.Sprintf("Responsive search ad created: %s (%s, %d headlines, %d descriptions)", adIDs[0], adStatus, len(plan.ads[0].headlines), len(plan.ads[0].descriptions)))
 	} else {
-		res.Steps = append(res.Steps, fmt.Sprintf("Responsive search ads created: %s (PAUSED, %d ads in ad group %s)", strings.Join(adIDs, ", "), len(adIDs), adGroupID))
+		res.Steps = append(res.Steps, fmt.Sprintf("Responsive search ads created: %s (%s, %d ads in ad group %s)", strings.Join(adIDs, ", "), adStatus, len(adIDs), adGroupID))
 	}
 	// The display path each ad carries (#473), so the visible URL an operator set is on the
 	// record beside the ad it went to.
