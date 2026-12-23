@@ -7,12 +7,15 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
 	"mime"
 	"net/http"
 	"os"
+	"strings"
+	"unicode/utf8"
 
 	goahttp "goa.design/goa/v3/http"
 
@@ -73,22 +76,26 @@ func (d duplicateKeyDecoder) Decode(v any) error {
 	// of what was read. A decode error, the cap's included, is returned as before.
 	var seen bytes.Buffer
 	dec := json.NewDecoder(io.TeeReader(d.r.Body, &seen))
-	if err := dec.Decode(v); err != nil {
+	err := dec.Decode(v)
+	// A value of the wrong type is still a whole, well-formed value that Decode consumed, so its
+	// repeats are logged too (a caller to fix before strict mode), and the type error is returned
+	// as before. Any other error means no whole value was read.
+	var typeErr *json.UnmarshalTypeError
+	if err != nil && !errors.As(err, &typeErr) {
 		return err
 	}
 	// Walk only the bytes of the value just decoded: a repeat in it is what the decode resolved
-	// silently, and trailing bytes the decode ignored cannot hide it.
+	// silently, and trailing bytes the decode ignored cannot hide it. The paths come bounded and
+	// plain (identityjson.MaxPathKeyBytes, MaxPathBytes), so they are safe to log and to answer with.
 	value := seen.Bytes()[:dec.InputOffset()]
-	// The paths come bounded and plain (identityjson.MaxPathKeyBytes, MaxPathBytes), so they are
-	// safe to log and to answer with.
 	if paths := identityjson.DuplicateKeyPaths(value, maxLoggedDuplicateKeys); len(paths) > 0 {
-		refuse := strictDuplicateKeysEnabled()
+		refuse := err == nil && strictDuplicateKeysEnabled()
 		reportDuplicateKeys(d.r, paths, refuse)
 		if refuse {
 			return fmt.Errorf("request body declares the key %q more than once; send each key once", paths[0])
 		}
 	}
-	return nil
+	return err
 }
 
 // strictDuplicateKeysEnabled reports whether this deployment refuses a repeated key. Read per
@@ -98,19 +105,21 @@ func strictDuplicateKeysEnabled() bool {
 }
 
 // duplicateKeyNote carries one request's repeated keys from the decoder to DuplicateKeyReport, and
-// the caller's principal from the service's JWTAuth, which runs after the decode.
+// the kind of caller from the service's JWTAuth, which runs after the decode.
 type duplicateKeyNote struct {
-	paths     []string
-	refused   bool
-	principal string
+	paths         []string
+	refused       bool
+	principalKind string
 }
 
 type duplicateKeyNoteKey struct{}
 
+// maxLoggedUserAgentBytes bounds the logged User-Agent, which is the caller's own text.
+const maxLoggedUserAgentBytes = 200
+
 // DuplicateKeyReport is the server middleware (Server.Use) that logs the one warning of a request
-// whose body repeats a key, after the handler has run, so the warning can name the authenticated
-// principal (NoteDuplicateKeyPrincipal). A refused body never reaches JWTAuth, so its warning has
-// no principal.
+// whose body repeats a key, after the handler has run, so the warning can say which kind of caller
+// sent it (NotePrincipalKind). A refused body never reaches JWTAuth, so its warning has no kind.
 func DuplicateKeyReport(next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		note := &duplicateKeyNote{}
@@ -122,12 +131,22 @@ func DuplicateKeyReport(next http.Handler) http.Handler {
 	})
 }
 
-// NoteDuplicateKeyPrincipal records the authenticated principal for DuplicateKeyReport's warning.
-// A no-op outside a DuplicateKeyReport request.
-func NoteDuplicateKeyPrincipal(ctx context.Context, principal string) {
+// NotePrincipalKind records, for DuplicateKeyReport's warning, whether the verified principal is a
+// system account ("system": an Auth0 client-credentials principal, "<client id>@clients") or a
+// person ("user"). The principal itself is never kept or logged: it is an LFID username. A no-op
+// outside a DuplicateKeyReport request.
+func NotePrincipalKind(ctx context.Context, principal string) {
 	if note, ok := ctx.Value(duplicateKeyNoteKey{}).(*duplicateKeyNote); ok {
-		note.principal = principal
+		note.principalKind = principalKind(principal)
 	}
+}
+
+// principalKind classifies a verified principal without carrying any of it.
+func principalKind(principal string) string {
+	if strings.HasSuffix(principal, "@clients") {
+		return "system"
+	}
+	return "user"
 }
 
 // reportDuplicateKeys hands the repeats to the request's DuplicateKeyReport, or logs them at once
@@ -141,7 +160,8 @@ func reportDuplicateKeys(r *http.Request, paths []string, refused bool) {
 }
 
 // logDuplicateKeys writes the warning: the route, the repeated key paths (never a value), whether
-// the body was refused, and the principal when one was authenticated.
+// the body was refused, the User-Agent (bounded) that tells the calling client apart, and the
+// principal's kind when one was authenticated. No personal data: never the principal itself.
 func logDuplicateKeys(r *http.Request, note *duplicateKeyNote) {
 	route := r.Pattern
 	if route == "" {
@@ -152,8 +172,23 @@ func logDuplicateKeys(r *http.Request, note *duplicateKeyNote) {
 		"duplicate_key_paths", note.paths,
 		"refused", note.refused,
 	}
-	if note.principal != "" {
-		attrs = append(attrs, "principal", note.principal)
+	if ua := boundUserAgent(r.UserAgent()); ua != "" {
+		attrs = append(attrs, "user_agent", ua)
+	}
+	if note.principalKind != "" {
+		attrs = append(attrs, "principal_kind", note.principalKind)
 	}
 	slog.WarnContext(r.Context(), duplicateKeyWarning, attrs...)
+}
+
+// boundUserAgent keeps at most maxLoggedUserAgentBytes of ua, cut on a rune boundary.
+func boundUserAgent(ua string) string {
+	if len(ua) <= maxLoggedUserAgentBytes {
+		return ua
+	}
+	ua = ua[:maxLoggedUserAgentBytes]
+	for len(ua) > 0 && !utf8.ValidString(ua) {
+		ua = ua[:len(ua)-1]
+	}
+	return ua
 }

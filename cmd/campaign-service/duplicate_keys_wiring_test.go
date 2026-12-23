@@ -38,8 +38,8 @@ func duplicateKeyChain(t *testing.T) (http.Handler, *[]*briefsvc.CreateCampaigns
 	briefEndpoints := briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil))
 	var got []*briefsvc.CreateCampaignsPayload
 	briefEndpoints.CreateCampaigns = func(ctx context.Context, req any) (any, error) {
-		// Stands in for JWTAuth, which notes the verified principal the same way (service.authenticate).
-		middleware.NoteDuplicateKeyPrincipal(ctx, "jdoe")
+		// Stands in for JWTAuth, which notes the verified principal's kind the same way (service.authenticate).
+		middleware.NotePrincipalKind(ctx, "jdoe")
 		got = append(got, req.(*briefsvc.CreateCampaignsPayload))
 		return &briefsvc.JobCreateResponse{JobID: "j", Status: "queued"}, nil
 	}
@@ -132,13 +132,13 @@ func TestCreateCampaigns_RepeatedKeyIsLoggedAndDecodedAsBefore(t *testing.T) {
 	if w["refused"] != false {
 		t.Errorf("refused = %v, want false", w["refused"])
 	}
-	// Only DuplicateKeyReport (the servers' Use) logs after the endpoint, so only it can name the principal.
-	if w["principal"] != "jdoe" {
-		t.Errorf("principal = %v, want the one noted after the decode", w["principal"])
+	// Only DuplicateKeyReport (the servers' Use) logs after the endpoint, so only it can carry the kind.
+	if w["principal_kind"] != "user" {
+		t.Errorf("principal_kind = %v, want the one noted after the decode", w["principal_kind"])
 	}
 	line, _ := json.Marshal(w)
-	if bytes.Contains(line, []byte("profileLocations")) || bytes.Contains(line, []byte(`"locations"`)) {
-		t.Errorf("the warning carries a value: %s", line)
+	if bytes.Contains(line, []byte("profileLocations")) || bytes.Contains(line, []byte(`"locations"`)) || bytes.Contains(line, []byte("jdoe")) {
+		t.Errorf("the warning carries a value or the principal: %s", line)
 	}
 }
 

@@ -120,8 +120,8 @@ func (g *authGuard) authenticate(ctx context.Context, token string) (_ context.C
 		return ctx, "invalid bearer token", false
 	}
 	// A body that repeated a JSON key is logged after the handler returns (cs#850); this is the
-	// first point at which the caller is known.
-	middleware.NoteDuplicateKeyPrincipal(ctx, actor.Username)
+	// first point at which the caller is known. Only its kind is noted, never the username.
+	middleware.NotePrincipalKind(ctx, actor.Username)
 	return context.WithValue(ctx, actorCtxKey{}, actor), "", false
 }
 

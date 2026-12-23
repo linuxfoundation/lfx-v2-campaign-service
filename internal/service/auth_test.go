@@ -317,7 +317,7 @@ func TestJWTAuth_UnauthorizedMessageIsOpaqueAcrossServices(t *testing.T) {
 }
 
 // TestAuthenticate_NotesPrincipalForDuplicateKeyWarning (cs#850): a body that repeated a JSON key
-// is logged after the handler, naming the principal authenticate verified.
+// is logged after the handler with the kind of principal authenticate verified, never the username.
 func TestAuthenticate_NotesPrincipalForDuplicateKeyWarning(t *testing.T) {
 	t.Setenv(constants.EnvStrictJSONDuplicateKeysEnabled, "")
 	var buf bytes.Buffer
@@ -337,7 +337,7 @@ func TestAuthenticate_NotesPrincipalForDuplicateKeyWarning(t *testing.T) {
 		}
 	}))
 	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"a":1,"a":2}`)))
-	if !strings.Contains(buf.String(), `"principal":"jdoe"`) {
-		t.Errorf("warning does not name the principal: %q", buf.String())
+	if !strings.Contains(buf.String(), `"principal_kind":"user"`) || strings.Contains(buf.String(), "jdoe") {
+		t.Errorf("warning must carry the principal kind and not the username: %q", buf.String())
 	}
 }

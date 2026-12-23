@@ -267,7 +267,8 @@ app:
     # Refuses a briefs, audiences or audience-builder request body that repeats
     # a JSON key in one object (cs#850) with a 400 naming the key path. Off, the
     # body is decoded as before (the last value wins) and logged once with the
-    # route, the key paths and the principal. Phase 1 ships "false" for a
+    # route, the key paths, the user agent and the principal's kind (never the
+    # principal). Phase 1 ships "false" for a
     # release of logs; only "true" enables it.
     STRICT_JSON_DUPLICATE_KEYS_ENABLED:
       value: "false"

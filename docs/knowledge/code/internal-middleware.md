@@ -220,11 +220,12 @@ other body, and the creative-asset upload (`isUploadRequest`, whose pre-auth pea
 Phase 1 only logs: `DuplicateKeyReport` (installed with each server's `Use`) writes one warning per
 request after the handler, with `route` (`r.Pattern`), `duplicate_key_paths` (at most 20; a key
 longer than 64 bytes or not `[A-Za-z0-9_-]` is written `?` as the path is built, and a path is cut
-at 512 bytes), `refused`, and `principal`, which the
-services' `authenticate` notes through `NoteDuplicateKeyPrincipal` because JWTAuth runs after the
-decode. Values are never logged. With `STRICT_JSON_DUPLICATE_KEYS_ENABLED` exactly `true` the
+at 512 bytes), `refused`, `user_agent` (first 200 bytes), and `principal_kind` (`system` for an
+Auth0 client-credentials principal ending `@clients`, else `user`), which the services'
+`authenticate` notes through `NotePrincipalKind` because JWTAuth runs after the decode. Values and
+the principal itself (an LFID username, personal data) are never logged. With `STRICT_JSON_DUPLICATE_KEYS_ENABLED` exactly `true` the
 decode returns an error naming the first path, which Goa answers as a `decode_payload` 400 before
-the service runs (so no principal is logged). Phase 2 turns the flag on after one release of logs.
+the service runs (so no `principal_kind` is logged). Phase 2 turns the flag on after one release of logs.
 
 ## Response-writer capabilities
 

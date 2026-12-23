@@ -6,6 +6,7 @@ package middleware
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -25,7 +26,8 @@ func captureLog(t *testing.T) *bytes.Buffer {
 }
 
 // TestDuplicateKeyReport_NamesPrincipalAfterHandler: the warning is written once, after the
-// handler, with the principal JWTAuth noted after the decode.
+// handler, with the principal's kind JWTAuth noted after the decode and the bounded User-Agent,
+// and never the principal itself.
 func TestDuplicateKeyReport_NamesPrincipalAfterHandler(t *testing.T) {
 	t.Setenv(constants.EnvStrictJSONDuplicateKeysEnabled, "")
 	buf := captureLog(t)
@@ -37,9 +39,11 @@ func TestDuplicateKeyReport_NamesPrincipalAfterHandler(t *testing.T) {
 		if v["a"] != "2" {
 			t.Errorf("a = %v, want the last value", v["a"])
 		}
-		NoteDuplicateKeyPrincipal(r.Context(), "jdoe")
+		NotePrincipalKind(r.Context(), "jdoe")
 	}))
-	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"a":"1","a":"2"}`)))
+	req := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"a":"1","a":"2"}`))
+	req.Header.Set("User-Agent", "lfx-self-serve/1.0 "+strings.Repeat("x", 500))
+	h.ServeHTTP(httptest.NewRecorder(), req)
 
 	lines := bytes.Split(bytes.TrimSpace(buf.Bytes()), []byte("\n"))
 	if len(lines) != 1 {
@@ -49,8 +53,14 @@ func TestDuplicateKeyReport_NamesPrincipalAfterHandler(t *testing.T) {
 	if err := json.Unmarshal(lines[0], &rec); err != nil {
 		t.Fatal(err)
 	}
-	if rec["principal"] != "jdoe" || rec["route"] != "POST /x" || rec["refused"] != false {
+	if rec["principal_kind"] != "user" || rec["route"] != "POST /x" || rec["refused"] != false {
 		t.Errorf("warning = %v", rec)
+	}
+	if ua, _ := rec["user_agent"].(string); !strings.HasPrefix(ua, "lfx-self-serve/1.0 ") || len(ua) != maxLoggedUserAgentBytes {
+		t.Errorf("user_agent = %q, want the client's, cut at %d bytes", ua, maxLoggedUserAgentBytes)
+	}
+	if _, ok := rec["principal"]; ok || bytes.Contains(lines[0], []byte("jdoe")) {
+		t.Errorf("the warning carries the principal: %s", lines[0])
 	}
 }
 
@@ -133,5 +143,31 @@ func TestDuplicateKeyRequestDecoder_DoesNotReadPastTheValue(t *testing.T) {
 	var v any
 	if err := DuplicateKeyRequestDecoder(r).Decode(&v); err != nil {
 		t.Errorf("decode read past the value into the cap: %v", err)
+	}
+}
+
+// TestDuplicateKeyRequestDecoder_TypeErrorStillLogsTheRepeat: a value of the wrong type keeps its
+// type error, and its repeat is still logged.
+func TestDuplicateKeyRequestDecoder_TypeErrorStillLogsTheRepeat(t *testing.T) {
+	t.Setenv(constants.EnvStrictJSONDuplicateKeysEnabled, "")
+	buf := captureLog(t)
+	var v struct {
+		Platforms []string `json:"platforms"`
+	}
+	err := DuplicateKeyRequestDecoder(httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"platforms":42,"platforms":["linkedin-ads"]}`))).Decode(&v)
+	var typeErr *json.UnmarshalTypeError
+	if !errors.As(err, &typeErr) {
+		t.Fatalf("err = %v, want the type error as before", err)
+	}
+	if !strings.Contains(buf.String(), `"duplicate_key_paths":["platforms"]`) {
+		t.Errorf("no warning for the repeat: %q", buf.String())
+	}
+}
+
+func TestPrincipalKind(t *testing.T) {
+	for in, want := range map[string]string{"jdoe": "user", "abc123@clients": "system", "a@clients.example": "user"} {
+		if got := principalKind(in); got != want {
+			t.Errorf("principalKind(%q) = %q, want %q", in, got, want)
+		}
 	}
 }
