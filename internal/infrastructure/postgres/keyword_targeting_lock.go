@@ -9,6 +9,8 @@ import (
 	"fmt"
 	"hash/fnv"
 	"log/slog"
+	"slices"
+	"strings"
 	"sync"
 	"time"
 
@@ -61,7 +63,8 @@ const (
 // cooldown (domain.KeywordTargetingUnconfirmedCooldown, 15s, ReleaseAfterCooldown), so the worst
 // case per ad group is the call plus 15s. What bounds it is that each holder is one request writing one ad group,
 // behind a default-off flag (REDDIT_KEYWORD_TARGETING_WRITES_ENABLED); it is not bounded
-// structurally.
+// structurally. A write that spans several ad groups (the Reddit targeting update)
+// takes them with LockAll on ONE connection (#910), so it costs one slot, not one per ad group.
 //
 // WHY NOT A DEDICATED SESSION (as the retired X stats-job lease used: a few long-lived locks on
 // ONE session outside the pool). Here locks are short and per request. Sharing one session means
@@ -119,18 +122,41 @@ func KeywordTargetingLockKeys(scope string) (int32, int32) {
 
 // Lock implements domain.KeywordTargetingWriteLock. See the type comment.
 func (l *KeywordTargetingWriteLock) Lock(ctx context.Context, scope string) (domain.KeywordTargetingLockHold, error) {
+	return l.lock(ctx, scope, []int32{keywordTargetingLockKey(scope)})
+}
+
+// LockAll implements domain.KeywordTargetingWriteLock: every scope's lock on ONE pooled
+// connection, so a write spanning N scopes costs one pool slot, not N (#910). Each attempt checks
+// out a connection and tries the keys in ascending order; when one is held elsewhere it unlocks the
+// ones it took on that session and returns the connection before polling again, so it never holds
+// part of the set while it waits (no hold-and-wait, so no deadlock between two sets), and the wait,
+// its bound and its errors are Lock's. Scopes that fold to one key take that key once.
+func (l *KeywordTargetingWriteLock) LockAll(ctx context.Context, scopes []string) (domain.KeywordTargetingLockHold, error) {
+	scopes = domain.SortedLockScopes(scopes)
+	if len(scopes) == 0 {
+		return nil, errors.New("keyword targeting lock: no scopes")
+	}
+	keys := make([]int32, 0, len(scopes))
+	for _, s := range scopes {
+		keys = append(keys, keywordTargetingLockKey(s))
+	}
+	slices.Sort(keys)
+	return l.lock(ctx, strings.Join(scopes, ","), slices.Compact(keys))
+}
+
+// lock is Lock and LockAll: the bounded try-and-poll wait for every key in keys on one session.
+func (l *KeywordTargetingWriteLock) lock(ctx context.Context, scope string, keys []int32) (domain.KeywordTargetingLockHold, error) {
 	if l == nil || l.pool == nil || l.pool.Pool == nil {
 		return nil, errors.New("keyword targeting lock: no database pool")
 	}
-	key := keywordTargetingLockKey(scope)
 	deadline := time.Now().Add(l.wait)
 	for {
-		conn, got, err := l.try(ctx, deadline, scope, key)
+		conn, got, err := l.try(ctx, deadline, scope, keys)
 		if err != nil {
 			return nil, err
 		}
 		if got {
-			return &keywordTargetingHold{ctx: context.WithoutCancel(ctx), conn: conn, scope: scope, key: key}, nil
+			return &keywordTargetingHold{ctx: context.WithoutCancel(ctx), conn: conn, scope: scope, keys: keys}, nil
 		}
 		remaining := time.Until(deadline)
 		if remaining <= 0 {
@@ -147,15 +173,16 @@ func (l *KeywordTargetingWriteLock) Lock(ctx context.Context, scope string) (dom
 	}
 }
 
-// try makes one pg_try_advisory_lock attempt on a freshly checked-out connection, the checkout
-// and the query both cut off at deadline. It returns the connection only when the lock was
-// granted; otherwise the connection is back in the pool (or destroyed, below).
+// try makes one pg_try_advisory_lock attempt per key, in order, on a freshly checked-out
+// connection, the checkout and the queries all cut off at deadline. It returns the connection only
+// when every key was granted; otherwise the connection is back in the pool holding none of them
+// (or destroyed, below).
 //
 // An attempt cut off by the WAIT's deadline — not by the caller's own context — is the wait
 // running out: ErrKeywordTargetingWriteInProgress, as when the lock is seen held at the deadline.
 // That is what keeps a saturated pool's refusal a bounded, retryable 409 instead of a 503 at the
 // caller's mutation timeout.
-func (l *KeywordTargetingWriteLock) try(ctx context.Context, deadline time.Time, scope string, key int32) (*pgxpool.Conn, bool, error) {
+func (l *KeywordTargetingWriteLock) try(ctx context.Context, deadline time.Time, scope string, keys []int32) (*pgxpool.Conn, bool, error) {
 	actx, cancel := context.WithDeadline(ctx, deadline)
 	defer cancel()
 	waitRanOut := func() bool { return ctx.Err() == nil && actx.Err() != nil }
@@ -167,32 +194,68 @@ func (l *KeywordTargetingWriteLock) try(ctx context.Context, deadline time.Time,
 		}
 		return nil, false, fmt.Errorf("acquire connection for keyword targeting lock: %w", err)
 	}
-	var got bool
-	if err := conn.QueryRow(actx, l.lockSQL, keywordTargetingLockClass, key).Scan(&got); err != nil {
-		// The client saw a failure, but Postgres may have granted the lock: returning this
-		// connection to the pool would strand the lock on it. Destroy it instead — also when the
-		// query was only cut short by the deadline.
-		destroyKeywordTargetingLockConn(ctx, conn, scope, "failed to close keyword targeting lock connection after a failed try-lock")
-		conn.Release()
-		if waitRanOut() {
-			return nil, false, domain.ErrKeywordTargetingWriteInProgress
+	for i, key := range keys {
+		var got bool
+		if err := conn.QueryRow(actx, l.lockSQL, keywordTargetingLockClass, key).Scan(&got); err != nil {
+			// The client saw a failure, but Postgres may have granted the lock: returning this
+			// connection to the pool would strand the lock (and any taken before it) on it.
+			// Destroy it instead — also when the query was only cut short by the deadline.
+			destroyKeywordTargetingLockConn(ctx, conn, scope, "failed to close keyword targeting lock connection after a failed try-lock")
+			conn.Release()
+			if waitRanOut() {
+				return nil, false, domain.ErrKeywordTargetingWriteInProgress
+			}
+			return nil, false, fmt.Errorf("try keyword targeting lock: %w", err)
 		}
-		return nil, false, fmt.Errorf("try keyword targeting lock: %w", err)
-	}
-	if !got {
-		// A definite "held elsewhere": nothing is held on this session.
-		conn.Release()
-		return nil, false, nil
+		if !got {
+			// A definite "held elsewhere". Give back the keys this attempt took, so nothing is
+			// held on this session while waiting; a session whose unlock fails is destroyed.
+			if !unlockKeywordTargetingKeys(ctx, conn, keys[:i], keywordTargetingUnlockTimeout) {
+				destroyKeywordTargetingLockConn(ctx, conn, scope, "failed to close keyword targeting lock connection after a partial try-lock")
+			}
+			conn.Release()
+			return nil, false, nil
+		}
 	}
 	return conn, true, nil
 }
 
-// keywordTargetingHold is one granted lock: the pooled connection whose session holds it.
+// unlockKeywordTargetingKeys unlocks keys on conn's session, the round-trips sharing one bound on
+// a context detached from the request's cancellation. False when any unlock failed or reported
+// the key not held: the caller must then destroy the session rather than reuse it.
+func unlockKeywordTargetingKeys(ctx context.Context, conn *pgxpool.Conn, keys []int32, bound time.Duration) bool {
+	if len(keys) == 0 {
+		return true
+	}
+	uctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), bound)
+	defer cancel()
+	return unlockKeywordTargetingKeysCtx(uctx, conn, keys) == nil
+}
+
+// unlockKeywordTargetingKeysCtx unlocks every key on conn's session within uctx, trying them all,
+// and returns the first failure (a query error, or a key the session did not hold).
+func unlockKeywordTargetingKeysCtx(uctx context.Context, conn *pgxpool.Conn, keys []int32) error {
+	var first error
+	for _, key := range keys {
+		var unlocked bool
+		err := conn.QueryRow(uctx, keywordTargetingUnlockSQL, keywordTargetingLockClass, key).Scan(&unlocked)
+		if err == nil && !unlocked {
+			err = fmt.Errorf("advisory lock key %d was not held", key)
+		}
+		if err != nil && first == nil {
+			first = err
+		}
+	}
+	return first
+}
+
+// keywordTargetingHold is one granted lock — or, from LockAll, one granted set: the pooled
+// connection whose session holds every key.
 type keywordTargetingHold struct {
 	ctx   context.Context // the request's values, never its cancellation
 	conn  *pgxpool.Conn
 	scope string
-	key   int32
+	keys  []int32
 	// done makes exactly one release take effect: Release, a cooldown's release, or shutdown's.
 	done sync.Once
 }
@@ -216,19 +279,17 @@ func (h *keywordTargetingHold) ReleaseAfterCooldown(cooldown time.Duration) {
 	releaseAfterSharedCooldown(cooldown, h.unlock)
 }
 
-// unlock releases the lock, its round-trip bounded by bound, exactly once.
+// unlock releases every key the hold took, the round-trips bounded together by bound, exactly once.
 func (h *keywordTargetingHold) unlock(bound time.Duration) {
 	h.done.Do(func() {
 		uctx, cancel := context.WithTimeout(h.ctx, bound)
 		defer cancel()
-		var unlocked bool
-		err := h.conn.QueryRow(uctx, keywordTargetingUnlockSQL, keywordTargetingLockClass, h.key).Scan(&unlocked)
-		if err != nil || !unlocked {
+		if err := unlockKeywordTargetingKeysCtx(uctx, h.conn, h.keys); err != nil {
 			// A session advisory lock survives the connection's return to the pool, so a
 			// connection whose unlock did not succeed is destroyed, never reused: Postgres drops
 			// the lock with the session.
 			slog.WarnContext(h.ctx, "keyword targeting lock was not released cleanly; destroying its connection",
-				"scope", h.scope, "unlocked", unlocked, "error", err)
+				"scope", h.scope, "error", err)
 			//
 			// uctx, NOT a fresh timeout: the unlock and the close share one bound, as
 			// releaseCampaignLock's do, so on the shutdown path the pair fits Close's remaining

@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 	"sync"
 	"time"
 
@@ -52,6 +53,27 @@ func (d *RedditDispatcher) lockRedditTargeting(ctx context.Context, op, accountI
 		return nil, fmt.Errorf("%s: ad group %s: %w", op, adGroupID, err)
 	}
 	return unlock, nil
+}
+
+// lockRedditTargetingAll is lockRedditTargeting for every ad group a targeting update touches,
+// taken together on ONE hold (domain.KeywordTargetingWriteLock.LockAll, #910): with the Postgres
+// lock the whole set costs one pooled connection on top of the campaign claim, not one per ad
+// group. The wait is recorded and the refusals tagged as lockRedditTargeting's.
+func (d *RedditDispatcher) lockRedditTargetingAll(ctx context.Context, op, accountID string, adGroupIDs []string) (domain.KeywordTargetingLockHold, error) {
+	scopes := make([]string, 0, len(adGroupIDs))
+	for _, id := range adGroupIDs {
+		scopes = append(scopes, redditTargetingLockScope(accountID, id))
+	}
+	start := time.Now()
+	hold, err := d.targetingLock.LockAll(ctx, scopes)
+	domain.RecordLockWait(ctx, time.Since(start))
+	if err != nil {
+		if !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+			err = fmt.Errorf("%w: %w", domain.ErrKeywordTargetingLockUnavailable, err)
+		}
+		return nil, fmt.Errorf("%s: ad groups %s: %w", op, strings.Join(adGroupIDs, ", "), err)
+	}
+	return hold, nil
 }
 
 // releaseRedditTargeting ends a write's hold on its ad group's lock, by the write's OUTCOME:
@@ -135,6 +157,97 @@ func (l *localTargetingLock) Lock(ctx context.Context, scope string) (domain.Key
 		l.drop(scope, s)
 		return nil, fmt.Errorf("wait for keyword targeting lock: %w", ctx.Err())
 	}
+}
+
+// localTargetingLockPoll is the gap between LockAll's attempts while part of its set is held.
+const localTargetingLockPoll = 5 * time.Millisecond
+
+// LockAll implements domain.KeywordTargetingWriteLock within this process: every scope's slot,
+// all or none, as one hold. Each attempt takes the slots in sorted order without blocking and, on
+// the first one held, gives back those it took, then polls again — so it never holds part of the
+// set while it waits — until the set is had, the wait runs out (one last attempt at the deadline),
+// or ctx ends.
+func (l *localTargetingLock) LockAll(ctx context.Context, scopes []string) (domain.KeywordTargetingLockHold, error) {
+	scopes = domain.SortedLockScopes(scopes)
+	if len(scopes) == 0 {
+		return nil, errors.New("keyword targeting lock: no scopes")
+	}
+	l.mu.Lock()
+	slots := make([]*localTargetingSlot, len(scopes))
+	for i, scope := range scopes {
+		s := l.slots[scope]
+		if s == nil {
+			s = &localTargetingSlot{ch: make(chan struct{}, 1)}
+			l.slots[scope] = s
+		}
+		s.refs++
+		slots[i] = s
+	}
+	l.mu.Unlock()
+	dropAll := func() {
+		for i, s := range slots {
+			l.drop(scopes[i], s)
+		}
+	}
+
+	held := func() domain.KeywordTargetingLockHold {
+		return &localTargetingHold{release: func() {
+			for _, s := range slots {
+				<-s.ch
+			}
+			dropAll()
+		}}
+	}
+
+	// An ended request is never granted the set, even when every slot is free: each attempt checks
+	// the context first.
+	canceled := func() error {
+		dropAll()
+		return fmt.Errorf("wait for keyword targeting lock: %w", ctx.Err())
+	}
+	deadline := time.NewTimer(l.wait)
+	defer deadline.Stop()
+	for {
+		if ctx.Err() != nil {
+			return nil, canceled()
+		}
+		if tryLocalTargetingSlots(slots) {
+			return held(), nil
+		}
+		poll := time.NewTimer(localTargetingLockPoll)
+		select {
+		case <-poll.C:
+		case <-deadline.C:
+			poll.Stop()
+			if ctx.Err() != nil {
+				return nil, canceled()
+			}
+			if tryLocalTargetingSlots(slots) {
+				return held(), nil
+			}
+			dropAll()
+			return nil, domain.ErrKeywordTargetingWriteInProgress
+		case <-ctx.Done():
+			poll.Stop()
+			return nil, canceled()
+		}
+	}
+}
+
+// tryLocalTargetingSlots takes every slot in order without blocking, or none: on the first one
+// held it gives back those it took.
+func tryLocalTargetingSlots(slots []*localTargetingSlot) bool {
+	for i, s := range slots {
+		select {
+		case s.ch <- struct{}{}:
+		default:
+			for _, taken := range slots[:i] {
+				<-taken.ch
+			}
+			return false
+		}
+	}
+	return true
 }
 
 // localTargetingHold is one granted in-process lock; exactly one release takes effect. A cooling

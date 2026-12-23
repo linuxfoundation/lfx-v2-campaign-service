@@ -6626,15 +6626,19 @@ ARCHIVED/DELETED, unreported, blank or unrecognised → 409), resolves communiti
 and validates sub-country ids (`ValidateGeolocations`) as at create (a value Reddit does not offer →
 400; `redditTargetingFieldNames` renames the refusal's create-path field — `redditConfig.subreddits`,
 `interests`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets` — to the PATCH body's
-`reddit_targeting.*` member, #910), then takes the per-ad-group targeting locks the keyword levers use (`lockRedditTargeting`, in id
-order; in progress → 409) and reads every touched ad group (`GetAdGroupTargeting`: present, under this
+`reddit_targeting.*` member, #910), then takes the per-ad-group targeting locks the keyword levers use, all
+together as ONE hold (`lockRedditTargetingAll` → `KeywordTargetingWriteLock.LockAll`, #910): on
+Postgres the whole set sits on one pooled connection, so a split update costs the campaign claim plus
+one connection, not the claim plus one per ad group; the set is tried in sorted order and given back
+whenever any member is held elsewhere, so it never holds part of itself while it waits (in progress
+at the 10 s bound → 409; the in-process lock never grants the set to a request whose context has ended, even when every member is free). It then reads every touched ad group (`GetAdGroupTargeting`: present, under this
 campaign, legible). Communities on a single ad group that targets none, or a community in its
 `excluded_communities`, are refused; the final geography passes `reddit.CheckGeoPair`. Members an ad
 group already holds are not written; none to write records the change with no PATCH. Each changed ad
 group gets one `ReplaceAdGroupTargetingMembers` and a re-read (the same campaign the planning read
 proved, written members as sent, every other member's fingerprint unchanged). The first write's failure is classified (unconfirmed → 503, Reddit's
 4xx → 400, else 503 not modified); any failure after a write applied is `unconfirmedTargetingWriteError`
-("partially applied"), and an unconfirmed outcome keeps the locks for the cooldown. On success the
+("partially applied"), and an unconfirmed outcome keeps the whole set for the cooldown. On success the
 snapshot's `subreddits`, `interests`, `geoTargets`/`subCountryGeoTargets` and
 `excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent; a snapshot that is missing or
 not an object starts from an empty object (as `linkedinTargetingSnapshot` does, #910), so a confirmed
