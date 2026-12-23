@@ -4833,7 +4833,10 @@ campaign check as `GetAdStrength`, then one `search_term_view` search over the w
 and capped at `maxSearchTermRows` (200) with a probe row. Every row passes `assertCampaignInScope`
 and `decodeGuardedRow`; a missing term, a non-canonical ad group id, a repeated (ad group, term) or a negative metric
 fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
-`SearchTermAdded` / `SearchTermExcluded` derive the flags. See
+`SearchTermAdded` / `SearchTermExcluded` derive the flags. The campaign check
+(`readLiveCampaign`) also reads the channel type; a `PERFORMANCE_MAX` campaign is read from
+`campaign_search_term_view` instead (#1022), with no ad group or status per row and
+`campaignViewMissingFields` reported as `MissingFields`. See
 [Google Ads Search Terms Read](../architecture/search-terms-google.md).
 
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,

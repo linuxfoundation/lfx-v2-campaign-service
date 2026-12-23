@@ -18407,10 +18407,10 @@ func unmarshalLinkedinEngagementResponseBodyToLfxv2campaignservicebriefsLinkedin
 func unmarshalSearchTermRowResponseBodyToLfxv2campaignservicebriefsSearchTermRow(v *SearchTermRowResponseBody) *lfxv2campaignservicebriefs.SearchTermRow {
 	res := &lfxv2campaignservicebriefs.SearchTermRow{
 		SearchTerm:  *v.SearchTerm,
-		AdGroupID:   *v.AdGroupID,
-		Status:      *v.Status,
-		Added:       *v.Added,
-		Excluded:    *v.Excluded,
+		AdGroupID:   v.AdGroupID,
+		Status:      v.Status,
+		Added:       v.Added,
+		Excluded:    v.Excluded,
 		Impressions: *v.Impressions,
 		Clicks:      *v.Clicks,
 		CostMicros:  *v.CostMicros,

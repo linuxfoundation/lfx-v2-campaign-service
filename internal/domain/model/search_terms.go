@@ -20,13 +20,20 @@ type CampaignSearchTerms struct {
 	Currency string
 	// ReadAt is when the platform was read, set by the adapter.
 	ReadAt time.Time
-	Terms  []SearchTerm
+	// Source is the Google view read (search_term_view, or campaign_search_term_view for
+	// Performance Max, #1022). MissingFields names, in wire names, the row fields that view does
+	// not report; never nil, empty when nothing is missing.
+	Source        string
+	MissingFields []string
+	Terms         []SearchTerm
 	// Truncated reports that the campaign had more search terms than Terms carries.
 	Truncated bool
 }
 
 // SearchTerm is one search term's delivery in one ad group. Status is Google's targeting status
 // (ADDED, EXCLUDED, ADDED_EXCLUDED, NONE or UNKNOWN); Added and Excluded are derived from it.
+// On a Performance Max row (campaign_search_term_view) AdGroupID and Status are "" because the
+// view reports neither; Added and Excluded are then unknown and are not published.
 type SearchTerm struct {
 	SearchTerm  string
 	AdGroupID   string
