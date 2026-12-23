@@ -219,9 +219,9 @@ func linkedinRecordedObjective(ctx context.Context, campaign *model.Campaign) *s
 //
 // A blob with no objectiveType was written before #582 recorded it. Before #582 the only
 // objective an automatic create sent was WEBSITE_VISIT, so that is what such a row was created
-// with. An empty or undecodable blob, or an objectiveType outside the five this service creates
+// with. An empty or undecodable blob, or an objectiveType outside the six this service creates
 // (ENGAGEMENT for a document create, #665, and an image, video or carousel create, #836;
-// BRAND_AWARENESS, #983),
+// BRAND_AWARENESS, #983; VIDEO_VIEW, #1000),
 // is nil: nothing trustworthy was recorded.
 func linkedinResultObjective(ctx context.Context, campaign *model.Campaign) *string {
 	if len(campaign.Result) == 0 {
@@ -240,7 +240,7 @@ func linkedinResultObjective(ctx context.Context, campaign *model.Campaign) *str
 		return strPtr(linkedin.ObjectiveWebsiteVisit)
 	}
 	switch *blob.ObjectiveType {
-	case linkedin.ObjectiveWebsiteVisit, linkedin.ObjectiveWebsiteConversion, linkedin.ObjectiveLeadGeneration, linkedin.ObjectiveEngagement, linkedin.ObjectiveBrandAwareness:
+	case linkedin.ObjectiveWebsiteVisit, linkedin.ObjectiveWebsiteConversion, linkedin.ObjectiveLeadGeneration, linkedin.ObjectiveEngagement, linkedin.ObjectiveBrandAwareness, linkedin.ObjectiveVideoView:
 		return strPtr(*blob.ObjectiveType)
 	}
 	slog.WarnContext(ctx, "linkedin result blob records an objectiveType this service does not create; objective_type has no recorded side",

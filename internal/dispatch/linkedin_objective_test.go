@@ -51,8 +51,8 @@ func TestLinkedIn_ObjectivePreflight(t *testing.T) {
 		{"conversions automatic without conversions", `"objective":"conversions"`, "requires linkedInConfig.conversions"},
 		{"conversions explicit automatic without conversions", `"objective":"conversions","bidding":{"strategy":"automatic"}`, "requires linkedInConfig.conversions"},
 		{"traffic manual, flag off", `"objective":"traffic",` + manual, "automatic bidding only"},
-		{"unknown value", `"objective":"leads"`, `must be "traffic", "conversions", "lead_generation", "engagement" or "brand_awareness"`},
-		{"case variant value", `"objective":"Conversions","conversions":["104012"]`, `must be "traffic", "conversions", "lead_generation", "engagement" or "brand_awareness"`},
+		{"unknown value", `"objective":"leads"`, `must be "traffic", "conversions", "lead_generation", "engagement", "brand_awareness" or "video_views"`},
+		{"case variant value", `"objective":"Conversions","conversions":["104012"]`, `must be "traffic", "conversions", "lead_generation", "engagement", "brand_awareness" or "video_views"`},
 		// #836: engagement for an image or video create, automatic only, no target, no text or boost.
 		{"engagement automatic", `"objective":"engagement"`, ""},
 		{"engagement manual", `"objective":"engagement",` + manual, "automatic bidding (MAX_CLICK) only"},
@@ -96,7 +96,7 @@ func TestLinkedIn_ObjectiveTrafficManualFlag(t *testing.T) {
 		{"true leaves traffic automatic", "true", `"objective":"traffic"`, ""},
 		{"true leaves conversions manual", "true", `"objective":"conversions",` + manual, ""},
 		{"true leaves automatic conversions needing conversions", "true", `"objective":"conversions"`, "requires linkedInConfig.conversions"},
-		{"true still refuses an unknown objective", "true", `"objective":"leads",` + manual, `must be "traffic", "conversions", "lead_generation", "engagement" or "brand_awareness"`},
+		{"true still refuses an unknown objective", "true", `"objective":"leads",` + manual, `must be "traffic", "conversions", "lead_generation", "engagement", "brand_awareness" or "video_views"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvLinkedInAdsTrafficManualBidEnabled, tc.flag)

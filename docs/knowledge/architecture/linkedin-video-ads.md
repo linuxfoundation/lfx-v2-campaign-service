@@ -113,12 +113,25 @@ routinely slower than the wait, the follow-up is to decouple the upload from cre
 at asset-store time or in an earlier job phase, then reference the already-`AVAILABLE` video URN —
 not to stretch the wait inside the provider call.
 
+## Video views objective (#1000)
+
+`linkedInConfig.objective` `"video_views"` creates the video campaign under `VIDEO_VIEW` /
+`MAX_VIDEO_VIEW`, `costType` `CPV`, automatic bidding, no `unitCost`, name segment `Video Views`,
+behind `LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` (off by default). It is refused for any create that is not
+a video create, and with a manual bid or `targetAmount` (target cost and cost cap are LC7). A
+same-name campaign is reused only when it reports `VIDEO_VIEW` and `MAX_VIDEO_VIEW`.
+
+LinkedIn (li-lms-2026-11) spells the objective `VIDEO_VIEW` on the allowable combinations page, the
+Campaign Objectives mapping and the create example, and `VIDEO_VIEWS` only in the schema's
+objectiveType list; this service sends the singular. Not live-verified: the paused probe on #1000
+checks `VIDEO_VIEW` and `costType` `CPV` before the flag is turned on.
+
+Without the objective, video campaigns use the existing bidding plans (`WEBSITE_VISIT` automatic,
+`WEBSITE_CONVERSION` manual) and, since #836, `ENGAGEMENT` / `MAX_CLICK`
+([LinkedIn Engagement Objective and Location Facet](linkedin-engagement-and-locations.md)).
+
 ## Not done here (#586 follow-ups)
 
-- The `VIDEO_VIEW` objective (`costType` `CPV`, `optimizationTargetType` `MAX_VIDEO_VIEW`) and the
-  other video objectives: video campaigns use the existing bidding plans (`WEBSITE_VISIT`
-  automatic, `WEBSITE_CONVERSION` manual), both of which allow `SINGLE_VIDEO`, and since #836
-  `ENGAGEMENT` / `MAX_CLICK` ([LinkedIn Engagement Objective and Location Facet](linkedin-engagement-and-locations.md)).
 - Captions (SRT) and a custom thumbnail. (The call to action is the variant's `callToAction`,
   #588, or `REGISTER` when it names none.)
 - Decoupling the Videos API upload from create (pre-upload at asset-store time or an earlier job
