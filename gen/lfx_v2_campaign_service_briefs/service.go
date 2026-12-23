@@ -1986,6 +1986,54 @@ type Service interface {
 	// LF system connection is missing or unusable or credentials cannot be
 	// decrypted. **503** when Google could not be read.
 	ToggleGoogleAdStatus(context.Context, *ToggleGoogleAdStatusPayload) (res *GoogleAdStatusChange, err error)
+	// Read a Google Ads campaign's LOCATIONS (C18 / G30, #1060): its targeted and
+	// excluded geo target constants, how many radius targets it holds, and whether
+	// update-google-locations accepts it. Demand Gen is **409** (its locations sit
+	// on its ad groups, which this read does not cover). Two GAQL reads; nothing
+	// is persisted and nothing is written, so there is no feature flag. Google Ads
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleLocations(context.Context, *GetGoogleLocationsPayload) (res *GoogleLocations, err error)
+	// Set a live Google Ads campaign's LOCATIONS (C18 / G30, #1060). geo_targets
+	// is the full new targeted list and excluded_geo_targets, when sent, the full
+	// new excluded list (leave it out to keep the current exclusions; send
+	// clear_excluded_geo_targets true, or [] over raw HTTP, to clear them).
+	// Entries follow the create path (googleAdsConfig.geoTargets): ISO country
+	// codes from its map or numeric geo target constant ids, at most 500 per list,
+	// never one place both targeted and excluded. The current criteria are read,
+	// and what to remove and what to create are sent in ONE atomic
+	// campaignCriteria:mutate. Search, Display, Performance Max and Video only.
+	// Languages, radius targets and the presence setting are left as they are. A
+	// campaign already targeting exactly as asked is answered with no write;
+	// otherwise the locations are read again after the write and that read is
+	// returned. Nothing is persisted on the campaign row. **400** for a request
+	// fault: an unknown country code or malformed id, a place both targeted and
+	// excluded, a change that would leave the campaign with no location (no
+	// targeted location and no radius target), Google's definite refusal, or while
+	// GOOGLE_ADS_LOCATION_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **409** also when the campaign was not created by this service,
+	// is REMOVED in Google Ads, is Demand Gen (its locations sit on its ad
+	// groups), is a channel this service does not create, holds a location
+	// criterion that is not ENABLED, or Google did not report its status or
+	// channel; nothing was changed. Also **409** while another write to the
+	// campaign is in progress (retry). **503** when the change is unconfirmed,
+	// including when the read after the write does not show it: read the locations
+	// again before retrying. Google Ads only: a campaign on any other platform is
+	// **400**. **409** when the campaign is not provisioned, its recorded Google
+	// id cannot address a request, it does not record the customer it was created
+	// under (re-dispatch), it belongs to a different customer than the project's
+	// connection, or the connection has no ad account selected or is not usable.
+	// **404** with no connection, or when Google holds no campaign with this id.
+	// **500** when the LF system connection is missing or unusable or credentials
+	// cannot be decrypted. **503** when Google could not be read or its answer
+	// could not be trusted.
+	UpdateGoogleLocations(context.Context, *UpdateGoogleLocationsPayload) (res *GoogleLocations, err error)
 	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
 	// row G20): per conversion action its id and name, conversions, all
 	// conversions and conversion value, plus the campaign's view-through
@@ -2146,7 +2194,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [75]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [77]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5367,6 +5415,19 @@ type GetGoogleCampaignNegativesPayload struct {
 	CampaignID string
 }
 
+// GetGoogleLocationsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-locations method.
+type GetGoogleLocationsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service get-job method.
 type GetJobPayload struct {
@@ -5543,6 +5604,37 @@ type GoogleCampaignSharedNegativeList struct {
 	ID string
 	// The list's display name. Not an identifier.
 	Name string
+}
+
+// GoogleLocations is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-locations method.
+type GoogleLocations struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, VIDEO, ...).
+	ChannelType string
+	// The targeted locations, as Google geo target constant ids, sorted. After a
+	// change it is the campaign read again.
+	GeoTargets []string
+	// The excluded locations, as Google geo target constant ids, sorted.
+	ExcludedGeoTargets []string
+	// How many radius targets the campaign holds. They are never changed here, and
+	// one keeps the campaign bounded when no location is targeted.
+	ProximityTargets int
+	// Whether update-google-locations accepts this campaign: false when it was not
+	// created by this service, is removed, is Demand Gen (locations sit on its ad
+	// groups), is a channel this service does not create, or holds a location
+	// criterion that is not ENABLED.
+	Editable bool
+	// On a change, how many location criteria were created. 0 on a read and when
+	// nothing changed.
+	Added int
+	// On a change, how many location criteria were removed. 0 on a read and when
+	// nothing changed.
+	Removed int
 }
 
 type GoogleNegativeKeywordRemovalResult struct {
@@ -7363,6 +7455,30 @@ type UpdateGoogleBidStrategyPayload struct {
 	// Target ROAS as a ratio (4.0 means 400%), for target-roas (required) or
 	// maximize-conversion-value (optional).
 	TargetRoas *float64
+}
+
+// UpdateGoogleLocationsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-locations method.
+type UpdateGoogleLocationsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The full list of locations to target: ISO country codes (US, GB, ...) or
+	// numeric geo target constant ids.
+	GeoTargets []string
+	// The full list of locations to exclude, in the same vocabulary. Leave it out
+	// (or send null) to keep the current exclusions; to clear them send
+	// clear_excluded_geo_targets true (or [] over raw HTTP).
+	ExcludedGeoTargets []string
+	// True to remove every exclusion. Use it rather than an empty
+	// excluded_geo_targets from a generated client, which drops an empty list.
+	// Refused (400) together with a non-empty excluded_geo_targets.
+	ClearExcludedGeoTargets bool
 }
 
 // UpdateWizardSectionsPayload is the payload type of the
