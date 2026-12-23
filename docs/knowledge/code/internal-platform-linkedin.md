@@ -493,6 +493,19 @@ in Campaign Manager. Pinned by `group_capped_test.go` (including
 `TestCreateCampaign_InterleavedCreatesCannotWidenUnderACappedCampaign`) and
 `TestCreateCampaign_LifetimeBudgetWithDailyCap` (no `end`; an uncapped lifetime keeps it).
 
+**A create may choose an existing campaign group (#1066).** `CampaignInput.CampaignGroupID`
+(`campaign_groups.go`) replaces `findOrCreateCampaignGroup`: `checkChosenCampaignGroup` reads the
+group before anything is created and refuses (`ErrCampaignGroupUnusable`, a PreflightRefusal) one
+LinkedIn reports missing, one whose `account` is absent or another account's, one not ACTIVE,
+PAUSED or DRAFT, and one starting after the campaign. `eventGroupLocks` is then keyed on the
+group's own name, and the group is a reused one: `ensureCampaignGroupCoversEnd` and the
+`group_capped.go` guards apply unchanged. A chosen group carries no brief id, so the campaign name
+gets `" | " + briefShortID` instead (no brief id: refused before any request), and another brief's
+campaign there is never found by name. `ListCampaignGroups` is the picker read; a page with no
+`metadata` block fails it. The role gate counts every `campaignGroupId` spelling
+(`anyKeyOccurrenceSet`), so a second key holding null cannot hide one. Pinned by
+`campaign_groups_test.go` and `create_marketing_ops_linkedin_test.go`.
+
 **An uncapped lifetime budget on a fixed schedule has a per-day floor (#633).** LinkedIn spreads
 the total over the flight and needs $10 a day, so `ValidateFixedScheduleLifetime(total, startMs,
 endMs)` (`budget_flight.go`) refuses a total under max($100, $10 × days) at wire precision. Days

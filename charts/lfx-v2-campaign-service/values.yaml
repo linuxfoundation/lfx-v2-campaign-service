@@ -1781,6 +1781,16 @@ app:
     LINKEDIN_ADS_LEAD_GEN_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.campaignGroupId (#1066): a
+    # create puts its campaign in an existing campaign group of the ad account
+    # instead of the event's own, and the campaign group picker
+    # (/projects/{project_id}/linkedin-ads/campaign-groups). Set it to exactly
+    # "true" in lfx-v2-argocd once the probe on #1066 passes. While off, a
+    # create naming a group is refused before a job exists and the picker
+    # answers 400. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the LinkedIn Lead Gen Form create (#1067),
     # POST /projects/{project_id}/linkedin-ads/lead-form-drafts (LinkedIn
     # POST /rest/leadForms, rw_ads): a DRAFT form on the ad account a LinkedIn

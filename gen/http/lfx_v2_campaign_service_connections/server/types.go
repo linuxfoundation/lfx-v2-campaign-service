@@ -1336,6 +1336,20 @@ type ListLinkedinAdsLeadFormsResponseBody struct {
 	FormCount int `form:"form_count" json:"form_count" xml:"form_count"`
 }
 
+// ListLinkedinAdsCampaignGroupsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint HTTP response body.
+type ListLinkedinAdsCampaignGroupsResponseBody struct {
+	// The LinkedIn ad account the groups were read from: the account a LinkedIn
+	// create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// The account's ACTIVE, PAUSED and DRAFT campaign groups, sorted by name
+	// (ignoring case), then id
+	CampaignGroups []*LinkedinAdsCampaignGroupResponseBody `form:"campaign_groups" json:"campaign_groups" xml:"campaign_groups"`
+	// How many groups are in `campaign_groups`
+	CampaignGroupCount int `form:"campaign_group_count" json:"campaign_group_count" xml:"campaign_group_count"`
+}
+
 // ListLinkedinAdsAdoptableCampaignsResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-linkedin-ads-adoptable-campaigns" endpoint HTTP response body.
@@ -6209,6 +6223,72 @@ type ListLinkedinAdsLeadFormsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListLinkedinAdsCampaignGroupsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint HTTP response body for the
+// "BadRequest" error.
+type ListLinkedinAdsCampaignGroupsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListLinkedinAdsCampaignGroupsServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ListLinkedinAdsCampaignGroupsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListLinkedinAdsCampaignGroupsInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ListLinkedinAdsCampaignGroupsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListLinkedinAdsCampaignGroupsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint HTTP response body for the
+// "NotFound" error.
+type ListLinkedinAdsCampaignGroupsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListLinkedinAdsCampaignGroupsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ListLinkedinAdsCampaignGroupsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListLinkedinAdsCampaignGroupsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ListLinkedinAdsCampaignGroupsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ListLinkedinAdsAdoptableCampaignsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-linkedin-ads-adoptable-campaigns" endpoint HTTP response body for the
@@ -8942,6 +9022,29 @@ type LinkedinAdsLeadFormResponseBody struct {
 	State string `form:"state" json:"state" xml:"state"`
 }
 
+// LinkedinAdsCampaignGroupResponseBody is used to define fields on response
+// body types.
+type LinkedinAdsCampaignGroupResponseBody struct {
+	// The group's numeric id, in exactly the form linkedInConfig.campaignGroupId
+	// takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// urn:li:sponsoredCampaignGroup:{id}; linkedInConfig.campaignGroupId also
+	// accepts it
+	Urn string `form:"urn" json:"urn" xml:"urn"`
+	// The group's name in Campaign Manager. Not an identifier.
+	Name string `form:"name" json:"name" xml:"name"`
+	// LinkedIn's group status, verbatim: ACTIVE, PAUSED or DRAFT (no other is
+	// listed, and a create refuses any other)
+	Status string `form:"status" json:"status" xml:"status"`
+	// The group's run schedule start, RFC 3339 UTC. A create refuses a group
+	// starting after the campaign. Absent when LinkedIn sent none.
+	Start *string `form:"start,omitempty" json:"start,omitempty" xml:"start,omitempty"`
+	// The group's run schedule end, RFC 3339 UTC. Absent for a group with no end.
+	// A create ending later widens it, which also lets the group's other campaigns
+	// without their own end run longer.
+	End *string `form:"end,omitempty" json:"end,omitempty" xml:"end,omitempty"`
+}
+
 // LinkedinAdsAdoptableCampaignResponseBody is used to define fields on
 // response body types.
 type LinkedinAdsAdoptableCampaignResponseBody struct {
@@ -11363,6 +11466,29 @@ func NewListLinkedinAdsLeadFormsResponseBody(res *lfxv2campaignserviceconnection
 		}
 	} else {
 		body.Forms = []*LinkedinAdsLeadFormResponseBody{}
+	}
+	return body
+}
+
+// NewListLinkedinAdsCampaignGroupsResponseBody builds the HTTP response body
+// from the result of the "list-linkedin-ads-campaign-groups" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListLinkedinAdsCampaignGroupsResponseBody(res *lfxv2campaignserviceconnections.LinkedinAdsCampaignGroups) *ListLinkedinAdsCampaignGroupsResponseBody {
+	body := &ListLinkedinAdsCampaignGroupsResponseBody{
+		AccountID:          res.AccountID,
+		CampaignGroupCount: res.CampaignGroupCount,
+	}
+	if res.CampaignGroups != nil {
+		body.CampaignGroups = make([]*LinkedinAdsCampaignGroupResponseBody, len(res.CampaignGroups))
+		for i, val := range res.CampaignGroups {
+			if val == nil {
+				body.CampaignGroups[i] = nil
+				continue
+			}
+			body.CampaignGroups[i] = marshalLfxv2campaignserviceconnectionsLinkedinAdsCampaignGroupToLinkedinAdsCampaignGroupResponseBody(val)
+		}
+	} else {
+		body.CampaignGroups = []*LinkedinAdsCampaignGroupResponseBody{}
 	}
 	return body
 }
@@ -16925,6 +17051,74 @@ func NewListLinkedinAdsLeadFormsUnauthorizedResponseBody(res *lfxv2campaignservi
 	return body
 }
 
+// NewListLinkedinAdsCampaignGroupsBadRequestResponseBody builds the HTTP
+// response body from the result of the "list-linkedin-ads-campaign-groups"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListLinkedinAdsCampaignGroupsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListLinkedinAdsCampaignGroupsBadRequestResponseBody {
+	body := &ListLinkedinAdsCampaignGroupsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListLinkedinAdsCampaignGroupsServiceUnavailableResponseBody builds the
+// HTTP response body from the result of the
+// "list-linkedin-ads-campaign-groups" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListLinkedinAdsCampaignGroupsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListLinkedinAdsCampaignGroupsServiceUnavailableResponseBody {
+	body := &ListLinkedinAdsCampaignGroupsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListLinkedinAdsCampaignGroupsInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the
+// "list-linkedin-ads-campaign-groups" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListLinkedinAdsCampaignGroupsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListLinkedinAdsCampaignGroupsInternalServerErrorResponseBody {
+	body := &ListLinkedinAdsCampaignGroupsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListLinkedinAdsCampaignGroupsNotFoundResponseBody builds the HTTP
+// response body from the result of the "list-linkedin-ads-campaign-groups"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListLinkedinAdsCampaignGroupsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListLinkedinAdsCampaignGroupsNotFoundResponseBody {
+	body := &ListLinkedinAdsCampaignGroupsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListLinkedinAdsCampaignGroupsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-linkedin-ads-campaign-groups"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListLinkedinAdsCampaignGroupsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListLinkedinAdsCampaignGroupsPayloadTooLargeResponseBody {
+	body := &ListLinkedinAdsCampaignGroupsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListLinkedinAdsCampaignGroupsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "list-linkedin-ads-campaign-groups"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewListLinkedinAdsCampaignGroupsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListLinkedinAdsCampaignGroupsUnauthorizedResponseBody {
+	body := &ListLinkedinAdsCampaignGroupsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListLinkedinAdsAdoptableCampaignsBadRequestResponseBody builds the HTTP
 // response body from the result of the "list-linkedin-ads-adoptable-campaigns"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -19967,6 +20161,18 @@ func NewListLinkedinAdsConversionsPayload(projectID string, accountID *string, b
 // endpoint payload.
 func NewListLinkedinAdsLeadFormsPayload(projectID string, accountID *string, bearerToken *string) *lfxv2campaignserviceconnections.ListLinkedinAdsLeadFormsPayload {
 	v := &lfxv2campaignserviceconnections.ListLinkedinAdsLeadFormsPayload{}
+	v.ProjectID = projectID
+	v.AccountID = accountID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListLinkedinAdsCampaignGroupsPayload builds a
+// lfx-v2-campaign-service-connections service
+// list-linkedin-ads-campaign-groups endpoint payload.
+func NewListLinkedinAdsCampaignGroupsPayload(projectID string, accountID *string, bearerToken *string) *lfxv2campaignserviceconnections.ListLinkedinAdsCampaignGroupsPayload {
+	v := &lfxv2campaignserviceconnections.ListLinkedinAdsCampaignGroupsPayload{}
 	v.ProjectID = projectID
 	v.AccountID = accountID
 	v.BearerToken = bearerToken

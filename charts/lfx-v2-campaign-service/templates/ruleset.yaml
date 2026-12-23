@@ -86,7 +86,7 @@ spec:
     # google-ads/conversion-actions, google-ads/audiences, google-ads/user-lists,
     # google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists, microsoft-ads/conversion-goals, linkedin-ads/audiences,
-    # linkedin-ads/conversions, linkedin-ads/lead-forms, meta-ads/custom-audiences,
+    # linkedin-ads/conversions, linkedin-ads/lead-forms, linkedin-ads/campaign-groups, meta-ads/custom-audiences,
     # meta-ads/lead-forms, meta-ads/pixels and meta-ads/publisher-block-lists
     # (marketing-ops-api below), and reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts and
     # linkedin-ads/conversion-rules (marketing-ops-write-api). This is a
@@ -454,6 +454,9 @@ spec:
           # The LinkedIn Lead Gen Form list (#664), for linkedInConfig.leadGenForm: the
           # forms of the same account, so other foundations' forms too.
           - path: /projects/:projectId/linkedin-ads/lead-forms
+          # The LinkedIn campaign group list (#1066), for linkedInConfig.campaignGroupId: the
+          # groups of the same account, so other foundations' groups too.
+          - path: /projects/:projectId/linkedin-ads/campaign-groups
           # The LinkedIn adoption candidate list (#581): every foundation's campaigns in an
           # account the LF system LinkedIn row addresses (its default account or a grant).
           - path: /projects/:projectId/linkedin-ads/adoptable-campaigns
