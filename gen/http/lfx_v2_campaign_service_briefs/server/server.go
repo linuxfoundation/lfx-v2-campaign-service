@@ -100,6 +100,7 @@ type Server struct {
 	GetCampaignResultsByChannel      http.Handler
 	GetCampaignAssetResults          http.Handler
 	GetCampaignPlacements            http.Handler
+	GetCampaignRecommendations       http.Handler
 	GetGoogleCampaignNegatives       http.Handler
 	RemoveGoogleNegativeKeywords     http.Handler
 	ChangeGoogleSharedNegativeLists  http.Handler
@@ -212,6 +213,7 @@ func New(
 			{"GetCampaignResultsByChannel", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/results-by-channel"},
 			{"GetCampaignAssetResults", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/asset-results"},
 			{"GetCampaignPlacements", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/placements"},
+			{"GetCampaignRecommendations", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations"},
 			{"GetGoogleCampaignNegatives", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-negatives"},
 			{"RemoveGoogleNegativeKeywords", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/negative-keywords/removals"},
 			{"ChangeGoogleSharedNegativeLists", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/shared-negative-lists"},
@@ -296,6 +298,7 @@ func New(
 		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelHandler(e.GetCampaignResultsByChannel, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignAssetResults:          NewGetCampaignAssetResultsHandler(e.GetCampaignAssetResults, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignPlacements:            NewGetCampaignPlacementsHandler(e.GetCampaignPlacements, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignRecommendations:       NewGetCampaignRecommendationsHandler(e.GetCampaignRecommendations, mux, decoder, encoder, errhandler, formatter),
 		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesHandler(e.GetGoogleCampaignNegatives, mux, decoder, encoder, errhandler, formatter),
 		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsHandler(e.RemoveGoogleNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
 		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsHandler(e.ChangeGoogleSharedNegativeLists, mux, decoder, encoder, errhandler, formatter),
@@ -387,6 +390,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetCampaignResultsByChannel = m(s.GetCampaignResultsByChannel)
 	s.GetCampaignAssetResults = m(s.GetCampaignAssetResults)
 	s.GetCampaignPlacements = m(s.GetCampaignPlacements)
+	s.GetCampaignRecommendations = m(s.GetCampaignRecommendations)
 	s.GetGoogleCampaignNegatives = m(s.GetGoogleCampaignNegatives)
 	s.RemoveGoogleNegativeKeywords = m(s.RemoveGoogleNegativeKeywords)
 	s.ChangeGoogleSharedNegativeLists = m(s.ChangeGoogleSharedNegativeLists)
@@ -478,6 +482,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetCampaignResultsByChannelHandler(mux, h.GetCampaignResultsByChannel)
 	MountGetCampaignAssetResultsHandler(mux, h.GetCampaignAssetResults)
 	MountGetCampaignPlacementsHandler(mux, h.GetCampaignPlacements)
+	MountGetCampaignRecommendationsHandler(mux, h.GetCampaignRecommendations)
 	MountGetGoogleCampaignNegativesHandler(mux, h.GetGoogleCampaignNegatives)
 	MountRemoveGoogleNegativeKeywordsHandler(mux, h.RemoveGoogleNegativeKeywords)
 	MountChangeGoogleSharedNegativeListsHandler(mux, h.ChangeGoogleSharedNegativeLists)
@@ -4806,6 +4811,61 @@ func NewGetCampaignPlacementsHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-placements")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetCampaignRecommendationsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint.
+func MountGetCampaignRecommendationsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations", f)
+}
+
+// NewGetCampaignRecommendationsHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-recommendations" endpoint.
+func NewGetCampaignRecommendationsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetCampaignRecommendationsRequest(mux, decoder)
+		encodeResponse = EncodeGetCampaignRecommendationsResponse(encoder)
+		encodeError    = EncodeGetCampaignRecommendationsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-recommendations")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

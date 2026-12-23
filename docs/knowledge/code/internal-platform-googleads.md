@@ -4914,6 +4914,14 @@ the rest, which stay nil). A repeated placement, a foreign campaign, a negative 
 placement fails the read; more than `maxPlacementRows` (200) sets `Truncated`. See
 [Google Ads Placements Read](../architecture/placements-google.md).
 
+**Recommendations (#1098, `recommendations.go`).** `GetRecommendations(ctx, campaignID)` reads the
+live campaign row with `optimization_score`, its weight and the currency, then one search on
+`recommendation` filtered on `recommendation.campaign`. A foreign campaign or customer, a repeated
+resource name, a score outside 0..1 or an unusable figure fails the read; more than
+`maxRecommendationRows` (100) sets `Truncated`. `ValidateRecommendationResourceName` checks a
+`customers/{this customer}/recommendations/{id}` name. See
+[Google Ads Recommendations Read](../architecture/recommendations-google.md).
+
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
 search segmented by `segments.conversion_action` over the window, ordered by conversions then all
