@@ -103,6 +103,33 @@ func TestMeta_ReadMetaAudienceInsights_MapsBucketsAndKeepsRequestWindow(t *testi
 	}
 }
 
+// The requested dimensions reach Meta, and the client accepts every token the API declares.
+func TestMeta_ReadMetaAudienceInsights_Dimensions(t *testing.T) {
+	keys := map[string]string{"country": `"country":"US"`, "region": `"region":"Île-de-France"`, "device_platform": `"device_platform":"mobile_app"`,
+		"hourly_stats_aggregated_by_advertiser_time_zone": `"hourly_stats_aggregated_by_advertiser_time_zone":"09:00:00 - 09:59:59"`,
+		"age,gender": `"age":"25-34","gender":"female"`, "publisher_platform,platform_position": `"publisher_platform":"facebook","platform_position":"feed"`}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		seg, ok := keys[r.URL.Query().Get("breakdowns")]
+		if !ok {
+			http.Error(w, "unexpected breakdowns", http.StatusBadRequest)
+			return
+		}
+		_, _ = io.WriteString(w, `{"data":[{"campaign_id":"555",`+seg+`,"impressions":"10","clicks":"1","spend":"1","account_currency":"USD"}]}`)
+	}))
+	defer srv.Close()
+	d := NewMetaDispatcher(fakeConnReader{conn: activeMetaConn(goodMetaCreds)}, identityEncryptor{}, meta.WithBaseURL(srv.URL))
+	want := map[string]string{"country": "US", "region": "Île-de-France", "device": "mobile_app", "hour": "09:00:00 - 09:59:59"}
+	for _, dim := range model.MetaAudienceDimensions() {
+		ai, err := d.ReadMetaAudienceInsights(context.Background(), "proj", model.ProviderMetaAds, model.MetricsWindowLast7Days, metaScope("555"), dim)
+		if err != nil {
+			t.Fatalf("%s: %v", dim, err)
+		}
+		if len(ai.Buckets) != 1 || ai.Buckets[0].Dimension != dim || ai.Buckets[0].Value != want[dim] {
+			t.Errorf("%s: buckets = %+v, want one with value %q", dim, ai.Buckets, want[dim])
+		}
+	}
+}
+
 // Every refusal below is decided before Meta is contacted.
 func TestMeta_ReadMetaAudienceInsights_RefusedBeforeAnyRequest(t *testing.T) {
 	noAccount := activeMetaConn(goodMetaCreds)

@@ -537,7 +537,20 @@ type AudienceInsights struct {
 const (
 	MetaAudienceDimensionAgeGender = "age_gender"
 	MetaAudienceDimensionPlacement = "placement"
+	// The single-value dimensions (#1003), read only when requested.
+	MetaAudienceDimensionCountry = "country"
+	MetaAudienceDimensionRegion  = "region"
+	MetaAudienceDimensionDevice  = "device"
+	MetaAudienceDimensionHour    = "hour"
 )
+
+// MetaAudienceDimensions lists every dimension the Meta audience read accepts.
+func MetaAudienceDimensions() []string {
+	return []string{
+		MetaAudienceDimensionAgeGender, MetaAudienceDimensionPlacement, MetaAudienceDimensionCountry,
+		MetaAudienceDimensionRegion, MetaAudienceDimensionDevice, MetaAudienceDimensionHour,
+	}
+}
 
 // MetaAudienceBucket is one Meta Insights breakdown segment's counters, summed across the
 // calling project's own campaigns.
@@ -555,8 +568,10 @@ type MetaAudienceBucket struct {
 	Gender            string
 	PublisherPlatform string
 	PlatformPosition  string
-	Impressions       int64
-	Clicks            int64
+	// Value is the segment of a country, region, device or hour bucket (#1003).
+	Value       string
+	Impressions int64
+	Clicks      int64
 	// CostMicros is in micros of MetaAudienceInsights.Currency; no FX conversion.
 	CostMicros int64
 	Ctr        float64

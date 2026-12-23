@@ -12872,6 +12872,9 @@ func EncodeGetMetaAdsAudienceRequest(encoder func(*http.Request) goahttp.Encoder
 		if p.Window != nil {
 			values.Add("window", *p.Window)
 		}
+		for _, value := range p.Dimensions {
+			values.Add("dimensions", value)
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -21076,6 +21079,7 @@ func unmarshalMetaAdsAudienceBucketResponseBodyToLfxv2campaignserviceconnections
 		Gender:            v.Gender,
 		PublisherPlatform: v.PublisherPlatform,
 		PlatformPosition:  v.PlatformPosition,
+		Value:             v.Value,
 		Impressions:       *v.Impressions,
 		Clicks:            *v.Clicks,
 		CostMicros:        *v.CostMicros,

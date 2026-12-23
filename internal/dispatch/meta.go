@@ -257,12 +257,12 @@ func checkMetaAdSchedule(lifetimeBudget bool, s *meta.AdSchedule) error {
 
 // checkMetaVideoVariants refuses a variant's videoAssetId the create cannot send (#550 gap 9): any
 // while META_VIDEO_ENABLED is not exactly "true" (read per call), one that is not a uuid, one
-// alongside an image (imageUrl or imageAssetId) — Meta uses the video's auto-generated thumbnail —
-// and one on a lead form create (leadFormId): the form is attached to link_data only, and the
+// alongside an imageUrl, one alongside an imageAssetId (the video's thumbnail, #1031) that is not a
+// uuid or is sent while META_VIDEO_THUMBNAIL_ENABLED is not exactly "true", and one on a lead form create (leadFormId): the form is attached to link_data only, and the
 // video_data lead-ad shape is not verified.
 // Every refusal wraps domain.ErrCreateConfigInvalid and is a PreflightRefusal, so PreflightCreate
-// answers 400 and Dispatch fails the job before any Meta request. The client re-checks the image
-// exclusion and the resolved MP4 (meta.ValidateVideoVariant).
+// answers 400 and Dispatch fails the job before any Meta request. The client re-checks the imageUrl
+// exclusion, the resolved thumbnail and the resolved MP4 (meta.ValidateVideoVariant).
 func checkMetaVideoVariants(cfg metaConfig) error {
 	for i, v := range cfg.Variants {
 		id := strings.TrimSpace(v.VideoAssetID)
@@ -275,8 +275,17 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 		if _, err := uuid.Parse(id); err != nil {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: %s is not a valid asset id", domain.ErrCreateConfigInvalid, i, domain.CallerValue(id)))
 		}
-		if strings.TrimSpace(v.ImageURL) != "" || strings.TrimSpace(v.ImageAssetID) != "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant carries no imageUrl or imageAssetId; Meta uses one of the video's auto-generated thumbnails", domain.ErrCreateConfigInvalid, i))
+		if strings.TrimSpace(v.ImageURL) != "" {
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant carries no imageUrl", domain.ErrCreateConfigInvalid, i))
+		}
+		// A stored image on a video variant is its thumbnail (#1031).
+		if thumb := strings.TrimSpace(v.ImageAssetID); thumb != "" {
+			if os.Getenv(constants.EnvMetaVideoThumbnailEnabled) != "true" {
+				return metaCreativeOptionDisabled("variants[].imageAssetId on a video variant", constants.EnvMetaVideoThumbnailEnabled)
+			}
+			if _, err := uuid.Parse(thumb); err != nil {
+				return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId: %s is not a valid asset id", domain.ErrCreateConfigInvalid, i, domain.CallerValue(thumb)))
+			}
 		}
 		if strings.TrimSpace(cfg.LeadFormID) != "" {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant cannot be combined with leadFormId; video lead ads are not supported", domain.ErrCreateConfigInvalid, i))
@@ -2106,7 +2115,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return err
 	}
-	// The video variants (#550 gap 9): the gate, the id shape and no image alongside.
+	// The video variants (#550 gap 9): the gates, the ids' shape and no imageUrl alongside.
 	if err := checkMetaVideoVariants(cfg); err != nil {
 		return err
 	}
@@ -2319,11 +2328,23 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 				continue
 			}
 			for i, v := range variants {
+				hasVideo, badImage := false, false
 				for vk, vraw := range v {
 					var str string
-					if strings.EqualFold(vk, "videoAssetId") && !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil {
-						return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+					wrongType := !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil
+					switch {
+					case strings.EqualFold(vk, "videoAssetId"):
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+						}
+						hasVideo = hasVideo || strings.TrimSpace(str) != ""
+					case strings.EqualFold(vk, "imageAssetId"):
+						badImage = badImage || wrongType
 					}
+				}
+				// The same hole for a video's thumbnail (#1031).
+				if hasVideo && badImage {
+					return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId must be a string", domain.ErrCreateConfigInvalid, i))
 				}
 			}
 		}

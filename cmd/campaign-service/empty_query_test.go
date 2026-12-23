@@ -163,6 +163,52 @@ func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 	}
 }
 
+// #1003: the Meta audience read refuses a query string with an invalid escape as the route's typed
+// 400, instead of dropping that `dimensions` value and reading other breakdowns than it was asked for;
+// a valid query reaches the endpoint with exactly the dimensions it named.
+func TestMetaAudienceMalformedQueryIsRefusedByTheRealMux(t *testing.T) {
+	var got [][]string
+	connEndpoints := connsvc.NewEndpoints(service.NewConnectionService(nil, nil))
+	connEndpoints.GetMetaAdsAudience = func(_ context.Context, req any) (any, error) {
+		got = append(got, req.(*connsvc.GetMetaAdsAudiencePayload).Dimensions)
+		return nil, &connsvc.ConflictError{Code: "409", Message: "stub"}
+	}
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connEndpoints,
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	do := func(rawQuery string) *httptest.ResponseRecorder {
+		req := httptest.NewRequest(http.MethodGet, "/projects/cncf/meta-ads/audience?"+rawQuery, nil)
+		req.Header.Set("Authorization", "Bearer test-token")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec
+	}
+	for _, raw := range []string{"dimensions=%zz", "dimensions=country&dimensions=%zz"} {
+		rec := do(raw)
+		_, err := connclient.DecodeGetMetaAdsAudienceResponse(goahttp.ResponseDecoder, false)(rec.Result())
+		var bad *connsvc.BadRequestError
+		if rec.Code != http.StatusBadRequest || !errors.As(err, &bad) || bad.Code != "400" || bad.Message != malformedQueryMessage {
+			t.Errorf("?%s: status %d, decoded %T %v; want BadRequestError{400, %q}", raw, rec.Code, err, err, malformedQueryMessage)
+		}
+	}
+	if len(got) != 0 {
+		t.Errorf("a refused query reached the endpoint: %v", got)
+	}
+	for raw, want := range map[string]string{"": "", "dimensions=country&dimensions=hour": "country,hour"} {
+		got = nil
+		if rec := do(raw); rec.Code != http.StatusConflict || len(got) != 1 || strings.Join(got[0], ",") != want {
+			t.Errorf("?%s: status %d, dimensions %v; want the stub's 409 with %q", raw, rec.Code, got, want)
+		}
+	}
+}
+
 // #984: the LinkedIn creative, conversion and daily reads refuse an explicitly empty start_date or
 // end_date, an invalid escape and a date that is not a calendar day, with the route's typed 400,
 // instead of reading the trailing days; a valid query reaches the endpoint with exactly the dates

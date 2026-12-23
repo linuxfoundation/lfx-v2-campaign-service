@@ -11,9 +11,12 @@ import (
 	"net/http"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
@@ -26,6 +29,15 @@ const (
 	AudienceDimensionAgeGender = "age_gender"
 	// AudienceDimensionPlacement is the `publisher_platform,platform_position` breakdown.
 	AudienceDimensionPlacement = "placement"
+	// The single-value breakdowns (#1003), read only when asked for; each bucket's segment is its
+	// Value. Device is `device_platform`: Meta's reference (read 2026-12-23) says
+	// `impression_device` cannot be requested by itself. Hour is
+	// `hourly_stats_aggregated_by_advertiser_time_zone`, the ad account's time zone, which Meta
+	// keeps for 13 months — more than any window here reaches.
+	AudienceDimensionCountry = "country"
+	AudienceDimensionRegion  = "region"
+	AudienceDimensionDevice  = "device"
+	AudienceDimensionHour    = "hour"
 )
 
 const (
@@ -61,6 +73,27 @@ var ErrAudienceScopeInvalid = errors.New("meta-ads: audience read scope is empty
 // value outside it is not dropped or folded: the row is untrustworthy and the read fails.
 var audienceValueRE = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9_+\-]{0,63}$`)
 
+// maxAudienceNameBytes bounds a region name.
+const maxAudienceNameBytes = 200
+
+// audienceNameOK is audienceValueRE's rule for a region, which is a place name in any script
+// (spaces, apostrophes, accents): non-empty, bounded, printable, and no angle brackets.
+func audienceNameOK(s string) bool {
+	if s == "" || len(s) > maxAudienceNameBytes || strings.TrimSpace(s) != s || !utf8.ValidString(s) {
+		return false
+	}
+	return !strings.ContainsFunc(s, func(r rune) bool { return r == '<' || r == '>' || !unicode.IsPrint(r) })
+}
+
+// audienceHourRE is the hourly breakdown's value, e.g. "09:00:00 - 09:59:59".
+var audienceHourRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):00:00 - ([01][0-9]|2[0-3]):59:59$`)
+
+// validAudienceHour accepts exactly one clock hour: both ends must name the same hour, which the
+// pattern alone cannot require (RE2 has no backreferences).
+func validAudienceHour(s string) bool {
+	return audienceHourRE.MatchString(s) && s[:2] == s[11:13]
+}
+
 // currencyRE is an ISO 4217 alphabetic code, the shape Meta's account_currency carries.
 var currencyRE = regexp.MustCompile(`^[A-Z]{3}$`)
 
@@ -69,12 +102,43 @@ var currencyRE = regexp.MustCompile(`^[A-Z]{3}$`)
 type audienceBreakdown struct {
 	dimension string
 	keys      []string
+	// valueOK replaces audienceValueRE for a breakdown whose values are not plain tokens.
+	valueOK func(string) bool
 }
 
-// audienceBreakdowns are the two reads, in response order. Both must succeed.
+// AudienceDefaultDimensions are the breakdowns read when the caller names none, in response order.
+func AudienceDefaultDimensions() []string {
+	return []string{AudienceDimensionAgeGender, AudienceDimensionPlacement}
+}
+
+// ErrAudienceDimensionInvalid marks an unknown or repeated dimension.
+var ErrAudienceDimensionInvalid = errors.New("meta-ads: unknown or repeated audience dimension")
+
+// audienceBreakdownsFor maps dimension tokens onto their breakdowns, in request order; none is
+// AudienceDefaultDimensions.
+func audienceBreakdownsFor(dimensions []string) ([]audienceBreakdown, error) {
+	if len(dimensions) == 0 {
+		dimensions = AudienceDefaultDimensions()
+	}
+	out := make([]audienceBreakdown, 0, len(dimensions))
+	for _, d := range dimensions {
+		i := slices.IndexFunc(audienceBreakdowns, func(b audienceBreakdown) bool { return b.dimension == d })
+		if i < 0 || slices.ContainsFunc(out, func(b audienceBreakdown) bool { return b.dimension == d }) {
+			return nil, ErrAudienceDimensionInvalid
+		}
+		out = append(out, audienceBreakdowns[i])
+	}
+	return out, nil
+}
+
+// audienceBreakdowns are the breakdowns the read can request. Every requested one must succeed.
 var audienceBreakdowns = []audienceBreakdown{
 	{dimension: AudienceDimensionAgeGender, keys: []string{"age", "gender"}},
 	{dimension: AudienceDimensionPlacement, keys: []string{"publisher_platform", "platform_position"}},
+	{dimension: AudienceDimensionCountry, keys: []string{"country"}},
+	{dimension: AudienceDimensionRegion, keys: []string{"region"}, valueOK: audienceNameOK},
+	{dimension: AudienceDimensionDevice, keys: []string{"device_platform"}},
+	{dimension: AudienceDimensionHour, keys: []string{"hourly_stats_aggregated_by_advertiser_time_zone"}, valueOK: validAudienceHour},
 }
 
 // AudienceBucket is one breakdown segment's counters, summed across the scoped campaigns.
@@ -85,15 +149,17 @@ type AudienceBucket struct {
 	Gender            string
 	PublisherPlatform string
 	PlatformPosition  string
-	Impressions       int64
-	Clicks            int64
+	// Value is the segment of a single-value breakdown (country, region, device, hour).
+	Value       string
+	Impressions int64
+	Clicks      int64
 	// CostMicros is spend in micros of the ad account's currency (AudienceInsights.Currency).
 	CostMicros int64
 	// Ctr is Clicks/Impressions computed AFTER aggregation, 0 when Impressions is 0.
 	Ctr float64
 }
 
-// AudienceInsights is the audience read across both breakdowns, confined to the caller's
+// AudienceInsights is the audience read across the requested breakdowns, confined to the caller's
 // campaigns.
 type AudienceInsights struct {
 	Window MetricsWindow
@@ -123,6 +189,10 @@ type audienceRow struct {
 	Gender            *string         `json:"gender"`
 	PublisherPlatform *string         `json:"publisher_platform"`
 	PlatformPosition  *string         `json:"platform_position"`
+	Country           *string         `json:"country"`
+	Region            *string         `json:"region"`
+	DevicePlatform    *string         `json:"device_platform"`
+	Hour              *string         `json:"hourly_stats_aggregated_by_advertiser_time_zone"`
 }
 
 // counterString returns a counter's string value: "" when the key was absent (a measured zero,
@@ -151,12 +221,20 @@ func (r *audienceRow) value(key string) *string {
 		return r.PublisherPlatform
 	case "platform_position":
 		return r.PlatformPosition
+	case "country":
+		return r.Country
+	case "region":
+		return r.Region
+	case "device_platform":
+		return r.DevicePlatform
+	case "hourly_stats_aggregated_by_advertiser_time_zone":
+		return r.Hour
 	}
 	return nil
 }
 
-// GetAudienceInsights reads the age+gender and placement breakdowns over window, across the
-// campaigns named by campaignIDs on accountID — NOT the whole ad account.
+// GetAudienceInsights reads the breakdowns dimensions names, in that order (none means age+gender
+// then placement), over window, across the campaigns named by campaignIDs on accountID — NOT the whole ad account.
 //
 // Each breakdown is one `GET /act_<id>/insights` at level=campaign, with a `filtering` on
 // campaign.id IN campaignIDs. The filter is the tenant boundary on a shared account, and it is
@@ -168,10 +246,14 @@ func (r *audienceRow) value(key string) *string {
 // The window maps to Meta's date_preset through the same allow-list the campaign metrics read
 // uses, so Meta resolves it in the ad account's own timezone, exactly as it does there.
 //
-// All or nothing: a failure on either breakdown, a malformed or duplicated row, an untrustworthy
+// All or nothing: a failure on any breakdown, a malformed or duplicated row, an untrustworthy
 // breakdown value, or more rows than the page bound fails the whole call. A partial demographic
 // picture presented as a whole one is how a campaign gets re-targeted on half the data.
-func (c *Client) GetAudienceInsights(ctx context.Context, accountID string, window MetricsWindow, campaignIDs []string) (*AudienceInsights, error) {
+func (c *Client) GetAudienceInsights(ctx context.Context, accountID string, window MetricsWindow, campaignIDs []string, dimensions ...string) (*AudienceInsights, error) {
+	breakdowns, err := audienceBreakdownsFor(dimensions)
+	if err != nil {
+		return nil, fmt.Errorf("get audience insights: %w", err)
+	}
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, fmt.Errorf("get audience insights: %w", err)
 	}
@@ -189,7 +271,7 @@ func (c *Client) GetAudienceInsights(ctx context.Context, accountID string, wind
 	}
 
 	out := &AudienceInsights{Window: w, Buckets: []AudienceBucket{}}
-	for _, b := range audienceBreakdowns {
+	for _, b := range breakdowns {
 		buckets, currency, berr := c.readAudienceBreakdown(ctx, accountID, preset, filtering, inScope, b)
 		if berr != nil {
 			return nil, fmt.Errorf("get audience insights (%s): %w", b.dimension, berr)
@@ -312,7 +394,11 @@ func (c *Client) readAudienceBreakdown(ctx context.Context, accountID, preset, f
 				if v == nil {
 					return nil, "", malformed("page %d row %d: breakdown %q is missing", page, i, key)
 				}
-				if !audienceValueRE.MatchString(*v) {
+				valueOK := audienceValueRE.MatchString
+				if b.valueOK != nil {
+					valueOK = b.valueOK
+				}
+				if !valueOK(*v) {
 					return nil, "", malformed("page %d row %d: breakdown %q value is outside the accepted charset (%d bytes)", page, i, key, len(*v))
 				}
 				values[k] = *v
@@ -372,6 +458,8 @@ func newAudienceBucket(dimension string, values []string) *AudienceBucket {
 		bucket.Age, bucket.Gender = values[0], values[1]
 	case AudienceDimensionPlacement:
 		bucket.PublisherPlatform, bucket.PlatformPosition = values[0], values[1]
+	default:
+		bucket.Value = values[0]
 	}
 	return bucket
 }
@@ -410,5 +498,5 @@ func finishAudienceBuckets(totals map[string]*AudienceBucket, order []string) []
 }
 
 func audienceSortKey(b AudienceBucket) string {
-	return b.Age + "\x00" + b.Gender + "\x00" + b.PublisherPlatform + "\x00" + b.PlatformPosition
+	return b.Age + "\x00" + b.Gender + "\x00" + b.PublisherPlatform + "\x00" + b.PlatformPosition + "\x00" + b.Value
 }
