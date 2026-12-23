@@ -356,6 +356,11 @@ type CampaignInput struct {
 	// DemandGenAdGroups[].Demographics (#518) override it for that group, so it is refused
 	// when every group sets its own. DEMAND GEN ONLY. See validateDemandGenDemographics.
 	DemandGenDemographics *DemandGenDemographics
+	// DemandGenAudienceSegments is GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED, set by the
+	// dispatcher, not the caller (C28, #974): it admits UserInterests, LifeEvents and
+	// DetailedDemographics in DemandGenDemographics and each DemandGenAdGroups entry's
+	// Demographics. Ignored when none is set.
+	DemandGenAudienceSegments bool
 	// CustomAudiences, CustomAffinities and UserInterests are the three other segment
 	// kinds a Display ad group takes, each a list of EXISTING resource names on this
 	// campaign's own account (#462): customers/{id}/customAudiences/{id},

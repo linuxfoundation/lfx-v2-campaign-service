@@ -1396,6 +1396,15 @@ app:
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to user interests, life events and detailed
+    # demographics in a Demand Gen demographic Audience (C28, #974):
+    # demandGenDemographics / demandGenAdGroups[].demographics userInterests,
+    # lifeEvents and detailedDemographics. Off until a validateOnly probe
+    # accepts them; while off they are refused before anything upstream
+    # exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to target impression share on a Search create
     # (C27, #1093): googleAdsConfig.biddingStrategy "target-impression-share"
     # with its REQUIRED impressionShareLocation, impressionSharePercent and

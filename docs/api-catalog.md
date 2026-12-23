@@ -3006,7 +3006,15 @@ demandGenDemographics?:         — OPTIONAL, DEMAND GEN ONLY (#498). Demographi
                                   nobody").
                                   `audienceSegments` are EXISTING user lists,
                                   `customers/<this account>/userLists/<id>`, at most 20, put in the
-                                  same Audience. `customAudiences` (#516) are EXISTING custom
+                                  same Audience. C28 (#974), behind
+                                  GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED (off: refused before the
+                                  budget; not yet probed): `userInterests`
+                                  (`customers/<this account>/userInterests/<id>`), `lifeEvents`
+                                  (`.../lifeEvents/<id>`) and `detailedDemographics`
+                                  (`.../detailedDemographics/<id>`), Google-defined segments put in
+                                  the same dimension after the custom audiences; not marketing-ops
+                                  gated; at most 20 segments of every kind together when any is set.
+                                  `customAudiences` (#516) are EXISTING custom
                                   audiences, `customers/<this account>/customAudiences/<id>`, at
                                   most 20, deduped, put in the SAME `audienceSegments` dimension
                                   after the user lists (`{customAudience: {customAudience}}`), as

@@ -867,6 +867,12 @@ type googleAdsDemandGenDemographicsConfig struct {
 	ParentalStatuses []string `json:"parentalStatuses"`
 	AudienceSegments []string `json:"audienceSegments"`
 	CustomAudiences  []string `json:"customAudiences"`
+	// UserInterests, LifeEvents and DetailedDemographics are Google-defined segments put in the
+	// same Audience (C28, #974), refused unless GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED is on.
+	// Google reference data, so not part of googleAdsDemandGenDemographicSegmentsSet.
+	UserInterests        []string `json:"userInterests"`
+	LifeEvents           []string `json:"lifeEvents"`
+	DetailedDemographics []string `json:"detailedDemographics"`
 }
 
 // googleAdsDemandGenDemographics maps the config verbatim; every refusal is the client's.
@@ -881,6 +887,10 @@ func googleAdsDemandGenDemographics(in *googleAdsDemandGenDemographicsConfig) *g
 		ParentalStatuses: in.ParentalStatuses,
 		AudienceSegments: in.AudienceSegments,
 		CustomAudiences:  in.CustomAudiences,
+		// C28.
+		UserInterests:        in.UserInterests,
+		LifeEvents:           in.LifeEvents,
+		DetailedDemographics: in.DetailedDemographics,
 	}
 }
 
@@ -1165,6 +1175,13 @@ func googleAdsURLExclusions(in []googleAdsURLExclusionConfig) []googleads.URLExc
 // gates above. See constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled.
 func googleAdsPMaxNegativeKeywordsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled) == "true"
+}
+
+// googleAdsDGAudienceSegmentsEnabled reports whether this deployment opted in to user interests,
+// life events and detailed demographics in a Demand Gen demographic Audience (C28). Read per
+// call, like the gates around it. See constants.EnvGoogleAdsDGAudienceSegmentsEnabled.
+func googleAdsDGAudienceSegmentsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDGAudienceSegmentsEnabled) == "true"
 }
 
 // googleAdsDGTargetROASEnabled reports whether this deployment opted in to target ROAS on Demand
@@ -1659,9 +1676,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DemandGenAdGroupName: cfg.DemandGenAdGroupName,
 		// Mapped verbatim once both gates above have passed (#498).
 		DemandGenDemographics: googleAdsDemandGenDemographics(cfg.DemandGenDemographics),
-		GeoTargets:            cfg.GeoTargets,
-		CPCBid:                cfg.CPCBid,
-		StartDate:             cfg.StartDate,
+		// The client refuses user interests, life events and detailed demographics in a
+		// demographic Audience unless this is on (C28).
+		DemandGenAudienceSegments: googleAdsDGAudienceSegmentsEnabled(),
+		GeoTargets:                cfg.GeoTargets,
+		CPCBid:                    cfg.CPCBid,
+		StartDate:                 cfg.StartDate,
 		// Passed through verbatim for the same reason the targeting inputs below are:
 		// which strategies a channel accepts, which targets a strategy carries, and
 		// whether a conversion action belongs to this account are all decided by the

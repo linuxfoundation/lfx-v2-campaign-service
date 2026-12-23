@@ -223,7 +223,12 @@ var sharedAccountUngatedFields = map[string]bool{
 	"demandGenDemographics.genders":          true,
 	"demandGenDemographics.incomeRanges":     true,
 	"demandGenDemographics.parentalStatuses": true,
-	"adGroups[].name":                        true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
+	// C28: Google-defined segments (user interests, life events, detailed demographics).
+	"demandGenDemographics.userInterests": true, "demandGenDemographics.lifeEvents": true,
+	"demandGenDemographics.detailedDemographics":     true,
+	"demandGenAdGroups[].demographics.userInterests": true, "demandGenAdGroups[].demographics.lifeEvents": true,
+	"demandGenAdGroups[].demographics.detailedDemographics": true,
+	"adGroups[].name": true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
 	"adGroups[].ads": true, "adGroups[].negativeKeywords": true,
 	"displayAdGroups[].name": true, "displayAdGroups[].creative": true,
 	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true,
