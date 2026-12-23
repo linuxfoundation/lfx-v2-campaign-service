@@ -1421,11 +1421,24 @@ create is refused unless it is exactly `"true"`. Search attached them before the
 outside it; other channels are refused by the client's preflight whatever the flag says.
 `googleads_pmax_negative_keywords_test.go` pins the gate, Search left alone, and the API payload.
 
+`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` (C28, #974; `googleAdsDGAudienceSegmentsEnabled`) is
+not a dispatch-time refusal: `Dispatch` passes it as `CampaignInput.DemandGenAudienceSegments`,
+and `googleAdsDemandGenDemographics` maps `userInterests`, `lifeEvents` and `detailedDemographics`
+for the campaign and each group. They are Google reference data, so they stay out of
+`googleAdsDemandGenDemographicSegmentsSet` and the marketing-ops gate.
+`googleads_dg_audience_segments_test.go` pins the gate and the Audience payload.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (C8, #1002; `googleAdsDGTargetROASEnabled`) is not a
 dispatch-time refusal: `Dispatch` passes it to the client as `CampaignInput.DemandGenTargetROAS`,
 and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrategyChange`. On, Demand
 Gen takes a target ROAS (sent as the standalone `targetRoas`); off, the client refuses it as before.
 `googleads_dg_target_roas_test.go` pins create and live change with the flag on and off.
+
+`GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` (C27, #1093; `googleAdsTargetImpressionShareEnabled`)
+is not a dispatch-time refusal either: `Dispatch` passes it as `CampaignInput.TargetImpressionShare`
+with the three config fields (`impressionShareLocation`, `impressionSharePercent`,
+`maxCpcBidLimit`). The bid strategy lever does not pass it, so the live change never offers the
+strategy. `googleads_target_impression_share_test.go` pins the gate and the create payload.
 
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (C26, #1091; `googleAdsSearchSegmentsEnabled`) is passed to
 the client as `CampaignInput.SearchSegments`, whose preflight refuses `userInterests` and
@@ -6633,15 +6646,19 @@ ARCHIVED/DELETED, unreported, blank or unrecognised → 409), resolves communiti
 and validates sub-country ids (`ValidateGeolocations`) as at create (a value Reddit does not offer →
 400; `redditTargetingFieldNames` renames the refusal's create-path field — `redditConfig.subreddits`,
 `interests`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets` — to the PATCH body's
-`reddit_targeting.*` member, #910), then takes the per-ad-group targeting locks the keyword levers use (`lockRedditTargeting`, in id
-order; in progress → 409) and reads every touched ad group (`GetAdGroupTargeting`: present, under this
+`reddit_targeting.*` member, #910), then takes the per-ad-group targeting locks the keyword levers use, all
+together as ONE hold (`lockRedditTargetingAll` → `KeywordTargetingWriteLock.LockAll`, #910): on
+Postgres the whole set sits on one pooled connection, so a split update costs the campaign claim plus
+one connection, not the claim plus one per ad group; the set is tried in sorted order and given back
+whenever any member is held elsewhere, so it never holds part of itself while it waits (in progress
+at the 10 s bound → 409; the in-process lock never grants the set to a request whose context has ended, even when every member is free). It then reads every touched ad group (`GetAdGroupTargeting`: present, under this
 campaign, legible). Communities on a single ad group that targets none, or a community in its
 `excluded_communities`, are refused; the final geography passes `reddit.CheckGeoPair`. Members an ad
 group already holds are not written; none to write records the change with no PATCH. Each changed ad
 group gets one `ReplaceAdGroupTargetingMembers` and a re-read (the same campaign the planning read
 proved, written members as sent, every other member's fingerprint unchanged). The first write's failure is classified (unconfirmed → 503, Reddit's
 4xx → 400, else 503 not modified); any failure after a write applied is `unconfirmedTargetingWriteError`
-("partially applied"), and an unconfirmed outcome keeps the locks for the cooldown. On success the
+("partially applied"), and an unconfirmed outcome keeps the whole set for the cooldown. On success the
 snapshot's `subreddits`, `interests`, `geoTargets`/`subCountryGeoTargets` and
 `excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent; a snapshot that is missing or
 not an object starts from an empty object (as `linkedinTargetingSnapshot` does, #910), so a confirmed

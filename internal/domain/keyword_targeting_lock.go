@@ -6,6 +6,7 @@ package domain
 import (
 	"context"
 	"errors"
+	"slices"
 	"sync"
 	"time"
 )
@@ -82,6 +83,25 @@ type KeywordTargetingWriteLock interface {
 	// Any other error means the lock could not be asked for (database unreachable, request ended)
 	// — and, like a timeout, the caller must not write.
 	Lock(ctx context.Context, scope string) (KeywordTargetingLockHold, error)
+	// LockAll is Lock for a SET of scopes taken together, all or none, as one hold (#910): a write
+	// that spans several scopes (the Reddit targeting update, one per ad group) holds them on ONE
+	// session instead of one per scope. Each attempt tries every scope in a fixed order and, when
+	// any is held elsewhere, gives back the ones it took before waiting — it never holds some
+	// while waiting for the rest — and the wait, its bound and its errors are Lock's.
+	LockAll(ctx context.Context, scopes []string) (KeywordTargetingLockHold, error)
+}
+
+// SortedLockScopes returns scopes with blanks and duplicates removed, in the order LockAll takes
+// them. Empty when none is left.
+func SortedLockScopes(scopes []string) []string {
+	out := make([]string, 0, len(scopes))
+	for _, s := range scopes {
+		if s != "" {
+			out = append(out, s)
+		}
+	}
+	slices.Sort(out)
+	return slices.Compact(out)
 }
 
 // KeywordTargetingLockHold is one granted KeywordTargetingWriteLock. Exactly one release takes

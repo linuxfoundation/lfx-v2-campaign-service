@@ -267,6 +267,17 @@ type CampaignInput struct {
 	// caller (C8, #1002): it adds `target-roas`, and a TargetROAS under
 	// `maximize-conversion-value`, to what Demand Gen accepts. Ignored on every other channel.
 	DemandGenTargetROAS bool
+	// TargetImpressionShare is GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED, set by the
+	// dispatcher, not the caller (C27, #1093): it adds `target-impression-share` to what a
+	// Search create accepts. Ignored on every other channel and on the live bid strategy change.
+	TargetImpressionShare bool
+	// ImpressionShareLocation (anywhere-on-page, top-of-page, absolute-top-of-page),
+	// ImpressionSharePercent (1..100) and MaxCPCBidLimit (the CPC ceiling, in the account
+	// currency) are REQUIRED under `target-impression-share` and refused under any other
+	// strategy (validateImpressionShare).
+	ImpressionShareLocation string
+	ImpressionSharePercent  float64
+	MaxCPCBidLimit          float64
 	// ConversionActions are the conversion actions this campaign optimizes toward,
 	// as bare numeric ids or full `customers/<id>/conversionActions/<id>` resource
 	// names. Empty means the campaign inherits the ACCOUNT's conversion goals, which
@@ -345,6 +356,11 @@ type CampaignInput struct {
 	// DemandGenAdGroups[].Demographics (#518) override it for that group, so it is refused
 	// when every group sets its own. DEMAND GEN ONLY. See validateDemandGenDemographics.
 	DemandGenDemographics *DemandGenDemographics
+	// DemandGenAudienceSegments is GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED, set by the
+	// dispatcher, not the caller (C28, #974): it admits UserInterests, LifeEvents and
+	// DetailedDemographics in DemandGenDemographics and each DemandGenAdGroups entry's
+	// Demographics. Ignored when none is set.
+	DemandGenAudienceSegments bool
 	// CustomAudiences, CustomAffinities and UserInterests are the three other segment
 	// kinds a Display ad group takes, each a list of EXISTING resource names on this
 	// campaign's own account (#462): customers/{id}/customAudiences/{id},
