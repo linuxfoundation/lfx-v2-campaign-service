@@ -181,11 +181,14 @@ const linkedInListEntitiesTimeout = 10 * time.Second
 // replaced credential's answers a caller): a
 // restart or an expiry spends one adTargetingFacet call, not one per open picker. The shared call
 // runs on a context detached from any one caller's cancellation, under
-// linkedInListEntitiesTimeout; each caller waits no longer than its own context allows. led
+// linkedInListEntitiesTimeout; each caller waits no longer than its own context allows. The bool
 // reports whether this caller's read is the one that ran (only the leader's closure executes).
-func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, client *linkedin.Client, key, credID, facet string) (_ []model.TargetingEntity, led bool, _ error) {
+func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, client *linkedin.Client, key, credID, facet string) ([]model.TargetingEntity, bool, error) {
+	// ran is written only by this caller's closure, on the flight's goroutine, and read only after
+	// the result arrives on ch, which orders the two; the cancel branch never touches it.
+	ran := false
 	ch := d.listLookups.DoChan(key+"\x00"+credID, func() (any, error) {
-		led = true
+		ran = true
 		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), linkedInListEntitiesTimeout)
 		defer cancel()
 		listed, dropped, err := client.ListTargetingEntities(lctx, facet)
@@ -210,14 +213,14 @@ func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, clien
 	select {
 	case r := <-ch:
 		if r.Err != nil {
-			return nil, led, r.Err
+			return nil, ran, r.Err
 		}
 		rows, _ := r.Val.([]model.TargetingEntity)
 		// Each caller filters its own copy: the shared slice is never handed out.
-		return slices.Clone(rows), led, nil
+		return slices.Clone(rows), ran, nil
 	case <-ctx.Done():
-		// The leader's flag is written on the flight's goroutine; a caller that gives up does
-		// not read it, and reports the call only if it may have been the one that ran.
+		// A caller that gives up does not read ran (still being written, maybe), and reports
+		// the call in case it was the one that ran.
 		return nil, true, ctx.Err()
 	}
 }

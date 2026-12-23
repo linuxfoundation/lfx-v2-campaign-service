@@ -219,3 +219,34 @@ func TestLinkedIn_ListTargetingEntities_ConcurrentColdReadsShareOneCall(t *testi
 		t.Errorf("%d readers reported an upstream call for one shared read, want 1", got)
 	}
 }
+
+// A reader that gives up while the shared read runs returns its own context error, and the read
+// still completes and caches for the next reader. Run under -race: the giving-up path must not
+// touch what the flight writes.
+func TestLinkedIn_ListTargetingEntities_CanceledReaderLeavesTheReadRunning(t *testing.T) {
+	release := make(chan struct{})
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"elements":[{"urn":"urn:li:growthRate:(0,3)","name":"0-3%"}]}`))
+	}))
+	t.Cleanup(srv.Close)
+	d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{}, linkedin.WithBaseURL(srv.URL))
+	ctx, cancel := context.WithTimeout(context.Background(), 50*time.Millisecond)
+	defer cancel()
+	if _, called, err := d.SearchTargetingEntities(ctx, "cncf", model.ProviderLinkedInAds, model.TargetingEntityQuery{Facet: "growthRate"}); !errors.Is(err, context.DeadlineExceeded) || !called {
+		t.Fatalf("canceled reader = (called %v, err %v), want its deadline and called", called, err)
+	}
+	close(release)
+	for deadline := time.Now().Add(2 * time.Second); time.Now().Before(deadline); time.Sleep(10 * time.Millisecond) {
+		if rows, called, err := d.SearchTargetingEntities(context.Background(), "cncf", model.ProviderLinkedInAds, model.TargetingEntityQuery{Facet: "growthRate"}); err == nil && !called && len(rows) == 1 {
+			if n := calls.Load(); n != 1 {
+				t.Errorf("%d LinkedIn calls, want the one detached read", n)
+			}
+			return
+		}
+	}
+	t.Fatal("the detached read never cached its answer")
+}
