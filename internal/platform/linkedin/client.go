@@ -312,6 +312,10 @@ type CampaignInput struct {
 	// conversion; ObjectiveLeadGeneration (#664) is automatic only (MAX_LEAD) and requires LeadGen.
 	// See campaignBidding.
 	Objective string
+	// AwarenessGoal is linkedInConfig.awarenessGoal (#983): AwarenessGoalReach (MAX_REACH) or
+	// AwarenessGoalImpressions (MAX_IMPRESSION), required with ObjectiveBrandAwareness and refused
+	// with any other objective. See ValidateBrandAwareness.
+	AwarenessGoal string
 	// TargetCost is automatic bidding's optional target (#674), in USD at whole cents like
 	// ManualCPCBid. ZERO sends no target, exactly as before #674; a positive value is sent as the
 	// campaign's unitCost beside MAX_CLICK or MAX_CONVERSION (costType stays CPM). Refused with a
@@ -1821,6 +1825,21 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 				reported += " and no objectiveType"
 			}
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
+		}
+		// A Brand awareness create (#983) is reused only when the campaign reports BRAND_AWARENESS
+		// and exactly the requested goal: reach and impressions share the "Awareness" name segment,
+		// and both are automatic, so the manual-vs-automated check below would not tell them apart.
+		// A different or unreported target or objective aborts.
+		if objectiveType == ObjectiveBrandAwareness &&
+			(el.OptimizationTargetType != optimizationTarget || el.ObjectiveType != ObjectiveBrandAwareness) {
+			reported := el.OptimizationTargetType
+			if reported == "" {
+				reported = "no optimizationTargetType"
+			}
+			if el.ObjectiveType == "" {
+				reported += " and no objectiveType"
+			}
+			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this goal; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
 		}
 		if optimizationTarget != "" && el.OptimizationTargetType == "" &&
 			(objectiveType == ObjectiveWebsiteVisit ||
@@ -3394,11 +3413,24 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 	}
-	bidding, err := campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
-	if err != nil {
-		// ValidateBidAmount's sentences are service-authored and numeric-only (issue #208), and
-		// campaignBidding's objective sentences name only this package's constants.
-		return nil, domain.WrapPreflightRefusal(err)
+	// Brand awareness (#983): the goal, format and automatic bidding, before any POST. A goal named
+	// with any other objective is refused rather than dropped.
+	var bidding campaignBiddingPlan
+	switch {
+	case in.Objective == ObjectiveBrandAwareness:
+		if err := ValidateBrandAwareness(normFormat, in.AwarenessGoal, in.ManualCPCBid, in.TargetCost); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		bidding = brandAwarenessBidding(in.AwarenessGoal)
+	case in.AwarenessGoal != "":
+		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
+	default:
+		bidding, err = campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
+		if err != nil {
+			// ValidateBidAmount's sentences are service-authored and numeric-only (issue #208), and
+			// campaignBidding's objective sentences name only this package's constants.
+			return nil, domain.WrapPreflightRefusal(err)
+		}
 	}
 	// Automatic bidding's optional target (#674), checked before any POST like the bid. Its
 	// sentences are service-authored and numeric-only, as ValidateBidAmount's are.
