@@ -87,7 +87,7 @@ spec:
     # google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists, microsoft-ads/conversion-goals, linkedin-ads/audiences,
     # linkedin-ads/conversions, linkedin-ads/lead-forms, linkedin-ads/campaign-groups, meta-ads/custom-audiences,
-    # meta-ads/lead-forms, meta-ads/pixels and meta-ads/publisher-block-lists
+    # meta-ads/lead-forms, meta-ads/pixels, meta-ads/publisher-block-lists and meta-ads/spending-limit
     # (marketing-ops-api below), and reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts and
     # linkedin-ads/conversion-rules (marketing-ops-write-api). This is a
     # SINGLE rule covering every other routed family — connections, briefs, campaigns
@@ -475,6 +475,9 @@ spec:
           # excludedPublisherListIds picker. The shared LF Meta ad account lists every
           # foundation's block lists.
           - path: /projects/:projectId/meta-ads/publisher-block-lists
+          # The Meta ad account's spending limit (#1036). The shared LF Meta ad account's figures
+          # cover every foundation's campaigns.
+          - path: /projects/:projectId/meta-ads/spending-limit
       execute:
         - authenticator: oidc
         - authenticator: anonymous_authenticator

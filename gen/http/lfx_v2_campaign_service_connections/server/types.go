@@ -1097,6 +1097,26 @@ type ListMetaPixelsResponseBody struct {
 	PixelCount int `form:"pixel_count" json:"pixel_count" xml:"pixel_count"`
 }
 
+// GetMetaAccountSpendingLimitResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint HTTP response body.
+type GetMetaAccountSpendingLimitResponseBody struct {
+	// The Meta ad account the limit was read from: the account a Meta create for
+	// this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// The account's ISO 4217 currency. Every amount is in whole units of it.
+	Currency string `form:"currency" json:"currency" xml:"currency"`
+	// The most the account may spend before Meta stops all its ads. Absent when
+	// the account has no limit.
+	SpendingLimit *float64 `form:"spending_limit,omitempty" json:"spending_limit,omitempty" xml:"spending_limit,omitempty"`
+	// What the account has spent towards the limit; without a limit, its total
+	// spend
+	AmountSpent float64 `form:"amount_spent" json:"amount_spent" xml:"amount_spent"`
+	// The limit less the amount spent, never below 0. Absent when the account has
+	// no limit.
+	AmountRemaining *float64 `form:"amount_remaining,omitempty" json:"amount_remaining,omitempty" xml:"amount_remaining,omitempty"`
+}
+
 // ListRedditAdsCustomAudiencesResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint HTTP response body.
@@ -5362,6 +5382,72 @@ type ListMetaPixelsPayloadTooLargeResponseBody struct {
 // "lfx-v2-campaign-service-connections" service "list-meta-pixels" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ListMetaPixelsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAccountSpendingLimitBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint HTTP response body for the
+// "BadRequest" error.
+type GetMetaAccountSpendingLimitBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAccountSpendingLimitServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type GetMetaAccountSpendingLimitServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAccountSpendingLimitInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetMetaAccountSpendingLimitInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAccountSpendingLimitNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint HTTP response body for the
+// "NotFound" error.
+type GetMetaAccountSpendingLimitNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAccountSpendingLimitPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type GetMetaAccountSpendingLimitPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAccountSpendingLimitUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint HTTP response body for the
+// "Unauthorized" error.
+type GetMetaAccountSpendingLimitUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -11170,6 +11256,20 @@ func NewListMetaPixelsResponseBody(res *lfxv2campaignserviceconnections.MetaPixe
 	return body
 }
 
+// NewGetMetaAccountSpendingLimitResponseBody builds the HTTP response body
+// from the result of the "get-meta-account-spending-limit" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewGetMetaAccountSpendingLimitResponseBody(res *lfxv2campaignserviceconnections.MetaAccountSpendingLimit) *GetMetaAccountSpendingLimitResponseBody {
+	body := &GetMetaAccountSpendingLimitResponseBody{
+		AccountID:       res.AccountID,
+		Currency:        res.Currency,
+		SpendingLimit:   res.SpendingLimit,
+		AmountSpent:     res.AmountSpent,
+		AmountRemaining: res.AmountRemaining,
+	}
+	return body
+}
+
 // NewListRedditAdsCustomAudiencesResponseBody builds the HTTP response body
 // from the result of the "list-reddit-ads-custom-audiences" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -16143,6 +16243,72 @@ func NewListMetaPixelsUnauthorizedResponseBody(res *lfxv2campaignserviceconnecti
 	return body
 }
 
+// NewGetMetaAccountSpendingLimitBadRequestResponseBody builds the HTTP
+// response body from the result of the "get-meta-account-spending-limit"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewGetMetaAccountSpendingLimitBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *GetMetaAccountSpendingLimitBadRequestResponseBody {
+	body := &GetMetaAccountSpendingLimitBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAccountSpendingLimitServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-meta-account-spending-limit"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewGetMetaAccountSpendingLimitServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *GetMetaAccountSpendingLimitServiceUnavailableResponseBody {
+	body := &GetMetaAccountSpendingLimitServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAccountSpendingLimitInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "get-meta-account-spending-limit"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewGetMetaAccountSpendingLimitInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *GetMetaAccountSpendingLimitInternalServerErrorResponseBody {
+	body := &GetMetaAccountSpendingLimitInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAccountSpendingLimitNotFoundResponseBody builds the HTTP response
+// body from the result of the "get-meta-account-spending-limit" endpoint of
+// the "lfx-v2-campaign-service-connections" service.
+func NewGetMetaAccountSpendingLimitNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *GetMetaAccountSpendingLimitNotFoundResponseBody {
+	body := &GetMetaAccountSpendingLimitNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAccountSpendingLimitPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-meta-account-spending-limit"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewGetMetaAccountSpendingLimitPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *GetMetaAccountSpendingLimitPayloadTooLargeResponseBody {
+	body := &GetMetaAccountSpendingLimitPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAccountSpendingLimitUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-meta-account-spending-limit"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewGetMetaAccountSpendingLimitUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *GetMetaAccountSpendingLimitUnauthorizedResponseBody {
+	body := &GetMetaAccountSpendingLimitUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewListRedditAdsCustomAudiencesBadRequestResponseBody builds the HTTP
 // response body from the result of the "list-reddit-ads-custom-audiences"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -19989,6 +20155,17 @@ func NewListMetaPublisherBlockListsPayload(projectID string, bearerToken *string
 // service list-meta-pixels endpoint payload.
 func NewListMetaPixelsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPixelsPayload {
 	v := &lfxv2campaignserviceconnections.ListMetaPixelsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetMetaAccountSpendingLimitPayload builds a
+// lfx-v2-campaign-service-connections service get-meta-account-spending-limit
+// endpoint payload.
+func NewGetMetaAccountSpendingLimitPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload {
+	v := &lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload{}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 

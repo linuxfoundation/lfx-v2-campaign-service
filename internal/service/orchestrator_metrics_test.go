@@ -503,6 +503,13 @@ func (d upstreamCapableDispatcher) ListMetaPublisherBlockLists(context.Context, 
 	return &model.MetaPublisherBlockLists{BlockLists: []model.MetaPublisherBlockList{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ReadMetaSpendingLimit(context.Context, string, model.Provider) (*model.MetaSpendingLimit, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaSpendingLimit{}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListMetaPixels(context.Context, string, model.Provider) (*model.MetaPixels, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1140,6 +1147,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListMetaPublisherBlockLists,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaPublisherBlockLists(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "read meta spending limit",
+			op:   opReadMetaSpendingLimit,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaSpendingLimit(ctx, "p1", platform)
 				return err
 			},
 		},
