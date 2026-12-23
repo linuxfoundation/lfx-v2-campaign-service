@@ -74,6 +74,9 @@ type TargetingUpdate struct {
 	// it ""; the dispatcher sets it from the row's service-owned result blob, so an update keeps
 	// the create's choice. UpdateCampaignTargeting runs ValidateLocationFacet on it.
 	LocationFacet string
+	// SearchFacets records that the update was prepared with the search-gated facets (#1015)
+	// accepted, so UpdateCampaignTargeting's re-check accepts exactly what was prepared.
+	SearchFacets bool
 }
 
 // PrepareTargetingUpdate validates an update and returns it ready to send. It makes no request,
@@ -84,7 +87,18 @@ type TargetingUpdate struct {
 // The targeting meets ValidateTargeting's rules with employerExclusions merged, as a create's
 // does. geoURNs must hold 1 to 100 distinct urn:li:geo:<id> values; duplicates are dropped.
 // Running it on its own output changes nothing: the added locale clause satisfies the check.
+//
+// It FAILS CLOSED on the search-gated facets (#1015): they are unknown here, as before they
+// existed. Only a caller that owns their deployment gate opts in, through
+// PrepareGatedTargetingUpdate.
 func PrepareTargetingUpdate(t *Targeting, geoURNs, employerExclusions []string) (*TargetingUpdate, error) {
+	return PrepareGatedTargetingUpdate(t, geoURNs, employerExclusions, false)
+}
+
+// PrepareGatedTargetingUpdate is PrepareTargetingUpdate with the search-gated facets (#1015)
+// accepted when searchFacets is set: the dispatcher passes its deployment gate, so while the gate
+// is off an unknown-facet refusal does not offer them.
+func PrepareGatedTargetingUpdate(t *Targeting, geoURNs, employerExclusions []string, searchFacets bool) (*TargetingUpdate, error) {
 	if t == nil {
 		return nil, targetingInvalid("targeting is required")
 	}
@@ -93,11 +107,11 @@ func PrepareTargetingUpdate(t *Targeting, geoURNs, employerExclusions []string) 
 		return nil, err
 	}
 	// Not a create: the create-only facets (#975) stay unknown here, as before they existed.
-	clean, err := validateTargeting(t, employerExclusions, false)
+	clean, err := validateTargeting(t, employerExclusions, facetScope{search: searchFacets})
 	if err != nil {
 		return nil, err
 	}
-	out := &TargetingUpdate{Targeting: clean, GeoURNs: geo, EmployerExclusions: employerExclusions}
+	out := &TargetingUpdate{Targeting: clean, GeoURNs: geo, EmployerExclusions: employerExclusions, SearchFacets: searchFacets}
 	if !namesFacet(clean, FacetInterfaceLocales) {
 		if len(clean.Include) >= MaxTargetingClauses {
 			return nil, targetingInvalid("include holds %d clauses and names no %s; an update must carry one, so add %s to a clause or use at most %d clauses and the update adds %s",
@@ -165,7 +179,7 @@ func (c *Client) UpdateCampaignTargeting(ctx context.Context, campaignID string,
 	if u == nil {
 		return targetingInvalid("targeting update is required")
 	}
-	prepared, err := PrepareTargetingUpdate(u.Targeting, u.GeoURNs, u.EmployerExclusions)
+	prepared, err := PrepareGatedTargetingUpdate(u.Targeting, u.GeoURNs, u.EmployerExclusions, u.SearchFacets)
 	if err != nil {
 		return err
 	}

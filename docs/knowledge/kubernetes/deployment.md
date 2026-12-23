@@ -359,6 +359,11 @@ the endpoint is a 400. Read per call (`linkedInCreativeStatusEnabled` in
 `internal/service/linkedin_creative_status.go`). A campaign resume honours a deliberate-pause record
 whatever the flag says.
 
+`LINKEDIN_ADS_CREATIVE_ADD_ENABLED` defaults to `"false"` (cs#1035) and opts a cluster in to
+`add-linkedin-creative`, which adds one creative to a live LinkedIn campaign; off, the endpoint is a
+400. Read per call (`linkedInCreativeAddEnabled` in `internal/service/linkedin_creative_add.go`). A
+replace also needs `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`.
+
 `LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` defaults to `"false"` (cs#1040) and opts a cluster in to
 `archive-linkedin-campaign`, which sets a LinkedIn campaign that is not ACTIVE to ARCHIVED; off, the
 endpoint is a 400. Read per call (`linkedInCampaignArchiveEnabled` in
@@ -422,6 +427,11 @@ them is refused with a 400 before a job exists; every other create is unchanged.
 gate for the `linkedInConfig.targeting` facets `ageRanges`, `genders` and
 `yearsOfExperienceRanges`. Off, targeting accepts the facets it always has; a create naming any of
 them is refused with a 400 before a job exists.
+
+`LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` defaults to `"false"` (#1015) and gates the
+`linkedInConfig.targeting` facets `schools`, `degrees`, `fieldsOfStudy`, `titlesPast`,
+`employersPast` and `followedCompanies`, at create and on the targeting update: off, either naming
+one is refused with a 400 before anything is sent to LinkedIn.
 
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and

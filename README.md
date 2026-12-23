@@ -1350,6 +1350,15 @@ openssl rand -base64 32
   naming any of them is refused with a 400 before a job exists. The targeting
   update lever never accepts them. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED.value`).
+- `LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets `schools`,
+  `degrees`, `fieldsOfStudy`, `titlesPast`, `employersPast` and
+  `followedCompanies` (#1015), at create and on the targeting update lever.
+  Only the exact value `true` enables them; anything else fails closed, and a
+  create or an update naming any of them is refused with a 400 before
+  anything is sent to LinkedIn. The targeting typeahead serves them either
+  way (it is a read). The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,
@@ -1378,6 +1387,15 @@ openssl rand -base64 32
   answers 400 before LinkedIn is contacted. A campaign resume honours an
   existing record whatever the flag says. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_CREATIVE_STATUS_ENABLED.value`).
+- `LINKEDIN_ADS_CREATIVE_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to adding ONE creative to a live LinkedIn campaign (cs#1035),
+  `POST .../campaigns/{campaign_id}/linkedin-creatives` (`add-linkedin-creative`):
+  a dark post and a DRAFT creative built as the create builds a variant,
+  matching the campaign's format, optionally activated, optionally replacing
+  another creative (paused through `toggle-linkedin-creative-status`, so that
+  flag must be on too). Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CREATIVE_ADD_ENABLED.value`).
 - `LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to archiving a LinkedIn campaign (cs#1040),
   `POST .../campaigns/{campaign_id}/linkedin-archive`

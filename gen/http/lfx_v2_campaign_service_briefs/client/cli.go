@@ -2829,6 +2829,129 @@ func BuildToggleLinkedinCreativeStatusPayload(lfxV2CampaignServiceBriefsToggleLi
 	return v, nil
 }
 
+// BuildAddLinkedinCreativePayload builds the payload for the
+// lfx-v2-campaign-service-briefs add-linkedin-creative endpoint from CLI flags.
+func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreativeBody *string, lfxV2CampaignServiceBriefsAddLinkedinCreativeProjectID *string, lfxV2CampaignServiceBriefsAddLinkedinCreativeBriefID *string, lfxV2CampaignServiceBriefsAddLinkedinCreativeCampaignID *string, lfxV2CampaignServiceBriefsAddLinkedinCreativeBearerToken *string, lfxV2CampaignServiceBriefsAddLinkedinCreativeIfMatch *string) (*lfxv2campaignservicebriefs.AddLinkedinCreativePayload, error) {
+	var err error
+	var body AddLinkedinCreativeRequestBody
+	{
+		if lfxV2CampaignServiceBriefsAddLinkedinCreativeBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddLinkedinCreativeBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"activate\": true,\n      \"call_to_action\": \"REGISTER\",\n      \"description\": \"9gl\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"eb9bf3cb-73b7-4367-a0e9-137039e4d336\",\n      \"intro_text\": \"Join the cloud native community in Amsterdam.\",\n      \"name\": \"gwo\",\n      \"replaces_creative_id\": \"412345678\",\n      \"video_asset_id\": \"4ad97b24-7211-42a9-a2bb-c67421fef23e\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.IntroText) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.intro_text", body.IntroText, utf8.RuneCountInString(body.IntroText), 1, true))
+		}
+		if utf8.RuneCountInString(body.IntroText) > 3000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.intro_text", body.IntroText, utf8.RuneCountInString(body.IntroText), 3000, false))
+		}
+		if utf8.RuneCountInString(body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(body.Headline) > 1000 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1000, false))
+		}
+		if body.Description != nil {
+			if utf8.RuneCountInString(*body.Description) > 1000 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.description", *body.Description, utf8.RuneCountInString(*body.Description), 1000, false))
+			}
+		}
+		if body.CallToAction != nil {
+			if !(*body.CallToAction == "APPLY" || *body.CallToAction == "DOWNLOAD" || *body.CallToAction == "VIEW_QUOTE" || *body.CallToAction == "LEARN_MORE" || *body.CallToAction == "SIGN_UP" || *body.CallToAction == "SUBSCRIBE" || *body.CallToAction == "REGISTER" || *body.CallToAction == "JOIN" || *body.CallToAction == "ATTEND" || *body.CallToAction == "REQUEST_DEMO" || *body.CallToAction == "SEE_MORE" || *body.CallToAction == "BUY_NOW" || *body.CallToAction == "SHOP_NOW") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.call_to_action", *body.CallToAction, []any{"APPLY", "DOWNLOAD", "VIEW_QUOTE", "LEARN_MORE", "SIGN_UP", "SUBSCRIBE", "REGISTER", "JOIN", "ATTEND", "REQUEST_DEMO", "SEE_MORE", "BUY_NOW", "SHOP_NOW"}))
+			}
+		}
+		if body.Name != nil {
+			if utf8.RuneCountInString(*body.Name) > 1000 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1000, false))
+			}
+		}
+		if body.ImageAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+		}
+		if body.VideoAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.video_asset_id", *body.VideoAssetID, goa.FormatUUID))
+		}
+		if body.ReplacesCreativeID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_creative_id", *body.ReplacesCreativeID, "^[1-9][0-9]*$"))
+			if utf8.RuneCountInString(*body.ReplacesCreativeID) > 19 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.replaces_creative_id", *body.ReplacesCreativeID, utf8.RuneCountInString(*body.ReplacesCreativeID), 19, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsAddLinkedinCreativeProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsAddLinkedinCreativeProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsAddLinkedinCreativeBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsAddLinkedinCreativeBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsAddLinkedinCreativeCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsAddLinkedinCreativeCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsAddLinkedinCreativeBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsAddLinkedinCreativeBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsAddLinkedinCreativeIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsAddLinkedinCreativeIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.AddLinkedinCreativePayload{
+		IntroText:          body.IntroText,
+		Headline:           body.Headline,
+		Description:        body.Description,
+		CallToAction:       body.CallToAction,
+		Name:               body.Name,
+		ImageAssetID:       body.ImageAssetID,
+		VideoAssetID:       body.VideoAssetID,
+		Activate:           body.Activate,
+		ReplacesCreativeID: body.ReplacesCreativeID,
+	}
+	{
+		var zero bool
+		if v.Activate == zero {
+			v.Activate = false
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildArchiveLinkedinCampaignPayload builds the payload for the
 // lfx-v2-campaign-service-briefs archive-linkedin-campaign endpoint from CLI
 // flags.

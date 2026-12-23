@@ -57,6 +57,7 @@ type Endpoints struct {
 	ToggleRedditAdGroupStatus        goa.Endpoint
 	ToggleRedditAdStatus             goa.Endpoint
 	ToggleLinkedinCreativeStatus     goa.Endpoint
+	AddLinkedinCreative              goa.Endpoint
 	ArchiveLinkedinCampaign          goa.Endpoint
 	ChangeRedditAdCreative           goa.Endpoint
 	DeleteCampaign                   goa.Endpoint
@@ -136,6 +137,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusEndpoint(s, a.JWTAuth),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusEndpoint(s, a.JWTAuth),
 		ToggleLinkedinCreativeStatus:     NewToggleLinkedinCreativeStatusEndpoint(s, a.JWTAuth),
+		AddLinkedinCreative:              NewAddLinkedinCreativeEndpoint(s, a.JWTAuth),
 		ArchiveLinkedinCampaign:          NewArchiveLinkedinCampaignEndpoint(s, a.JWTAuth),
 		ChangeRedditAdCreative:           NewChangeRedditAdCreativeEndpoint(s, a.JWTAuth),
 		DeleteCampaign:                   NewDeleteCampaignEndpoint(s, a.JWTAuth),
@@ -213,6 +215,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ToggleRedditAdGroupStatus = m(e.ToggleRedditAdGroupStatus)
 	e.ToggleRedditAdStatus = m(e.ToggleRedditAdStatus)
 	e.ToggleLinkedinCreativeStatus = m(e.ToggleLinkedinCreativeStatus)
+	e.AddLinkedinCreative = m(e.AddLinkedinCreative)
 	e.ArchiveLinkedinCampaign = m(e.ArchiveLinkedinCampaign)
 	e.ChangeRedditAdCreative = m(e.ChangeRedditAdCreative)
 	e.DeleteCampaign = m(e.DeleteCampaign)
@@ -1193,6 +1196,29 @@ func NewToggleLinkedinCreativeStatusEndpoint(s Service, authJWTFn security.AuthJ
 			return nil, err
 		}
 		return s.ToggleLinkedinCreativeStatus(ctx, p)
+	}
+}
+
+// NewAddLinkedinCreativeEndpoint returns an endpoint function that calls the
+// method "add-linkedin-creative" of service "lfx-v2-campaign-service-briefs".
+func NewAddLinkedinCreativeEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AddLinkedinCreativePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.AddLinkedinCreative(ctx, p)
 	}
 }
 

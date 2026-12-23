@@ -101,6 +101,9 @@ func TestTypeaheadFacets_MatchWhatACreateAccepts(t *testing.T) {
 	samples := map[string]string{
 		"skills": "urn:li:skill:1", "groups": "urn:li:group:2", "titles": "urn:li:title:3",
 		"interests": "urn:li:interest:4", "industries": "urn:li:industry:5", "employers": "urn:li:organization:6",
+		// #1015.
+		FacetSchools: "urn:li:organization:7", FacetDegrees: "urn:li:degree:700", FacetFieldsOfStudy: "urn:li:fieldOfStudy:100275",
+		FacetTitlesPast: "urn:li:title:4", FacetEmployersPast: "urn:li:organization:8", FacetFollowedCompanies: "urn:li:organization:9",
 	}
 	for _, facet := range TypeaheadFacetKeys() {
 		if facet == FacetLocations {
@@ -121,7 +124,7 @@ func TestTypeaheadFacets_MatchWhatACreateAccepts(t *testing.T) {
 			t.Errorf("ValidateTargeting refuses a %s URN the typeahead would offer: %v", facet, err)
 		}
 	}
-	if got, want := strings.Join(TypeaheadFacetKeys(), ","), "employers,groups,industries,interests,locations,skills,titles"; got != want {
+	if got, want := strings.Join(TypeaheadFacetKeys(), ","), "degrees,employers,employersPast,fieldsOfStudy,followedCompanies,groups,industries,interests,locations,schools,skills,titles,titlesPast"; got != want {
 		t.Errorf("TypeaheadFacetKeys = %s, want %s", got, want)
 	}
 }

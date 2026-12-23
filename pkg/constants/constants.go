@@ -1247,6 +1247,14 @@ const (
 	// keeps an UNVERIFIED request shape off the live ad account until a paused probe confirms it.
 	EnvLinkedInAdsCreativeStatusEnabled = "LINKEDIN_ADS_CREATIVE_STATUS_ENABLED"
 
+	// EnvLinkedInAdsCreativeAddEnabled opts a deployment IN to adding ONE creative to a live LinkedIn
+	// campaign (cs#1035, LinkedIn brief item LC2): add-linkedin-creative, a dark post and a DRAFT
+	// creative built as the create builds a variant, optionally activated, optionally replacing
+	// (pausing) another creative. Only the exact value "true" enables it; otherwise it answers 400
+	// before anything is read or written. It keeps an UNVERIFIED request shape off the live ad
+	// account until a paused probe confirms it.
+	EnvLinkedInAdsCreativeAddEnabled = "LINKEDIN_ADS_CREATIVE_ADD_ENABLED"
+
 	// EnvLinkedInAdsCampaignArchiveEnabled opts a deployment IN to archiving a LinkedIn campaign
 	// (cs#1040, LinkedIn brief item LC4): archive-linkedin-campaign, one status ARCHIVED
 	// PARTIAL_UPDATE on a campaign that is not ACTIVE. Only the exact value "true" enables it;
@@ -1389,6 +1397,13 @@ const (
 	// exact value "true" enables them; unset or any other value fails closed, and a create naming any
 	// of them is refused before a job exists. Off, targeting accepts the facets it always has.
 	EnvLinkedInAdsExtraTargetingFacetsEnabled = "LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED"
+
+	// EnvLinkedInAdsSearchTargetingFacetsEnabled opts a deployment IN to the linkedInConfig.targeting
+	// facets schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies
+	// (#1015), at create and on the targeting update. Only the exact value "true" enables them;
+	// unset or any other value fails closed, and a create or an update naming any of them is
+	// refused before anything is sent to LinkedIn. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsSearchTargetingFacetsEnabled = "LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED"
 
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional

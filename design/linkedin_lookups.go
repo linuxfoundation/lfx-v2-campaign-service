@@ -88,7 +88,8 @@ var LinkedInAdsLeadForms = Type("linkedin-ads-lead-forms", func() {
 // linkedInTypeaheadFacets are the facets search-linkedin-ads-targeting-entities serves: the
 // linkedInConfig.targeting facets LinkedIn's typeahead finder supports, plus locations for
 // linkedInConfig.geoTargets. Mirrors linkedin.TypeaheadFacetKeys, which a service test pins.
-var linkedInTypeaheadFacets = []any{"employers", "groups", "industries", "interests", "locations", "skills", "titles"}
+var linkedInTypeaheadFacets = []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries",
+	"interests", "locations", "schools", "skills", "titles", "titlesPast"}
 
 // linkedInTypeaheadQueryMax mirrors linkedin.MaxTypeaheadQueryLen, and linkedInTypeaheadQueryMin
 // linkedin.MinTypeaheadQueryLen. Goa applies both to the raw parameter; the service applies them
@@ -347,7 +348,9 @@ func linkedInAdsLookupMethods() {
 	Method("search-linkedin-ads-targeting-entities", func() {
 		Description("Search LinkedIn's targeting taxonomy by name, live from LinkedIn's Ad Targeting Entities " +
 			"typeahead finder (GET /rest/adTargetingEntities?q=typeahead), for picking linkedInConfig.targeting " +
-			"values (skills, groups, titles, interests, industries, employers) and linkedInConfig.geoTargets " +
+			"values (skills, groups, titles, interests, industries, employers, and with #1015 schools, degrees, " +
+			"fieldsOfStudy, titlesPast, employersPast and followedCompanies, whatever their deployment gate) " +
+			"and linkedInConfig.geoTargets " +
 			"(locations) by name instead of by URN (#585). Only URNs of the shape a create accepts for the facet " +
 			"are returned. The answer is LinkedIn's own taxonomy, the same for every token, and names nothing any " +
 			"ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, " +
@@ -396,7 +399,7 @@ func linkedInAdsLookupMethods() {
 // LinkedInTargetingUpdate is update-campaign-targeting's targeting (#666): linkedInConfig.targeting's
 // shape, validated by the same rules (linkedin.ValidateTargeting) in the service.
 var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
-	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments.", func() {
+	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) also schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies.", func() {
 		MinLength(1)
 		MaxLength(10)
 	})
