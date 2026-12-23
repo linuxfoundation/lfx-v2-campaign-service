@@ -141,15 +141,31 @@ func TestCreateDisplayCampaign_ResumeMatchesIPAndAppCategoryExclusions(t *testin
 		t.Error("the criteria read must select the IP and app category fields")
 	}
 
-	acct = stuckAccount(t, ipResumeInput)
-	kept := acct.campaignCriteria[:0]
-	for _, cr := range acct.campaignCriteria {
-		if cr.typ != "IP_BLOCK" {
-			kept = append(kept, cr)
-		}
+	for _, drop := range []string{"IP_BLOCK", "MOBILE_APP_CATEGORY"} {
+		t.Run("missing "+drop, func(t *testing.T) {
+			acct := stuckAccount(t, ipResumeInput)
+			kept := acct.campaignCriteria[:0]
+			for _, cr := range acct.campaignCriteria {
+				if cr.typ != drop {
+					kept = append(kept, cr)
+				}
+			}
+			acct.campaignCriteria = kept
+			s, c, base := newResumeServer(t, acct, displayImages(t))
+			res, err := c.CreateDisplayCampaign(context.Background(), ipResumeInput(base))
+			assertResumeRefused(t, res, err, s, "")
+		})
 	}
-	acct.campaignCriteria = kept
-	s, c, base = newResumeServer(t, acct, displayImages(t))
-	res, err = c.CreateDisplayCampaign(context.Background(), ipResumeInput(base))
-	assertResumeRefused(t, res, err, s, "")
+}
+
+// A brief without C14 exclusions sends the criteria read it always has.
+func TestCreateDisplayCampaign_ResumeWithoutIPExclusionsReadsNoC14Fields(t *testing.T) {
+	acct := stuckAccount(t, resumeInput)
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	if _, err := c.CreateDisplayCampaign(context.Background(), resumeInput(base)); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if s.searched("ip_block") || s.searched("mobile_app_category") {
+		t.Error("a brief without C14 exclusions must not select their fields")
+	}
 }

@@ -702,7 +702,17 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 		return nil, fmt.Sprintf("every ad group of campaign %s already has its ad", campaignID)
 	}
 
-	// The campaign's criteria, type by type, against what the create sends.
+	// The campaign's criteria, type by type, against what the create sends. The C14 value fields
+	// are selected only when the brief sends those criteria, so a brief without them sends the read
+	// it always has; an IP or app category criterion on the account still keys on its type and so
+	// still refuses a brief that does not ask for it.
+	c14Fields := ""
+	if len(pf.criteria.ipExclusions) > 0 {
+		c14Fields += ", campaign_criterion.ip_block.ip_address"
+	}
+	if len(pf.criteria.appCategories) > 0 {
+		c14Fields += ", campaign_criterion.mobile_app_category.mobile_app_category_constant"
+	}
 	campRows, err := resumeSearch[resumeCriterionRow](ctx, c, "criteria of campaign "+campaignID,
 		"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.type, campaign_criterion.status, "+
 			"campaign_criterion.negative, campaign_criterion.bid_modifier, "+
@@ -713,8 +723,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"campaign_criterion.ad_schedule.start_minute, campaign_criterion.ad_schedule.end_hour, "+
 			"campaign_criterion.ad_schedule.end_minute, campaign_criterion.device.type, campaign_criterion.age_range.type, "+
 			"campaign_criterion.gender.type, campaign_criterion.content_label.type, campaign_criterion.placement.url, "+
-			"campaign_criterion.user_list.user_list, campaign_criterion.ip_block.ip_address, "+
-			"campaign_criterion.mobile_app_category.mobile_app_category_constant "+
+			"campaign_criterion.user_list.user_list"+c14Fields+" "+
 			"FROM campaign_criterion WHERE campaign.id = "+campaignID+" AND campaign_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
