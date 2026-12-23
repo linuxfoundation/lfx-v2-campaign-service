@@ -2579,26 +2579,27 @@ type GetCampaignConversionPerformanceResponseBody struct {
 type GetCampaignDailyPerformanceResponseBody struct {
 	// This service's campaign id
 	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
-	// LinkedIn's campaign id that was read
+	// The platform's campaign id that was read
 	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
 	// The campaign's platform
 	Platform string `form:"platform" json:"platform" xml:"platform"`
 	// The number of days in the window: the trailing days requested, or the days
 	// in start_date..end_date
 	Days int `form:"days" json:"days" xml:"days"`
-	// First UTC day of the window, inclusive (the requested start_date when one
-	// was given)
+	// First day of the window, inclusive (the requested start_date when one was
+	// given)
 	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
-	// Last UTC day of the window, inclusive: today, or the requested end_date
+	// Last day of the window, inclusive: today (UTC), or the requested end_date
 	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
 	// ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not
-	// be read; a failed currency read never fails the days.
+	// be read; a failed currency read never fails the days. On Meta it comes with
+	// the days, so it is ABSENT when no day had delivery.
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
-	// When LinkedIn was read (RFC 3339, UTC)
+	// When the platform was read (RFC 3339, UTC)
 	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
-	// Every day LinkedIn reported activity for the campaign in the window, oldest
-	// first. A day with no delivery is ABSENT (LinkedIn omits it), so read a
-	// missing day as no delivery.
+	// Every day the platform reported activity for the campaign in the window,
+	// oldest first. A day with no delivery is ABSENT (the platform omits it), so
+	// read a missing day as no delivery.
 	Daily []*DailyPerformanceRowResponseBody `form:"daily" json:"daily" xml:"daily"`
 }
 
@@ -10436,7 +10437,8 @@ type ConversionRulePerformanceRowResponseBody struct {
 // DailyPerformanceRowResponseBody is used to define fields on response body
 // types.
 type DailyPerformanceRowResponseBody struct {
-	// The UTC day these counters cover
+	// The day these counters cover: a UTC day on LinkedIn, a day in the ad
+	// account's time zone on Meta
 	Date string `form:"date" json:"date" xml:"date"`
 	// Impressions that day
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
@@ -10444,15 +10446,21 @@ type DailyPerformanceRowResponseBody struct {
 	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
 	// clicks / impressions, in percent; 0 when there were no impressions
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
-	// costInLocalCurrency, in the ad account's own currency (named by `currency`).
-	// ABSENT when LinkedIn's value was null or would not parse: not measured,
-	// never 0.
+	// Spend in the ad account's own currency (named by `currency`): LinkedIn's
+	// costInLocalCurrency, Meta's spend. ABSENT when LinkedIn's value was null or
+	// would not parse: not measured, never 0. A Meta value like that fails the
+	// read (503).
 	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
-	// externalWebsiteConversions. ABSENT when LinkedIn did not report it.
+	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
+	// it. Meta: the count of the campaign's recorded conversion event, as on
+	// get-campaign-metrics; ABSENT when no event is recorded, conversions
+	// reporting is off, or Meta's count that day is not a whole number.
 	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
-	// oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it.
+	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
+	// not report it, and always on Meta.
 	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
-	// oneClickLeadFormOpens. ABSENT when LinkedIn did not report it.
+	// LinkedIn's oneClickLeadFormOpens. ABSENT when LinkedIn did not report it,
+	// and always on Meta.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 }
 
@@ -10820,20 +10828,26 @@ type CampaignCreateInputRequestBody struct {
 	// followedCompanies (urn:li:organization:<id>), degrees (urn:li:degree:<id>),
 	// fieldsOfStudy (urn:li:fieldOfStudy:<id>) and titlesPast (urn:li:title:<id>),
 	// under include or exclude; while that flag is off, a targeting naming any of
-	// them is refused with a 400. Set, it replaces targetingProfile and the fixed
-	// job-function and seniority targeting; the config's employerExclusions still
-	// join exclude.employers. Refused with a 400 before any job exists: a
-	// targeting with an unknown key (a misspelled exclude) or the wrong JSON
-	// shape, an unknown facet, a malformed value, an empty clause or facet, more
-	// than 100 values in a facet (200 for employers), a value both included and
-	// excluded (audienceMatchingSegments and dynamicSegments count as one facet
-	// here), staffCountRanges both included and excluded, titles included with
-	// seniorities or jobFunctions, employers included with industries or
-	// staffCountRanges, an employerExclusions that is not an array of strings or
-	// holds a null, an included employer that is also in employerExclusions, more
-	// than 200 employers in exclude.employers once employerExclusions is merged,
-	// and any targeting while the deployment has not set
-	// LINKEDIN_ADS_TARGETING_ENABLED. A campaign found by name in the campaign
+	// them is refused with a 400. With LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED
+	// (#1047) they also take memberBehaviors (urn:li:memberBehavior:<id>),
+	// buyerGroups (urn:li:standardizedProductCategory:<id>), companyCategory
+	// (urn:li:organizationRankingList:<id>) and growthRate
+	// (urn:li:growthRate:(-2147483647,0), (0,3), (3,10), (10,20) or
+	// (20,2147483647)), under include or exclude; while that flag is off, a
+	// targeting naming any of them is refused with a 400. Set, it replaces
+	// targetingProfile and the fixed job-function and seniority targeting; the
+	// config's employerExclusions still join exclude.employers. Refused with a 400
+	// before any job exists: a targeting with an unknown key (a misspelled
+	// exclude) or the wrong JSON shape, an unknown facet, a malformed value, an
+	// empty clause or facet, more than 100 values in a facet (200 for employers),
+	// a value both included and excluded (audienceMatchingSegments and
+	// dynamicSegments count as one facet here), staffCountRanges both included and
+	// excluded, titles included with seniorities or jobFunctions, employers
+	// included with industries or staffCountRanges, an employerExclusions that is
+	// not an array of strings or holds a null, an included employer that is also
+	// in employerExclusions, more than 200 employers in exclude.employers once
+	// employerExclusions is merged, and any targeting while the deployment has not
+	// set LINKEDIN_ADS_TARGETING_ENABLED. A campaign found by name in the campaign
 	// group is not given targeting: with targeting set, the create stops there,
 	// before any conversion, image, dark post or creative, and fails with the
 	// campaign recorded for reconciliation (linkedin targeting NOT applied to
@@ -11666,7 +11680,8 @@ type LinkedinTargetingUpdateRequestBody struct {
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
 	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
 	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
-	// followedCompanies.
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string `form:"include,omitempty" json:"include,omitempty" xml:"include,omitempty"`
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.

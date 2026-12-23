@@ -362,7 +362,7 @@ func TestValidateTargeting(t *testing.T) {
 		{"too many clauses", &Targeting{Include: elevenClauses}, "at most 10", nil},
 		{"empty clause", inc(map[string][]string{}), "include[0] is empty", nil},
 		{"empty facet", inc(map[string][]string{"skills": {}}), "is empty", nil},
-		{"unknown facet", inc(map[string][]string{"memberBehaviors": {"urn:li:memberBehavior:2"}}), "unknown facet", nil},
+		{"unknown facet", inc(map[string][]string{"firstDegreeConnectionCompanies": {"urn:li:organization:2"}}), "unknown facet", nil},
 		{"wrong namespace", inc(map[string][]string{"skills": {"urn:li:title:1"}}), "not urn:li:skill:<id>", nil},
 		{"non-numeric id", inc(map[string][]string{"industries": {"urn:li:industry:abc"}}), "not urn:li:industry:<id>", nil},
 		{"leading zero id", inc(map[string][]string{"industries": {"urn:li:industry:04"}}), "not urn:li:industry:<id>", nil},

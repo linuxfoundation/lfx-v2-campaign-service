@@ -772,6 +772,10 @@ var (
 	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")
 
+	// ErrAudienceDimensionInvalid indicates a Google audience read named a dimension the read does
+	// not serve, or named one twice (#1043). Google is never contacted; mapped to 400.
+	ErrAudienceDimensionInvalid = errors.New("audience dimension is not supported")
+
 	// ErrResultsByChannelUnsupported indicates the results by channel read (#1026) does not serve
 	// this campaign: another platform (never contacted), or a Google Ads campaign that Google
 	// holds as a type other than Performance Max or Demand Gen. Mapped to 400.
@@ -810,8 +814,8 @@ var (
 	// read (#938: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrConversionPerformanceUnsupported = errors.New("conversion performance is not supported for this platform")
 
-	// ErrDailyPerformanceUnsupported indicates the campaign's platform has no per-day read (#984:
-	// LinkedIn only). The platform is never contacted; mapped to 400.
+	// ErrDailyPerformanceUnsupported indicates the campaign's platform has no per-day read (LinkedIn
+	// #984 and Meta #1009 have one). The platform is never contacted; mapped to 400.
 	ErrDailyPerformanceUnsupported = errors.New("daily performance is not supported for this platform")
 
 	// ErrKeywordTargetingInvalid indicates a keyword-targeting removal was refused as a permanent

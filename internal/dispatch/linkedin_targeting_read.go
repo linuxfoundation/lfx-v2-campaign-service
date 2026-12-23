@@ -151,7 +151,12 @@ func linkedinTargetingNotEditable(campaign *model.Campaign, settings *linkedin.C
 		return "this campaign targets by " + strings.Join(used, ", ") + ", which this deployment's targeting update does not send (" +
 			constants.EnvLinkedInAdsSearchTargetingFacetsEnabled + " is not \"true\"); change its targeting in LinkedIn Campaign Manager"
 	}
-	if _, err := linkedin.PrepareGatedTargetingUpdate(targeting, current.GeoURNs, exclusions, linkedinSearchTargetingFacetsEnabled()); err != nil {
+	// So can the list-based facets (#1047).
+	if used := linkedin.ListTargetingFacetsUsed(targeting); len(used) > 0 && !linkedinListTargetingFacetsEnabled() {
+		return "this campaign targets by " + strings.Join(used, ", ") + ", which this deployment's targeting update does not send (" +
+			constants.EnvLinkedInAdsListTargetingFacetsEnabled + " is not \"true\"); change its targeting in LinkedIn Campaign Manager"
+	}
+	if _, err := linkedin.PrepareGatedTargetingUpdate(targeting, current.GeoURNs, exclusions, linkedinSearchTargetingFacetsEnabled(), linkedinListTargetingFacetsEnabled()); err != nil {
 		reason, ok := linkedin.TargetingUpdateReason(err)
 		if !ok {
 			reason = "the targeting LinkedIn reports is not one this service can send"

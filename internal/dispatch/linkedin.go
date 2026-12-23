@@ -508,13 +508,16 @@ func linkedinTargeting(cfg linkedinConfig) (*linkedin.Targeting, error) {
 	if err := linkedinExtraTargetingFacetsGate(cfg.Targeting); err != nil {
 		return nil, err
 	}
-	// So do the search-based facets (#1015).
+	// So do the search-based facets (#1015) and the list-based ones (#1047).
 	if err := linkedinSearchTargetingFacetsGate(cfg.Targeting); err != nil {
+		return nil, err
+	}
+	if err := linkedinListTargetingFacetsGate(cfg.Targeting); err != nil {
 		return nil, err
 	}
 	// cfg.EmployerExclusions is exactly the runtime EmployerExclusions Dispatch hands the client
 	// (no deployment default is added), so this checks the same merged list CreateCampaign does.
-	t, err := linkedin.ValidateCreateTargeting(cfg.Targeting, cfg.EmployerExclusions, linkedinExtraTargetingFacetsEnabled(), linkedinSearchTargetingFacetsEnabled())
+	t, err := linkedin.ValidateCreateTargeting(cfg.Targeting, cfg.EmployerExclusions, linkedinExtraTargetingFacetsEnabled(), linkedinSearchTargetingFacetsEnabled(), linkedinListTargetingFacetsEnabled())
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.targeting: %w", domain.ErrCreateConfigInvalid, err))
 	}
@@ -1091,6 +1094,9 @@ type LinkedInDispatcher struct {
 	entityNames *targetingNameCache
 	// nameLookups shares one in-flight name lookup among concurrent audience reads (#887).
 	nameLookups singleflight.Group
+	// listLookups shares one in-flight list-facet read among concurrent cold reads (#1047,
+	// linkedin_lookups.go).
+	listLookups singleflight.Group
 }
 
 // NewLinkedInDispatcher builds the adapter from the connection repo + encryptor.

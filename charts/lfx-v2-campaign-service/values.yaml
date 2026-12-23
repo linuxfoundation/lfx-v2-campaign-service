@@ -796,13 +796,14 @@ app:
     TWITTER_CUSTOM_AUDIENCES_ENABLED:
       value: "false"
 
-    # Opts this deployment IN to conversions in the Meta metrics read (#550):
-    # for a campaign this service created with the conversions objective, the
-    # Insights read also requests `actions` and reports the recorded event's
-    # action type as conversions. Read-only, but the event-to-action-type
-    # mapping has not been checked against a live account and a wrong one would
-    # publish a false zero. While off, Meta conversions stay unavailable, as
-    # before. Any value other than "true" is treated as off.
+    # Opts this deployment IN to conversions in the Meta metrics read (#550)
+    # and the daily performance read (#1009): for a campaign this service
+    # created with the conversions objective, the Insights read also requests
+    # `actions` and reports the recorded event's action type as conversions.
+    # Read-only, but the event-to-action-type mapping has not been checked
+    # against a live account and a wrong one would publish a false zero. While
+    # off, Meta conversions stay unavailable, as before. Any value other than
+    # "true" is treated as off.
     META_CONVERSIONS_METRICS_ENABLED:
       value: "false"
 
@@ -1718,6 +1719,15 @@ app:
     # Set it to exactly "true" in lfx-v2-argocd once the paused probe on #1015
     # passes. Any value other than "true" is treated as off.
     LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the linkedInConfig.targeting facets
+    # memberBehaviors, buyerGroups, companyCategory and growthRate (#1047), at
+    # create and on the targeting update. While off, a create or an update naming
+    # any of them is refused before anything is sent to LinkedIn. Set it to
+    # exactly "true" in lfx-v2-argocd once the paused probe on #1047 passes. Any
+    # value other than "true" is treated as off.
+    LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to LinkedIn Lead Gen Form campaigns (#664):

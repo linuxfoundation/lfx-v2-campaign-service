@@ -41,9 +41,10 @@ import (
 //     video still processing when it ends fails its variants (the video id is kept on the result).
 //  3. GET /{video_id}/thumbnails?fields=uri,is_preferred and use the preferred auto-generated
 //     thumbnail (else the first) as video_data.image_url: Meta requires a thumbnail on a video
-//     creative and generates candidates while it encodes, so no image is uploaded by this service.
-//     A variant with its own image (#1031) uses it instead: uploaded to /adimages right before its
-//     creative and sent as video_data.image_hash. A video whose variants all have one skips this read.
+//     creative and generates candidates while it encodes. A variant with its own image (#1031)
+//     uses that instead: uploaded to /adimages in prepareVideos, beside the thumbnail reads and
+//     under the same cutoff, and sent as video_data.image_hash. A video whose variants all have one
+//     skips this read.
 //  4. POST /act_<id>/adcreatives with video_data, then POST /act_<id>/ads, exactly as an image ad.
 //
 // RETRY SAFETY. Uploads run AFTER the ad set exists, so every failure from the first upload on is
