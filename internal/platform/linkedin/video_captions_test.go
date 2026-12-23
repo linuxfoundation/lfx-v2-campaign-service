@@ -253,3 +253,22 @@ func TestValidateCreativeAdd_Captions(t *testing.T) {
 		})
 	}
 }
+
+// TestValidateCaptionsSRT_DoesNotAllocatePerLine (#1068 review): the largest valid file of very
+// short lines (one cue holding ~500,000 one-character text lines) is parsed in place. An
+// implementation that split it into lines would allocate megabytes the upload's admission charge
+// does not cover.
+func TestValidateCaptionsSRT_DoesNotAllocatePerLine(t *testing.T) {
+	head := "1\n00:00:00,000 --> 00:00:01,000\n"
+	b := make([]byte, 0, MaxVideoCaptionsBytes)
+	b = append(b, head...)
+	for len(b)+2 <= MaxVideoCaptionsBytes {
+		b = append(b, 'a', '\n')
+	}
+	if err := ValidateCaptionsSRT(b); err != nil {
+		t.Fatalf("a valid %d-byte file was refused: %v", len(b), err)
+	}
+	if allocs := testing.AllocsPerRun(3, func() { _ = ValidateCaptionsSRT(b) }); allocs > 1 {
+		t.Errorf("ValidateCaptionsSRT allocated %.0f times for a valid file; want none per line", allocs)
+	}
+}
