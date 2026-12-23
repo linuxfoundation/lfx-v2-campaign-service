@@ -55,8 +55,8 @@ POST /act_X/ads          {name, adset_id, creative: {creative_id}, status: PAUSE
 
 `url_tags` holds the UTM parameters, since the post's link is its own. The last two creative fields are
 sent, all `OPT_OUT`, only while `META_ADVANTAGE_CREATIVE_ENABLED` is on. Meta documents that it may answer
-with an existing creative of the post, hence the read-back: another post means no ad, and other or
-unreadable UTM parameters are a warning in Steps.
+with an existing creative of the post, hence the read-back: another post, or an answer that does not
+confirm this one, means no ad, and other UTM parameters are a warning in Steps.
 
 ## Names, reuse and retries
 
@@ -83,4 +83,5 @@ shared LF Page this lets a project promote another foundation's public post.
 - Whether `awareness` (REACH) accepts an existing post, and what `traffic` does with a post without a link.
 - Whether `instagram_user_id`, `degrees_of_freedom_spec` and `contextual_multi_ads` may accompany
   `object_story_id`.
-- Whether a creative Meta reuses keeps its own `url_tags`.
+- Whether a creative Meta reuses keeps its own `url_tags`, and whether the read-back returns
+  `object_story_id` (without it no boost gets its ad).

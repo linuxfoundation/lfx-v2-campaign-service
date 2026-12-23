@@ -133,7 +133,7 @@ type boostPostNode struct {
 	} `json:"from"`
 	IsPublished     *bool  `json:"is_published"`
 	IsInlineCreated *bool  `json:"is_inline_created"`
-	IsExpired       bool   `json:"is_expired"`
+	IsExpired       *bool  `json:"is_expired"`
 	IsEligible      *bool  `json:"is_eligible_for_promotion"`
 	PromotableID    string `json:"promotable_id"`
 }
@@ -175,7 +175,9 @@ func (c *Client) checkBoostPost(ctx context.Context, post string) error {
 		return unclear("did not say whether it is published on the Page")
 	case !*node.IsPublished || *node.IsInlineCreated:
 		return refuse("is not published on the Page (it is unpublished, scheduled, or was made for an ad)")
-	case node.IsExpired:
+	case node.IsExpired == nil:
+		return unclear("did not say whether it has expired")
+	case *node.IsExpired:
 		return refuse("has expired")
 	}
 	if p := node.PromotableID; p != "" && p != post && c.account.PageID+"_"+p != post {
@@ -297,8 +299,8 @@ func (c *Client) ensureBoostAd(ctx context.Context, in CampaignInput, campaignID
 }
 
 // createBoostAd creates the creative and its ad. The creative is read back in between, since Meta may
-// answer with an existing creative of the post: one that names another post stops the ad, and one
-// whose url_tags are not this campaign's, or that cannot be read, is a warning.
+// answer with an existing creative of the post: one that names another post, or cannot be shown to name
+// this one, stops the ad, and one whose url_tags are not this campaign's is a warning.
 func (c *Client) createBoostAd(ctx context.Context, in CampaignInput, adSetID string) (creativeID, adID, warning string, err error) {
 	body := boostCreativeBody(in)
 	path := "/" + c.account.AccountID + "/adcreatives"
@@ -320,7 +322,8 @@ func (c *Client) createBoostAd(ctx context.Context, in CampaignInput, adSetID st
 	return creativeID, adID, warning, nil
 }
 
-// checkBoostCreative reads creativeID back; see createBoostAd. The warning quotes nothing Meta sent.
+// checkBoostCreative reads creativeID back; see createBoostAd. Neither the warning nor the error quotes
+// anything Meta sent.
 func (c *Client) checkBoostCreative(ctx context.Context, creativeID, post, tags string) (warning string, err error) {
 	raw, err := c.getChecked(ctx, "/"+creativeID+"?fields=id,object_story_id,url_tags")
 	var node struct {
@@ -329,7 +332,7 @@ func (c *Client) checkBoostCreative(ctx context.Context, creativeID, post, tags 
 		URLTags string `json:"url_tags"`
 	}
 	if err != nil || json.Unmarshal(raw, &node) != nil || node.ID != creativeID || node.StoryID == "" {
-		return fmt.Sprintf("Warning: creative %s could not be read back, so its UTM parameters are unverified — check its URL parameters in Meta Ads Manager before activating", creativeID), nil
+		return "", errors.New("the creative could not be read back to confirm that it promotes the post, so no ad was created")
 	}
 	if node.StoryID != post {
 		return "", errors.New("the creative Meta answered with promotes another post, so no ad was created")

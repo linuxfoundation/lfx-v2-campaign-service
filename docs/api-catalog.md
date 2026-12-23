@@ -5574,8 +5574,8 @@ Advantage+ creative             — while META_ADVANTAGE_CREATIVE_ENABLED is on,
 The campaign's Ad Format name segment is `Boost` instead of `Social`, the creative is
 `<eventName> - Boost <post id>` and the ad `<eventName> - Ad 1`. The result has `AdCount` 1, `Format`
 `"boost"` and `BoostedPostID`. Meta may answer with an existing creative of the post, so the creative is
-read back: one of another post gets no ad, and one whose UTM parameters differ or cannot be read adds a
-warning to Steps. A creative or ad Meta refuses leaves the campaign `created_degraded`. `add-meta-ad`
+read back: one of another post, or that cannot be confirmed to name this one, gets no ad, and one whose UTM
+parameters differ adds a warning to Steps. A creative or ad Meta refuses leaves the campaign `created_degraded`. `add-meta-ad`
 answers `409` on a boost campaign; the audience estimate ignores `format` and `boostPost`; the ad preview
 works as for any ad. `boostPost` does not need `global_marketing_ops`: the post is already public.
 

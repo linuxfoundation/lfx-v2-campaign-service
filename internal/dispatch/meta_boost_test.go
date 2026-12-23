@@ -45,7 +45,7 @@ func (a *metaBoostAPI) start(t *testing.T, page string) *MetaDispatcher {
 		w.Header().Set("Content-Type", "application/json")
 		answer := map[string]string{
 			"GET act_777":         `{"name":"LF Core","account_status":1,"currency":"USD"}`,
-			"GET 987654321_555":   `{"id":"987654321_555","from":{"id":"987654321"},"is_published":true,"is_inline_created":false,"is_eligible_for_promotion":true}`,
+			"GET 987654321_555":   `{"id":"987654321_555","from":{"id":"987654321"},"is_published":true,"is_inline_created":false,"is_expired":false,"is_eligible_for_promotion":true}`,
 			"POST campaigns":      `{"id":"120100000000123"}`,
 			"POST adsets":         `{"id":"120200000000456"}`,
 			"POST adcreatives":    `{"id":"120300000000789"}`,
