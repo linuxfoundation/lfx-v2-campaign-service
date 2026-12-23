@@ -1186,6 +1186,12 @@ const (
 	// no account resource.
 	EnvMetaAdvantageCreativeEnabled = "META_ADVANTAGE_CREATIVE_ENABLED"
 
+	// EnvMetaAdvantagePlacementsEnabled opts a deployment IN to metaConfig.advantagePlacements
+	// (#1037): the ad set is sent without placement fields, so Meta chooses among all its placements.
+	// Off, a true is refused with a 400 before any job exists. Only the exact value "true" enables
+	// it. It names no account resource.
+	EnvMetaAdvantagePlacementsEnabled = "META_ADVANTAGE_PLACEMENTS_ENABLED"
+
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the
 	// endpoint 400 before the campaign is even read. The campaign resume honours a per-ad

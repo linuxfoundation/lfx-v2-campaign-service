@@ -437,11 +437,12 @@ var displayBiddingStrategies = map[string]bool{
 var displayBiddingStrategiesWithManualCPC = unionStrategies(displayBiddingStrategies,
 	map[string]bool{biddingManualCPC: true})
 
-// searchBiddingStrategies is the set this client will send on SEARCH — every strategy it
-// offers without GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED. This set, without target impression
-// share, is what the flag-off create and the live bid strategy change use (see
-// searchBiddingStrategiesWithImpressionShare, C27). Search is the channel the manual and the automated strategies were both designed
-// for, and `manualCpc` is what this client has always sent there.
+// searchBiddingStrategies is the set this client will send on SEARCH without
+// GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED. Search is the channel the manual and the automated
+// strategies were both designed for, and `manualCpc` is what this client has always sent there.
+//
+// The flag-off create and the live bid strategy change use this set; a flag-on create uses
+// searchBiddingStrategiesWithImpressionShare (C27).
 var searchBiddingStrategies = map[string]bool{
 	biddingManualCPC:               true,
 	biddingMaximizeClicks:          true,

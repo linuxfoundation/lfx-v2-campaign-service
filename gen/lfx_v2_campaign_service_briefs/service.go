@@ -280,23 +280,25 @@ type Service interface {
 	// META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on
 	// every Meta creative sets each Advantage+ creative feature OPT_IN
 	// (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser
-	// ads OPT_OUT, at create only. So is a metaConfig.leadFormId (an existing
-	// Instant Form, #550) on an objective other than leads, that is not a numeric
-	// id, with manual bidding, with a callToAction a form cannot carry, or while
-	// META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS
-	// lead ad, and the form is read before anything is created (another Page's or
-	// an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT
-	// INPUTS (#549): a redditConfig that sets customAudienceIds or
-	// excludedCustomAudienceIds (any non-empty list) on a create that selects
-	// reddit-ads requires global_marketing_ops on this project in the same single
-	// check, with the same 403 and 503; the custom audiences belong to the LF
-	// Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564):
-	// likewise a twitterConfig that sets customAudienceIds or
-	// excludedCustomAudienceIds (any non-empty list) on a create that selects
-	// twitter-ads requires global_marketing_ops on this project in the same single
-	// check; those audiences belong to the LF X ad account. MICROSOFT
-	// SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets
-	// audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
+	// ads OPT_OUT, at create only. So is a metaConfig.advantagePlacements (#1037:
+	// Meta chooses among all placements) that is not a boolean, or true beside a
+	// placements entry or while META_ADVANTAGE_PLACEMENTS_ENABLED is not "true".
+	// So is a metaConfig.leadFormId (an existing Instant Form, #550) on an
+	// objective other than leads, that is not a numeric id, with manual bidding,
+	// with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is
+	// not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is
+	// read before anything is created (another Page's or an inactive form fails
+	// the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a
+	// redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any
+	// non-empty list) on a create that selects reddit-ads requires
+	// global_marketing_ops on this project in the same single check, with the same
+	// 403 and 503; the custom audiences belong to the LF Reddit ad account every
+	// foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig
+	// that sets customAudienceIds or excludedCustomAudienceIds (any non-empty
+	// list) on a create that selects twitter-ads requires global_marketing_ops on
+	// this project in the same single check; those audiences belong to the LF X ad
+	// account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig
+	// that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
 	// conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups
 	// entry (any non-empty list), on a create that selects microsoft-ads requires
 	// global_marketing_ops on this project in the same single check; those

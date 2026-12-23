@@ -1134,6 +1134,13 @@ snapshot, which `update-campaign` can replace; it also covers one set in Ads Man
 fractional amount, or a currency outside the map is an error. This service never writes the limit: the
 ad account is shared by every foundation.
 
+## Advantage+ placements (`automatic_placements.go`, #1037)
+
+`Placement.Automatic` (the dispatcher sets it from `metaConfig.advantagePlacements`) makes
+`buildPlacementTargeting` send no `publisher_platforms` or positions: Meta then considers all of its
+default ones. `CheckAutomaticPlacements` refuses it beside a chosen placement, on or off. It counts as
+Instagram (`UsesInstagram`), so `instagramUserId` is still sent.
+
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 
 `CampaignInput.SpendCap` (whole account-currency units, like `Budget`) is sent as the CAMPAIGN's
