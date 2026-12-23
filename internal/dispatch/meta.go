@@ -85,8 +85,13 @@ type metaConfig struct {
 	ConversionEvent string `json:"conversionEvent"`
 	// Format is the creative format (#550 gap 10): "" or "single" keeps one ad per variant;
 	// "carousel" builds one ad whose 2-10 cards are the variants. Refused while
-	// META_CAROUSEL_ENABLED is not "true" (checkMetaFormat).
+	// META_CAROUSEL_ENABLED is not "true" (checkMetaFormat). "boost" (#1136) builds one ad from
+	// BoostPost.
 	Format string `json:"format"`
+	// BoostPost is the existing post of the connection's Page a "boost" promotes (#1136), as
+	// <page id>_<post id>. Refused without that format, and while META_BOOST_POST_ENABLED is not
+	// "true" (checkMetaBoost).
+	BoostPost string `json:"boostPost,omitempty"`
 	// Targeting is the optional audience targeting (#550): age, gender, custom audiences to include
 	// and exclude, and the Advantage+ audience flag. Refused while META_AUDIENCE_TARGETING_ENABLED is
 	// not "true" (metaTargetingEnabled); the later fields (locales, devicePlatforms, interests, regions,
@@ -346,8 +351,11 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 // blank or single while META_CAROUSEL_ENABLED is not exactly "true" (read per call), a value other
 // than single or carousel, a carousel on a leadFormId create (meta.CheckCarouselLeadForm), and a carousel whose
 // variants are not 2-10 image cards with one message (meta.ValidateCarousel), after a linkUrl
-// checkMetaCardLinks refuses. A blank format is single. The client re-checks all but the gate.
+// checkMetaCardLinks refuses. A boost is checkMetaBoost's. A blank format is single. The client re-checks all but the gate.
 func checkMetaFormat(cfg metaConfig) error {
+	if boost, err := checkMetaBoost(cfg); boost || err != nil {
+		return err
+	}
 	if err := checkMetaCardLinks(cfg); err != nil {
 		return err
 	}
@@ -387,9 +395,10 @@ func checkMetaCardLinks(cfg metaConfig) error {
 	return meta.CheckCardLinks(cfg.Format, cfg.Variants)
 }
 
-// metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel.
+// metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel or a
+// boost.
 func metaRequestedAds(cfg metaConfig) int {
-	if f, err := meta.NormalizeFormat(cfg.Format); err == nil && f == meta.FormatCarousel {
+	if f, err := meta.NormalizeFormat(cfg.Format); err == nil && f != meta.FormatSingle {
 		return 1
 	}
 	return len(cfg.Variants)
@@ -1317,6 +1326,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		CreativeEnrollment: metaCreativeEnrollment(cfg),
 		// The creative format as the caller sent it (#550 gap 10); gated above.
 		Format: cfg.Format,
+		// The existing post a boost promotes; the client checks and reads it (#1136). Gated above.
+		BoostPost: cfg.BoostPost,
 		// The audience targeting as the caller sent it; the client normalizes it (#550).
 		Targeting: cfg.Targeting,
 
@@ -1831,7 +1842,7 @@ func metaRunStatus(status string) (string, error) {
 //
 // Kept verbatim: Objective (refused by the client unless it names a known objective),
 // CallToAction, ConversionEvent, OptimizationGoal and Format (#550: refused unless allow-listed, so
-// only their casing can differ from what was sent),
+// only their casing can differ from what was sent), BoostPost (#1136: refused unless a numeric post id),
 // InstagramUserID (refused unless numeric), Variants[].ImageAssetID and VideoAssetID (stored
 // asset keys; the snapshot guard reads both),
 // numbers, flags and dates. ImageBytes, ImageMIME, VideoBytes and VideoMIME are json:"-" and
@@ -2329,7 +2340,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 // metaStringConfigKeys are the string fields checkMetaStringFieldShape type-checks: the publish identity,
 // and since #550 the call-to-action, conversion event, optimization goal, lead form and creative
 // format, which would otherwise read as absent.
-var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format"}
+var metaStringConfigKeys = []string{"instagramUserId", "callToAction", "conversionEvent", "dsaBeneficiary", "dsaPayor", "optimizationGoal", "leadFormId", "format", "boostPost"}
 
 // metaConfigFields returns metaConfig's raw fields and their keys, sorted so a refusal names the
 // same key every time, for the type checks below. A config or metaConfig that does not parse as an

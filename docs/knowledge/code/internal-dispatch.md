@@ -2860,7 +2860,7 @@ Before any write, in this order:
 
 - The row: a valid campaign id, an ad set (none means adopted or never fully created), and a config
   snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
-  carousel is refused by the snapshot's or the result's format, and a lead form must match the result's.
+  carousel or a boost is refused by the snapshot's or the result's format, and a lead form must match the result's.
   A website leads snapshot (#1134) needs a conversion event in the result, and a lead form one must have none.
 - The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
   `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.
@@ -6673,6 +6673,11 @@ snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created carousel is not
 `created_degraded`. `checkMetaCardLinks` gates a card's `linkUrl`
 (`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+
+**Meta boost format (`meta_boost.go`, #1136).** `checkMetaFormat` hands format `"boost"`, and any
+`boostPost`, to `checkMetaBoost`: `META_BOOST_POST_ENABLED`, then `meta.CheckBoost`, in `PreflightCreate`
+and `Dispatch`. `metaRequestedAds` is one. `metaIsBoost` (result or snapshot) makes `metaAdAddSnapshot`
+refuse the campaign. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
 
 **LinkedIn targeting update lever (#666, #552 gap 10).** `linkedin_targeting_update.go` makes
 `LinkedInDispatcher` a `service.TargetingWriter`. `WriteTargeting` refuses (400, `rejectedTargetingError`

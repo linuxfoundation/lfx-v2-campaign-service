@@ -224,6 +224,11 @@ create is refused with a 400 before any job exists. See
 cluster in to `metaConfig.variants[].linkUrl`, a carousel card's own link. It adds to
 `META_CAROUSEL_ENABLED`. Off, a create carrying one is refused with a 400 before any job exists.
 
+`META_BOOST_POST_ENABLED` is the same kind of gate, defaulting to `"false"` (#1136): it opts a cluster
+in to `metaConfig.format: "boost"` with `boostPost`, one ad promoting an existing post of the connection's
+Page. Off, a create carrying either is refused with a 400 before any job exists. See
+[Meta Boost Ads](../architecture/meta-boost-ads.md).
+
 `META_AUDIENCE_TARGETING_ENABLED` is the same kind of gate for Meta, defaulting to `"false"`
 (#550): it opts a cluster in to `metaConfig.targeting` (age, gender, custom audiences to include
 and exclude, and the Advantage+ audience flag on the ad set). Each custom audience is read and must

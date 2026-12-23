@@ -384,6 +384,10 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // global_marketing_ops may send them; list-meta-lead-forms, the form picker, is gated the same way.
 // Age, gender and advantageAudience name no account resource and are not gated.
 //
+// boostPost (#1136) is not gated, as LinkedIn's is not, although the Page can be the shared LF one. Every
+// caller of this create may already publish ads of any copy as that Page. The client refuses, before
+// anything is created, a post that is not published there, so naming one reaches only what is public.
+//
 // leadFormId, and pixelId where it is gated, counts when it holds any value but null or "" (whitespace included, a number
 // included), so a malformed id is still gated rather than passed to the 400 check first.
 //
