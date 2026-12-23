@@ -4,6 +4,7 @@
 package dispatch
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"strings"
@@ -180,7 +181,7 @@ func googleAdsGeoActivationGate(campaign *model.Campaign) error {
 	}
 	switch googleAdsRecordedGeo(campaign) {
 	case googleAdsGeoNone:
-		return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because it was created with no location or proximity targeting, so it would serve wherever the ad account allows (usually worldwide) — add locations to it in the Google Ads UI and enable it there, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaign.PlatformCampaignID)
+		return googleAdsNoGeoRefusal(campaign)
 	case googleAdsGeoUnverifiable:
 		return fmt.Errorf("%w: %w: %w: google ads campaign %s cannot be activated because its config no longer records its location targets and this service has no other record of which of its location criteria are targets rather than exclusions, so it cannot confirm the campaign is bounded and it may serve wherever the ad account allows — check its locations, save them (geoTargets) again from LFX and retry, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, domain.ErrCampaignLocationTargetingUnconfirmed, campaign.PlatformCampaignID)
 	case googleAdsGeoNotCreated:
@@ -188,6 +189,58 @@ func googleAdsGeoActivationGate(campaign *model.Campaign) error {
 	default:
 		return nil
 	}
+}
+
+// googleAdsNoGeoRefusal is the gate's refusal for a campaign with no location or proximity target.
+func googleAdsNoGeoRefusal(campaign *model.Campaign) error {
+	return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because it was created with no location or proximity targeting, so it would serve wherever the ad account allows (usually worldwide) — add locations to it in the Google Ads UI and enable it there, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaign.PlatformCampaignID)
+}
+
+// ---------------------------------------------------------------------------
+// Live location check on ACTIVATE (#1075, the C18 follow-up).
+//
+// The location change (WriteGoogleLocations, #1062) adds locations to a live Display campaign
+// and records nothing on the row, by design. So a Display campaign created with no location kept
+// recording googleAdsGeoNone and stayed refused here after it was targeted. When, and only when,
+// a Display row records googleAdsGeoNone and GOOGLE_ADS_LOCATION_UPDATE_ENABLED is on, the
+// ACTIVATE reads the campaign's live location criteria and passes on one ENABLED targeted
+// location or one ENABLED radius target, whether the change or the Google Ads UI put it there.
+// A pure read (GAQL), no write and no lock; a failed read refuses the activation. Every other
+// row, and every row with the flag off, takes exactly the recorded-ids gate. Demand Gen keeps
+// its locations on the ad groups, which the location change does not edit, so it is left out.
+// ---------------------------------------------------------------------------
+
+// googleAdsActivationNeedsLiveGeo reports whether an ACTIVATE should read the campaign's live
+// locations rather than be refused for recording none: the location change flag is on, the row
+// is Display, and it records googleAdsGeoNone.
+func googleAdsActivationNeedsLiveGeo(campaign *model.Campaign) bool {
+	if campaign == nil || !googleAdsLocationUpdateEnabled() {
+		return false
+	}
+	return model.NormalizeVariant(campaign.Variant) == googleAdsChannelDisplay && googleAdsRecordedGeo(campaign) == googleAdsGeoNone
+}
+
+// googleAdsLiveGeoGate is the deferred no-location arm of googleAdsGeoActivationGate: nil when the
+// campaign holds an ENABLED targeted location or an ENABLED radius target on Google Ads, the
+// gate's own refusal when it holds neither (paused targets and exclusions bound nothing). A read
+// that fails refuses with the cause folded in with %v, not wrapped: only a read ran, so a
+// transport error must not reach the caller as an unconfirmed status change.
+func googleAdsLiveGeoGate(ctx context.Context, client *googleads.Client, campaign *model.Campaign) error {
+	campaignID := strings.TrimSpace(campaign.PlatformCampaignID)
+	st, err := client.ListCampaignLocations(ctx, campaignID)
+	if err != nil {
+		return fmt.Errorf("check the live locations of a google ads display campaign before activating it: campaign %s records no location target and its live locations could not be read, so it was not activated: %v (nothing was changed)",
+			campaignID, err)
+	}
+	if st.ProximityCount > 0 {
+		return nil
+	}
+	for _, l := range st.Locations {
+		if !l.Negative && l.Status == googleads.StatusEnabled {
+			return nil
+		}
+	}
+	return googleAdsNoGeoRefusal(campaign)
 }
 
 // googleAdsNoGeoStep is the create-time step line for a Display or Demand Gen campaign made

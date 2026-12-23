@@ -1509,7 +1509,9 @@ openssl rand -base64 32
   Video; Demand Gen is refused (its locations sit on the ad group). A change
   that would leave no location is refused. Only the exact value `true` enables
   it; otherwise the PUT answers 400 before Google is contacted. The GET is not
-  gated. The chart sets it to `"false"`
+  gated. With it on, activating a Display campaign created with no location
+  reads its live locations and passes on an ENABLED target or radius (#1075).
+  The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
 - `GOOGLE_ADS_ASSET_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's sitelinks, callouts
