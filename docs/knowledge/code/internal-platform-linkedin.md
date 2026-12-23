@@ -1490,7 +1490,8 @@ until it expires. The offset parameters are LinkedIn's documented ones but not v
 `SearchTargetingEntities` runs LinkedIn's typeahead finder, `GET adTargetingEntities?q=typeahead&facet=urn%3Ali%3AadTargetingFacet%3A<key>&query=<text>&queryVersion=QUERY_USES_URNS`
 (Ad Targeting › Find Entities by Typeahead; locale left at LinkedIn's en_US default), for the
 `GET .../linkedin-ads/targeting-entities` picker. `typeaheadFacets` serves `skills`, `groups`,
-`titles`, `interests`, `industries` and `employers`, each with its pattern taken from
+`titles`, `interests`, `industries` and `employers`, and the search-gated facets of #1015
+(whatever their deployment gate: the search is a read), each with its pattern taken from
 `targetingFacets` (so a URN offered is one `ValidateTargeting` accepts), plus `locations` with
 `geoURNRE` for `geoTargets`. `NormalizeTypeaheadQuery` (trim, then `MinTypeaheadQueryLen` = 2
 to `MaxTypeaheadQueryLen` = 100 runes, valid UTF-8, no control characters) is the one query check,
@@ -1716,9 +1717,23 @@ live-verified (probe on #1014).
 each a fixed value set (`ageRangeValues`, `genderValues`, `yearsOfExperienceValues`, 1 to 12).
 `ageRanges` and `genders` are include-only (LinkedIn's "Special Note"); `yearsOfExperienceRanges`
 takes at most two values (a lower and an optional upper limit). `ValidateTargeting` (a create)
-accepts them; `PrepareTargetingUpdate` calls `validateTargeting` with `create` false, so the update
-lever refuses them as unknown facets and lists only the other facets, as before. The deployment gate
-is in `internal/dispatch`.
+accepts them; `PrepareTargetingUpdate` calls `validateTargeting` with `facetScope.create` false, so
+the update lever refuses them as unknown facets and lists only the other facets, as before. The
+deployment gate is in `internal/dispatch`.
+
+## Search-based targeting facets (`targeting_criteria.go`, #1015)
+
+`schools`, `degrees`, `fieldsOfStudy`, `titlesPast`, `employersPast` and `followedCompanies` are
+`searchGated` entries of `targetingFacets` (schools, past employers and followed companies take
+`urn:li:organization:<id>`; degrees `urn:li:degree:<id>`; fields of study
+`urn:li:fieldOfStudy:<id>`; past titles `urn:li:title:<id>`), none include-only. `validateTargeting`
+takes a `facetScope{create, search}`: `ValidateTargeting` accepts every facet (`allFacets`),
+`ValidateCreateTargeting` takes both gates, and `PrepareTargetingUpdate` fails closed on them; the
+dispatcher calls `PrepareGatedTargetingUpdate` with its gate, and the returned `TargetingUpdate`
+records it (`SearchFacets`) so `UpdateCampaignTargeting`'s re-check accepts what was prepared. Out
+of scope, a gated facet is an unknown facet and the accepted list does not offer it.
+`SearchTargetingFacetsUsed` / `SearchTargetingFacetKeys` name them for the gate. Included
+`titlesPast` and `employersPast` follow the `titles` and `employers` combination rules.
 
 ## Lead Gen Form campaigns (`lead_gen.go`, #664)
 

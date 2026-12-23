@@ -1672,6 +1672,15 @@ app:
     LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the linkedInConfig.targeting facets schools,
+    # degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies
+    # (#1015), at create and on the targeting update. While off, a create or an
+    # update naming any of them is refused before anything is sent to LinkedIn.
+    # Set it to exactly "true" in lfx-v2-argocd once the paused probe on #1015
+    # passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to LinkedIn Lead Gen Form campaigns (#664):
     # linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm
     # (and leadGenCallToAction), and the lead form picker
