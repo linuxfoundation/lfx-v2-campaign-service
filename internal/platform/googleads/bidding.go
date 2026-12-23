@@ -516,7 +516,13 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		// would have to be found and extended again by whoever adds the sixth.
 		reason := "which is the only combination verified against the live API; the others were rejected AFTER the budget was created"
 		if kind == campaignKindDemandGen {
-			reason = "the set verified by validateOnly probes; target ROAS was not probed on this channel and is off on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED), and an unverified strategy fails AFTER the budget is created"
+			// The target ROAS clause follows the same flag value that chose `allowed`, so the
+			// message never calls target ROAS off while listing it.
+			roasNote := "target ROAS was not probed on this channel and is off on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED)"
+			if in.DemandGenTargetROAS {
+				roasNote = "target ROAS is enabled on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED) but not yet probed"
+			}
+			reason = "the set verified by validateOnly probes; " + roasNote + ", and an unverified strategy fails AFTER the budget is created"
 		}
 		if kind == campaignKindDisplay {
 			reason = "the automated strategies verified by a validateOnly probe; manual CPC is refused because this client's Display ad group carries no bid to send, not because Google refuses it"

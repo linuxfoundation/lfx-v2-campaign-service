@@ -2793,7 +2793,9 @@ group").
 
 **Bidding.** `demandGenBiddingStrategies` holds `maximize-clicks` (still the default),
 `maximize-conversions`, `target-cpa` and `maximize-conversion-value`. A target CPA renders as
-the standalone `targetCpa` strategy on this channel; target ROAS is refused. See "Bidding
+the standalone `targetCpa` strategy on this channel; target ROAS is refused unless
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` is on (C8, #1002), when it renders as the standalone
+`targetRoas`. See "Bidding
 strategies" below. The conversion-goal step (#436) runs as before: under a conversion
 strategy it is what the campaign bids toward, and with no `ConversionActions` the campaign
 bids toward the account's goals, so it needs conversions recorded there.

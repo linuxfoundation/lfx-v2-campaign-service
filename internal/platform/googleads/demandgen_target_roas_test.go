@@ -46,6 +46,13 @@ func TestValidateBiddingPlan_DemandGenTargetROASFlagOn(t *testing.T) {
 	if got := dgBiddingJSON(t, plan); got != `{"maximizeConversionValue":{}}` {
 		t.Errorf("no-target bidding = %s, want the unchanged maximizeConversionValue", got)
 	}
+	// A strategy outside the set is refused with a message that does not call target ROAS off
+	// while listing it.
+	_, err = validateBiddingPlan(campaignKindDemandGen, "1234567890",
+		CampaignInput{BiddingStrategy: biddingManualCPC, DemandGenTargetROAS: true})
+	if err == nil || strings.Contains(err.Error(), "is off") || !strings.Contains(err.Error(), "target-roas") {
+		t.Errorf("manual-cpc on Demand Gen (flag on): err = %v, want a refusal listing target-roas without calling it off", err)
+	}
 	// target-roas still requires its target.
 	if _, err := validateBiddingPlan(campaignKindDemandGen, "1234567890",
 		CampaignInput{BiddingStrategy: biddingTargetROAS, DemandGenTargetROAS: true}); err == nil {
