@@ -1371,6 +1371,13 @@ const (
 	// of them is refused before a job exists. Off, targeting accepts the facets it always has.
 	EnvLinkedInAdsExtraTargetingFacetsEnabled = "LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED"
 
+	// EnvLinkedInAdsSearchTargetingFacetsEnabled opts a deployment IN to the linkedInConfig.targeting
+	// facets schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies
+	// (#1015), at create and on the targeting update. Only the exact value "true" enables them;
+	// unset or any other value fails closed, and a create or an update naming any of them is
+	// refused before anything is sent to LinkedIn. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsSearchTargetingFacetsEnabled = "LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED"
+
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional
 	// linkedInConfig.leadGenCallToAction), and the lead form picker read. Only the exact value

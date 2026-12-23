@@ -121,6 +121,10 @@ type targetingFacet struct {
 	// PrepareTargetingUpdate as unknown, exactly as before they existed: the targeting update
 	// lever is not extended to them.
 	createOnly bool
+	// searchGated facets (#1015) are accepted only where the caller's deployment gate
+	// (LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED) is on; with it off they are unknown, and the
+	// dispatcher refuses them by name before any request.
+	searchGated bool
 }
 
 var targetingFacets = map[string]targetingFacet{
@@ -142,6 +146,48 @@ var targetingFacets = map[string]targetingFacet{
 	FacetAgeRanges:               {enum: ageRangeValues, includeOnly: true, createOnly: true, max: len(ageRangeValues), shape: "one of LinkedIn's ageRange values, e.g. urn:li:ageRange:(25,34)"},
 	FacetGenders:                 {enum: genderValues, includeOnly: true, createOnly: true, max: len(genderValues), shape: "urn:li:gender:FEMALE or urn:li:gender:MALE"},
 	FacetYearsOfExperienceRanges: {enum: yearsOfExperienceValues, createOnly: true, max: maxYearsOfExperienceValues, shape: "urn:li:yearsOfExperience:<1 to 12>"},
+	// Education, work history and followed companies (#1015, LC9): LinkedIn's typeahead serves
+	// each ("Discovering Targeting Entities", li-lms-2026-11), and none is on the include-only list.
+	// Schools and followed companies are organizations in "Targeting Criteria Facet URNs".
+	FacetSchools:           {pattern: organizationURNRE, searchGated: true, max: maxFacetValues, shape: "urn:li:organization:<id>"},
+	FacetDegrees:           {pattern: regexp.MustCompile(`^urn:li:degree:` + numericIDTail + `$`), searchGated: true, max: maxFacetValues, shape: "urn:li:degree:<id>"},
+	FacetFieldsOfStudy:     {pattern: regexp.MustCompile(`^urn:li:fieldOfStudy:` + numericIDTail + `$`), searchGated: true, max: maxFacetValues, shape: "urn:li:fieldOfStudy:<id>"},
+	FacetTitlesPast:        {pattern: regexp.MustCompile(`^urn:li:title:` + numericIDTail + `$`), searchGated: true, max: maxFacetValues, shape: "urn:li:title:<id>"},
+	FacetEmployersPast:     {pattern: organizationURNRE, searchGated: true, max: maxFacetValues, shape: "urn:li:organization:<id>"},
+	FacetFollowedCompanies: {pattern: organizationURNRE, searchGated: true, max: maxFacetValues, shape: "urn:li:organization:<id>"},
+}
+
+// The search-based facets (#1015), gated by LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED.
+const (
+	FacetSchools           = "schools"
+	FacetDegrees           = "degrees"
+	FacetFieldsOfStudy     = "fieldsOfStudy"
+	FacetTitlesPast        = "titlesPast"
+	FacetEmployersPast     = "employersPast"
+	FacetFollowedCompanies = "followedCompanies"
+)
+
+// organizationURNRE is an organization URN, the value of schools, employersPast and
+// followedCompanies (#1015).
+var organizationURNRE = regexp.MustCompile(`^urn:li:organization:` + numericIDTail + `$`)
+
+// SearchTargetingFacetKeys lists, sorted, the facets (#1015) that
+// LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED gates.
+func SearchTargetingFacetKeys() []string {
+	keys := make([]string, 0, 6)
+	for k, f := range targetingFacets {
+		if f.searchGated {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// SearchTargetingFacetsUsed returns, sorted and once each, the gated facets (#1015) t names under
+// include or exclude; nil when t is nil or names none.
+func SearchTargetingFacetsUsed(t *Targeting) []string {
+	return facetsUsed(t, func(f targetingFacet) bool { return f.searchGated })
 }
 
 // ExtraTargetingFacetKeys lists, sorted, the create-only facets (#975) that
@@ -161,12 +207,19 @@ func ExtraTargetingFacetKeys() []string {
 // under include or exclude; nil when t is nil or names none. Facet keys are matched exactly, as
 // ValidateTargeting matches them.
 func ExtraTargetingFacetsUsed(t *Targeting) []string {
+	return facetsUsed(t, func(f targetingFacet) bool { return f.createOnly })
+}
+
+// facetsUsed returns, sorted and once each, the facets t names under include or exclude whose
+// definition matches; nil when t is nil or names none. Keys are matched exactly, as
+// ValidateTargeting matches them.
+func facetsUsed(t *Targeting, match func(targetingFacet) bool) []string {
 	if t == nil {
 		return nil
 	}
 	used := map[string]struct{}{}
 	note := func(k string) {
-		if targetingFacets[k].createOnly {
+		if f, ok := targetingFacets[k]; ok && match(f) {
 			used[k] = struct{}{}
 		}
 	}
@@ -189,17 +242,32 @@ func ExtraTargetingFacetsUsed(t *Targeting) []string {
 	return out
 }
 
-// TargetingFacetKeys lists the accepted facet keys, sorted, for messages and docs: a create's,
-// so the create-only facets (#975) included.
-func TargetingFacetKeys() []string {
-	return facetKeys(true)
+// facetScope is which gated facets a validation accepts: the createOnly ones (#975) on a create,
+// the searchGated ones (#1015) where the deployment gate is on. Every other facet is always
+// accepted.
+type facetScope struct {
+	create, search bool
 }
 
-// facetKeys lists the accepted facet keys, sorted; createOnly facets only when create is set.
-func facetKeys(create bool) []string {
+// allFacets accepts every facet: ValidateTargeting's, and the docs' list.
+var allFacets = facetScope{create: true, search: true}
+
+// accepts reports whether f is a known facet in this scope.
+func (s facetScope) accepts(f targetingFacet) bool {
+	return (s.create || !f.createOnly) && (s.search || !f.searchGated)
+}
+
+// TargetingFacetKeys lists the accepted facet keys, sorted, for messages and docs: a create's,
+// so the create-only facets (#975) and the search-gated ones (#1015) included.
+func TargetingFacetKeys() []string {
+	return facetKeys(allFacets)
+}
+
+// facetKeys lists the facet keys scope accepts, sorted.
+func facetKeys(scope facetScope) []string {
 	keys := make([]string, 0, len(targetingFacets))
 	for k, f := range targetingFacets {
-		if create || !f.createOnly {
+		if scope.accepts(f) {
 			keys = append(keys, k)
 		}
 	}
@@ -207,12 +275,11 @@ func facetKeys(create bool) []string {
 	return keys
 }
 
-// excludableFacetKeys lists, sorted, the facet keys accepted under exclude: every facet but the
-// includeOnly ones, the same rule cleanFacet applies (#557 review 2), and createOnly ones only
-// when create is set.
-func excludableFacetKeys(create bool) []string {
+// excludableFacetKeys lists, sorted, the facet keys accepted under exclude: every facet scope
+// accepts but the includeOnly ones, the same rule cleanFacet applies (#557 review 2).
+func excludableFacetKeys(scope facetScope) []string {
 	keys := make([]string, 0, len(targetingFacets))
-	for _, k := range facetKeys(create) {
+	for _, k := range facetKeys(scope) {
 		if !targetingFacets[k].includeOnly {
 			keys = append(keys, k)
 		}
@@ -229,10 +296,11 @@ func targetingInvalid(format string, args ...any) error {
 func quoteValue(v string) string { return domain.CallerValue(v) }
 
 // cleanFacet validates and de-duplicates one facet list. where names the list in a refusal.
-// create accepts the createOnly facets (#975); without it they are unknown, as before #975.
-func cleanFacet(key string, values []string, where string, exclude, create bool) ([]string, error) {
+// A facet scope does not accept (a createOnly one off a create, #975; a searchGated one with the
+// gate off, #1015) is unknown, as before it existed.
+func cleanFacet(key string, values []string, where string, exclude bool, scope facetScope) ([]string, error) {
 	f, ok := targetingFacets[key]
-	if ok && f.createOnly && !create {
+	if ok && !scope.accepts(f) {
 		ok = false
 	}
 	if !ok && (key == FacetLocations || key == FacetProfileLocations) {
@@ -241,9 +309,9 @@ func cleanFacet(key string, values []string, where string, exclude, create bool)
 		return nil, targetingInvalid("%s: %s is not a targeting facet here; locations come from geoTargets, and locationFacet chooses %s or %s", where, key, FacetLocations, FacetProfileLocations)
 	}
 	if !ok {
-		accepted := facetKeys(create)
+		accepted := facetKeys(scope)
 		if exclude {
-			accepted = excludableFacetKeys(create)
+			accepted = excludableFacetKeys(scope)
 		}
 		return nil, targetingInvalid("%s: unknown facet %s; accepted: %s", where, quoteValue(key), strings.Join(accepted, ", "))
 	}
@@ -315,7 +383,7 @@ func ValidateJobFunctions(fns []string) ([]string, error) {
 	if fns == nil {
 		return nil, nil
 	}
-	return cleanFacet("jobFunctions", fns, "linkedInConfig", false, false)
+	return cleanFacet("jobFunctions", fns, "linkedInConfig", false, facetScope{})
 }
 
 // ValidateTargeting checks t and returns its normalised copy (duplicates within a list
@@ -338,19 +406,20 @@ func ValidateJobFunctions(fns []string) ([]string, error) {
 // under the other is refused too (segKey). Clauses and facets are walked in sorted key order, so
 // the first refusal, and its message, is the same on every attempt.
 func ValidateTargeting(t *Targeting, employerExclusions []string) (*Targeting, error) {
-	return validateTargeting(t, employerExclusions, true)
+	return validateTargeting(t, employerExclusions, allFacets)
 }
 
 // ValidateCreateTargeting is ValidateTargeting with the create-only facets (#975) accepted only
-// when extraFacets is set: the dispatcher passes its deployment gate, so while the gate is off an
-// unknown-facet refusal does not offer facets the gate would then refuse.
-func ValidateCreateTargeting(t *Targeting, employerExclusions []string, extraFacets bool) (*Targeting, error) {
-	return validateTargeting(t, employerExclusions, extraFacets)
+// when extraFacets is set, and the search-gated ones (#1015) only when searchFacets is: the
+// dispatcher passes its deployment gates, so while a gate is off an unknown-facet refusal does
+// not offer facets the gate would then refuse.
+func ValidateCreateTargeting(t *Targeting, employerExclusions []string, extraFacets, searchFacets bool) (*Targeting, error) {
+	return validateTargeting(t, employerExclusions, facetScope{create: extraFacets, search: searchFacets})
 }
 
-// validateTargeting is ValidateTargeting; create accepts the createOnly facets (#975), which
-// PrepareTargetingUpdate's call (create false) refuses as unknown.
-func validateTargeting(t *Targeting, employerExclusions []string, create bool) (*Targeting, error) {
+// validateTargeting is ValidateTargeting over the facets scope accepts; PrepareTargetingUpdate's
+// call (create false) refuses the createOnly facets (#975) as unknown.
+func validateTargeting(t *Targeting, employerExclusions []string, scope facetScope) (*Targeting, error) {
 	if t == nil {
 		return nil, nil
 	}
@@ -369,7 +438,7 @@ func validateTargeting(t *Targeting, employerExclusions []string, create bool) (
 		}
 		clean := make(map[string][]string, len(clause))
 		for _, key := range sortedKeys(clause) {
-			vs, err := cleanFacet(key, clause[key], where, false, create)
+			vs, err := cleanFacet(key, clause[key], where, false, scope)
 			if err != nil {
 				return nil, err
 			}
@@ -381,7 +450,7 @@ func validateTargeting(t *Targeting, employerExclusions []string, create bool) (
 	if len(t.Exclude) > 0 {
 		out.Exclude = make(map[string][]string, len(t.Exclude))
 		for _, key := range sortedKeys(t.Exclude) {
-			vs, err := cleanFacet(key, t.Exclude[key], "exclude", true, create)
+			vs, err := cleanFacet(key, t.Exclude[key], "exclude", true, scope)
 			if err != nil {
 				return nil, err
 			}
@@ -389,11 +458,17 @@ func validateTargeting(t *Targeting, employerExclusions []string, create bool) (
 		}
 	}
 	has := func(k string) bool { return len(included[k]) > 0 }
-	if has("titles") && (has("seniorities") || has("jobFunctions")) {
-		return nil, targetingInvalid("LinkedIn does not accept included titles together with included seniorities or jobFunctions")
+	// LinkedIn lists the same rules on titlesPast and employersPast (#1015) as on titles and
+	// employers, so they are refused the same way.
+	for _, k := range []string{"titles", FacetTitlesPast} {
+		if has(k) && (has("seniorities") || has("jobFunctions")) {
+			return nil, targetingInvalid("LinkedIn does not accept included %s together with included seniorities or jobFunctions", k)
+		}
 	}
-	if has("employers") && (has("industries") || has("staffCountRanges")) {
-		return nil, targetingInvalid("LinkedIn does not accept included employers together with included industries or staffCountRanges")
+	for _, k := range []string{"employers", FacetEmployersPast} {
+		if has(k) && (has("industries") || has("staffCountRanges")) {
+			return nil, targetingInvalid("LinkedIn does not accept included %s together with included industries or staffCountRanges", k)
+		}
 	}
 	if has("staffCountRanges") && len(out.Exclude["staffCountRanges"]) > 0 {
 		return nil, targetingInvalid("staffCountRanges can be included or excluded, not both")
@@ -441,7 +516,7 @@ func targetingEmployerExclusions(raw []string) ([]string, error) {
 	if len(configured) == 0 {
 		return nil, nil
 	}
-	return cleanFacet("employers", configured, "employerExclusions", true, false)
+	return cleanFacet("employers", configured, "employerExclusions", true, facetScope{})
 }
 
 // adSegmentNamespace is the key under which ValidateTargeting collects the included values of

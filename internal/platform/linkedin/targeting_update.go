@@ -84,7 +84,17 @@ type TargetingUpdate struct {
 // The targeting meets ValidateTargeting's rules with employerExclusions merged, as a create's
 // does. geoURNs must hold 1 to 100 distinct urn:li:geo:<id> values; duplicates are dropped.
 // Running it on its own output changes nothing: the added locale clause satisfies the check.
+//
+// It accepts the search-gated facets (#1015): the dispatcher, which owns that deployment gate,
+// calls PrepareGatedTargetingUpdate instead.
 func PrepareTargetingUpdate(t *Targeting, geoURNs, employerExclusions []string) (*TargetingUpdate, error) {
+	return PrepareGatedTargetingUpdate(t, geoURNs, employerExclusions, true)
+}
+
+// PrepareGatedTargetingUpdate is PrepareTargetingUpdate with the search-gated facets (#1015)
+// accepted only when searchFacets is set, so while the deployment gate is off an unknown-facet
+// refusal does not offer them.
+func PrepareGatedTargetingUpdate(t *Targeting, geoURNs, employerExclusions []string, searchFacets bool) (*TargetingUpdate, error) {
 	if t == nil {
 		return nil, targetingInvalid("targeting is required")
 	}
@@ -93,7 +103,7 @@ func PrepareTargetingUpdate(t *Targeting, geoURNs, employerExclusions []string) 
 		return nil, err
 	}
 	// Not a create: the create-only facets (#975) stay unknown here, as before they existed.
-	clean, err := validateTargeting(t, employerExclusions, false)
+	clean, err := validateTargeting(t, employerExclusions, facetScope{search: searchFacets})
 	if err != nil {
 		return nil, err
 	}

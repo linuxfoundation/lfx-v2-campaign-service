@@ -12,6 +12,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // ReadTargeting implements service.TargetingReader for LinkedIn (#851): one account-scoped GET of
@@ -144,6 +145,11 @@ func linkedinTargetingNotEditable(campaign *model.Campaign, settings *linkedin.C
 	// them, so say that rather than PrepareTargetingUpdate's "unknown facet".
 	if used := linkedin.ExtraTargetingFacetsUsed(targeting); len(used) > 0 {
 		return "this campaign targets by " + strings.Join(used, ", ") + ", which the targeting update does not carry; change its targeting in LinkedIn Campaign Manager"
+	}
+	// The search-based facets (#1015) can be updated only where their deployment gate is on.
+	if used := linkedin.SearchTargetingFacetsUsed(targeting); len(used) > 0 && !linkedinSearchTargetingFacetsEnabled() {
+		return "this campaign targets by " + strings.Join(used, ", ") + ", which this deployment's targeting update does not send (" +
+			constants.EnvLinkedInAdsSearchTargetingFacetsEnabled + " is not \"true\"); change its targeting in LinkedIn Campaign Manager"
 	}
 	if _, err := linkedin.PrepareTargetingUpdate(targeting, current.GeoURNs, exclusions); err != nil {
 		reason, ok := linkedin.TargetingUpdateReason(err)

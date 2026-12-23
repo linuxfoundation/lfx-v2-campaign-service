@@ -2215,6 +2215,20 @@ targeting update lever (`PATCH .../targeting`) does not accept them: there they 
 as before, and the targeting read reports a campaign carrying any of them as not editable, saying
 why. Values follow LinkedIn's "Targeting Criteria Facet URNs"; not yet sent to a live account.
 
+```
+targeting.include[] / targeting.exclude may also name, at create and on PATCH .../targeting (#1015):
+  schools, employersPast, followedCompanies — urn:li:organization:<id>
+  degrees                                  — urn:li:degree:<id>
+  fieldsOfStudy                            — urn:li:fieldOfStudy:<id>
+  titlesPast                               — urn:li:title:<id>
+```
+
+Behind `LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` (off by default). While it is not exactly
+`"true"`, a create or an update naming any of them is refused with a 400 before anything is sent,
+and the targeting read reports a campaign carrying any of them as not editable. Included
+`titlesPast` and `employersPast` follow the `titles` and `employers` combination rules. The
+typeahead (`facet=`) serves all six whatever the flag. Not yet sent to a live account.
+
 #### LinkedInConfig Lead Gen Form campaigns (#664)
 
 ```

@@ -9941,20 +9941,26 @@ type CampaignCreateInputRequestBody struct {
 	// genders (urn:li:gender:FEMALE or MALE), both only under include, and
 	// yearsOfExperienceRanges (at most two of urn:li:yearsOfExperience:1 to 12, a
 	// lower and an optional upper limit); while that flag is off, a targeting
-	// naming any of them is refused with a 400 before any job exists. Set, it
-	// replaces targetingProfile and the fixed job-function and seniority
-	// targeting; the config's employerExclusions still join exclude.employers.
-	// Refused with a 400 before any job exists: a targeting with an unknown key (a
-	// misspelled exclude) or the wrong JSON shape, an unknown facet, a malformed
-	// value, an empty clause or facet, more than 100 values in a facet (200 for
-	// employers), a value both included and excluded (audienceMatchingSegments and
-	// dynamicSegments count as one facet here), staffCountRanges both included and
-	// excluded, titles included with seniorities or jobFunctions, employers
-	// included with industries or staffCountRanges, an employerExclusions that is
-	// not an array of strings or holds a null, an included employer that is also
-	// in employerExclusions, more than 200 employers in exclude.employers once
-	// employerExclusions is merged, and any targeting while the deployment has not
-	// set LINKEDIN_ADS_TARGETING_ENABLED. A campaign found by name in the campaign
+	// naming any of them is refused with a 400 before any job exists. With
+	// LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) a create and
+	// update-campaign-targeting also take schools, employersPast and
+	// followedCompanies (urn:li:organization:<id>), degrees (urn:li:degree:<id>),
+	// fieldsOfStudy (urn:li:fieldOfStudy:<id>) and titlesPast (urn:li:title:<id>),
+	// under include or exclude; while that flag is off, a targeting naming any of
+	// them is refused with a 400. Set, it replaces targetingProfile and the fixed
+	// job-function and seniority targeting; the config's employerExclusions still
+	// join exclude.employers. Refused with a 400 before any job exists: a
+	// targeting with an unknown key (a misspelled exclude) or the wrong JSON
+	// shape, an unknown facet, a malformed value, an empty clause or facet, more
+	// than 100 values in a facet (200 for employers), a value both included and
+	// excluded (audienceMatchingSegments and dynamicSegments count as one facet
+	// here), staffCountRanges both included and excluded, titles included with
+	// seniorities or jobFunctions, employers included with industries or
+	// staffCountRanges, an employerExclusions that is not an array of strings or
+	// holds a null, an included employer that is also in employerExclusions, more
+	// than 200 employers in exclude.employers once employerExclusions is merged,
+	// and any targeting while the deployment has not set
+	// LINKEDIN_ADS_TARGETING_ENABLED. A campaign found by name in the campaign
 	// group is not given targeting: with targeting set, the create stops there,
 	// before any conversion, image, dark post or creative, and fails with the
 	// campaign recorded for reconciliation (linkedin targeting NOT applied to
@@ -10771,7 +10777,9 @@ type LinkedinTargetingUpdateRequestBody struct {
 	// ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets:
 	// skills, groups, industries, titles, seniorities, jobFunctions, employers,
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
-	// dynamicSegments.
+	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
+	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies.
 	Include []map[string][]string `form:"include" json:"include" xml:"include"`
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.

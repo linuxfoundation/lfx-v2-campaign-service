@@ -6468,6 +6468,16 @@ accepting the three only while the gate is on, so an unknown-facet refusal lists
 `linkedinTargetingNotEditable` reports a live campaign carrying any of them as not editable, since
 the update lever does not carry them.
 
+**LinkedIn search-based targeting facets (#1015).** Same file. `schools`, `degrees`,
+`fieldsOfStudy`, `titlesPast`, `employersPast` and `followedCompanies`
+(`linkedin.SearchTargetingFacetsUsed`) are refused by name while
+`LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` is off: at create by
+`linkedinSearchTargetingFacetsGate` in `linkedinTargeting`, and on the update lever in
+`WriteTargeting` before `linkedin.PrepareGatedTargetingUpdate`, so neither sends anything.
+Validation takes the gate too, so an unknown-facet refusal lists them only while it is on.
+`linkedinTargetingNotEditable` reports a campaign carrying any of them as not editable while the
+gate is off.
+
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused
 with a manual bid. `checkLeadGenShape` refuses a `leadGenForm` or `leadGenCallToAction` that is not a
