@@ -1427,6 +1427,12 @@ and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrat
 Gen takes a target ROAS (sent as the standalone `targetRoas`); off, the client refuses it as before.
 `googleads_dg_target_roas_test.go` pins create and live change with the flag on and off.
 
+`GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` (C27, #1093; `googleAdsTargetImpressionShareEnabled`)
+is not a dispatch-time refusal either: `Dispatch` passes it as `CampaignInput.TargetImpressionShare`
+with the three config fields (`impressionShareLocation`, `impressionSharePercent`,
+`maxCpcBidLimit`). The bid strategy lever does not pass it, so the live change never offers the
+strategy. `googleads_target_impression_share_test.go` pins the gate and the create payload.
+
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (C9, #1006; `googleAdsDisplayManualCPCEnabled`) is not a
 `Dispatch` refusal: it is passed to the client as `CampaignInput.DisplayManualCPC`, whose preflight
 refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. Each

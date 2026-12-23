@@ -1387,6 +1387,15 @@ app:
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to target impression share on a Search create
+    # (C27, #1093): googleAdsConfig.biddingStrategy "target-impression-share"
+    # with its REQUIRED impressionShareLocation, impressionSharePercent and
+    # maxCpcBidLimit, sent as campaign.targetImpressionShare. Off until a
+    # validateOnly probe accepts it; while off the strategy is refused before
+    # anything upstream exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to manual CPC on a Display create (C9, #1006):
     # googleAdsConfig.biddingStrategy "manual-cpc" with a REQUIRED cpcBid (or
     # displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Off

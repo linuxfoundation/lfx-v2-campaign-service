@@ -1257,6 +1257,15 @@ const (
 	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
 	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
 
+	// EnvGoogleAdsTargetImpressionShareEnabled opts a deployment IN to target impression share
+	// on a Search create (C27, #1093): googleAdsConfig.biddingStrategy
+	// "target-impression-share" with its required impressionShareLocation,
+	// impressionSharePercent and maxCpcBidLimit, sent as campaign.targetImpressionShare. Only
+	// the exact value "true" enables it; otherwise the strategy is refused before anything
+	// upstream exists. The live bid strategy change does not offer it. Off until a
+	// validateOnly probe accepts it (#1093).
+	EnvGoogleAdsTargetImpressionShareEnabled = "GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED"
+
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
 	// (#497), displayDemographics (#499) and googleAdsConfig.demandGenDemographics (#498, whose

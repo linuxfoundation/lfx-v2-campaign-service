@@ -34,6 +34,10 @@ const (
 	biddingTargetCPA               = "target-cpa"
 	biddingMaximizeConversionValue = "maximize-conversion-value"
 	biddingTargetROAS              = "target-roas"
+	// biddingTargetImpressionShare is Search's target impression share (C27, #1093), offered at
+	// create only while GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED is on; see
+	// targetImpressionShare.
+	biddingTargetImpressionShare = "target-impression-share"
 )
 
 const (
@@ -142,6 +146,24 @@ type maximizeConversionValue struct {
 	TargetRoas float64 `json:"targetRoas,omitempty"`
 }
 
+// targetImpressionShare is Google's TargetImpressionShare strategy (C27, #1093): bid to show
+// in a page location for a fraction of the auctions, under a CPC ceiling. All three are
+// REQUIRED here (validateImpressionShare): Google defaults a missing ceiling, and a strategy
+// that bids to "show up" with no cap is the one this client must not send by omission.
+// NOT PROBED: the probe is listed on #1093.
+type targetImpressionShare struct {
+	Location               string `json:"location"`
+	LocationFractionMicros int64  `json:"locationFractionMicros"`
+	CPCBidCeilingMicros    int64  `json:"cpcBidCeilingMicros"`
+}
+
+// impressionShareLocations maps the caller's location spelling to Google's enum.
+var impressionShareLocations = map[string]string{
+	"anywhere-on-page":     "ANYWHERE_ON_PAGE",
+	"top-of-page":          "TOP_OF_PAGE",
+	"absolute-top-of-page": "ABSOLUTE_TOP_OF_PAGE",
+}
+
 // biddingFields is the bidding half of a campaign create payload, embedded ANONYMOUSLY into
 // both channel payloads so its JSON keys flatten into the campaign object.
 //
@@ -162,6 +184,9 @@ type biddingFields struct {
 	// TargetRoas is set on Demand Gen only, behind GOOGLE_ADS_DG_TARGET_ROAS_ENABLED; see
 	// targetROAS and biddingPlan.standaloneTargetROAS.
 	TargetRoas *targetROAS `json:"targetRoas,omitempty"`
+	// TargetImpressionShare is set on Search only, behind
+	// GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED (C27); see targetImpressionShare.
+	TargetImpressionShare *targetImpressionShare `json:"targetImpressionShare,omitempty"`
 }
 
 // biddingPlan is the validated, resolved bidding intent: which strategy, its target if it
@@ -191,6 +216,9 @@ type biddingPlan struct {
 	// than as maximizeConversionValue.targetRoas. Set on Demand Gen only (C8), which reaches a
 	// target ROAS only with GOOGLE_ADS_DG_TARGET_ROAS_ENABLED on; see targetROAS.
 	standaloneTargetROAS bool
+	// impressionShare is the resolved target impression share, set only under
+	// biddingTargetImpressionShare (C27).
+	impressionShare *targetImpressionShare
 }
 
 // fields renders the plan as the payload half of a campaign create. Exactly one strategy
@@ -214,6 +242,8 @@ func (p biddingPlan) fields() biddingFields {
 			break
 		}
 		f.MaximizeConversionValue = &maximizeConversionValue{TargetRoas: p.targetROAS}
+	case biddingTargetImpressionShare:
+		f.TargetImpressionShare = p.impressionShare
 	}
 	return f
 }
@@ -235,6 +265,10 @@ func (p biddingPlan) biddingOptimizesConversions() bool {
 // omitted does not claim one.
 func (p biddingPlan) describe() string {
 	switch {
+	case p.impressionShare != nil:
+		return fmt.Sprintf("%s, %g%% %s, max CPC %.2f", p.strategy,
+			float64(p.impressionShare.LocationFractionMicros)/10_000, p.impressionShare.Location,
+			float64(p.impressionShare.CPCBidCeilingMicros)/microsPerUnit)
 	case p.targetCPAMicros != 0:
 		return fmt.Sprintf("%s, target CPA %.2f", p.strategy, float64(p.targetCPAMicros)/microsPerUnit)
 	case p.targetROAS != 0:
@@ -415,6 +449,13 @@ var searchBiddingStrategies = map[string]bool{
 	biddingTargetROAS:              true,
 }
 
+// searchBiddingStrategiesWithImpressionShare is searchBiddingStrategies plus target impression
+// share, the set a Search CREATE takes while GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED is on
+// (C27, #1093). NOT PROBED: the probe is listed on #1093. The live bid strategy change keeps
+// searchBiddingStrategies (biddingStrategiesFor).
+var searchBiddingStrategiesWithImpressionShare = unionStrategies(searchBiddingStrategies,
+	map[string]bool{biddingTargetImpressionShare: true})
+
 // biddingSetIsLiveVerified reports whether this channel's strategy set was settled by a
 // validateOnly campaigns:mutate against the live API, rather than read off Google's
 // published documentation.
@@ -443,7 +484,7 @@ func biddingSetIsLiveVerified(kind string) bool {
 // first strategy a channel accepts that Search does not would have been reported as an
 // unknown NAME, which is an over-refusal of a create Google would have taken. The union
 // cannot under-report, and it cannot drift, because there is no second list to maintain.
-var knownBiddingStrategies = unionStrategies(searchBiddingStrategies, demandGenBiddingStrategies, performanceMaxBiddingStrategies, videoBiddingStrategies, displayBiddingStrategies)
+var knownBiddingStrategies = unionStrategies(searchBiddingStrategiesWithImpressionShare, demandGenBiddingStrategies, performanceMaxBiddingStrategies, videoBiddingStrategies, displayBiddingStrategies)
 
 // unionStrategies collects every name in the given sets into a new map. A new map, not one of
 // the inputs: the result is a distinct concept from any single channel's set, and sharing
@@ -511,6 +552,9 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		}
 	default:
 		allowed = searchBiddingStrategies
+		if in.TargetImpressionShare {
+			allowed = searchBiddingStrategiesWithImpressionShare
+		}
 	}
 
 	if !knownBiddingStrategies[strategy] {
@@ -542,6 +586,9 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 			if in.DisplayManualCPC {
 				reason = "the automated strategies verified by a validateOnly probe, and manual CPC, enabled on this deployment (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED) but not yet probed"
 			}
+		}
+		if strategy == biddingTargetImpressionShare && kind == campaignKindSearch {
+			reason = "target impression share is off on this deployment (GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED), not refused by Google"
 		}
 		if !biddingSetIsLiveVerified(kind) {
 			reason = "a set read off Google's published documentation for this channel; this client has NOT yet verified it against the live API, and sending an unverified strategy fails AFTER the budget is created"
@@ -585,6 +632,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		return biddingPlan{}, fmt.Errorf("google-ads: the %q bidding strategy requires a target ROAS; supply TargetROAS, or use %q to bid for value with no target", biddingTargetROAS, biddingMaximizeConversionValue)
 	}
 
+	impressionShare, err := validateImpressionShare(strategy, in)
+	if err != nil {
+		return biddingPlan{}, err
+	}
 	targetCPAMicros, err := validateTargetCPA(in.TargetCPA)
 	if err != nil {
 		return biddingPlan{}, err
@@ -655,6 +706,42 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		standaloneTargetCPA: kind == campaignKindDemandGen || kind == campaignKindDisplay,
 		// Reached with a target only while the Demand Gen flag is on; see the refusal above.
 		standaloneTargetROAS: kind == campaignKindDemandGen,
+		impressionShare:      impressionShare,
+	}, nil
+}
+
+// validateImpressionShare resolves the target impression share fields (C27, #1093). Each is
+// REFUSED under any other strategy rather than dropped, and REQUIRED under
+// biddingTargetImpressionShare, which validateBiddingPlan admits only on Search with the flag on.
+func validateImpressionShare(strategy string, in CampaignInput) (*targetImpressionShare, error) {
+	set := in.ImpressionShareLocation != "" || in.ImpressionSharePercent != 0 || in.MaxCPCBidLimit != 0
+	if strategy != biddingTargetImpressionShare {
+		if set {
+			return nil, fmt.Errorf("google-ads: impressionShareLocation, impressionSharePercent and maxCpcBidLimit are used only by the %q bidding strategy, not %q; omit them, or choose that strategy", biddingTargetImpressionShare, strategy)
+		}
+		return nil, nil
+	}
+	location, ok := impressionShareLocations[strings.ToLower(strings.TrimSpace(in.ImpressionShareLocation))]
+	if !ok {
+		return nil, fmt.Errorf("google-ads: the %q bidding strategy requires impressionShareLocation, one of anywhere-on-page, top-of-page, absolute-top-of-page; got %q", biddingTargetImpressionShare, capForError(in.ImpressionShareLocation))
+	}
+	p := in.ImpressionSharePercent
+	if math.IsNaN(p) || math.IsInf(p, 0) || p < 1 || p > 100 {
+		return nil, fmt.Errorf("google-ads: the %q bidding strategy requires impressionSharePercent between 1 and 100, got %v", biddingTargetImpressionShare, p)
+	}
+	if in.MaxCPCBidLimit == 0 {
+		return nil, fmt.Errorf("google-ads: the %q bidding strategy requires maxCpcBidLimit, the most it may bid per click in the account currency (Google would otherwise bid with no cap)", biddingTargetImpressionShare)
+	}
+	ceiling, err := validateCPCBid(in.MaxCPCBidLimit)
+	if err != nil {
+		return nil, fmt.Errorf("google-ads: maxCpcBidLimit: %w", err)
+	}
+	// A percent of the auctions as micros of a fraction: 65 is 650,000. Rounded, as every
+	// micros conversion here is.
+	return &targetImpressionShare{
+		Location:               location,
+		LocationFractionMicros: int64(math.Round(p * 10_000)),
+		CPCBidCeilingMicros:    ceiling,
 	}, nil
 }
 

@@ -285,6 +285,10 @@ Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`),
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
 exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
 
+`GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` defaults to `"false"` (C27, #1093) and gates
+`target-impression-share` on a Search create, sent as `targetImpressionShare`. Not yet probed. Only
+exactly `"true"` enables it; off, the strategy is refused before anything upstream exists.
+
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` defaults to `"false"` (C9, #1006) and gates manual CPC on a
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.

@@ -4922,6 +4922,15 @@ client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DAT
 
 ## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
 
+**Search target impression share (C27, #1093).** `GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED`,
+passed as `CampaignInput.TargetImpressionShare`, adds `target-impression-share` to a Search
+create's set (`searchBiddingStrategiesWithImpressionShare`; `knownBiddingStrategies` is built from
+it). `validateImpressionShare` requires `ImpressionShareLocation`, `ImpressionSharePercent` (1..100,
+sent as `locationFractionMicros`, 65 is 650,000) and `MaxCPCBidLimit` (under `validateCPCBid`,
+sent as `cpcBidCeilingMicros`), and refuses them under any other strategy. `biddingStrategiesFor`
+keeps `searchBiddingStrategies`, so `PlanBidStrategyChange` refuses it as not offered. Not
+probed; the probe is on #1093.
+
 **Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
 as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and
 `AllowedBidStrategies`, adds `target-roas` (and a target under `maximize-conversion-value`) to
