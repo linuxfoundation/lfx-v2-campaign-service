@@ -1202,6 +1202,7 @@ const (
 	opToggleMetaAdSetStatus        = "toggle_meta_ad_set_status"
 	opReadMetaAds                  = "read_meta_ads"
 	opToggleMetaAdStatus           = "toggle_meta_ad_status"
+	opAddMetaAd                    = "add_meta_ad"
 	opToggleRedditAdGroupStatus    = "toggle_reddit_ad_group_status"
 	opToggleRedditAdStatus         = "toggle_reddit_ad_status"
 	opToggleLinkedInCreativeStatus = "toggle_linkedin_creative_status"

@@ -1047,6 +1047,13 @@ openssl rand -base64 32
   endpoint answers 400. A campaign resume honours a per-ad deliberate-pause
   record whatever this says. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_AD_ADD_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `add-meta-ad` (#1105, `POST .../campaigns/{id}/meta-ads`): one new ad,
+  created PAUSED, in the ad set this service created for a Meta campaign,
+  optionally activated. Replacing (pausing) another ad also needs
+  `META_AD_PAUSE_ENABLED`. Only the exact value `true` enables it; off, the
+  endpoint answers 400. It has not run against a live ad account. The chart
+  sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_AD_SCHEDULE_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.adSchedule` (#550): days and whole hours, in the ad
   account's time zone, sent as the ad set's `adset_schedule` with

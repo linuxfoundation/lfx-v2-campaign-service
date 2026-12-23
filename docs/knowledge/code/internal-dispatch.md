@@ -2841,6 +2841,25 @@ foreign → an ordinary error, nothing written) and activates through
 `meta.Client.ActivateCampaignHolding`, which leaves those ads (and a held ad set) untouched.
 `ReadMetaAds` sets `DeliberatelyPaused` for an ad of the recorded ad set on that record.
 
+## Meta ad add (`meta_ad_add.go`, #1105)
+
+`MetaDispatcher.AddMetaAd` implements `service.MetaAdAdder`: one ad in the campaign's recorded ad set.
+Before any write, in this order:
+
+- The row: a valid campaign id, an ad set (none means adopted or never fully created), and a config
+  snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
+  carousel is refused by the snapshot's or the result's format, and a lead form must match the result's.
+- The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
+  `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.
+- Meta: `openMetaAdSet`, `metaClosedStatus`, the campaign's objective against the snapshot's, the replaced
+  ad (`GetAdState`), the ad count (`CountAdSetAds`, the new variant number less one), the Instant Form.
+
+A campaign that cannot take the ad is `ErrMetaAdAddUnfit` (409), a bad request `ErrMetaAdAddInvalid`
+(400), too little time `ErrMetaAdAddNoTime` (503). The client is built here, not cached, because the
+creative needs the connection's `page_id`. `metaAdAddWording` turns the create's refusals into this
+endpoint's member names. A failure from the first upload on is a `*model.MetaAdAddWriteError`: its
+stage, whether the outcome is unconfirmed, and the ids known to exist.
+
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 
 `MetaDispatcher` implements `service.MetaAdReader` (`ReadMetaAds`), read-only. Window, `ad_set_id`

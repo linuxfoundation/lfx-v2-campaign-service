@@ -233,6 +233,28 @@ type ToggleMetaAdStatusRequestBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// AddMetaAdRequestBody is the type of the "lfx-v2-campaign-service-briefs"
+// service "add-meta-ad" endpoint HTTP request body.
+type AddMetaAdRequestBody struct {
+	// The ad's primary text: required, at most 125 characters.
+	PrimaryText *string `form:"primary_text,omitempty" json:"primary_text,omitempty" xml:"primary_text,omitempty"`
+	// The headline: required, at most 40 characters.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// Optional link description, at most 30 characters.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Optional image stored for THIS brief (upload-creative-asset). With
+	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
+	// link ad, as at create.
+	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
+	// Optional MP4 stored for THIS brief. Not on a lead form campaign.
+	VideoAssetID *string `form:"video_asset_id,omitempty" json:"video_asset_id,omitempty" xml:"video_asset_id,omitempty"`
+	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
+	Activate *bool `form:"activate,omitempty" json:"activate,omitempty" xml:"activate,omitempty"`
+	// Optional id of an ad of the campaign's recorded ad set to pause once the new
+	// ad is ACTIVE.
+	ReplacesAdID *string `form:"replaces_ad_id,omitempty" json:"replaces_ad_id,omitempty" xml:"replaces_ad_id,omitempty"`
+}
+
 // ToggleRedditAdGroupStatusRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-group-status"
 // endpoint HTTP request body.
@@ -2158,6 +2180,30 @@ type ToggleMetaAdStatusResponseBody struct {
 	// whose outcome is unknown is never a 200: it is a 503 saying the change is
 	// unconfirmed.)
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+}
+
+// AddMetaAdResponseBody is the type of the "lfx-v2-campaign-service-briefs"
+// service "add-meta-ad" endpoint HTTP response body.
+type AddMetaAdResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The campaign's recorded ad set, which the new ad is in
+	AdSetID string `form:"ad_set_id" json:"ad_set_id" xml:"ad_set_id"`
+	// The NEW ad's id: the id toggle-meta-ad-status takes.
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// The new ad's creative.
+	CreativeID string `form:"creative_id" json:"creative_id" xml:"creative_id"`
+	// The video uploaded for the new ad. Absent without `video_asset_id`.
+	VideoID *string `form:"video_id,omitempty" json:"video_id,omitempty" xml:"video_id,omitempty"`
+	// The new ad's configured status: PAUSED, or ACTIVE when `activate` was true
+	// and Meta confirmed it.
+	Status string `form:"status" json:"status" xml:"status"`
+	// The ad `replaces_ad_id` named, now PAUSED. Absent when nothing was replaced.
+	ReplacedAdID *string `form:"replaced_ad_id,omitempty" json:"replaced_ad_id,omitempty" xml:"replaced_ad_id,omitempty"`
+	// The pause of the replaced ad, as toggle-meta-ad-status reports it: APPLIED,
+	// or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when
+	// nothing was replaced.
+	ReplacedOutcome *string `form:"replaced_outcome,omitempty" json:"replaced_outcome,omitempty" xml:"replaced_outcome,omitempty"`
 }
 
 // ListRedditCampaignEntitiesResponseBody is the type of the
@@ -6736,6 +6782,99 @@ type ToggleMetaAdStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-status" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ToggleMetaAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "BadRequest" error.
+type AddMetaAdBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Conflict" error.
+type AddMetaAdConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AddMetaAdServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type AddMetaAdServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "InternalServerError" error.
+type AddMetaAdInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "NotFound" error.
+type AddMetaAdNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type AddMetaAdPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PreconditionFailed" error.
+type AddMetaAdPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PreconditionRequired" error.
+type AddMetaAdPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Unauthorized" error.
+type AddMetaAdUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -14673,6 +14812,22 @@ func NewToggleMetaAdStatusResponseBody(res *lfxv2campaignservicebriefs.MetaAdSta
 	return body
 }
 
+// NewAddMetaAdResponseBody builds the HTTP response body from the result of
+// the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdResponseBody(res *lfxv2campaignservicebriefs.MetaAdAdd) *AddMetaAdResponseBody {
+	body := &AddMetaAdResponseBody{
+		CampaignID:      res.CampaignID,
+		AdSetID:         res.AdSetID,
+		AdID:            res.AdID,
+		CreativeID:      res.CreativeID,
+		VideoID:         res.VideoID,
+		Status:          res.Status,
+		ReplacedAdID:    res.ReplacedAdID,
+		ReplacedOutcome: res.ReplacedOutcome,
+	}
+	return body
+}
+
 // NewListRedditCampaignEntitiesResponseBody builds the HTTP response body from
 // the result of the "list-reddit-campaign-entities" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -19497,6 +19652,106 @@ func NewToggleMetaAdStatusPreconditionRequiredResponseBody(res *lfxv2campaignser
 // "lfx-v2-campaign-service-briefs" service.
 func NewToggleMetaAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ToggleMetaAdStatusUnauthorizedResponseBody {
 	body := &ToggleMetaAdStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdBadRequestResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *AddMetaAdBadRequestResponseBody {
+	body := &AddMetaAdBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdConflictResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *AddMetaAdConflictResponseBody {
+	body := &AddMetaAdConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewAddMetaAdServiceUnavailableResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *AddMetaAdServiceUnavailableResponseBody {
+	body := &AddMetaAdServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdInternalServerErrorResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *AddMetaAdInternalServerErrorResponseBody {
+	body := &AddMetaAdInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdNotFoundResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *AddMetaAdNotFoundResponseBody {
+	body := &AddMetaAdNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdPayloadTooLargeResponseBody builds the HTTP response body from
+// the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *AddMetaAdPayloadTooLargeResponseBody {
+	body := &AddMetaAdPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdPreconditionFailedResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *AddMetaAdPreconditionFailedResponseBody {
+	body := &AddMetaAdPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdPreconditionRequiredResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *AddMetaAdPreconditionRequiredResponseBody {
+	body := &AddMetaAdPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdUnauthorizedResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *AddMetaAdUnauthorizedResponseBody {
+	body := &AddMetaAdUnauthorizedResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -24335,6 +24590,32 @@ func NewToggleMetaAdStatusPayload(body *ToggleMetaAdStatusRequestBody, projectID
 	return v
 }
 
+// NewAddMetaAdPayload builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint payload.
+func NewAddMetaAdPayload(body *AddMetaAdRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.AddMetaAdPayload {
+	v := &lfxv2campaignservicebriefs.AddMetaAdPayload{
+		PrimaryText:  *body.PrimaryText,
+		Headline:     *body.Headline,
+		Description:  body.Description,
+		ImageAssetID: body.ImageAssetID,
+		VideoAssetID: body.VideoAssetID,
+		ReplacesAdID: body.ReplacesAdID,
+	}
+	if body.Activate != nil {
+		v.Activate = *body.Activate
+	}
+	if body.Activate == nil {
+		v.Activate = false
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
 // NewListRedditCampaignEntitiesPayload builds a lfx-v2-campaign-service-briefs
 // service list-reddit-campaign-entities endpoint payload.
 func NewListRedditCampaignEntitiesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ListRedditCampaignEntitiesPayload {
@@ -25585,6 +25866,51 @@ func ValidateToggleMetaAdStatusRequestBody(body *ToggleMetaAdStatusRequestBody) 
 	if body.Status != nil {
 		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	return
+}
+
+// ValidateAddMetaAdRequestBody runs the validations defined on
+// AddMetaAdRequestBody
+func ValidateAddMetaAdRequestBody(body *AddMetaAdRequestBody) (err error) {
+	if body.PrimaryText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("primary_text", "body"))
+	}
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if body.PrimaryText != nil {
+		if utf8.RuneCountInString(*body.PrimaryText) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", *body.PrimaryText, utf8.RuneCountInString(*body.PrimaryText), 1, true))
+		}
+		if utf8.RuneCountInString(*body.PrimaryText) > 125 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", *body.PrimaryText, utf8.RuneCountInString(*body.PrimaryText), 125, false))
+		}
+	}
+	if body.Headline != nil {
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Headline) > 40 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 40, false))
+		}
+	}
+	if body.Description != nil {
+		if utf8.RuneCountInString(*body.Description) > 30 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.description", *body.Description, utf8.RuneCountInString(*body.Description), 30, false))
+		}
+	}
+	if body.ImageAssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+	}
+	if body.VideoAssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.video_asset_id", *body.VideoAssetID, goa.FormatUUID))
+	}
+	if body.ReplacesAdID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_ad_id", *body.ReplacesAdID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.ReplacesAdID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.replaces_ad_id", *body.ReplacesAdID, utf8.RuneCountInString(*body.ReplacesAdID), 32, false))
 		}
 	}
 	return

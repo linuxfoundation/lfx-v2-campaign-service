@@ -2661,6 +2661,20 @@ the fixed client messages are templated by `metaLeverNoun` ("ad set"/"ad sets", 
 ad-set strings unchanged. `classifyMetaAdSetError` has a `toggle_ad` verb mapping the ad sentinels
 (`ErrMetaAdInvalid` 400, `ErrMetaAdNotInAdSet`/`ErrMetaAdNotRecorded`/`ErrMetaAdUnwritable` 409).
 `ToggleCampaignStatus` maps `ErrMetaHeldAdActive` to 409 next to `ErrMetaHeldAdSetActive`.
+## Meta ad add (`meta_ad_add.go`, #1105)
+
+`BriefService.AddMetaAd` serves `add-meta-ad` through the optional `MetaAdAdder`
+(`Orchestrator.AddMetaAd`, op `add_meta_ad`, under `creativeAddCallTimeout`). It refuses with 400 unless
+`META_AD_ADD_ENABLED` is exactly `"true"`, and a `replaces_ad_id` without `activate` or while
+`META_AD_PAUSE_ENABLED` is off. If-Match and the claim are as on the per-ad lever. Adding writes nothing
+to the row; it is checked again at the claimed version before success is reported.
+
+A replace releases the claim and calls `ToggleMetaAdStatus` for the old ad, only after the new ad is
+confirmed ACTIVE, so that lever records the deliberate pause; its failure keeps its status code and is
+prefixed with the new ad's id (`replacePauseErr`, shared with the LinkedIn add). `metaAdAddWriteErr`
+answers every failure after the first write with a 503 naming what exists; an unconfirmed one holds the
+claim for the cooldown.
+
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 
 `ListMetaAds` serves `list-meta-ads` through the optional `MetaAdReader` capability

@@ -2557,6 +2557,26 @@ var MetaAdStatusChange = Type("meta-ad-status-change", func() {
 	Required("campaign_id", "ad_set_id", "ad_id", "requested_status", "outcome")
 })
 
+// MetaAdAdd is the outcome of add-meta-ad (#1105).
+var MetaAdAdd = Type("meta-ad-add", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("ad_set_id", String, "The campaign's recorded ad set, which the new ad is in", func() { Example("120210000000000888") })
+	Attribute("ad_id", String, "The NEW ad's id: the id toggle-meta-ad-status takes.", func() { Example("120210000000001001") })
+	Attribute("creative_id", String, "The new ad's creative.", func() { Example("120210000000001002") })
+	Attribute("video_id", String, "The video uploaded for the new ad. Absent without `video_asset_id`.", func() { Example("9100000000001") })
+	Attribute("status", String, "The new ad's configured status: PAUSED, or ACTIVE when `activate` was true and Meta confirmed it.", func() {
+		Enum("PAUSED", "ACTIVE")
+		Example("PAUSED")
+	})
+	Attribute("replaced_ad_id", String, "The ad `replaces_ad_id` named, now PAUSED. Absent when nothing was replaced.", func() { Example("120210000000000999") })
+	Attribute("replaced_outcome", String, "The pause of the replaced ad, as toggle-meta-ad-status reports it: APPLIED, or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when nothing was replaced.", func() {
+		Enum("APPLIED", "ALREADY_IN_STATE")
+		Example("APPLIED")
+	})
+	Attribute("etag", String, "ETag header value: the campaign row's version after this call. Adding an ad records nothing on the row, so it is UNCHANGED unless a replace recorded the old ad's pause.")
+	Required("campaign_id", "ad_set_id", "ad_id", "creative_id", "status")
+})
+
 // RedditEntityStatusChange is the outcome of toggle-reddit-ad-group-status and
 // toggle-reddit-ad-status (cs#900).
 var RedditEntityStatusChange = Type("reddit-entity-status-change", func() {
@@ -4943,6 +4963,56 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/status")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("add-meta-ad", func() {
+		Description("Add ONE new ad to the ad set this service created for a Meta campaign (#1105), optionally activated and optionally replacing another ad. The creative and the ad are built as the create builds a variant: the same copy limits, the brief's event name and registration URL with the create's UTM parameters (utm_content variant-<n>, n the ads Meta lists in the ad set + 1), and a stored image or MP4 of THIS brief uploaded the create's way. The button, lead form, Instagram identity and Advantage+ creative setting come from the campaign's recorded configuration, so they are not in the request. " +
+			"Refused with 400 before anything else unless the deployment sets META_AD_ADD_ENABLED to exactly \"true\" (off by default: it has not run against a live ad account). A MUTATION on a live paid campaign, guarded like toggle-meta-ad-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief with no event name or usable registration URL. 409: an ADOPTED or carousel campaign, one whose recorded configuration cannot be used (or needs a feature this deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED, under another ad account than the connection's, or with another objective than recorded, and an Instant Form that is not ACTIVE or not the connection's Page's. " +
+			"The new ad is created PAUSED. `activate` true then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a later toggle-campaign-status ACTIVE activates it with the campaign's other ads, unless it is paused through toggle-meta-ad-status. REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise) and is READ before anything is created (409 when Meta reports it under another ad set, campaign or account, or DELETED or ARCHIVED). After the new ad is confirmed ACTIVE, the old one is paused exactly as toggle-meta-ad-status pauses it, which records the deliberate pause on the row; a failure of that pause is answered with toggle-meta-ad-status's status code (409 for a stale row) and a message that says the new ad WAS added and is ACTIVE. " +
+			"Every write is sent once and never retried. Too little time left before the first write is 503 saying nothing was created. After it, every failure is 503 naming what exists (the uploaded video, the creative, the ad) and saying when an outcome is UNCONFIRMED; then the write lock is held for a cooldown, and Meta Ads Manager must be checked before retrying, because a retry adds another ad. No Meta connection is 404; an unusable connection or one with no ad account or Page is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but Meta is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			ifMatchAttr()
+			Attribute("primary_text", String, "The ad's primary text: required, at most 125 characters.", func() {
+				MinLength(1)
+				MaxLength(125)
+				Example("Join the cloud native community in Amsterdam.")
+			})
+			Attribute("headline", String, "The headline: required, at most 40 characters.", func() {
+				MinLength(1)
+				MaxLength(40)
+				Example("KubeCon + CloudNativeCon Europe")
+			})
+			Attribute("description", String, "Optional link description, at most 30 characters.", func() { MaxLength(30) })
+			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset). With `video_asset_id` it is the video's thumbnail. Without either, the ad is a link ad, as at create.", func() { Format(FormatUUID) })
+			Attribute("video_asset_id", String, "Optional MP4 stored for THIS brief. Not on a lead form campaign.", func() { Format(FormatUUID) })
+			Attribute("activate", Boolean, "Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.", func() { Default(false) })
+			// Interpolated into a Graph path, so the Pattern is the transport's half of the
+			// path-injection guard meta.ValidateAdID repeats.
+			Attribute("replaces_ad_id", String, "Optional id of an ad of the campaign's recorded ad set to pause once the new ad is ACTIVE.", func() {
+				Pattern(`^[1-9][0-9]*$`)
+				MaxLength(32)
+				Example("120210000000000999")
+			})
+			Required("project_id", "brief_id", "campaign_id", "primary_text", "headline")
+		})
+		Result(MetaAdAdd)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ads")
 			Header("bearer_token:Authorization")
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })

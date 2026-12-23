@@ -17,14 +17,18 @@ import (
 // metaAdSetTarget is the ad set an edit writes, proven to be the one this service created for the
 // campaign, in the ad account the campaign was created under.
 type metaAdSetTarget struct {
-	client    *meta.Client
+	client *meta.Client
+	// res and creds are the connection client was built from, for a caller that needs a client of its
+	// own (AddMetaAd: this one carries no Page).
+	res       *resolved
+	creds     metaCreds
 	accountID string
 	adSetID   string
 	// settings is the campaign and its ad set as Meta reports them now; settings.AdSet is never nil.
 	settings *meta.CampaignSettings
 }
 
-// openMetaAdSet makes the identity checks the end-date and targeting edits share (#979, #981), all
+// openMetaAdSet makes the identity checks the end-date and targeting edits and the ad add share (#979, #981, #1105), all
 // before any write: the row records the account it was created under and an addressable ad set; the
 // connection resolves to that account; Meta reports the campaign under it, and the ad set under the
 // campaign. A row without an ad set (an ADOPTED campaign) is refused rather than resolved by listing
@@ -80,7 +84,7 @@ func (d *MetaDispatcher) openMetaAdSet(ctx context.Context, projectID string, pl
 		return nil, refuse("Meta does not report the ad set recorded for this campaign, so there is no "+what+" to change",
 			fmt.Errorf("ad set %s not reported", adSetID))
 	}
-	return &metaAdSetTarget{client: client, accountID: accountID, adSetID: adSetID, settings: settings}, nil
+	return &metaAdSetTarget{client: client, res: res, creds: creds, accountID: accountID, adSetID: adSetID, settings: settings}, nil
 }
 
 // metaClosedStatus returns why an edit of what must be refused for the campaign's or the ad set's

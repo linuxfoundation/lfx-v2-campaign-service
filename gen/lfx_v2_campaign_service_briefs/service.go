@@ -1435,6 +1435,50 @@ type Service interface {
 	// ADOPTED campaign, records nothing, since the campaign cascade never
 	// re-activates it. Any platform but Meta is 400.
 	ToggleMetaAdStatus(context.Context, *ToggleMetaAdStatusPayload) (res *MetaAdStatusChange, err error)
+	// Add ONE new ad to the ad set this service created for a Meta campaign
+	// (#1105), optionally activated and optionally replacing another ad. The
+	// creative and the ad are built as the create builds a variant: the same copy
+	// limits, the brief's event name and registration URL with the create's UTM
+	// parameters (utm_content variant-<n>, n the ads Meta lists in the ad set +
+	// 1), and a stored image or MP4 of THIS brief uploaded the create's way. The
+	// button, lead form, Instagram identity and Advantage+ creative setting come
+	// from the campaign's recorded configuration, so they are not in the request.
+	// Refused with 400 before anything else unless the deployment sets
+	// META_AD_ADD_ENABLED to exactly "true" (off by default: it has not run
+	// against a live ad account). A MUTATION on a live paid campaign, guarded like
+	// toggle-meta-ad-status: If-Match carries the campaign row's ETag (428 when
+	// missing, 412 when stale) and the campaign's write lock is held for the call.
+	// EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy
+	// over the create's limits, a stored asset that is missing or of the wrong
+	// kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a
+	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief with no
+	// event name or usable registration URL. 409: an ADOPTED or carousel campaign,
+	// one whose recorded configuration cannot be used (or needs a feature this
+	// deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED,
+	// under another ad account than the connection's, or with another objective
+	// than recorded, and an Instant Form that is not ACTIVE or not the
+	// connection's Page's. The new ad is created PAUSED. `activate` true then
+	// sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a
+	// later toggle-campaign-status ACTIVE activates it with the campaign's other
+	// ads, unless it is paused through toggle-meta-ad-status. REPLACE:
+	// `replaces_ad_id` names an ad of the same ad set to pause once the new one is
+	// ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise)
+	// and is READ before anything is created (409 when Meta reports it under
+	// another ad set, campaign or account, or DELETED or ARCHIVED). After the new
+	// ad is confirmed ACTIVE, the old one is paused exactly as
+	// toggle-meta-ad-status pauses it, which records the deliberate pause on the
+	// row; a failure of that pause is answered with toggle-meta-ad-status's status
+	// code (409 for a stale row) and a message that says the new ad WAS added and
+	// is ACTIVE. Every write is sent once and never retried. Too little time left
+	// before the first write is 503 saying nothing was created. After it, every
+	// failure is 503 naming what exists (the uploaded video, the creative, the ad)
+	// and saying when an outcome is UNCONFIRMED; then the write lock is held for a
+	// cooldown, and Meta Ads Manager must be checked before retrying, because a
+	// retry adds another ad. No Meta connection is 404; an unusable connection or
+	// one with no ad account or Page is 409; a problem with the LF system
+	// connection, stored-credential decryption or this service itself is 500. Any
+	// platform but Meta is 400.
+	AddMetaAd(context.Context, *AddMetaAdPayload) (res *MetaAdAdd, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status
 	// and toggle-reddit-ad-status accept — each with its live configured_status
@@ -2535,7 +2579,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [88]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [89]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2674,6 +2718,38 @@ type AddLinkedinCreativePayload struct {
 	// Optional LinkedIn creative id of this campaign to pause once the new
 	// creative is ACTIVE.
 	ReplacesCreativeID *string
+}
+
+// AddMetaAdPayload is the payload type of the lfx-v2-campaign-service-briefs
+// service add-meta-ad method.
+type AddMetaAdPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// The ad's primary text: required, at most 125 characters.
+	PrimaryText string
+	// The headline: required, at most 40 characters.
+	Headline string
+	// Optional link description, at most 30 characters.
+	Description *string
+	// Optional image stored for THIS brief (upload-creative-asset). With
+	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
+	// link ad, as at create.
+	ImageAssetID *string
+	// Optional MP4 stored for THIS brief. Not on a lead form campaign.
+	VideoAssetID *string
+	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
+	Activate bool
+	// Optional id of an ad of the campaign's recorded ad set to pause once the new
+	// ad is ACTIVE.
+	ReplacesAdID *string
 }
 
 // AddNegativeKeywordsPayload is the payload type of the
@@ -7069,6 +7145,34 @@ type MetaAd struct {
 	// renderer must accept an unknown value. Absent when Meta reported none or the
 	// value is not an enum token.
 	ConversionRateRanking *string
+}
+
+// MetaAdAdd is the result type of the lfx-v2-campaign-service-briefs service
+// add-meta-ad method.
+type MetaAdAdd struct {
+	// Campaign UUID
+	CampaignID string
+	// The campaign's recorded ad set, which the new ad is in
+	AdSetID string
+	// The NEW ad's id: the id toggle-meta-ad-status takes.
+	AdID string
+	// The new ad's creative.
+	CreativeID string
+	// The video uploaded for the new ad. Absent without `video_asset_id`.
+	VideoID *string
+	// The new ad's configured status: PAUSED, or ACTIVE when `activate` was true
+	// and Meta confirmed it.
+	Status string
+	// The ad `replaces_ad_id` named, now PAUSED. Absent when nothing was replaced.
+	ReplacedAdID *string
+	// The pause of the replaced ad, as toggle-meta-ad-status reports it: APPLIED,
+	// or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when
+	// nothing was replaced.
+	ReplacedOutcome *string
+	// ETag header value: the campaign row's version after this call. Adding an ad
+	// records nothing on the row, so it is UNCHANGED unless a replace recorded the
+	// old ad's pause.
+	Etag *string
 }
 
 type MetaAdReviewReason struct {

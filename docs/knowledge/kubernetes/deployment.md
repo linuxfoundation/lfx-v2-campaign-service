@@ -163,6 +163,10 @@ enables it; off, a create carrying the field is refused with a 400 before any jo
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
 resume honours a per-ad deliberate-pause record whatever the flag says.
 
+`META_AD_ADD_ENABLED` defaults to `"false"` (#1105) and opts a cluster in to `add-meta-ad`, which adds
+one ad to a live Meta campaign's ad set; off, that endpoint is a 400. Its replace also needs
+`META_AD_PAUSE_ENABLED`.
+
 `REDDIT_ENTITY_STATUS_ENABLED` defaults to `"false"` (cs#900) and opts a cluster in to
 `toggle-reddit-ad-group-status` and `toggle-reddit-ad-status`, which pause or resume one recorded
 ad group or ad of a Reddit campaign, and to their read-only list `list-reddit-campaign-entities`

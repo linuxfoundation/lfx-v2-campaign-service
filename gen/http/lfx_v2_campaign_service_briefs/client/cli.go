@@ -2513,6 +2513,117 @@ func BuildToggleMetaAdStatusPayload(lfxV2CampaignServiceBriefsToggleMetaAdStatus
 	return v, nil
 }
 
+// BuildAddMetaAdPayload builds the payload for the
+// lfx-v2-campaign-service-briefs add-meta-ad endpoint from CLI flags.
+func BuildAddMetaAdPayload(lfxV2CampaignServiceBriefsAddMetaAdBody *string, lfxV2CampaignServiceBriefsAddMetaAdProjectID *string, lfxV2CampaignServiceBriefsAddMetaAdBriefID *string, lfxV2CampaignServiceBriefsAddMetaAdCampaignID *string, lfxV2CampaignServiceBriefsAddMetaAdBearerToken *string, lfxV2CampaignServiceBriefsAddMetaAdIfMatch *string) (*lfxv2campaignservicebriefs.AddMetaAdPayload, error) {
+	var err error
+	var body AddMetaAdRequestBody
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddMetaAdBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"activate\": true,\n      \"description\": \"4yg\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe\",\n      \"image_asset_id\": \"d32559cc-3afb-4227-85fe-ff3066695ff7\",\n      \"primary_text\": \"Join the cloud native community in Amsterdam.\",\n      \"replaces_ad_id\": \"120210000000000999\",\n      \"video_asset_id\": \"2eef034a-24b1-4c82-9f9f-6e50909811cd\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.PrimaryText) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", body.PrimaryText, utf8.RuneCountInString(body.PrimaryText), 1, true))
+		}
+		if utf8.RuneCountInString(body.PrimaryText) > 125 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", body.PrimaryText, utf8.RuneCountInString(body.PrimaryText), 125, false))
+		}
+		if utf8.RuneCountInString(body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(body.Headline) > 40 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 40, false))
+		}
+		if body.Description != nil {
+			if utf8.RuneCountInString(*body.Description) > 30 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.description", *body.Description, utf8.RuneCountInString(*body.Description), 30, false))
+			}
+		}
+		if body.ImageAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+		}
+		if body.VideoAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.video_asset_id", *body.VideoAssetID, goa.FormatUUID))
+		}
+		if body.ReplacesAdID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_ad_id", *body.ReplacesAdID, "^[1-9][0-9]*$"))
+			if utf8.RuneCountInString(*body.ReplacesAdID) > 32 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.replaces_ad_id", *body.ReplacesAdID, utf8.RuneCountInString(*body.ReplacesAdID), 32, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsAddMetaAdProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsAddMetaAdBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsAddMetaAdCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsAddMetaAdBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsAddMetaAdIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.AddMetaAdPayload{
+		PrimaryText:  body.PrimaryText,
+		Headline:     body.Headline,
+		Description:  body.Description,
+		ImageAssetID: body.ImageAssetID,
+		VideoAssetID: body.VideoAssetID,
+		Activate:     body.Activate,
+		ReplacesAdID: body.ReplacesAdID,
+	}
+	{
+		var zero bool
+		if v.Activate == zero {
+			v.Activate = false
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildListRedditCampaignEntitiesPayload builds the payload for the
 // lfx-v2-campaign-service-briefs list-reddit-campaign-entities endpoint from
 // CLI flags.

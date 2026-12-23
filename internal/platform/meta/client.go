@@ -323,6 +323,9 @@ type Client struct {
 	// fields only so a test can shrink them.
 	videoWaitReserve time.Duration
 	videoAdReserve   time.Duration
+	// imageUploadRetries is how many times a throttled /adimages upload is sent again: retryMax,
+	// or none with WithSingleImageUpload.
+	imageUploadRetries int
 }
 
 // Option customizes a Client.
@@ -434,6 +437,8 @@ func NewClient(creds Credentials, account AccountConfig, opts ...Option) *Client
 		videoReadyWait:    defaultVideoReadyWait,
 		videoWaitReserve:  videoDeadlineReserve,
 		videoAdReserve:    videoAdReserve,
+
+		imageUploadRetries: retryMax,
 	}
 	for _, o := range opts {
 		o(c)
@@ -3121,9 +3126,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// input ordering — a surprising mismatch. A partially-specified variant is a
 	// caller error, so fail fast (consistent with every other up-front check here).
 	for i, v := range in.Variants {
-		needsText := !carousel || i == 0
-		if (needsText && strings.TrimSpace(v.PrimaryText) == "") || strings.TrimSpace(v.Headline) == "" {
-			return nil, domain.PreflightRefusalf("variant %d must have non-empty primary text and headline", i+1)
+		if err := checkVariantText(i, v, !carousel || i == 0); err != nil {
+			return nil, err
 		}
 	}
 	validVariants := in.Variants
@@ -3133,36 +3137,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// rejected at (non-fatal) creative creation — after the paid campaign/ad-set
 	// already exist — leaving an orphaned campaign with no ads. Fail fast instead.
 	for i, v := range validVariants {
-		if n := utf8.RuneCountInString(v.PrimaryText); n > maxPrimaryTextChars {
-			return nil, domain.PreflightRefusalf("variant %d primary text is %d characters; Meta allows at most %d", i+1, n, maxPrimaryTextChars)
-		}
-		if n := utf8.RuneCountInString(v.Headline); n > maxHeadlineChars {
-			return nil, domain.PreflightRefusalf("variant %d headline is %d characters; Meta allows at most %d", i+1, n, maxHeadlineChars)
-		}
-		if n := utf8.RuneCountInString(v.Description); n > maxDescriptionChars {
-			return nil, domain.PreflightRefusalf("variant %d description is %d characters; Meta allows at most %d", i+1, n, maxDescriptionChars)
-		}
-		// The ad-creative NAME is composed as "<EventName> - Variant N" and Meta caps
-		// ad-creative names at maxCreativeNameChars. Validate the COMPOSED name up
-		// front too — a long EventName would otherwise pass the copy checks, create
-		// the campaign + ad set, then fail at every creative (orphaning both).
-		creativeName := fmt.Sprintf("%s - Variant %d", strings.TrimSpace(in.EventName), i+1)
-		if n := utf8.RuneCountInString(creativeName); n > maxCreativeNameChars {
-			return nil, domain.PreflightRefusalf("variant %d ad-creative name is %d characters; Meta allows at most %d (shorten the event name)", i+1, n, maxCreativeNameChars)
-		}
-		// The OPTIONAL creative image is validated here, with the rest of the
-		// deterministic per-variant checks, so a malformed URL — or a variant naming
-		// BOTH an image URL and an image asset — fails before any paid resource
-		// exists rather than at the non-fatal per-variant creative create.
-		if err := validateVariantImage(v); err != nil {
-			return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
-		}
-		// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
-		if err := ValidateVideoVariant(i, v); err != nil {
+		if err := checkVariantLimits(i, v, in.EventName, in.LeadFormID); err != nil {
 			return nil, err
-		}
-		if variantHasVideo(v) && strings.TrimSpace(in.LeadFormID) != "" {
-			return nil, videoVariantInvalid(i, "a video variant cannot be combined with leadFormId; video lead ads are not supported")
 		}
 	}
 
@@ -4575,7 +4551,7 @@ func (c *Client) uploadImage(ctx context.Context, image []byte, contentType stri
 
 	for attempt := 0; ; attempt++ {
 		hash, retryIn, rerr := c.uploadImageAttempt(ctx, path, prefix, image, suffix, contentTypeHeader, attempt)
-		if retryIn < 0 || attempt >= retryMax {
+		if retryIn < 0 || attempt >= c.imageUploadRetries {
 			return hash, rerr
 		}
 		if serr := c.sleepFn(ctx, retryIn); serr != nil {
@@ -4937,6 +4913,52 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 		return "", creativeResp.ID, imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
 	}
 	return adResp.ID, creativeResp.ID, imageHash, nil
+}
+
+// checkVariantText refuses variant i (0-based) without a headline, or without primary text where
+// needsText (every variant but a carousel's later cards).
+func checkVariantText(i int, v AdVariant, needsText bool) error {
+	if (needsText && strings.TrimSpace(v.PrimaryText) == "") || strings.TrimSpace(v.Headline) == "" {
+		return domain.PreflightRefusalf("variant %d must have non-empty primary text and headline", i+1)
+	}
+	return nil
+}
+
+// checkVariantLimits is the rest of the pre-spend check of variant i (0-based), shared by the create
+// and by AddAd: Meta's copy and creative-name limits, and what its image or video may be.
+func checkVariantLimits(i int, v AdVariant, eventName, leadFormID string) error {
+	if n := utf8.RuneCountInString(v.PrimaryText); n > maxPrimaryTextChars {
+		return domain.PreflightRefusalf("variant %d primary text is %d characters; Meta allows at most %d", i+1, n, maxPrimaryTextChars)
+	}
+	if n := utf8.RuneCountInString(v.Headline); n > maxHeadlineChars {
+		return domain.PreflightRefusalf("variant %d headline is %d characters; Meta allows at most %d", i+1, n, maxHeadlineChars)
+	}
+	if n := utf8.RuneCountInString(v.Description); n > maxDescriptionChars {
+		return domain.PreflightRefusalf("variant %d description is %d characters; Meta allows at most %d", i+1, n, maxDescriptionChars)
+	}
+	// The ad-creative NAME is composed as "<EventName> - Variant N" and Meta caps
+	// ad-creative names at maxCreativeNameChars. Validate the COMPOSED name up
+	// front too — a long EventName would otherwise pass the copy checks, create
+	// the campaign + ad set, then fail at every creative (orphaning both).
+	creativeName := fmt.Sprintf("%s - Variant %d", strings.TrimSpace(eventName), i+1)
+	if n := utf8.RuneCountInString(creativeName); n > maxCreativeNameChars {
+		return domain.PreflightRefusalf("variant %d ad-creative name is %d characters; Meta allows at most %d (shorten the event name)", i+1, n, maxCreativeNameChars)
+	}
+	// The OPTIONAL creative image is validated here, with the rest of the
+	// deterministic per-variant checks, so a malformed URL — or a variant naming
+	// BOTH an image URL and an image asset — fails before any paid resource
+	// exists rather than at the non-fatal per-variant creative create.
+	if err := validateVariantImage(v); err != nil {
+		return domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
+	}
+	// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
+	if err := ValidateVideoVariant(i, v); err != nil {
+		return err
+	}
+	if variantHasVideo(v) && strings.TrimSpace(leadFormID) != "" {
+		return videoVariantInvalid(i, "a video variant cannot be combined with leadFormId; video lead ads are not supported")
+	}
+	return nil
 }
 
 func objectiveKeys() []string {
