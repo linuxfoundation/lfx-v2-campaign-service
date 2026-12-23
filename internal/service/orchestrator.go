@@ -4939,8 +4939,10 @@ type KeywordInsightsReader interface {
 	ReadAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error)
 }
 
-// MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's age+gender and placement
-// audience breakdowns for the campaigns a project OWNS, live from the platform. Type-asserted
+// MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's audience breakdowns for the
+// campaigns a project OWNS, live from the platform. dimensions names the breakdowns to read
+// (age_gender, placement, country, region, device, hour); none means age_gender and placement.
+// Type-asserted
 // like KeywordInsightsReader, so a dispatcher without it — every platform but Meta — yields
 // ErrKeywordInsightsUnsupported → 400, the same answer the Google audience read gives an
 // unsupported platform.

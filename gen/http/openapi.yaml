@@ -32783,7 +32783,7 @@ definitions:
                 format: double
             dimension:
                 type: string
-                description: 'Which breakdown this bucket belongs to: age_gender (Meta''s combined age,gender breakdown) placement (publisher_platform,platform_position), country, region, device (Meta''s device_platform) or hour (hour of day)'
+                description: 'Which breakdown this bucket belongs to: age_gender (Meta''s combined age,gender breakdown), placement (publisher_platform,platform_position), country, region, device (Meta''s device_platform) or hour (hour of day)'
                 example: region
                 enum:
                     - age_gender

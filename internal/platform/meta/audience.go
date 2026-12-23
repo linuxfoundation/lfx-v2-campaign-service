@@ -88,6 +88,12 @@ func audienceNameOK(s string) bool {
 // audienceHourRE is the hourly breakdown's value, e.g. "09:00:00 - 09:59:59".
 var audienceHourRE = regexp.MustCompile(`^([01][0-9]|2[0-3]):00:00 - ([01][0-9]|2[0-3]):59:59$`)
 
+// validAudienceHour accepts exactly one clock hour: both ends must name the same hour, which the
+// pattern alone cannot require (RE2 has no backreferences).
+func validAudienceHour(s string) bool {
+	return audienceHourRE.MatchString(s) && s[:2] == s[11:13]
+}
+
 // currencyRE is an ISO 4217 alphabetic code, the shape Meta's account_currency carries.
 var currencyRE = regexp.MustCompile(`^[A-Z]{3}$`)
 
@@ -132,7 +138,7 @@ var audienceBreakdowns = []audienceBreakdown{
 	{dimension: AudienceDimensionCountry, keys: []string{"country"}},
 	{dimension: AudienceDimensionRegion, keys: []string{"region"}, valueOK: audienceNameOK},
 	{dimension: AudienceDimensionDevice, keys: []string{"device_platform"}},
-	{dimension: AudienceDimensionHour, keys: []string{"hourly_stats_aggregated_by_advertiser_time_zone"}, valueOK: audienceHourRE.MatchString},
+	{dimension: AudienceDimensionHour, keys: []string{"hourly_stats_aggregated_by_advertiser_time_zone"}, valueOK: validAudienceHour},
 }
 
 // AudienceBucket is one breakdown segment's counters, summed across the scoped campaigns.

@@ -67,6 +67,7 @@ func TestGetAudienceInsights_SingleValueTrust(t *testing.T) {
 		{AudienceDimensionHour, hourKey, "23:00:00 - 23:59:59", true},
 		{AudienceDimensionHour, hourKey, "24:00:00 - 24:59:59", false},
 		{AudienceDimensionHour, hourKey, "9 AM", false},
+		{AudienceDimensionHour, hourKey, "09:00:00 - 10:59:59", false},
 		{AudienceDimensionDevice, "device_platform", "mobile web", false},
 		{AudienceDimensionCountry, "country", "unknown", true},
 	} {

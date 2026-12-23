@@ -1629,7 +1629,7 @@ var GoogleAdsAudience = Type("google-ads-audience", func() {
 // then has to split. The dimension values are named attributes instead, set only for the
 // dimension that carries them.
 var MetaAdsAudienceBucket = Type("meta-ads-audience-bucket", func() {
-	Attribute("dimension", String, "Which breakdown this bucket belongs to: age_gender (Meta's combined age,gender breakdown) placement (publisher_platform,platform_position), country, region, device (Meta's device_platform) or hour (hour of day)", func() { Enum("age_gender", "placement", "country", "region", "device", "hour") })
+	Attribute("dimension", String, "Which breakdown this bucket belongs to: age_gender (Meta's combined age,gender breakdown), placement (publisher_platform,platform_position), country, region, device (Meta's device_platform) or hour (hour of day)", func() { Enum("age_gender", "placement", "country", "region", "device", "hour") })
 	Attribute("age", String, "Meta's age bucket, verbatim (e.g. 25-34, 65+, Unknown). Present only on age_gender buckets.", func() { Example("25-34") })
 	Attribute("gender", String, "Meta's gender bucket, verbatim (male, female, unknown). Present only on age_gender buckets.", func() { Example("female") })
 	Attribute("publisher_platform", String, "Meta's publisher platform, verbatim (e.g. facebook, instagram, audience_network, messenger). Present only on placement buckets.", func() { Example("instagram") })

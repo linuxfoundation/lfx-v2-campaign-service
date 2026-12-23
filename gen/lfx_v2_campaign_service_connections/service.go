@@ -3485,7 +3485,7 @@ type MetaAdsAudience struct {
 
 type MetaAdsAudienceBucket struct {
 	// Which breakdown this bucket belongs to: age_gender (Meta's combined
-	// age,gender breakdown) placement (publisher_platform,platform_position),
+	// age,gender breakdown), placement (publisher_platform,platform_position),
 	// country, region, device (Meta's device_platform) or hour (hour of day)
 	Dimension string
 	// Meta's age bucket, verbatim (e.g. 25-34, 65+, Unknown). Present only on

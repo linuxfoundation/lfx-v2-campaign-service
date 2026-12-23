@@ -614,9 +614,9 @@ descending then values. Any failure — including any one breakdown's — return
 conversions: Meta has no scalar conversions metric (the campaign metrics read takes them from a
 recorded event's action type; see below).
 
-The whole call runs under the orchestrator's `metricsCallTimeout` (20s) — both breakdowns, up to
-2×20 sequential pages and any 429 backoff — the same budget as the Google audience read, so a very
-large project can 503 consistently on timeout. The earlier row-only `rejectDuplicateKeys`
+The whole call runs under the orchestrator's `metricsCallTimeout` (20s) — every
+requested breakdown (at most three), up to 20 sequential pages each, and any 429 backoff — the
+same budget as the Google audience read, so a very large project can 503 consistently on timeout. The earlier row-only `rejectDuplicateKeys`
 (a pairwise `strings.EqualFold` scan, quadratic in keys and blind to the page envelope) was
 replaced by the page-level `identityjson.Check` above (#283 review). Two tests guard it, and
 neither uses an absolute wall-clock bound (#285).
