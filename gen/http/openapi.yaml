@@ -3696,7 +3696,7 @@ paths:
                   format: date
                 - name: end_date
                   in: query
-                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC).'
+                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.'
                   required: false
                   type: string
                   format: date
@@ -3916,7 +3916,7 @@ paths:
                   format: date
                 - name: end_date
                   in: query
-                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC).'
+                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.'
                   required: false
                   type: string
                   format: date

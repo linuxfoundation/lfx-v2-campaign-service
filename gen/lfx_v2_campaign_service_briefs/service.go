@@ -4417,7 +4417,8 @@ type GetCampaignConversionPerformancePayload struct {
 	// other days.
 	StartDate *string
 	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
-	// start_date. 400 when it is after today (UTC).
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
 	EndDate *string
 }
 
@@ -4464,7 +4465,8 @@ type GetCampaignCreativePerformancePayload struct {
 	// other days.
 	StartDate *string
 	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
-	// start_date. 400 when it is after today (UTC).
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
 	EndDate *string
 }
 

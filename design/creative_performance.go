@@ -130,7 +130,7 @@ func linkedInReadRangeAttrs() {
 		Format(FormatDate)
 		Example("2026-11-01")
 	})
-	Attribute("end_date", String, "Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC).", func() {
+	Attribute("end_date", String, "Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.", func() {
 		Format(FormatDate)
 		Example("2026-11-30")
 	})

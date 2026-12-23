@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -163,18 +164,47 @@ func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 }
 
 // #984: the LinkedIn creative and conversion reads refuse an explicitly empty start_date or
-// end_date, and an invalid escape, with the route's typed 400, instead of reading the trailing days;
-// omitting both dates still gets past the decoder.
+// end_date, an invalid escape and a date that is not a calendar day, with the route's typed 400,
+// instead of reading the trailing days; a valid query reaches the endpoint with exactly the dates
+// and days it named.
 func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
+	type seen struct {
+		start, end *string
+		days       *int
+	}
+	var got []seen
+	briefEndpoints := briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil))
+	briefEndpoints.GetCampaignCreativePerformance = func(_ context.Context, req any) (any, error) {
+		p := req.(*briefsvc.GetCampaignCreativePerformancePayload)
+		got = append(got, seen{p.StartDate, p.EndDate, p.Days})
+		return nil, &briefsvc.ConflictError{Code: "409", Message: "stub"}
+	}
+	briefEndpoints.GetCampaignConversionPerformance = func(_ context.Context, req any) (any, error) {
+		p := req.(*briefsvc.GetCampaignConversionPerformancePayload)
+		got = append(got, seen{p.StartDate, p.EndDate, p.Days})
+		return nil, &briefsvc.ConflictError{Code: "409", Message: "stub"}
+	}
 	mux, err := buildMux(context.Background(), &config.Config{},
 		svc.NewEndpoints(service.NewCampaignService(nil)),
 		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
-		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		briefEndpoints,
 		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
 		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
 		nil, nil)
 	if err != nil {
 		t.Fatalf("buildMux: %v", err)
+	}
+	str := func(p *string) string {
+		if p == nil {
+			return "<nil>"
+		}
+		return *p
+	}
+	num := func(p *int) string {
+		if p == nil {
+			return "<nil>"
+		}
+		return fmt.Sprint(*p)
 	}
 	for _, tc := range []struct {
 		path   string
@@ -190,6 +220,7 @@ func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
 			mux.ServeHTTP(rec, req)
 			return rec
 		}
+		got = nil
 		for raw, want := range map[string]string{
 			"start_date=&end_date=":                     emptyQueryParamMessage("start_date"),
 			"start_date=2026-11-01&end_date=":           emptyQueryParamMessage("end_date"),
@@ -197,6 +228,7 @@ func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
 			"start_date=2026-11-01%zz":                  malformedQueryMessage,
 			"start_date=2026-13-01&end_date=2026-12-01": "start_date must be a calendar date, YYYY-MM-DD",
 			"start_date=2026-11-01&end_date=2026-11-31": "end_date must be a calendar date, YYYY-MM-DD",
+			"start_date=not-a-date&end_date=2026-12-01": "start_date must be a calendar date, YYYY-MM-DD",
 		} {
 			rec := do(raw)
 			_, err := tc.decode(rec.Result())
@@ -204,10 +236,25 @@ func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
 			if rec.Code != http.StatusBadRequest || !errors.As(err, &bad) || bad.Code != "400" || bad.Message != want {
 				t.Errorf("%s ?%s: status %d, decoded %T %v; want BadRequestError{400, %q}", tc.path, raw, rec.Code, err, err, want)
 			}
+			if strings.Contains(rec.Body.String(), "not-a-date") {
+				t.Errorf("%s ?%s: the 400 echoes the input: %s", tc.path, raw, rec.Body.String())
+			}
 		}
-		for _, raw := range []string{"", "days=30", "start_date=2026-11-01&end_date=2026-11-30"} {
-			if rec := do(raw); rec.Code == http.StatusBadRequest {
-				t.Errorf("%s ?%s: status 400, want the request past the decoder; body %s", tc.path, raw, rec.Body.String())
+		if len(got) != 0 {
+			t.Errorf("%s: a refused query reached the endpoint: %+v", tc.path, got)
+		}
+		for raw, want := range map[string]string{
+			"":        "<nil> <nil> <nil>",
+			"days=30": "<nil> <nil> 30",
+			"start_date=2026-11-01&end_date=2026-11-30": "2026-11-01 2026-11-30 <nil>",
+		} {
+			got = nil
+			if rec := do(raw); rec.Code != http.StatusConflict || len(got) != 1 {
+				t.Errorf("%s ?%s: status %d, endpoint calls %d; want the stub's 409 once", tc.path, raw, rec.Code, len(got))
+				continue
+			}
+			if g := str(got[0].start) + " " + str(got[0].end) + " " + num(got[0].days); g != want {
+				t.Errorf("%s ?%s: decoded %s, want %s", tc.path, raw, g, want)
 			}
 		}
 	}

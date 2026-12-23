@@ -24,7 +24,7 @@ const linkedInRangeMaxMonthsBack = 6
 // days is nil), bounded as before. With dates it is that UTC range. Every refusal is a 400
 // before anything is read: one date without the other, days that is not the number of days in
 // the range, a start that is not before the end (LinkedIn requires end after start), an end after today (UTC), or a start on or before the same
-// day 6 months ago (sixMonthsBefore).
+// day 6 months ago (monthsBefore).
 func resolveLinkedInReadWindow(days *int, startDate, endDate *string, defaultDays int, now time.Time) (model.ReadWindow, error) {
 	if startDate == nil && endDate == nil {
 		d := defaultDays

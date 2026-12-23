@@ -5790,11 +5790,11 @@ paths:
                   example: "2026-11-01"
                 - name: end_date
                   in: query
-                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC).'
+                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC).'
+                    description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.'
                     example: "2026-11-30"
                     format: date
                   example: "2026-11-30"
@@ -6103,11 +6103,11 @@ paths:
                   example: "2026-11-01"
                 - name: end_date
                   in: query
-                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC).'
+                  description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC).'
+                    description: 'Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.'
                     example: "2026-11-30"
                     format: date
                   example: "2026-11-30"
