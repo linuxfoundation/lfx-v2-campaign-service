@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/utm"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -134,6 +135,7 @@ type carouselServer struct {
 	images    int
 	postCode  int    // non-zero: the post POST answers this status
 	existing  string // non-empty: the campaign-search answer
+	group     string // non-empty: the GET of chosen campaign group 555 (#1066)
 }
 
 func (s *carouselServer) client(t *testing.T) *Client {
@@ -155,6 +157,8 @@ func (s *carouselServer) client(t *testing.T) *Client {
 			_, _ = io.WriteString(w, `{"value":{"uploadUrl":"http://`+r.Host+`/dms-uploads/`+id+`","image":"urn:li:image:`+id+`"}}`)
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/images/"):
 			_, _ = io.WriteString(w, `{"status":"AVAILABLE"}`)
+		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/adCampaignGroups/555") && s.group != "":
+			_, _ = io.WriteString(w, s.group)
 		case r.Method == http.MethodGet && strings.Contains(r.URL.Path, "adCampaigns") && s.existing != "":
 			_, _ = io.WriteString(w, s.existing)
 		case r.Method == http.MethodGet:
@@ -418,5 +422,42 @@ func TestBuildUTMURLWithContent(t *testing.T) {
 	}
 	if strings.Replace(card, "card-3", "variant-3", 1) != variant {
 		t.Errorf("the two differ beyond utm_content: %q vs %q", card, variant)
+	}
+}
+
+// TestCreateCampaign_CarouselInAChosenGroupTagsTheFinalName (#1066 review): in a chosen campaign
+// group the campaign name ends with the brief's short id, and every card's landing page is tagged
+// from that final name, so two briefs' carousels in one group never share a utm_term.
+func TestCreateCampaign_CarouselInAChosenGroupTagsTheFinalName(t *testing.T) {
+	s := &carouselServer{group: `{"id":555,"account":"urn:li:sponsoredAccount:123456789","name":"Always on","status":"ACTIVE","runSchedule":{"start":1000}}`}
+	in := carouselInput(t)
+	in.CampaignGroupID = "555"
+	in.BriefID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+	if _, err := s.client(t).CreateCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	name, _ := s.campaign["name"].(string)
+	if !strings.HasSuffix(name, " | 0a1b2c3d4e5f") {
+		t.Fatalf("campaign name = %q, want it to end with the brief's short id", name)
+	}
+	if len(s.posts) != 1 {
+		t.Fatalf("posts = %d, want 1", len(s.posts))
+	}
+	content, _ := s.posts[0]["content"].(map[string]any)
+	carousel, _ := content["carousel"].(map[string]any)
+	cards, _ := carousel["cards"].([]any)
+	if len(cards) != 3 {
+		t.Fatalf("cards = %v, want 3", carousel)
+	}
+	for i, raw := range cards {
+		card, _ := raw.(map[string]any)
+		lp, _ := card["landingPage"].(string)
+		u, err := url.Parse(lp)
+		if err != nil {
+			t.Fatalf("card %d landingPage %q: %v", i+1, lp, err)
+		}
+		if got, want := u.Query().Get("utm_term"), utm.CampaignNameTerm(name); got != want {
+			t.Errorf("card %d utm_term = %q, want %q (the final campaign name's)", i+1, got, want)
+		}
 	}
 }

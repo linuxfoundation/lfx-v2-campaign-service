@@ -2922,13 +2922,24 @@ func isValidPostURN(raw string) bool {
 // found on a retry: CreateCampaign falls back to legacyCampaignName.
 //
 // Since #721 the Event segment carries the edition year when the event name names none
-// (editionEventName), so two editions of one event never share a campaign name.
+// (editionEventName), so two editions of one event never share a campaign name. In a chosen
+// campaign group (#1066) the name ends with " | <brief short id>".
 func buildCampaignName(eventName, nameObjective, project string, in CampaignInput) string {
 	funnel := "MoFU"
 	if st := nameToken(in.StageToken); st != "" {
 		funnel = st
 	}
-	return fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", editionEventName(eventName, in.EditionYear), linkedinRegion(in.GeoTargets), nameObjective, targetingSegment(in.Tactic, in.SlotToken), adFormatNameSegment(in), project, funnel)
+	name := fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", editionEventName(eventName, in.EditionYear), linkedinRegion(in.GeoTargets), nameObjective, targetingSegment(in.Tactic, in.SlotToken), adFormatNameSegment(in), project, funnel)
+	// A chosen campaign group (#1066) carries no brief id, unlike the event's own group, so the
+	// campaign name ends with it: another brief's campaign there is never found by name, and every
+	// URL tagged from this name (carousel cards included) carries it too. CreateCampaign refuses a
+	// chosen group without a brief id.
+	if strings.TrimSpace(in.CampaignGroupID) != "" {
+		if short := briefShortID(in.BriefID); short != "" {
+			name += " | " + short
+		}
+	}
+	return name
 }
 
 // legacyCampaignName is the name buildCampaignName composed before #587, byte for byte: Region
@@ -3823,8 +3834,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		// The event's own group carries the brief's short id, which keeps one brief's campaigns
 		// from meeting another's by name (#721). A chosen group may hold any brief's campaigns, so
-		// the campaign name carries that id instead (appended below, after any rename); without a
-		// brief id nothing would keep them apart, so the create is refused.
+		// the campaign name carries that id instead (buildCampaignName); without a brief id nothing
+		// would keep them apart, so the create is refused.
 		if briefShortID(in.BriefID) == "" {
 			return nil, domain.PreflightRefusalf("linkedInConfig.campaignGroupId needs the brief's id, which keeps this brief's campaigns apart from others in the chosen group; none was supplied, and nothing was created")
 		}
@@ -3902,14 +3913,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	// In a chosen group (#1066) the campaign name ends with the brief's short id (checked above),
-	// so a campaign of another brief in that group is never found by name and reused.
-	if chosenGroupID != "" {
-		campaignName += " | " + briefShortID(in.BriefID)
-		if n := len([]rune(campaignName)); n > maxNameLen {
-			return nil, domain.PreflightRefusalf("campaign name is %d characters, exceeds the %d-character limit; shorten the event name or project", n, maxNameLen)
-		}
-	}
 	// A chosen group (#1066) is used as it is, never created: it is a reused group from here on, so
 	// its end goes through ensureCampaignGroupCoversEnd below like any other.
 	groupID, groupReused, err := chosenGroupID, true, error(nil)
