@@ -240,6 +240,17 @@ type CampaignInput struct {
 	// change, which never switches a Display campaign to manual CPC (its ad groups may carry no
 	// bid).
 	DisplayManualCPC bool
+	// CPMBid is the viewable CPM bid (C27 part 2, #1104): whole units of the ad ACCOUNT's
+	// currency per thousand viewable impressions, sent as every Display ad group's cpmBidMicros
+	// unless the group sets its own (DisplayAdGroup.CPMBid). 0 means UNSET. REQUIRED (on every
+	// group) under `manual-cpm` and REFUSED under any other strategy, off Display, and while
+	// DisplayViewableCPM is off. See validateCPMBid for the range.
+	CPMBid float64
+	// DisplayViewableCPM is GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED, set by the dispatcher, not
+	// the caller (C27 part 2, #1104): it adds `manual-cpm` to what a Display create accepts, sent
+	// as campaign.manualCpm. Ignored on every other channel, and by the live bid strategy change,
+	// which never switches a campaign to it.
+	DisplayViewableCPM bool
 	// BiddingStrategy names the campaign's bidding strategy in the caller's
 	// vocabulary — the labels the Google Ads UI uses, lower-cased and hyphenated.
 	// See bidding.go for the accepted set, which channel takes which, and why
@@ -2215,11 +2226,27 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	// A viewable CPM bid (C27 part 2) is Display's alone, and only while the deployment enables
+	// it; fenced here, campaign and group alike, so a flag-off caller hears the flag rather than
+	// the bidding plan's "use manual-cpm", which the flag would then refuse.
+	if (in.CPMBid != 0 || displayAdGroupsCarryCPMBid(in.DisplayAdGroups)) && (kind != campaignKindDisplay || !in.DisplayViewableCPM) {
+		if kind == campaignKindDisplay {
+			return nil, fmt.Errorf("google-ads: a CPM bid is not supported on %s on this deployment (viewable CPM on Display is off: GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED); omit cpmBid and every displayAdGroups cpmBid", kind)
+		}
+		return nil, fmt.Errorf("google-ads: a CPM bid is not supported on %s (viewable CPM is a Display strategy); omit cpmBid", kind)
+	}
+	cpmBidMicros, err := validateCPMBid(in.CPMBid)
+	if err != nil {
+		return nil, err
+	}
 	// Each Display group's own bid is range-checked here too, before the bidding plan, so a
 	// range error comes before a strategy one as for the campaign bid; validateDisplayAdGroups
 	// converts it again when it builds the group plan.
 	for i, g := range in.DisplayAdGroups {
 		if _, err := validateCPCBid(g.CPCBid); err != nil {
+			return nil, fmt.Errorf("google-ads: Display ad group %d: %w", i+1, err)
+		}
+		if _, err := validateCPMBid(g.CPMBid); err != nil {
 			return nil, fmt.Errorf("google-ads: Display ad group %d: %w", i+1, err)
 		}
 	}
@@ -2388,6 +2415,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		},
 		creative:     display,
 		cpcBidMicros: cpcBidMicros,
+		cpmBidMicros: cpmBidMicros,
 	}, displayTargeting.excludedUserLists)
 	if err != nil {
 		return nil, err
@@ -2399,6 +2427,14 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		for _, g := range displayGroups {
 			if g.cpcBidMicros == 0 {
 				return nil, fmt.Errorf("google-ads: Display ad group %q has no CPC bid, which the %q bidding strategy requires; set CPCBid, or the group's own CPCBid", g.name, biddingManualCPC)
+			}
+		}
+	}
+	// Viewable CPM (C27 part 2) REQUIRES a bid on every ad group for the same reason.
+	if kind == campaignKindDisplay && bidding.strategy == biddingManualCPM {
+		for _, g := range displayGroups {
+			if g.cpmBidMicros == 0 {
+				return nil, fmt.Errorf("google-ads: Display ad group %q has no CPM bid, which the %q bidding strategy requires; set cpmBid, or the group's own cpmBid", g.name, biddingManualCPM)
 			}
 		}
 	}

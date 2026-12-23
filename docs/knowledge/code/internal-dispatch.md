@@ -1440,6 +1440,11 @@ with the three config fields (`impressionShareLocation`, `impressionSharePercent
 `maxCpcBidLimit`). The bid strategy lever does not pass it, so the live change never offers the
 strategy. `googleads_target_impression_share_test.go` pins the gate and the create payload.
 
+`GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` (C27 part 2, #1104; `googleAdsDisplayViewableCPMEnabled`)
+is passed the same way, as `CampaignInput.DisplayViewableCPM`, with `cpmBid` and each
+`displayAdGroups[].cpmBid`. The bid strategy lever does not pass it.
+`googleads_display_viewable_cpm_test.go` pins the gate, the refusals and the create payload.
+
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (C26, #1091; `googleAdsSearchSegmentsEnabled`) is passed to
 the client as `CampaignInput.SearchSegments`, whose preflight refuses `userInterests` and
 `customAudiences` names in a Search `audienceSegments` (and `adGroups[].audienceSegments`) unless

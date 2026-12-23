@@ -1265,6 +1265,14 @@ const (
 	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
 	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
 
+	// EnvGoogleAdsDisplayViewableCPMEnabled opts a deployment IN to viewable CPM on a Display
+	// create (C27 part 2, #1104): googleAdsConfig.biddingStrategy "manual-cpm", sent as
+	// campaign.manualCpm, with a required cpmBid (and displayAdGroups[].cpmBid per group) sent as
+	// each ad group's cpmBidMicros. Only the exact value "true" enables it; otherwise the strategy
+	// and any cpmBid are refused before anything upstream exists. The live bid strategy change
+	// does not offer it. Off until a validateOnly probe accepts it (#1104).
+	EnvGoogleAdsDisplayViewableCPMEnabled = "GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED"
+
 	// EnvGoogleAdsPMaxAgeExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedAgeRanges
 	// on a Performance Max create (C10, #1010), sent as negative ageRange campaign criteria. Only the
 	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything

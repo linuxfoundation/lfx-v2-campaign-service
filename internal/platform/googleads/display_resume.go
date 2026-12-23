@@ -334,7 +334,9 @@ type resumeAdGroupRow struct {
 		OptimizedTargetingEnabled bool   `json:"optimizedTargetingEnabled"`
 		// CpcBidMicros is the group's manual CPC bid (C9), an int64 Google renders as a string;
 		// empty when the group carries none.
-		CpcBidMicros     string `json:"cpcBidMicros"`
+		CpcBidMicros string `json:"cpcBidMicros"`
+		// CpmBidMicros is the group's viewable CPM bid (C27 part 2), rendered the same way.
+		CpmBidMicros     string `json:"cpmBidMicros"`
 		TargetingSetting struct {
 			TargetRestrictions []targetRestriction `json:"targetRestrictions"`
 		} `json:"targetingSetting"`
@@ -589,7 +591,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 	// The ad groups: exactly the ones the input names, one for one by name.
 	adGroups, err := resumeSearch[resumeAdGroupRow](ctx, c, "ad groups of campaign "+campaignID,
 		"SELECT campaign.id, campaign.geo_target_type_setting.positive_geo_target_type, ad_group.id, ad_group.resource_name, "+
-			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, ad_group.targeting_setting.target_restrictions "+
+			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, ad_group.cpm_bid_micros, ad_group.targeting_setting.target_restrictions "+
 			"FROM ad_group WHERE campaign.id = "+campaignID+" AND ad_group.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -643,6 +645,10 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			// first attempt (or that moved to manual CPC from an automated strategy) would
 			// finish a group bidding the old number, or none (C9).
 			return nil, fmt.Sprintf("ad group %q's CPC bid is not this brief's", g.name)
+		}
+		if g.cpmBidMicros != 0 && row.AdGroup.CpmBidMicros != strconv.FormatInt(g.cpmBidMicros, 10) {
+			// The same for a viewable CPM bid (C27 part 2).
+			return nil, fmt.Sprintf("ad group %q's CPM bid is not this brief's", g.name)
 		}
 		plan.groups[k] = displayResumeGroup{resource: row.AdGroup.ResourceName, id: row.AdGroup.ID}
 		groupIndex[row.AdGroup.ID] = k

@@ -35,6 +35,8 @@ type resumeFakeAdGroup struct {
 	restrictions  []targetRestriction
 	// bid is the group's cpcBidMicros as Google renders it (a string), "" for none (C9).
 	bid string
+	// cpmBid is the group's cpmBidMicros the same way (C27 part 2).
+	cpmBid string
 }
 
 // resumeFakeAd is an ad on a group; body is its "ad" object as the create sent it (final URLs
@@ -127,6 +129,13 @@ func acceptReservation(context.Context, string) error { return nil }
 func manualCPCResumeInput(base string) CampaignInput {
 	in := resumeInput(base)
 	in.DisplayManualCPC, in.BiddingStrategy, in.CPCBid = true, biddingManualCPC, 1.5
+	return in
+}
+
+// viewableCPMResumeInput is resumeInput bidding viewable CPM (C27 part 2), 4.00 on its one group.
+func viewableCPMResumeInput(base string) CampaignInput {
+	in := resumeInput(base)
+	in.DisplayViewableCPM, in.BiddingStrategy, in.CPMBid = true, biddingManualCPM, 4
 	return in
 }
 
@@ -267,6 +276,9 @@ func stuckAccount(t *testing.T, in func(string) CampaignInput) *resumeAccount {
 		fg.optimized, _ = g["optimizedTargetingEnabled"].(bool)
 		if bid, ok := g["cpcBidMicros"].(float64); ok {
 			fg.bid = fmt.Sprint(int64(bid))
+		}
+		if bid, ok := g["cpmBidMicros"].(float64); ok {
+			fg.cpmBid = fmt.Sprint(int64(bid))
 		}
 		if ts, ok := g["targetingSetting"]; ok {
 			b, _ := json.Marshal(ts)
@@ -432,7 +444,7 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 				out = append(out, `{"campaign":{"id":"`+cid+`","geoTargetTypeSetting":{"positiveGeoTargetType":"`+acct.geoTargetType+`"}},`+
 					`"adGroup":{"id":"`+g.id+`","resourceName":"customers/1234567890/adGroups/`+g.id+
 					`","name":`+jsonQuote(g.name)+`,"status":"PAUSED","type":"`+g.typ+`","optimizedTargetingEnabled":`+fmt.Sprint(g.optimized)+
-					dateField("cpcBidMicros", g.bid)+
+					dateField("cpcBidMicros", g.bid)+dateField("cpmBidMicros", g.cpmBid)+
 					`,"targetingSetting":{"targetRestrictions":`+string(restrictions)+`}}}`)
 			}
 			rows(w, out)
@@ -794,6 +806,14 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 			a.adGroups[0].bid = "900000"
 		}, why: "CPC bid is not this brief's"},
 		{name: "manual CPC bid missing", input: manualCPCResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups[0].bid = "" }, why: "CPC bid is not this brief's"},
+		// C27 part 2: the same for a viewable CPM bid.
+		{name: "viewable CPM bid changed", input: viewableCPMResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			if a.adGroups[0].cpmBid != "4000000" {
+				t.Fatalf("the create sent CPM bid %q, want 4000000", a.adGroups[0].cpmBid)
+			}
+			a.adGroups[0].cpmBid = "3000000"
+		}, why: "CPM bid is not this brief's"},
+		{name: "viewable CPM bid missing", input: viewableCPMResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups[0].cpmBid = "" }, why: "CPM bid is not this brief's"},
 		{name: "budget amount changed", edit: func(t *testing.T, a *resumeAccount) { a.amountMicros += 1_000_000 }, why: "daily amount is not this brief's"},
 		{name: "ad group read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
 		{name: "criteria read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
@@ -1047,6 +1067,17 @@ func TestCreateDisplayCampaign_ResumeKeepsAMatchingManualCPCBid(t *testing.T) {
 	acct := stuckAccount(t, manualCPCResumeInput)
 	s, c, base := newResumeServer(t, acct, displayImages(t))
 	if _, err := c.CreateDisplayCampaign(context.Background(), manualCPCResumeInput(base)); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if got, want := strings.Join(s.mutated(), ","), "assets:mutate,adGroupAds:mutate"; got != want {
+		t.Errorf("mutates = %s, want %s", got, want)
+	}
+}
+
+func TestCreateDisplayCampaign_ResumeKeepsAMatchingViewableCPMBid(t *testing.T) {
+	acct := stuckAccount(t, viewableCPMResumeInput)
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	if _, err := c.CreateDisplayCampaign(context.Background(), viewableCPMResumeInput(base)); err != nil {
 		t.Fatalf("resume: %v", err)
 	}
 	if got, want := strings.Join(s.mutated(), ","), "assets:mutate,adGroupAds:mutate"; got != want {

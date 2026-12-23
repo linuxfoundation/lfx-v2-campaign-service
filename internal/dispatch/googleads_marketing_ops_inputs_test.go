@@ -190,6 +190,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"targetCpa": true, "targetRoas": true, "startDate": true,
 	// C27: a bid location, a percent and a CPC ceiling, not account resources.
 	"impressionShareLocation": true, "impressionSharePercent": true, "maxCpcBidLimit": true,
+	// C27 part 2: a viewable CPM bid, not an account resource.
+	"cpmBid":  true,
 	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
 	// G16: a boolean that names no account resource.
 	"lifetimeBudget": true,
@@ -233,7 +235,7 @@ var sharedAccountUngatedFields = map[string]bool{
 	"adGroups[].name": true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
 	"adGroups[].ads": true, "adGroups[].negativeKeywords": true,
 	"displayAdGroups[].name": true, "displayAdGroups[].creative": true,
-	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true,
+	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true, "displayAdGroups[].cpmBid": true,
 	"demandGenAdGroups[].name": true, "demandGenAdGroups[].creative": true,
 	"demandGenAdGroups[].videoCreative": true, "demandGenAdGroups[].ads": true,
 	// #518: a group's own demographic brackets, ungated like the campaign-level ones.

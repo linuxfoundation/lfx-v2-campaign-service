@@ -4957,6 +4957,15 @@ sent as `cpcBidCeilingMicros`), and refuses them under any other strategy. `bidd
 keeps `searchBiddingStrategies`, so `PlanBidStrategyChange` refuses it as not offered. Not
 probed; the probe is on #1093.
 
+**Display viewable CPM (C27 part 2, #1104).** `GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED`, passed as
+`CampaignInput.DisplayViewableCPM`, adds `manual-cpm` to a Display create's set
+(`displayStrategies`), sent as `manualCpm: {}`. `CPMBid` (and `DisplayAdGroup.CPMBid` per group,
+under `validateCPMBid`, the CPC bounds) is sent as each group's `cpmBidMicros`; it is REQUIRED on
+every group under `manual-cpm`, and refused under any other strategy, off Display and with the flag
+off (the preflight fence names the flag). The Display resume compares `ad_group.cpm_bid_micros` as
+it does the CPC bid. `PlanBidStrategyChange` keeps `displayBiddingStrategies`, so it is not offered
+live. Not probed; the probe is on #1104.
+
 **Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
 as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and
 `AllowedBidStrategies`, adds `target-roas` (and a target under `maximize-conversion-value`) to
