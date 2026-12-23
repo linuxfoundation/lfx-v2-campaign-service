@@ -543,6 +543,19 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		res.Steps = steps
 	}
 
+	// Step 4c: the page feed (C11, #1092) — its page assets, PAGE_FEED asset set and links, in
+	// one atomic googleAds:mutate. BEFORE the asset group, for the reason Step 4b gives: a
+	// failure leaves no group, and the error says so. Absent, nothing is sent.
+	if !pf.pageFeed.empty() {
+		feedIDs, setID, feedErr := c.createPerformanceMaxPageFeed(ctx, campaignResource, campaignID, pf.pageFeed)
+		res.PageFeedAssetIDs, res.PageFeedAssetSetID = feedIDs, setID
+		if feedErr != nil {
+			return res, fmt.Errorf("%w; the Performance Max asset group was NOT attempted (campaign %s has no asset group)", feedErr, campaignID)
+		}
+		steps = append(steps, pageFeedStep(feedIDs, setID))
+		res.Steps = steps
+	}
+
 	// The gate Video and Display both carry, and the one this cascade was missing. The
 	// campaign exists and is billable from here on, so a context that has already been
 	// cancelled must be reported ALONGSIDE the result rather than discovered halfway

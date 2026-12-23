@@ -821,6 +821,12 @@ type googleAdsConfig struct {
 	// channel, expansion and value refusals are the client's preflight's
 	// (googleads.validatePerformanceMaxURLExclusions).
 	PerformanceMaxURLExclusions []googleAdsURLExclusionConfig `json:"performanceMaxUrlExclusions"`
+	// PerformanceMaxPageFeed is the Performance Max page feed (C11 part 2, #1092): {pages:
+	// [{url, labels?}]}. PMAX ONLY. Any non-empty pages list is refused unless
+	// GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED is "true" (googleAdsPMaxPageFeedsEnabled); the
+	// channel and value refusals are the client's preflight's
+	// (googleads.validatePerformanceMaxPageFeed).
+	PerformanceMaxPageFeed *googleAdsPageFeedConfig `json:"performanceMaxPageFeed"`
 	// DemandGenChannels names the channels the Demand Gen ad groups serve on (G14):
 	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY. Absent
 	// means all channels. DEMAND GEN ONLY. Any demandGenChannels list at all is refused unless
@@ -1150,6 +1156,35 @@ func googleAdsPMaxAgeExclusionsEnabled() bool {
 // on a Performance Max create (C11). Read per call. See constants.EnvGoogleAdsPMaxURLExclusionsEnabled.
 func googleAdsPMaxURLExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxURLExclusionsEnabled) == "true"
+}
+
+// googleAdsPMaxPageFeedsEnabled reports whether this deployment opted in to page feeds on a
+// Performance Max create (C11). Read per call. See constants.EnvGoogleAdsPMaxPageFeedsEnabled.
+func googleAdsPMaxPageFeedsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxPageFeedsEnabled) == "true"
+}
+
+// googleAdsPageFeedConfig is googleAdsConfig.performanceMaxPageFeed (C11, #1092).
+type googleAdsPageFeedConfig struct {
+	Pages []googleAdsPageFeedPageConfig `json:"pages"`
+}
+
+// googleAdsPageFeedPageConfig is one page of the feed.
+type googleAdsPageFeedPageConfig struct {
+	URL    string   `json:"url"`
+	Labels []string `json:"labels"`
+}
+
+// googleAdsPageFeedPages maps the feed's pages verbatim; every refusal is the client's.
+func googleAdsPageFeedPages(in *googleAdsPageFeedConfig) []googleads.PageFeedPage {
+	if in == nil || len(in.Pages) == 0 {
+		return nil
+	}
+	out := make([]googleads.PageFeedPage, len(in.Pages))
+	for i, p := range in.Pages {
+		out[i] = googleads.PageFeedPage{URL: p.URL, Labels: p.Labels}
+	}
+	return out
 }
 
 // googleAdsURLExclusionConfig is one googleAdsConfig.performanceMaxUrlExclusions entry (C11).
@@ -1545,11 +1580,25 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("negativeKeywords on Performance Max is",
 			constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled, "negativeKeywords")
 	}
+	// The Display creative options (C13): any video, colour, flexibility or format on any Display
+	// creative, campaign-level or per group, so the refusal never depends on the client's
+	// validation of the values.
+	if set := googleAdsDisplayCreativeOptionsSet(cfg); len(set) > 0 && !googleAdsDisplayCreativeOptionsEnabled() {
+		fields := strings.Join(set, ", ")
+		return nil, googleAdsInputDisabled("youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and formatSetting ("+fields+") are",
+			constants.EnvGoogleAdsDisplayCreativeOptionsEnabled, "them")
+	}
 	// URL exclusions on Performance Max (C11), on the same terms: any non-empty list, on any
 	// channel, so the refusal never depends on the client's own validation of the values.
 	if len(cfg.PerformanceMaxURLExclusions) > 0 && !googleAdsPMaxURLExclusionsEnabled() {
 		return nil, googleAdsInputDisabled("performanceMaxUrlExclusions is",
 			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
+	}
+	// The page feed on Performance Max (C11 part 2), on the same terms: any non-empty pages
+	// list, on any channel.
+	if cfg.PerformanceMaxPageFeed != nil && len(cfg.PerformanceMaxPageFeed.Pages) > 0 && !googleAdsPMaxPageFeedsEnabled() {
+		return nil, googleAdsInputDisabled("performanceMaxPageFeed is",
+			constants.EnvGoogleAdsPMaxPageFeedsEnabled, "performanceMaxPageFeed")
 	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
@@ -1791,6 +1840,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// Mapped verbatim once the gate above has passed (C11); the channel, expansion and value
 		// refusals are the client's preflight's (validatePerformanceMaxURLExclusions).
 		PerformanceMaxURLExclusions: googleAdsURLExclusions(cfg.PerformanceMaxURLExclusions),
+		// Mapped verbatim once the gate above has passed (C11 part 2); the channel and value
+		// refusals are the client's preflight's (validatePerformanceMaxPageFeed).
+		PerformanceMaxPageFeed: googleAdsPageFeedPages(cfg.PerformanceMaxPageFeed),
 		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
 		// are the client's preflight's (validateFrequencyCap).
 		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
@@ -2606,6 +2658,43 @@ type googleAdsDisplayCreativeConfig struct {
 	// is optional and Google supplies its own button text when it is omitted.
 	BusinessName     string `json:"businessName"`
 	CallToActionText string `json:"callToActionText"`
+	// The C13 options (#1096): youtubeVideoIds (bare ids, at most 5), mainColor and
+	// accentColor (#RRGGBB, both or neither), allowFlexibleColor (false only with both colours)
+	// and formatSetting (ALL_FORMATS, NON_NATIVE or NATIVE). Any of them is refused unless
+	// GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED is "true" (googleAdsDisplayCreativeOptionsSet);
+	// the value refusals are the client's (googleads.validateDisplayCreativeOptions).
+	YouTubeVideoIDs    []string `json:"youtubeVideoIds"`
+	MainColor          string   `json:"mainColor"`
+	AccentColor        string   `json:"accentColor"`
+	AllowFlexibleColor *bool    `json:"allowFlexibleColor"`
+	FormatSetting      string   `json:"formatSetting"`
+}
+
+// optionsSet reports whether c names any C13 option. A nil creative names none.
+func (c *googleAdsDisplayCreativeConfig) optionsSet() bool {
+	return c != nil && (len(c.YouTubeVideoIDs) > 0 || c.MainColor != "" || c.AccentColor != "" ||
+		c.AllowFlexibleColor != nil || c.FormatSetting != "")
+}
+
+// googleAdsDisplayCreativeOptionsSet names, in config order, the Display creatives that set a
+// C13 option: displayCreative, then each displayAdGroups entry by 1-based position.
+func googleAdsDisplayCreativeOptionsSet(cfg googleAdsConfig) []string {
+	var set []string
+	if cfg.DisplayCreative.optionsSet() {
+		set = append(set, "displayCreative")
+	}
+	for i := range cfg.DisplayAdGroups {
+		if cfg.DisplayAdGroups[i].Creative.optionsSet() {
+			set = append(set, fmt.Sprintf("displayAdGroups entry %d creative", i+1))
+		}
+	}
+	return set
+}
+
+// googleAdsDisplayCreativeOptionsEnabled reports whether this deployment opted in to the C13
+// Display creative options. Read per call. See constants.EnvGoogleAdsDisplayCreativeOptionsEnabled.
+func googleAdsDisplayCreativeOptionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayCreativeOptionsEnabled) == "true"
 }
 
 // googleAdsDisplayCreative maps the display-ad config to the client input, validating
@@ -2625,6 +2714,11 @@ func googleAdsDisplayCreative(in *googleAdsDisplayCreativeConfig) googleads.Disp
 		Descriptions:          in.Descriptions,
 		BusinessName:          in.BusinessName,
 		CallToActionText:      in.CallToActionText,
+		YouTubeVideoIDs:       in.YouTubeVideoIDs,
+		MainColor:             in.MainColor,
+		AccentColor:           in.AccentColor,
+		AllowFlexibleColor:    in.AllowFlexibleColor,
+		FormatSetting:         in.FormatSetting,
 	}
 }
 
@@ -2759,10 +2853,20 @@ func googleAdsSnapshotConfig(cfg googleAdsConfig) googleAdsConfig {
 		cfg.PerformanceMaxCreative == nil && cfg.DisplayCreative == nil &&
 		len(cfg.DisplayAdGroups) == 0 && cfg.SearchAssets == nil &&
 		cfg.TrackingURLTemplate == "" && cfg.FinalURLSuffix == "" && len(cfg.URLCustomParameters) == 0 &&
-		len(cfg.PerformanceMaxURLExclusions) == 0 {
+		len(cfg.PerformanceMaxURLExclusions) == 0 && cfg.PerformanceMaxPageFeed == nil {
 		return cfg
 	}
 	snapshot := cfg
+	// The page feed's URLs (C11 part 2) are kept out for the reason the URL exclusions are: the
+	// copy keeps each page and its labels, never its url.
+	if cfg.PerformanceMaxPageFeed != nil {
+		feed := googleAdsPageFeedConfig{Pages: make([]googleAdsPageFeedPageConfig, len(cfg.PerformanceMaxPageFeed.Pages))}
+		copy(feed.Pages, cfg.PerformanceMaxPageFeed.Pages)
+		for i := range feed.Pages {
+			feed.Pages[i].URL = snapshotURLExclusionRedacted
+		}
+		snapshot.PerformanceMaxPageFeed = &feed
+	}
 	// A URL exclusion (C11) is caller text whose path or query can hold a token, so the copy
 	// keeps none of its url; the full value still reaches Google from cfg.
 	if len(cfg.PerformanceMaxURLExclusions) > 0 {
@@ -3838,15 +3942,18 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 		return fmt.Errorf("toggle google ads campaign status: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
 			campaign.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
 	}
-	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021) survive a campaign
-	// resume, as LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad to prove it is
-	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The record is
-	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED says. A PAUSE cascades to every ad as always.
+	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021), and per-ad-group
+	// pauses made through toggle-google-ad-group-status (#1111), survive a campaign resume, as
+	// LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad and ad group to prove it is
+	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The records are
+	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED and GOOGLE_ADS_AD_GROUP_STATUS_ENABLED say. A
+	// PAUSE cascades to every ad group and ad as always.
 	if gaStatus == googleads.StatusEnabled {
-		if held := googleAdsHeldAds(campaign); len(held) > 0 && len(targets) > 0 {
-			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads paused",
-				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held))
-			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held)
+		held, heldGroups := googleAdsHeldAds(campaign), googleAdsHeldAdGroups(campaign)
+		if (len(held) > 0 || len(heldGroups) > 0) && len(targets) > 0 {
+			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads and ad groups paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held), "held_ad_groups", len(heldGroups))
+			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held, heldGroups)
 			if hErr != nil {
 				return hErr
 			}

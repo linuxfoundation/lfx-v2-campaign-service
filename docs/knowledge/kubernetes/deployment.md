@@ -319,10 +319,19 @@ before anything upstream exists.
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` defaults to `"false"` (C13, #1096) and gates the
+Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor` and
+`formatSetting`. Not yet probed. Only exactly `"true"` enables them; off, a create naming any of
+them is refused before anything upstream exists, synchronously from `PreflightCreate` too.
+
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` defaults to `"false"` (C11, #1085) and gates
 `googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
 refused before anything upstream exists.
+
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` defaults to `"false"` (C11 part 2, #1092) and gates
+`googleAdsConfig.performanceMaxPageFeed` on a Performance Max create: PAGE_FEED assets in one
+asset set linked to the campaign. Not yet probed. Only exactly `"true"` enables it.
 
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
@@ -454,6 +463,12 @@ The read, `get-google-bid-strategy`, is not gated.
 answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
 resume honours an existing deliberate-pause record whatever the flag says.
 
+`GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` defaults to `"false"` (C17, #1111) and gates
+`toggle-google-ad-group-status`, one `adGroups:mutate` of ONE ad group's status. Not yet probed. Only
+exactly `"true"` enables it (`googleAdGroupStatusEnabled` in
+`internal/service/google_ad_group_status.go`); off, it answers 400 before Google is contacted. A
+campaign resume honours an existing ad group pause record whatever the flag says.
+
 `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` defaults to `"false"` (C18, #1060) and gates
 `update-google-locations`, one `campaignCriteria:mutate` of location removes and creates on a live
 Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call
@@ -478,6 +493,12 @@ gated.
 and creates on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per
 call (`googleAdsAdScheduleUpdateEnabled` in `internal/dispatch/googleads_ad_schedules.go`); off, the
 PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`, is not gated.
+
+`GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` defaults to `"false"` (C17 step 2, #1101) and gates
+`update-google-ad-text`, one `ads:mutate` that changes one live Google ad's text in place. Not yet
+probed. Only exactly `"true"` enables it, read per call (`googleAdsAdTextUpdateEnabled` in
+`internal/dispatch/googleads_ad_text.go`); off, the PUT answers 400 before Google is contacted. The
+read, `get-google-ad-text`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

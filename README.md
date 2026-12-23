@@ -1261,6 +1261,12 @@ openssl rand -base64 32
   them before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the Display creative's `youtubeVideoIds`,
+  `mainColor`, `accentColor`, `allowFlexibleColor` and `formatSetting` (C13,
+  #1096). Only the exact value `true` enables them; anything else refuses them
+  before the budget. The chart sets it to `"false"`; enable it per-environment
+  in the ArgoCD overlay once the probe on #1096 passes.
 - `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.performanceMaxUrlExclusions` on a
   Performance Max create (C11, #1085), sent as negative webpage campaign
@@ -1268,6 +1274,14 @@ openssl rand -base64 32
   Only the exact value `true` enables it; anything else refuses the field
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
+  Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset
+  set linked to the campaign, before the asset group. Only the exact value
+  `true` enables it; anything else refuses the field before the budget. The
+  chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
@@ -1564,6 +1578,15 @@ openssl rand -base64 32
   before Google is contacted. The list read (`list-google-ads`) and a campaign
   resume's honouring of an existing record are not gated. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_AD_STATUS_ENABLED.value`).
+- `GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to pausing or resuming ONE ad group of a Google Ads campaign
+  (C17, #1111), `POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status`
+  (`toggle-google-ad-group-status`). A resume passes the campaign resume's
+  activation gates (Search keywords, Display and Demand Gen locations). A
+  deliberate pause is recorded on the campaign row, and a campaign resume leaves
+  that ad group PAUSED. Only the exact value `true` enables the lever; otherwise
+  it answers 400 before Google is contacted. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_GROUP_STATUS_ENABLED.value`).
 - `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's locations (C18, #1060):
   `PUT .../campaigns/{campaign_id}/google-locations` (`update-google-locations`)
@@ -1606,6 +1629,16 @@ openssl rand -base64 32
   value `true` enables it; otherwise the PUT answers 400 before Google is
   contacted. The GET is not gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing one live Google ad's text (C17 step 2, #1101):
+  `PUT .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text`
+  (`update-google-ad-text`) changes a responsive search, responsive display or
+  Demand Gen image ad's headlines, descriptions, long headline, business name
+  or display paths in place, in one `ads:mutate` whose mask names only the
+  changed fields. Only the exact value `true` enables it; otherwise the PUT
+  answers 400 before Google is contacted. The GET (`get-google-ad-text`) is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn

@@ -4370,6 +4370,371 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-ad-text lfx-v2-campaign-service-briefs
+            description: 'Read ONE Google ad''s TEXT (C17 step 2, G31, #1101): its type, status, headlines, descriptions, and long headline, business name or display paths where its type has them, and whether update-google-ad-text accepts it. Two GAQL reads; nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, the connection has no ad account selected or is not usable, or Google lists no such ad under the named ad group of this campaign. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-ad-text
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: ad_group_id
+                  in: path
+                  description: 'The ad''s Google ad group id: digits, at most 19.'
+                  required: true
+                  type: string
+                  maxLength: 19
+                  pattern: ^[0-9]+$
+                - name: ad_id
+                  in: path
+                  description: 'The Google ad id: digits, at most 19.'
+                  required: true
+                  type: string
+                  maxLength: 19
+                  pattern: ^[0-9]+$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleAdText'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - ad_group_id
+                            - ad_id
+                            - ad_type
+                            - status
+                            - ad_group_status
+                            - editable
+                            - editable_fields
+                            - headlines
+                            - descriptions
+                            - updated_fields
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+        put:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-ad-text lfx-v2-campaign-service-briefs
+            description: 'Change ONE live Google ad''s TEXT in place (C17 step 2, G31, #1101). The ad keeps its id, status and images; Google reviews the changed text again. Responsive search ads (headlines with optional pins, descriptions, path1, path2), responsive display ads (headlines, long_headline, descriptions, business_name) and Demand Gen image ads (headlines, descriptions, business_name). Google cannot update text, image, expanded dynamic search or Gmail ads in place, and this service creates none of them; they and every other type are refused (409). A field left out is unchanged; a list sent is the full new list (send a line''s pinned_field again to keep its pin); an empty path1 or path2 clears it. The create path''s rules apply to what is sent: counts and display widths per type, no duplicate line, the pin fill rule, no path2 without path1, and Google''s Display editorial rules. The ad is read; an ad already reading as asked is answered with no write (updated_fields empty); otherwise ONE ads:mutate update whose updateMask names only the changed fields is sent, then the ad is read again and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: no field sent, a field the ad''s type does not take, text that breaks the rules, Google''s definite refusal, or while GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED is not "true" (before Google is contacted). **409** also when the campaign was not created by this service or is REMOVED, or the ad or its ad group is REMOVED, or the ad is of a type this service does not edit; nothing was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read after the write does not show it: read the ad again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, the connection has no ad account selected or is not usable, or Google lists no such ad under the named ad group of this campaign. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-ad-text
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: ad_group_id
+                  in: path
+                  description: 'The ad''s Google ad group id: digits, at most 19.'
+                  required: true
+                  type: string
+                  maxLength: 19
+                  pattern: ^[0-9]+$
+                - name: ad_id
+                  in: path
+                  description: 'The Google ad id: digits, at most 19.'
+                  required: true
+                  type: string
+                  maxLength: 19
+                  pattern: ^[0-9]+$
+                - name: Update-Google-Ad-TextRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsUpdateGoogleAdTextRequestBody'
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleAdText'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - ad_group_id
+                            - ad_id
+                            - ad_type
+                            - status
+                            - ad_group_status
+                            - editable
+                            - editable_fields
+                            - headlines
+                            - descriptions
+                            - updated_fields
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: toggle-google-ad-group-status lfx-v2-campaign-service-briefs
+            description: 'Pause or resume ONE ad group of a Google Ads campaign (C17, G31, #1111); its ads are not touched. Refused with 400 before anything else unless the deployment sets GOOGLE_ADS_AD_GROUP_STATUS_ENABLED to exactly "true". Guarded like toggle-google-ad-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale), the campaign''s write lock is held through the read, the change and the re-read, the campaign must be toggleable (a ''created_degraded'' one may be PAUSED here, never resumed) and created by this service (409 otherwise). The campaign, its ads and its ad groups are READ first: a REMOVED or Performance Max campaign is 409, the ad group must be under this campaign (409 otherwise) and a REMOVED ad group is 409. When the read shows the requested status already, NOTHING is sent (ALREADY_IN_STATE). A RESUME then passes the campaign resume''s activation gates (409 otherwise, nothing changed): the row must record the campaign''s ad groups, a Display or Demand Gen campaign must have location targeting, and a Search ad group must hold an ENABLED keyword. Then ONE adGroups:mutate of the group''s status is sent and the group re-read: 200 APPLIED when the re-read shows it; Google''s definite refusal is 503 saying nothing was changed; a lost answer, or a re-read that fails or disagrees, is 503 saying the change is UNCONFIRMED, and the write lock is held for a cooldown. The 200 says whether the campaign is left with no active ad group (campaign_left_without_active_ad_group, with a warning). A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: it is recorded on the campaign row before it is sent (withdrawn if Google definitely refused it, kept after an UNCONFIRMED outcome), toggle-campaign-status ACTIVE leaves the group PAUSED (while enabling its ads beneath it, so they serve once the group is resumed), and only a CONFIRMED resume here clears it. After any 503 or 409 re-read list-google-ads (ad_group_deliberately_paused, fresh ETag) and repeat this call. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
+            operationId: lfx-v2-campaign-service-briefs#toggle-google-ad-group-status
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: ad_group_id
+                  in: path
+                  description: 'The Google ad group id: digits, at most 19.'
+                  required: true
+                  type: string
+                  maxLength: 19
+                  pattern: ^[0-9]+$
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  required: false
+                  type: string
+                - name: Toggle-Google-Ad-Group-StatusRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusRequestBody'
+                    required:
+                        - status
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleAdGroupStatusChange'
+                        required:
+                            - campaign_id
+                            - ad_group_id
+                            - requested_status
+                            - outcome
+                            - enabled_ads_in_ad_group
+                            - other_enabled_ad_groups
+                            - campaign_left_without_active_ad_group
+                            - deliberately_paused
+                    headers:
+                        ETag:
+                            description: 'ETag header value: the campaign row''s version after this call. It CHANGES when the call records or clears the deliberate pause; otherwise it is UNCHANGED.'
+                            type: string
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    schema:
+                        $ref: '#/definitions/PreconditionFailedError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    schema:
+                        $ref: '#/definitions/PreconditionRequiredError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-schedules:
         get:
             tags:
@@ -4573,7 +4938,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: list-google-ads lfx-v2-campaign-service-briefs
-            description: 'List a Google Ads campaign''s ADS (C17, #1021): each ad''s id, type and status, its ad group''s id, name and status, and whether this service holds a deliberate pause of it. One campaign read and one ad_group_ad read; nothing is written, so there is no feature flag. The ETag is the campaign row''s, for toggle-google-ad-status. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
+            description: 'List a Google Ads campaign''s ADS (C17, #1021): each ad''s id, type and status, its ad group''s id, name and status, and whether this service holds a deliberate pause of it (deliberately_paused) or of its ad group (ad_group_deliberately_paused, #1111). One campaign read and one ad_group_ad read; nothing is written, so there is no feature flag. The ETag is the campaign row''s, for toggle-google-ad-status and toggle-google-ad-group-status. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
             operationId: lfx-v2-campaign-service-briefs#list-google-ads
             parameters:
                 - name: project_id
@@ -4604,7 +4969,7 @@ paths:
                             - ads
                     headers:
                         ETag:
-                            description: 'ETag header value: the campaign row''s version, for toggle-google-ad-status''s If-Match.'
+                            description: 'ETag header value: the campaign row''s version, for the If-Match of toggle-google-ad-status and toggle-google-ad-group-status.'
                             type: string
                 "400":
                     description: 'BadRequest: Bad request'
@@ -7144,6 +7509,101 @@ paths:
                             - window_end
                             - read_at
                             - placements
+                            - truncated
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-recommendations lfx-v2-campaign-service-briefs
+            description: 'Read Google''s RECOMMENDATIONS and the OPTIMIZATION SCORE of one Google Ads campaign of any type (#1098, C30 part 1). One GAQL query on `campaign` (only ENABLED or PAUSED; its type, optimization_score, optimization_score_weight and the customer''s currency), then one on `recommendation` filtered on recommendation.campaign: each row''s resource name, type, dismissed flag and impact estimate. Every row must name this campaign and customer, because the Google Ads customer is shared across foundations. A figure Google did not give is absent, never zero. A pure read: nothing is persisted and nothing but the reads is sent to Google, so there is no feature flag. **400** for a campaign on any other platform. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a campaign with no type, a score outside 0..1, a row for another campaign or customer, a repeated recommendation, or an unusable figure).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-recommendations
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/CampaignRecommendations'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - platform
+                            - campaign_type
+                            - read_at
+                            - recommendations
                             - truncated
                 "400":
                     description: 'BadRequest: Bad request'
@@ -24174,6 +24634,108 @@ definitions:
             - read_at
             - placements
             - truncated
+    CampaignRecommendations:
+        title: CampaignRecommendations
+        type: object
+        properties:
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_type:
+                type: string
+                description: The campaign's type as Google holds it (campaign.advertising_channel_type), as sent
+                example: SEARCH
+            currency:
+                type: string
+                description: ISO 4217 currency of every `cost_micros`, the customer's own (customer.currency_code). ABSENT when Google named none.
+                example: USD
+                pattern: ^[A-Z]{3}$
+            optimization_score:
+                type: number
+                description: Google's optimization score for the campaign, 0 to 1 (campaign.optimization_score). ABSENT when Google did not compute one.
+                example: 0.82
+                format: double
+                minimum: 0
+                maximum: 1
+            optimization_score_weight:
+                type: number
+                description: The campaign's weight in the account's optimization score (campaign.optimization_score_weight). ABSENT when Google did not compute one.
+                example: 12.5
+                format: double
+                minimum: 0
+            platform:
+                type: string
+                description: The campaign's platform
+                example: google-ads
+                enum:
+                    - google-ads
+            platform_campaign_id:
+                type: string
+                description: Google's campaign id that was read
+                example: "21345678901"
+            read_at:
+                type: string
+                description: When Google was read (RFC 3339, UTC)
+                example: "2026-12-23T10:00:00Z"
+                format: date-time
+            recommendations:
+                type: array
+                items:
+                    $ref: '#/definitions/RecommendationRow'
+                description: The campaign's recommendations, by type then resource name; at most 100. Empty when Google has none. When `truncated`, these are the first 100 Google returned, not the first 100 in this order.
+                example:
+                    - dismissed: false
+                      impact:
+                        base:
+                            clicks: 48
+                            conversions: 2.5
+                            cost_micros: 52000000
+                            impressions: 1200
+                        potential:
+                            clicks: 61
+                            conversions: 3.1
+                            cost_micros: 64000000
+                            impressions: 1500
+                      resource_name: customers/1234567890/recommendations/0123456789
+                      type: KEYWORD
+            truncated:
+                type: boolean
+                description: True when the campaign had more than 100 recommendations
+                example: false
+        example:
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_type: SEARCH
+            currency: USD
+            optimization_score: 0.82
+            optimization_score_weight: 12.5
+            platform: google-ads
+            platform_campaign_id: "21345678901"
+            read_at: "2026-12-23T10:00:00Z"
+            recommendations:
+                - dismissed: false
+                  impact:
+                    base:
+                        clicks: 48
+                        conversions: 2.5
+                        cost_micros: 52000000
+                        impressions: 1200
+                    potential:
+                        clicks: 61
+                        conversions: 3.1
+                        cost_micros: 64000000
+                        impressions: 1500
+                  resource_name: customers/1234567890/recommendations/0123456789
+                  type: KEYWORD
+            truncated: false
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - platform
+            - campaign_type
+            - read_at
+            - recommendations
+            - truncated
     CampaignRef:
         title: CampaignRef
         type: object
@@ -26801,6 +27363,78 @@ definitions:
         required:
             - code
             - message
+    GoogleAdGroupStatusChange:
+        title: GoogleAdGroupStatusChange
+        type: object
+        properties:
+            ad_group_id:
+                type: string
+                description: The ad group id whose status was addressed
+                example: "150000000001"
+            campaign_id:
+                type: string
+                description: Campaign UUID
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_left_without_active_ad_group:
+                type: boolean
+                description: 'True when, after this pause, the campaign has no other ad group that is ENABLED on Google or, while the campaign is PAUSED, that its next resume would enable: it serves nothing. Always false on a resume.'
+                example: false
+            deliberately_paused:
+                type: boolean
+                description: 'This service''s record after the call: true when the campaign row now holds a DELIBERATE pause of this ad group, so toggle-campaign-status ACTIVE leaves it PAUSED; false after a confirmed resume.'
+                example: true
+            enabled_ads_in_ad_group:
+                type: integer
+                description: How many ads of this ad group Google reported ENABLED before the change. A resumed group with none serves nothing.
+                example: 2
+                format: int64
+            other_enabled_ad_groups:
+                type: integer
+                description: How many OTHER ad groups of the campaign Google reported ENABLED before the change.
+                example: 1
+                format: int64
+            outcome:
+                type: string
+                description: 'APPLIED — Google confirmed the change and a re-read shows it. ALREADY_IN_STATE — the pre-write read showed the ad group already at the requested status, so NOTHING WAS SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying the change is unconfirmed.)'
+                example: APPLIED
+                enum:
+                    - APPLIED
+                    - ALREADY_IN_STATE
+            previous_status:
+                type: string
+                description: The ad group's status the pre-write read observed, in Google's vocabulary (ENABLED or PAUSED).
+                example: ENABLED
+            requested_status:
+                type: string
+                description: The status requested
+                example: PAUSED
+                enum:
+                    - ACTIVE
+                    - PAUSED
+            warning:
+                type: string
+                description: A sentence for the operator when the campaign is left without an active ad group, or a resumed ad group has no enabled ad; absent otherwise.
+                example: Laborum sed repudiandae.
+        example:
+            ad_group_id: "150000000001"
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_left_without_active_ad_group: false
+            deliberately_paused: true
+            enabled_ads_in_ad_group: 2
+            other_enabled_ad_groups: 1
+            outcome: APPLIED
+            previous_status: ENABLED
+            requested_status: PAUSED
+            warning: Laborum sed repudiandae.
+        required:
+            - campaign_id
+            - ad_group_id
+            - requested_status
+            - outcome
+            - enabled_ads_in_ad_group
+            - other_enabled_ad_groups
+            - campaign_left_without_active_ad_group
+            - deliberately_paused
     GoogleAdScheduleInterval:
         title: GoogleAdScheduleInterval
         type: object
@@ -27030,6 +27664,179 @@ definitions:
             - other_enabled_ads_in_ad_group
             - ad_group_left_without_active_ad
             - deliberately_paused
+    GoogleAdText:
+        title: GoogleAdText
+        type: object
+        properties:
+            ad_group_id:
+                type: string
+                description: Google's ad group id
+                example: "150000000001"
+            ad_group_status:
+                type: string
+                description: The ad group's status as Google reports it
+                example: ENABLED
+            ad_id:
+                type: string
+                description: Google's ad id. A text change keeps it.
+                example: "700000000001"
+            ad_type:
+                type: string
+                description: Google's ad type, verbatim
+                example: RESPONSIVE_SEARCH_AD
+            business_name:
+                type: string
+                description: 'Responsive display and Demand Gen image ads only: the business name'
+                example: Porro assumenda.
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            descriptions:
+                type: array
+                items:
+                    $ref: '#/definitions/GoogleAdTextLine'
+                description: The ad's descriptions, in Google's order
+                example:
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+            editable:
+                type: boolean
+                description: 'Whether update-google-ad-text accepts this ad: the campaign was created here and is not removed, the ad and its ad group are not removed, and the ad is a responsive search, responsive display or Demand Gen image ad.'
+                example: true
+            editable_fields:
+                type: array
+                items:
+                    type: string
+                    example: Architecto sequi.
+                description: 'The request fields this ad''s type takes: headlines, descriptions and path1, path2 on a responsive search ad; headlines, long_headline, descriptions and business_name on a responsive display ad; headlines, descriptions and business_name on a Demand Gen image ad. Empty for any other type.'
+                example:
+                    - Architecto sequi.
+                    - Eaque amet inventore natus dolorem.
+                    - Eos odio iste vel enim ab beatae.
+                    - Perspiciatis voluptatum sunt molestiae.
+            headlines:
+                type: array
+                items:
+                    $ref: '#/definitions/GoogleAdTextLine'
+                description: The ad's headlines, in Google's order (short headlines on a responsive display ad)
+                example:
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+            long_headline:
+                type: string
+                description: 'Responsive display ads only: the long headline'
+                example: In alias.
+            path1:
+                type: string
+                description: 'Responsive search ads only: the first display path segment'
+                example: Et ratione.
+            path2:
+                type: string
+                description: 'Responsive search ads only: the second display path segment'
+                example: Impedit sit accusamus non sit excepturi.
+            platform_campaign_id:
+                type: string
+                description: Google's campaign id
+                example: "21345678901"
+            status:
+                type: string
+                description: The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+                example: ENABLED
+            updated_fields:
+                type: array
+                items:
+                    type: string
+                    example: Et omnis quam.
+                description: 'update-google-ad-text only: the request fields that were sent to Google. Empty when the ad already read as asked and NOTHING was sent.'
+                example:
+                    - Et omnis quam.
+                    - Impedit qui saepe qui.
+            warning:
+                type: string
+                description: 'update-google-ad-text only, when something was sent: Google reviews the changed text again before it serves.'
+                example: Consequatur commodi quasi.
+        example:
+            ad_group_id: "150000000001"
+            ad_group_status: ENABLED
+            ad_id: "700000000001"
+            ad_type: RESPONSIVE_SEARCH_AD
+            business_name: Porro assumenda.
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            descriptions:
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+            editable: true
+            editable_fields:
+                - Architecto sequi.
+                - Eaque amet inventore natus dolorem.
+                - Eos odio iste vel enim ab beatae.
+                - Perspiciatis voluptatum sunt molestiae.
+            headlines:
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+            long_headline: In alias.
+            path1: Et ratione.
+            path2: Impedit sit accusamus non sit excepturi.
+            platform_campaign_id: "21345678901"
+            status: ENABLED
+            updated_fields:
+                - Et omnis quam.
+                - Impedit qui saepe qui.
+            warning: Consequatur commodi quasi.
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - ad_group_id
+            - ad_id
+            - ad_type
+            - status
+            - ad_group_status
+            - editable
+            - editable_fields
+            - headlines
+            - descriptions
+            - updated_fields
+    GoogleAdTextLine:
+        title: GoogleAdTextLine
+        type: object
+        properties:
+            pinned_field:
+                type: string
+                description: 'Responsive search ads only: the position this line is fixed to. Absent means unpinned. Refused (400) on any other ad type.'
+                example: HEADLINE_1
+                enum:
+                    - HEADLINE_1
+                    - HEADLINE_2
+                    - HEADLINE_3
+                    - DESCRIPTION_1
+                    - DESCRIPTION_2
+            text:
+                type: string
+                description: The line's text, trimmed. Widths are Google's display widths, where a double-width character counts twice.
+                example: KubeCon + CloudNativeCon
+                maxLength: 200
+        example:
+            pinned_field: HEADLINE_1
+            text: KubeCon + CloudNativeCon
+        required:
+            - text
     GoogleAdsAccountMonitor:
         title: GoogleAdsAccountMonitor
         type: object
@@ -28310,6 +29117,10 @@ definitions:
         title: GoogleCampaignAd
         type: object
         properties:
+            ad_group_deliberately_paused:
+                type: boolean
+                description: 'True when this service holds a DELIBERATE pause of the ad''s ad group (toggle-google-ad-group-status, #1111), so toggle-campaign-status ACTIVE leaves the group PAUSED. This service''s record, not Google''s.'
+                example: false
             ad_group_id:
                 type: string
                 description: Google's ad group id
@@ -28339,6 +29150,7 @@ definitions:
                 description: The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
                 example: ENABLED
         example:
+            ad_group_deliberately_paused: false
             ad_group_id: "150000000001"
             ad_group_name: Search - KubeCon NA
             ad_group_status: ENABLED
@@ -28352,6 +29164,7 @@ definitions:
             - ad_id
             - status
             - deliberately_paused
+            - ad_group_deliberately_paused
     GoogleCampaignAds:
         title: GoogleCampaignAds
         type: object
@@ -28362,28 +29175,32 @@ definitions:
                     $ref: '#/definitions/GoogleCampaignAd'
                 description: Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty on Performance Max, which has no ads.
                 example:
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
                       ad_type: RESPONSIVE_SEARCH_AD
                       deliberately_paused: false
                       status: ENABLED
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
                       ad_type: RESPONSIVE_SEARCH_AD
                       deliberately_paused: false
                       status: ENABLED
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
                       ad_type: RESPONSIVE_SEARCH_AD
                       deliberately_paused: false
                       status: ENABLED
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
@@ -28400,28 +29217,32 @@ definitions:
                 example: "21345678901"
         example:
             ads:
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
                   ad_type: RESPONSIVE_SEARCH_AD
                   deliberately_paused: false
                   status: ENABLED
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
                   ad_type: RESPONSIVE_SEARCH_AD
                   deliberately_paused: false
                   status: ENABLED
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
                   ad_type: RESPONSIVE_SEARCH_AD
                   deliberately_paused: false
                   status: ENABLED
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
@@ -32304,6 +33125,21 @@ definitions:
             status: active
         required:
             - status
+    LfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusRequestBody:
+        title: LfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusRequestBody
+        type: object
+        properties:
+            status:
+                type: string
+                description: 'Desired status: ACTIVE (Google ENABLED) or PAUSED'
+                example: ACTIVE
+                enum:
+                    - ACTIVE
+                    - PAUSED
+        example:
+            status: ACTIVE
+        required:
+            - status
     LfxV2CampaignServiceBriefsToggleGoogleAdStatusRequestBody:
         title: LfxV2CampaignServiceBriefsToggleGoogleAdStatusRequestBody
         type: object
@@ -32594,6 +33430,75 @@ definitions:
                   start_hour: 9
                   start_minute: 0
             clear_ad_schedules: false
+    LfxV2CampaignServiceBriefsUpdateGoogleAdTextRequestBody:
+        title: LfxV2CampaignServiceBriefsUpdateGoogleAdTextRequestBody
+        type: object
+        properties:
+            business_name:
+                type: string
+                description: 'Responsive display and Demand Gen image ads only: the new business name.'
+                example: hjk
+                maxLength: 200
+            descriptions:
+                type: array
+                items:
+                    $ref: '#/definitions/GoogleAdTextLine'
+                description: The full new list of descriptions.
+                example:
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                maxItems: 5
+            headlines:
+                type: array
+                items:
+                    $ref: '#/definitions/GoogleAdTextLine'
+                description: The full new list of headlines (short headlines on a responsive display ad).
+                example:
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                    - pinned_field: HEADLINE_1
+                      text: KubeCon + CloudNativeCon
+                maxItems: 15
+            long_headline:
+                type: string
+                description: 'Responsive display ads only: the new long headline.'
+                example: o84
+                maxLength: 200
+            path1:
+                type: string
+                description: 'Responsive search ads only: the new first display path; empty clears it.'
+                example: mdw
+                maxLength: 200
+            path2:
+                type: string
+                description: 'Responsive search ads only: the new second display path; empty clears it.'
+                example: sac
+                maxLength: 200
+        example:
+            business_name: hjk
+            descriptions:
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+            headlines:
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+                - pinned_field: HEADLINE_1
+                  text: KubeCon + CloudNativeCon
+            long_headline: o84
+            path1: mdw
+            path2: sac
     LfxV2CampaignServiceBriefsUpdateGoogleBidStrategyRequestBody:
         title: LfxV2CampaignServiceBriefsUpdateGoogleBidStrategyRequestBody
         type: object
@@ -38935,6 +39840,96 @@ definitions:
         required:
             - code
             - message
+    RecommendationImpact:
+        title: RecommendationImpact
+        type: object
+        properties:
+            base:
+                $ref: '#/definitions/RecommendationMetrics'
+            potential:
+                $ref: '#/definitions/RecommendationMetrics'
+        example:
+            base:
+                clicks: 48
+                conversions: 2.5
+                cost_micros: 52000000
+                impressions: 1200
+            potential:
+                clicks: 48
+                conversions: 2.5
+                cost_micros: 52000000
+                impressions: 1200
+    RecommendationMetrics:
+        title: RecommendationMetrics
+        type: object
+        properties:
+            clicks:
+                type: number
+                description: Estimated weekly clicks. ABSENT when Google did not estimate it.
+                example: 48
+                format: double
+            conversions:
+                type: number
+                description: Estimated weekly conversions. ABSENT when Google did not estimate it.
+                example: 2.5
+                format: double
+            conversions_value:
+                type: number
+                description: Estimated weekly conversion value. ABSENT when Google did not estimate it.
+                example: 0
+                format: double
+            cost_micros:
+                type: integer
+                description: Estimated weekly cost in micro-units of `currency`. ABSENT when Google did not estimate it.
+                example: 52000000
+                format: int64
+            impressions:
+                type: number
+                description: Estimated weekly impressions. ABSENT when Google did not estimate it.
+                example: 1200
+                format: double
+        example:
+            clicks: 48
+            conversions: 2.5
+            cost_micros: 52000000
+            impressions: 1200
+    RecommendationRow:
+        title: RecommendationRow
+        type: object
+        properties:
+            dismissed:
+                type: boolean
+                description: Whether the recommendation was dismissed
+                example: false
+            impact:
+                $ref: '#/definitions/RecommendationImpact'
+            resource_name:
+                type: string
+                description: Google's resource name of the recommendation, customers/{customer}/recommendations/{id}; the handle an apply or dismiss names.
+                example: customers/1234567890/recommendations/0123456789
+            type:
+                type: string
+                description: 'Google''s RecommendationType as sent (for example KEYWORD, CAMPAIGN_BUDGET, TARGET_CPA_OPT_IN, RESPONSIVE_SEARCH_AD). An open set: a value Google adds later passes through unchanged; UNSPECIFIED when Google sent none.'
+                example: KEYWORD
+        example:
+            dismissed: false
+            impact:
+                base:
+                    clicks: 48
+                    conversions: 2.5
+                    cost_micros: 52000000
+                    impressions: 1200
+                potential:
+                    clicks: 61
+                    conversions: 3.1
+                    cost_micros: 64000000
+                    impressions: 1500
+            resource_name: customers/1234567890/recommendations/0123456789
+            type: KEYWORD
+        required:
+            - resource_name
+            - type
+            - dismissed
     ReconcileIdentifier:
         title: ReconcileIdentifier
         type: object

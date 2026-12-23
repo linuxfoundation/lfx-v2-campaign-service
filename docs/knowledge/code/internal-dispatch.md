@@ -1471,12 +1471,25 @@ passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Ma
 `excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
 Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` (C13, #1096; `googleAdsDisplayCreativeOptionsEnabled`)
+gates the Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor`
+and `formatSetting`, on `displayCreative` and each `displayAdGroups[].creative`. Off, Dispatch
+refuses any of them before the budget and `PreflightCreate` returns the same refusal as a 400
+(`googleAdsPreflightDisplayOptionsSet` counts any value but null, "" or []).
+`googleads_display_creative_options_test.go` pins it.
+
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (C11, #1085; `googleAdsPMaxURLExclusionsEnabled`) gates
 `performanceMaxUrlExclusions` in `Dispatch` and in `PreflightCreate` (a 400 before any job): any
 non-empty list is refused while it is off. On, the entries map verbatim to
 `CampaignInput.PerformanceMaxURLExclusions`. It names no account resource, so it is in
 `sharedAccountUngatedFields`. The snapshot keeps each entry and its match but none of its url, since a bare path can carry a token. `PreflightCreate` also refuses a non-list value or a non-object entry.
 `googleads_pmax_url_exclusions_test.go` pins both.
+
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (C11 part 2, #1092; `googleAdsPMaxPageFeedsEnabled`) gates
+`performanceMaxPageFeed` the same way, in `Dispatch` and `PreflightCreate`, which also refuses a
+feed that is not an object with a list of page objects. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The snapshot keeps each page's labels but none of its url.
+`googleads_pmax_page_feed_test.go` pins both.
 
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
@@ -6833,6 +6846,18 @@ or the outcome is unconfirmed (503). The service holds the campaign's write clai
 mutate and re-read, and after an unconfirmed write keeps it for `unconfirmedLockCooldown`. Nothing is
 persisted.
 
+**Google Ads ad text change (C17 step 2, #1101).** `googleads_ad_text.go` makes `GoogleAdsDispatcher` a
+`service.GoogleAdTextReader` and `service.GoogleAdTextWriter`, with the ad schedule change's guards and
+order. `WriteGoogleAdText` refuses (400) while `GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` is not exactly
+`"true"` or an id is not numeric; refuses (409) a campaign without creation evidence, REMOVED or with no
+reported status, an ad Google does not list under the named ad group of the campaign, a REMOVED ad or ad
+group, and any ad type other than responsive search, responsive display and Demand Gen multi-asset;
+reads the ad (`GetAdText`) and plans with `googleads.PlanAdTextChange` (400 for the create's text rules
+or a field the type lacks). No change sends nothing; otherwise one `UpdateAdText` and a re-read, which
+must show the changed fields as planned or the outcome is unconfirmed (503). The service holds the
+campaign's write claim across the read, mutate and re-read, and after an unconfirmed write keeps it for
+`unconfirmedLockCooldown`. Nothing is persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
@@ -7011,6 +7036,23 @@ finds an ENABLED keyword in a group left with an ad (`googleAdsHeldKeywordsFallb
 only the groups left with an ad (`googleAdsServableTargets`), so it refuses with
 `ErrCampaignNotProvisioned`. PAUSE cascades to every ad as before. `googleads_ad_status_test.go` pins
 each case.
+
+## Google Ads per-ad-group pause/resume (`googleads_adgroup_status.go`, C17 #1111)
+
+`GoogleAdsDispatcher.ToggleGoogleAdGroupStatus` implements `service.GoogleAdGroupStatusToggler` with the
+per-ad lever's guards in its order (numeric id, `googleAdsCampaignCreatedHere`, `googleAdsAdClient`),
+then reads the campaign's ads and `ListCampaignAdGroups`: the group must be listed under the campaign,
+and a REMOVED group or campaign, or Performance Max, is `ErrGoogleAdUnwritable`. A RESUME first passes
+`googleAdGroupResumeGate`, the campaign resume's gates for one group: `googleAdsActivationGate`, the
+geo gate (live when `googleAdsActivationNeedsLiveGeo`), and on Search an ENABLED keyword in that
+group (`ListAdGroupKeywords`); a refusal is `ErrGoogleAdGroupNotServable` with a reason
+(`AdGroupRefusalReason`). One `UpdateAdGroupStatus`, then a re-read of the groups: a re-read that
+fails or disagrees is unconfirmed. `googleAdsCampaignActiveAfter` says whether a pause leaves the
+campaign with no active group. `ToggleStatus` ACTIVE also honours `userPausedAdGroupIds`
+(`googleAdsHeldAdGroups`): `googleAdsHoldTargets` reads the groups, a held group ENABLED on Google is
+`ErrGoogleHeldAdGroupActive`, every group held is `ErrGoogleAllAdGroupsHeld` (409). A held group
+Google reports PAUSED stays PAUSED while its unheld ads are enabled beneath it
+(`AdGroupStatusTarget.AdsOnly`), so resuming the group later serves them. `googleads_adgroup_status_test.go` pins each case.
 
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 
