@@ -5004,6 +5004,21 @@ only CONCURRENT_MODIFICATION wraps `ErrSearchThemesRefused`). Audience signals a
 touched. Not probed live: the probe (on #1076) must confirm the signal read, a remove and a create in
 one request, a case-only change, and a swap at the 50-theme cap.
 
+## Ad schedule read and change (`ad_schedule_update.go`, C18 / G30, #1079)
+
+`ListCampaignAdSchedules` reads the campaign's AD_SCHEDULE criteria (not REMOVED) and re-checks every
+row: this campaign, the type, a canonical criterion id, a known day and minute enum, no interval twice.
+A bid modifier Google reports as 1.0 reads as none. `PlanAdScheduleChange` runs `validateAdSchedules`
+(the create's rules: overlaps, 6 per day, 42 in all, 0.1..10.0 modifiers), refuses a modifier on Demand
+Gen, a channel the create does not make and an interval that is not ENABLED, and diffs by day and
+window: a gone interval is removed, a new one created, and a kept one whose modifier changed is updated
+in place (clearing sends 1.0; refused on Demand Gen when Google holds an adjusted interval).
+`UpdateCampaignAdSchedules` sends removes, then updates (mask `bid_modifier`, as the Performance Max
+device update), then creates, in ONE atomic `campaignCriteria:mutate` (`sendNegativeEdit`, whose
+operation now also carries `update`/`updateMask`; a definite 400 that is not only CONCURRENT_MODIFICATION
+wraps `ErrAdSchedulesRefused`). Not probed live: the probe (on #1079) must confirm a remove and an
+overlapping create in one request, the in-place modifier update, and how an unadjusted interval reads.
+
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 
 `ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED

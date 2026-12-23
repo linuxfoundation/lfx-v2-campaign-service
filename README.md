@@ -1557,6 +1557,16 @@ openssl rand -base64 32
   contacted. The GET (`get-google-search-themes`) is not gated. The chart sets
   it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's ad schedule (C18,
+  #1079): `PUT .../campaigns/{campaign_id}/google-ad-schedules`
+  (`update-google-ad-schedules`) reads the current AD_SCHEDULE criteria and
+  sends the removes, bid modifier updates and creates in one
+  `campaignCriteria:mutate`, under the create path's ad schedule rules. Search,
+  Display, Performance Max and Demand Gen (no bid modifier). Only the exact
+  value `true` enables it; otherwise the PUT answers 400 before Google is
+  contacted. The GET is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn

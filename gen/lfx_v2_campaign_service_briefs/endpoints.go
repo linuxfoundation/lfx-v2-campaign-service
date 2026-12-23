@@ -90,6 +90,8 @@ type Endpoints struct {
 	UpdateGoogleCampaignAssets       goa.Endpoint
 	GetGoogleSearchThemes            goa.Endpoint
 	UpdateGoogleSearchThemes         goa.Endpoint
+	GetGoogleAdSchedules             goa.Endpoint
+	UpdateGoogleAdSchedules          goa.Endpoint
 	GetCampaignConversionsByAction   goa.Endpoint
 	GetCampaignResultsByChannel      goa.Endpoint
 	GetCampaignAssetResults          goa.Endpoint
@@ -179,6 +181,8 @@ func NewEndpoints(s Service) *Endpoints {
 		UpdateGoogleCampaignAssets:       NewUpdateGoogleCampaignAssetsEndpoint(s, a.JWTAuth),
 		GetGoogleSearchThemes:            NewGetGoogleSearchThemesEndpoint(s, a.JWTAuth),
 		UpdateGoogleSearchThemes:         NewUpdateGoogleSearchThemesEndpoint(s, a.JWTAuth),
+		GetGoogleAdSchedules:             NewGetGoogleAdSchedulesEndpoint(s, a.JWTAuth),
+		UpdateGoogleAdSchedules:          NewUpdateGoogleAdSchedulesEndpoint(s, a.JWTAuth),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
 		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelEndpoint(s, a.JWTAuth),
 		GetCampaignAssetResults:          NewGetCampaignAssetResultsEndpoint(s, a.JWTAuth),
@@ -266,6 +270,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.UpdateGoogleCampaignAssets = m(e.UpdateGoogleCampaignAssets)
 	e.GetGoogleSearchThemes = m(e.GetGoogleSearchThemes)
 	e.UpdateGoogleSearchThemes = m(e.UpdateGoogleSearchThemes)
+	e.GetGoogleAdSchedules = m(e.GetGoogleAdSchedules)
+	e.UpdateGoogleAdSchedules = m(e.UpdateGoogleAdSchedules)
 	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
 	e.GetCampaignResultsByChannel = m(e.GetCampaignResultsByChannel)
 	e.GetCampaignAssetResults = m(e.GetCampaignAssetResults)
@@ -1997,6 +2003,53 @@ func NewUpdateGoogleSearchThemesEndpoint(s Service, authJWTFn security.AuthJWTFu
 			return nil, err
 		}
 		return s.UpdateGoogleSearchThemes(ctx, p)
+	}
+}
+
+// NewGetGoogleAdSchedulesEndpoint returns an endpoint function that calls the
+// method "get-google-ad-schedules" of service "lfx-v2-campaign-service-briefs".
+func NewGetGoogleAdSchedulesEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetGoogleAdSchedulesPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetGoogleAdSchedules(ctx, p)
+	}
+}
+
+// NewUpdateGoogleAdSchedulesEndpoint returns an endpoint function that calls
+// the method "update-google-ad-schedules" of service
+// "lfx-v2-campaign-service-briefs".
+func NewUpdateGoogleAdSchedulesEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UpdateGoogleAdSchedulesPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UpdateGoogleAdSchedules(ctx, p)
 	}
 }
 
