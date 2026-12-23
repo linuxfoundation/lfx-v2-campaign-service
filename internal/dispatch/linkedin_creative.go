@@ -134,6 +134,9 @@ func checkLinkedInVideoVariants(cfg linkedinConfig) error {
 		if rawThumb != "" {
 			thumb = uuid.MustParse(rawThumb).String()
 		}
+		if thumb == video {
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.variants[%d] names creative asset %s as both its videoAssetId and its thumbnailAssetId; a thumbnail is a PNG or JPEG", domain.ErrCreateConfigInvalid, i, video))
+		}
 		if prev, ok := thumbOf[video]; ok && prev != thumb {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.variants[%d] names video %s with a different thumbnailAssetId from an earlier variant; a video has one thumbnail, so variants sharing it must name the same one or none", domain.ErrCreateConfigInvalid, i, video))
 		}

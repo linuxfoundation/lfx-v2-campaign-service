@@ -140,6 +140,8 @@ and reserved with the video before anything is created. On the wire, `initialize
 `uploadThumbnail: true`; the response's `thumbnailUploadUrl` must be a LinkedIn host or nothing is
 uploaded; the image is PUT there (`application/octet-stream`, `media-type-family: STILLIMAGE`)
 after the parts and before `finalizeUpload`, so a failed thumbnail leaves the video unfinalized.
+Like any video-upload failure, a missing or untrusted `thumbnailUploadUrl` or a refused thumbnail
+PUT fails the create after the campaign exists (a partial result, zero creatives, no dark post).
 Without one the request is unchanged (`uploadThumbnail: false`). Not live-verified: neither docs
 sample shows `thumbnailUploadUrl`; the paused probe on #1044 checks it.
 

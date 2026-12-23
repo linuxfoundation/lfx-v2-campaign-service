@@ -96,21 +96,24 @@ func TestLinkedInVideoThumbnail_RefusedBeforeAnythingIsCreated(t *testing.T) {
 		assets    func(*testing.T) *multiCreativeAssets
 		variants  []string
 		preflight bool
+		// wantErr, when set, is text only the guard under test refuses with, so a later check
+		// (the client's, or ValidateVideoThumbnail) cannot keep the case green on its own.
+		wantErr string
 	}{
-		{"feature off", "", liVideoAndThumbAssets, []string{good}, true},
-		{"feature misspelled", "TRUE", liVideoAndThumbAssets, []string{good}, true},
-		{"malformed id", "true", liVideoAndThumbAssets, []string{liThumbVariant("not-a-uuid")}, true},
-		{"numeric id", "true", liVideoAndThumbAssets, []string{liVariant(`"videoAssetId":"` + msAssetID + `","thumbnailAssetId":7`)}, true},
-		{"without a video", "true", liVideoAndThumbAssets, []string{liVariant(`"thumbnailAssetId":"` + liThumbAssetID + `"`)}, true},
-		{"two thumbnails for one video", "true", liVideoAndThumbAssets, []string{good, liVariant(`"videoAssetId":"` + msAssetID + `"`)}, true},
-		{"thumbnail is the video", "true", liVideoAndThumbAssets, []string{liThumbVariant(msAssetID)}, false},
-		{"thumbnail is an MP4", "true", withAsset(func(a *model.CreativeAsset) { a.MimeType, a.Bytes = model.MimeTypeMP4, liTestMP4(liVideoSize) }), []string{good}, false},
-		{"thumbnail over 2 MB", "true", withAsset(func(a *model.CreativeAsset) { a.Bytes = append(a.Bytes, make([]byte, 2_000_000)...) }), []string{good}, false},
+		{"feature off", "", liVideoAndThumbAssets, []string{good}, true, ""},
+		{"feature misspelled", "TRUE", liVideoAndThumbAssets, []string{good}, true, ""},
+		{"malformed id", "true", liVideoAndThumbAssets, []string{liThumbVariant("not-a-uuid")}, true, ""},
+		{"numeric id", "true", liVideoAndThumbAssets, []string{liVariant(`"videoAssetId":"` + msAssetID + `","thumbnailAssetId":7`)}, true, ""},
+		{"without a video", "true", liVideoAndThumbAssets, []string{liVariant(`"thumbnailAssetId":"` + liThumbAssetID + `"`)}, true, ""},
+		{"two thumbnails for one video", "true", liVideoAndThumbAssets, []string{good, liVariant(`"videoAssetId":"` + msAssetID + `"`)}, true, ""},
+		{"thumbnail is the video", "true", liVideoAndThumbAssets, []string{liThumbVariant(msAssetID)}, true, "as both its videoAssetId and its thumbnailAssetId"},
+		{"thumbnail is an MP4", "true", withAsset(func(a *model.CreativeAsset) { a.MimeType, a.Bytes = model.MimeTypeMP4, liTestMP4(liVideoSize) }), []string{good}, false, "a thumbnail is a PNG or JPEG"},
+		{"thumbnail over 2 MB", "true", withAsset(func(a *model.CreativeAsset) { a.Bytes = append(a.Bytes, make([]byte, 2_000_000)...) }), []string{good}, false, "LinkedIn video thumbnails accept at most"},
 		{"thumbnail missing", "true", func(t *testing.T) *multiCreativeAssets {
 			a := liVideoAndThumbAssets(t)
 			delete(a.assets, liThumbAssetID)
 			return a
-		}, []string{good}, false},
+		}, []string{good}, false, ""},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -130,6 +133,9 @@ func TestLinkedInVideoThumbnail_RefusedBeforeAnythingIsCreated(t *testing.T) {
 			camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderLinkedInAds, cfg)
 			if camp != nil || !isNoUpstreamCreate(err) {
 				t.Fatalf("want a NoUpstreamCreate refusal, got camp=%v err=%v", camp, err)
+			}
+			if tc.wantErr != "" && !strings.Contains(err.Error(), tc.wantErr) {
+				t.Errorf("Dispatch refusal = %v, want it to say %q", err, tc.wantErr)
 			}
 			if n := api.total(); n != 0 {
 				t.Errorf("%d request(s) reached LinkedIn; a refused thumbnail must send none", n)

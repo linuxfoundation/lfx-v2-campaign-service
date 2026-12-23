@@ -56,7 +56,9 @@ import (
 // checked like every part URL before any byte is sent. The image is PUT there as
 // application/octet-stream with "media-type-family: STILLIMAGE" (the docs' "Upload Thumbnail"
 // sample) AFTER the parts and BEFORE finalizeUpload, so a failed thumbnail leaves the video
-// unfinalized: never AVAILABLE, never referenced. Without one the request is unchanged
+// unfinalized: never AVAILABLE, never referenced. Like any video-upload failure, a missing or
+// off-LinkedIn thumbnailUploadUrl or a refused thumbnail PUT fails the create AFTER the campaign
+// exists (a partial result with zero creatives, the claim retained). Without one the request is unchanged
 // ("uploadThumbnail": false). Neither sample response shows thumbnailUploadUrl, so the key, the
 // ordering and the limits below are the documented shape, still to be confirmed by a probe
 // (#1044).
