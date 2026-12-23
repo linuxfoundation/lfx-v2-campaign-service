@@ -60,10 +60,16 @@ func (c *Client) UpdateAdSetEndDate(ctx context.Context, adSetID, endDate string
 		return nil
 	}
 	werr := fmt.Errorf("meta: update ad set %s end_time: %w", adSetID, err)
-	var ae *APIError
-	if ClassifyAdSetWrite(err) == AdSetWriteRejected && !graphObjectMissing(err) &&
-		errors.As(err, &ae) && ae.Code == graphCodeInvalidParameter {
+	if refusedParameter(err) {
 		return fmt.Errorf("%w: %w", ErrScheduleRefused, werr)
 	}
 	return werr
+}
+
+// refusedParameter reports Meta's definite refusal of the VALUE an ad set write sent: Graph code 100
+// (invalid parameter), except subcode 33, which says the ad set is missing or hidden from the token.
+func refusedParameter(err error) bool {
+	var ae *APIError
+	return ClassifyAdSetWrite(err) == AdSetWriteRejected && !graphObjectMissing(err) &&
+		errors.As(err, &ae) && ae.Code == graphCodeInvalidParameter
 }

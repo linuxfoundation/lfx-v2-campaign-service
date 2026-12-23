@@ -746,50 +746,51 @@ type Service interface {
 	// but verify the bid in the ad platform before retrying.
 	UpdateCampaignBid(context.Context, *UpdateCampaignBidPayload) (res *Campaign, err error)
 	// REPLACE a campaign's AUDIENCE TARGETING on its ad platform after create
-	// (#666), then record it on the row's config snapshot. LinkedIn and Reddit
-	// (#903, see REDDIT below) only: a campaign on any other platform is refused
-	// with 400. A MUTATION on a live paid campaign with update-campaign-bid's
-	// ONE-WAY invariant: nothing is recorded before LinkedIn confirms; a failed
-	// row write after that answers 500 with LinkedIn holding the new targeting,
-	// and re-sending the same request reconciles it. THE WHOLE TARGETING, NEVER A
-	// DELTA: LinkedIn's PARTIAL_UPDATE $set replaces targetingCriteria wholesale,
-	// so `targeting` and `geo_targets` state the complete audience. `targeting`
-	// takes linkedInConfig.targeting's shape and rules (include 1 to 10 ANDed
-	// clauses of ORed facets, exclude ORed, the same facets, URN shapes, caps and
-	// refused combinations); the employerExclusions the create recorded in the
-	// row's service-owned result (never the caller-editable config snapshot) are
-	// merged into exclude.employers. When no include clause names interfaceLocales
-	// the update adds one clause {interfaceLocales: [urn:li:locale:en_US]}, the
-	// locale every create sends, so the audience keeps the language it had; ten
-	// clauses with no interfaceLocales are refused. Status, budget, bidding and
-	// the delivery options are never sent. audienceMatchingSegments and
-	// dynamicSegments name resources of the ad account and require
-	// global_marketing_ops on the project (403 otherwise, 503 when the role cannot
-	// be checked). Behind LINKEDIN_ADS_TARGETING_UPDATE_ENABLED, off by default
-	// (400 while off). **409** when refused BEFORE LinkedIn is written: the
-	// campaign is unprovisioned or still provisioning, was adopted, does not
-	// record its ad account or the employer exclusions it was created with (rows
-	// created before #666, or whose create reused a same-name campaign), belongs
-	// to another ad account than the connection now resolves to, LinkedIn reports
-	// it terminal or omits its account or status, or (#837) the row's result
-	// records a locationFacet key that is neither "locations" nor
-	// "profileLocations" (null, "", another word or type), with its own message.
-	// The update keeps the recorded location facet; an absent key means the
-	// default "locations". **400** for a request fault: the gate off, a targeting
-	// or geo_targets the rules refuse, a platform without the capability, or
-	// LinkedIn's definite refusal of the targeting — the response names which.
-	// **404** when LinkedIn holds no campaign with the stored id (deleted
-	// upstream), or the project has no connection for the channel. **500** when
-	// the LF system connection is missing or unusable or stored credentials cannot
-	// be decrypted. **503** when LinkedIn could not be reached or did not confirm
-	// (a 429 is never retried in-call); verify the targeting in Campaign Manager
-	// before retrying. On success the row's config snapshot records the targeting,
-	// locations and employer exclusions sent and drops targetingProfile,
-	// targetingProfiles and jobFunctions, which a custom targeting leaves unread.
-	// REDDIT (#903): send reddit_targeting INSTEAD of targeting and geo_targets (a
-	// LinkedIn campaign takes only those two, both required; a Reddit campaign
-	// only reddit_targeting; mixing them is 400). Everything above this sentence
-	// is LinkedIn's. Each named member REPLACES that member on Reddit; an absent
+	// (#666), then record it on the row's config snapshot. LinkedIn, Reddit (#903,
+	// see REDDIT below) and Meta (#981, see META below) only: a campaign on any
+	// other platform is refused with 400. A MUTATION on a live paid campaign with
+	// update-campaign-bid's ONE-WAY invariant: nothing is recorded before LinkedIn
+	// confirms; a failed row write after that answers 500 with LinkedIn holding
+	// the new targeting, and re-sending the same request reconciles it. THE WHOLE
+	// TARGETING, NEVER A DELTA: LinkedIn's PARTIAL_UPDATE $set replaces
+	// targetingCriteria wholesale, so `targeting` and `geo_targets` state the
+	// complete audience. `targeting` takes linkedInConfig.targeting's shape and
+	// rules (include 1 to 10 ANDed clauses of ORed facets, exclude ORed, the same
+	// facets, URN shapes, caps and refused combinations); the employerExclusions
+	// the create recorded in the row's service-owned result (never the
+	// caller-editable config snapshot) are merged into exclude.employers. When no
+	// include clause names interfaceLocales the update adds one clause
+	// {interfaceLocales: [urn:li:locale:en_US]}, the locale every create sends, so
+	// the audience keeps the language it had; ten clauses with no interfaceLocales
+	// are refused. Status, budget, bidding and the delivery options are never
+	// sent. audienceMatchingSegments and dynamicSegments name resources of the ad
+	// account and require global_marketing_ops on the project (403 otherwise, 503
+	// when the role cannot be checked). Behind
+	// LINKEDIN_ADS_TARGETING_UPDATE_ENABLED, off by default (400 while off).
+	// **409** when refused BEFORE LinkedIn is written: the campaign is
+	// unprovisioned or still provisioning, was adopted, does not record its ad
+	// account or the employer exclusions it was created with (rows created before
+	// #666, or whose create reused a same-name campaign), belongs to another ad
+	// account than the connection now resolves to, LinkedIn reports it terminal or
+	// omits its account or status, or (#837) the row's result records a
+	// locationFacet key that is neither "locations" nor "profileLocations" (null,
+	// "", another word or type), with its own message. The update keeps the
+	// recorded location facet; an absent key means the default "locations".
+	// **400** for a request fault: the gate off, a targeting or geo_targets the
+	// rules refuse, a platform without the capability, or LinkedIn's definite
+	// refusal of the targeting — the response names which. **404** when LinkedIn
+	// holds no campaign with the stored id (deleted upstream), or the project has
+	// no connection for the channel. **500** when the LF system connection is
+	// missing or unusable or stored credentials cannot be decrypted. **503** when
+	// LinkedIn could not be reached or did not confirm (a 429 is never retried
+	// in-call); verify the targeting in Campaign Manager before retrying. On
+	// success the row's config snapshot records the targeting, locations and
+	// employer exclusions sent and drops targetingProfile, targetingProfiles and
+	// jobFunctions, which a custom targeting leaves unread. REDDIT (#903): send
+	// reddit_targeting INSTEAD of targeting and geo_targets (a LinkedIn campaign
+	// takes only those two, both required; a Reddit campaign only
+	// reddit_targeting; mixing them is 400). Everything above this sentence is
+	// LinkedIn's. Each named member REPLACES that member on Reddit; an absent
 	// member is left as Reddit holds it. communities and interests go to the
 	// subreddit ad group of a split create, or to the single ad group;
 	// geolocations and excluded_geolocations to every ad group the create
@@ -819,7 +820,35 @@ type Service interface {
 	// retrying). Values every ad group already holds are recorded without a write.
 	// On success the row's config snapshot records them in redditConfig's keys
 	// (subreddits, interests, geoTargets and subCountryGeoTargets,
-	// excludedGeoTargets and excludedSubCountryGeoTargets).
+	// excludedGeoTargets and excludedSubCountryGeoTargets). META (#981): send
+	// meta_targeting INSTEAD of the other platforms' members (mixing them is 400).
+	// It changes the one ad set the create recorded. Each named member REPLACES
+	// that member; an absent one is left as Meta holds it; an empty list clears
+	// it. Meta replaces an ad set's whole targeting on every update, so the ad set
+	// is read first and every other member (placements, devices, operating
+	// systems, brand safety, anything set in Ads Manager) is sent back as read, in
+	// one POST /{ad_set_id} of targeting only, never retried in-call. Meta may
+	// restart the ad set's learning phase after an audience change.
+	// custom_audiences and excluded_custom_audiences require global_marketing_ops
+	// (403). Behind META_TARGETING_UPDATE_ENABLED, off by default (400 while off);
+	// each non-empty member also needs the flag create gates it behind. When the
+	// result restricts who is reached and the ad set has no Advantage+ audience
+	// setting, it is set to off, as at create. 400: a gate off, a member the rules
+	// refuse, a country Meta does not allow, no location left, overlapping
+	// locations, an EU location on an ad set without both DSA disclosures, an
+	// audience of another ad account, an id Meta no longer offers, or Meta's
+	// definite refusal. 409: the row does not record its ad account or an ad set
+	// (adopted), or records an ad set id that cannot address a Meta request;
+	// another ad account; the connection has no ad account selected or is not
+	// usable; the ad set gone or under another campaign; the campaign or ad set
+	// DELETED or ARCHIVED, or a status not reported; when interests, behaviors or
+	// work_positions are named, detailed targeting narrowed in Ads Manager; when
+	// countries, regions or cities are named, locations of a kind this service
+	// does not send; a targeting that cannot be read, or changed on Meta during
+	// the checks. 503: a read failed (nothing changed) or the write is unconfirmed
+	// (verify in Meta Ads Manager before retrying). A targeting the ad set already
+	// has is recorded without a write. On success the row's config snapshot
+	// records the members in metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -5442,6 +5471,42 @@ type MetaDeliveryIssue struct {
 	Level *string
 }
 
+type MetaTargetingUpdate struct {
+	// Lowest age targeted, 18 to 65. 18 is Meta's default.
+	AgeMin *int
+	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
+	AgeMax *int
+	// Genders targeted: male, female. Both, or an empty list, is everyone.
+	Genders []string `json:"genders"`
+	// Custom audience ids of the ad account to include, lookalikes too. Requires
+	// global_marketing_ops, an empty list included.
+	CustomAudiences []string `json:"custom_audiences"`
+	// Custom audience ids of the ad account to exclude. Requires
+	// global_marketing_ops, an empty list included.
+	ExcludedCustomAudiences []string `json:"excluded_custom_audiences"`
+	// Advantage+ audience: true lets Meta reach beyond the audience below; false
+	// keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on
+	// for an ad set that targets custom audiences needs custom_audiences in the
+	// same request.
+	AdvantageAudience *bool
+	// Meta language keys. An empty list is every language.
+	Locales []int `json:"locales"`
+	// Meta interest ids. A person matching any listed interest, behavior or work
+	// position qualifies.
+	Interests []string `json:"interests"`
+	// Meta behavior ids.
+	Behaviors []string `json:"behaviors"`
+	// Meta work position ids.
+	WorkPositions []string `json:"work_positions"`
+	// Countries targeted, ISO 3166-1 alpha-2. An empty list is accepted only while
+	// a region or city remains.
+	Countries []string `json:"countries"`
+	// Meta region keys, none inside a targeted country.
+	Regions []string `json:"regions"`
+	// Meta city keys, none inside a targeted country or region.
+	Cities []string `json:"cities"`
+}
+
 type NegativeKeywordInput struct {
 	// The negative keyword text. Letters, digits, spaces and & ' - . only; at most
 	// 100 characters — at most 80 on Google Ads, its own keyword text limit.
@@ -6318,6 +6383,9 @@ type UpdateCampaignTargetingPayload struct {
 	// REDDIT ONLY (#903): the audience members to replace on a Reddit campaign's
 	// ad groups. Send it INSTEAD of targeting and geo_targets.
 	RedditTargeting *RedditTargetingUpdate
+	// META ONLY (#981): the audience members to replace on a Meta campaign's ad
+	// set. Send it INSTEAD of targeting and geo_targets.
+	MetaTargeting *MetaTargetingUpdate
 }
 
 // UpdateGoogleBidStrategyPayload is the payload type of the

@@ -1421,6 +1421,17 @@ app:
     META_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Meta targeting update lever (#981):
+    # PATCH .../campaigns/{campaign_id}/targeting with meta_targeting replaces
+    # the audience and locations of the ad set an existing Meta campaign's
+    # create recorded. Each member also needs the flag create gates it behind.
+    # No such update has been sent to a live Meta ad account. Set it to exactly
+    # "true" in lfx-v2-argocd once a paused probe campaign confirms it. While
+    # off, the endpoint answers 400 for Meta campaigns before Meta is
+    # contacted. Any value other than "true" is treated as off.
+    META_TARGETING_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads bid strategy lever (G27,
     # #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a
     # live Google Ads campaign between the strategies the create path offers,
