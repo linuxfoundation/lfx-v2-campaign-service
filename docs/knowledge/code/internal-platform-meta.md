@@ -1262,7 +1262,7 @@ GET_OFFER, GET_DETAILS, FIND_OUT_MORE: values of the Graph v25.0
 `AdCreativeLinkDataCallToAction.Type` enum that send the click to the ad's link; REGISTER_NOW and
 INTERESTED are not values, and EVENT_RSVP is left out as a Facebook Events button). `CampaignInput.ConversionEvent` replaces the promoted object's fixed `custom_event_type`
 PURCHASE for the conversions objective (`NormalizeConversionEvent`: COMPLETE_REGISTRATION, LEAD,
-SUBMIT_APPLICATION, SUBSCRIBE or PURCHASE), and is refused on any other objective, where no pixel is
+SUBMIT_APPLICATION, SUBSCRIBE or PURCHASE). On leads it makes a website leads campaign (below), and it is refused on any other objective, where no pixel is
 promoted and it would be silently ignored. Both are checked with the other deterministic inputs
 before any request; refusals wrap `domain.ErrCreateConfigInvalid` (400) and are
 `domain.PreflightRefusal`s. The dispatcher gates each behind its own default-off flag
@@ -1293,8 +1293,8 @@ either way (`checkMetaBoolFieldShape`). Not live-verified: the feature keys per 
 `CampaignInput.OptimizationGoal` (`metaConfig.optimizationGoal`, gap 11) replaces the traffic
 objective's fixed `optimization_goal` LINK_CLICKS (`NormalizeOptimizationGoal`: LINK_CLICKS or
 LANDING_PAGE_VIEWS, case-insensitive; empty keeps the objective's own goal). It is refused on any
-other objective, leads included: leads keeps LINK_CLICKS on its website-traffic mapping and
-LEAD_GENERATION on an instant-form lead ad. A manual bid is a link-click bid cap, so
+other objective, leads included: leads keeps LINK_CLICKS on its website-traffic mapping,
+LEAD_GENERATION on an instant-form lead ad and OFFSITE_CONVERSIONS on a website leads campaign. A manual bid is a link-click bid cap, so
 `CreateCampaign`'s bid check now reads the EFFECTIVE goal: a bid with LANDING_PAGE_VIEWS is refused
 after the account read and before any write, and the dispatcher's `metaBidPlan` refuses the pair
 synchronously. The bid lever already reads the live ad set's goal (`AdSetBid.CPCBidCap`), so a
@@ -1317,9 +1317,9 @@ payload and the 1–90 bounds.
 
 `CampaignInput.AttributionSetting` (`metaConfig.attributionSetting`, #964: `clickThroughDays`,
 `viewThroughDays`, `engagedViewDays`) is sent as the ad set's `attribution_spec` (`CLICK_THROUGH`,
-then `VIEW_THROUGH` and `ENGAGED_VIDEO_VIEW` when set). Only the conversions objective's ad set
-optimizes for a pixel event, so `NormalizeAttributionSetting` (`attribution.go`) refuses it on every
-other objective, a click-through window other than 1 or 7 days, a view-through or engaged-view
+then `VIEW_THROUGH` and `ENGAGED_VIDEO_VIEW` when set). `NormalizeAttributionSetting`
+(`attribution.go`) refuses it on every objective but conversions (a website leads campaign included:
+which windows Meta takes for OUTCOME_LEADS was not found), a click-through window other than 1 or 7 days, a view-through or engaged-view
 window other than 0 or 1, and engaged-view without view-through. A reused ad set keeps its own
 window, with a warning step. The dispatcher gates it behind `META_ATTRIBUTION_SETTING_ENABLED`
 (default off) and `PreflightCreate` decodes it on its own (`decodeMetaAttributionSetting`). Not
@@ -1350,8 +1350,8 @@ DOWNLOAD. The effective goal is LEAD_GENERATION, so the existing bid check refus
 link-click cap after the account read, and `metaBidPlan` refuses it synchronously. After the
 account preflight, before any write, `checkLeadForm` reads `GET /{form}?fields=id,page,status`: a
 form of another Page or not ACTIVE is a refusal; a failed read or an answer that does not name the
-form and its Page is an error. Without a form, leads keeps the interim traffic mapping and reads
-nothing. The dispatcher gates it behind `META_LEAD_FORMS_ENABLED` (default off) in
+form and its Page is an error. Without a form, leads reads nothing and keeps the interim traffic
+mapping, unless a conversion event is named (next). The dispatcher gates it behind `META_LEAD_FORMS_ENABLED` (default off) in
 `PreflightCreate` and `Dispatch` and type-checks it with the `metaStringConfigKeys`;
 `service.MetaMarketingOpsInputs` puts any value but null or `""` behind `global_marketing_ops`,
 because for a project without its own connection the Page is the shared LF Page that holds every
@@ -1359,6 +1359,19 @@ foundation's forms (the same reason the form list is gated). Not verified
 live: whether the connection's token may read the form node (it may need `pages_manage_ads` or
 `leads_retrieval`), the lead-ad CTA subset, the ON_AD ad set payload, and lead ads on the Audience
 Network placement.
+
+**Website leads (#1134, `website_leads.go`).** `ConversionEvent` on the leads objective makes a website
+leads campaign (`IsWebsiteLeads`). `CreateCampaign` and `PrepareAudienceEstimate` swap in
+`websiteLeadObjectiveParams` (OUTCOME_LEADS, OFFSITE_CONVERSIONS) and a promoted object of the pixel and
+the event; the create also sends `destination_type: WEBSITE`. The creatives, billing on impressions,
+the names and the `Leads` label are the traffic mapping's. The events are LEAD, COMPLETE_REGISTRATION,
+SUBMIT_APPLICATION and SUBSCRIBE. `CheckWebsiteLeads` refuses the event with a lead form, or without a
+usable `PixelID`, before any request. A cost cap is allowed; a manual link-click bid, an
+`OptimizationGoal` and an `AttributionSetting` are refused. The event is recorded in
+`CampaignResult.ConversionEvent`, so the conversions metrics read counts it. The dispatcher gates it
+behind `META_WEBSITE_LEADS_ENABLED` (default off) and not `META_CONVERSION_EVENT_ENABLED`. Without an
+event every leads request is as before. Not verified live: the ad set payload, and which events Meta
+takes for OUTCOME_LEADS (its developer pages do not list them).
 
 **Per-ad status (gap 14, `ad_status.go`).** `GetAdState` reads
 `GET /{ad}?fields=id,adset_id,campaign_id,account_id,status` (id echoed, every field present and
@@ -1677,7 +1690,7 @@ text never echoes a value.
 
 `MetaDispatcher.ReadMetrics` uses it only for a campaign whose stored create result records a
 conversion event (`CampaignResult.ConversionEvent`, set when this service created the ad set with
-the conversions objective), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
+the conversions objective or for website leads), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
 then sets `ConversionsReported`, and `ResolvedConversionsStatus` turns a zero against zero clicks
 into `no_conversions` as for every channel. Any other Meta campaign stays
 `ConversionsUnavailable`, and has no `actions` requested unless the extended read below is on.

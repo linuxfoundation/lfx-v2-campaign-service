@@ -784,7 +784,7 @@ const (
 
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
-	// records a conversion event (the conversions objective, #559), the Insights read also requests
+	// records a conversion event (the conversions objective, #559, or website leads, #1134), the Insights read also requests
 	// `actions` and reports the matching action type's count as conversions. Only the exact value
 	// "true" enables it; unset or any other value keeps the read exactly as before (conversions
 	// unavailable, no `actions` requested). A read-only change, but the event-to-action-type mapping
@@ -1038,6 +1038,14 @@ const (
 	// promoted object's custom_event_type for the conversions objective (COMPLETE_REGISTRATION,
 	// LEAD, …) instead of the fixed PURCHASE. Same rules as EnvMetaCallToActionEnabled.
 	EnvMetaConversionEventEnabled = "META_CONVERSION_EVENT_ENABLED"
+
+	// EnvMetaWebsiteLeadsEnabled opts a deployment IN to metaConfig.conversionEvent on the leads
+	// objective (#1134): with a pixelId it makes an OUTCOME_LEADS campaign that optimizes for the event
+	// on the website. EnvMetaConversionEventEnabled does not apply there, and this flag does not apply
+	// to the conversions objective. Only the exact value "true" enables it; anything else refuses the
+	// field on leads with a 400 before any job exists. Off by default until the payload is verified
+	// against a live ad account.
+	EnvMetaWebsiteLeadsEnabled = "META_WEBSITE_LEADS_ENABLED"
 
 	// EnvMetaOptimizationGoalEnabled opts a deployment IN to metaConfig.optimizationGoal (#550,
 	// gap 11): LANDING_PAGE_VIEWS instead of LINK_CLICKS as the traffic objective's ad set

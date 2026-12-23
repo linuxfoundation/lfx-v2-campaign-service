@@ -77,8 +77,11 @@ type metaConfig struct {
 	// empty keeps LEARN_MORE. Refused while META_CALL_TO_ACTION_ENABLED is not "true".
 	CallToAction string `json:"callToAction"`
 	// ConversionEvent is the conversions objective's custom_event_type (#550),
-	// meta.NormalizeConversionEvent's allow-list; empty keeps PURCHASE. Refused on any other
-	// objective, and while META_CONVERSION_EVENT_ENABLED is not "true".
+	// meta.NormalizeConversionEvent's allow-list; empty keeps PURCHASE. Refused while
+	// META_CONVERSION_EVENT_ENABLED is not "true". On the leads objective it makes a website leads
+	// campaign instead (#1134, meta.IsWebsiteLeads): it needs PixelID, refuses LeadFormID and manual
+	// bidding, and is refused while META_WEBSITE_LEADS_ENABLED is not "true"; empty keeps leads'
+	// other mappings. Refused on any other objective.
 	ConversionEvent string `json:"conversionEvent"`
 	// Format is the creative format (#550 gap 10): "" or "single" keeps one ad per variant;
 	// "carousel" builds one ad whose 2-10 cards are the variants. Refused while
@@ -106,8 +109,8 @@ type metaConfig struct {
 	AttributionSetting *meta.AttributionSetting `json:"attributionSetting,omitempty"`
 	// LeadFormID is an existing Instant Form of the connection's Page (#550, gap 8). With the leads
 	// objective it makes the campaign a real lead ad (OUTCOME_LEADS, the form on every creative);
-	// empty keeps leads' interim traffic mapping. Refused on any other objective, with manual
-	// bidding (metaBidPlan), with a button a form cannot carry, and while META_LEAD_FORMS_ENABLED is
+	// empty keeps leads' interim traffic mapping, unless ConversionEvent is set. Refused on any other
+	// objective, with manual bidding (metaBidPlan), with a button a form cannot carry, and while META_LEAD_FORMS_ENABLED is
 	// not "true". meta.NormalizeLeadForm checks the id shape; the client reads the form before the
 	// first write.
 	LeadFormID string `json:"leadFormId"`
@@ -174,10 +177,18 @@ func checkMetaCreativeOptions(cfg metaConfig) error {
 		}
 	}
 	if strings.TrimSpace(cfg.ConversionEvent) != "" {
-		if os.Getenv(constants.EnvMetaConversionEventEnabled) != "true" {
-			return metaCreativeOptionDisabled("conversionEvent", constants.EnvMetaConversionEventEnabled)
+		// On the leads objective the event has its own flag (#1134), and only that one.
+		env := constants.EnvMetaConversionEventEnabled
+		if meta.IsWebsiteLeads(cfg.Objective, cfg.ConversionEvent) {
+			env = constants.EnvMetaWebsiteLeadsEnabled
+		}
+		if os.Getenv(env) != "true" {
+			return metaCreativeOptionDisabled("conversionEvent", env)
 		}
 		if _, err := meta.NormalizeConversionEvent(cfg.Objective, cfg.ConversionEvent); err != nil {
+			return err
+		}
+		if err := meta.CheckWebsiteLeads(cfg.Objective, cfg.ConversionEvent, cfg.PixelID, cfg.LeadFormID); err != nil {
 			return err
 		}
 	}
@@ -1591,7 +1602,7 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// Conversions (#550 gap 6). The Insights edge has no scalar conversions field: they arrive
 	// in the `actions` list as {action_type, value}, and which action type counts is a per-campaign
 	// choice. That choice IS recorded for a campaign this service created with the conversions
-	// objective (CampaignResult.ConversionEvent, #559), so only such a campaign, and only while
+	// objective or as a website leads campaign (CampaignResult.ConversionEvent, #559), so only such a campaign, and only while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", has its conversions counted; every other campaign
 	// reports them as unavailable, even when the extended read (#987) requests actions. Never a guessed action type: a wrong one
 	// would publish a false zero, which the no_conversions rule would flag.
@@ -1641,7 +1652,7 @@ func metaUsesLeadForm(campaign *model.Campaign) bool {
 // metaConversionActionType returns the Insights action_type whose count is this campaign's
 // conversions: the one for the conversion event its create result records
 // (meta.CampaignResult.ConversionEvent, set only when this service created the ad set with the
-// conversions objective), and only while META_CONVERSIONS_METRICS_ENABLED is "true". "" means
+// conversions objective or as a website leads campaign), and only while META_CONVERSIONS_METRICS_ENABLED is "true". "" means
 // conversions are not read.
 func metaConversionActionType(campaign *model.Campaign) string {
 	if os.Getenv(constants.EnvMetaConversionsMetricsEnabled) != "true" || campaign == nil || len(campaign.Result) == 0 {
@@ -2520,6 +2531,10 @@ func metaBidPlan(cfg metaConfig) (bidPlan, error) {
 	// An instant-form lead ad set optimizes for LEAD_GENERATION, not link clicks (#550, gap 8).
 	if strings.TrimSpace(cfg.LeadFormID) != "" {
 		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which an Instant Form lead ad (leadFormId) cannot carry; use automatic bidding")
+	}
+	// Nor does a website leads ad set, which optimizes for the conversion event (#1134).
+	if meta.IsWebsiteLeads(cfg.Objective, cfg.ConversionEvent) {
+		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which a website leads campaign (objective leads with conversionEvent) cannot carry; use automatic bidding")
 	}
 	// The cap is per LINK CLICK, so the ad set must optimize for link clicks too (#550, gap 11).
 	if strings.EqualFold(strings.TrimSpace(cfg.OptimizationGoal), meta.OptimizationLandingPageViews) {

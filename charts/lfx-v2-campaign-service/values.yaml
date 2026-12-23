@@ -807,7 +807,8 @@ app:
 
     # Opts this deployment IN to conversions in the Meta metrics read (#550)
     # and the daily performance read (#1009): for a campaign this service
-    # created with the conversions objective, the Insights read also requests
+    # created with the conversions objective or as a website leads campaign
+    # (#1134), the Insights read also requests
     # `actions` and reports the recorded event's action type as conversions.
     # Read-only, but the event-to-action-type mapping has not been checked
     # against a live account and a wrong one would publish a false zero. While
@@ -1121,6 +1122,17 @@ app:
     META_CALL_TO_ACTION_ENABLED:
       value: "false"
     META_CONVERSION_EVENT_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to metaConfig.conversionEvent on the leads objective
+    # (#1134): with a pixelId it makes an OUTCOME_LEADS campaign that optimizes for
+    # the event on the website, instead of website traffic. The only flag for the
+    # event on leads; META_CONVERSION_EVENT_ENABLED covers only the conversions
+    # objective. Off by default until the payload is verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. While off, a create carrying the
+    # event on leads is refused with a 400 before any job exists. Any value other
+    # than "true" is treated as off.
+    META_WEBSITE_LEADS_ENABLED:
       value: "false"
 
     # Opt this deployment IN to metaConfig.optimizationGoal (#550):

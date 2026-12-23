@@ -109,12 +109,13 @@ func TestAddAd_VideoFailures(t *testing.T) {
 }
 
 func TestCampaignObjectiveOf(t *testing.T) {
-	for _, tc := range []struct{ objective, form, want string }{
-		{"", "", "OUTCOME_TRAFFIC"}, {" Traffic ", "", "OUTCOME_TRAFFIC"}, {"leads", "", "OUTCOME_TRAFFIC"},
-		{"leads", "42", "OUTCOME_LEADS"}, {"awareness", "", "OUTCOME_AWARENESS"}, {"sales", "", ""},
+	for _, tc := range []struct{ objective, form, event, want string }{
+		{"", "", "", "OUTCOME_TRAFFIC"}, {" Traffic ", "", "", "OUTCOME_TRAFFIC"}, {"leads", "", " ", "OUTCOME_TRAFFIC"},
+		{"leads", "42", "", "OUTCOME_LEADS"}, {" Leads ", "", "LEAD", "OUTCOME_LEADS"}, {"conversions", "", "LEAD", "OUTCOME_SALES"},
+		{"awareness", "", "", "OUTCOME_AWARENESS"}, {"sales", "", "", ""},
 	} {
-		if got, ok := CampaignObjectiveOf(tc.objective, tc.form); got != tc.want || ok != (tc.want != "") {
-			t.Errorf("CampaignObjectiveOf(%q, %q) = %q, %v; want %q", tc.objective, tc.form, got, ok, tc.want)
+		if got, ok := CampaignObjectiveOf(tc.objective, tc.form, tc.event); got != tc.want || ok != (tc.want != "") {
+			t.Errorf("CampaignObjectiveOf(%q, %q, %q) = %q, %v; want %q", tc.objective, tc.form, tc.event, got, ok, tc.want)
 		}
 	}
 }

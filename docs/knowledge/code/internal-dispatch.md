@@ -2861,6 +2861,7 @@ Before any write, in this order:
 - The row: a valid campaign id, an ad set (none means adopted or never fully created), and a config
   snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
   carousel is refused by the snapshot's or the result's format, and a lead form must match the result's.
+  A website leads snapshot (#1134) needs a conversion event in the result, and a lead form one must have none.
 - The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
   `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.
 - Meta: `openMetaAdSet`, `metaClosedStatus`, the campaign's objective against the snapshot's, the replaced

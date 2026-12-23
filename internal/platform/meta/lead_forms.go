@@ -29,7 +29,8 @@ const DestinationOnAd = "ON_AD"
 // campaigns: campaign objective OUTCOME_LEADS; ad set optimization_goal LEAD_GENERATION,
 // billing_event IMPRESSIONS, destination_type ON_AD and promoted_object {"page_id"}; the creative's
 // link_data.call_to_action.value carries lead_gen_form_id. Without a form the leads objective keeps
-// its interim website-traffic mapping (objectiveParams["leads"]).
+// its interim website-traffic mapping (objectiveParams["leads"]), or is a website leads campaign
+// when a conversion event is named (websiteLeadObjectiveParams).
 var leadFormObjectiveParams = ObjectiveParams{
 	CampaignObjective:  "OUTCOME_LEADS",
 	OptimizationGoal:   OptimizationLeadGeneration,
@@ -43,7 +44,7 @@ var leadFormObjectiveParams = ObjectiveParams{
 var leadFormCallToActions = []string{"LEARN_MORE", "SIGN_UP", "APPLY_NOW", "SUBSCRIBE", "DOWNLOAD"}
 
 // NormalizeLeadForm returns the Instant Form id metaConfig.leadFormId names: "" for a blank value
-// (no form: the leads objective keeps its interim traffic mapping), else the trimmed id when the
+// (no form), else the trimmed id when the
 // objective (as CreateCampaign reads it, empty meaning traffic) is leads and the id is a numeric
 // string. A form on any other objective, or a malformed id, is a refusal raised before any request.
 func NormalizeLeadForm(objective, formID string) (string, error) {

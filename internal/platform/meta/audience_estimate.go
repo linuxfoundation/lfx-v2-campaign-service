@@ -96,7 +96,12 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 	if err != nil {
 		return nil, err
 	}
-	if event != "" && q.promotedObject != nil {
+	if err := CheckWebsiteLeads(objective, event, in.PixelID, in.LeadFormID); err != nil {
+		return nil, err
+	}
+	if IsWebsiteLeads(objective, event) {
+		params, q.promotedObject = websiteLeadObjectiveParams, websiteLeadPromotedObject(in.PixelID, event)
+	} else if event != "" && q.promotedObject != nil {
 		q.promotedObject["custom_event_type"] = event
 	}
 	if r.audience, err = NormalizeAudienceTargeting(in.Targeting); err != nil {

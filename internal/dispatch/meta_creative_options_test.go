@@ -60,8 +60,8 @@ func TestMeta_PreflightCreate_CreativeOptionsFlagsOn(t *testing.T) {
 		t.Setenv(constants.EnvMetaCallToActionEnabled, "false")
 		runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
 			{name: "allowed", config: `{"metaConfig":{"objective":"Conversions","conversionEvent":"complete_registration"}}`},
-			{name: "on traffic", config: `{"metaConfig":{"objective":"traffic","conversionEvent":"LEAD"}}`, want: "applies only to the conversions objective"},
-			{name: "default objective", config: `{"metaConfig":{"conversionEvent":"LEAD"}}`, want: `applies only to the conversions objective (objective is "traffic")`},
+			{name: "on traffic", config: `{"metaConfig":{"objective":"traffic","conversionEvent":"LEAD"}}`, want: "applies only to the conversions and leads objectives"},
+			{name: "default objective", config: `{"metaConfig":{"conversionEvent":"LEAD"}}`, want: `applies only to the conversions and leads objectives (objective is "traffic")`},
 			{name: "unknown event", config: `{"metaConfig":{"objective":"conversions","conversionEvent":"ADD_TO_CART"}}`, want: "is not one of PURCHASE"},
 			{name: "button still gated", config: `{"metaConfig":{"callToAction":"SIGN_UP"}}`, want: "META_CALL_TO_ACTION_ENABLED"},
 		})

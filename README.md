@@ -691,7 +691,8 @@ openssl rand -base64 32
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Meta metrics read (#550) and the daily
   performance read (#1009): for a
-  campaign this service created with the conversions objective, the Insights
+  campaign this service created with the conversions objective or as a
+  website leads campaign (#1134), the Insights
   read also requests `actions` and reports the recorded conversion event's
   action type as `conversions` (#175 statuses). Only the exact value `true`
   enables it; anything else keeps the read as before (conversions
@@ -992,6 +993,15 @@ openssl rand -base64 32
   `PURCHASE`), #550. Only the exact value `true` enables each; anything else
   fails closed, and a create carrying the field is refused with a 400 before
   any job exists. The chart sets both to `"false"`; enable them
+  per-environment in the ArgoCD overlay.
+- `META_WEBSITE_LEADS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.conversionEvent` on the `leads` objective (#1134): with a
+  `pixelId` it makes an `OUTCOME_LEADS` campaign that optimizes for the event
+  on the website, instead of website traffic. It is the only flag for the
+  event on `leads`; `META_CONVERSION_EVENT_ENABLED` covers only the
+  conversions objective. Only the exact value `true` enables it; anything
+  else fails closed, and a create carrying the event on `leads` is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
 - `META_OPTIMIZATION_GOAL_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.optimizationGoal` (#550):

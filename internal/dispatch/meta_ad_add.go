@@ -213,11 +213,11 @@ func checkMetaReplacedAd(ctx context.Context, target *metaAdSetTarget, campaign 
 
 // metaAdAddSnapshot reads the row's config snapshot (the metaConfig the create stored) for the
 // settings the create put on every creative, and refuses (ErrMetaAdAddUnfit) one that cannot be used:
-// unreadable, without variants, a carousel, an unknown objective, a lead form other than the one the
-// create's result records, or a creative setting whose deployment flag is off now.
+// unreadable, without variants, a carousel, an unknown objective, a lead form or a website leads setup
+// other than the one the create's result records, or a creative setting whose deployment flag is off now.
 //
-// update-campaign can replace the snapshot, so what the row's result also records (the format and
-// the lead form) is compared here, and the objective with Meta's (checkMetaAdAddObjective).
+// update-campaign can replace the snapshot, so what the row's result also records (the format, the
+// lead form and the conversion event) is compared here, and the objective with Meta's (checkMetaAdAddObjective).
 func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	var snap metaConfig
 	if len(campaign.ConfigSnapshot) == 0 || json.Unmarshal(campaign.ConfigSnapshot, &snap) != nil || len(snap.Variants) == 0 {
@@ -232,11 +232,17 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 			return snap, metaAdAddUnfit("this is a carousel campaign, whose one ad holds every card; add the ad in Meta Ads Manager", err)
 		}
 	}
-	if _, ok := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID); !ok {
+	if _, ok := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID, snap.ConversionEvent); !ok {
 		return snap, metaAdAddUnfit("the campaign's recorded objective is not one this service creates; add the ad in Meta Ads Manager", nil)
 	}
 	if recorded := strings.TrimSpace(result.LeadFormID); recorded != "" && recorded != strings.TrimSpace(snap.LeadFormID) {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration does not name the lead form its ads were created with; add the ad in Meta Ads Manager", nil)
+	}
+	// Meta reports OUTCOME_LEADS for a website leads campaign and for a lead form one, so the event the
+	// create recorded tells them apart (#1134).
+	website, form, event := meta.IsWebsiteLeads(snap.Objective, snap.ConversionEvent), strings.TrimSpace(snap.LeadFormID) != "", strings.TrimSpace(result.ConversionEvent)
+	if (website && event == "") || (form && event != "") {
+		return snap, metaAdAddUnfit("the campaign's recorded configuration and its create's result disagree on whether it collects leads on the website or in a lead form; add the ad in Meta Ads Manager", nil)
 	}
 	for _, g := range []struct {
 		used      bool
@@ -256,7 +262,7 @@ func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 // checkMetaAdAddObjective refuses a campaign Meta reports with another objective than the snapshot's,
 // whose creative settings would then not be this campaign's.
 func checkMetaAdAddObjective(settings *meta.CampaignSettings, snap metaConfig) error {
-	want, _ := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID)
+	want, _ := meta.CampaignObjectiveOf(snap.Objective, snap.LeadFormID, snap.ConversionEvent)
 	if settings.Objective == nil || *settings.Objective == "" {
 		return metaAdAddUnfit("Meta did not report the campaign's objective, so a new ad cannot be matched to it", nil)
 	}
