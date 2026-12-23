@@ -84,6 +84,8 @@ type Endpoints struct {
 	UpdateGoogleBidStrategy          goa.Endpoint
 	ListGoogleAds                    goa.Endpoint
 	ToggleGoogleAdStatus             goa.Endpoint
+	GetGoogleLocations               goa.Endpoint
+	UpdateGoogleLocations            goa.Endpoint
 	GetCampaignConversionsByAction   goa.Endpoint
 	GetCampaignResultsByChannel      goa.Endpoint
 	GetCampaignAssetResults          goa.Endpoint
@@ -167,6 +169,8 @@ func NewEndpoints(s Service) *Endpoints {
 		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyEndpoint(s, a.JWTAuth),
 		ListGoogleAds:                    NewListGoogleAdsEndpoint(s, a.JWTAuth),
 		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusEndpoint(s, a.JWTAuth),
+		GetGoogleLocations:               NewGetGoogleLocationsEndpoint(s, a.JWTAuth),
+		UpdateGoogleLocations:            NewUpdateGoogleLocationsEndpoint(s, a.JWTAuth),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
 		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelEndpoint(s, a.JWTAuth),
 		GetCampaignAssetResults:          NewGetCampaignAssetResultsEndpoint(s, a.JWTAuth),
@@ -248,6 +252,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.UpdateGoogleBidStrategy = m(e.UpdateGoogleBidStrategy)
 	e.ListGoogleAds = m(e.ListGoogleAds)
 	e.ToggleGoogleAdStatus = m(e.ToggleGoogleAdStatus)
+	e.GetGoogleLocations = m(e.GetGoogleLocations)
+	e.UpdateGoogleLocations = m(e.UpdateGoogleLocations)
 	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
 	e.GetCampaignResultsByChannel = m(e.GetCampaignResultsByChannel)
 	e.GetCampaignAssetResults = m(e.GetCampaignAssetResults)
@@ -1837,6 +1843,52 @@ func NewToggleGoogleAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) 
 			return nil, err
 		}
 		return s.ToggleGoogleAdStatus(ctx, p)
+	}
+}
+
+// NewGetGoogleLocationsEndpoint returns an endpoint function that calls the
+// method "get-google-locations" of service "lfx-v2-campaign-service-briefs".
+func NewGetGoogleLocationsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetGoogleLocationsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetGoogleLocations(ctx, p)
+	}
+}
+
+// NewUpdateGoogleLocationsEndpoint returns an endpoint function that calls the
+// method "update-google-locations" of service "lfx-v2-campaign-service-briefs".
+func NewUpdateGoogleLocationsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UpdateGoogleLocationsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UpdateGoogleLocations(ctx, p)
 	}
 }
 

@@ -289,6 +289,14 @@ type Client struct {
 	// toggle-google-ad-status endpoint.
 	ToggleGoogleAdStatusDoer goahttp.Doer
 
+	// GetGoogleLocations Doer is the HTTP client used to make requests to the
+	// get-google-locations endpoint.
+	GetGoogleLocationsDoer goahttp.Doer
+
+	// UpdateGoogleLocations Doer is the HTTP client used to make requests to the
+	// update-google-locations endpoint.
+	UpdateGoogleLocationsDoer goahttp.Doer
+
 	// GetCampaignConversionsByAction Doer is the HTTP client used to make requests
 	// to the get-campaign-conversions-by-action endpoint.
 	GetCampaignConversionsByActionDoer goahttp.Doer
@@ -406,6 +414,8 @@ func NewClient(
 		UpdateGoogleBidStrategyDoer:          doer,
 		ListGoogleAdsDoer:                    doer,
 		ToggleGoogleAdStatusDoer:             doer,
+		GetGoogleLocationsDoer:               doer,
+		UpdateGoogleLocationsDoer:            doer,
 		GetCampaignConversionsByActionDoer:   doer,
 		GetCampaignResultsByChannelDoer:      doer,
 		GetCampaignAssetResultsDoer:          doer,
@@ -2057,6 +2067,54 @@ func (c *Client) ToggleGoogleAdStatus() goa.Endpoint {
 		resp, err := c.ToggleGoogleAdStatusDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleLocations returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-locations server.
+func (c *Client) GetGoogleLocations() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleLocationsRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleLocationsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleLocationsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleLocationsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleLocations returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-locations server.
+func (c *Client) UpdateGoogleLocations() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleLocationsRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleLocationsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleLocationsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleLocationsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -472,6 +472,23 @@ type ToggleGoogleAdStatusRequestBody struct {
 	Status string `form:"status" json:"status" xml:"status"`
 }
 
+// UpdateGoogleLocationsRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP request body.
+type UpdateGoogleLocationsRequestBody struct {
+	// The full list of locations to target: ISO country codes (US, GB, ...) or
+	// numeric geo target constant ids.
+	GeoTargets []string `form:"geo_targets" json:"geo_targets" xml:"geo_targets"`
+	// The full list of locations to exclude, in the same vocabulary. Leave it out
+	// (or send null) to keep the current exclusions; to clear them send
+	// clear_excluded_geo_targets true (or [] over raw HTTP).
+	ExcludedGeoTargets []string `form:"excluded_geo_targets,omitempty" json:"excluded_geo_targets,omitempty" xml:"excluded_geo_targets,omitempty"`
+	// True to remove every exclusion. Use it rather than an empty
+	// excluded_geo_targets from a generated client, which drops an empty list.
+	// Refused (400) together with a non-empty excluded_geo_targets.
+	ClearExcludedGeoTargets bool `form:"clear_excluded_geo_targets" json:"clear_excluded_geo_targets" xml:"clear_excluded_geo_targets"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -2743,6 +2760,70 @@ type ToggleGoogleAdStatusResponseBody struct {
 	// DELIBERATE pause of this ad, so toggle-campaign-status ACTIVE leaves it
 	// PAUSED; false after a confirmed resume.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+}
+
+// GetGoogleLocationsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body.
+type GetGoogleLocationsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, VIDEO, ...).
+	ChannelType *string `form:"channel_type,omitempty" json:"channel_type,omitempty" xml:"channel_type,omitempty"`
+	// The targeted locations, as Google geo target constant ids, sorted. After a
+	// change it is the campaign read again.
+	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
+	// The excluded locations, as Google geo target constant ids, sorted.
+	ExcludedGeoTargets []string `form:"excluded_geo_targets,omitempty" json:"excluded_geo_targets,omitempty" xml:"excluded_geo_targets,omitempty"`
+	// How many radius targets the campaign holds. They are never changed here, and
+	// one keeps the campaign bounded when no location is targeted.
+	ProximityTargets *int `form:"proximity_targets,omitempty" json:"proximity_targets,omitempty" xml:"proximity_targets,omitempty"`
+	// Whether update-google-locations accepts this campaign: false when it was not
+	// created by this service, is removed, is Demand Gen (locations sit on its ad
+	// groups), is a channel this service does not create, or holds a location
+	// criterion that is not ENABLED.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// On a change, how many location criteria were created. 0 on a read and when
+	// nothing changed.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// On a change, how many location criteria were removed. 0 on a read and when
+	// nothing changed.
+	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
+}
+
+// UpdateGoogleLocationsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body.
+type UpdateGoogleLocationsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, VIDEO, ...).
+	ChannelType *string `form:"channel_type,omitempty" json:"channel_type,omitempty" xml:"channel_type,omitempty"`
+	// The targeted locations, as Google geo target constant ids, sorted. After a
+	// change it is the campaign read again.
+	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
+	// The excluded locations, as Google geo target constant ids, sorted.
+	ExcludedGeoTargets []string `form:"excluded_geo_targets,omitempty" json:"excluded_geo_targets,omitempty" xml:"excluded_geo_targets,omitempty"`
+	// How many radius targets the campaign holds. They are never changed here, and
+	// one keeps the campaign bounded when no location is targeted.
+	ProximityTargets *int `form:"proximity_targets,omitempty" json:"proximity_targets,omitempty" xml:"proximity_targets,omitempty"`
+	// Whether update-google-locations accepts this campaign: false when it was not
+	// created by this service, is removed, is Demand Gen (locations sit on its ad
+	// groups), is a channel this service does not create, or holds a location
+	// criterion that is not ENABLED.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// On a change, how many location criteria were created. 0 on a read and when
+	// nothing changed.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// On a change, how many location criteria were removed. 0 on a read and when
+	// nothing changed.
+	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
 }
 
 // GetCampaignConversionsByActionResponseBody is the type of the
@@ -8729,6 +8810,152 @@ type ToggleGoogleAdStatusUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetGoogleLocationsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetGoogleLocationsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleLocationsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body for the "Conflict" error.
+type GetGoogleLocationsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetGoogleLocationsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetGoogleLocationsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleLocationsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetGoogleLocationsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleLocationsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body for the "NotFound" error.
+type GetGoogleLocationsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleLocationsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetGoogleLocationsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleLocationsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetGoogleLocationsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleLocationsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body for the "BadRequest" error.
+type UpdateGoogleLocationsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleLocationsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body for the "Conflict" error.
+type UpdateGoogleLocationsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateGoogleLocationsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type UpdateGoogleLocationsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleLocationsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body for the "InternalServerError" error.
+type UpdateGoogleLocationsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleLocationsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body for the "NotFound" error.
+type UpdateGoogleLocationsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleLocationsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type UpdateGoogleLocationsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleLocationsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// HTTP response body for the "Unauthorized" error.
+type UpdateGoogleLocationsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetCampaignConversionsByActionBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint HTTP response body for the
@@ -12502,6 +12729,36 @@ func NewUpdateGoogleBidStrategyRequestBody(p *lfxv2campaignservicebriefs.UpdateG
 func NewToggleGoogleAdStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload) *ToggleGoogleAdStatusRequestBody {
 	body := &ToggleGoogleAdStatusRequestBody{
 		Status: p.Status,
+	}
+	return body
+}
+
+// NewUpdateGoogleLocationsRequestBody builds the HTTP request body from the
+// payload of the "update-google-locations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleLocationsRequestBody(p *lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload) *UpdateGoogleLocationsRequestBody {
+	body := &UpdateGoogleLocationsRequestBody{
+		ClearExcludedGeoTargets: p.ClearExcludedGeoTargets,
+	}
+	if p.GeoTargets != nil {
+		body.GeoTargets = make([]string, len(p.GeoTargets))
+		for i, val := range p.GeoTargets {
+			body.GeoTargets[i] = val
+		}
+	} else {
+		body.GeoTargets = []string{}
+	}
+	if p.ExcludedGeoTargets != nil {
+		body.ExcludedGeoTargets = make([]string, len(p.ExcludedGeoTargets))
+		for i, val := range p.ExcludedGeoTargets {
+			body.ExcludedGeoTargets[i] = val
+		}
+	}
+	{
+		var zero bool
+		if body.ClearExcludedGeoTargets == zero {
+			body.ClearExcludedGeoTargets = false
+		}
 	}
 	return body
 }
@@ -20484,6 +20741,219 @@ func NewToggleGoogleAdStatusUnauthorized(body *ToggleGoogleAdStatusUnauthorizedR
 	return v
 }
 
+// NewGetGoogleLocationsGoogleLocationsOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
+// result from a HTTP "OK" response.
+func NewGetGoogleLocationsGoogleLocationsOK(body *GetGoogleLocationsResponseBody) *lfxv2campaignservicebriefs.GoogleLocations {
+	v := &lfxv2campaignservicebriefs.GoogleLocations{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ChannelType:        *body.ChannelType,
+		ProximityTargets:   *body.ProximityTargets,
+		Editable:           *body.Editable,
+		Added:              *body.Added,
+		Removed:            *body.Removed,
+	}
+	v.GeoTargets = make([]string, len(body.GeoTargets))
+	for i, val := range body.GeoTargets {
+		v.GeoTargets[i] = val
+	}
+	v.ExcludedGeoTargets = make([]string, len(body.ExcludedGeoTargets))
+	for i, val := range body.ExcludedGeoTargets {
+		v.ExcludedGeoTargets[i] = val
+	}
+
+	return v
+}
+
+// NewGetGoogleLocationsBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-google-locations endpoint BadRequest error.
+func NewGetGoogleLocationsBadRequest(body *GetGoogleLocationsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleLocationsConflict builds a lfx-v2-campaign-service-briefs
+// service get-google-locations endpoint Conflict error.
+func NewGetGoogleLocationsConflict(body *GetGoogleLocationsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetGoogleLocationsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-google-locations endpoint
+// ServiceUnavailable error.
+func NewGetGoogleLocationsServiceUnavailable(body *GetGoogleLocationsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleLocationsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-google-locations endpoint
+// InternalServerError error.
+func NewGetGoogleLocationsInternalServerError(body *GetGoogleLocationsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleLocationsNotFound builds a lfx-v2-campaign-service-briefs
+// service get-google-locations endpoint NotFound error.
+func NewGetGoogleLocationsNotFound(body *GetGoogleLocationsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleLocationsPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service get-google-locations endpoint PayloadTooLarge error.
+func NewGetGoogleLocationsPayloadTooLarge(body *GetGoogleLocationsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleLocationsUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-google-locations endpoint Unauthorized error.
+func NewGetGoogleLocationsUnauthorized(body *GetGoogleLocationsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewUpdateGoogleLocationsGoogleLocationsOK builds a
+// "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
+// result from a HTTP "OK" response.
+func NewUpdateGoogleLocationsGoogleLocationsOK(body *UpdateGoogleLocationsResponseBody) *lfxv2campaignservicebriefs.GoogleLocations {
+	v := &lfxv2campaignservicebriefs.GoogleLocations{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ChannelType:        *body.ChannelType,
+		ProximityTargets:   *body.ProximityTargets,
+		Editable:           *body.Editable,
+		Added:              *body.Added,
+		Removed:            *body.Removed,
+	}
+	v.GeoTargets = make([]string, len(body.GeoTargets))
+	for i, val := range body.GeoTargets {
+		v.GeoTargets[i] = val
+	}
+	v.ExcludedGeoTargets = make([]string, len(body.ExcludedGeoTargets))
+	for i, val := range body.ExcludedGeoTargets {
+		v.ExcludedGeoTargets[i] = val
+	}
+
+	return v
+}
+
+// NewUpdateGoogleLocationsBadRequest builds a lfx-v2-campaign-service-briefs
+// service update-google-locations endpoint BadRequest error.
+func NewUpdateGoogleLocationsBadRequest(body *UpdateGoogleLocationsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleLocationsConflict builds a lfx-v2-campaign-service-briefs
+// service update-google-locations endpoint Conflict error.
+func NewUpdateGoogleLocationsConflict(body *UpdateGoogleLocationsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleLocationsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service update-google-locations endpoint
+// ServiceUnavailable error.
+func NewUpdateGoogleLocationsServiceUnavailable(body *UpdateGoogleLocationsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleLocationsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service update-google-locations endpoint
+// InternalServerError error.
+func NewUpdateGoogleLocationsInternalServerError(body *UpdateGoogleLocationsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleLocationsNotFound builds a lfx-v2-campaign-service-briefs
+// service update-google-locations endpoint NotFound error.
+func NewUpdateGoogleLocationsNotFound(body *UpdateGoogleLocationsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleLocationsPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service update-google-locations endpoint
+// PayloadTooLarge error.
+func NewUpdateGoogleLocationsPayloadTooLarge(body *UpdateGoogleLocationsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleLocationsUnauthorized builds a lfx-v2-campaign-service-briefs
+// service update-google-locations endpoint Unauthorized error.
+func NewUpdateGoogleLocationsUnauthorized(body *UpdateGoogleLocationsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetCampaignConversionsByActionCampaignConversionsByActionOK builds a
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint result from a HTTP "OK"
@@ -23864,6 +24334,72 @@ func ValidateToggleGoogleAdStatusResponseBody(body *ToggleGoogleAdStatusResponse
 		if !(*body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
 		}
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsResponseBody runs the validations defined on
+// GetGoogleLocationsResponseBody
+func ValidateGetGoogleLocationsResponseBody(body *GetGoogleLocationsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ChannelType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel_type", "body"))
+	}
+	if body.GeoTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
+	}
+	if body.ExcludedGeoTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geo_targets", "body"))
+	}
+	if body.ProximityTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proximity_targets", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Removed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsResponseBody runs the validations defined on
+// UpdateGoogleLocationsResponseBody
+func ValidateUpdateGoogleLocationsResponseBody(body *UpdateGoogleLocationsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ChannelType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel_type", "body"))
+	}
+	if body.GeoTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
+	}
+	if body.ExcludedGeoTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("excluded_geo_targets", "body"))
+	}
+	if body.ProximityTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("proximity_targets", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Removed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
 	}
 	return
 }
@@ -31195,6 +31731,184 @@ func ValidateToggleGoogleAdStatusPreconditionRequiredResponseBody(body *ToggleGo
 // ValidateToggleGoogleAdStatusUnauthorizedResponseBody runs the validations
 // defined on ToggleGoogleAdStatusUnauthorizedResponseBody
 func ValidateToggleGoogleAdStatusUnauthorizedResponseBody(body *ToggleGoogleAdStatusUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsBadRequestResponseBody runs the validations
+// defined on GetGoogleLocationsBadRequestResponseBody
+func ValidateGetGoogleLocationsBadRequestResponseBody(body *GetGoogleLocationsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsConflictResponseBody runs the validations defined
+// on GetGoogleLocationsConflictResponseBody
+func ValidateGetGoogleLocationsConflictResponseBody(body *GetGoogleLocationsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsServiceUnavailableResponseBody runs the
+// validations defined on GetGoogleLocationsServiceUnavailableResponseBody
+func ValidateGetGoogleLocationsServiceUnavailableResponseBody(body *GetGoogleLocationsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsInternalServerErrorResponseBody runs the
+// validations defined on GetGoogleLocationsInternalServerErrorResponseBody
+func ValidateGetGoogleLocationsInternalServerErrorResponseBody(body *GetGoogleLocationsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsNotFoundResponseBody runs the validations defined
+// on GetGoogleLocationsNotFoundResponseBody
+func ValidateGetGoogleLocationsNotFoundResponseBody(body *GetGoogleLocationsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsPayloadTooLargeResponseBody runs the validations
+// defined on GetGoogleLocationsPayloadTooLargeResponseBody
+func ValidateGetGoogleLocationsPayloadTooLargeResponseBody(body *GetGoogleLocationsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleLocationsUnauthorizedResponseBody runs the validations
+// defined on GetGoogleLocationsUnauthorizedResponseBody
+func ValidateGetGoogleLocationsUnauthorizedResponseBody(body *GetGoogleLocationsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsBadRequestResponseBody runs the validations
+// defined on UpdateGoogleLocationsBadRequestResponseBody
+func ValidateUpdateGoogleLocationsBadRequestResponseBody(body *UpdateGoogleLocationsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsConflictResponseBody runs the validations
+// defined on UpdateGoogleLocationsConflictResponseBody
+func ValidateUpdateGoogleLocationsConflictResponseBody(body *UpdateGoogleLocationsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsServiceUnavailableResponseBody runs the
+// validations defined on UpdateGoogleLocationsServiceUnavailableResponseBody
+func ValidateUpdateGoogleLocationsServiceUnavailableResponseBody(body *UpdateGoogleLocationsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsInternalServerErrorResponseBody runs the
+// validations defined on UpdateGoogleLocationsInternalServerErrorResponseBody
+func ValidateUpdateGoogleLocationsInternalServerErrorResponseBody(body *UpdateGoogleLocationsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsNotFoundResponseBody runs the validations
+// defined on UpdateGoogleLocationsNotFoundResponseBody
+func ValidateUpdateGoogleLocationsNotFoundResponseBody(body *UpdateGoogleLocationsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsPayloadTooLargeResponseBody runs the
+// validations defined on UpdateGoogleLocationsPayloadTooLargeResponseBody
+func ValidateUpdateGoogleLocationsPayloadTooLargeResponseBody(body *UpdateGoogleLocationsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleLocationsUnauthorizedResponseBody runs the validations
+// defined on UpdateGoogleLocationsUnauthorizedResponseBody
+func ValidateUpdateGoogleLocationsUnauthorizedResponseBody(body *UpdateGoogleLocationsUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
