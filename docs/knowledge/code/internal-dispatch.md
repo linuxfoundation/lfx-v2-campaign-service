@@ -1329,6 +1329,11 @@ exactly `"true"`. With it on the cap is mapped to `googleads.CampaignInput.Frequ
 verbatim; the channel, range and unit refusals are the client's `validateFrequencyCap`. It names
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
+`GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` (C16, #1106,
+`googleAdsDemandGenFrequencyCapEnabled`) stacks on it for Demand Gen. It is passed as
+`CampaignInput.DemandGenFrequencyCap`, and the client refuses a Demand Gen cap, naming the flag,
+until it is on. Pinned by `TestGoogleAds_FrequencyCapRefusedOnDemandGen` and
+`TestGoogleAds_FrequencyCapReachesTheDemandGenCampaign`.
 
 `GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` (C14, #1100;
 `googleAdsIPExclusionsEnabled`, `googleAdsAppCategoryExclusionsEnabled`) gate
@@ -1470,6 +1475,13 @@ is passed to the client as `CampaignInput.DisplayContentTargeting`, whose prefli
 `displayPlacements`, `displayTopics` and `displayKeywords` unless it is exactly `"true"`. The three
 are not account resources, so the marketing-ops gate leaves them ungated.
 `googleads_display_content_targeting_test.go` pins both states.
+
+The four C15 flags (#1102), `GOOGLE_ADS_PMAX_{CALL,PROMOTION,PRICE,LEAD_FORM}_ASSETS_ENABLED`, are
+read through `googleAdsFlagOn` and passed to the client as `CampaignInput.PMaxCallAssets`,
+`PMaxPromotionAssets`, `PMaxPriceAssets` and `PMaxLeadFormAssets`. The client refuses a type on
+Performance Max while its flag is off, naming it (`refusePMaxExtraAssets`).
+`googleads_pmax_extra_assets_test.go` pins the gate and that the client's flag names match the
+constants.
 
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (C10, #1010; `googleAdsPMaxAgeExclusionsEnabled`) is also
 passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends

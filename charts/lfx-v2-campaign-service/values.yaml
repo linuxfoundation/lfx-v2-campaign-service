@@ -264,6 +264,15 @@ app:
     EVENTING_ENABLED:
       value: "true"
 
+    # Refuses a briefs, audiences or audience-builder request body that repeats
+    # a JSON key in one object (cs#850) with a 400 naming the key path. Off, the
+    # body is decoded as before (the last value wins) and logged once with the
+    # route, the key paths, the user agent and the principal's kind (never the
+    # principal). Phase 1 ships "false" for a
+    # release of logs; only "true" enables it.
+    STRICT_JSON_DUPLICATE_KEYS_ENABLED:
+      value: "false"
+
     # Opt-in for Reddit campaign metrics reads. Default OFF: Reddit's reporting
     # endpoint has no public documentation (LFXV2-2995), so the request shape,
     # response shape, and spend currency unit the client uses are a best-effort
@@ -1045,6 +1054,14 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.frequencyCap on Demand Gen as
+    # well (C16, #1106), sent as that campaign's frequencyCaps as on Display.
+    # Both this and GOOGLE_ADS_FREQUENCY_CAP_ENABLED must be "true". Off until
+    # a validateOnly probe accepts it; while off, a Demand Gen create with a
+    # cap is refused before anything is sent. Any value other than "true" is off.
+    GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.excludedIpAddresses (C14, #1100):
     # negative IP_BLOCK campaign criteria on Search, Display and Performance Max.
     # Off until a validateOnly probe accepts it; while off, a create carrying the
@@ -1497,6 +1514,20 @@ app:
     # while off, a PMax create naming them is refused before anything upstream
     # exists. Any value other than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN, one type each, to callExtensions, promotions, prices
+    # and leadForms on a Performance Max create (C15, #1102), linked as campaign
+    # assets as on Search. Each is off until its validateOnly probe passes; while
+    # off, a PMax create carrying that type is refused before anything is sent.
+    # Any value other than "true" is off.
+    GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED:
+      value: "false"
+    GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED:
+      value: "false"
+    GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED:
+      value: "false"
+    GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Display creative's youtubeVideoIds, mainColor,

@@ -3358,7 +3358,7 @@ answers a different strategy per channel, and manual CPC and maximize-clicks are
 REFUSED here because Performance Max does not offer them. Geo is attached at CAMPAIGN
 level, as on Search, which is why proximity stays allowed on this channel; of the
 Search-only fields, only the sitelink, callout and structured-snippet extensions below are
-accepted.
+accepted, and, behind their C15 flags, the call, promotion, price and lead form extensions.
 
 **Performance Max device exclusions (#500).** Google creates four device rows on every
 Performance Max campaign itself, `negative: false`, with the fixed platform criterion ids
@@ -3383,6 +3383,12 @@ in one request, and a create plus an update in one request, and refused bidModif
 The rows do not wait for an asset group: 24410310689, created by this service and
 never given one, carries all four. Not verified live: that they exist the instant
 `campaigns:mutate` returns (`change_event` does not log Google's own rows).
+
+**Performance Max call, promotion, price and lead form assets (C15, #1102).** `validateAssetPlan`
+lets each of the four types through on Performance Max only while its own `CampaignInput` flag is
+set (`refusePMaxExtraAssets`), and then validates and links it exactly as on Search, through
+`createCampaignAssets` in Step 4b, before the asset group. One type's flag opens no other, and
+Demand Gen is unchanged. Not yet probed; the probes are on #1102.
 
 **Performance Max age exclusions (C10, #1010).** While `CampaignInput.PMaxAgeExclusions`
 (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED) is set, `validateCriteriaPlan` lets `ExcludedAgeRanges`
@@ -4051,6 +4057,14 @@ and its help center describes frequency capping for Display and Video only, so i
 validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.frequency_caps` and
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
+
+**Demand Gen takes the same cap behind a flag (C16, #1106).** While
+`CampaignInput.DemandGenFrequencyCap` is set, `validateFrequencyCap` accepts a Demand Gen cap under
+the same range and unit rules. `demandGenCampaignCreate.FrequencyCaps` then carries the same entry,
+and the same `Frequency cap:` step follows the campaign step. While it is not set, Demand Gen
+refuses the cap naming `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED`. Google's documentation still
+does not place `frequency_caps` on Demand Gen, so the flag stays off until the validateOnly probe on
+#1106 accepts it. Demand Gen has no resume, so nothing else reads the cap.
 
 **IP and app category exclusions are campaign criteria (`ip_app_exclusions.go`, C14, #1100).**
 `CampaignInput.ExcludedIPAddresses` become negative `ipBlock` creates on Search, Display and

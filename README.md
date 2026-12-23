@@ -923,12 +923,19 @@ openssl rand -base64 32
   deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
   `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`
   or `month`), sent as the Display campaign's `frequencyCaps` (one
-  `CAMPAIGN`-level `IMPRESSION` entry). Display only; refused on every other
-  channel, Demand Gen included until a validateOnly probe shows Google takes
-  it there. While off, a create carrying the field is refused before anything
+  `CAMPAIGN`-level `IMPRESSION` entry). Display, and Demand Gen while
+  `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` is also on; refused on every
+  other channel. While off, a create carrying the field is refused before anything
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `frequencyCap` on a Demand Gen create too (C16,
+  #1106), sent as that campaign's `frequencyCaps` exactly as on Display. It
+  stacks on `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`: both must be exactly `true`.
+  While off, a Demand Gen create with a cap is refused before anything is
+  sent. The chart sets it to `"false"`; enable it in the ArgoCD overlay once
+  the validateOnly probe on #1106 passes.
 - `GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.combinedAudiences` and each
   `displayAdGroups` entry's `combinedAudiences` (#972): existing Google
@@ -1305,6 +1312,14 @@ openssl rand -base64 32
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED`, `GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED`,
+  `GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED` and `GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED`
+  (default unset, i.e. OFF) — each opts a deployment IN to one extension type
+  on a Performance Max create (C15, #1102): `callExtensions`, `promotions`,
+  `prices` or `leadForms`, linked as campaign assets as on Search. Only the
+  exact value `true` enables a type; anything else keeps PMax refusing it
+  before the budget. The chart sets all four to `"false"`; enable each in the
+  ArgoCD overlay once its probe on #1102 passes.
 - `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
   Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset
@@ -1951,6 +1966,19 @@ openssl rand -base64 32
   re-read from the environment on every metrics read. Enable
   per-environment via the ArgoCD overlay. See
   `specs/006-force-system-ads-account`.
+- `STRICT_JSON_DUPLICATE_KEYS_ENABLED` (default unset, i.e. OFF) — the
+  briefs, audiences and audience-builder routes walk each JSON request body
+  for a key that one object declares twice (cs#850), which `encoding/json`
+  would silently resolve to the last value. Off, such a body is decoded as
+  before and logged once (warning `request body repeats a JSON key`, with
+  `route`, `duplicate_key_paths`, `refused`, `user_agent` (first 200
+  bytes) and, once authenticated, `principal_kind` (`system` for a
+  client-credentials principal, else `user`); never a value or the
+  principal itself). Exactly `true` refuses it with a
+  `decode_payload` 400 naming the first repeated key's path. Read per
+  request. The chart sets it to `"false"`
+  (`app.environment.STRICT_JSON_DUPLICATE_KEYS_ENABLED.value`) for one
+  release of logs before it is turned on.
 
 ### Snowflake (optional, audience building)
 

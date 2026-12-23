@@ -318,3 +318,11 @@ const DefaultIndexerSyncWait = 10 * time.Second
 // the request answers within this long of the write starting. LFX One's API client gives up
 // after 30s, so a later answer would reach nobody.
 const MaxIndexerSyncWait = 30 * time.Second
+
+// EnvStrictJSONDuplicateKeysEnabled turns the repeated-JSON-key check on the briefs, audiences and
+// audience-builder request bodies (cs#850) from logging into refusing. encoding/json keeps the LAST
+// of two repeated keys, so {"locationFacet":"profileLocations","locationFacet":"locations"} reaches
+// the service as "locations" with no sign the caller sent two values. Every such body is logged
+// (middleware.DuplicateKeyRequestDecoder); only the exact value "true" also answers it with a 400
+// naming the repeated key's path. Off by default for one release of logs before the contract changes.
+const EnvStrictJSONDuplicateKeysEnabled = "STRICT_JSON_DUPLICATE_KEYS_ENABLED"

@@ -325,6 +325,12 @@ Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros
 positive placement, topic and keyword criteria on a Display ad group at create. Only exactly
 `"true"` enables it; off, the three fields are refused before anything upstream exists.
 
+`GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED`, `GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED`,
+`GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED` and `GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED` default to
+`"false"` (C15, #1102). Each lets a Performance Max create link one more extension type as a
+campaign asset. Not yet probed. Only exactly `"true"` enables a type; off, PMax refuses it before
+anything upstream exists.
+
 `GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` default to
 `"false"` (C14, #1100) and gate `googleAdsConfig.excludedIpAddresses` (Search, Display,
 Performance Max) and `excludedMobileAppCategories` (Display), sent as negative campaign criteria.
