@@ -306,6 +306,10 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"MALE), both only under include, and yearsOfExperienceRanges (at most two of "+
 		"urn:li:yearsOfExperience:1 to 12, a lower and an optional upper limit); while that flag is off, a "+
 		"targeting naming any of them is refused with a 400 before any job exists. "+
+		"With LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) a create and update-campaign-targeting also "+
+		"take schools, employersPast and followedCompanies (urn:li:organization:<id>), degrees "+
+		"(urn:li:degree:<id>), fieldsOfStudy (urn:li:fieldOfStudy:<id>) and titlesPast (urn:li:title:<id>), "+
+		"under include or exclude; while that flag is off, a targeting naming any of them is refused with a 400. "+
 		"Set, it replaces targetingProfile and the fixed job-function and seniority targeting; the config's "+
 		"employerExclusions still join exclude.employers. "+
 		"Refused with a 400 before any job exists: a targeting with an unknown key (a misspelled exclude) or "+
