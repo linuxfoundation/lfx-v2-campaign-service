@@ -2732,6 +2732,95 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 	return v, nil
 }
 
+// BuildToggleLinkedinCreativeStatusPayload builds the payload for the
+// lfx-v2-campaign-service-briefs toggle-linkedin-creative-status endpoint from
+// CLI flags.
+func BuildToggleLinkedinCreativeStatusPayload(lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBody *string, lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusProjectID *string, lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBriefID *string, lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusCreativeID *string, lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusIfMatch *string) (*lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload, error) {
+	var err error
+	var body ToggleLinkedinCreativeStatusRequestBody
+	{
+		if lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"PAUSED\"\n   }'")
+		}
+		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var creativeID string
+	{
+		if lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusCreativeID == nil {
+			return nil, fmt.Errorf("missing required flag --creative-id")
+		}
+		creativeID = *lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusCreativeID
+		err = goa.MergeErrors(err, goa.ValidatePattern("creative_id", creativeID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(creativeID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("creative_id", creativeID, utf8.RuneCountInString(creativeID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsToggleLinkedinCreativeStatusIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload{
+		Status: body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.CreativeID = creativeID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildChangeRedditAdCreativePayload builds the payload for the
 // lfx-v2-campaign-service-briefs change-reddit-ad-creative endpoint from CLI
 // flags.

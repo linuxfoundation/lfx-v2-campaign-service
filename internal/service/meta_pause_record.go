@@ -51,18 +51,33 @@ func adPauseRecord(adID string, paused bool) metaPauseRecord {
 // call always is the read (its 200 reports the record, and it sends nothing when the object is
 // already in the requested state); repeatCallAdvice names the list as the alternative. Meta's
 // levers leave it false and keep their wording byte for byte.
+//
+// altListRead, when set, names a read that also reports the record (Reddit's
+// list-reddit-campaign-entities); repeatAdvice offers it as the alternative to the repeated call.
 type metaLeverNoun struct {
 	one, many, platform string
 	noListRead          bool
+	altListRead         string
 }
 
 var (
 	adSetLeverNoun     = metaLeverNoun{one: "ad set", many: "ad sets", platform: "Meta"}
 	adLeverNoun        = metaLeverNoun{one: "ad", many: "ads", platform: "Meta"}
-	redditAdGroupLever = metaLeverNoun{one: "ad group", many: "ad groups", platform: "Reddit", noListRead: true}
-	redditAdLeverNoun  = metaLeverNoun{one: "ad", many: "ads", platform: "Reddit", noListRead: true}
+	redditAdGroupLever = metaLeverNoun{one: "ad group", many: "ad groups", platform: "Reddit", noListRead: true, altListRead: "list-reddit-campaign-entities"}
+	redditAdLeverNoun  = metaLeverNoun{one: "ad", many: "ads", platform: "Reddit", noListRead: true, altListRead: "list-reddit-campaign-entities"}
+	// linkedInCreativeLeverNoun is the cs#982 lever's: the creative performance read lists the
+	// creatives but does not report the record, so it takes the repeat-the-call advice too.
+	linkedInCreativeLeverNoun = metaLeverNoun{one: "creative", many: "creatives", platform: "LinkedIn", noListRead: true}
 )
 
-// repeatCallAdvice is the recovery step of a noListRead lever: the call itself is the read, and
-// list-reddit-campaign-entities (cs#911) reports the record too.
-const repeatCallAdvice = "read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing); or read list-reddit-campaign-entities, which reports deliberately_paused with an ETag"
+// repeatCallAdvice is the recovery step of a noListRead lever: the call itself is the read.
+const repeatCallAdvice = "read the campaign for a fresh ETag and repeat this call: its 200 reports deliberately_paused (a call already in the requested state sends nothing)"
+
+// repeatAdvice is repeatCallAdvice, plus the lever's alternative list read when it has one
+// (list-reddit-campaign-entities, cs#911). The LinkedIn creative lever (cs#982) has none.
+func (n metaLeverNoun) repeatAdvice() string {
+	if n.altListRead == "" {
+		return repeatCallAdvice
+	}
+	return repeatCallAdvice + "; or read " + n.altListRead + ", which reports deliberately_paused with an ETag"
+}

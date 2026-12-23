@@ -1722,3 +1722,17 @@ the group's, a daily-only one included, then
 (`withSendOnce`; LinkedIn makes the start immutable). A definite 400/422 is `ErrScheduleUpdateRefused`;
 `ScheduleUpdateReason` returns the client-safe sentence. `readCampaignGroupSchedule` now also returns
 the group's name. Not probed live.
+
+## Pause or resume one creative (`creative_status.go`, cs#982)
+
+`GetCreativeState` reads ONE creative (`GET /adAccounts/{a}/creatives/{urn}`, held to
+`identityjson` and checked to describe the creative asked for) and returns its campaign, account and
+`intendedStatus`. `SetCreativeIntendedStatus` sends one `PARTIAL_UPDATE` of `intendedStatus`
+(`withSendOnce`): LinkedIn's in-review 400 (`isInReviewPauseRejection`) is `ErrCreativeInReview`, any
+other 400/422 `ErrCreativeStatusRefused`, an ambiguous outcome `IsOutcomeUnconfirmed`.
+`ActivateCampaignAndCreativesHolding` is the ACTIVATE cascade for a row holding deliberately paused
+creatives: it discovers the campaign's creatives, reads each held one first (under another campaign
+`ErrHeldCreativeNotInCampaign`; ACTIVE `ErrHeldCreativeActive`; PAUSED, DRAFT or a terminal status
+may stay), refuses a campaign whose every creative is held (`ErrAllCreativesHeld`), then lifts the
+rest (`applyCreativesStatus`, the loop `updateCreativesStatus` now shares) and the campaign last.
+Not probed live.

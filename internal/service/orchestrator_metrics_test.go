@@ -848,6 +848,14 @@ func (d upstreamCapableDispatcher) ChangeRedditAdCreative(context.Context, strin
 	return &model.RedditAdCreativeResult{}, nil
 }
 
+// ToggleLinkedInCreativeStatus implements the LinkedIn per-creative lever (cs#982) for the same reason.
+func (d upstreamCapableDispatcher) ToggleLinkedInCreativeStatus(context.Context, string, model.Provider, *model.Campaign, string, string, MetaAdSetBeforeWrite) (*model.LinkedInCreativeStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCreativeStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
 	return d.err
 }
@@ -1285,6 +1293,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opChangeRedditAdCreative,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
+				return err
+			},
+		},
+		{
+			// The LinkedIn per-creative lever (cs#982): a mutation of live delivery.
+			name: "toggle linkedin creative status",
+			op:   opToggleLinkedInCreativeStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleLinkedInCreativeStatus(ctx, "p1", platform, campaign, "901", model.MetaAdSetStatusPaused, nil)
 				return err
 			},
 		},

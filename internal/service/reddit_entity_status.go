@@ -266,9 +266,9 @@ func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, proje
 			slog.ErrorContext(ctx, "reddit entity status changed on the platform but the campaign row could not be verified at the claimed version",
 				append(logFields, "error", verr)...)
 			if errors.Is(verr, domain.ErrPreconditionFailed) || errors.Is(verr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "the " + noun.one + "'s status was changed on Reddit, but this campaign was modified or deleted by another request meanwhile; " + repeatCallAdvice}
+				return nil, &briefs.ConflictError{Code: "409", Message: "the " + noun.one + "'s status was changed on Reddit, but this campaign was modified or deleted by another request meanwhile; " + noun.repeatAdvice()}
 			}
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s status was changed on Reddit, but verifying the campaign row failed; " + repeatCallAdvice}
+			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the " + noun.one + "'s status was changed on Reddit, but verifying the campaign row failed; " + noun.repeatAdvice()}
 		}
 	}
 	return &briefs.RedditEntityStatusChange{

@@ -1882,6 +1882,20 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
 			return nil, &briefs.ConflictError{Code: "409", Message: "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"}
+		case errors.Is(terr, domain.ErrLinkedInHeldCreativeActive), errors.Is(terr, domain.ErrLinkedInCreativeNotInCampaign), errors.Is(terr, domain.ErrLinkedInAllCreativesHeld):
+			// The LinkedIn sibling (cs#982): a creative held as deliberately paused through
+			// toggle-linkedin-creative-status. Decided by reads before any write, so nothing changed.
+			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused LinkedIn creative blocks it",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
+				"platform", existing.Platform, "error", terr)
+			msg := "a creative of this campaign is recorded as deliberately paused, but LinkedIn reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the creative (or resume it to clear the record) through the creative status endpoint, then resume the campaign"
+			switch {
+			case errors.Is(terr, domain.ErrLinkedInCreativeNotInCampaign):
+				msg = "a creative this campaign holds as deliberately paused is reported by LinkedIn under another campaign, so its pause cannot be confirmed; nothing was changed — resume it through the creative status endpoint to clear the record, then resume the campaign"
+			case errors.Is(terr, domain.ErrLinkedInAllCreativesHeld):
+				msg = "every creative of this campaign is deliberately paused, so resuming it would serve nothing; nothing was changed — resume at least one creative through the creative status endpoint, then resume the campaign"
+			}
+			return nil, &briefs.ConflictError{Code: "409", Message: msg}
 		case errors.Is(terr, domain.ErrRedditHeldAdGroupActive), errors.Is(terr, domain.ErrRedditHeldAdActive):
 			// The Reddit siblings of the held Meta ad set and ads above (cs#900): decided by pure
 			// reads before any write, so nothing changed.
