@@ -23,6 +23,8 @@ These rules apply to every endpoint below and reflect platform idioms ([entity-d
 
    The rejection **message is deliberately opaque and identical for every reason** a token is refused; only the status distinguishes the credential from the payload. Naming which check failed tells an attacker what to fix next, so a client must branch on the status, never on the prose. Distinct from both: when the service cannot *perform* the check — no verifier wired, or Heimdall's JWKS unreachable — nothing was established about the token, so that answers **`503`** (retry when the dependency recovers), not `401`.
 
+7. **A repeated JSON key is logged, and refused behind a flag (cs#850).** On the briefs, audiences and audience-builder routes, a body whose object declares a key twice is logged (route, key paths, user agent and whether the caller is a system account or a user; never values or the principal); with `STRICT_JSON_DUPLICATE_KEYS_ENABLED=true` it is a `decode_payload` `400` naming the first repeated key's path, before the service runs.
+
 Resource pseudotypes declared into the global indexer namespace: `campaign_brief` and `campaign`. **Connections are not indexed** — they are singleton per project with no cross-project listing consumer, so they are read directly (not via the Query Service). See [architecture.md](architecture.md) for the full type-name and relation catalog.
 
 ### Brief Lifecycle (Planning Phase)

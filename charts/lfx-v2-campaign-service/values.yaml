@@ -264,6 +264,15 @@ app:
     EVENTING_ENABLED:
       value: "true"
 
+    # Refuses a briefs, audiences or audience-builder request body that repeats
+    # a JSON key in one object (cs#850) with a 400 naming the key path. Off, the
+    # body is decoded as before (the last value wins) and logged once with the
+    # route, the key paths, the user agent and the principal's kind (never the
+    # principal). Phase 1 ships "false" for a
+    # release of logs; only "true" enables it.
+    STRICT_JSON_DUPLICATE_KEYS_ENABLED:
+      value: "false"
+
     # Opt-in for Reddit campaign metrics reads. Default OFF: Reddit's reporting
     # endpoint has no public documentation (LFXV2-2995), so the request shape,
     # response shape, and spend currency unit the client uses are a best-effort
