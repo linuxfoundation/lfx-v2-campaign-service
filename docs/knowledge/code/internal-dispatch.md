@@ -1421,6 +1421,13 @@ create is refused unless it is exactly `"true"`. Search attached them before the
 outside it; other channels are refused by the client's preflight whatever the flag says.
 `googleads_pmax_negative_keywords_test.go` pins the gate, Search left alone, and the API payload.
 
+`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` (C28, #974; `googleAdsDGAudienceSegmentsEnabled`) is
+not a dispatch-time refusal: `Dispatch` passes it as `CampaignInput.DemandGenAudienceSegments`,
+and `googleAdsDemandGenDemographics` maps `userInterests`, `lifeEvents` and `detailedDemographics`
+for the campaign and each group. They are Google reference data, so they stay out of
+`googleAdsDemandGenDemographicSegmentsSet` and the marketing-ops gate.
+`googleads_dg_audience_segments_test.go` pins the gate and the Audience payload.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (C8, #1002; `googleAdsDGTargetROASEnabled`) is not a
 dispatch-time refusal: `Dispatch` passes it to the client as `CampaignInput.DemandGenTargetROAS`,
 and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrategyChange`. On, Demand

@@ -2829,6 +2829,13 @@ sorted (`validateDemographicCustomAudiences` refuses a user list, Audience, lega
 audience in `AudienceSegments` is refused toward `CustomAudiences`). A user-list-only plan
 sends the bytes it sent before #516, so its name hash and retry reuse are unchanged, and the
 reuse comparison keys segments by either arm's resource name.
+C28 (#974) adds `UserInterests`, `LifeEvents` and `DetailedDemographics`
+(`validateDemographicGoogleSegments`, `demographicGoogleSegmentKinds`), behind
+`CampaignInput.DemandGenAudienceSegments` (`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED`): each a
+canonical name on this account, deduped and sorted, appended after the custom audiences as the
+`userInterest`, `lifeEvent` and `detailedDemographic` arms, with a 20-segment cap over every kind
+only when one is present, so earlier plans keep their bytes and name hash. `segmentKey` keys the
+new arms too. Not probed; the probe is on #974.
 `validateDemandGenDemographics` runs in `preflightCampaignKind` and builds an `audienceCreate`:
 one `AudienceDimension` per non-empty list, values in enum order, `UNDETERMINED` as the
 dimension's `includeUndetermined` (Google refuses it as a value, `INVALID_ENUM_VALUE`, and

@@ -1387,6 +1387,15 @@ app:
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to user interests, life events and detailed
+    # demographics in a Demand Gen demographic Audience (C28, #974):
+    # demandGenDemographics / demandGenAdGroups[].demographics userInterests,
+    # lifeEvents and detailedDemographics. Off until a validateOnly probe
+    # accepts them; while off they are refused before anything upstream
+    # exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to manual CPC on a Display create (C9, #1006):
     # googleAdsConfig.biddingStrategy "manual-cpc" with a REQUIRED cpcBid (or
     # displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Off

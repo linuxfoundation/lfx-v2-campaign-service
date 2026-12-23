@@ -80,10 +80,20 @@ type DemandGenDemographics struct {
 	// AudienceSegments, after them (#516). The live "CNCF - KubeCon NA - High Intent" Audience
 	// holds its custom-intent segment that way. Optional, and gated as AudienceSegments is.
 	CustomAudiences []string
+	// UserInterests (affinity and in-market, customers/<id>/userInterests/<id>), LifeEvents
+	// (customers/<id>/lifeEvents/<id>) and DetailedDemographics
+	// (customers/<id>/detailedDemographics/<id>) are Google-defined segments put in the same
+	// audienceSegments dimension, after the custom audiences (C28, #974). Refused unless
+	// CampaignInput.DemandGenAudienceSegments (GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED) is set.
+	// Google reference data, not account resources, so they are not marketing-ops gated.
+	UserInterests        []string
+	LifeEvents           []string
+	DetailedDemographics []string
 }
 
 func (d *DemandGenDemographics) empty() bool {
-	return d == nil || len(d.AgeRanges)+len(d.Genders)+len(d.IncomeRanges)+len(d.ParentalStatuses)+len(d.AudienceSegments)+len(d.CustomAudiences) == 0
+	return d == nil || len(d.AgeRanges)+len(d.Genders)+len(d.IncomeRanges)+len(d.ParentalStatuses)+len(d.AudienceSegments)+len(d.CustomAudiences)+
+		len(d.UserInterests)+len(d.LifeEvents)+len(d.DetailedDemographics) == 0
 }
 
 // The Audience wire shapes, Google's AudienceDimension one-of. Exactly one arm is set per
@@ -132,6 +142,20 @@ type audienceSegmentsDimension struct {
 type audienceSegment struct {
 	UserList       *userListInfo       `json:"userList,omitempty"`
 	CustomAudience *customAudienceInfo `json:"customAudience,omitempty"`
+	// The C28 arms (#974), sent only with GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED on. NOT PROBED.
+	UserInterest        *userInterestInfo        `json:"userInterest,omitempty"`
+	LifeEvent           *lifeEventInfo           `json:"lifeEvent,omitempty"`
+	DetailedDemographic *detailedDemographicInfo `json:"detailedDemographic,omitempty"`
+}
+
+// lifeEventInfo and detailedDemographicInfo are LifeEventSegmentInfo and
+// DetailedDemographicSegmentInfo (C28).
+type lifeEventInfo struct {
+	LifeEvent string `json:"lifeEvent"`
+}
+
+type detailedDemographicInfo struct {
+	DetailedDemographic string `json:"detailedDemographic"`
 }
 
 // audienceCreate is the audiences:mutate create payload.
@@ -194,7 +218,7 @@ func validateDemandGenDemographics(kind, customerID, campaignName string, in Cam
 		return nil, fmt.Errorf("google-ads: Demand Gen demographics are not supported on %s (this client builds them into the Audience of a Demand Gen ad group only); omit DemandGenDemographics; %s", kind, demographicFieldsHint(kind))
 	}
 	if d.empty() {
-		return nil, fmt.Errorf("google-ads: DemandGenDemographics is set but empty; set at least one of AgeRanges, Genders, IncomeRanges, ParentalStatuses, AudienceSegments or CustomAudiences, or omit it")
+		return nil, fmt.Errorf("google-ads: DemandGenDemographics is set but empty; set at least one of AgeRanges, Genders, IncomeRanges, ParentalStatuses, AudienceSegments, CustomAudiences, UserInterests, LifeEvents or DetailedDemographics, or omit it")
 	}
 	// One Audience per ad group, and an existing Audience is not edited, so the
 	// demographics cannot be merged into one the caller names.
@@ -211,7 +235,7 @@ func validateDemandGenDemographics(kind, customerID, campaignName string, in Cam
 	if n := len(in.DemandGenAdGroups); n > 0 && !slices.ContainsFunc(in.DemandGenAdGroups, func(g DemandGenAdGroup) bool { return g.Demographics == nil }) {
 		return nil, fmt.Errorf("google-ads: DemandGenDemographics would be attached to no ad group: each of the %d Demand Gen ad groups sets its own Demographics, which replace the campaign-level ones for that group; omit DemandGenDemographics, or leave a group without its own", n)
 	}
-	return buildDemographicPlan(campaignDemographicOwner, customerID, campaignName, campaignName, d)
+	return buildDemographicPlan(campaignDemographicOwner, customerID, campaignName, campaignName, d, in.DemandGenAudienceSegments)
 }
 
 // demographicOwner says whose demographics a plan is built from, so one builder serves the
@@ -285,14 +309,14 @@ func validateDemandGenGroupDemographics(customerID, campaignName string, in Camp
 		name := groups[i].name
 		owner := groupDemographicOwner(name)
 		if d.empty() {
-			return fmt.Errorf("google-ads: %s is set but empty; set at least one of AgeRanges, Genders, IncomeRanges, ParentalStatuses, AudienceSegments or CustomAudiences, or omit it", owner.field)
+			return fmt.Errorf("google-ads: %s is set but empty; set at least one of AgeRanges, Genders, IncomeRanges, ParentalStatuses, AudienceSegments, CustomAudiences, UserInterests, LifeEvents or DetailedDemographics, or omit it", owner.field)
 		}
 		if g.Audience != "" {
 			return fmt.Errorf("google-ads: Demand Gen ad group %q sets both Audience and Demographics (an ad group takes one Audience, and this client does not edit an existing one); put the demographics inside that Audience in the Google Ads UI, or omit its Audience and list the Audience's user lists in its Demographics.AudienceSegments", name)
 		}
 		// The group's label joins the campaign name in the Audience name, so each group's
 		// Audience has a name of its own even when two hold the same dimensions.
-		plan, err := buildDemographicPlan(owner, customerID, campaignName+" | "+sanitizeNamePart(g.Name), campaignName, d)
+		plan, err := buildDemographicPlan(owner, customerID, campaignName+" | "+sanitizeNamePart(g.Name), campaignName, d, in.DemandGenAudienceSegments)
 		if err != nil {
 			return err
 		}
@@ -304,7 +328,7 @@ func validateDemandGenGroupDemographics(customerID, campaignName string, in Camp
 // buildDemographicPlan builds the Audience for one demographics object: its dimensions, in
 // Google's order, and its deterministic name "<namePrefix> | Demographics <hash>". owner names
 // the object in every refusal.
-func buildDemographicPlan(owner demographicOwner, customerID, namePrefix, campaignName string, d *DemandGenDemographics) (*demandGenDemographicPlan, error) {
+func buildDemographicPlan(owner demographicOwner, customerID, namePrefix, campaignName string, d *DemandGenDemographics, segmentsOn bool) (*demandGenDemographicPlan, error) {
 	var dims []audienceDimension
 	var summary []string
 
@@ -369,25 +393,40 @@ func buildDemographicPlan(owner demographicOwner, customerID, namePrefix, campai
 	if err != nil {
 		return nil, err
 	}
-	if len(lists)+len(customs) > 0 {
+	google, err := validateDemographicGoogleSegments(owner, customerID, d, segmentsOn)
+	if err != nil {
+		return nil, err
+	}
+	// The cap over every kind applies only with a C28 kind present, so an Audience of user
+	// lists and custom audiences is judged exactly as before (each list capped on its own).
+	if len(google) > 0 && len(lists)+len(customs)+len(google) > maxAudienceSegments {
+		return nil, fmt.Errorf("google-ads: %s holds %d audience segments, more than the %d this client puts in one Audience", owner.field, len(lists)+len(customs)+len(google), maxAudienceSegments)
+	}
+	if len(lists)+len(customs)+len(google) > 0 {
 		// One audienceSegments dimension: the user lists, then the custom audiences (#516),
 		// each sorted, so the same segments in another order are the same Audience. A plan with
 		// user lists only sends the same bytes as before #516, so its name hash is unchanged.
 		slices.Sort(lists)
 		slices.Sort(customs)
-		segs := make([]audienceSegment, 0, len(lists)+len(customs))
+		segs := make([]audienceSegment, 0, len(lists)+len(customs)+len(google))
 		for _, l := range lists {
 			segs = append(segs, audienceSegment{UserList: &userListInfo{UserList: l}})
 		}
 		for _, ca := range customs {
 			segs = append(segs, audienceSegment{CustomAudience: &customAudienceInfo{CustomAudience: ca}})
 		}
+		// The C28 kinds last, each already sorted, so a plan without them sends the bytes it
+		// sent before and keeps its name hash.
+		segs = append(segs, google...)
 		dims = append(dims, audienceDimension{AudienceSegments: &audienceSegmentsDimension{Segments: segs}})
 		if len(lists) > 0 {
 			summary = append(summary, fmt.Sprintf("%d user list(s)", len(lists)))
 		}
 		if len(customs) > 0 {
 			summary = append(summary, fmt.Sprintf("%d custom audience(s)", len(customs)))
+		}
+		if len(google) > 0 {
+			summary = append(summary, fmt.Sprintf("%d Google segment(s)", len(google)))
 		}
 	}
 
@@ -583,6 +622,66 @@ func validateDemographicCustomAudiences(owner demographicOwner, customerID strin
 	return out, nil
 }
 
+// demographicGoogleSegmentKinds are the C28 lists in send order: field, resource collection,
+// and the arm each sets.
+var demographicGoogleSegmentKinds = []struct {
+	field, collection string
+	arm               func(string) audienceSegment
+	list              func(*DemandGenDemographics) []string
+}{
+	{"UserInterests", "userInterests", func(n string) audienceSegment {
+		return audienceSegment{UserInterest: &userInterestInfo{UserInterestCategory: n}}
+	}, func(d *DemandGenDemographics) []string { return d.UserInterests }},
+	{"LifeEvents", "lifeEvents", func(n string) audienceSegment {
+		return audienceSegment{LifeEvent: &lifeEventInfo{LifeEvent: n}}
+	}, func(d *DemandGenDemographics) []string { return d.LifeEvents }},
+	{"DetailedDemographics", "detailedDemographics", func(n string) audienceSegment {
+		return audienceSegment{DetailedDemographic: &detailedDemographicInfo{DetailedDemographic: n}}
+	}, func(d *DemandGenDemographics) []string { return d.DetailedDemographics }},
+}
+
+// validateDemographicGoogleSegments validates the C28 lists (#974): refused while the flag is
+// off; otherwise each entry is a canonical customers/<this account>/<collection>/<id> name,
+// deduplicated and sorted within its kind.
+func validateDemographicGoogleSegments(owner demographicOwner, customerID string, d *DemandGenDemographics, segmentsOn bool) ([]audienceSegment, error) {
+	var out []audienceSegment
+	for _, k := range demographicGoogleSegmentKinds {
+		names := k.list(d)
+		if len(names) == 0 {
+			continue
+		}
+		field := owner.list(k.field)
+		if !segmentsOn {
+			return nil, fmt.Errorf("google-ads: %s is not supported on this deployment (GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED is off); omit it, or build the Audience in Google Ads and set it as the ad group's Audience", field)
+		}
+		seen := make(map[string]struct{}, len(names))
+		kept := make([]string, 0, len(names))
+		for _, raw := range names {
+			name := strings.TrimSpace(raw)
+			parts := strings.Split(name, "/")
+			if len(parts) != 4 || parts[0] != "customers" || parts[2] != k.collection || !numericID(parts[1]) || !numericID(parts[3]) {
+				return nil, fmt.Errorf("google-ads: %s entry %q is not a customers/<id>/%s/<id> resource name", field, capForError(name), k.collection)
+			}
+			if parts[1] != customerID {
+				return nil, fmt.Errorf("google-ads: %s entry %q is on customer %q, not this campaign's account %q; name it on the campaign's own account", field, capForError(name), parts[1], customerID)
+			}
+			if canonicalCampaignID(parts[3]) == "" {
+				return nil, fmt.Errorf("google-ads: %s entry %q has the id %q, which is not the canonical base-10 spelling of a positive id (no leading zeros)", field, capForError(name), parts[3])
+			}
+			if _, dup := seen[name]; dup {
+				continue
+			}
+			seen[name] = struct{}{}
+			kept = append(kept, name)
+		}
+		slices.Sort(kept)
+		for _, n := range kept {
+			out = append(out, k.arm(n))
+		}
+	}
+	return out, nil
+}
+
 // demographicAudienceName is "<campaign name> | Demographics <hash>". The hash is the first
 // 16 hex characters of the SHA-256 of the campaign name and the dimensions, so a retry of
 // the same create composes the same name (and lands on NAME_ALREADY_IN_USE, then reuses the
@@ -701,7 +800,7 @@ func (c *Client) demographicAudienceNamed(ctx context.Context, plan *demandGenDe
 // sets, because how Google orders a persisted Audience on read-back has not been verified
 // live (only validateOnly creates were probed). A false includeUndetermined that Google omits
 // decodes as false. Every planned dimension carries exactly one arm, so a returned dimension
-// or segment of a kind this client never sends (a user interest, say) differs: it decodes
+// or segment of a kind this client never sends (a combined audience, say; user interests, life events and detailed demographics are sent since C28) differs: it decodes
 // with no arm set, which no planned segment matches.
 func sameAudienceDimensions(got []json.RawMessage, want []audienceDimension) bool {
 	if len(got) != len(want) {
@@ -756,14 +855,21 @@ func sortedCopy(in []string) []string {
 	return out
 }
 
-// segmentKey orders segments for comparison. The two arms' resource names never collide
-// (userLists vs customAudiences), and an armless segment sorts first.
+// segmentKey orders segments for comparison. The arms' resource names never collide (each
+// names its own collection: userLists, customAudiences, and C28's userInterests, lifeEvents,
+// detailedDemographics), and an armless segment sorts first.
 func segmentKey(s audienceSegment) string {
 	switch {
 	case s.UserList != nil:
 		return s.UserList.UserList
 	case s.CustomAudience != nil:
 		return s.CustomAudience.CustomAudience
+	case s.UserInterest != nil:
+		return s.UserInterest.UserInterestCategory
+	case s.LifeEvent != nil:
+		return s.LifeEvent.LifeEvent
+	case s.DetailedDemographic != nil:
+		return s.DetailedDemographic.DetailedDemographic
 	}
 	return ""
 }
