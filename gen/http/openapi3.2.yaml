@@ -25094,6 +25094,139 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/linkedin-ads/conversion-rules:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-linkedin-ads-conversion-rule lfx-v2-campaign-service-connections
+            description: 'Create a LinkedIn conversion rule on the ad account a LinkedIn create for this project uses (#1073), with LinkedIn POST /rest/conversions, so its id can go into linkedInConfig.conversions without Campaign Manager. Checked before anything is sent: the type, the attribution type, both windows (1, 7 or 30 days), value_type (a value is required with FIXED, refused with NO_VALUE, optional with DYNAMIC; its currency must be the ad account''s, read first) and the URL rules (no protocol); anything else is a 400 and nothing is created. Credentials and account_id resolve as for list-linkedin-ads-conversions. The rule is made on an ad account shared by every project without its own connection, so the route is gated on global_marketing_ops of {project_id} at the gateway (marketing-ops-write-api), and the service checks the same role itself (403 without it, 503 when it cannot be checked). Off (400, before the body is read) unless LINKEDIN_ADS_CONVERSION_CREATE_ENABLED is "true". Not idempotent and never retried: an unclear result is a 503 saying the rule may have been created; check list-linkedin-ads-conversions before trying again. A definite refusal by LinkedIn is a 400 naming only LinkedIn''s status and error code. Nothing is persisted in this service.'
+            operationId: lfx-v2-campaign-service-connections#create-linkedin-ads-conversion-rule
+            parameters:
+                - name: account_id
+                  in: query
+                  description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                    example: "500928401"
+                    pattern: ^[0-9]+$
+                    maxLength: 64
+                  example: "500928401"
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for create-linkedin-ads-conversion-rule.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateLinkedinAdsConversionRuleRequestBody'
+                        example:
+                            attribution_type: LAST_TOUCH_BY_CAMPAIGN
+                            enabled: true
+                            name: KubeCon NA registration page
+                            post_click_window_days: 30
+                            type: KEY_PAGE_VIEW
+                            url_match_rules:
+                                - - match_type: STARTS_WITH
+                                    match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                            value_type: NO_VALUE
+                            view_through_window_days: 7
+            responses:
+                "201":
+                    description: Created response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkedinAdsConversionRuleCreated'
+                            example:
+                                account_id: "512345678"
+                                enabled: true
+                                id: "104012"
+                                name: KubeCon NA registration page
+                                type: KEY_PAGE_VIEW
+                                urn: urn:lla:llaPartnerConversion:104012
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/linkedin-ads/conversions:
         get:
             tags:
@@ -34390,6 +34523,113 @@ components:
             required:
                 - config
                 - credentials
+        CreateLinkedinAdsConversionRuleRequestBody:
+            type: object
+            properties:
+                attribution_type:
+                    type: string
+                    description: Omitted, LAST_TOUCH_BY_CAMPAIGN (LinkedIn's default)
+                    example: LAST_TOUCH_BY_CAMPAIGN
+                    enum:
+                        - LAST_TOUCH_BY_CAMPAIGN
+                        - LAST_TOUCH_BY_CONVERSION
+                enabled:
+                    type: boolean
+                    description: Omitted, true (LinkedIn's default)
+                    example: true
+                name:
+                    type: string
+                    description: 'The rule''s name in Campaign Manager: 1-256 characters after trimming (this service''s cap)'
+                    example: KubeCon NA registration page
+                post_click_window_days:
+                    type: integer
+                    description: 1, 7 or 30; omitted, 30 (LinkedIn's default)
+                    example: 30
+                    enum:
+                        - 1
+                        - 7
+                        - 30
+                    format: int64
+                type:
+                    type: string
+                    description: The conversion type
+                    example: KEY_PAGE_VIEW
+                    enum:
+                        - ADD_TO_CART
+                        - DOWNLOAD
+                        - INSTALL
+                        - KEY_PAGE_VIEW
+                        - LEAD
+                        - PURCHASE
+                        - SIGN_UP
+                        - OTHER
+                url_match_rules:
+                    type: array
+                    items:
+                        type: array
+                        items:
+                            $ref: '#/components/schemas/LinkedinAdsConversionURLRule'
+                        example:
+                            - match_type: STARTS_WITH
+                              match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                            - match_type: STARTS_WITH
+                              match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                        minItems: 1
+                        maxItems: 10
+                    description: 'Page URL rules: any group matches (OR), all rules in a group must match (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty list sent over HTTP is refused by the service (Goa would apply a minimum to an absent list too); the generated Go client omits an empty list, which then reads as absent'
+                    example:
+                        - - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                        - - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                        - - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                    maxItems: 10
+                value:
+                    $ref: '#/components/schemas/LinkedinAdsConversionValue'
+                value_type:
+                    type: string
+                    description: NO_VALUE, FIXED (value required) or DYNAMIC (value optional, the fallback when an event carries none)
+                    example: NO_VALUE
+                    enum:
+                        - NO_VALUE
+                        - FIXED
+                        - DYNAMIC
+                view_through_window_days:
+                    type: integer
+                    description: 1, 7 or 30; omitted, 7 (LinkedIn's default)
+                    example: 7
+                    enum:
+                        - 1
+                        - 7
+                        - 30
+                    format: int64
+            description: Request body for create-linkedin-ads-conversion-rule.
+            example:
+                attribution_type: LAST_TOUCH_BY_CAMPAIGN
+                enabled: true
+                name: KubeCon NA registration page
+                post_click_window_days: 30
+                type: KEY_PAGE_VIEW
+                url_match_rules:
+                    - - match_type: STARTS_WITH
+                        match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                value_type: NO_VALUE
+                view_through_window_days: 7
+            required:
+                - name
+                - type
+                - value_type
         CreateLinkedinAdsLeadFormRequestBody:
             type: object
             properties:
@@ -41582,6 +41822,47 @@ components:
                 - name
                 - type
                 - enabled
+        LinkedinAdsConversionRuleCreated:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The LinkedIn ad account the rule was created on: the account a LinkedIn create for this project uses'
+                    example: "512345678"
+                enabled:
+                    type: boolean
+                    description: Whether the rule was created enabled
+                    example: true
+                id:
+                    type: string
+                    description: The new rule's numeric id, in exactly the form linkedInConfig.conversions takes
+                    example: "104012"
+                name:
+                    type: string
+                    description: The rule's name as sent
+                    example: KubeCon NA registration page
+                type:
+                    type: string
+                    description: The conversion type as sent
+                    example: KEY_PAGE_VIEW
+                urn:
+                    type: string
+                    description: urn:lla:llaPartnerConversion:{id}
+                    example: urn:lla:llaPartnerConversion:104012
+            example:
+                account_id: "512345678"
+                enabled: true
+                id: "104012"
+                name: KubeCon NA registration page
+                type: KEY_PAGE_VIEW
+                urn: urn:lla:llaPartnerConversion:104012
+            required:
+                - account_id
+                - id
+                - urn
+                - name
+                - type
+                - enabled
         LinkedinAdsConversionRules:
             type: object
             properties:
@@ -41628,6 +41909,44 @@ components:
                 - account_id
                 - conversions
                 - conversion_count
+        LinkedinAdsConversionURLRule:
+            type: object
+            properties:
+                match_type:
+                    type: string
+                    description: How the page URL is matched
+                    example: STARTS_WITH
+                    enum:
+                        - EXACT
+                        - STARTS_WITH
+                        - CONTAINS
+                match_value:
+                    type: string
+                    description: 'The URL without its protocol: 1-500 characters (this service''s cap)'
+                    example: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+            example:
+                match_type: STARTS_WITH
+                match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+            required:
+                - match_type
+                - match_value
+        LinkedinAdsConversionValue:
+            type: object
+            properties:
+                amount:
+                    type: string
+                    description: A positive decimal, such as 25.00
+                    example: "25.00"
+                currency_code:
+                    type: string
+                    description: ISO 4217; must be the ad account's own currency
+                    example: USD
+            example:
+                amount: "25.00"
+                currency_code: USD
+            required:
+                - amount
+                - currency_code
         LinkedinAdsCreateAccount:
             type: object
             properties:

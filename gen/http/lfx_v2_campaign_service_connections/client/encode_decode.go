@@ -15362,6 +15362,232 @@ func DecodeCreateLinkedinAdsLeadFormResponse(decoder func(*http.Response) goahtt
 	}
 }
 
+// BuildCreateLinkedinAdsConversionRuleRequest instantiates a HTTP request
+// object with method and path set to call the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint
+func (c *Client) BuildCreateLinkedinAdsConversionRuleRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", "*lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CreateLinkedinAdsConversionRuleLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeCreateLinkedinAdsConversionRuleRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-connections
+// create-linkedin-ads-conversion-rule server.
+func EncodeCreateLinkedinAdsConversionRuleRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", "*lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.AccountID != nil {
+			values.Add("account_id", *p.AccountID)
+		}
+		req.URL.RawQuery = values.Encode()
+		body := NewCreateLinkedinAdsConversionRuleRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+		}
+		return nil
+	}
+}
+
+// DecodeCreateLinkedinAdsConversionRuleResponse returns a decoder for
+// responses returned by the lfx-v2-campaign-service-connections
+// create-linkedin-ads-conversion-rule endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeCreateLinkedinAdsConversionRuleResponse may return the following
+// errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignserviceconnections.ForbiddenError): http.StatusForbidden
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeCreateLinkedinAdsConversionRuleResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body CreateLinkedinAdsConversionRuleResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRuleResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			res := NewCreateLinkedinAdsConversionRuleLinkedinAdsConversionRuleCreatedCreated(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body CreateLinkedinAdsConversionRuleBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRuleBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, NewCreateLinkedinAdsConversionRuleBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body CreateLinkedinAdsConversionRuleServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRuleServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, NewCreateLinkedinAdsConversionRuleServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body CreateLinkedinAdsConversionRuleForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRuleForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, NewCreateLinkedinAdsConversionRuleForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body CreateLinkedinAdsConversionRuleInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRuleInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, NewCreateLinkedinAdsConversionRuleInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body CreateLinkedinAdsConversionRuleNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRuleNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, NewCreateLinkedinAdsConversionRuleNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body CreateLinkedinAdsConversionRulePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRulePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, NewCreateLinkedinAdsConversionRulePayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body CreateLinkedinAdsConversionRuleUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			err = ValidateCreateLinkedinAdsConversionRuleUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, NewCreateLinkedinAdsConversionRuleUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetMicrosoftAdsKeywordsRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-connections"
 // service "get-microsoft-ads-keywords" endpoint
@@ -21973,6 +22199,56 @@ func marshalLinkedinAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnecti
 		Message:        v.Message,
 		LandingPageURL: v.LandingPageURL,
 		CallToAction:   v.CallToAction,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsConversionValueToLinkedinAdsConversionValueRequestBody
+// builds a value of type *LinkedinAdsConversionValueRequestBody from a value
+// of type *lfxv2campaignserviceconnections.LinkedinAdsConversionValue.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsConversionValueToLinkedinAdsConversionValueRequestBody(v *lfxv2campaignserviceconnections.LinkedinAdsConversionValue) *LinkedinAdsConversionValueRequestBody {
+	res := &LinkedinAdsConversionValueRequestBody{
+		Amount:       v.Amount,
+		CurrencyCode: v.CurrencyCode,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsConversionURLRuleToLinkedinAdsConversionURLRuleRequestBody
+// builds a value of type *LinkedinAdsConversionURLRuleRequestBody from a value
+// of type *lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsConversionURLRuleToLinkedinAdsConversionURLRuleRequestBody(v *lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule) *LinkedinAdsConversionURLRuleRequestBody {
+	res := &LinkedinAdsConversionURLRuleRequestBody{
+		MatchType:  v.MatchType,
+		MatchValue: v.MatchValue,
+	}
+
+	return res
+}
+
+// marshalLinkedinAdsConversionValueRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionValue
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsConversionValue from a value of
+// type *LinkedinAdsConversionValueRequestBody.
+func marshalLinkedinAdsConversionValueRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionValue(v *LinkedinAdsConversionValueRequestBody) *lfxv2campaignserviceconnections.LinkedinAdsConversionValue {
+	res := &lfxv2campaignserviceconnections.LinkedinAdsConversionValue{
+		Amount:       v.Amount,
+		CurrencyCode: v.CurrencyCode,
+	}
+
+	return res
+}
+
+// marshalLinkedinAdsConversionURLRuleRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionURLRule
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule from a value
+// of type *LinkedinAdsConversionURLRuleRequestBody.
+func marshalLinkedinAdsConversionURLRuleRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionURLRule(v *LinkedinAdsConversionURLRuleRequestBody) *lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule {
+	res := &lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule{
+		MatchType:  v.MatchType,
+		MatchValue: v.MatchValue,
 	}
 
 	return res
