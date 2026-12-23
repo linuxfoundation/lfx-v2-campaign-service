@@ -1856,7 +1856,8 @@ type GetGoogleAdsAudiencePayload struct {
 	Window *string
 	// The breakdowns to read, 1 to 6 distinct values; repeat the parameter for
 	// several. The buckets come back grouped by dimension in this order. Omitted
-	// means age, gender, device, exactly as before. country is
+	// means age, gender, device, exactly as before; an unknown or repeated value,
+	// including an empty `dimensions=`, is 400. country is
 	// geographic_view.country_criterion_id (a geo target constant id, e.g. 2840);
 	// hour is segments.hour (0-23, the account's time zone); day_of_week is
 	// segments.day_of_week (e.g. MONDAY).

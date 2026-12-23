@@ -424,7 +424,9 @@ const googleAudienceDimensionsMessage = "dimensions must name 1 to 6 distinct va
 // parameter omitted) stays nil: the default age, gender, device read, unchanged. A present list
 // must be non-empty and pass googleads.ValidateAudienceDimensions (known and distinct, which
 // bounds it at the vocabulary's size), kept in request order; anything else is a 400 before any
-// credential is looked up or Google is contacted. The client's table is the one vocabulary.
+// credential is looked up or Google is contacted. The client's table is the one vocabulary. Over HTTP
+// an empty list cannot arrive (no values decode as nil, the default read; `dimensions=` decodes as
+// one empty value, refused): the empty-list check is for in-process callers.
 func resolveGoogleAudienceDimensions(dimensions []string) ([]string, error) {
 	if dimensions == nil {
 		return nil, nil

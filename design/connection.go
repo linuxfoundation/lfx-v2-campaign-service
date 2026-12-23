@@ -1922,7 +1922,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Attribute("window", String, "Platform-agnostic reporting window; defaults to last_30_days when omitted", metricsWindowEnum)
 			Attribute("dimensions", ArrayOf(String, func() {
 				Enum("age", "gender", "device", "country", "hour", "day_of_week")
-			}), "The breakdowns to read, 1 to 6 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age, gender, device, exactly as before. country is geographic_view.country_criterion_id (a geo target constant id, e.g. 2840); hour is segments.hour (0-23, the account's time zone); day_of_week is segments.day_of_week (e.g. MONDAY).", func() {
+			}), "The breakdowns to read, 1 to 6 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age, gender, device, exactly as before; an unknown or repeated value, including an empty `dimensions=`, is 400. country is geographic_view.country_criterion_id (a geo target constant id, e.g. 2840); hour is segments.hour (0-23, the account's time zone); day_of_week is segments.day_of_week (e.g. MONDAY).", func() {
 				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
 				// refusing the default read. An empty list is refused by the service instead.
 				MaxLength(6)
