@@ -39,12 +39,17 @@ func TestLinkedIn_ReadDailyPerformance_ReadsTheCampaignsDays(t *testing.T) {
 	}
 
 	d2, _ := liLeverDispatcher(t, map[string]settingsRoute{"/adAnalytics": {status: 200, body: `{"elements":[]}`}})
+	now := time.Now().UTC()
 	trailing, err := d2.ReadDailyPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
 	if err != nil {
 		t.Fatalf("trailing: %v", err)
 	}
-	if trailing.Days != 30 || trailing.WindowEnd.Sub(trailing.WindowStart).Hours() != 29*24 || trailing.Daily == nil || len(trailing.Daily) != 0 {
-		t.Errorf("trailing = %+v, want 30 days inclusive and an empty non-nil list", trailing)
+	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
+	// Compared with the day on either side of the call, so a run across UTC midnight cannot flake.
+	after := time.Now().UTC()
+	endsToday := trailing.WindowEnd.Equal(today) || trailing.WindowEnd.Equal(time.Date(after.Year(), after.Month(), after.Day(), 0, 0, 0, 0, time.UTC))
+	if trailing.Days != 30 || !endsToday || trailing.WindowEnd.Sub(trailing.WindowStart).Hours() != 29*24 || trailing.Daily == nil || len(trailing.Daily) != 0 {
+		t.Errorf("trailing = %+v, want 30 days inclusive ending today (%s) and an empty non-nil list", trailing, today.Format(time.DateOnly))
 	}
 }
 

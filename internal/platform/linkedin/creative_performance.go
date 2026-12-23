@@ -153,7 +153,7 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 	if err := refuseNextPage(body); err != nil {
 		return nil, untrusted("%v", err)
 	}
-	if err := refuseNullCounts(body); err != nil {
+	if err := refuseNullCounts(body, ErrCreativePerformanceUntrusted); err != nil {
 		return nil, err
 	}
 	rows, err := decodeAnalyticsPivotRows(body, "creative performance analytics")
@@ -258,7 +258,8 @@ func refuseNextPage(body []byte) error {
 // decoder reads null like an omitted key, as 0; an omitted count is LinkedIn's zero, but an explicit
 // null is no measurement, and publishing it as 0 would show a ctr LinkedIn never supplied
 // (audienceCount's distinction, audience.go). The account monitor's reading is left as it is.
-func refuseNullCounts(body []byte) error {
+// The refusal wraps untrusted, the calling read's own sentinel.
+func refuseNullCounts(body []byte, untrusted error) error {
 	var parsed struct {
 		Elements []map[string]json.RawMessage `json:"elements"`
 	}
@@ -273,7 +274,7 @@ func refuseNullCounts(body []byte) error {
 		for key, v := range el {
 			for _, name := range []string{"impressions", "clicks"} {
 				if strings.EqualFold(key, name) && bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
-					return fmt.Errorf("%w: element %d reports a null %s", ErrCreativePerformanceUntrusted, i, name)
+					return fmt.Errorf("%w: element %d reports a null %s", untrusted, i, name)
 				}
 			}
 		}

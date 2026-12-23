@@ -127,8 +127,8 @@ func decodeDailyPerformance(body []byte, campaignID string, start, end time.Time
 	if err := refuseNextPage(body); err != nil {
 		return nil, untrusted("%v", err)
 	}
-	if err := refuseNullCounts(body); err != nil {
-		return nil, untrusted("%v", err)
+	if err := refuseNullCounts(body, ErrDailyPerformanceUntrusted); err != nil {
+		return nil, err
 	}
 	rows, err := decodeAnalyticsPivotRows(body, "daily performance analytics")
 	if err != nil {

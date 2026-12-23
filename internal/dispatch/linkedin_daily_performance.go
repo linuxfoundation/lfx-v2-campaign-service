@@ -86,9 +86,7 @@ func (d *LinkedInDispatcher) ReadDailyPerformance(ctx context.Context, projectID
 			LeadFormOpens: r.LeadFormOpens,
 		})
 	}
-	if len(perf.Days) > 0 {
-		// After the days answered, and never fails them (#821's rule).
-		out.Currency = linkedInCostCurrency(ctx, client, accountID, "daily performance")
-	}
+	// After the days answered, and never fails them (#821's rule), as on the creative read.
+	out.Currency = linkedInCostCurrency(ctx, client, accountID, "daily performance")
 	return out, nil
 }
