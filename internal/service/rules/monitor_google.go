@@ -247,7 +247,7 @@ func googleAdvice(m model.AccountCampaignMetrics, search, other string) string {
 }
 
 // googlePrimaryStatusReasonBudgetConstrained is the CampaignPrimaryStatusReason Google gives a
-// campaign whose daily budget, not its bids or targeting, is what limits it.
+// campaign whose budget (daily, or a G16 total), not its bids or targeting, is what limits it.
 const googlePrimaryStatusReasonBudgetConstrained = "BUDGET_CONSTRAINED"
 
 // googleLimitedOnlyByBudgetAndPaced reports whether the LIMITED item would only restate the

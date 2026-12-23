@@ -4612,7 +4612,7 @@ urlCustomParameters?:           — OPTIONAL, every channel (G34). At most 8; ea
                                   account template fills utm_campaign from it, #828); each value 1
                                   to 200 bytes, valid UTF-8, with no spaces, `&`, `=`, `?`,
                                   `#` or `{unescapedlpurl}`, nor `@`, `/` or `\`
-                                  when the template's host uses it. Used in a
+                                  when the template's authority uses it. Used in a
                                   template as `{_key}`. A step names what was set.
                                   All three omitted send no field, as before. Malformed values are
                                   REFUSED before any request. A Display resume (#839) with any of

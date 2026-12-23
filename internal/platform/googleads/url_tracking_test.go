@@ -101,6 +101,8 @@ func TestValidateURLTracking_Refuses(t *testing.T) {
 			CustomParameters: []CustomParameter{{"HOST", "u@t"}}}},
 		{"host tag value slash", "must not hold @", URLTracking{TrackingURLTemplate: "https://{_host}?url={lpurl}",
 			CustomParameters: []CustomParameter{{"host", "evil.example/x"}}}},
+		{"port tag value userinfo", "must not hold @", URLTracking{TrackingURLTemplate: "https://t.example.com:{_port}/r?url={lpurl}",
+			CustomParameters: []CustomParameter{{"port", "443@evil.example"}}}},
 		{"host tag value backslash", "must not hold @", URLTracking{TrackingURLTemplate: "https://{_host}?url={lpurl}",
 			CustomParameters: []CustomParameter{{"host", `evil.example\x`}}}},
 		{"template user only", "username or password", URLTracking{TrackingURLTemplate: "https://user@t.example.com?url={lpurl}"}},
