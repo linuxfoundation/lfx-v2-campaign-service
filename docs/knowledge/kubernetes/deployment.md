@@ -391,6 +391,10 @@ for `linkedInConfig.creativeSelection`, the campaign's creative rotation. Off, e
 `linkedInConfig.objective` `"brand_awareness"` and `linkedInConfig.awarenessGoal`. Off, a create
 naming either is refused with a 400 before a job exists; every other create is unchanged.
 
+`LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` defaults to `"false"` (#1000) and is the same kind of gate for
+`linkedInConfig.objective` `"video_views"`. Off, a create naming it is refused with a 400 before a
+job exists; every other create is unchanged.
+
 `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` defaults to `"false"` (#975) and is the same kind of
 gate for the `linkedInConfig.targeting` facets `ageRanges`, `genders` and
 `yearsOfExperienceRanges`. Off, targeting accepts the facets it always has; a create naming any of

@@ -1847,8 +1847,11 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 		// and exactly the requested goal: reach and impressions share the "Awareness" name segment,
 		// and both are automatic, so the manual-vs-automated check below would not tell them apart.
 		// A different or unreported target or objective aborts.
-		if objectiveType == ObjectiveBrandAwareness &&
-			(el.OptimizationTargetType != optimizationTarget || el.ObjectiveType != ObjectiveBrandAwareness) {
+		// A Video views create (#1000) likewise: reused only when the campaign reports VIDEO_VIEW and
+		// MAX_VIDEO_VIEW, so a same-name video campaign bidding a target cost, a cost cap or manually
+		// is never taken over.
+		if (objectiveType == ObjectiveBrandAwareness || objectiveType == ObjectiveVideoView) &&
+			(el.OptimizationTargetType != optimizationTarget || el.ObjectiveType != objectiveType) {
 			reported := el.OptimizationTargetType
 			if reported == "" {
 				reported = "no optimizationTargetType"
@@ -3437,16 +3440,23 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 	// Brand awareness (#983): the goal, format and automatic bidding, before any POST. A goal named
-	// with any other objective is refused rather than dropped.
+	// with any other objective is refused rather than dropped, whichever objective that is.
+	if in.AwarenessGoal != "" && in.Objective != ObjectiveBrandAwareness {
+		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
+	}
 	var bidding campaignBiddingPlan
-	switch {
-	case in.Objective == ObjectiveBrandAwareness:
+	switch in.Objective {
+	case ObjectiveBrandAwareness:
 		if err := ValidateBrandAwareness(normFormat, in.AwarenessGoal, in.ManualCPCBid, in.TargetCost); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 		bidding = brandAwarenessBidding(in.AwarenessGoal)
-	case in.AwarenessGoal != "":
-		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
+	case ObjectiveVideoView:
+		// Video views (#1000): a video create, automatic only, before any POST.
+		if err := ValidateVideoViews(normFormat, isVideoInput(in), in.ManualCPCBid, in.TargetCost); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		bidding = videoViewsBidding()
 	default:
 		bidding, err = campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
 		if err != nil {
