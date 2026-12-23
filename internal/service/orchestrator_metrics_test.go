@@ -454,6 +454,13 @@ func (d upstreamCapableDispatcher) SearchMetaTargeting(context.Context, string, 
 	return []model.MetaTargetingOption{}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListLinkedInCampaignGroups(context.Context, string, model.Provider) (*model.LinkedInCampaignGroups, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInCampaignGroups{Groups: []model.LinkedInCampaignGroup{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string, model.Provider) (*model.LinkedInLeadForms, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1134,6 +1141,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListMetaPixels,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaPixels(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list linkedin campaign groups",
+			op:   opListLinkedInCampaignGroups,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadLinkedInCampaignGroups(ctx, "p1", platform)
 				return err
 			},
 		},

@@ -85,6 +85,35 @@ var LinkedInAdsLeadForms = Type("linkedin-ads-lead-forms", func() {
 	Required("account_id", "forms", "form_count")
 })
 
+// LinkedInAdsCampaignGroup is one campaign group of the campaign group picker read (#1066).
+var LinkedInAdsCampaignGroup = Type("linkedin-ads-campaign-group", func() {
+	Attribute("id", String, "The group's numeric id, in exactly the form linkedInConfig.campaignGroupId takes", func() { Example("635427866") })
+	Attribute("urn", String, "urn:li:sponsoredCampaignGroup:{id}; linkedInConfig.campaignGroupId also accepts it", func() {
+		Example("urn:li:sponsoredCampaignGroup:635427866")
+	})
+	Attribute("name", String, "The group's name in Campaign Manager. Not an identifier.", func() { Example("KubeCon NA 2026 | Always on") })
+	Attribute("status", String, "LinkedIn's group status, verbatim: ACTIVE, PAUSED or DRAFT (no other is listed, and a create refuses any other)", func() {
+		Example("ACTIVE")
+	})
+	Attribute("start", String, "The group's run schedule start, RFC 3339 UTC. A create refuses a group starting after the campaign. Absent when LinkedIn sent none.", func() {
+		Format(FormatDateTime)
+		Example("2026-11-01T00:00:00Z")
+	})
+	Attribute("end", String, "The group's run schedule end, RFC 3339 UTC. Absent for a group with no end. A create ending later widens it, which also lets the group's other campaigns without their own end run longer.", func() {
+		Format(FormatDateTime)
+		Example("2027-03-31T00:00:00Z")
+	})
+	Required("id", "urn", "name", "status")
+})
+
+// LinkedInAdsCampaignGroups is the campaign group picker read (#1066).
+var LinkedInAdsCampaignGroups = Type("linkedin-ads-campaign-groups", func() {
+	Attribute("account_id", String, "The LinkedIn ad account the groups were read from: the account a LinkedIn create for this project uses", func() { Example("512345678") })
+	Attribute("campaign_groups", ArrayOf(LinkedInAdsCampaignGroup), "The account's ACTIVE, PAUSED and DRAFT campaign groups, sorted by name (ignoring case), then id")
+	Attribute("campaign_group_count", Int, "How many groups are in `campaign_groups`", func() { Example(1) })
+	Required("account_id", "campaign_groups", "campaign_group_count")
+})
+
 // linkedInTypeaheadFacets are the facets search-linkedin-ads-targeting-entities serves: the
 // linkedInConfig.targeting facets LinkedIn's typeahead finder supports, plus locations for
 // linkedInConfig.geoTargets, then (#1047) the list facets served by LinkedIn's adTargetingFacet
@@ -266,6 +295,35 @@ func linkedInAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/linkedin-ads/lead-forms")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Param("account_id")
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-linkedin-ads-campaign-groups", func() {
+		Description("List the campaign groups on the LinkedIn ad account a create for this project uses, live from " +
+			"LinkedIn's campaign group search finder, for picking linkedInConfig.campaignGroupId (#1066). Only ACTIVE, " +
+			"PAUSED and DRAFT groups are listed. Off (400) unless the deployment sets " +
+			"LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED to \"true\", the flag that gates " +
+			"linkedInConfig.campaignGroupId. " + linkedInLookupCommon)
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			linkedInLookupAccountAttr()
+			Required("project_id")
+		})
+		Result(LinkedInAdsCampaignGroups)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/linkedin-ads/campaign-groups")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Param("account_id")
