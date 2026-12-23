@@ -4344,6 +4344,14 @@ performanceMaxFinalUrlExpansion?: — OPTIONAL, PERFORMANCE MAX ONLY (#830). tru
                                   false is accepted anywhere. A value that is not a JSON boolean
                                   fails the config decode, before anything is created. No
                                   deployment flag.
+performanceMaxUrlExclusions?:   — OPTIONAL, PERFORMANCE MAX ONLY (C11, #1085), and only with
+  [{url: string,                  `performanceMaxFinalUrlExpansion: true`. Pages expansion must not
+    match?: string}]              reach, sent as negative `webpage` campaign criteria with the other
+                                  campaign criteria (ids in `targetingCriterionIds`). `match` is
+                                  "contains" (default; a path or substring) or "equals" (a full
+                                  http(s) URL). At most 100. REFUSED unless
+                                  GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED is exactly "true". Not yet
+                                  probed.
 videoCreative?:                 — OPTIONAL Video RESPONSIVE VIDEO AD (LFXV2-2665). VIDEO ONLY, and
   {youtubeVideoIds?: string[],    REFUSED on every other `channel`.
    headlines?: string[],
