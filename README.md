@@ -1157,6 +1157,12 @@ openssl rand -base64 32
   must pass the sanctioned, regulated, overlap and EU DSA rules. Same rules as
   `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_NARROW_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.targeting.narrow` (#1052): groups of interests,
+  behaviors and work positions a person must also match. Each list in a group
+  also needs the flag of the top-level list of that name. Same rules as
+  `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
 - `META_LOCATION_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.zips`, `targeting.excludedRegions`
   and `targeting.excludedCities` (#1039): postal codes added to the ad set's

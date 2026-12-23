@@ -1342,6 +1342,15 @@ app:
     META_INTEREST_TARGETING_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.targeting.narrow (#1052): groups of
+    # interests, behaviors and work positions a person must also match, each
+    # one more entry of the ad set's flexible_spec. Each list in a group also
+    # needs the flag of the top-level list of that name. Off by default until
+    # the payload is verified against a live ad account. Any value other than
+    # "true" is treated as off.
+    META_NARROW_TARGETING_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting.regions and
     # metaConfig.targeting.cities (#550): Meta geo-location keys added to the ad
     # set's country targeting. Every key is looked up before anything is

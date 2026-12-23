@@ -1161,6 +1161,12 @@ const (
 	// needs no global_marketing_ops.
 	EnvMetaInterestTargetingEnabled = "META_INTEREST_TARGETING_ENABLED"
 
+	// EnvMetaNarrowTargetingEnabled opts a deployment IN to metaConfig.targeting.narrow (#1052): groups
+	// of interests, behaviors and work positions a person must also match, each one more entry of the
+	// ad set's flexible_spec. Same rules as EnvMetaInterestTargetingEnabled; each list in a group also
+	// needs the flag of the top-level list it is named after.
+	EnvMetaNarrowTargetingEnabled = "META_NARROW_TARGETING_ENABLED"
+
 	// EnvMetaBehaviorTargetingEnabled opts a deployment IN to metaConfig.targeting.behaviors and
 	// metaConfig.targeting.workPositions (#550, gap 7): detailed targeting ids sent in the ad set's
 	// flexible_spec beside the interests. Same rules as EnvMetaLocaleTargetingEnabled. Each id is

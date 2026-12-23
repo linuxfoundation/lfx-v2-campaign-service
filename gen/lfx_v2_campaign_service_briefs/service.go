@@ -266,8 +266,8 @@ type Service interface {
 	// special_ad_category_country; omitted, the targeted countries) with another
 	// value, countries without a category, a category beside targeting it does not
 	// allow (ages other than 18 to 65, one gender, interests, behaviors,
-	// workPositions, cities without a cityRadius of at least 15 miles or 25
-	// kilometers, zips, excludedRegions, excludedCities or advantageAudience
+	// workPositions, narrow, cities without a cityRadius of at least 15 miles or
+	// 25 kilometers, zips, excludedRegions, excludedCities or advantageAudience
 	// true), or either sent while META_SPECIAL_AD_CATEGORIES_ENABLED is not
 	// "true"; countries that leave out a targeted one, or a lookalike or other
 	// audience Meta does not allow for the category, fail the job before anything
@@ -360,24 +360,27 @@ type Service interface {
 	// that sets only targeting.locales, targeting.devicePlatforms,
 	// targeting.interests, targeting.regions, targeting.cities,
 	// targeting.behaviors, targeting.workPositions, targeting.userOs,
-	// targeting.zips, targeting.excludedRegions, targeting.excludedCities or
-	// targeting.cityRadius needs META_LOCALE_TARGETING_ENABLED,
-	// META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED,
-	// META_REGION_TARGETING_ENABLED, META_BEHAVIOR_TARGETING_ENABLED,
-	// META_OS_TARGETING_ENABLED or META_LOCATION_OPTIONS_ENABLED (the last three
-	// lists, #1039, and cityRadius, #1048) instead, and any of those while its
-	// flag is not "true", or devicePlatforms [desktop] with the audienceNetwork
-	// placement, a userOs value outside Meta's documented user_os formats, a
-	// version of one OS family with the other family, userOs with devicePlatforms
-	// [desktop], or an OS version on the awareness objective, or a cityRadius
-	// outside 10 to 50 miles or 17 to 80 kilometers or without cities, is a
-	// synchronous 400 too. Every targeting.regions, targeting.cities and
-	// targeting.zips key is looked up before anything is created; one whose
-	// country is sanctioned, regulated, already a geoTargets country, or in the EU
-	// without the DSA disclosures fails the job with nothing created, and so does
-	// an excludedRegions or excludedCities key outside every targeted place. An
-	// invalid per-platform `bidding` object (see the config attribute) is also
-	// refused synchronously, with 400 "invalid campaign config:
+	// targeting.zips, targeting.excludedRegions, targeting.excludedCities,
+	// targeting.cityRadius or targeting.narrow needs
+	// META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED,
+	// META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED,
+	// META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or
+	// META_LOCATION_OPTIONS_ENABLED (the last three lists, #1039, and cityRadius,
+	// #1048) or META_NARROW_TARGETING_ENABLED (narrow, #1052, beside the flags of
+	// the lists its groups name) instead, and any of those while its flag is not
+	// "true", or devicePlatforms [desktop] with the audienceNetwork placement, a
+	// userOs value outside Meta's documented user_os formats, a version of one OS
+	// family with the other family, userOs with devicePlatforms [desktop], or an
+	// OS version on the awareness objective, or a cityRadius outside 10 to 50
+	// miles or 17 to 80 kilometers or without cities, or a narrow with an empty
+	// group, over 3 groups, or no top-level interests, behaviors or workPositions
+	// to narrow, is a synchronous 400 too. Every targeting.regions,
+	// targeting.cities and targeting.zips key is looked up before anything is
+	// created; one whose country is sanctioned, regulated, already a geoTargets
+	// country, or in the EU without the DSA disclosures fails the job with nothing
+	// created, and so does an excludedRegions or excludedCities key outside every
+	// targeted place. An invalid per-platform `bidding` object (see the config
+	// attribute) is also refused synchronously, with 400 "invalid campaign config:
 	// <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a
 	// Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc)
 	// and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are
@@ -893,13 +896,13 @@ type Service interface {
 	// the connection has no ad account selected or is not usable; the ad set gone
 	// or under another campaign; the campaign or ad set DELETED or ARCHIVED, or a
 	// status not reported; when interests, behaviors or work_positions are named,
-	// detailed targeting narrowed in Ads Manager; when countries, regions or
-	// cities are named, locations of a kind this service does not send; a
-	// targeting that cannot be read, or changed on Meta during the checks. 503: a
-	// read failed (nothing changed) or the write is unconfirmed (verify in Meta
-	// Ads Manager before retrying). A targeting the ad set already has is recorded
-	// without a write. On success the row's config snapshot records the members in
-	// metaConfig's keys (targeting and geoTargets).
+	// detailed targeting that is narrowed (at create or in Ads Manager); when
+	// countries, regions or cities are named, locations of a kind this service
+	// does not send; a targeting that cannot be read, or changed on Meta during
+	// the checks. 503: a read failed (nothing changed) or the write is unconfirmed
+	// (verify in Meta Ads Manager before retrying). A targeting the ad set already
+	// has is recorded without a write. On success the row's config snapshot
+	// records the members in metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what

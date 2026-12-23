@@ -88,6 +88,11 @@ type AudienceTargeting struct {
 	// deployment flag.
 	Behaviors     []string `json:"behaviors"`
 	WorkPositions []string `json:"workPositions"`
+	// Narrow are groups a person must ALSO match (#1052, narrow_targeting.go), at most MaxNarrowGroups:
+	// each is one more `flexible_spec` entry, which Meta ANDs with the first. Refused without a
+	// top-level interest, behavior or work position. Gated by its own deployment flag, and each list in
+	// it by the flag of the top-level list it is named after.
+	Narrow []DetailedTargetingGroup `json:"narrow"`
 	// UserOS are Meta user_os values (#550, gap 15 remainder): iOS, Android, or either with a
 	// minimum version or a version range (user_os.go), at most MaxUserOS distinct, sent as the ad
 	// set's `user_os`. Like DevicePlatforms it is a placement control, not an audience inclusion, so
@@ -135,13 +140,13 @@ func (t *AudienceTargeting) IsZero() bool {
 		len(t.Locales) == 0 && len(t.DevicePlatforms) == 0 && len(t.Interests) == 0 &&
 		len(t.Regions) == 0 && len(t.Cities) == 0 && len(t.Behaviors) == 0 && len(t.WorkPositions) == 0 &&
 		len(t.UserOS) == 0 && len(t.Zips) == 0 && len(t.ExcludedRegions) == 0 && len(t.ExcludedCities) == 0 &&
-		t.CityRadius == nil)
+		t.CityRadius == nil && len(t.Narrow) == 0)
 }
 
 // HasAudienceFields reports whether t sets any of the six fields META_AUDIENCE_TARGETING_ENABLED
 // gates — age, gender, the two custom audience lists, advantageAudience — as opposed to only the
 // later fields (locales, devicePlatforms, interests, regions, cities, behaviors, workPositions,
-// userOs, zips, excludedRegions, excludedCities, cityRadius) that have their own deployment flags.
+// userOs, zips, excludedRegions, excludedCities, cityRadius, narrow) that have their own deployment flags.
 func (t *AudienceTargeting) HasAudienceFields() bool {
 	return t != nil && (t.AgeMin != nil || t.AgeMax != nil || len(t.Genders) > 0 ||
 		len(t.CustomAudiences) > 0 || len(t.ExcludedCustomAudiences) > 0 || t.AdvantageAudience != nil)
@@ -204,6 +209,9 @@ func NormalizeAudienceTargeting(t *AudienceTargeting) (*AudienceTargeting, error
 		return nil, err
 	}
 	if out.WorkPositions, err = normalizeNumericIDs("workPositions", "Meta work position id", t.WorkPositions, MaxWorkPositions); err != nil {
+		return nil, err
+	}
+	if out.Narrow, err = normalizeNarrow(t.Narrow, out.detailed()); err != nil {
 		return nil, err
 	}
 	if out.UserOS, err = normalizeUserOS(t.UserOS); err != nil {
@@ -367,19 +375,14 @@ func (t *AudienceTargeting) apply(targeting map[string]any) {
 	if len(t.Locales) > 0 {
 		targeting["locales"] = t.Locales
 	}
-	// Interests, behaviors and work positions share ONE flexible_spec entry, whose keys Meta ORs.
-	detailed := map[string]any{}
-	if len(t.Interests) > 0 {
-		detailed["interests"] = audienceRefs(t.Interests)
-	}
-	if len(t.Behaviors) > 0 {
-		detailed["behaviors"] = audienceRefs(t.Behaviors)
-	}
-	if len(t.WorkPositions) > 0 {
-		detailed["work_positions"] = audienceRefs(t.WorkPositions)
-	}
-	if len(detailed) > 0 {
-		targeting["flexible_spec"] = []map[string]any{detailed}
+	// Interests, behaviors and work positions share ONE flexible_spec entry, whose keys Meta ORs; each
+	// narrowing group is a further entry, ANDed with it.
+	if base := t.detailed(); !base.isZero() {
+		specs := []map[string]any{base.flexibleSpecEntry()}
+		for _, g := range t.Narrow {
+			specs = append(specs, g.flexibleSpecEntry())
+		}
+		targeting["flexible_spec"] = specs
 	}
 	if len(t.DevicePlatforms) == 1 {
 		targeting["device_platforms"] = t.DevicePlatforms
@@ -474,22 +477,24 @@ type interestValidation struct {
 	Valid *bool   `json:"valid"`
 }
 
-// checkInterests proves, before the first mutating call, that every interest t names is one Meta
+// checkInterests proves, before the first mutating call, that every interest t names, in a
+// narrowing group too, is one Meta
 // currently offers. A retired or mistyped id would otherwise be refused at the AD SET create, after
 // the campaign already exists. A read that fails, or an answer without a row for every id, is an
 // error and nothing is created; a row with valid false (or no valid field) is a refusal.
 func (c *Client) checkInterests(ctx context.Context, t *AudienceTargeting) error {
-	if t == nil || len(t.Interests) == 0 {
+	interests := t.allDetailed().Interests
+	if len(interests) == 0 {
 		return nil
 	}
-	valid, err := c.readInterestValidation(ctx, t.Interests, true)
+	valid, err := c.readInterestValidation(ctx, interests, true)
 	if errors.Is(err, errInterestValidationNoRows) {
 		return fmt.Errorf("meta targeting: the interest validation read returned no rows, so nothing was created")
 	}
 	if err != nil {
 		return fmt.Errorf("meta targeting: the interests could not be validated, so nothing was created: %w", err)
 	}
-	for _, id := range t.Interests {
+	for _, id := range interests {
 		ok, answered := valid[id]
 		if !answered {
 			return fmt.Errorf("meta targeting: the interest validation read did not answer for interest %s, so nothing was created", domain.CallerValue(id))
