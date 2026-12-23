@@ -35,7 +35,8 @@ func decodeLinkedInAudienceForecast(t *testing.T, body string) (*conn.ForecastLi
 const forecastTargeting = `"targeting":{"include":[{"skills":["urn:li:skill:17"]}],"exclude":{"employers":["urn:li:organization:9"]}}`
 
 func TestLinkedInAudienceForecastDecoder_AcceptsTheCreateShape(t *testing.T) {
-	p, err := decodeLinkedInAudienceForecast(t, `{"geo_targets":["urn:li:geo:103644278"],"location_facet":"profileLocations",`+forecastTargeting+`,"employer_exclusions":["urn:li:organization:1337"]}`)
+	// Trailing whitespace after the value is fine.
+	p, err := decodeLinkedInAudienceForecast(t, `{"geo_targets":["urn:li:geo:103644278"],"location_facet":"profileLocations",`+forecastTargeting+`,"employer_exclusions":["urn:li:organization:1337"]}`+" \n")
 	if err != nil {
 		t.Fatalf("decode: %v", err)
 	}
@@ -53,6 +54,9 @@ func TestLinkedInAudienceForecastDecoder_RefusesWhatTheCreateRefuses(t *testing.
 		"null employer entry":    `{"geo_targets":["urn:li:geo:1"],` + forecastTargeting + `,"employer_exclusions":[null]}`,
 		"empty employer entry":   `{"geo_targets":["urn:li:geo:1"],` + forecastTargeting + `,"employer_exclusions":[""]}`,
 		"two JSON values":        `{"geo_targets":["urn:li:geo:1"],` + forecastTargeting + `}{}`,
+		"trailing ]":             `{"geo_targets":["urn:li:geo:1"],` + forecastTargeting + `}]`,
+		"trailing }":             `{"geo_targets":["urn:li:geo:1"],` + forecastTargeting + `}}`,
+		"trailing ] then object": `{"geo_targets":["urn:li:geo:1"],` + forecastTargeting + `}]{"unknown":1}`,
 		"no targeting":           `{"geo_targets":["urn:li:geo:1"]}`,
 		"geo of another shape":   `{"geo_targets":["urn:li:country:us"],` + forecastTargeting + `}`,
 		"location facet unknown": `{"geo_targets":["urn:li:geo:1"],"location_facet":"ip",` + forecastTargeting + `}`,

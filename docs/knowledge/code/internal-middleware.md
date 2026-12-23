@@ -190,7 +190,8 @@ never complete.
 `ConnectionRequestDecoder` is the connections server's request decoder (`cmd/campaign-service/server.go`).
 It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`, today
 only `linkedin-ads/audience-forecast`, whose body is decoded with `DisallowUnknownFields` and must
-be one JSON value. The forecast takes `linkedInConfig.targeting`, which the create refuses with an
+be one JSON value with nothing but whitespace after it (checked with `Token` returning `io.EOF`:
+`More` reports false before a stray `]` or `}`). The forecast takes `linkedInConfig.targeting`, which the create refuses with an
 unknown key (dispatch `checkTargetingShape`), so a misspelled `exclude` is refused rather than
 dropped into a wider count. Any decode failure returns `errBodyShape`'s fixed sentence: Goa
 answers it as a `decode_payload` 400 with the error's text, which the non-echoing encoder does not

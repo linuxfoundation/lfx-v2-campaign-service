@@ -40,7 +40,8 @@ func ConnectionRequestDecoder(r *http.Request) goahttp.Decoder {
 	return goahttp.RequestDecoder(r)
 }
 
-// strictJSONDecoder decodes one JSON value, refusing unknown keys and anything after the value.
+// strictJSONDecoder decodes one JSON value, refusing unknown keys and anything but whitespace
+// after the value.
 type strictJSONDecoder struct{ body io.Reader }
 
 // errBodyShape answers any body that is not one JSON object of the documented keys and types.
@@ -61,7 +62,12 @@ func (d strictJSONDecoder) Decode(v any) error {
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
-	if err := dec.Decode(v); err != nil || dec.More() {
+	if err := dec.Decode(v); err != nil {
+		return errBodyShape
+	}
+	// Nothing but whitespace may follow the value. dec.More is not an end-of-input check: it
+	// reports false before a stray ] or }, so a body ending "}]" would pass it.
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
 		return errBodyShape
 	}
 	return nil
