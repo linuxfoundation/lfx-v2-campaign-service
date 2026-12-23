@@ -238,6 +238,10 @@ type Client struct {
 	// list-meta-pixels endpoint.
 	ListMetaPixelsDoer goahttp.Doer
 
+	// ListMetaInstagramAccounts Doer is the HTTP client used to make requests to
+	// the list-meta-instagram-accounts endpoint.
+	ListMetaInstagramAccountsDoer goahttp.Doer
+
 	// GetMetaAccountSpendingLimit Doer is the HTTP client used to make requests to
 	// the get-meta-account-spending-limit endpoint.
 	GetMetaAccountSpendingLimitDoer goahttp.Doer
@@ -502,6 +506,7 @@ func NewClient(
 		ListMetaLeadFormsDoer:                       doer,
 		ListMetaPublisherBlockListsDoer:             doer,
 		ListMetaPixelsDoer:                          doer,
+		ListMetaInstagramAccountsDoer:               doer,
 		GetMetaAccountSpendingLimitDoer:             doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
@@ -1882,6 +1887,31 @@ func (c *Client) ListMetaPixels() goa.Endpoint {
 		resp, err := c.ListMetaPixelsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-pixels", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaInstagramAccounts returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// server.
+func (c *Client) ListMetaInstagramAccounts() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaInstagramAccountsRequest(c.encoder)
+		decodeResponse = DecodeListMetaInstagramAccountsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaInstagramAccountsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaInstagramAccountsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -716,7 +716,8 @@ Meta's Marketing API reference (ad creative; ad set):
   field is otherwise consumed only at the creative POST, after the campaign and ad set
   exist, where a 4xx leaves a `created_degraded` campaign with no publishable ad. An
   ABSENT value is not refused: requiring it would refuse every existing caller that has
-  not yet collected an Instagram account.
+  not yet collected an Instagram account. `list-meta-instagram-accounts` lists ids to pick
+  from; the create does not check the value against that list.
 - **`DSABeneficiary` / `DSAPayor`** (config `dsaBeneficiary` / `dsaPayor`) — the EU
   Digital Services Act advertiser/payer disclosures set on the ad set as
   `dsa_beneficiary` / `dsa_payor`. Meta: "For ad sets targeting the EU and/or
@@ -1195,6 +1196,23 @@ resolves with `creds.resolve`, so every id is a pixel of the account a create ru
 sorts by name, then id. The route is on the gateway's `marketing-ops-api` rule
 (`global_marketing_ops`), because the LF Meta ad account is shared by every foundation. No flag. Not
 verified live: the edge's default population (owned vs shared pixels).
+
+## Instagram account listing (`instagram_accounts.go`, #1130)
+
+`Client.ListInstagramAccounts` backs `GET /projects/{project_id}/meta-ads/instagram-accounts`
+(`list-meta-instagram-accounts`), the picker for `metaConfig.instagramUserId`:
+`GET /act_<id>/instagram_accounts?fields=id,username&limit=100`, walked like the pixel listing above
+(all or nothing, at most 5 pages, `ErrInstagramAccountListTooLarge` past that). Each row must carry a
+numeric id and a username, and appear once. `MetaDispatcher` resolves with `creds.resolve`, so the ad
+account is the one a create runs on; the service sorts by username, then id. The route is on the
+gateway's `marketing-ops-api` rule (`global_marketing_ops`), because the LF Meta ad account is shared
+by every foundation. No flag.
+
+Why this edge: Meta's v25.0 reference says `/{ad-account-id}/instagram_accounts` returns IGUser nodes,
+and its Business Manager guide uses it "to check all the Instagram accounts associated with an ad
+account" and calls the `id` "required for creating ads". The Page's `instagram_accounts` edge needs a
+Page access token, and a connection has no separate field for one. Not verified live: that a creative accepts every
+listed id as `instagram_user_id`, and whether an account connected only to the Page is listed.
 
 ## Custom audience listing (`custom_audiences.go`, #550)
 

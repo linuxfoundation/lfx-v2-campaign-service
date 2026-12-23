@@ -517,6 +517,13 @@ func (d upstreamCapableDispatcher) ListMetaPixels(context.Context, string, model
 	return &model.MetaPixels{Pixels: []model.MetaPixel{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListMetaInstagramAccounts(context.Context, string, model.Provider) (*model.MetaInstagramAccounts, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaInstagramAccounts{Accounts: []model.MetaInstagramAccount{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, string, model.Provider) (*model.RedditCustomAudiences, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1227,6 +1234,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListMetaPixels,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaPixels(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta instagram accounts",
+			op:   opListMetaInstagramAccounts,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaInstagramAccounts(ctx, "p1", platform)
 				return err
 			},
 		},

@@ -11405,6 +11405,206 @@ func DecodeListMetaPixelsResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildListMetaInstagramAccountsRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-connections"
+// service "list-meta-instagram-accounts" endpoint
+func (c *Client) BuildListMetaInstagramAccountsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", "*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListMetaInstagramAccountsLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListMetaInstagramAccountsRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-connections list-meta-instagram-accounts
+// server.
+func EncodeListMetaInstagramAccountsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", "*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListMetaInstagramAccountsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// list-meta-instagram-accounts endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeListMetaInstagramAccountsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListMetaInstagramAccountsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListMetaInstagramAccountsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			res := NewListMetaInstagramAccountsMetaInstagramAccountsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListMetaInstagramAccountsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListMetaInstagramAccountsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListMetaInstagramAccountsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListMetaInstagramAccountsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListMetaInstagramAccountsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListMetaInstagramAccountsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetMetaAccountSpendingLimitRequest instantiates a HTTP request object
 // with method and path set to call the "lfx-v2-campaign-service-connections"
 // service "get-meta-account-spending-limit" endpoint
@@ -21820,6 +22020,18 @@ func unmarshalMetaPixelResponseBodyToLfxv2campaignserviceconnectionsMetaPixel(v 
 		ID:            *v.ID,
 		Name:          *v.Name,
 		LastFiredTime: v.LastFiredTime,
+	}
+
+	return res
+}
+
+// unmarshalMetaInstagramAccountResponseBodyToLfxv2campaignserviceconnectionsMetaInstagramAccount
+// builds a value of type *lfxv2campaignserviceconnections.MetaInstagramAccount
+// from a value of type *MetaInstagramAccountResponseBody.
+func unmarshalMetaInstagramAccountResponseBodyToLfxv2campaignserviceconnectionsMetaInstagramAccount(v *MetaInstagramAccountResponseBody) *lfxv2campaignserviceconnections.MetaInstagramAccount {
+	res := &lfxv2campaignserviceconnections.MetaInstagramAccount{
+		ID:       *v.ID,
+		Username: *v.Username,
 	}
 
 	return res

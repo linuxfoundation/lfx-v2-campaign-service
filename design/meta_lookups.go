@@ -147,6 +147,36 @@ var MetaAccountSpendingLimit = Type("meta-account-spending-limit", func() {
 	Required("account_id", "currency", "amount_spent")
 })
 
+// MetaInstagramAccount is one Instagram account of the Meta ad account.
+var MetaInstagramAccount = Type("meta-instagram-account", func() {
+	Attribute("id", String, "The Instagram account id, what metaConfig.instagramUserId takes", func() { Example("17841400000000001") })
+	Attribute("username", String, "The account's Instagram username. Not an identifier.", func() { Example("linuxfoundation") })
+	Required("id", "username")
+})
+
+// MetaInstagramAccounts is the Instagram account read.
+var MetaInstagramAccounts = Type("meta-instagram-accounts", func() {
+	Attribute("account_id", String, "The Meta ad account the Instagram accounts were read from: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("instagram_accounts", ArrayOf(MetaInstagramAccount), "Every Instagram account Meta lists for the ad account, sorted by username (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "17841400000000001", "username": "cncf"},
+			{"id": "17841400000000002", "username": "linuxfoundation"},
+		})
+	})
+	Attribute("instagram_account_count", Int, "How many accounts are in `instagram_accounts`", func() { Example(2) })
+	Required("account_id", "instagram_accounts", "instagram_account_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"instagram_accounts": []map[string]any{
+			{"id": "17841400000000001", "username": "cncf"},
+			{"id": "17841400000000002", "username": "linuxfoundation"},
+		},
+		"instagram_account_count": 2,
+	})
+})
+
 // MetaPixel is one pixel (AdsPixel) of the Meta ad account.
 var MetaPixel = Type("meta-pixel", func() {
 	Attribute("id", String, "The pixel id, exactly what metaConfig.pixelId takes", func() { Example("1234567890123456") })
@@ -361,6 +391,36 @@ func metaAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/meta-ads/pixels")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-meta-instagram-accounts", func() {
+		Description("List the Instagram accounts of the Meta ad account a Meta create for this project uses, live " +
+			"from the ad account's instagram_accounts edge (id, username), for picking metaConfig.instagramUserId " +
+			"(#1130). Credentials resolve as for a create. Sorted by username ignoring case, then id. An account " +
+			"connected only to the Facebook Page may be missing, so an empty list does not prove there is none. The " +
+			"read walks at most 500 accounts; more fails it with 503 rather than truncating, and that 503 does not " +
+			"clear on retry. The Meta ad account is shared by every foundation, so the response lists EVERY " +
+			"foundation's Instagram accounts; like list-meta-custom-audiences it is gated on global_marketing_ops of " +
+			"{project_id}, not campaign_manager. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaInstagramAccounts)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/instagram-accounts")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)

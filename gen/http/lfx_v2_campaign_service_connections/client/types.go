@@ -1097,6 +1097,20 @@ type ListMetaPixelsResponseBody struct {
 	PixelCount *int `form:"pixel_count,omitempty" json:"pixel_count,omitempty" xml:"pixel_count,omitempty"`
 }
 
+// ListMetaInstagramAccountsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body.
+type ListMetaInstagramAccountsResponseBody struct {
+	// The Meta ad account the Instagram accounts were read from: the account a
+	// Meta create for this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// Every Instagram account Meta lists for the ad account, sorted by username
+	// (ignoring case), then id
+	InstagramAccounts []*MetaInstagramAccountResponseBody `form:"instagram_accounts,omitempty" json:"instagram_accounts,omitempty" xml:"instagram_accounts,omitempty"`
+	// How many accounts are in `instagram_accounts`
+	InstagramAccountCount *int `form:"instagram_account_count,omitempty" json:"instagram_account_count,omitempty" xml:"instagram_account_count,omitempty"`
+}
+
 // GetMetaAccountSpendingLimitResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body.
@@ -5388,6 +5402,66 @@ type ListMetaPixelsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListMetaInstagramAccountsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "BadRequest" error.
+type ListMetaInstagramAccountsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaInstagramAccountsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ListMetaInstagramAccountsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaInstagramAccountsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ListMetaInstagramAccountsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaInstagramAccountsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "NotFound" error.
+type ListMetaInstagramAccountsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaInstagramAccountsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ListMetaInstagramAccountsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaInstagramAccountsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ListMetaInstagramAccountsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetMetaAccountSpendingLimitBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body for the
@@ -8836,6 +8910,15 @@ type MetaPixelResponseBody struct {
 	// When the pixel last fired, in UTC. Absent when Meta reported none (a pixel
 	// that never fired).
 	LastFiredTime *string `form:"last_fired_time,omitempty" json:"last_fired_time,omitempty" xml:"last_fired_time,omitempty"`
+}
+
+// MetaInstagramAccountResponseBody is used to define fields on response body
+// types.
+type MetaInstagramAccountResponseBody struct {
+	// The Instagram account id, what metaConfig.instagramUserId takes
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The account's Instagram username. Not an identifier.
+	Username *string `form:"username,omitempty" json:"username,omitempty" xml:"username,omitempty"`
 }
 
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
@@ -15777,6 +15860,99 @@ func NewListMetaPixelsUnauthorized(body *ListMetaPixelsUnauthorizedResponseBody,
 	return v
 }
 
+// NewListMetaInstagramAccountsMetaInstagramAccountsOK builds a
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint result from a HTTP "OK" response.
+func NewListMetaInstagramAccountsMetaInstagramAccountsOK(body *ListMetaInstagramAccountsResponseBody) *lfxv2campaignserviceconnections.MetaInstagramAccounts {
+	v := &lfxv2campaignserviceconnections.MetaInstagramAccounts{
+		AccountID:             *body.AccountID,
+		InstagramAccountCount: *body.InstagramAccountCount,
+	}
+	v.InstagramAccounts = make([]*lfxv2campaignserviceconnections.MetaInstagramAccount, len(body.InstagramAccounts))
+	for i, val := range body.InstagramAccounts {
+		if val == nil {
+			v.InstagramAccounts[i] = nil
+			continue
+		}
+		v.InstagramAccounts[i] = unmarshalMetaInstagramAccountResponseBodyToLfxv2campaignserviceconnectionsMetaInstagramAccount(val)
+	}
+
+	return v
+}
+
+// NewListMetaInstagramAccountsBadRequest builds a
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// endpoint BadRequest error.
+func NewListMetaInstagramAccountsBadRequest(body *ListMetaInstagramAccountsBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaInstagramAccountsServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// endpoint ServiceUnavailable error.
+func NewListMetaInstagramAccountsServiceUnavailable(body *ListMetaInstagramAccountsServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaInstagramAccountsInternalServerError builds a
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// endpoint InternalServerError error.
+func NewListMetaInstagramAccountsInternalServerError(body *ListMetaInstagramAccountsInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaInstagramAccountsNotFound builds a
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// endpoint NotFound error.
+func NewListMetaInstagramAccountsNotFound(body *ListMetaInstagramAccountsNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaInstagramAccountsPayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// endpoint PayloadTooLarge error.
+func NewListMetaInstagramAccountsPayloadTooLarge(body *ListMetaInstagramAccountsPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaInstagramAccountsUnauthorized builds a
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// endpoint Unauthorized error.
+func NewListMetaInstagramAccountsUnauthorized(body *ListMetaInstagramAccountsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetMetaAccountSpendingLimitMetaAccountSpendingLimitOK builds a
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint result from a HTTP "OK" response.
@@ -21394,6 +21570,28 @@ func ValidateListMetaPixelsResponseBody(body *ListMetaPixelsResponseBody) (err e
 	return
 }
 
+// ValidateListMetaInstagramAccountsResponseBody runs the validations defined
+// on ListMetaInstagramAccountsResponseBody
+func ValidateListMetaInstagramAccountsResponseBody(body *ListMetaInstagramAccountsResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.InstagramAccounts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instagram_accounts", "body"))
+	}
+	if body.InstagramAccountCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("instagram_account_count", "body"))
+	}
+	for _, e := range body.InstagramAccounts {
+		if e != nil {
+			if err2 := validateMetaInstagramAccountResponseBody(e, "body.instagram_accounts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateGetMetaAccountSpendingLimitResponseBody runs the validations defined
 // on GetMetaAccountSpendingLimitResponseBody
 func ValidateGetMetaAccountSpendingLimitResponseBody(body *GetMetaAccountSpendingLimitResponseBody) (err error) {
@@ -26924,6 +27122,80 @@ func ValidateListMetaPixelsUnauthorizedResponseBody(body *ListMetaPixelsUnauthor
 	return
 }
 
+// ValidateListMetaInstagramAccountsBadRequestResponseBody runs the validations
+// defined on ListMetaInstagramAccountsBadRequestResponseBody
+func ValidateListMetaInstagramAccountsBadRequestResponseBody(body *ListMetaInstagramAccountsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaInstagramAccountsServiceUnavailableResponseBody runs the
+// validations defined on
+// ListMetaInstagramAccountsServiceUnavailableResponseBody
+func ValidateListMetaInstagramAccountsServiceUnavailableResponseBody(body *ListMetaInstagramAccountsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaInstagramAccountsInternalServerErrorResponseBody runs the
+// validations defined on
+// ListMetaInstagramAccountsInternalServerErrorResponseBody
+func ValidateListMetaInstagramAccountsInternalServerErrorResponseBody(body *ListMetaInstagramAccountsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaInstagramAccountsNotFoundResponseBody runs the validations
+// defined on ListMetaInstagramAccountsNotFoundResponseBody
+func ValidateListMetaInstagramAccountsNotFoundResponseBody(body *ListMetaInstagramAccountsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaInstagramAccountsPayloadTooLargeResponseBody runs the
+// validations defined on ListMetaInstagramAccountsPayloadTooLargeResponseBody
+func ValidateListMetaInstagramAccountsPayloadTooLargeResponseBody(body *ListMetaInstagramAccountsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaInstagramAccountsUnauthorizedResponseBody runs the
+// validations defined on ListMetaInstagramAccountsUnauthorizedResponseBody
+func ValidateListMetaInstagramAccountsUnauthorizedResponseBody(body *ListMetaInstagramAccountsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetMetaAccountSpendingLimitBadRequestResponseBody runs the
 // validations defined on GetMetaAccountSpendingLimitBadRequestResponseBody
 func ValidateGetMetaAccountSpendingLimitBadRequestResponseBody(body *GetMetaAccountSpendingLimitBadRequestResponseBody) (err error) {
@@ -31238,6 +31510,30 @@ func validateMetaPixelResponseBody(body *MetaPixelResponseBody, path string) (er
 	}
 	if body.LastFiredTime != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".last_fired_time", *body.LastFiredTime, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateMetaInstagramAccountResponseBody runs the validations defined on
+// meta-instagram-account
+func ValidateMetaInstagramAccountResponseBody(body *MetaInstagramAccountResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Username == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("username", "body"))
+	}
+	return
+}
+
+// validateMetaInstagramAccountResponseBody checks meta-instagram-account and
+// reports errors using the path supplied by its caller
+func validateMetaInstagramAccountResponseBody(body *MetaInstagramAccountResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Username == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("username", path))
 	}
 	return
 }

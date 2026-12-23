@@ -71,6 +71,7 @@ type Endpoints struct {
 	ListMetaLeadForms                       goa.Endpoint
 	ListMetaPublisherBlockLists             goa.Endpoint
 	ListMetaPixels                          goa.Endpoint
+	ListMetaInstagramAccounts               goa.Endpoint
 	GetMetaAccountSpendingLimit             goa.Endpoint
 	ListRedditAdsCustomAudiences            goa.Endpoint
 	ListRedditAdsPixels                     goa.Endpoint
@@ -181,6 +182,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListMetaLeadForms:                       NewListMetaLeadFormsEndpoint(s, a.JWTAuth),
 		ListMetaPublisherBlockLists:             NewListMetaPublisherBlockListsEndpoint(s, a.JWTAuth),
 		ListMetaPixels:                          NewListMetaPixelsEndpoint(s, a.JWTAuth),
+		ListMetaInstagramAccounts:               NewListMetaInstagramAccountsEndpoint(s, a.JWTAuth),
 		GetMetaAccountSpendingLimit:             NewGetMetaAccountSpendingLimitEndpoint(s, a.JWTAuth),
 		ListRedditAdsCustomAudiences:            NewListRedditAdsCustomAudiencesEndpoint(s, a.JWTAuth),
 		ListRedditAdsPixels:                     NewListRedditAdsPixelsEndpoint(s, a.JWTAuth),
@@ -289,6 +291,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListMetaLeadForms = m(e.ListMetaLeadForms)
 	e.ListMetaPublisherBlockLists = m(e.ListMetaPublisherBlockLists)
 	e.ListMetaPixels = m(e.ListMetaPixels)
+	e.ListMetaInstagramAccounts = m(e.ListMetaInstagramAccounts)
 	e.GetMetaAccountSpendingLimit = m(e.GetMetaAccountSpendingLimit)
 	e.ListRedditAdsCustomAudiences = m(e.ListRedditAdsCustomAudiences)
 	e.ListRedditAdsPixels = m(e.ListRedditAdsPixels)
@@ -1626,6 +1629,30 @@ func NewListMetaPixelsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.En
 			return nil, err
 		}
 		return s.ListMetaPixels(ctx, p)
+	}
+}
+
+// NewListMetaInstagramAccountsEndpoint returns an endpoint function that calls
+// the method "list-meta-instagram-accounts" of service
+// "lfx-v2-campaign-service-connections".
+func NewListMetaInstagramAccountsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaInstagramAccountsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaInstagramAccounts(ctx, p)
 	}
 }
 
