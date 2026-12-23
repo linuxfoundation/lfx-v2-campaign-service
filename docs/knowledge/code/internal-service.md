@@ -3248,3 +3248,5 @@ before the unconfirmed arm (the currency read is not the POST); an unconfirmed o
 saying the rule may exist; LinkedIn's 403 (a token without the scope, a VIEWER member) is a 400 naming the fix;
 a definite 4xx other than 401/429 is a 400 with only LinkedIn's status and reason; the rest goes
 through `classifyTargetingLookupError`.
+In `cmd/campaign-service`, both LinkedIn creates refuse an `account_id` the decoder would drop
+(`refuseMalformedAccountQuery`) before it can resolve to the default account.

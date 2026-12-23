@@ -156,6 +156,50 @@ func TestLinkedInConversionCreateGatedBeforeDecodeByTheRealMux(t *testing.T) {
 	}
 }
 
+// TestLinkedInCreatesRefuseAnAccountTheDecoderWouldDrop pins that, with each flag on, an
+// account_id the decoder would read as omitted (an invalid escape, or an empty value) is the
+// route's typed 400 and never reaches the create, so nothing is written on the default account.
+func TestLinkedInCreatesRefuseAnAccountTheDecoderWouldDrop(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsLeadFormCreateEnabled, "true")
+	t.Setenv(constants.EnvLinkedInAdsConversionCreateEnabled, "true")
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	bodies := map[string]string{
+		"/projects/cncf/linkedin-ads/lead-form-drafts": `{"name":"n","headline":"h","privacy_policy_url":"https://e.org/p","questions":[{"predefined_field":"EMAIL","question":"Email"}]}`,
+		"/projects/cncf/linkedin-ads/conversion-rules": `{"name":"n","type":"LEAD","value_type":"NO_VALUE"}`,
+	}
+	for path, body := range bodies {
+		for query, want := range map[string]string{
+			"account_id=512345678%zz":    malformedQueryMessage,
+			"account_id=":                emptyQueryParamMessage("account_id"),
+			"account_id&x=1":             emptyQueryParamMessage("account_id"),
+			"x=%zz&account_id=512345678": malformedQueryMessage,
+		} {
+			req := httptest.NewRequest(http.MethodPost, path+"?"+query, strings.NewReader(body))
+			req.Header.Set("Authorization", "Bearer test-token")
+			req.Header.Set("Content-Type", "application/json")
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			var resp struct {
+				Code    string `json:"code"`
+				Message string `json:"message"`
+			}
+			_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+			if rec.Code != http.StatusBadRequest || resp.Code != "400" || resp.Message != want {
+				t.Errorf("%s?%s: %d %+v, want the typed 400 %q", path, query, rec.Code, resp, want)
+			}
+		}
+	}
+}
+
 // connErrMessageOf is a connections BadRequestError's message.
 func connErrMessageOf(err error) string {
 	if br, ok := err.(*connsvc.BadRequestError); ok {

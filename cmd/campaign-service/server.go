@@ -188,14 +188,16 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.CreateRedditAdsRetargetingAudience = gateRedditAudienceCreate(
 		connsvcsvr.EncodeCreateRedditAdsRetargetingAudienceError(nonEchoingResponseEncoder, nil),
 		connServer.CreateRedditAdsRetargetingAudience)
-	// The LinkedIn lead form create (#1067) answers "not supported" before decoding the same way.
+	// The LinkedIn lead form create (#1067) answers "not supported" before decoding the same way,
+	// and so does the conversion rule create (#1073). Inside the gate, both refuse an account_id the
+	// decoder would read as omitted (an invalid escape, or an empty value), which would otherwise
+	// write the form or rule on the default account instead of the one named.
+	encodeLeadFormErr := connsvcsvr.EncodeCreateLinkedinAdsLeadFormError(nonEchoingResponseEncoder, nil)
 	connServer.CreateLinkedinAdsLeadForm = gateCreateRoute(service.LinkedInLeadFormCreateEnabled, service.LinkedInLeadFormCreateDisabledError,
-		connsvcsvr.EncodeCreateLinkedinAdsLeadFormError(nonEchoingResponseEncoder, nil),
-		connServer.CreateLinkedinAdsLeadForm)
-	// So does the LinkedIn conversion rule create (#1073).
+		encodeLeadFormErr, refuseMalformedAccountQuery(encodeLeadFormErr, connServer.CreateLinkedinAdsLeadForm))
+	encodeConversionErr := connsvcsvr.EncodeCreateLinkedinAdsConversionRuleError(nonEchoingResponseEncoder, nil)
 	connServer.CreateLinkedinAdsConversionRule = gateCreateRoute(service.LinkedInConversionCreateEnabled, service.LinkedInConversionCreateDisabledError,
-		connsvcsvr.EncodeCreateLinkedinAdsConversionRuleError(nonEchoingResponseEncoder, nil),
-		connServer.CreateLinkedinAdsConversionRule)
+		encodeConversionErr, refuseMalformedAccountQuery(encodeConversionErr, connServer.CreateLinkedinAdsConversionRule))
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {
@@ -489,6 +491,17 @@ func shouldTrace(path string) bool {
 // route's BadRequestError.
 func gateRedditAudienceCreate(encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
 	return gateCreateRoute(service.RedditAudienceCreateEnabled, service.RedditAudienceCreateDisabledError, encodeErr, next)
+}
+
+// refuseMalformedAccountQuery refuses, as the route's typed 400, a query string with an invalid
+// escape and an explicitly empty account_id, either of which the generated decoder reads as an
+// omitted account_id and so resolves to the default account. refuseMalformedQuery stays outermost.
+func refuseMalformedAccountQuery(encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
+	h := refuseEmptyQueryParamsTyped([]string{"account_id"},
+		func(name string) error {
+			return &connsvc.BadRequestError{Code: "400", Message: emptyQueryParamMessage(name)}
+		}, encodeErr, next)
+	return refuseMalformedQuery(&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage}, encodeErr, h)
 }
 
 // gateCreateRoute answers a flag-gated create route with disabled() through the route's generated
