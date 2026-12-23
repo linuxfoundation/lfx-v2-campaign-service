@@ -610,6 +610,10 @@ type AdGroupStatusTarget struct {
 	// group is held as deliberately paused (#1021) enables the group and leaves its ads PAUSED.
 	// AdIDs must then be empty; otherwise it must not be.
 	NoAds bool
+	// AdsOnly marks a group whose ads are toggled WITHOUT the group itself: a campaign resume
+	// leaves an ad group held as deliberately paused (#1111) PAUSED but enables its ads beneath
+	// it, so they serve once the group is resumed. AdIDs must then be non-empty.
+	AdsOnly bool
 }
 
 // UpdateAdGroupAndAdStatus toggles ONE ad group and ONE ad, and is a thin wrapper
@@ -679,7 +683,10 @@ func (c *Client) UpdateAdGroupsAndAdsStatus(ctx context.Context, targets []AdGro
 			}
 			return fmt.Errorf("google-ads: cannot update ad group/ad status: ad group %s has no ad ids", adGroupID)
 		}
-		if !seenGroups[adGroupID] {
+		if t.AdsOnly && t.NoAds {
+			return fmt.Errorf("google-ads: cannot update ad group/ad status: ad group %s is marked both AdsOnly and NoAds", adGroupID)
+		}
+		if !t.AdsOnly && !seenGroups[adGroupID] {
 			seenGroups[adGroupID] = true
 			groupName := "customers/" + c.account.CustomerID + "/adGroups/" + adGroupID
 			wantGroups = append(wantGroups, groupName)
@@ -718,6 +725,10 @@ func (c *Client) UpdateAdGroupsAndAdsStatus(ctx context.Context, targets []AdGro
 		}
 	}
 
+	// Every group was AdsOnly (each held as deliberately paused, #1111): no ad group to send.
+	if len(groupOps) == 0 {
+		return c.updateAdsStatusOnly(ctx, adOps, wantAds)
+	}
 	groupResp, retries, err := c.doRequestCounted(ctx, http.MethodPost, c.customerPath("adGroups:mutate"), mutateRequest{Operations: groupOps}, true)
 	if err != nil {
 		return retriedUnconfirmed("ad group status update", retries,
@@ -758,6 +769,21 @@ func (c *Client) UpdateAdGroupsAndAdsStatus(ctx context.Context, targets []AdGro
 	if err := c.checkStatusMutateResults(adResp, "adGroupAds", "ad", wantAds, false); err != nil {
 		// Same reasoning: the ad groups are already flipped, so a short ad response
 		// leaves a partially-applied tree.
+		return &partialCascadeError{stage: "ad", err: err}
+	}
+	return nil
+}
+
+// updateAdsStatusOnly sends the ads stage of UpdateAdGroupsAndAdsStatus when no ad group is
+// toggled (#1111). Nothing preceded it, so a definite failure changed nothing and is returned as
+// the ad group stage's is; an acknowledgement that does not name every ad is unconfirmed.
+func (c *Client) updateAdsStatusOnly(ctx context.Context, adOps []mutateOperation, wantAds []string) error {
+	adResp, retries, err := c.doRequestCounted(ctx, http.MethodPost, c.customerPath("adGroupAds:mutate"), mutateRequest{Operations: adOps}, true)
+	if err != nil {
+		return retriedUnconfirmed("ad status update", retries,
+			fmt.Errorf("google-ads ad status update failed (%d ad(s)): %w", len(adOps), err))
+	}
+	if err := c.checkStatusMutateResults(adResp, "adGroupAds", "ad", wantAds, false); err != nil {
 		return &partialCascadeError{stage: "ad", err: err}
 	}
 	return nil

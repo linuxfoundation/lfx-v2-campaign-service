@@ -96,9 +96,20 @@ type DisplayCreative struct {
 	// CallToActionText is optional; Google supplies its own button text when absent.
 	// When set it must name one of displayCallToActions (#575).
 	CallToActionText string
+	// The C13 options (#1096), all optional: YouTubeVideoIDs (bare ids, at most 5), MainColor
+	// and AccentColor (#RRGGBB, both or neither), AllowFlexibleColor (false only with both
+	// colours; nil sends nothing) and FormatSetting (ALL_FORMATS, NON_NATIVE or NATIVE). The
+	// dispatcher gates them behind GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED. See
+	// display_creative_options.go.
+	YouTubeVideoIDs    []string
+	MainColor          string
+	AccentColor        string
+	AllowFlexibleColor *bool
+	FormatSetting      string
 }
 
-// empty reports whether the caller asked for no Display creative at all.
+// empty reports whether the caller asked for no Display creative at all. An option alone is not
+// empty, so a creative carrying only a colour is refused for its missing images, never dropped.
 func (d DisplayCreative) empty() bool {
 	return len(d.MarketingImages) == 0 &&
 		len(d.SquareMarketingImages) == 0 &&
@@ -108,7 +119,8 @@ func (d DisplayCreative) empty() bool {
 		len(d.Descriptions) == 0 &&
 		strings.TrimSpace(d.LongHeadline) == "" &&
 		strings.TrimSpace(d.BusinessName) == "" &&
-		strings.TrimSpace(d.CallToActionText) == ""
+		strings.TrimSpace(d.CallToActionText) == "" &&
+		!d.optionsSet()
 }
 
 // displayImageSlots is every image slot for this channel, in the order the ad payload
@@ -151,6 +163,8 @@ type displayCreativePlan struct {
 	descriptions     []string
 	businessName     string
 	callToActionText string
+	// options are the validated C13 videos, colours and format (#1096); zero sends nothing new.
+	options displayCreativeOptions
 	// resolved is CampaignInput.ResolvedImages, carried for the reason
 	// demandGenCreativePlan.resolved gives.
 	resolved map[string][]byte
@@ -256,6 +270,12 @@ func validateDisplayCreative(kind string, in CampaignInput) (displayCreativePlan
 	}
 	plan.callToActionText = cta
 
+	options, err := validateDisplayCreativeOptions(d)
+	if err != nil {
+		return displayCreativePlan{}, err
+	}
+	plan.options = options
+
 	// Google's editorial rules, checked last so a length, count or call-to-action refusal —
 	// the cheaper fix — is reported first. Google enforces them at adGroupAds:mutate, after
 	// the campaign and ad group already exist, so here is the only place they cost nothing
@@ -321,6 +341,13 @@ type responsiveDisplayAdInfo struct {
 	Descriptions          []adTextAsset  `json:"descriptions"`
 	BusinessName          string         `json:"businessName"`
 	CallToActionText      string         `json:"callToActionText,omitempty"`
+	// The C13 options (#1096), all omitempty so an ad without them sends the payload it always
+	// has. AllowFlexibleColor is a pointer so an explicit false survives.
+	YoutubeVideos      []adVideoAsset `json:"youtubeVideos,omitempty"`
+	MainColor          string         `json:"mainColor,omitempty"`
+	AccentColor        string         `json:"accentColor,omitempty"`
+	AllowFlexibleColor *bool          `json:"allowFlexibleColor,omitempty"`
+	FormatSetting      string         `json:"formatSetting,omitempty"`
 }
 
 // displayAdCreate is the "ad" object nested in an adGroupAd create, and
@@ -358,12 +385,27 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 		return nil, "", nil
 	}
 
-	assetOps := make([]mutateOperation, 0, len(images))
+	assetOps := make([]mutateOperation, 0, len(images)+len(plan.options.videoIDs))
 	for _, img := range images {
 		assetOps = append(assetOps, mutateOperation{Create: demandGenAssetCreate{
 			Name:       imageAssetName(img.data),
 			ImageAsset: imageAssetCreate{Data: base64Image(img.data)},
 		}})
+	}
+	// The YouTube videos (C13) go in the same assets:mutate, after the images, so result i for
+	// i >= len(images) is video i-len(images).
+	for _, id := range plan.options.videoIDs {
+		assetOps = append(assetOps, mutateOperation{Create: displayVideoAssetCreate{
+			YouTubeVideoAsset: youTubeVideoAssetCreate{YouTubeVideoID: id},
+		}})
+	}
+	// sent names what this assets:mutate creates, for the operator deciding whether to retry: the
+	// images and, with C13 videos, the YouTube video assets too.
+	sent := fmt.Sprintf("%d image(s)", len(images))
+	madeKind := "image asset(s)"
+	if n := len(plan.options.videoIDs); n > 0 {
+		sent += fmt.Sprintf(" and %d YouTube video asset(s)", n)
+		madeKind = "image and YouTube video asset(s)"
 	}
 	assetResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("assets:mutate"), mutateRequest{Operations: assetOps}, false)
 	if err != nil {
@@ -371,26 +413,27 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 		// the assets may well have been created, and an operator who believed "failed"
 		// would retry into a second set of account-level image assets.
 		if createOutcomeAmbiguous(err) {
-			return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (%d image(s) may exist; ad group %s created — verify in Google Ads before retrying): %w", len(assetOps), adGroupID, err)
+			return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (%s may exist; ad group %s created — verify in Google Ads before retrying): %w", sent, adGroupID, err)
 		}
-		return nil, "", fmt.Errorf("google-ads display image asset creation failed (%d image(s); ad group %s created): %w", len(assetOps), adGroupID, err)
+		return nil, "", fmt.Errorf("google-ads display image asset creation failed (%s; ad group %s created): %w", sent, adGroupID, err)
 	}
 	var assetResults mutateResponse
 	if uErr := json.Unmarshal(assetResp, &assetResults); uErr != nil {
-		return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx with a malformed mutate response for %d image(s) — assets may exist — verify in Google Ads before retrying)", adGroupID, len(assetOps))
+		return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx with a malformed mutate response for %s — assets may exist — verify in Google Ads before retrying)", adGroupID, sent)
 	}
 	// EXACT equality, like every other create-path mutate in this package: one operation
-	// per image means a short response leaves images unaccounted for, and an extra
+	// per image (and per C13 video) means a short response leaves images unaccounted for, and an extra
 	// result is a response that does not describe what was sent.
 	if len(assetResults.Results) != len(assetOps) {
 		// The body PARSED, so whatever ids it did carry are real — and they are the only
 		// handle an operator has on assets that may already exist. They go back WITH the
 		// error rather than being dropped alongside it.
-		return c.parsedAssetIDs(assetResults), "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx returned %d result(s) for %d image(s) — assets may exist — verify in Google Ads before retrying)", adGroupID, len(assetResults.Results), len(assetOps))
+		return c.parsedAssetIDs(assetResults), "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx returned %d result(s) for %s — assets may exist — verify in Google Ads before retrying)", adGroupID, len(assetResults.Results), sent)
 	}
 
 	// Positional: result i is the asset for images[i], which carries its slot.
 	perSlot := make([][]adImageAsset, len(displayImageSlots))
+	videos := make([]adVideoAsset, 0, len(plan.options.videoIDs))
 	assetIDs = make([]string, 0, len(assetOps))
 	// An unusable entry does not stop the walk: every same-account id goes back with the
 	// error, which names the FIRST unusable index.
@@ -413,6 +456,11 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 		// it is referenced in this slot too and its id reported once. Any other repeat is
 		// unusable, its operation unaccounted for.
 		first, dup := seen.reuse(id, i, func(j int) bool {
+			if i >= len(images) || j >= len(images) {
+				// A video repeats only itself: the ids are validated distinct, so any
+				// repeat touching a video is unaccounted for.
+				return false
+			}
 			return bytes.Equal(images[j].data, images[i].data)
 		})
 		if dup != "" {
@@ -423,6 +471,10 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 		}
 		if first {
 			assetIDs = append(assetIDs, id)
+		}
+		if i >= len(images) {
+			videos = append(videos, adVideoAsset{Asset: resource})
+			continue
 		}
 		perSlot[images[i].slot] = append(perSlot[images[i].slot], adImageAsset{Asset: resource})
 	}
@@ -443,6 +495,11 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 		Descriptions:          textAssets(plan.descriptions),
 		BusinessName:          plan.businessName,
 		CallToActionText:      plan.callToActionText,
+		YoutubeVideos:         videos,
+		MainColor:             plan.options.mainColor,
+		AccentColor:           plan.options.accentColor,
+		AllowFlexibleColor:    plan.options.allowFlexibleColor,
+		FormatSetting:         plan.options.formatSetting,
 	}
 	adReq := mutateRequest{Operations: []mutateOperation{{Create: displayAdGroupAdCreate{
 		AdGroup: adGroupResource,
@@ -452,17 +509,17 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 	adResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("adGroupAds:mutate"), adReq, false)
 	if err != nil {
 		if createOutcomeAmbiguous(err) {
-			return assetIDs, "", fmt.Errorf("google-ads display ad creation UNCONFIRMED (ad group %s and %d image asset(s) created; the ad may exist — verify in Google Ads before retrying): %w", adGroupID, len(assetIDs), err)
+			return assetIDs, "", fmt.Errorf("google-ads display ad creation UNCONFIRMED (ad group %s and %d %s created; the ad may exist — verify in Google Ads before retrying): %w", adGroupID, len(assetIDs), madeKind, err)
 		}
 		// A policy refusal names the asset and Google's topic (#833): the operator's only
 		// remedy is to change that copy, and without the name they cannot tell which.
 		var ae *apiError
 		if errors.As(err, &ae) {
 			if why := policyReason(ae.PolicyFindings); why != "" {
-				return assetIDs, "", fmt.Errorf("google-ads display ad creation failed — %s (ad group %s and %d image asset(s) created; ad group %s has no ad): %w", why, adGroupID, len(assetIDs), adGroupID, err)
+				return assetIDs, "", fmt.Errorf("google-ads display ad creation failed — %s (ad group %s and %d %s created; ad group %s has no ad): %w", why, adGroupID, len(assetIDs), madeKind, adGroupID, err)
 			}
 		}
-		return assetIDs, "", fmt.Errorf("google-ads display ad creation failed (ad group %s and %d image asset(s) created): %w", adGroupID, len(assetIDs), err)
+		return assetIDs, "", fmt.Errorf("google-ads display ad creation failed (ad group %s and %d %s created): %w", adGroupID, len(assetIDs), madeKind, err)
 	}
 	var adResults mutateResponse
 	if uErr := json.Unmarshal(adResp, &adResults); uErr != nil || len(adResults.Results) != 1 {
@@ -492,8 +549,12 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 func displayCreativeStep(plan displayCreativePlan) string {
 	marketing := len(plan.urls[displayMarketingSlotIndex]) + len(plan.urls[displaySquareMarketingSlotIndex])
 	logos := len(plan.urls[displayLogoSlotIndex]) + len(plan.urls[displaySquareLogoSlotIndex])
-	return fmt.Sprintf("%d marketing image(s), %d logo(s), %d headline(s), %d description(s)",
+	step := fmt.Sprintf("%d marketing image(s), %d logo(s), %d headline(s), %d description(s)",
 		marketing, logos, len(plan.headlines), len(plan.descriptions))
+	if opts := displayCreativeOptionsStep(plan.options); opts != "" {
+		step += ", " + opts
+	}
+	return step
 }
 
 // displayAdGroupName composes this channel's ad group name, mirroring videoAdGroupName:

@@ -190,6 +190,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"targetCpa": true, "targetRoas": true, "startDate": true,
 	// C27: a bid location, a percent and a CPC ceiling, not account resources.
 	"impressionShareLocation": true, "impressionSharePercent": true, "maxCpcBidLimit": true,
+	// C27 part 2: a viewable CPM bid, not an account resource.
+	"cpmBid":  true,
 	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
 	// G16: a boolean that names no account resource.
 	"lifetimeBudget": true,
@@ -209,11 +211,15 @@ var sharedAccountUngatedFields = map[string]bool{
 	// G13: a number and a time unit, naming no account resource.
 	"frequencyCap": true,
 	// G15: Google's own content label enum, naming no account resource.
-	"excludedContentLabels": true,
+	"excludedContentLabels":       true,
+	"excludedIpAddresses":         true,
+	"excludedMobileAppCategories": true,
 	// G14: fixed channel names, naming no account resource.
 	"demandGenChannels": true,
 	// C11 (#1085): the caller's own URLs and paths, naming no account resource.
 	"performanceMaxUrlExclusions": true,
+	// C11 part 2 (#1092): the caller's own pages and labels, naming no account resource.
+	"performanceMaxPageFeed": true,
 	// G34: tracking text and custom parameters, naming no account resource.
 	"trackingUrlTemplate": true, "finalUrlSuffix": true, "urlCustomParameters": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are
@@ -231,7 +237,7 @@ var sharedAccountUngatedFields = map[string]bool{
 	"adGroups[].name": true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
 	"adGroups[].ads": true, "adGroups[].negativeKeywords": true,
 	"displayAdGroups[].name": true, "displayAdGroups[].creative": true,
-	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true,
+	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true, "displayAdGroups[].cpmBid": true,
 	"demandGenAdGroups[].name": true, "demandGenAdGroups[].creative": true,
 	"demandGenAdGroups[].videoCreative": true, "demandGenAdGroups[].ads": true,
 	// #518: a group's own demographic brackets, ungated like the campaign-level ones.

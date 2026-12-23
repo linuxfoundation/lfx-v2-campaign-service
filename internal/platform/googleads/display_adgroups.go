@@ -80,6 +80,9 @@ type DisplayAdGroup struct {
 	// 0 inherits the campaign-level CPCBid. Only under `manual-cpc` (DisplayManualCPC);
 	// refused under any automated strategy.
 	CPCBid float64
+	// CPMBid is this group's viewable CPM bid (C27 part 2), under the rules of
+	// CampaignInput.CPMBid; 0 inherits the campaign-level CPMBid. Only under `manual-cpm`.
+	CPMBid float64
 }
 
 // displayGroupPlan is one validated Display ad group. targeting carries the group's five
@@ -91,6 +94,9 @@ type displayGroupPlan struct {
 	creative  displayCreativePlan
 	// cpcBidMicros is the group's manual CPC bid (C9), its own or the campaign's; 0 sends none.
 	cpcBidMicros int64
+	// cpmBidMicros is the group's viewable CPM bid (C27 part 2), its own or the campaign's; 0
+	// sends none.
+	cpmBidMicros int64
 }
 
 // displaySingleGroupName is the single Display ad group's name: the caller's
@@ -182,13 +188,20 @@ func validateDisplayAdGroups(kind, customerID string, in CampaignInput, base dis
 		seen[key] = struct{}{}
 
 		owner := fmt.Sprintf("Display ad group %q", name)
-		plan := displayGroupPlan{name: name, cpcBidMicros: base.cpcBidMicros}
+		plan := displayGroupPlan{name: name, cpcBidMicros: base.cpcBidMicros, cpmBidMicros: base.cpmBidMicros}
 		if g.CPCBid != 0 {
 			bid, err := validateCPCBid(g.CPCBid)
 			if err != nil {
 				return nil, fmt.Errorf("google-ads: %s: %w", owner, err)
 			}
 			plan.cpcBidMicros = bid
+		}
+		if g.CPMBid != 0 {
+			bid, err := validateCPMBid(g.CPMBid)
+			if err != nil {
+				return nil, fmt.Errorf("google-ads: %s: %w", owner, err)
+			}
+			plan.cpmBidMicros = bid
 		}
 		// The same checks as the campaign-level lists: shape and THIS account's customer id.
 		// The dispatch adapter refuses a group's user lists, custom audiences, custom affinities

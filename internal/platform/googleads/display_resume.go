@@ -51,8 +51,8 @@ import (
 //     sign and VALUE, what this input's targeting plan would create: the location, radius,
 //     language, schedule and device (with their bid adjustments), demographic bracket, list,
 //     audience, interest or placement each targets. A brief whose targeting changed between
-//     the attempts does not match. Under manual CPC each ad group's bid must be this brief's
-//     (C9). The bidding strategy and conversion goal are not compared:
+//     the attempts does not match. Under manual CPC (C9) or viewable CPM (C27 part 2) each ad
+//     group's bid of that kind must be this brief's. The bidding strategy and conversion goal are not compared:
 //     the resume says so in a warning, and a brief that changed those since the first attempt
 //     is finished with the first attempt's. The criteria steps all
 //     run before the first ad and each is one atomic mutate, so a full match is what shows the
@@ -274,6 +274,8 @@ func displayResumeCampaignCriteria(pf *campaignPreflight) criterionCounts {
 	m.addValues("AGE_RANGE", true, typeValues(pf.criteria.ageRanges, ageValue))
 	m.addValues("GENDER", true, typeValues(pf.criteria.genders, genderValue))
 	m.addValues("CONTENT_LABEL", true, typeValues(pf.criteria.contentLabels, contentLabelValue))
+	m.addValues("IP_BLOCK", true, typeValues(pf.criteria.ipExclusions, func(b ipBlockInfo) string { return b.IPAddress }))
+	m.addValues("MOBILE_APP_CATEGORY", true, typeValues(pf.criteria.appCategories, func(a mobileAppCategoryInfo) string { return a.MobileAppCategoryConstant }))
 	m.addValues("PLACEMENT", true, pf.displayTargeting.excludedPlacements)
 	m.addValues("USER_LIST", true, pf.displayTargeting.excludedUserLists)
 	return m
@@ -334,7 +336,9 @@ type resumeAdGroupRow struct {
 		OptimizedTargetingEnabled bool   `json:"optimizedTargetingEnabled"`
 		// CpcBidMicros is the group's manual CPC bid (C9), an int64 Google renders as a string;
 		// empty when the group carries none.
-		CpcBidMicros     string `json:"cpcBidMicros"`
+		CpcBidMicros string `json:"cpcBidMicros"`
+		// CpmBidMicros is the group's viewable CPM bid (C27 part 2), rendered the same way.
+		CpmBidMicros     string `json:"cpmBidMicros"`
 		TargetingSetting struct {
 			TargetRestrictions []targetRestriction `json:"targetRestrictions"`
 		} `json:"targetingSetting"`
@@ -360,26 +364,29 @@ type resumeAdRow struct {
 }
 
 type resumeCriterion struct {
-	CriterionID    string             `json:"criterionId"`
-	Type           string             `json:"type"`
-	Status         string             `json:"status"`
-	Negative       bool               `json:"negative"`
-	BidModifier    *float64           `json:"bidModifier"`
-	Location       locationInfo       `json:"location"`
-	Proximity      proximityInfo      `json:"proximity"`
-	Language       languageInfo       `json:"language"`
-	AdSchedule     adScheduleInfo     `json:"adSchedule"`
-	Device         deviceInfo         `json:"device"`
-	AgeRange       ageRangeInfo       `json:"ageRange"`
-	Gender         genderInfo         `json:"gender"`
-	ContentLabel   contentLabelInfo   `json:"contentLabel"`
-	IncomeRange    incomeRangeInfo    `json:"incomeRange"`
-	ParentalStatus parentalStatusInfo `json:"parentalStatus"`
-	Placement      placementInfo      `json:"placement"`
-	UserList       userListInfo       `json:"userList"`
-	CustomAudience customAudienceInfo `json:"customAudience"`
-	CustomAffinity customAffinityInfo `json:"customAffinity"`
-	UserInterest   userInterestInfo   `json:"userInterest"`
+	CriterionID  string           `json:"criterionId"`
+	Type         string           `json:"type"`
+	Status       string           `json:"status"`
+	Negative     bool             `json:"negative"`
+	BidModifier  *float64         `json:"bidModifier"`
+	Location     locationInfo     `json:"location"`
+	Proximity    proximityInfo    `json:"proximity"`
+	Language     languageInfo     `json:"language"`
+	AdSchedule   adScheduleInfo   `json:"adSchedule"`
+	Device       deviceInfo       `json:"device"`
+	AgeRange     ageRangeInfo     `json:"ageRange"`
+	Gender       genderInfo       `json:"gender"`
+	ContentLabel contentLabelInfo `json:"contentLabel"`
+	// IPBlock and MobileAppCategory are read for the C14 exclusions.
+	IPBlock           ipBlockInfo           `json:"ipBlock"`
+	MobileAppCategory mobileAppCategoryInfo `json:"mobileAppCategory"`
+	IncomeRange       incomeRangeInfo       `json:"incomeRange"`
+	ParentalStatus    parentalStatusInfo    `json:"parentalStatus"`
+	Placement         placementInfo         `json:"placement"`
+	UserList          userListInfo          `json:"userList"`
+	CustomAudience    customAudienceInfo    `json:"customAudience"`
+	CustomAffinity    customAffinityInfo    `json:"customAffinity"`
+	UserInterest      userInterestInfo      `json:"userInterest"`
 	// CombinedAudience is read for the #972 criteria.
 	CombinedAudience combinedAudienceInfo `json:"combinedAudience"`
 	// Topic and Keyword are read for the C25 content criteria (Placement above serves both
@@ -410,6 +417,10 @@ func (cr resumeCriterion) key() criterionKey {
 		k.value = genderValue(cr.Gender)
 	case "CONTENT_LABEL":
 		k.value = contentLabelValue(cr.ContentLabel)
+	case "IP_BLOCK":
+		k.value = cr.IPBlock.IPAddress
+	case "MOBILE_APP_CATEGORY":
+		k.value = cr.MobileAppCategory.MobileAppCategoryConstant
 	case "INCOME_RANGE":
 		k.value = incomeValue(cr.IncomeRange)
 	case "PARENTAL_STATUS":
@@ -586,10 +597,19 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 
 	plan := &displayResumePlan{campaignID: campaignID, groups: make([]displayResumeGroup, len(pf.displayGroups))}
 
-	// The ad groups: exactly the ones the input names, one for one by name.
+	// The ad groups: exactly the ones the input names, one for one by name. The viewable CPM bid
+	// (C27 part 2) is selected only when the brief carries one, so a resume without it sends the
+	// same query as before (the field is not probed, #1104).
+	cpmColumn := ""
+	for _, g := range pf.displayGroups {
+		if g.cpmBidMicros != 0 {
+			cpmColumn = "ad_group.cpm_bid_micros, "
+			break
+		}
+	}
 	adGroups, err := resumeSearch[resumeAdGroupRow](ctx, c, "ad groups of campaign "+campaignID,
 		"SELECT campaign.id, campaign.geo_target_type_setting.positive_geo_target_type, ad_group.id, ad_group.resource_name, "+
-			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, ad_group.targeting_setting.target_restrictions "+
+			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, "+cpmColumn+"ad_group.targeting_setting.target_restrictions "+
 			"FROM ad_group WHERE campaign.id = "+campaignID+" AND ad_group.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -644,17 +664,31 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			// finish a group bidding the old number, or none (C9).
 			return nil, fmt.Sprintf("ad group %q's CPC bid is not this brief's", g.name)
 		}
+		if g.cpmBidMicros != 0 && row.AdGroup.CpmBidMicros != strconv.FormatInt(g.cpmBidMicros, 10) {
+			// The same for a viewable CPM bid (C27 part 2).
+			return nil, fmt.Sprintf("ad group %q's CPM bid is not this brief's", g.name)
+		}
 		plan.groups[k] = displayResumeGroup{resource: row.AdGroup.ResourceName, id: row.AdGroup.ID}
 		groupIndex[row.AdGroup.ID] = k
 	}
 
 	// The ads: none, or one responsive display ad, on a group with a creative; none on a group
 	// without; and at least one missing.
+	// The colour and format fields (C13) are read only when a group's creative sets them, so a
+	// brief without them sends the read it always has.
+	optionFields := ""
+	for _, g := range pf.displayGroups {
+		if g.creative.options.colorsOrFormatSet() {
+			optionFields = "ad_group_ad.ad.responsive_display_ad.main_color, ad_group_ad.ad.responsive_display_ad.accent_color, " +
+				"ad_group_ad.ad.responsive_display_ad.allow_flexible_color, ad_group_ad.ad.responsive_display_ad.format_setting, "
+			break
+		}
+	}
 	ads, err := resumeSearch[resumeAdRow](ctx, c, "ads of campaign "+campaignID,
 		"SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.final_mobile_urls, "+
 			"ad_group_ad.ad.responsive_display_ad.headlines, ad_group_ad.ad.responsive_display_ad.long_headline, "+
 			"ad_group_ad.ad.responsive_display_ad.descriptions, ad_group_ad.ad.responsive_display_ad.business_name, "+
-			"ad_group_ad.ad.responsive_display_ad.call_to_action_text, ad_group_ad.status "+
+			"ad_group_ad.ad.responsive_display_ad.call_to_action_text, "+optionFields+"ad_group_ad.status "+
 			"FROM ad_group_ad WHERE campaign.id = "+campaignID+" AND ad_group_ad.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -693,7 +727,17 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 		return nil, fmt.Sprintf("every ad group of campaign %s already has its ad", campaignID)
 	}
 
-	// The campaign's criteria, type by type, against what the create sends.
+	// The campaign's criteria, type by type, against what the create sends. The C14 value fields
+	// are selected only when the brief sends those criteria, so a brief without them sends the read
+	// it always has; an IP or app category criterion on the account still keys on its type and so
+	// still refuses a brief that does not ask for it.
+	c14Fields := ""
+	if len(pf.criteria.ipExclusions) > 0 {
+		c14Fields += ", campaign_criterion.ip_block.ip_address"
+	}
+	if len(pf.criteria.appCategories) > 0 {
+		c14Fields += ", campaign_criterion.mobile_app_category.mobile_app_category_constant"
+	}
 	campRows, err := resumeSearch[resumeCriterionRow](ctx, c, "criteria of campaign "+campaignID,
 		"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.type, campaign_criterion.status, "+
 			"campaign_criterion.negative, campaign_criterion.bid_modifier, "+
@@ -704,7 +748,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"campaign_criterion.ad_schedule.start_minute, campaign_criterion.ad_schedule.end_hour, "+
 			"campaign_criterion.ad_schedule.end_minute, campaign_criterion.device.type, campaign_criterion.age_range.type, "+
 			"campaign_criterion.gender.type, campaign_criterion.content_label.type, campaign_criterion.placement.url, "+
-			"campaign_criterion.user_list.user_list "+
+			"campaign_criterion.user_list.user_list"+c14Fields+" "+
 			"FROM campaign_criterion WHERE campaign.id = "+campaignID+" AND campaign_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -927,7 +971,7 @@ func displayAdDiffers(finalURLs, mobileURLs []string, got responsiveDisplayAdInf
 		got.CallToActionText != want.callToActionText:
 		return "carries other text than this brief's creative"
 	}
-	return ""
+	return displayOptionsDiffer(got, want.options)
 }
 
 // resumeFrequencyCapRow is one row of the resume's campaign frequency-cap read (G13).

@@ -193,7 +193,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"each accept an optional `bidding` object, {\"strategy\": "+
 		"\"automatic\" | \"manual\", \"bidAmount\": number}. "+
 		"Omitted means automatic (Microsoft MaxClicks; "+
-		"Meta LOWEST_COST_WITHOUT_CAP; "+
+		"Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with metaConfig.costCap; "+
 		"Reddit BIDLESS; "+
 		"X AUTO). "+
 		"DEFAULT CHANGES: a Microsoft campaign created with no bidding and no cpcBid used to get Microsoft's "+
@@ -3498,9 +3498,14 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"campaign's special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as " +
 			"special_ad_category_country; omitted, the targeted countries) with another value, countries without a " +
 			"category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, " +
-			"behaviors, workPositions, cities or advantageAudience true), or either sent while " +
+			"behaviors, workPositions, cities, zips, excludedRegions, excludedCities or advantageAudience true), or either sent while " +
 			"META_SPECIAL_AD_CATEGORIES_ENABLED is not \"true\"; countries that leave out a targeted one, or a lookalike " +
 			"or other audience Meta does not allow for the category, fail the job before anything is created. " +
+			"So is a metaConfig.costCap (#1038: the average cost per result to aim for, in whole units of the ad " +
+			"account's currency, sent as the ad set's COST_CAP bid strategy) that is not a positive number, is " +
+			"not below the budget, is sent with manual bidding, an adSchedule or the awareness objective, or while " +
+			"META_COST_CAP_ENABLED is not \"true\"; one finer than the currency's minor unit fails the job before " +
+			"anything is created. " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
 			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
 			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
@@ -3574,16 +3579,19 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"\"true\" on the deployment, is a synchronous 400 \"invalid campaign config: " +
 			"metaConfig.targeting...\"; a block that sets only targeting.locales, targeting.devicePlatforms, " +
 			"targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, " +
-			"targeting.workPositions or targeting.userOs needs META_LOCALE_TARGETING_ENABLED, " +
+			"targeting.workPositions, targeting.userOs, targeting.zips, targeting.excludedRegions or " +
+			"targeting.excludedCities needs META_LOCALE_TARGETING_ENABLED, " +
 			"META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, " +
-			"META_BEHAVIOR_TARGETING_ENABLED or META_OS_TARGETING_ENABLED instead, and any of those lists while " +
+			"META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or META_LOCATION_OPTIONS_ENABLED (the last " +
+			"three lists, #1039) instead, and any of those lists while " +
 			"its flag is not \"true\", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs " +
 			"value outside Meta's documented user_os formats, a version of one OS family with the other family, " +
 			"userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous " +
 			"400 too. " +
-			"Every targeting.regions and targeting.cities key is looked up before anything is created; one whose " +
+			"Every targeting.regions, targeting.cities and targeting.zips key is looked up before anything is created; one whose " +
 			"country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA " +
-			"disclosures fails the job with nothing created. " +
+			"disclosures fails the job with nothing created, and so does an excludedRegions or excludedCities key " +
+			"outside every targeted place. " +
 			"An invalid per-platform `bidding` object (see the config attribute) is also refused synchronously, " +
 			"with 400 \"invalid campaign config: <configKey>.bidding: ...\". " +
 			"Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks " +
@@ -4059,7 +4067,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"bid cap, Reddit MANUAL_BIDDING CPC on campaign and ad group, X MAX per link click, LinkedIn CPC " +
 			"with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with " +
 			"AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual " +
-			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, " +
+			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, " +
 			"Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not " +
 			"cover, is the exception: a SEARCH campaign this service creates " +
 			"defaults to MANUAL_CPC, so the guard is expected to pass there without any operator change — " +
@@ -5335,10 +5343,12 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	// The Google Ads bid strategy read and change (G27, #954). Same reason.
 	googleBidStrategyMethods()
 	googleAdStatusMethods()
+	googleAdGroupStatusMethods()
 	googleLocationsMethods()
 	googleCampaignAssetsMethods()
 	googleSearchThemesMethods()
 	googleAdSchedulesMethods()
+	googleAdTextMethods()
 
 	// The Google conversions-by-action read (#952). Same reason.
 	conversionsByActionMethod()
@@ -5348,6 +5358,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	assetResultsMethod()
 	// The Google placements read (#1028). Same reason.
 	placementsMethod()
+	// The Google recommendations read (#1098). Same reason.
+	recommendationsMethod()
+	// The Google recommendation apply or dismiss (#1098 part 2). Same reason.
+	changeGoogleRecommendationMethod()
 
 	// The Google negative keyword edits (G29, #955). Same reason.
 	googleNegativesMethods()

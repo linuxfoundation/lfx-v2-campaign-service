@@ -266,15 +266,15 @@ type Service interface {
 	// (GET /search: type=adinterest for interest,
 	// type=adTargetingCategory&class=behaviors for behavior, type=adworkposition
 	// for work_position, type=adlocale for locale, type=adgeolocation with
-	// location_types region and city for location), for picking
-	// metaConfig.targeting.interests, behaviors, workPositions, locales, regions
-	// and cities by name instead of by key (#550). A location search keeps regions
-	// and cities only (countries go in geoTargets as ISO codes) and says which
-	// each one is in location_type. Meta serves behaviors as one browse of the
-	// whole class, so a behavior search keeps the options whose name contains the
-	// query, ignoring case. The answer is Meta's own taxonomy, the same for every
-	// token, and names nothing any ad account holds, so it is gated on
-	// campaign_manager of {project_id} like every other project read, and a
+	// location_types region and city for location, or zip for postal_code), for
+	// picking metaConfig.targeting.interests, behaviors, workPositions, locales,
+	// regions, cities and zips by name instead of by key (#550). A location search
+	// keeps regions and cities only (countries go in geoTargets as ISO codes) and
+	// says which each one is in location_type. Meta serves behaviors as one browse
+	// of the whole class, so a behavior search keeps the options whose name
+	// contains the query, ignoring case. The answer is Meta's own taxonomy, the
+	// same for every token, and names nothing any ad account holds, so it is gated
+	// on campaign_manager of {project_id} like every other project read, and a
 	// project with no Meta connection of its own reads through the shared LF
 	// system credential, as a create would. No ad account need be selected.
 	// Answers are cached for up to an hour by type and query (behaviors by type),
@@ -4016,16 +4016,17 @@ type MetaPublisherBlockLists struct {
 
 type MetaTargetingOption struct {
 	// The option id, exactly what metaConfig.targeting.interests, behaviors,
-	// workPositions, regions or cities (per the type searched) takes; for locale,
-	// the key in decimal, which metaConfig.targeting.locales takes as an integer
+	// workPositions, regions, cities or zips (per the type searched) takes; for
+	// locale, the key in decimal, which metaConfig.targeting.locales takes as an
+	// integer
 	ID string
 	// Meta's display name for the option. Not an identifier.
 	Name string
 	// Meta's category path for the option, outermost first. Absent when Meta sent
 	// none.
 	Path []string
-	// Meta's description of the option (a work position's subtext). Absent when
-	// Meta sent none.
+	// Meta's description of the option (a work position's subtext, a postal code's
+	// main city). Absent when Meta sent none.
 	Description *string
 	// Meta's estimated audience size, lower bound (interests and behaviors).
 	// Absent when Meta reported none.
@@ -4039,11 +4040,11 @@ type MetaTargetingOption struct {
 	// Location answers only: region (metaConfig.targeting.regions) or city
 	// (metaConfig.targeting.cities)
 	LocationType *string
-	// Location answers only: the ISO country the region or city is in. Absent when
-	// Meta sent none.
+	// Location and postal_code answers only: the ISO country the place is in.
+	// Absent when Meta sent none.
 	CountryCode *string
-	// Location answers only: a city's region name, for its label. Absent when Meta
-	// sent none.
+	// Location and postal_code answers only: the place's region name, for its
+	// label. Absent when Meta sent none.
 	Region *string
 }
 
@@ -4884,15 +4885,16 @@ type SearchMetaTargetingOptionsPayload struct {
 	// Project UUID or slug that scopes the connection
 	ProjectID string
 	// What to search: interest (metaConfig.targeting.interests), behavior
-	// (behaviors), work_position (workPositions), locale (locales) or location
-	// (regions and cities).
+	// (behaviors), work_position (workPositions), locale (locales), location
+	// (regions and cities) or postal_code (zips).
 	Type string
 	// Text to match against option names: 2 to 100 characters, no control
 	// characters. The limits apply to the value as sent, and surrounding space is
 	// then trimmed, so the trimmed text must still be at least 2 characters. Every
-	// distinct interest, work_position, locale or location query is a Meta call on
-	// a shared rate limit (only a repeated identical search is served from cache),
-	// so callers should debounce keystrokes rather than search on each one.
+	// distinct interest, work_position, locale, location or postal_code query is a
+	// Meta call on a shared rate limit (only a repeated identical search is served
+	// from cache), so callers should debounce keystrokes rather than search on
+	// each one.
 	Query string
 }
 

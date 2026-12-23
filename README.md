@@ -946,6 +946,14 @@ openssl rand -base64 32
   `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and
+  `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opt
+  a deployment IN to `googleAdsConfig.excludedIpAddresses` (Search, Display,
+  Performance Max) and `googleAdsConfig.excludedMobileAppCategories` (Display)
+  respectively (C14, #1100), sent as negative campaign criteria. Only the
+  exact value `true` enables each; anything else refuses its field before the
+  budget. The chart sets both to `"false"`; enable each per-environment in the
+  ArgoCD overlay once its probe on #1100 passes.
 - `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (default unset, i.e. OFF) — opts
   a deployment IN to `googleAdsConfig.excludedContentLabels` (G15, #966):
   Google content labels (`SEXUALLY_SUGGESTIVE`, `TRAGEDY`, `SOCIAL_ISSUES`,
@@ -1023,6 +1031,13 @@ openssl rand -base64 32
   carrying either field is refused with a 400 before any job exists. The
   chart sets it to `"false"`; enable it per-environment in the ArgoCD
   overlay.
+- `META_COST_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.costCap` (#1038): the average cost per result to aim for,
+  in whole units of the ad account's currency, sent as the ad set's
+  `bid_strategy: COST_CAP` and `bid_amount`. Only the exact value `true`
+  enables it; anything else fails closed, and a create carrying the field is
+  refused with a 400 before any job exists. The chart sets it to `"false"`;
+  enable it per-environment in the ArgoCD overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
@@ -1135,6 +1150,13 @@ openssl rand -base64 32
   must pass the sanctioned, regulated, overlap and EU DSA rules. Same rules as
   `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_LOCATION_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.targeting.zips`, `targeting.excludedRegions`
+  and `targeting.excludedCities` (#1039): postal codes added to the ad set's
+  targeting, and regions or cities left out of it. Every key is looked up
+  before anything is created, and an excluded place must lie inside a targeted
+  one. Same rules as `META_LOCALE_TARGETING_ENABLED`. The chart sets it to
+  `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_BEHAVIOR_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.behaviors` and
   `targeting.workPositions` (#550), detailed targeting ids sent in the ad
@@ -1228,6 +1250,15 @@ openssl rand -base64 32
   offer it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `biddingStrategy: "manual-cpm"` (viewable CPM) on a Display
+  create (C27 part 2, #1104), sent as `manualCpm`, with a required `cpmBid`
+  (overridable per `displayAdGroups[].cpmBid`) sent as each ad group's
+  `cpmBidMicros`. Only the exact value `true` enables it; anything else refuses
+  the strategy and any `cpmBid` before the budget. The live bid strategy change
+  does not offer it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)
   and custom (`customers/{id}/customAudiences/{id}`) segments in a Search
@@ -1260,6 +1291,12 @@ openssl rand -base64 32
   them before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the Display creative's `youtubeVideoIds`,
+  `mainColor`, `accentColor`, `allowFlexibleColor` and `formatSetting` (C13,
+  #1096). Only the exact value `true` enables them; anything else refuses them
+  before the budget. The chart sets it to `"false"`; enable it per-environment
+  in the ArgoCD overlay once the probe on #1096 passes.
 - `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.performanceMaxUrlExclusions` on a
   Performance Max create (C11, #1085), sent as negative webpage campaign
@@ -1267,6 +1304,14 @@ openssl rand -base64 32
   Only the exact value `true` enables it; anything else refuses the field
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
+  Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset
+  set linked to the campaign, before the asset group. Only the exact value
+  `true` enables it; anything else refuses the field before the budget. The
+  chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
@@ -1563,6 +1608,15 @@ openssl rand -base64 32
   before Google is contacted. The list read (`list-google-ads`) and a campaign
   resume's honouring of an existing record are not gated. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_AD_STATUS_ENABLED.value`).
+- `GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to pausing or resuming ONE ad group of a Google Ads campaign
+  (C17, #1111), `POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status`
+  (`toggle-google-ad-group-status`). A resume passes the campaign resume's
+  activation gates (Search keywords, Display and Demand Gen locations). A
+  deliberate pause is recorded on the campaign row, and a campaign resume leaves
+  that ad group PAUSED. Only the exact value `true` enables the lever; otherwise
+  it answers 400 before Google is contacted. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_GROUP_STATUS_ENABLED.value`).
 - `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's locations (C18, #1060):
   `PUT .../campaigns/{campaign_id}/google-locations` (`update-google-locations`)
@@ -1605,6 +1659,26 @@ openssl rand -base64 32
   value `true` enables it; otherwise the PUT answers 400 before Google is
   contacted. The GET is not gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing one live Google ad's text (C17 step 2, #1101):
+  `PUT .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text`
+  (`update-google-ad-text`) changes a responsive search, responsive display or
+  Demand Gen image ad's headlines, descriptions, long headline, business name
+  or display paths in place, in one `ads:mutate` whose mask names only the
+  changed fields. Only the exact value `true` enables it; otherwise the PUT
+  answers 400 before Google is contacted. The GET (`get-google-ad-text`) is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to applying or dismissing one Google recommendation on a live
+  campaign this service created (C30 part 2, #1098):
+  `POST .../campaigns/{campaign_id}/recommendations/changes`
+  (`change-google-recommendation`). Apply is allowed for KEYWORD
+  recommendations only, needs `GOOGLE_ADS_KEYWORD_ADD_ENABLED` too, and sends no
+  bid; every budget and bidding type is refused. Any type may be dismissed. Only
+  the exact value `true` enables it; otherwise the POST answers 400 before Google
+  is contacted. The read is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn

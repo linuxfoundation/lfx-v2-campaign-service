@@ -155,6 +155,10 @@ while it is off. Block list ids name resources of the shared ad account, so they
 `special_ad_categories` and `special_ad_category_country`). It gates create only: a campaign Meta
 lists in a category keeps its targeting rules in `update-campaign-targeting` whatever the flag says.
 
+`META_COST_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#1038), for
+`metaConfig.costCap` (the ad set's `bid_strategy: COST_CAP` and `bid_amount`). Only exactly `"true"`
+enables it; off, a create carrying the field is refused with a 400 before any job exists.
+
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
 resume honours a per-ad deliberate-pause record whatever the flag says.
@@ -236,6 +240,10 @@ anything is created), with the same rules as `META_LOCALE_TARGETING_ENABLED`.
 targeting, each looked up and its parent country checked before anything is created), with the same
 rules as `META_LOCALE_TARGETING_ENABLED`.
 
+`META_LOCATION_OPTIONS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1039), for
+`metaConfig.targeting.zips` (postal codes added to the targeting), `excludedRegions` and
+`excludedCities` (places left out of it), each looked up before anything is created.
+
 `META_BEHAVIOR_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.behaviors` and `targeting.workPositions` (detailed targeting ids, validated
 with Meta's ad account targeting validation read before anything is created), with the same rules
@@ -296,6 +304,11 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 `target-impression-share` on a Search create, sent as `targetImpressionShare`. Not yet probed. Only
 exactly `"true"` enables it; off, the strategy is refused before anything upstream exists.
 
+`GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` defaults to `"false"` (C27 part 2, #1104) and gates
+`manual-cpm` on a Display create, sent as `manualCpm` with each ad group's `cpmBidMicros`. Not yet
+probed. Only exactly `"true"` enables it; off, the strategy and any `cpmBid` are refused before
+anything upstream exists.
+
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
 (affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
 `"true"` enables it; off, they are refused before anything upstream exists.
@@ -308,15 +321,30 @@ Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros
 positive placement, topic and keyword criteria on a Display ad group at create. Only exactly
 `"true"` enables it; off, the three fields are refused before anything upstream exists.
 
+`GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` default to
+`"false"` (C14, #1100) and gate `googleAdsConfig.excludedIpAddresses` (Search, Display,
+Performance Max) and `excludedMobileAppCategories` (Display), sent as negative campaign criteria.
+Not yet probed. Only exactly `"true"` enables each; off, a create naming the field is refused
+before anything upstream exists.
+
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
 `googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` defaults to `"false"` (C13, #1096) and gates the
+Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor` and
+`formatSetting`. Not yet probed. Only exactly `"true"` enables them; off, a create naming any of
+them is refused before anything upstream exists, synchronously from `PreflightCreate` too.
+
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` defaults to `"false"` (C11, #1085) and gates
 `googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
 refused before anything upstream exists.
+
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` defaults to `"false"` (C11 part 2, #1092) and gates
+`googleAdsConfig.performanceMaxPageFeed` on a Performance Max create: PAGE_FEED assets in one
+asset set linked to the campaign. Not yet probed. Only exactly `"true"` enables it.
 
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
@@ -448,6 +476,12 @@ The read, `get-google-bid-strategy`, is not gated.
 answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
 resume honours an existing deliberate-pause record whatever the flag says.
 
+`GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` defaults to `"false"` (C17, #1111) and gates
+`toggle-google-ad-group-status`, one `adGroups:mutate` of ONE ad group's status. Not yet probed. Only
+exactly `"true"` enables it (`googleAdGroupStatusEnabled` in
+`internal/service/google_ad_group_status.go`); off, it answers 400 before Google is contacted. A
+campaign resume honours an existing ad group pause record whatever the flag says.
+
 `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` defaults to `"false"` (C18, #1060) and gates
 `update-google-locations`, one `campaignCriteria:mutate` of location removes and creates on a live
 Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call
@@ -472,6 +506,19 @@ gated.
 and creates on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per
 call (`googleAdsAdScheduleUpdateEnabled` in `internal/dispatch/googleads_ad_schedules.go`); off, the
 PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`, is not gated.
+
+`GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` defaults to `"false"` (C17 step 2, #1101) and gates
+`update-google-ad-text`, one `ads:mutate` that changes one live Google ad's text in place. Not yet
+probed. Only exactly `"true"` enables it, read per call (`googleAdsAdTextUpdateEnabled` in
+`internal/dispatch/googleads_ad_text.go`); off, the PUT answers 400 before Google is contacted. The
+read, `get-google-ad-text`, is not gated.
+
+`GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED` defaults to `"false"` (C30 part 2, #1098) and gates
+`change-google-recommendation`, one `recommendations:apply` (KEYWORD only, no bid, also gated by
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED`) or `recommendations:dismiss` on a live Google Ads campaign. Not yet
+probed. Only exactly `"true"` enables it, read per call (`googleAdsRecommendationsApplyEnabled` in
+`internal/dispatch/googleads_recommendation_change.go`); off, the POST answers 400 before Google is
+contacted. The read, `get-campaign-recommendations`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

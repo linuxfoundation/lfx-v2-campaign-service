@@ -156,13 +156,14 @@ func (s *BriefService) ListGoogleAds(ctx context.Context, p *briefs.ListGoogleAd
 	}
 	for _, a := range res.Ads {
 		out.Ads = append(out.Ads, &briefs.GoogleCampaignAd{
-			AdGroupID:          a.AdGroupID,
-			AdGroupName:        optionalString(a.AdGroupName),
-			AdGroupStatus:      a.AdGroupStatus,
-			AdID:               a.AdID,
-			AdType:             optionalString(a.AdType),
-			Status:             a.Status,
-			DeliberatelyPaused: model.GoogleAdHeldPaused(existing.Result, a.AdGroupID, a.AdID),
+			AdGroupID:                 a.AdGroupID,
+			AdGroupName:               optionalString(a.AdGroupName),
+			AdGroupStatus:             a.AdGroupStatus,
+			AdID:                      a.AdID,
+			AdType:                    optionalString(a.AdType),
+			Status:                    a.Status,
+			DeliberatelyPaused:        model.GoogleAdHeldPaused(existing.Result, a.AdGroupID, a.AdID),
+			AdGroupDeliberatelyPaused: model.GoogleAdGroupHeldPaused(existing.Result, a.AdGroupID),
 		})
 	}
 	return out, nil
@@ -362,8 +363,11 @@ func (s *BriefService) ToggleGoogleAdStatus(ctx context.Context, p *briefs.Toggl
 // is logged (bounded), never returned: every client message is a fixed sentence.
 func (s *BriefService) classifyGoogleAdError(ctx context.Context, verb, projectID, briefID, campaignID string, platform model.Provider, aerr error) error {
 	failed := "the ad's status could not be changed; nothing was changed on Google Ads"
-	if verb == "list" {
+	switch verb {
+	case "list":
 		failed = "the campaign's ads could not be read"
+	case "toggle_ad_group":
+		failed = "the ad group's status could not be changed; nothing was changed on Google Ads"
 	}
 	const nothing = " — nothing was changed"
 	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform, "op", verb + "_google_ad"}

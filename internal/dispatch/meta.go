@@ -71,7 +71,7 @@ type metaConfig struct {
 	// dispatch failure, not a synchronous 4xx on the campaign request. Left 0 → derived.
 	CurrencyOffset int64 `json:"currencyOffset"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
-	// (LOWEST_COST_WITHOUT_CAP, unchanged); manual creates a link-click bid cap — see metaBidPlan.
+	// (LOWEST_COST_WITHOUT_CAP, or COST_CAP with CostCap); manual creates a link-click bid cap — see metaBidPlan.
 	Bidding *biddingConfig `json:"bidding,omitempty"`
 	// CallToAction is the button on every ad (#550), meta.NormalizeCallToAction's allow-list;
 	// empty keeps LEARN_MORE. Refused while META_CALL_TO_ACTION_ENABLED is not "true".
@@ -87,7 +87,7 @@ type metaConfig struct {
 	// Targeting is the optional audience targeting (#550): age, gender, custom audiences to include
 	// and exclude, and the Advantage+ audience flag. Refused while META_AUDIENCE_TARGETING_ENABLED is
 	// not "true" (metaTargetingEnabled); the later fields (locales, devicePlatforms, interests, regions,
-	// cities, behaviors, workPositions, userOs) have their own flags
+	// cities, behaviors, workPositions, userOs, zips, excludedRegions, excludedCities) have their own flags
 	// (checkMetaTargeting). Validated by meta.NormalizeAudienceTargeting. Null or absent targets as
 	// before.
 	Targeting *meta.AudienceTargeting `json:"targeting,omitempty"`
@@ -125,8 +125,15 @@ type metaConfig struct {
 	// declared for (empty declares the targeted ones). A category restricts Targeting. Refused while
 	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true" (checkMetaSpecialAdCategories). Null, empty
 	// or absent sends no category.
-	SpecialAdCategories        []string `json:"specialAdCategories,omitempty"`
+	SpecialAdCategories []string `json:"specialAdCategories,omitempty"`
+	// SpecialAdCategoryCountries are the countries the category is declared for; empty means the
+	// targeted ones.
 	SpecialAdCategoryCountries []string `json:"specialAdCategoryCountries,omitempty"`
+	// CostCap is the average cost per result to aim for (#1038), in whole units of the ad ACCOUNT's
+	// currency like Budget: the ad set is created with bid_strategy COST_CAP. Null or absent keeps
+	// the bidding object's choice. Refused by meta.CheckCostCap's rules, and while
+	// META_COST_CAP_ENABLED is not "true" (checkMetaCostCap).
+	CostCap *float64 `json:"costCap,omitempty"`
 	// BrandSafety is the ad set's brand-safety content filter levels and excluded Publisher Block
 	// Lists (#835), sent in its targeting spec; meta.NormalizeBrandSafety's rules. Refused while
 	// META_BRAND_SAFETY_ENABLED is not "true" (checkMetaBrandSafety). The block list ids name
@@ -385,7 +392,7 @@ func metaTargetingEnabled() bool {
 
 // checkMetaTargeting refuses a metaConfig.targeting the create cannot send: a field whose
 // deployment flag is off, and otherwise a block meta.NormalizeAudienceTargeting refuses. Each later
-// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
+// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, and zips with the excluded locations) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
 // and any block that sets none of the later ones, an empty block included, as it did before. A
 // desktop-only device list is also checked against the placements (meta.CheckDevicePlacements), and
 // a userOs list against the devices and the objective (meta.CheckUserOS).
@@ -441,6 +448,18 @@ func checkMetaTargeting(t *meta.AudienceTargeting, placements meta.Placement, ob
 		}
 		if os.Getenv(constants.EnvMetaRegionTargetingEnabled) != "true" {
 			return metaCreativeOptionDisabled(geo.field, constants.EnvMetaRegionTargetingEnabled)
+		}
+		ownFlag = true
+	}
+	for _, geo := range []struct {
+		field string
+		n     int
+	}{{"targeting.zips", len(t.Zips)}, {"targeting.excludedRegions", len(t.ExcludedRegions)}, {"targeting.excludedCities", len(t.ExcludedCities)}} {
+		if geo.n == 0 {
+			continue
+		}
+		if os.Getenv(constants.EnvMetaLocationOptionsEnabled) != "true" {
+			return metaCreativeOptionDisabled(geo.field, constants.EnvMetaLocationOptionsEnabled)
 		}
 		ownFlag = true
 	}
@@ -1152,6 +1171,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaSpecialAdCategories(cfg.SpecialAdCategories, cfg.SpecialAdCategoryCountries, cfg.Targeting); err != nil {
 		return nil, notCreated(err)
 	}
+	// The cost cap gate and its rules (#1038), before any Meta request.
+	if err := checkMetaCostCap(cfg, cfg.CostCap, cfg.AdSchedule, plan.manual()); err != nil {
+		return nil, notCreated(err)
+	}
 	// The Advantage+ creative opt-in gate (#831), before any Meta request.
 	if err := checkMetaAdvantageCreative(cfg); err != nil {
 		return nil, notCreated(err)
@@ -1260,6 +1283,7 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		// The campaign spend cap and the ad set's brand-safety block; the client checks both again
 		// (#835). Gated above.
 		SpendCap:    cfg.SpendCap,
+		CostCap:     cfg.CostCap, // checked again by the client (#1038); gated above
 		BrandSafety: cfg.BrandSafety,
 		// The special ad category; the client checks it again (#1029). Gated above.
 		SpecialAdCategories:        cfg.SpecialAdCategories,
@@ -2170,7 +2194,8 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	// stays "not applicable" — only bidding is promised as a synchronous 400.
 	var cfg metaConfig
 	_ = unmarshalPlatformConfig(config, "metaConfig", &cfg)
-	if _, err := metaBidPlan(cfg); err != nil {
+	plan, err := metaBidPlan(cfg)
+	if err != nil {
 		return err
 	}
 	// Launch readiness: a config whose ads Meta would create but never publish (an EU target with
@@ -2229,7 +2254,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	// The spend cap and brand-safety block (#835): each decoded on its own for the same reason.
-	spendCap, err := decodeMetaSpendCap(config)
+	spendCap, err := decodeMetaAmount(config, "spendCap")
 	if err != nil {
 		return err
 	}
@@ -2253,6 +2278,15 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	if err := checkMetaSpecialAdCategories(categories, categoryCountries, t); err != nil {
+		return err
+	}
+	// The cost cap (#1038): decoded on its own for the same reason, then checked against the
+	// best-effort objective and budget.
+	costCap, err := decodeMetaAmount(config, "costCap")
+	if err != nil {
+		return err
+	}
+	if err := checkMetaCostCap(cfg, costCap, sched, plan.manual()); err != nil {
 		return err
 	}
 	// The Advantage+ creative opt-in (#831). A wrong-typed one is refused on its type by
@@ -2320,7 +2354,7 @@ func checkMetaBoolFieldShape(config json.RawMessage) error {
 // best-effort decode skips a field it cannot decode. See decodeMetaConfigObject.
 func decodeMetaTargeting(config json.RawMessage) (*meta.AudienceTargeting, error) {
 	return decodeMetaConfigObject[meta.AudienceTargeting](config, "targeting",
-		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions and userOs (string lists)")
+		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, excludedRegions and excludedCities (string lists)")
 }
 
 // decodeMetaFrequencyCap decodes metaConfig.frequencyCap on its own, for the same reason as

@@ -240,6 +240,17 @@ type CampaignInput struct {
 	// change, which never switches a Display campaign to manual CPC (its ad groups may carry no
 	// bid).
 	DisplayManualCPC bool
+	// CPMBid is the viewable CPM bid (C27 part 2, #1104): whole units of the ad ACCOUNT's
+	// currency per thousand viewable impressions, sent as every Display ad group's cpmBidMicros
+	// unless the group sets its own (DisplayAdGroup.CPMBid). 0 means UNSET. REQUIRED (on every
+	// group) under `manual-cpm` and REFUSED under any other strategy, off Display, and while
+	// DisplayViewableCPM is off. See validateCPMBid for the range.
+	CPMBid float64
+	// DisplayViewableCPM is GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED, set by the dispatcher, not
+	// the caller (C27 part 2, #1104): it adds `manual-cpm` to what a Display create accepts, sent
+	// as campaign.manualCpm. Ignored on every other channel, and by the live bid strategy change,
+	// which never switches a campaign to it.
+	DisplayViewableCPM bool
 	// BiddingStrategy names the campaign's bidding strategy in the caller's
 	// vocabulary — the labels the Google Ads UI uses, lower-cased and hyphenated.
 	// See bidding.go for the accepted set, which channel takes which, and why
@@ -506,6 +517,11 @@ type CampaignInput struct {
 	// Display and Demand Gen only: refused at preflight on every other channel. See
 	// validateContentLabelExclusions.
 	ExcludedContentLabels []string
+	// ExcludedIPAddresses (Search, Display, Performance Max) and ExcludedMobileAppCategories
+	// (Display) are the C14 exclusions (#1100), sent as negative campaign criteria. The
+	// dispatcher gates each behind its own flag. See ip_app_exclusions.go.
+	ExcludedIPAddresses         []string
+	ExcludedMobileAppCategories []string
 	// ExcludedIncomeRanges and ExcludedParentalStatuses are demographic EXCLUSIONS too
 	// (#473), but attached as negative AD GROUP criteria on every ad group the cascade
 	// creates — the level the validateOnly probes verified. Income ranges are taken on
@@ -698,6 +714,11 @@ type CampaignInput struct {
 	// with PerformanceMaxFinalURLExpansion true; refused at preflight otherwise. The dispatcher
 	// gates the field behind GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED. See pmax_url_exclusions.go.
 	PerformanceMaxURLExclusions []URLExclusion
+	// PerformanceMaxPageFeed is the Performance Max page feed (C11 part 2, #1092): pages created
+	// as PAGE_FEED assets in one asset set linked to the campaign, before the asset group.
+	// PERFORMANCE MAX ONLY, refused at preflight elsewhere. The dispatcher gates it behind
+	// GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED. See pmax_page_feed.go.
+	PerformanceMaxPageFeed []PageFeedPage
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the CAMPAIGN. SEARCH ONLY, refused at preflight on every other channel.
 	// Like the image-bearing creatives above, its images are fetched (or taken from
@@ -917,6 +938,11 @@ type CampaignResult struct {
 	// Always campaignCriterion ids: unlike the geo criteria, these exist on the Search and
 	// Performance Max paths only (C7), since Demand Gen has no keyword criteria.
 	NegativeKeywordCriteriaIDs []string `json:"negativeKeywordCriteriaIds,omitempty"`
+	// PageFeedAssetIDs and PageFeedAssetSetID are the Performance Max page feed's page assets
+	// and its PAGE_FEED asset set (C11, #1092). Set on success, and with whatever well-formed
+	// ids a 2xx carried when the outcome is UNCONFIRMED; empty otherwise.
+	PageFeedAssetIDs   []string `json:"pageFeedAssetIds,omitempty"`
+	PageFeedAssetSetID string   `json:"pageFeedAssetSetId,omitempty"`
 	// TargetingCriterionIDs are the language, ad schedule, device and demographic
 	// criteria created for the corresponding CampaignInput fields, in that order. On
 	// Performance Max the device entries are the ids of the rows Google created and this
@@ -1689,6 +1715,8 @@ type campaignPreflight struct {
 	// fails before the budget mutate rather than after a paid campaign exists.
 	negativeKeywords []Keyword
 	cpcBidMicros     int64
+	// pageFeed is the validated Performance Max page feed (C11, #1092), empty off PMax.
+	pageFeed pageFeedPlan
 	// bidding is the resolved bidding strategy, its target if it takes one, and the
 	// conversion actions the campaign optimizes toward. Resolved here for the same
 	// reason everything else is: an unknown strategy name or a conversion action
@@ -2209,11 +2237,27 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	// A viewable CPM bid (C27 part 2) is Display's alone, and only while the deployment enables
+	// it; fenced here, campaign and group alike, so a flag-off caller hears the flag rather than
+	// the bidding plan's "use manual-cpm", which the flag would then refuse.
+	if (in.CPMBid != 0 || displayAdGroupsCarryCPMBid(in.DisplayAdGroups)) && (kind != campaignKindDisplay || !in.DisplayViewableCPM) {
+		if kind == campaignKindDisplay {
+			return nil, fmt.Errorf("google-ads: a CPM bid is not supported on %s on this deployment (viewable CPM on Display is off: GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED); omit cpmBid and every displayAdGroups cpmBid", kind)
+		}
+		return nil, fmt.Errorf("google-ads: a CPM bid is not supported on %s (viewable CPM is a Display strategy); omit cpmBid", kind)
+	}
+	cpmBidMicros, err := validateCPMBid(in.CPMBid)
+	if err != nil {
+		return nil, err
+	}
 	// Each Display group's own bid is range-checked here too, before the bidding plan, so a
 	// range error comes before a strategy one as for the campaign bid; validateDisplayAdGroups
 	// converts it again when it builds the group plan.
 	for i, g := range in.DisplayAdGroups {
 		if _, err := validateCPCBid(g.CPCBid); err != nil {
+			return nil, fmt.Errorf("google-ads: Display ad group %d: %w", i+1, err)
+		}
+		if _, err := validateCPMBid(g.CPMBid); err != nil {
 			return nil, fmt.Errorf("google-ads: Display ad group %d: %w", i+1, err)
 		}
 	}
@@ -2356,6 +2400,10 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err := validateGoogleChannelSettings(kind, in); err != nil {
 		return nil, err
 	}
+	pageFeed, err := validatePerformanceMaxPageFeed(kind, in)
+	if err != nil {
+		return nil, err
+	}
 	frequencyCaps, err := validateFrequencyCap(kind, in.FrequencyCap, in.DemandGenFrequencyCap)
 	if err != nil {
 		return nil, err
@@ -2378,6 +2426,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		},
 		creative:     display,
 		cpcBidMicros: cpcBidMicros,
+		cpmBidMicros: cpmBidMicros,
 	}, displayTargeting.excludedUserLists)
 	if err != nil {
 		return nil, err
@@ -2389,6 +2438,14 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		for _, g := range displayGroups {
 			if g.cpcBidMicros == 0 {
 				return nil, fmt.Errorf("google-ads: Display ad group %q has no CPC bid, which the %q bidding strategy requires; set CPCBid, or the group's own CPCBid", g.name, biddingManualCPC)
+			}
+		}
+	}
+	// Viewable CPM (C27 part 2) REQUIRES a bid on every ad group for the same reason.
+	if kind == campaignKindDisplay && bidding.strategy == biddingManualCPM {
+		for _, g := range displayGroups {
+			if g.cpmBidMicros == 0 {
+				return nil, fmt.Errorf("google-ads: Display ad group %q has no CPM bid, which the %q bidding strategy requires; set cpmBid, or the group's own cpmBid", g.name, biddingManualCPM)
 			}
 		}
 	}
@@ -2429,6 +2486,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		adGroups:                  adGroups,
 		negativeKeywords:          negativeKeywords,
 		cpcBidMicros:              cpcBidMicros,
+		pageFeed:                  pageFeed,
 		bidding:                   bidding,
 		startDateTime:             startDateTime,
 		endDateTime:               endDateTime,
