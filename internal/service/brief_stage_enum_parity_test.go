@@ -107,7 +107,7 @@ func TestPublishedStageEnumMatchesEmailStageNames(t *testing.T) {
 			// payload. Pinning only the write side would let someone update `BriefInput` from
 			// `emailstage.Names()` and forget this one -- recreating exactly the asymmetry this
 			// whole feature exists to close: a stage accepted on write that no lookup can name.
-			var readEnum stringEnum
+			var readEnum []string
 			for _, ops := range doc.Paths {
 				for _, op := range ops {
 					for _, prm := range op.Parameters {
@@ -181,23 +181,4 @@ func TestAudienceStagePostEventMatchesEmailStage(t *testing.T) {
 	if audience.StagePostEvent != emailstage.PostEvent {
 		t.Fatalf("audience.StagePostEvent = %q, want emailstage.PostEvent %q", audience.StagePostEvent, emailstage.PostEvent)
 	}
-}
-
-// stringEnum decodes a published enum, keeping its string members. The document also carries
-// non-string enums (the ad schedule minutes, #1079), which a []string would fail to decode; the
-// stage enums this test pins are all strings.
-type stringEnum []string
-
-func (e *stringEnum) UnmarshalJSON(b []byte) error {
-	var raw []any
-	if err := json.Unmarshal(b, &raw); err != nil {
-		return err
-	}
-	*e = (*e)[:0]
-	for _, v := range raw {
-		if s, ok := v.(string); ok {
-			*e = append(*e, s)
-		}
-	}
-	return nil
 }
