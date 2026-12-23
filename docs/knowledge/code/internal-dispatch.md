@@ -6836,4 +6836,7 @@ author, so a fresh client with the org, not the cached lever one); `GetCampaignS
 `linkedin.CheckCreativeAddFit`; a replaced creative is read with LC1's rules; the creatives are
 counted for the variant number. Then `AddCreative`, and with `activate` one
 `SetCreativeIntendedStatus(ACTIVE)`; a failure after the first write is a
-`model.LinkedInCreativeAddWriteError`.
+`model.LinkedInCreativeAddWriteError` (`NewLinkedInCreativeAddWriteError`, its cause unexported). A
+lead gen or video campaign whose feature gate is off now is `ErrLinkedInCreativeAddUnfit` (409): the
+campaign's record needs it, the request cannot omit it. The add's client caps the media waits
+(`linkedInAddImageWait`, `linkedInAddVideoWait`) so the writes fit `creativeAddCallTimeout`.

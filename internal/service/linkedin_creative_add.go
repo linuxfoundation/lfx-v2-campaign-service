@@ -38,7 +38,7 @@ func (o *Orchestrator) SupportsLinkedInCreativeAdd(platform model.Provider) bool
 }
 
 // AddLinkedInCreative adds one creative through the dispatcher's LinkedInCreativeAdder, under the
-// campaign toggle's total deadline.
+// creativeAddCallTimeout deadline.
 func (o *Orchestrator) AddLinkedInCreative(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, brief *model.CampaignBrief, add model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {
@@ -51,7 +51,7 @@ func (o *Orchestrator) AddLinkedInCreative(ctx context.Context, projectID string
 	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
 		return nil, ErrCampaignNotProvisioned
 	}
-	callCtx, cancel := context.WithTimeout(ctx, toggleCallTimeout)
+	callCtx, cancel := context.WithTimeout(ctx, creativeAddCallTimeout)
 	defer cancel()
 	start := time.Now()
 	res, aerr := adder.AddLinkedInCreative(callCtx, projectID, platform, campaign, brief, add)
@@ -64,6 +64,13 @@ func (o *Orchestrator) AddLinkedInCreative(ctx context.Context, projectID string
 	}
 	return res, nil
 }
+
+// creativeAddCallTimeout bounds the SYNCHRONOUS add on the request goroutine: reads, an upload and
+// its processing wait (the dispatcher's linkedInAddImageWait / linkedInAddVideoWait), then up to
+// three single-send writes. Stated as a relationship, like toggleCallTimeout: a replace then runs
+// the creative status lever under toggleCallTimeout, and the two together must stay under
+// constants.DefaultWriteTimeout so the caller still receives the answer.
+const creativeAddCallTimeout = 65 * time.Second
 
 // linkedInCreativeAddEnabled reports whether this deployment opted in to adding LinkedIn creatives
 // (cs#1035). Read per call; only the exact value "true" enables it.
@@ -280,6 +287,9 @@ func (s *BriefService) classifyLinkedInCreativeAddError(ctx context.Context, pro
 	case errors.Is(aerr, domain.ErrLinkedInCreativeAddUnfit):
 		slog.WarnContext(ctx, "linkedin creative add refused: the campaign cannot take it", append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.ConflictError{Code: "409", Message: refusal("this campaign cannot take a new creative here")}
+	case errors.Is(aerr, domain.ErrLinkedInCreativeAddNoTime):
+		slog.WarnContext(ctx, "linkedin creative add refused: the media took too long to process", append(logFields, "error", safeErrSummary(aerr))...)
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "LinkedIn took too long to process the new creative's image or video, so nothing was created; retry in a few minutes"}
 	case errors.Is(aerr, domain.ErrLinkedInCreativeNotInCampaign):
 		return &briefs.ConflictError{Code: "409", Message: "LinkedIn does not report the creative to replace under this campaign" + nothing}
 	case errors.Is(aerr, domain.ErrLinkedInCreativeUnwritable):

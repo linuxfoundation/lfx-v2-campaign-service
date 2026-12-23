@@ -14,6 +14,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -31,7 +32,9 @@ type liAddAPI struct {
 	campaign       string
 	existing       map[string][2]string // creative id -> campaign id, intendedStatus
 	activateStatus int
+	creativeStatus int // the creative POST's answer, 0: 201
 	mutations      []string
+	url            string
 }
 
 func (a *liAddAPI) start(t *testing.T) string {
@@ -43,6 +46,18 @@ func (a *liAddAPI) start(t *testing.T) string {
 		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
 		switch {
+		case r.Method == http.MethodPut && strings.HasPrefix(p, "/dms-uploads/"):
+			w.Header().Set("ETag", "etag-1")
+			w.WriteHeader(http.StatusCreated)
+		case r.Method == http.MethodPost && p == "/images":
+			_, _ = io.WriteString(w, `{"value":{"uploadUrl":"`+a.url+`/dms-uploads/IMG1?ut=sig","image":"urn:li:image:IMG1"}}`)
+		case r.Method == http.MethodGet && strings.HasPrefix(p, "/images/"), r.Method == http.MethodGet && strings.HasPrefix(p, "/videos/"):
+			_, _ = io.WriteString(w, `{"status":"AVAILABLE"}`)
+		case r.Method == http.MethodPost && p == "/videos" && r.URL.Query().Get("action") == "initializeUpload":
+			_, _ = io.WriteString(w, `{"value":{"uploadUrlsExpireAt":1,"video":"urn:li:video:VID1","uploadToken":"tok-1","uploadInstructions":[`+
+				`{"uploadUrl":"`+a.url+`/dms-uploads/VID1/1?sig=x","firstByte":0,"lastByte":`+fmt.Sprint(liVideoSize-1)+`}]}}`)
+		case r.Method == http.MethodPost && p == "/videos" && r.URL.Query().Get("action") == "finalizeUpload":
+			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodGet && strings.HasSuffix(p, liCampaignPath):
 			_, _ = io.WriteString(w, a.campaign)
 		case r.Method == http.MethodGet && strings.HasSuffix(p, "/adAccounts/123456789/creatives"):
@@ -62,11 +77,15 @@ func (a *liAddAPI) start(t *testing.T) string {
 			}
 			_, _ = fmt.Fprintf(w, `{"id":"urn:li:sponsoredCreative:%s","account":"urn:li:sponsoredAccount:123456789","campaign":"urn:li:sponsoredCampaign:%s","intendedStatus":"%s"}`, id, c[0], c[1])
 		case r.Method == http.MethodPost && strings.HasSuffix(p, "/posts"):
-			a.mutations = append(a.mutations, "post")
+			a.mutations = append(a.mutations, "post "+string(body))
 			w.Header().Set("x-restli-id", "urn:li:share:555")
 			w.WriteHeader(http.StatusCreated)
 		case r.Method == http.MethodPost && strings.HasSuffix(p, "/adAccounts/123456789/creatives"):
 			a.mutations = append(a.mutations, "creative "+string(body))
+			if a.creativeStatus != 0 {
+				w.WriteHeader(a.creativeStatus)
+				return
+			}
 			w.Header().Set("x-restli-id", "urn:li:sponsoredCreative:950")
 			w.WriteHeader(http.StatusCreated)
 		case r.Method == http.MethodPost && strings.Contains(p, "/creatives/urn:li:sponsoredCreative:"):
@@ -82,6 +101,7 @@ func (a *liAddAPI) start(t *testing.T) string {
 		}
 	}))
 	t.Cleanup(srv.Close)
+	a.url = srv.URL
 	return srv.URL
 }
 
@@ -127,7 +147,7 @@ func TestAddLinkedInCreative_CreatesADraftThenActivates(t *testing.T) {
 		t.Fatalf("result = %+v", res)
 	}
 	w := api.writes()
-	if len(w) != 3 || w[0] != "post" || !strings.Contains(w[1], `"intendedStatus":"DRAFT"`) || !strings.Contains(w[1], `KubeCon EU | variant-3`) ||
+	if len(w) != 3 || !strings.HasPrefix(w[0], "post ") || !strings.Contains(w[1], `"intendedStatus":"DRAFT"`) || !strings.Contains(w[1], `KubeCon EU | variant-3`) ||
 		!strings.HasPrefix(w[2], "status 950 ") || !strings.Contains(w[2], `"ACTIVE"`) {
 		t.Fatalf("writes = %q, want the dark post, a DRAFT creative named variant-3 (two exist), then ACTIVE on it", w)
 	}
@@ -150,6 +170,7 @@ func TestAddLinkedInCreative_UnconfirmedActivationNamesTheCreative(t *testing.T)
 // Every refusal is decided before anything is written.
 func TestAddLinkedInCreative_RefusesBeforeAnyWrite(t *testing.T) {
 	t.Setenv(constants.EnvLinkedInAdsLeadGenEnabled, "true")
+	t.Setenv(constants.EnvLinkedInAdsVideoEnabled, "true")
 	for name, tc := range map[string]struct {
 		campaign string
 		snapshot string
@@ -203,6 +224,101 @@ func TestAddLinkedInCreative_RefusesBeforeAnyWrite(t *testing.T) {
 			_, err := liAddDispatcher(t, api).AddLinkedInCreative(context.Background(), "proj", model.ProviderLinkedInAds, row, liAddBrief(), add)
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
+			}
+			if w := api.writes(); len(w) != 0 {
+				t.Fatalf("writes = %q, want none", w)
+			}
+		})
+	}
+}
+
+// liAddAssets serves one stored asset for liAddBrief's brief.
+func liAddAssets(asset *model.CreativeAsset) *scopedCreativeAssets {
+	return &scopedCreativeAssets{projectID: "proj", briefID: "b1", assetID: msAssetID, asset: asset}
+}
+
+// The dispatcher's own wiring of a stored image, a video campaign and a lead gen campaign, each
+// through to the writes LinkedIn receives.
+func TestAddLinkedInCreative_BuildsFromTheCampaignsRecord(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsLeadGenEnabled, "true")
+	t.Setenv(constants.EnvLinkedInAdsVideoEnabled, "true")
+	leadGenCampaign := liCampaignJSON(replace(`"objectiveType":"WEBSITE_CONVERSION"`, `"objectiveType":"LEAD_GENERATION"`))
+	for name, tc := range map[string]struct {
+		campaign, snapshot string
+		asset              *model.CreativeAsset
+		mut                func(*model.LinkedInCreativeAdd)
+		post, creative     string // a fragment each write must carry
+	}{
+		"stored image, upper-case id": {snapshot: liImageSnapshot,
+			asset: &model.CreativeAsset{ID: msAssetID, MimeType: model.MimeTypePNG, Bytes: msTestPNG(t, 1200, 627)},
+			mut:   func(a *model.LinkedInCreativeAdd) { a.ImageAssetID = strings.ToUpper(msAssetID) },
+			post:  `"thumbnail":"urn:li:image:IMG1"`, creative: `"intendedStatus":"DRAFT"`},
+		"video campaign": {snapshot: `{"variants":[{"videoAssetId":"` + msAssetID + `"}]}`,
+			asset: &model.CreativeAsset{ID: msAssetID, MimeType: model.MimeTypeMP4, Bytes: liTestMP4(liVideoSize)},
+			mut:   func(a *model.LinkedInCreativeAdd) { a.VideoAssetID = msAssetID },
+			post:  `"urn:li:video:VID1"`, creative: `"intendedStatus":"DRAFT"`},
+		"lead gen campaign": {campaign: leadGenCampaign, snapshot: `{"objective":"lead_generation","leadGenForm":"42","leadGenCallToAction":"REGISTER"}`,
+			creative: `urn:li:adForm:42`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			campaign := tc.campaign
+			if campaign == "" {
+				campaign = liCampaignJSON()
+			}
+			api := &liAddAPI{campaign: campaign}
+			d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{},
+				linkedin.WithBaseURL(api.start(t)), linkedin.WithClock(liScheduleNow),
+				linkedin.WithImagePolling(time.Millisecond, time.Second), linkedin.WithVideoPolling(time.Millisecond, time.Second))
+			if tc.asset != nil {
+				d.SetCreativeAssetRepo(liAddAssets(tc.asset))
+			}
+			add := liAdd()
+			if tc.mut != nil {
+				tc.mut(&add)
+			}
+			res, err := d.AddLinkedInCreative(context.Background(), "proj", model.ProviderLinkedInAds, liAddRow(tc.snapshot), liAddBrief(), add)
+			if err != nil {
+				t.Fatalf("AddLinkedInCreative: %v", err)
+			}
+			if res.CreativeID != "950" || res.IntendedStatus != "DRAFT" {
+				t.Fatalf("result = %+v", res)
+			}
+			w := api.writes()
+			if len(w) != 2 || !strings.Contains(w[0], tc.post) || !strings.Contains(w[1], tc.creative) {
+				t.Fatalf("writes = %q, want a post carrying %s and a creative carrying %s", w, tc.post, tc.creative)
+			}
+		})
+	}
+}
+
+// A creative POST that fails after the dark post exists names the post, unconfirmed on a 5xx.
+func TestAddLinkedInCreative_CreativeFailureNamesThePost(t *testing.T) {
+	api := &liAddAPI{campaign: liCampaignJSON(), creativeStatus: http.StatusBadGateway}
+	_, err := liAddDispatcher(t, api).AddLinkedInCreative(context.Background(), "proj", model.ProviderLinkedInAds, liAddRow(liImageSnapshot), liAddBrief(), liAdd())
+	var we *model.LinkedInCreativeAddWriteError
+	if !errors.As(err, &we) || we.PostURN != "urn:li:share:555" || !we.CreativeUnconfirmed || we.CreativeID != "" {
+		t.Fatalf("err = %v, want a write error naming urn:li:share:555 with the creative unconfirmed", err)
+	}
+	if n := len(api.writes()); n != 2 {
+		t.Fatalf("%d writes, want 2 (the creative POST sent once)", n)
+	}
+}
+
+// A feature gate turned off since the create is the campaign's condition (409), not the request's.
+func TestAddLinkedInCreative_DisabledGateIsTheCampaigns(t *testing.T) {
+	for name, snapshot := range map[string]string{
+		"lead gen off": `{"objective":"lead_generation","leadGenForm":"42"}`,
+		"video off":    `{"variants":[{"videoAssetId":"` + msAssetID + `"}]}`,
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Setenv(constants.EnvLinkedInAdsLeadGenEnabled, "")
+			t.Setenv(constants.EnvLinkedInAdsVideoEnabled, "")
+			api := &liAddAPI{campaign: liCampaignJSON()}
+			add := liAdd()
+			add.VideoAssetID = msAssetID
+			_, err := liAddDispatcher(t, api).AddLinkedInCreative(context.Background(), "proj", model.ProviderLinkedInAds, liAddRow(snapshot), liAddBrief(), add)
+			if !errors.Is(err, domain.ErrLinkedInCreativeAddUnfit) || errors.Is(err, domain.ErrLinkedInCreativeAddInvalid) {
+				t.Fatalf("err = %v, want ErrLinkedInCreativeAddUnfit only", err)
 			}
 			if w := api.writes(); len(w) != 0 {
 				t.Fatalf("writes = %q, want none", w)

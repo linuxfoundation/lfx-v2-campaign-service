@@ -3172,7 +3172,10 @@ page, assets). Adding records nothing on the row (`VerifyClaimedVersion`). A rep
 the claim and then calls `ToggleLinkedinCreativeStatus` itself at the verified ETag, so the old
 creative's pause is recorded by LC1's machinery; a failed pause keeps its status code and says the
 new creative WAS added (`linkedInReplacePauseErr`). `linkedInCreativeAddWriteErr` names what exists
-after a write failed, holding the claim for the cooldown when an outcome is unknown.
+after a write failed, holding the claim for the cooldown when an outcome is unknown. The dispatch
+runs under `creativeAddCallTimeout` (65 s), which with a replace's `toggleCallTimeout` stays under
+`constants.DefaultWriteTimeout`; media that took too long (`ErrLinkedInCreativeAddNoTime`) is 503
+saying nothing was created.
 
 ## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
 

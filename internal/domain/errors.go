@@ -968,6 +968,10 @@ var (
 	// before anything was sent.
 	ErrLinkedInCreativeAddUnfit = errors.New("the linkedin campaign cannot take a new creative here")
 
+	// ErrLinkedInCreativeAddNoTime indicates an add whose media took so long to process that too
+	// little of the request's deadline was left to write; nothing was created. Mapped to 503.
+	ErrLinkedInCreativeAddNoTime = errors.New("the new creative's media took too long to process; nothing was created")
+
 	// ErrLinkedInHeldCreativeActive refuses a LinkedIn campaign ACTIVATE when a creative the row
 	// holds as deliberately paused is ACTIVE on LinkedIn: activating the campaign would let it
 	// serve, so nothing is written; mapped to 409 (cs#982). The operator pauses the creative, or

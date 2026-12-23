@@ -183,11 +183,12 @@ func TestAddLinkedinCreative_RefusalsAreTheRequestsOrTheCampaigns(t *testing.T) 
 		code int
 		want string
 	}{
-		"invalid":  {err: errors.Join(domain.ErrLinkedInCreativeAddInvalid, domain.PreflightRefusalf("variant-1 headline is required")), code: 400, want: "headline is required — nothing was added"},
-		"unfit":    {err: errors.Join(domain.ErrLinkedInCreativeAddUnfit, domain.PreflightRefusalf("the campaign is a TEXT_AD campaign")), code: 409, want: "TEXT_AD"},
-		"adopted":  {err: domain.ErrLinkedInCreativeAdopted, code: 409, want: "adopted"},
-		"not ours": {err: domain.ErrLinkedInCreativeNotInCampaign, code: 409, want: "creative to replace"},
-		"upstream": {err: context.DeadlineExceeded, code: 503, want: "could not be added"},
+		"invalid":        {err: errors.Join(domain.ErrLinkedInCreativeAddInvalid, domain.PreflightRefusalf("variant-1 headline is required")), code: 400, want: "headline is required — nothing was added"},
+		"unfit":          {err: errors.Join(domain.ErrLinkedInCreativeAddUnfit, domain.PreflightRefusalf("the campaign is a TEXT_AD campaign")), code: 409, want: "TEXT_AD"},
+		"adopted":        {err: domain.ErrLinkedInCreativeAdopted, code: 409, want: "adopted"},
+		"not ours":       {err: domain.ErrLinkedInCreativeNotInCampaign, code: 409, want: "creative to replace"},
+		"upstream":       {err: context.DeadlineExceeded, code: 503, want: "could not be added"},
+		"media too slow": {err: errors.Join(domain.ErrLinkedInCreativeAddNoTime, context.DeadlineExceeded), code: 503, want: "took too long to process"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := &liAddDispatcher{addErr: tc.err}

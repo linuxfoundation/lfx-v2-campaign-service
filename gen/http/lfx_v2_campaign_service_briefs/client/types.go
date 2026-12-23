@@ -269,8 +269,8 @@ type AddLinkedinCreativeRequestBody struct {
 	Headline string `form:"headline" json:"headline" xml:"headline"`
 	// Optional article description (not on a video), cut to 300 characters.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// Optional call-to-action label, one of the create's (LEARN_MORE, REGISTER,
-	// ...). Not on a lead generation campaign.
+	// Optional call-to-action label, one of the create's. Not on a lead generation
+	// campaign.
 	CallToAction *string `form:"call_to_action,omitempty" json:"call_to_action,omitempty" xml:"call_to_action,omitempty"`
 	// Optional creative name; default "<event> | variant-<n>".
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`

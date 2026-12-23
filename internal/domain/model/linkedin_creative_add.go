@@ -38,26 +38,33 @@ type LinkedInCreativeAddResult struct {
 //     (CreativeUnconfirmed false) or its outcome is unknown (true).
 //   - both empty: the dark post's own outcome is unknown.
 //
-// Err is the upstream failure, for logs only: never returned to a client.
+// The upstream failure is unexported (NewLinkedInCreativeAddWriteError sets it) and reachable only
+// through Unwrap: for logs, never returned to a client, and never walked by a reflecting logger.
 type LinkedInCreativeAddWriteError struct {
 	PostURN             string
 	CreativeID          string
 	CreativeUnconfirmed bool
 	ActivateUnconfirmed bool
-	Err                 error
+	err                 error
 }
 
 func (e *LinkedInCreativeAddWriteError) Error() string {
 	switch {
 	case e.CreativeID != "":
-		return "the new linkedin creative " + e.CreativeID + " exists as a draft, but activating it failed: " + errText(e.Err)
+		return "the new linkedin creative " + e.CreativeID + " exists as a draft, but activating it failed: " + errText(e.err)
 	case e.PostURN != "" && e.CreativeUnconfirmed:
-		return "the dark post " + e.PostURN + " exists and the creative's outcome is unconfirmed: " + errText(e.Err)
+		return "the dark post " + e.PostURN + " exists and the creative's outcome is unconfirmed: " + errText(e.err)
 	case e.PostURN != "":
-		return "the dark post " + e.PostURN + " exists, but linkedin refused the creative: " + errText(e.Err)
+		return "the dark post " + e.PostURN + " exists, but linkedin refused the creative: " + errText(e.err)
 	default:
-		return "the new creative's dark post is unconfirmed (it may exist): " + errText(e.Err)
+		return "the new creative's dark post is unconfirmed (it may exist): " + errText(e.err)
 	}
 }
 
-func (e *LinkedInCreativeAddWriteError) Unwrap() error { return e.Err }
+func (e *LinkedInCreativeAddWriteError) Unwrap() error { return e.err }
+
+// NewLinkedInCreativeAddWriteError returns the write error with its upstream cause.
+func NewLinkedInCreativeAddWriteError(postURN, creativeID string, creativeUnconfirmed, activateUnconfirmed bool, cause error) *LinkedInCreativeAddWriteError {
+	return &LinkedInCreativeAddWriteError{PostURN: postURN, CreativeID: creativeID,
+		CreativeUnconfirmed: creativeUnconfirmed, ActivateUnconfirmed: activateUnconfirmed, err: cause}
+}

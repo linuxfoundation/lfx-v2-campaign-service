@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
@@ -74,25 +75,34 @@ type CreativeAddResult struct {
 // CreativeAddError is an add that failed AFTER something may exist on LinkedIn: PostURN names a
 // dark post that exists ("" when its own creation is what failed), and Unconfirmed reports that the
 // failed write may have committed (a dark post, or a creative, may exist that this service cannot
-// name). Err is the upstream failure, for logs only.
+// name). The upstream failure is unexported and reachable only through Unwrap, so a reflecting
+// or JSON logger cannot walk into an apiError's body.
 type CreativeAddError struct {
 	PostURN     string
 	Unconfirmed bool
-	Err         error
+	err         error
 }
 
 func (e *CreativeAddError) Error() string {
 	switch {
 	case e.PostURN != "" && e.Unconfirmed:
-		return fmt.Sprintf("linkedin: dark post %s was created, but the creative's outcome is unconfirmed (it may exist): %v", e.PostURN, e.Err)
+		return fmt.Sprintf("linkedin: dark post %s was created, but the creative's outcome is unconfirmed (it may exist): %v", e.PostURN, e.err)
 	case e.PostURN != "":
-		return fmt.Sprintf("linkedin: dark post %s was created, but LinkedIn refused the creative: %v", e.PostURN, e.Err)
+		return fmt.Sprintf("linkedin: dark post %s was created, but LinkedIn refused the creative: %v", e.PostURN, e.err)
 	default:
-		return fmt.Sprintf("linkedin: the dark post's outcome is unconfirmed (it may exist): %v", e.Err)
+		return fmt.Sprintf("linkedin: the dark post's outcome is unconfirmed (it may exist): %v", e.err)
 	}
 }
 
-func (e *CreativeAddError) Unwrap() error { return e.Err }
+func (e *CreativeAddError) Unwrap() error { return e.err }
+
+// CreativeAddWriteReserve is the least time AddCreative must have left on its context's deadline
+// when the media is ready, to send the dark post and the creative. Below it nothing is written.
+const CreativeAddWriteReserve = 20 * time.Second
+
+// ErrCreativeAddNoTime marks an add refused after its uploads because too little of the deadline
+// remained for the writes. No dark post or creative was created.
+var ErrCreativeAddNoTime = errors.New("linkedin: the media took too long to process; no dark post or creative was created")
 
 // ErrCreativeAddInvalid marks a new creative refused before anything was sent.
 var ErrCreativeAddInvalid = errors.New("linkedin: the new creative is not valid")
@@ -175,6 +185,12 @@ func (c *Client) AddCreative(ctx context.Context, in CreativeAddInput) (*Creativ
 		out.MediaURN = videoURN
 	}
 
+	// Uploads and their processing wait spend the caller's deadline; a write started with too little
+	// of it left would be cancelled mid-flight and leave an UNCONFIRMED dark post or creative. Refuse
+	// before the first write instead (an uploaded asset nobody references is harmless).
+	if dl, ok := ctx.Deadline(); ok && time.Until(dl) < CreativeAddWriteReserve {
+		return nil, fmt.Errorf("%w: %s left after the media was processed", ErrCreativeAddNoTime, time.Until(dl).Round(time.Second))
+	}
 	once := withSendOnce(ctx)
 	destURL := BuildUTMURL(in.RegistrationURL, in.HSToken, in.CampaignName, in.VariantIndex)
 	var postURN string
@@ -185,7 +201,7 @@ func (c *Client) AddCreative(ctx context.Context, in CreativeAddInput) (*Creativ
 	}
 	if err != nil {
 		if createOutcomeAmbiguous(err) {
-			return nil, &CreativeAddError{Unconfirmed: true, Err: err}
+			return nil, &CreativeAddError{Unconfirmed: true, err: err}
 		}
 		return nil, fmt.Errorf("linkedin: LinkedIn refused the new creative's dark post (nothing was created): %w", err)
 	}
@@ -194,11 +210,11 @@ func (c *Client) AddCreative(ctx context.Context, in CreativeAddInput) (*Creativ
 	name := creativeName(normalizeEventName(in.EventName), in.VariantIndex-1, v)
 	urn, err := c.createCreative(once, accountID, in.CampaignID, postURN, name, in.LeadGen)
 	if err != nil {
-		return nil, &CreativeAddError{PostURN: postURN, Unconfirmed: createOutcomeAmbiguous(err), Err: err}
+		return nil, &CreativeAddError{PostURN: postURN, Unconfirmed: createOutcomeAmbiguous(err), err: err}
 	}
 	id := trailingID(urn)
 	if ValidateCreativeID(id) != nil {
-		return nil, &CreativeAddError{PostURN: postURN, Unconfirmed: true, Err: fmt.Errorf("creative creation returned an id %q that is not a creative id", urn)}
+		return nil, &CreativeAddError{PostURN: postURN, Unconfirmed: true, err: fmt.Errorf("creative creation returned an id %q that is not a creative id", urn)}
 	}
 	out.CreativeID = id
 	return out, nil

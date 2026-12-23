@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -76,6 +77,16 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 		ImageAssetID: strings.TrimSpace(add.ImageAssetID),
 		VideoAssetID: strings.TrimSpace(add.VideoAssetID),
 	}
+	// The create's gates refuse a disabled feature as the REQUEST's (omit it); here the campaign's
+	// own record is what needs the feature, so a gate turned off since the create is the campaign's.
+	if snap.Objective == linkedinObjectiveLeadGeneration && !linkedinLeadGenEnabled() {
+		return nil, fmt.Errorf("%s: %w", op, errors.Join(domain.ErrLinkedInCreativeAddUnfit,
+			domain.PreflightRefusalf("this is a lead generation campaign, and its creatives need LINKEDIN_ADS_LEAD_GEN_ENABLED, which is off on this deployment; add the creative in LinkedIn Campaign Manager, or ask an operator to enable it")))
+	}
+	if video && !linkedinVideoEnabled() {
+		return nil, fmt.Errorf("%s: %w", op, errors.Join(domain.ErrLinkedInCreativeAddUnfit,
+			domain.PreflightRefusalf("this is a video campaign, and its creatives need LINKEDIN_ADS_VIDEO_ENABLED, which is off on this deployment; add the creative in LinkedIn Campaign Manager, or ask an operator to enable it")))
+	}
 	cfg := linkedinConfig{Variants: []linkedin.CreativeVariant{variant}, Objective: snap.Objective,
 		LeadGenForm: snap.LeadGenForm, LeadGenCallToAction: snap.LeadGenCallToAction, Format: snap.Format}
 	leadGen, err := linkedinLeadGen(cfg, linkedin.DeliveryOptions{})
@@ -140,7 +151,13 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 		DefaultAccountID: accountID,
 		DefaultOrgID:     orgID,
 		Accounts:         []linkedin.Account{{AccountID: accountID, OrgID: orgID, Label: res.label}},
-	}, d.opts...)
+	}, append([]linkedin.Option{
+		// The create's processing waits are sized for its two-minute provider call; this one runs
+		// on the request (creativeAddCallTimeout), so its waits leave room for the writes
+		// (linkedin.CreativeAddWriteReserve). A client option from d.opts still wins.
+		linkedin.WithImagePolling(0, linkedInAddImageWait),
+		linkedin.WithVideoPolling(0, linkedInAddVideoWait),
+	}, d.opts...)...)
 	readFailed := func(what string, rerr error) error {
 		werr := fmt.Errorf("%s: %s: %w (nothing was changed)", op, what, rerr)
 		if linkedinConnectionDefect(rerr) {
@@ -211,7 +228,9 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 		var ae *linkedin.CreativeAddError
 		switch {
 		case errors.As(err, &ae):
-			return nil, &model.LinkedInCreativeAddWriteError{PostURN: ae.PostURN, CreativeUnconfirmed: ae.Unconfirmed, Err: err}
+			return nil, model.NewLinkedInCreativeAddWriteError(ae.PostURN, "", ae.Unconfirmed, false, err)
+		case errors.Is(err, linkedin.ErrCreativeAddNoTime):
+			return nil, fmt.Errorf("%s: %w", op, errors.Join(domain.ErrLinkedInCreativeAddNoTime, err))
 		case errors.Is(err, linkedin.ErrCreativeAddInvalid):
 			return nil, fmt.Errorf("%s: %w", op, errors.Join(domain.ErrLinkedInCreativeAddInvalid, err))
 		case linkedinConnectionDefect(err):
@@ -224,12 +243,18 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 		return result, nil
 	}
 	if werr := client.SetCreativeIntendedStatus(ctx, out.CreativeID, linkedin.StatusActive); werr != nil {
-		return nil, &model.LinkedInCreativeAddWriteError{PostURN: out.PostURN, CreativeID: out.CreativeID,
-			ActivateUnconfirmed: linkedin.IsOutcomeUnconfirmed(werr), Err: werr}
+		return nil, model.NewLinkedInCreativeAddWriteError(out.PostURN, out.CreativeID, false, linkedin.IsOutcomeUnconfirmed(werr), werr)
 	}
 	result.IntendedStatus = linkedin.StatusActive
 	return result, nil
 }
+
+// linkedInAddImageWait and linkedInAddVideoWait bound the add's media processing waits. With the
+// uploads they must leave linkedin.CreativeAddWriteReserve of creativeAddCallTimeout for the writes.
+const (
+	linkedInAddImageWait = 25 * time.Second
+	linkedInAddVideoWait = 35 * time.Second
+)
 
 // textOnly is v without its stored-asset ids, so the pre-load ValidateCreativeAdd checks its copy,
 // name and call to action, not whether an asset map holds them.

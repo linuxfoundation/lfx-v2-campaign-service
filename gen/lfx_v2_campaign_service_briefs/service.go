@@ -1558,16 +1558,17 @@ type Service interface {
 	// write lock is held for the call. THE NEW CREATIVE MUST MATCH THE CAMPAIGN'S
 	// FORMAT, decided before anything is created: the campaign's recorded create
 	// must be a single image / article one (or a video one, whose new creative
-	// must be a video and which needs LINKEDIN_ADS_VIDEO_ENABLED); text ad,
+	// must be a video; 409 while LINKEDIN_ADS_VIDEO_ENABLED is off); text ad,
 	// carousel, document and boost campaigns are 409. The campaign is then READ:
 	// one LinkedIn reports ARCHIVED, COMPLETED or terminal, as another type than
 	// Sponsored Content, or with a format or objective that does not match its
 	// record is 409. A lead generation campaign's creative gets the Lead Gen Form
-	// button its create recorded (call_to_action is then 400). ADOPTED campaigns
-	// are 409. A campaign under another ad account than the connection's is 409.
-	// `activate` true sends ONE intendedStatus ACTIVE on the new creative after it
-	// is created. REPLACE: `replaces_creative_id` names a creative of this
-	// campaign to pause once the new one is ACTIVE; it needs `activate` true and
+	// button its create recorded (call_to_action is then 400; 409 while
+	// LINKEDIN_ADS_LEAD_GEN_ENABLED is off). ADOPTED campaigns are 409. A campaign
+	// under another ad account than the connection's is 409. `activate` true sends
+	// ONE intendedStatus ACTIVE on the new creative after it is created. REPLACE:
+	// `replaces_creative_id` names a creative of this campaign to pause once the
+	// new one is ACTIVE; it needs `activate` true and
 	// LINKEDIN_ADS_CREATIVE_STATUS_ENABLED (400 otherwise), and is READ before
 	// anything is created (409 when LinkedIn reports it under another campaign, or
 	// archived, cancelled or removed). After the new creative is confirmed ACTIVE,
@@ -1576,16 +1577,18 @@ type Service interface {
 	// answered with toggle-linkedin-creative-status's status code and a message
 	// that says the new creative WAS added and is ACTIVE. So the campaign is never
 	// left with no active creative; note LinkedIn reviews the new creative before
-	// it serves. Every write is sent once and never retried. A dark post LinkedIn
-	// definitely refused is 503 saying nothing was created. A dark post or
-	// creative whose outcome is unknown is 503 saying it may exist (no idempotency
-	// lookup: check Campaign Manager before retrying) and the write lock is held
-	// for a cooldown; a creative LinkedIn refused after its dark post exists is
-	// 503 naming the post; an ACTIVE write that failed is 503 naming the new DRAFT
-	// creative (UNCONFIRMED when it may have applied). No LinkedIn connection is
-	// 404; an unusable connection or one with no ad account or org is 409; a
-	// problem with the LF system connection, stored-credential decryption or this
-	// service itself is 500. Any platform but LinkedIn is 400.
+	// it serves. Every write is sent once and never retried. An image or video
+	// LinkedIn is still processing too close to the request's deadline is 503
+	// saying nothing was created (no write is started without time to finish it).
+	// A dark post LinkedIn definitely refused is 503 saying nothing was created. A
+	// dark post or creative whose outcome is unknown is 503 saying it may exist
+	// (no idempotency lookup: check Campaign Manager before retrying) and the
+	// write lock is held for a cooldown; a creative LinkedIn refused after its
+	// dark post exists is 503 naming the post; an ACTIVE write that failed is 503
+	// naming the new DRAFT creative (UNCONFIRMED when it may have applied). No
+	// LinkedIn connection is 404; an unusable connection or one with no ad account
+	// or org is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but LinkedIn is 400.
 	AddLinkedinCreative(context.Context, *AddLinkedinCreativePayload) (res *LinkedinCreativeAdd, err error)
 	// Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW
 	// promoted post the way the create authors an image post (always an IMAGE
@@ -2118,8 +2121,8 @@ type AddLinkedinCreativePayload struct {
 	Headline string
 	// Optional article description (not on a video), cut to 300 characters.
 	Description *string
-	// Optional call-to-action label, one of the create's (LEARN_MORE, REGISTER,
-	// ...). Not on a lead generation campaign.
+	// Optional call-to-action label, one of the create's. Not on a lead generation
+	// campaign.
 	CallToAction *string
 	// Optional creative name; default "<event> | variant-<n>".
 	Name *string

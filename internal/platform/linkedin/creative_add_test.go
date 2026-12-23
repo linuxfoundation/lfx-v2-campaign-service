@@ -143,6 +143,27 @@ func TestAddCreative_Failures(t *testing.T) {
 	}
 }
 
+// Too little of the deadline left once the media is ready: nothing is written, rather than a write
+// cancelled mid-flight into an UNCONFIRMED dark post or creative.
+func TestAddCreative_RefusesWithoutTimeToWrite(t *testing.T) {
+	c, bodies := creativeAddServer(t, 0, 0)
+	ctx, cancel := context.WithTimeout(context.Background(), CreativeAddWriteReserve/2)
+	defer cancel()
+	_, err := c.AddCreative(ctx, addInput())
+	if !errors.Is(err, ErrCreativeAddNoTime) {
+		t.Fatalf("err = %v, want ErrCreativeAddNoTime", err)
+	}
+	if b := bodies(); len(b) != 0 {
+		t.Fatalf("sent %v, want nothing", b)
+	}
+	// With room left it proceeds.
+	ctx2, cancel2 := context.WithTimeout(context.Background(), 2*CreativeAddWriteReserve)
+	defer cancel2()
+	if _, err := c.AddCreative(ctx2, addInput()); err != nil {
+		t.Fatalf("with time left: %v", err)
+	}
+}
+
 func TestValidateCreativeAdd(t *testing.T) {
 	for name, mut := range map[string]func(*CreativeAddInput){
 		"dash-only headline":       func(in *CreativeAddInput) { in.Variant.Headline = " — " },

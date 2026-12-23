@@ -269,8 +269,8 @@ type AddLinkedinCreativeRequestBody struct {
 	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
 	// Optional article description (not on a video), cut to 300 characters.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
-	// Optional call-to-action label, one of the create's (LEARN_MORE, REGISTER,
-	// ...). Not on a lead generation campaign.
+	// Optional call-to-action label, one of the create's. Not on a lead generation
+	// campaign.
 	CallToAction *string `form:"call_to_action,omitempty" json:"call_to_action,omitempty" xml:"call_to_action,omitempty"`
 	// Optional creative name; default "<event> | variant-<n>".
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
@@ -21096,6 +21096,11 @@ func ValidateAddLinkedinCreativeRequestBody(body *AddLinkedinCreativeRequestBody
 	if body.Description != nil {
 		if utf8.RuneCountInString(*body.Description) > 1000 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.description", *body.Description, utf8.RuneCountInString(*body.Description), 1000, false))
+		}
+	}
+	if body.CallToAction != nil {
+		if !(*body.CallToAction == "APPLY" || *body.CallToAction == "DOWNLOAD" || *body.CallToAction == "VIEW_QUOTE" || *body.CallToAction == "LEARN_MORE" || *body.CallToAction == "SIGN_UP" || *body.CallToAction == "SUBSCRIBE" || *body.CallToAction == "REGISTER" || *body.CallToAction == "JOIN" || *body.CallToAction == "ATTEND" || *body.CallToAction == "REQUEST_DEMO" || *body.CallToAction == "SEE_MORE" || *body.CallToAction == "BUY_NOW" || *body.CallToAction == "SHOP_NOW") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.call_to_action", *body.CallToAction, []any{"APPLY", "DOWNLOAD", "VIEW_QUOTE", "LEARN_MORE", "SIGN_UP", "SUBSCRIBE", "REGISTER", "JOIN", "ATTEND", "REQUEST_DEMO", "SEE_MORE", "BUY_NOW", "SHOP_NOW"}))
 		}
 	}
 	if body.Name != nil {
