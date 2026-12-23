@@ -6831,6 +6831,18 @@ or the outcome is unconfirmed (503). The service holds the campaign's write clai
 mutate and re-read, and after an unconfirmed write keeps it for `unconfirmedLockCooldown`. Nothing is
 persisted.
 
+**Google Ads ad text change (C17 step 2, #1101).** `googleads_ad_text.go` makes `GoogleAdsDispatcher` a
+`service.GoogleAdTextReader` and `service.GoogleAdTextWriter`, with the ad schedule change's guards and
+order. `WriteGoogleAdText` refuses (400) while `GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` is not exactly
+`"true"` or an id is not numeric; refuses (409) a campaign without creation evidence, REMOVED or with no
+reported status, an ad Google does not list under the named ad group of the campaign, a REMOVED ad or ad
+group, and any ad type other than responsive search, responsive display and Demand Gen multi-asset;
+reads the ad (`GetAdText`) and plans with `googleads.PlanAdTextChange` (400 for the create's text rules
+or a field the type lacks). No change sends nothing; otherwise one `UpdateAdText` and a re-read, which
+must show the changed fields as planned or the outcome is unconfirmed (503). The service holds the
+campaign's write claim across the read, mutate and re-read, and after an unconfirmed write keeps it for
+`unconfirmedLockCooldown`. Nothing is persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
