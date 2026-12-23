@@ -5003,6 +5003,157 @@ func BuildUpdateGoogleCampaignAssetsPayload(lfxV2CampaignServiceBriefsUpdateGoog
 	return v, nil
 }
 
+// BuildGetGoogleSearchThemesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-google-search-themes endpoint from CLI
+// flags.
+func BuildGetGoogleSearchThemesPayload(lfxV2CampaignServiceBriefsGetGoogleSearchThemesProjectID *string, lfxV2CampaignServiceBriefsGetGoogleSearchThemesBriefID *string, lfxV2CampaignServiceBriefsGetGoogleSearchThemesCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleSearchThemesBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetGoogleSearchThemesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetGoogleSearchThemesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetGoogleSearchThemesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetGoogleSearchThemesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildUpdateGoogleSearchThemesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs update-google-search-themes endpoint from CLI
+// flags.
+func BuildUpdateGoogleSearchThemesPayload(lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBody *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesProjectID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBriefID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesCampaignID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesAssetGroupID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBearerToken *string) (*lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload, error) {
+	var err error
+	var body UpdateGoogleSearchThemesRequestBody
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"clear_search_themes\": false,\n      \"search_themes\": [\n         \"kubecon\",\n         \"cloud native\"\n      ]\n   }'")
+		}
+		if len(body.SearchThemes) > 50 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes", body.SearchThemes, len(body.SearchThemes), 50, false))
+		}
+		for _, e := range body.SearchThemes {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
+			if utf8.RuneCountInString(e) > 80 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 80, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var assetGroupID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesAssetGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --asset-group-id")
+		}
+		assetGroupID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesAssetGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("asset_group_id", assetGroupID, "^[0-9]+$"))
+		if utf8.RuneCountInString(assetGroupID) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("asset_group_id", assetGroupID, utf8.RuneCountInString(assetGroupID), 20, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload{
+		ClearSearchThemes: body.ClearSearchThemes,
+	}
+	if body.SearchThemes != nil {
+		v.SearchThemes = make([]string, len(body.SearchThemes))
+		for i, val := range body.SearchThemes {
+			v.SearchThemes[i] = val
+		}
+	}
+	{
+		var zero bool
+		if v.ClearSearchThemes == zero {
+			v.ClearSearchThemes = false
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AssetGroupID = assetGroupID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetCampaignConversionsByActionPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-conversions-by-action endpoint
 // from CLI flags.

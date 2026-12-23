@@ -1531,6 +1531,16 @@ openssl rand -base64 32
   otherwise the PUT answers 400 before Google is contacted. The GET is not
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_ASSET_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to changing a live Performance Max asset group's search
+  themes (C20, #1076): `PUT .../campaigns/{campaign_id}/google-asset-groups/{asset_group_id}/search-themes`
+  (`update-google-search-themes`) reads the group's current themes and sends
+  what to remove and what to create in one `assetGroupSignals:mutate`. The
+  create's theme rules apply, including at most 50 per asset group. Only the
+  exact value `true` enables it; otherwise the PUT answers 400 before Google is
+  contacted. The GET (`get-google-search-themes`) is not gated. The chart sets
+  it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn
