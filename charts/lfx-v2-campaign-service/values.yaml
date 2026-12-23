@@ -1396,6 +1396,14 @@ app:
     GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to Display placement, topic and keyword targeting at
+    # create (C25, #1088): googleAdsConfig.displayPlacements, displayTopics and
+    # displayKeywords, sent as positive criteria on the Display ad group. Off until a
+    # validateOnly probe accepts them; while off, the three are refused before anything
+    # upstream exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to googleAdsConfig.excludedAgeRanges on a Performance
     # Max create (C10, #1010), sent as negative ageRange campaign criteria. Gender
     # exclusions stay refused on PMax. Off until a validateOnly probe accepts it;

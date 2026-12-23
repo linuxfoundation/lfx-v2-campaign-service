@@ -366,6 +366,19 @@ type CampaignInput struct {
 	// channel. A scheme, path, query or port is refused rather than stripped — see
 	// validateExcludedPlacements.
 	ExcludedPlacements []string
+	// DisplayPlacements, DisplayTopics and DisplayKeywords are the Display ad group's POSITIVE
+	// content targeting (C25, #1088): websites as bare domains (the ExcludedPlacements shape
+	// rules), Google topic constants as topicConstants/{id}, and contextual keyword texts sent
+	// BROAD. Each becomes a targeting criterion on the single Display ad group. DISPLAY ONLY,
+	// refused beside DisplayAdGroups, and refused unless DisplayContentTargeting is set. See
+	// display_content_targeting.go.
+	DisplayPlacements []string
+	DisplayTopics     []string
+	DisplayKeywords   []string
+	// DisplayContentTargeting is GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED, set by the
+	// dispatcher, not the caller (C25): without it the three lists above are refused before the
+	// budget.
+	DisplayContentTargeting bool
 	// ExcludedAudienceSegments are EXISTING user lists on this campaign's own account
 	// (customers/{id}/userLists/{id}) excluded from the whole campaign, as CAMPAIGN-level
 	// negative user-list criteria, so they cover every ad group (#475). DISPLAY AND SEARCH
@@ -817,6 +830,9 @@ type CampaignResult struct {
 	// Empty is ambiguous in the three ways GeoCriterionIDs documents below.
 	KeywordCriteriaIDs  []string `json:"keywordCriteriaIds,omitempty"`
 	AudienceCriteriaIDs []string `json:"audienceCriteriaIds,omitempty"`
+	// ContentCriteriaIDs are the Display ad group's placement, topic and keyword criteria
+	// (C25, #1088), set by createDisplayContentCriteria.
+	ContentCriteriaIDs []string `json:"contentCriteriaIds,omitempty"`
 	// DemandGenDemographicAudience is the resource name of the Audience created, or reused
 	// from an earlier attempt, for CampaignInput.DemandGenDemographics (#498), before the
 	// budget. Set on every partial past that step, so a reconciler can find it; each Demand
@@ -2320,6 +2336,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 			customAffinities:  displayTargeting.customAffinities,
 			userInterests:     displayTargeting.userInterests,
 			combinedAudiences: displayTargeting.combinedAudiences,
+			placements:        displayTargeting.placements,
+			topics:            displayTargeting.topics,
+			contentKeywords:   displayTargeting.contentKeywords,
 		},
 		creative:     display,
 		cpcBidMicros: cpcBidMicros,

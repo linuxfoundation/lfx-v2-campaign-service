@@ -2163,6 +2163,30 @@ func BuildListMetaPixelsPayload(lfxV2CampaignServiceConnectionsListMetaPixelsPro
 	return v, nil
 }
 
+// BuildGetMetaAccountSpendingLimitPayload builds the payload for the
+// lfx-v2-campaign-service-connections get-meta-account-spending-limit endpoint
+// from CLI flags.
+func BuildGetMetaAccountSpendingLimitPayload(lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListRedditAdsCustomAudiencesPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-reddit-ads-custom-audiences
 // endpoint from CLI flags.

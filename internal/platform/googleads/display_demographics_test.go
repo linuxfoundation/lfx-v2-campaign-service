@@ -128,10 +128,10 @@ func TestValidateDisplayDemographics_ComplementSkipsExcluded(t *testing.T) {
 // The targetingSetting never carries a demographic dimension bidOnly false: with audiences it
 // is the probed five-entry list, without them it is absent.
 func TestDisplayAdGroupTargetingSetting_NeverRestrictsDemographics(t *testing.T) {
-	if got := displayAdGroupTargetingSetting(false); got != nil {
+	if got := displayAdGroupTargetingSetting(displayTargetingPlan{}); got != nil {
 		t.Errorf("no audiences = %+v, want nil", got)
 	}
-	got := displayAdGroupTargetingSetting(true)
+	got := displayAdGroupTargetingSetting(displayTargetingPlan{userInterests: []string{"customers/1/userInterests/1"}})
 	want := []targetRestriction{
 		{"AGE_RANGE", true}, {"GENDER", true}, {"PARENTAL_STATUS", true}, {"INCOME_RANGE", true}, {"AUDIENCE", false},
 	}
