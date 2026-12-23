@@ -28,7 +28,7 @@ func TestResolveLinkedInReadWindow(t *testing.T) {
 	}{
 		{"default days", nil, nil, nil, model.TrailingDays(30)},
 		{"given days", num(7), nil, nil, model.TrailingDays(7)},
-		{"one day", nil, str("2026-12-22"), str("2026-12-22"), model.ReadWindow{Days: 1, Start: day(2026, 12, 22), End: day(2026, 12, 22)}},
+		{"two days", nil, str("2026-12-21"), str("2026-12-22"), model.ReadWindow{Days: 2, Start: day(2026, 12, 21), End: day(2026, 12, 22)}},
 		{"a past month", nil, str("2026-11-01"), str("2026-11-30"), model.ReadWindow{Days: 30, Start: day(2026, 11, 1), End: day(2026, 11, 30)}},
 		{"the day after the floor", nil, str("2026-06-23"), str("2026-07-01"), model.ReadWindow{Days: 9, Start: day(2026, 6, 23), End: day(2026, 7, 1)}},
 		{"days that agree with the dates", num(30), str("2026-11-01"), str("2026-11-30"), model.ReadWindow{Days: 30, Start: day(2026, 11, 1), End: day(2026, 11, 30)}},
@@ -54,6 +54,7 @@ func TestResolveLinkedInReadWindow(t *testing.T) {
 		{"end only", nil, nil, str("2026-12-01")},
 		{"days that disagree with the dates", num(30), str("2026-12-01"), str("2026-12-10")},
 		{"start after end", nil, str("2026-12-10"), str("2026-12-01")},
+		{"one day (LinkedIn needs end after start)", nil, str("2026-12-10"), str("2026-12-10")},
 		{"end in the future", nil, str("2026-12-01"), str("2026-12-23")},
 		{"start on the 6-month floor", nil, str("2026-06-22"), str("2026-07-01")},
 		{"start older than 6 months", nil, str("2026-01-01"), str("2026-12-01")},

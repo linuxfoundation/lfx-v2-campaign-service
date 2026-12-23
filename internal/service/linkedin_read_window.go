@@ -23,7 +23,7 @@ const linkedInRangeMaxMonthsBack = 6
 // into the window to read (#984). With neither date it is the trailing days (defaultDays when
 // days is nil), bounded as before. With dates it is that UTC range. Every refusal is a 400
 // before anything is read: one date without the other, days that is not the number of days in
-// the range, a start after the end, an end after today (UTC), or a start on or before the same
+// the range, a start that is not before the end (LinkedIn requires end after start), an end after today (UTC), or a start on or before the same
 // day 6 months ago (sixMonthsBefore).
 func resolveLinkedInReadWindow(days *int, startDate, endDate *string, defaultDays int, now time.Time) (model.ReadWindow, error) {
 	if startDate == nil && endDate == nil {
@@ -56,8 +56,10 @@ func resolveLinkedInReadWindow(days *int, startDate, endDate *string, defaultDay
 	now = now.UTC()
 	today := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, time.UTC)
 	switch {
-	case start.After(end):
-		return bad("start_date must not be after end_date")
+	case !start.Before(end):
+		// LinkedIn's Analytics finder: dateRange.end "Must be after start time if it's present", so
+		// a one-day range is refused here rather than surfacing as LinkedIn's own 400 (a 503).
+		return bad("start_date must be before end_date: LinkedIn needs the end after the start, so a range covers at least 2 days")
 	case end.After(today):
 		return bad("end_date must not be after today (UTC)")
 	case !start.After(monthsBefore(today, linkedInRangeMaxMonthsBack)):

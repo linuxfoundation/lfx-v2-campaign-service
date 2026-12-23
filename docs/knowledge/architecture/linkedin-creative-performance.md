@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "LinkedIn Creative Performance"
-description: "The LinkedIn per-creative performance read (#917) behind the Monitor's creative table: one Ad Analytics pivot=CREATIVE request for one campaign, filtered by the campaign and its recorded ad account, over the account monitor's trailing-days window and with its field set and currency, read live and never persisted."
+description: "The LinkedIn per-creative performance read (#917) behind the Monitor's creative table: one Ad Analytics pivot=CREATIVE request for one campaign, filtered by the campaign and its recorded ad account, over the account monitor's trailing-days window or a start_date..end_date range (#984), with its field set and currency, read live and never persisted."
 resource: "internal/service/brief_creative_performance.go"
 ---
 
@@ -25,7 +25,8 @@ One Analytics-finder call, no pagination (the finder documents none):
 - **Window:** the account monitor's — the trailing `days` UTC days ending today
   (`ListAccountCampaignsWithTotals`), `days` 7..90, default 30. Or, with `start_date` and
   `end_date` instead of `days` (#984), exactly those UTC days (`CampaignCreativePerformanceRange`).
-  The service refuses one date alone, a `days` that is not the range's length, a start after the end, an end after today,
+  The service refuses one date alone, a range that does not end after it starts (LinkedIn's
+  `dateRange.end` must be after the start, so at least 2 days), a `days` that is not the range's length, an end after today,
   and a start on or before the same day 6 months back (clamped to a shorter month's end), all 400 before LinkedIn is read: with
   `timeGranularity=ALL` LinkedIn rounds a date outside its 6-month daily retention to the month,
   so it would answer for other days (`resolveLinkedInReadWindow`). Reach is still read only for a

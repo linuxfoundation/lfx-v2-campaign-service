@@ -243,6 +243,9 @@ func TestCampaignPerformanceRange_AsksForTheGivenDays(t *testing.T) {
 	if _, err := c.CampaignConversionPerformanceRange(context.Background(), "512345678", "777", end, start); err == nil {
 		t.Error("conversion: a start after the end was not refused")
 	}
+	if _, err := c.CampaignCreativePerformanceRange(context.Background(), "512345678", "777", end, end); err == nil {
+		t.Error("creative: a one-day range (end not after start) was not refused")
+	}
 	if n := len(urls()); n != 2 {
 		t.Errorf("requests after the refusals = %d, want still 2", n)
 	}

@@ -191,10 +191,12 @@ func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
 			return rec
 		}
 		for raw, want := range map[string]string{
-			"start_date=&end_date=":           emptyQueryParamMessage("start_date"),
-			"start_date=2026-11-01&end_date=": emptyQueryParamMessage("end_date"),
-			"end_date":                        emptyQueryParamMessage("end_date"),
-			"start_date=2026-11-01%zz":        malformedQueryMessage,
+			"start_date=&end_date=":                     emptyQueryParamMessage("start_date"),
+			"start_date=2026-11-01&end_date=":           emptyQueryParamMessage("end_date"),
+			"end_date":                                  emptyQueryParamMessage("end_date"),
+			"start_date=2026-11-01%zz":                  malformedQueryMessage,
+			"start_date=2026-13-01&end_date=2026-12-01": "start_date must be a calendar date, YYYY-MM-DD",
+			"start_date=2026-11-01&end_date=2026-11-31": "end_date must be a calendar date, YYYY-MM-DD",
 		} {
 			rec := do(raw)
 			_, err := tc.decode(rec.Result())

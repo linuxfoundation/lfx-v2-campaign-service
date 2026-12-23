@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "LinkedIn Conversion Performance"
-description: "The LinkedIn per-conversion-rule read (#938) behind the Optimize tab's conversions-by-rule breakdown: one Ad Analytics pivot=CONVERSION request for one campaign, filtered by the campaign and its recorded ad account, over the account monitor's trailing-days window, with the rule names from the account's conversion rules and the account's currency, read live and never persisted."
+description: "The LinkedIn per-conversion-rule read (#938) behind the Optimize tab's conversions-by-rule breakdown: one Ad Analytics pivot=CONVERSION request for one campaign, filtered by the campaign and its recorded ad account, over the account monitor's trailing-days window or a start_date..end_date range (#984), with the rule names from the account's conversion rules and the account's currency, read live and never persisted."
 resource: "internal/service/brief_conversion_performance.go"
 ---
 
