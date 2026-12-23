@@ -87,6 +87,27 @@ func TestMeta_PreflightCreate_CardLinks(t *testing.T) {
 			{name: "unknown format", config: cfg("slideshow", `"https://events.example.org/schedule"`), want: `metaConfig.format: "slideshow" is not one of`},
 		})
 	})
+	t.Run("on without carousels", func(t *testing.T) {
+		t.Setenv(constants.EnvMetaCarouselCardLinksEnabled, "true")
+		t.Setenv(constants.EnvMetaCarouselEnabled, "false")
+		runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
+			{name: "single", config: cfg("single", `"https://events.example.org/schedule"`),
+				want: "metaConfig.variants[].linkUrl is disabled on this deployment (META_CAROUSEL_ENABLED is not \"true\")"},
+		})
+	})
+}
+
+// TestMeta_ConfigSnapshotRedactsCardLink: the snapshot keeps a card link's scheme and host only, and
+// the caller's config keeps the whole link.
+func TestMeta_ConfigSnapshotRedactsCardLink(t *testing.T) {
+	const link = "https://events.example.org/private/PATHSECRET?token=QUERYSECRET"
+	cfg := metaConfig{Variants: []meta.AdVariant{{LinkURL: link}}}
+	if got := metaSnapshotConfig(cfg).Variants[0].LinkURL; got != "https://events.example.org" {
+		t.Errorf("snapshot link = %q, want its scheme and host only", got)
+	}
+	if cfg.Variants[0].LinkURL != link {
+		t.Errorf("the caller's link became %q", cfg.Variants[0].LinkURL)
+	}
 }
 
 // TestMeta_DispatchRefusesCarouselWhileFlagIsOff: a path that skipped the pre-check is refused

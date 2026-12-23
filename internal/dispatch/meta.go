@@ -298,7 +298,8 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 // checkMetaFormat refuses a metaConfig.format the create cannot build (#550 gap 10): any value but
 // blank or single while META_CAROUSEL_ENABLED is not exactly "true" (read per call), a value other
 // than single or carousel, a carousel on a leadFormId create (meta.CheckCarouselLeadForm), and a carousel whose
-// variants are not 2-10 image cards with one message (meta.ValidateCarousel). A blank format is single. The client re-checks all but the gate.
+// variants are not 2-10 image cards with one message (meta.ValidateCarousel), after a linkUrl
+// checkMetaCardLinks refuses. A blank format is single. The client re-checks all but the gate.
 func checkMetaFormat(cfg metaConfig) error {
 	if err := checkMetaCardLinks(cfg); err != nil {
 		return err
@@ -319,15 +320,19 @@ func checkMetaFormat(cfg metaConfig) error {
 	return meta.ValidateCarousel(cfg.Variants)
 }
 
-// checkMetaCardLinks refuses a variant's linkUrl (#1032) while META_CAROUSEL_CARD_LINKS_ENABLED is not
-// exactly "true" (read per call), and otherwise one meta.CheckCardLinks refuses. An unknown format is
-// left to checkMetaFormat, which names it only while carousels are on.
+// checkMetaCardLinks refuses a variant's linkUrl (#1032) while META_CAROUSEL_CARD_LINKS_ENABLED or
+// META_CAROUSEL_ENABLED is not exactly "true" (read per call), so that no message advertises carousel
+// while carousels are off, and otherwise one meta.CheckCardLinks refuses. An unknown format is left to
+// checkMetaFormat.
 func checkMetaCardLinks(cfg metaConfig) error {
 	if !slices.ContainsFunc(cfg.Variants, func(v meta.AdVariant) bool { return strings.TrimSpace(v.LinkURL) != "" }) {
 		return nil
 	}
 	if os.Getenv(constants.EnvMetaCarouselCardLinksEnabled) != "true" {
 		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselCardLinksEnabled)
+	}
+	if os.Getenv(constants.EnvMetaCarouselEnabled) != "true" {
+		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselEnabled)
 	}
 	if _, err := meta.NormalizeFormat(cfg.Format); err != nil {
 		return nil

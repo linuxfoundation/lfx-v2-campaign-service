@@ -184,8 +184,7 @@ func TestCreateCampaign_CarouselCardOpensItsOwnLink(t *testing.T) {
 	}
 }
 
-// A Meta error may echo a card's link, so a link with a query withholds the text and one without is
-// redacted like an image URL.
+// A Meta error may echo a card's link, so a link with a query withholds the whole text.
 func TestScrubCarouselErr_CardLink(t *testing.T) {
 	err := errors.New("bad link https://events.example.org/s?token=SECRET")
 	if got := scrubCarouselErr(err, []AdVariant{{LinkURL: "https://events.example.org/s?token=SECRET"}}); strings.Contains(got, "SECRET") || !strings.Contains(got, "a card link carries credentials") {

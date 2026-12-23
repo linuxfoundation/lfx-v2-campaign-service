@@ -22,7 +22,7 @@ creative's `link_data` only), and `meta.ValidateCarousel` — 2-10 variants, eve
 empty or identical. A variant's `linkUrl` (#1032) has its own gate, `META_CAROUSEL_CARD_LINKS_ENABLED`
 (default off), and `meta.CheckCardLinks` refuses one outside a carousel or one that breaks the
 registration URL's rules (absolute https, no credentials). `format` is type-checked with the other metaConfig strings. The client
-re-runs `NormalizeFormat`, `CheckCarouselLeadForm` and `ValidateCarousel` before any request; refusals wrap
+re-runs `NormalizeFormat`, `CheckCarouselLeadForm`, `ValidateCarousel` and `CheckCardLinks` before any request; refusals wrap
 `domain.ErrCreateConfigInvalid` and are `domain.PreflightRefusal`s.
 
 ## Request (`internal/platform/meta/carousel.go`)

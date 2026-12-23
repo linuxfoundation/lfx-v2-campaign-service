@@ -5264,7 +5264,7 @@ linkUrl?: string                — OPTIONAL per card (#1032): an absolute https
                                   registration page, with the same UTM parameters. A bad URL, or
                                   a linkUrl on any other format, is a synchronous 400. Refused
                                   with a 400 unless META_CAROUSEL_CARD_LINKS_ENABLED is exactly
-                                  "true". The config snapshot keeps it without its query.
+                                  "true". The config snapshot keeps its scheme and host only.
 message                         — variant 1's `primaryText` (required) is the ad's one
                                   `link_data.message`; every later card's `primaryText` must be
                                   empty or identical (nothing is silently dropped) — else a 400.
