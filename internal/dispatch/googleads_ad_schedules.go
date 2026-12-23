@@ -100,7 +100,8 @@ func googleAdsAdSchedulesModel(channelType string, st *googleads.AdScheduleState
 // the read already holds.
 func googleAdsAdSchedulesEditable(campaign *model.Campaign, camp *googleads.BidStrategyState, st *googleads.AdScheduleState) bool {
 	return googleAdsCampaignCreatedHere(campaign) && camp.Status != "" && !strings.EqualFold(camp.Status, googleads.StatusRemoved) &&
-		googleads.AdScheduleEditableChannel(camp.ChannelType) && len(st.Disabled()) == 0
+		googleads.AdScheduleEditableChannel(camp.ChannelType) && len(st.Disabled()) == 0 &&
+		len(st.AdjustedOn(camp.ChannelType)) == 0
 }
 
 // ReadGoogleAdSchedules implements service.GoogleAdSchedulesReader (C18, #1079): the campaign's
@@ -177,6 +178,10 @@ func (d *GoogleAdsDispatcher) WriteGoogleAdSchedules(ctx context.Context, projec
 	if off := current.Disabled(); len(off) > 0 {
 		return nil, googleAdsAdSchedulesRefused(fmt.Sprintf("the campaign has an ad schedule interval (%s) that is %s in Google Ads, so when it serves cannot be planned safely; enable or remove it there first",
 			googleads.FormatAdSchedule(off[0].Schedule), strings.ToLower(off[0].Status)), fmt.Errorf("campaign %s has a non-ENABLED ad schedule criterion", campaignID), domain.ErrGoogleAdSchedulesUnwritable)
+	}
+	if adj := current.AdjustedOn(camp.ChannelType); len(adj) > 0 {
+		return nil, googleAdsAdSchedulesRefused(fmt.Sprintf("the campaign has an ad schedule interval (%s) with a bid adjustment set in Google Ads, which this service does not change on Demand Gen; remove the adjustment there first",
+			googleads.FormatAdSchedule(adj[0].Schedule)), fmt.Errorf("campaign %s has an adjusted ad schedule criterion on Demand Gen", campaignID), domain.ErrGoogleAdSchedulesUnwritable)
 	}
 	want := make([]googleads.AdSchedule, 0, len(change.Schedules))
 	for _, s := range change.Schedules {

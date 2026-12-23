@@ -247,6 +247,22 @@ func (p AdSchedulePlan) Matches(st *AdScheduleState) bool {
 	return true
 }
 
+// AdjustedOn returns the intervals that carry a bid adjustment on a channel that takes none
+// (Demand Gen): set in the Google Ads UI, they would need a bid modifier update this client has not
+// verified there, so the change refuses them.
+func (st *AdScheduleState) AdjustedOn(channelType string) []AdScheduleCriterion {
+	if st == nil || AdScheduleBidModifierAllowed(channelType) {
+		return nil
+	}
+	var out []AdScheduleCriterion
+	for _, sc := range st.Schedules {
+		if sc.Schedule.BidModifier != nil {
+			out = append(out, sc)
+		}
+	}
+	return out
+}
+
 // PlanAdScheduleChange validates a live change against the create path's ad schedule rules
 // (validateAdSchedules, and no bid modifier on Demand Gen) and diffs it against the current state.
 // schedules is the full new list; an empty list removes every interval, so the campaign serves
@@ -268,6 +284,9 @@ func PlanAdScheduleChange(channelType string, current *AdScheduleState, schedule
 				return AdSchedulePlan{}, fmt.Errorf("google-ads: ad schedule %d carries a bid modifier, which is not supported on Demand Gen (this client has verified a Demand Gen ad schedule only without one); omit its bid modifier", i)
 			}
 		}
+	}
+	if adj := current.AdjustedOn(channelType); len(adj) > 0 {
+		return AdSchedulePlan{}, fmt.Errorf("google-ads: the campaign has an ad schedule interval (%s) with a bid adjustment set in Google Ads, which this client does not change on Demand Gen; remove the adjustment there first", adScheduleKey(adj[0].Schedule))
 	}
 	infos, mods, err := validateAdSchedules(schedules)
 	if err != nil {
@@ -321,7 +340,7 @@ func PlanAdScheduleChange(channelType string, current *AdScheduleState, schedule
 // (IsOutcomeUnconfirmed); nothing sent is NotAttempted.
 //
 // NOT probed live (#1079): the create is the create path's ad schedule criterion, the remove the
-// location change's, the update the Performance Max device update's (bidModifier mask), and the
+// location change's, the update the Performance Max device update's (bid_modifier mask), and the
 // deployment gate stays off until a validateOnly probe on a paused campaign passes. The
 // dispatcher re-reads the schedule after this call.
 func (c *Client) UpdateCampaignAdSchedules(ctx context.Context, campaignID string, plan AdSchedulePlan) error {
@@ -353,7 +372,7 @@ func (c *Client) UpdateCampaignAdSchedules(ctx context.Context, campaignID strin
 		named = append(named, criterionPrefix+u.criterionID)
 		ops = append(ops, negativeEditOperation{
 			Update:     campaignCriterionBidModifierUpdate{ResourceName: criterionPrefix + u.criterionID, BidModifier: &modifier},
-			UpdateMask: "bidModifier",
+			UpdateMask: "bid_modifier",
 		})
 	}
 	for i := range plan.add {

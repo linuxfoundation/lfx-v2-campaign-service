@@ -4980,8 +4980,9 @@ A bid modifier Google reports as 1.0 reads as none. `PlanAdScheduleChange` runs 
 (the create's rules: overlaps, 6 per day, 42 in all, 0.1..10.0 modifiers), refuses a modifier on Demand
 Gen, a channel the create does not make and an interval that is not ENABLED, and diffs by day and
 window: a gone interval is removed, a new one created, and a kept one whose modifier changed is updated
-in place (clearing sends 1.0). `UpdateCampaignAdSchedules` sends removes, then updates (mask
-`bidModifier`), then creates, in ONE atomic `campaignCriteria:mutate` (`sendNegativeEdit`, whose
+in place (clearing sends 1.0; refused on Demand Gen when Google holds an adjusted interval).
+`UpdateCampaignAdSchedules` sends removes, then updates (mask `bid_modifier`, as the Performance Max
+device update), then creates, in ONE atomic `campaignCriteria:mutate` (`sendNegativeEdit`, whose
 operation now also carries `update`/`updateMask`; a definite 400 that is not only CONCURRENT_MODIFICATION
 wraps `ErrAdSchedulesRefused`). Not probed live: the probe (on #1079) must confirm a remove and an
 overlapping create in one request, the in-place modifier update, and how an unadjusted interval reads.

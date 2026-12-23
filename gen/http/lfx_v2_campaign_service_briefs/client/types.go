@@ -2943,7 +2943,8 @@ type GetGoogleAdSchedulesResponseBody struct {
 	AdSchedules []*GoogleAdScheduleIntervalResponseBody `form:"ad_schedules,omitempty" json:"ad_schedules,omitempty" xml:"ad_schedules,omitempty"`
 	// Whether update-google-ad-schedules accepts this campaign: false when it was
 	// not created by this service, is removed, is a channel this service does not
-	// create, or holds an interval that is not ENABLED.
+	// create, or holds an interval that is not ENABLED, or is Demand Gen with an
+	// interval adjusted in Google Ads.
 	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
 	// Whether intervals may carry a bid_modifier: false on Demand Gen.
 	BidModifierAllowed *bool `form:"bid_modifier_allowed,omitempty" json:"bid_modifier_allowed,omitempty" xml:"bid_modifier_allowed,omitempty"`
@@ -2975,7 +2976,8 @@ type UpdateGoogleAdSchedulesResponseBody struct {
 	AdSchedules []*GoogleAdScheduleIntervalResponseBody `form:"ad_schedules,omitempty" json:"ad_schedules,omitempty" xml:"ad_schedules,omitempty"`
 	// Whether update-google-ad-schedules accepts this campaign: false when it was
 	// not created by this service, is removed, is a channel this service does not
-	// create, or holds an interval that is not ENABLED.
+	// create, or holds an interval that is not ENABLED, or is Demand Gen with an
+	// interval adjusted in Google Ads.
 	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
 	// Whether intervals may carry a bid_modifier: false on Demand Gen.
 	BidModifierAllowed *bool `form:"bid_modifier_allowed,omitempty" json:"bid_modifier_allowed,omitempty" xml:"bid_modifier_allowed,omitempty"`

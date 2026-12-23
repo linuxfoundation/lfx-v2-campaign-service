@@ -132,6 +132,14 @@ func TestPlanAdScheduleChange_Refusals(t *testing.T) {
 	if _, err := PlanAdScheduleChange("SEARCH", paused, []AdSchedule{mon(9, 12, nil)}); err == nil || !strings.Contains(err.Error(), "not enabled") {
 		t.Fatalf("paused: err = %v", err)
 	}
+	// A Demand Gen interval adjusted in Google Ads is refused rather than updated to 1.0.
+	adjusted := schedState(AdScheduleCriterion{CriterionID: "11", Schedule: mon(9, 12, f64(1.3))})
+	if _, err := PlanAdScheduleChange("DEMAND_GEN", adjusted, []AdSchedule{mon(9, 12, nil)}); err == nil || !strings.Contains(err.Error(), "bid adjustment set in Google Ads") {
+		t.Fatalf("demand gen adjusted: err = %v", err)
+	}
+	if _, err := PlanAdScheduleChange("SEARCH", adjusted, []AdSchedule{mon(9, 12, nil)}); err != nil {
+		t.Fatalf("search adjusted: %v", err)
+	}
 	// Demand Gen takes the interval itself.
 	if _, err := PlanAdScheduleChange("DEMAND_GEN", cur, []AdSchedule{mon(10, 14, nil)}); err != nil {
 		t.Fatalf("demand gen without a modifier: %v", err)
@@ -160,7 +168,7 @@ func TestUpdateCampaignAdSchedules_SendsRemovesUpdatesThenCreates(t *testing.T) 
 		t.Errorf("path = %s", path)
 	}
 	want := `{"operations":[{"remove":"customers/1234567890/campaignCriteria/777~13"},` +
-		`{"update":{"resourceName":"customers/1234567890/campaignCriteria/777~11","bidModifier":1.5},"updateMask":"bidModifier"},` +
+		`{"update":{"resourceName":"customers/1234567890/campaignCriteria/777~11","bidModifier":1.5},"updateMask":"bid_modifier"},` +
 		`{"create":{"campaign":"customers/1234567890/campaigns/777","adSchedule":{"dayOfWeek":"MONDAY","startHour":14,"startMinute":"ZERO","endHour":18,"endMinute":"ZERO"}}}]}`
 	if body != want {
 		t.Errorf("body =\n%s\nwant\n%s", body, want)

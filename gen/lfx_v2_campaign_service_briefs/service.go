@@ -2100,19 +2100,21 @@ type Service interface {
 	// true, removes every interval so the campaign serves around the clock.
 	// Intervals follow the create path (googleAdsConfig.adSchedules): no overlaps
 	// on a day, at most 6 per day and 42 in all, an end after the start, and a
-	// bid_modifier of 0.1..10.0 (none on Demand Gen). The current criteria are
-	// read, and what to remove, which kept intervals change only their bid
-	// modifier, and what to create are sent in ONE atomic campaignCriteria:mutate
-	// (removes first). Search, Display, Performance Max and Demand Gen. Every
-	// other criterion is left as it is. A campaign already serving exactly as
-	// asked is answered with no write; otherwise the schedule is read again after
-	// the write and that read is returned. Nothing is persisted on the campaign
-	// row. **400** for a request fault: an interval that breaks the rules, a bid
-	// modifier on Demand Gen, Google's definite refusal, or while
-	// GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED is not "true" (before Google is
-	// contacted). **409** also when the campaign was not created by this service,
-	// is REMOVED in Google Ads, is a channel this service does not create, holds
-	// an interval that is not ENABLED, or Google did not report its status or
+	// bid_modifier of 0.1..10.0 (none on Demand Gen). The list is the full new
+	// schedule: a kept interval sent without bid_modifier has its adjustment
+	// cleared. The current criteria are read, and what to remove, which kept
+	// intervals change only their bid modifier, and what to create are sent in ONE
+	// atomic campaignCriteria:mutate (removes first). Search, Display, Performance
+	// Max and Demand Gen. Every other criterion is left as it is. A campaign
+	// already serving exactly as asked is answered with no write; otherwise the
+	// schedule is read again after the write and that read is returned. Nothing is
+	// persisted on the campaign row. **400** for a request fault: an interval that
+	// breaks the rules, a bid modifier on Demand Gen, Google's definite refusal,
+	// or while GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED is not "true" (before Google
+	// is contacted). **409** also when the campaign was not created by this
+	// service, is REMOVED in Google Ads, is a channel this service does not
+	// create, holds an interval that is not ENABLED, is Demand Gen with an
+	// interval adjusted in Google Ads, or Google did not report its status or
 	// channel; nothing was changed. Also **409** while another write to the
 	// campaign is in progress (retry). **503** when the change is unconfirmed,
 	// including when the read after the write does not show it: read the ad
@@ -5615,7 +5617,8 @@ type GoogleAdSchedules struct {
 	AdSchedules []*GoogleAdScheduleInterval
 	// Whether update-google-ad-schedules accepts this campaign: false when it was
 	// not created by this service, is removed, is a channel this service does not
-	// create, or holds an interval that is not ENABLED.
+	// create, or holds an interval that is not ENABLED, or is Demand Gen with an
+	// interval adjusted in Google Ads.
 	Editable bool
 	// Whether intervals may carry a bid_modifier: false on Demand Gen.
 	BidModifierAllowed bool

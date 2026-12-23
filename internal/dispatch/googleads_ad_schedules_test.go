@@ -171,6 +171,12 @@ func TestReadGoogleAdSchedules_ReportsTheIntervals(t *testing.T) {
 	if err != nil || got.BidModifierAllowed || got.Editable {
 		t.Fatalf("demand gen paused: got %+v err %v", got, err)
 	}
+	// A Demand Gen interval adjusted in Google Ads makes it not editable too.
+	f = newGSchedulesFake("DEMAND_GEN", gSched{day: "MONDAY", start: 9, end: 12, bid: bid(1.3)})
+	got, err = f.serve(t).ReadGoogleAdSchedules(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign())
+	if err != nil || got.Editable {
+		t.Fatalf("demand gen adjusted: got %+v err %v", got, err)
+	}
 }
 
 func TestWriteGoogleAdSchedules_GateOffRefusesBeforeGoogle(t *testing.T) {
@@ -196,7 +202,7 @@ func TestWriteGoogleAdSchedules_ChangesInOneMutate(t *testing.T) {
 	}
 	m := f.sent()
 	if len(m) != 1 || !strings.Contains(m[0], `"remove":"customers/1234567890/campaignCriteria/777~11"`) ||
-		!strings.Contains(m[0], `"updateMask":"bidModifier"`) || !strings.Contains(m[0], `"dayOfWeek":"FRIDAY"`) {
+		!strings.Contains(m[0], `"updateMask":"bid_modifier"`) || !strings.Contains(m[0], `"dayOfWeek":"FRIDAY"`) {
 		t.Fatalf("mutates = %v, want one carrying the Tuesday remove, the Monday update and the Friday create", m)
 	}
 }
@@ -230,6 +236,7 @@ func TestWriteGoogleAdSchedules_Refusals(t *testing.T) {
 		{"video", newGSchedulesFake("VIDEO"), gBidStrategyCampaign(), one, domain.ErrGoogleAdSchedulesUnwritable},
 		{"removed", func() *gSchedulesFake { f := newGSchedulesFake("SEARCH"); f.status = "REMOVED"; return f }(), gBidStrategyCampaign(), one, domain.ErrGoogleAdSchedulesUnwritable},
 		{"adopted", newGSchedulesFake("SEARCH"), adopted, one, domain.ErrGoogleAdSchedulesUnwritable},
+		{"demand gen adjusted interval", newGSchedulesFake("DEMAND_GEN", gSched{day: "MONDAY", start: 9, end: 17, bid: bid(1.3)}), gBidStrategyCampaign(), one, domain.ErrGoogleAdSchedulesUnwritable},
 		{"paused interval", newGSchedulesFake("SEARCH", gSched{day: "MONDAY", start: 9, end: 17, paused: true}), gBidStrategyCampaign(), one, domain.ErrGoogleAdSchedulesUnwritable},
 		{"google refuses", func() *gSchedulesFake {
 			f := newGSchedulesFake("SEARCH")

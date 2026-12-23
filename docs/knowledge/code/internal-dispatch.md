@@ -6745,7 +6745,8 @@ passes the brief and holds the write claim across the read, mutate and re-read, 
 location change's guards and order. `WriteGoogleAdSchedules` refuses (400) while
 `GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` is not exactly `"true"`; refuses (409) a campaign without
 creation evidence, REMOVED, with no reported status or channel, a channel other than Search, Display,
-Performance Max or Demand Gen, or holding an interval that is not ENABLED; reads the criteria
+Performance Max or Demand Gen, holding an interval that is not ENABLED, or Demand Gen with an interval
+adjusted in Google Ads (an update there is unverified); reads the criteria
 (`ListCampaignAdSchedules`) and plans with `googleads.PlanAdScheduleChange` (400 for the create's ad
 schedule rules or a modifier on Demand Gen). No change sends nothing; otherwise one
 `UpdateCampaignAdSchedules` and a re-read, which must show exactly the planned intervals and modifiers

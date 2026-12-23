@@ -51,7 +51,7 @@ var GoogleAdSchedules = Type("google-ad-schedules", func() {
 	Attribute("platform_campaign_id", String, "Google's campaign id", func() { Example("21345678901") })
 	Attribute("channel_type", String, "Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN, PERFORMANCE_MAX, ...).", func() { Example("SEARCH") })
 	Attribute("ad_schedules", ArrayOf(GoogleAdScheduleInterval), "The intervals, sorted by day (MONDAY first) then start. Empty means the campaign serves around the clock. After a change it is the campaign read again.")
-	Attribute("editable", Boolean, "Whether update-google-ad-schedules accepts this campaign: false when it was not created by this service, is removed, is a channel this service does not create, or holds an interval that is not ENABLED.", func() { Example(true) })
+	Attribute("editable", Boolean, "Whether update-google-ad-schedules accepts this campaign: false when it was not created by this service, is removed, is a channel this service does not create, or holds an interval that is not ENABLED, or is Demand Gen with an interval adjusted in Google Ads.", func() { Example(true) })
 	Attribute("bid_modifier_allowed", Boolean, "Whether intervals may carry a bid_modifier: false on Demand Gen.", func() { Example(true) })
 	Attribute("added", Int, "On a change, how many intervals were created. 0 on a read and when nothing changed.", func() { Example(1) })
 	Attribute("removed", Int, "On a change, how many intervals were removed. 0 on a read and when nothing changed.", func() { Example(1) })
@@ -94,7 +94,8 @@ func googleAdSchedulesMethods() {
 		Description("Set a live Google Ads campaign's AD SCHEDULE (C18 / G30, #1079). ad_schedules is the full new list; " +
 			"[] over raw HTTP, or clear_ad_schedules true, removes every interval so the campaign serves around the clock. " +
 			"Intervals follow the create path (googleAdsConfig.adSchedules): no overlaps on a day, at most 6 per day and 42 " +
-			"in all, an end after the start, and a bid_modifier of 0.1..10.0 (none on Demand Gen). The current criteria are " +
+			"in all, an end after the start, and a bid_modifier of 0.1..10.0 (none on Demand Gen). The list is the full new schedule: " +
+			"a kept interval sent without bid_modifier has its adjustment cleared. The current criteria are " +
 			"read, and what to remove, which kept intervals change only their bid modifier, and what to create are sent in " +
 			"ONE atomic campaignCriteria:mutate (removes first). Search, Display, Performance Max and Demand Gen. Every other " +
 			"criterion is left as it is. A campaign already serving exactly as asked is answered with no write; otherwise " +
@@ -102,7 +103,8 @@ func googleAdSchedulesMethods() {
 			"**400** for a request fault: an interval that breaks the rules, a bid modifier on Demand Gen, Google's definite " +
 			"refusal, or while GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED is not \"true\" (before Google is contacted). **409** " +
 			"also when the campaign was not created by this service, is REMOVED in Google Ads, is a channel this service " +
-			"does not create, holds an interval that is not ENABLED, or Google did not report its status or channel; nothing " +
+			"does not create, holds an interval that is not ENABLED, is Demand Gen with an interval adjusted in Google Ads, or " +
+			"Google did not report its status or channel; nothing " +
 			"was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change " +
 			"is unconfirmed, including when the read after the write does not show it: read the ad schedule again before " +
 			"retrying. " + googleAdSchedulesErrorsDoc)
