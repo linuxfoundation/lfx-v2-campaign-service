@@ -98,21 +98,26 @@ func (c *Client) GetAdPreview(ctx context.Context, adID, format string) (*AdPrev
 	return preview, nil
 }
 
-// withoutPreviewText drops a refusal's message when it is not a Graph error message, or holds markup
-// or an address: it could repeat a preview. The status and the Graph codes stay.
+// withoutPreviewText drops each text of a refusal that APIError.Error prints (message, type, trace id)
+// when it is not from a Graph error, or holds markup or an address: it could repeat a preview. The
+// status and the Graph codes stay.
 func withoutPreviewText(err error) error {
 	var ae *APIError
-	if !errors.As(err, &ae) || (ae.EnvelopeParsed && !strings.Contains(ae.Message, "<") && !strings.Contains(ae.Message, "//")) {
+	if !errors.As(err, &ae) {
 		return err
 	}
 	clean := *ae
-	clean.Message = ""
+	for _, text := range []*string{&clean.Message, &clean.Type, &clean.FBTraceID} {
+		if !ae.EnvelopeParsed || strings.Contains(*text, "<") || strings.Contains(*text, "//") {
+			*text = ""
+		}
+	}
 	return &clean
 }
 
 // parseAdPreview takes the address and size from a preview body. The body must be one iframe element
 // with nothing in or around it but white space, and a src that adPreviewURLOK accepts. The tokenizer
-// unescapes attribute values and, like a browser, keeps the first of a repeated attribute.
+// unescapes attribute values. Of a repeated attribute the first counts, as in a browser.
 func parseAdPreview(body string) (*AdPreview, error) {
 	z := html.NewTokenizer(strings.NewReader(strings.TrimSpace(body)))
 	if z.Next() != html.StartTagToken {
@@ -134,7 +139,9 @@ func parseAdPreview(body string) (*AdPreview, error) {
 	}
 	attrs := make(map[string]string, len(tag.Attr))
 	for _, a := range tag.Attr {
-		attrs[a.Key] = a.Val
+		if _, repeated := attrs[a.Key]; !repeated {
+			attrs[a.Key] = a.Val
+		}
 	}
 	if !adPreviewURLOK(attrs["src"]) {
 		return nil, ErrAdPreviewUnusable

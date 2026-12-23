@@ -171,6 +171,8 @@ func TestGetAdPreview_UpstreamRefusal(t *testing.T) {
 	for name, tc := range map[string]struct{ body, want string }{
 		"graph message":       {`{"error":{"message":"Unsupported ad format","type":"OAuthException","code":100}}`, "Unsupported ad format"},
 		"graph message, URL":  {`{"error":{"message":"bad ` + previewURL + `","type":"OAuthException","code":100}}`, "code: 100"},
+		"graph type, URL":     {`{"error":{"message":"Unsupported ad format","type":"` + previewURL + `","code":100}}`, "Unsupported ad format"},
+		"graph trace id, URL": {`{"error":{"message":"Unsupported ad format","type":"OAuthException","code":100,"fbtrace_id":"` + previewURL + `"}}`, "type: OAuthException"},
 		"body is not a Graph": {iframe(previewURL), "failed (400)"},
 	} {
 		t.Run(name, func(t *testing.T) {

@@ -1358,9 +1358,9 @@ type Service interface {
 	// persisted, so there is no feature flag. `ad_set_id`, `ad_id` and `format`
 	// are validated before any connection work (400). As in list-meta-ads, the
 	// campaign must record which ad account it was created under and that account
-	// must be the connection's (409 otherwise); a campaign with no platform
-	// campaign id is 409; any platform but Meta is 400. An adopted campaign's ads
-	// can be previewed. Upstream: GET
+	// must be the connection's (409 otherwise); a campaign whose stored platform
+	// campaign id is missing or not a canonical Meta id is 409; any platform but
+	// Meta is 400. An adopted campaign's ads can be previewed. Upstream: GET
 	// /{ad_id}?fields=id,adset_id,campaign_id,account_id,status, which must report
 	// `ad_set_id`, THIS campaign and THAT account (409 otherwise), then GET
 	// /{ad_id}/previews?ad_format=…. Meta answers with an HTML snippet, which is
