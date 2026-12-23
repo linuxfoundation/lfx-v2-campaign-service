@@ -156,9 +156,9 @@ func classifyDailyPerformanceError(ctx context.Context, projectID, briefID, camp
 	case errors.Is(rerr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet"}
 	case errors.Is(rerr, domain.ErrCampaignUpstreamIdentityMismatch):
-		slog.WarnContext(ctx, "daily performance read blocked: the row's platform campaign id cannot address the platform",
+		slog.WarnContext(ctx, "daily performance read blocked: the row's platform campaign id is unusable or is under another ad account upstream",
 			append(logFields, "error", safeErrSummary(rerr))...)
-		return &briefs.ConflictError{Code: "409", Message: "this campaign's recorded " + name + " id is not one " + name + " can be asked about — it must be re-dispatched first"}
+		return &briefs.ConflictError{Code: "409", Message: "this campaign's recorded " + name + " id is not one " + name + " can be asked about under its recorded ad account — it must be re-dispatched first"}
 	case errors.Is(rerr, domain.ErrCampaignProvenanceUnknown):
 		slog.WarnContext(ctx, "daily performance read blocked: campaign does not record which ad account it was created under",
 			append(logFields, "error", safeErrSummary(rerr))...)

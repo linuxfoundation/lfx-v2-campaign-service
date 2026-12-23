@@ -5,6 +5,7 @@ package meta
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -46,7 +47,7 @@ func dailyServer(t *testing.T, pages ...string) (*Client, *dailyRequests) {
 }
 
 func dailyRow(day string, impressions, clicks int, spend, extra string) string {
-	return fmt.Sprintf(`{"campaign_id":"555","date_start":%q,"date_stop":%q,"account_currency":"EUR","impressions":"%d","clicks":"%d","spend":%q%s}`,
+	return fmt.Sprintf(`{"campaign_id":"555","account_id":"777","date_start":%q,"date_stop":%q,"account_currency":"EUR","impressions":"%d","clicks":"%d","spend":%q%s}`,
 		day, day, impressions, clicks, spend, extra)
 }
 
@@ -59,7 +60,7 @@ func TestCampaignDailyPerformance_ReadsEveryPageOldestFirst(t *testing.T) {
 		audiencePage("c1", dailyRow("2026-11-03", 400, 8, "9.50", "")),
 		audiencePage("", dailyRow("2026-11-01", 100, 1, "2", "")))
 	start, end := dailyWindow()
-	got, err := c.CampaignDailyPerformance(context.Background(), "555", start, end, "")
+	got, err := c.CampaignDailyPerformance(context.Background(), "555", "act_777", start, end, "")
 	if err != nil {
 		t.Fatalf("CampaignDailyPerformance: %v", err)
 	}
@@ -68,7 +69,7 @@ func TestCampaignDailyPerformance_ReadsEveryPageOldestFirst(t *testing.T) {
 	}
 	q := seen.all()[0].Query()
 	if !strings.HasSuffix(seen.all()[0].Path, "/555/insights") || q.Get("time_range") != `{"since":"2026-11-01","until":"2026-11-30"}` ||
-		q.Get("time_increment") != "1" || q.Get("level") != "campaign" || q.Get("fields") != "campaign_id,impressions,clicks,spend,account_currency" || q.Has("date_preset") {
+		q.Get("time_increment") != "1" || q.Get("level") != "campaign" || q.Get("fields") != "campaign_id,account_id,impressions,clicks,spend,account_currency" || q.Has("date_preset") {
 		t.Errorf("request = %s?%v", seen.all()[0].Path, q)
 	}
 	if seen.all()[1].Query().Get("after") != "c1" {
@@ -80,7 +81,7 @@ func TestCampaignDailyPerformance_ReadsEveryPageOldestFirst(t *testing.T) {
 	}
 
 	empty, _ := dailyServer(t, audiencePage(""))
-	none, err := empty.CampaignDailyPerformance(context.Background(), "555", start, end, "")
+	none, err := empty.CampaignDailyPerformance(context.Background(), "555", "act_777", start, end, "")
 	if err != nil || none.Days == nil || len(none.Days) != 0 || none.Currency != "" {
 		t.Errorf("no delivery = %+v, %v; want an empty list and no currency", none, err)
 	}
@@ -97,7 +98,7 @@ func TestCampaignDailyPerformance_CountsTheRequestedConversion(t *testing.T) {
 		dailyRow("2026-11-02", 10, 1, "1", ""),
 		dailyRow("2026-11-03", 10, 1, "1", action("0.5"))))
 	start, end := dailyWindow()
-	got, err := c.CampaignDailyPerformance(context.Background(), "555", start, end, lead)
+	got, err := c.CampaignDailyPerformance(context.Background(), "555", "act_777", start, end, lead)
 	if err != nil {
 		t.Fatalf("CampaignDailyPerformance: %v", err)
 	}
@@ -125,6 +126,7 @@ func TestCampaignDailyPerformance_RefusesUntrustedAnswers(t *testing.T) {
 		"a repeated key":      {"declares the same key twice", []string{`{"data":[` + good + `],"data":[]}`}},
 		"another campaign":    {"does not name this campaign", []string{audiencePage("", strings.Replace(good, `"555"`, `"556"`, 1))}},
 		"no campaign":         {"does not name this campaign", []string{audiencePage("", strings.Replace(good, `"campaign_id":"555",`, "", 1))}},
+		"no account":          {"no readable account_id", []string{audiencePage("", strings.Replace(good, `"account_id":"777",`, "", 1))}},
 		"more than one day":   {"exactly one day", []string{audiencePage("", strings.Replace(good, `"date_stop":"2026-11-01"`, `"date_stop":"2026-11-02"`, 1))}},
 		"not a day":           {"exactly one day", []string{audiencePage("", strings.ReplaceAll(good, "2026-11-01", "2026-11-31"))}},
 		"before the window":   {"outside the window", []string{audiencePage("", dailyRow("2026-10-31", 1, 0, "0", ""))}},
@@ -142,7 +144,7 @@ func TestCampaignDailyPerformance_RefusesUntrustedAnswers(t *testing.T) {
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
 			c, _ := dailyServer(t, tc.pages...)
-			got, err := c.CampaignDailyPerformance(context.Background(), "555", start, end, "")
+			got, err := c.CampaignDailyPerformance(context.Background(), "555", "act_777", start, end, "")
 			if err == nil || got != nil {
 				t.Fatalf("got %+v, %v; want a refusal", got, err)
 			}
@@ -154,6 +156,17 @@ func TestCampaignDailyPerformance_RefusesUntrustedAnswers(t *testing.T) {
 	}
 }
 
+// The insights path is not account-scoped: a campaign another account owns is refused by name.
+func TestCampaignDailyPerformance_RefusesAnotherAccount(t *testing.T) {
+	good := dailyRow("2026-11-01", 100, 1, "2", "")
+	c, _ := dailyServer(t, audiencePage("", good, strings.Replace(dailyRow("2026-11-02", 1, 0, "0", ""), `"777"`, `"778"`, 1)))
+	start, end := dailyWindow()
+	got, err := c.CampaignDailyPerformance(context.Background(), "555", "act_777", start, end, "")
+	if !errors.Is(err, ErrCampaignAccountMismatch) || got != nil {
+		t.Fatalf("got %+v, %v; want ErrCampaignAccountMismatch", got, err)
+	}
+}
+
 func TestCampaignDailyPerformance_StopsAtThePageBound(t *testing.T) {
 	pages := make([]string, 0, dailyPerformanceMaxPages+1)
 	for i := range dailyPerformanceMaxPages + 1 {
@@ -161,7 +174,7 @@ func TestCampaignDailyPerformance_StopsAtThePageBound(t *testing.T) {
 	}
 	c, seen := dailyServer(t, pages...)
 	start, end := dailyWindow()
-	if got, err := c.CampaignDailyPerformance(context.Background(), "555", start, end, ""); err == nil || got != nil {
+	if got, err := c.CampaignDailyPerformance(context.Background(), "555", "act_777", start, end, ""); err == nil || got != nil {
 		t.Fatalf("got %+v, %v; want a refusal", got, err)
 	}
 	if len(seen.all()) != dailyPerformanceMaxPages {
@@ -174,15 +187,19 @@ func TestCampaignDailyPerformance_ValidatesBeforeTheRequest(t *testing.T) {
 	start, end := dailyWindow()
 	for name, call := range map[string]func() error{
 		"campaign id": func() error {
-			_, err := c.CampaignDailyPerformance(context.Background(), "555/x", start, end, "")
+			_, err := c.CampaignDailyPerformance(context.Background(), "555/x", "act_777", start, end, "")
+			return err
+		},
+		"account id": func() error {
+			_, err := c.CampaignDailyPerformance(context.Background(), "555", "777/x", start, end, "")
 			return err
 		},
 		"reversed window": func() error {
-			_, err := c.CampaignDailyPerformance(context.Background(), "555", end, start, "")
+			_, err := c.CampaignDailyPerformance(context.Background(), "555", "act_777", end, start, "")
 			return err
 		},
 		"no window": func() error {
-			_, err := c.CampaignDailyPerformance(context.Background(), "555", time.Time{}, end, "")
+			_, err := c.CampaignDailyPerformance(context.Background(), "555", "act_777", time.Time{}, end, "")
 			return err
 		},
 	} {

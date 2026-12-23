@@ -726,13 +726,13 @@ const (
 	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
 
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
-	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result records a conversion event (the
-	// conversions objective, #559), the Insights read also requests `actions` and reports the
-	// matching action type's count as conversions. Only the exact value "true" enables it; unset
-	// or any other value keeps the read exactly as before (conversions unavailable, no `actions`
-	// requested). A read-only change, but the event-to-action-type mapping comes from Meta's
-	// reference and has not been checked against a live account, and a wrong mapping would
-	// publish a false zero. Turn it on per environment, in lfx-v2-argocd.
+	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
+	// records a conversion event (the conversions objective, #559), the Insights read also requests
+	// `actions` and reports the matching action type's count as conversions. Only the exact value
+	// "true" enables it; unset or any other value keeps the read exactly as before (conversions
+	// unavailable, no `actions` requested). A read-only change, but the event-to-action-type mapping
+	// comes from Meta's reference and has not been checked against a live account, and a wrong
+	// mapping would publish a false zero. Turn it on per environment, in lfx-v2-argocd.
 	EnvMetaConversionsMetricsEnabled = "META_CONVERSIONS_METRICS_ENABLED"
 
 	// EnvMicrosoftAudiencesEnabled opts a deployment IN to microsoftConfig.audienceIds,

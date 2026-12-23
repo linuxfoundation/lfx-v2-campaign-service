@@ -1827,8 +1827,10 @@ type Service interface {
 	// read: nothing is persisted and nothing but the read is sent to the platform,
 	// so it has no feature flag. A campaign on any other platform is **400**.
 	// **409** when the campaign is not provisioned, does not record the ad account
-	// it was created under, belongs to another ad account than the connection, or
-	// the connection has no ad account selected or is not usable. **404** when the
+	// it was created under, belongs to another ad account than the connection,
+	// when its stored platform campaign id is not a valid Meta campaign id or Meta
+	// reports the campaign under another ad account (re-dispatch it), or the
+	// connection has no ad account selected or is not usable. **404** when the
 	// project has no connection for the channel. **500** when the LF system
 	// connection is missing or unusable or credentials cannot be decrypted.
 	// **503** when the platform could not be read or its answer could not be

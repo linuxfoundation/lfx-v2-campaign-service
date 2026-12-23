@@ -23,6 +23,11 @@ const (
 	dailyPerformanceMaxPages = 5
 )
 
+// ErrCampaignAccountMismatch marks a campaign Meta reports under a different ad account than the one
+// the caller is scoped to. GET /{campaignID}/insights is NOT account-scoped, so this is the read's
+// own provenance proof.
+var ErrCampaignAccountMismatch = errors.New("meta: the campaign is reported under a different ad account")
+
 // DailyPerformanceRow is one day's delivery, the day being the ad account's own (its time zone).
 type DailyPerformanceRow struct {
 	Date        time.Time
@@ -46,6 +51,7 @@ type DailyPerformance struct {
 type dailyInsightsPage struct {
 	Data *[]struct {
 		CampaignID      string          `json:"campaign_id"`
+		AccountID       string          `json:"account_id"`
 		DateStart       string          `json:"date_start"`
 		DateStop        string          `json:"date_stop"`
 		AccountCurrency string          `json:"account_currency"`
@@ -67,19 +73,26 @@ type dailyInsightsPage struct {
 // in the ad account's time zone. actionType, when not empty, is the Insights action_type whose count
 // is reported as Conversions (ConversionActionType).
 //
-// All or nothing: a row naming another campaign, a row that is not exactly one day inside the
+// Every row must name accountID; one under another account is ErrCampaignAccountMismatch. The path
+// stays the campaign's rather than the account's with a campaign filter: there, a campaign of another
+// account would answer with no rows, which reads as no delivery.
+//
+// All or nothing: a row naming another campaign or no account, a row that is not exactly one day inside the
 // window, a repeated day, a malformed counter or currency, or paging that does not end fails the
 // read. A trend with a silently missing or doubled day is worse than none.
-func (c *Client) CampaignDailyPerformance(ctx context.Context, campaignID string, start, end time.Time, actionType string) (*DailyPerformance, error) {
+func (c *Client) CampaignDailyPerformance(ctx context.Context, campaignID, accountID string, start, end time.Time, actionType string) (*DailyPerformance, error) {
 	const op = "get campaign daily performance"
 	if err := ValidateCampaignID(campaignID); err != nil {
+		return nil, fmt.Errorf("%s: %w", op, err)
+	}
+	if err := ValidateAccountID(accountID); err != nil {
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	since, until := start.Format(time.DateOnly), end.Format(time.DateOnly)
 	if start.IsZero() || since > until {
 		return nil, fmt.Errorf("%s: the window must start on or before its end", op)
 	}
-	fields := "campaign_id,impressions,clicks,spend,account_currency"
+	fields := "campaign_id,account_id,impressions,clicks,spend,account_currency"
 	if actionType != "" {
 		fields += ",actions"
 	}
@@ -115,6 +128,12 @@ func (c *Client) CampaignDailyPerformance(ctx context.Context, campaignID string
 		for i, row := range *resp.Data {
 			if row.CampaignID != campaignID {
 				return nil, malformed("page %d row %d does not name this campaign (%d bytes)", page, i, len(row.CampaignID))
+			}
+			if canonicalAccountID(row.AccountID) == "" {
+				return nil, malformed("page %d row %d has no readable account_id", page, i)
+			}
+			if !sameMetaAccount(row.AccountID, accountID) {
+				return nil, fmt.Errorf("%s: page %d row %d: %w", op, page, i, ErrCampaignAccountMismatch)
 			}
 			day, derr := time.Parse(time.DateOnly, row.DateStart)
 			if derr != nil || row.DateStop != row.DateStart {

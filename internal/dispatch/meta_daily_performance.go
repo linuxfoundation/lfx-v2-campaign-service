@@ -5,6 +5,7 @@ package dispatch
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -20,7 +21,8 @@ var _ service.DailyPerformanceReader = (*MetaDispatcher)(nil)
 // time_increment=1 read of the campaign over the window (meta.Client.CampaignDailyPerformance).
 //
 // STRICTLY READ-ONLY, with the ad-set read's provenance guards (metaAdSetScope), all before Meta is
-// read. Conversions follow the metrics read's rule (metaConversionActionType): counted only for a
+// read; the insights path is not account-scoped, so each row's account_id is ALSO compared with the
+// connection's. Conversions follow the metrics read's rule (metaConversionActionType): counted only for a
 // campaign whose conversion event this service recorded, never a guessed action type. Leads and lead
 // form opens are not read on Meta.
 func (d *MetaDispatcher) ReadDailyPerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, window model.ReadWindow) (*model.CampaignDailyPerformance, error) {
@@ -28,7 +30,7 @@ func (d *MetaDispatcher) ReadDailyPerformance(ctx context.Context, projectID str
 	if campaign == nil || meta.ValidateCampaignID(campaign.PlatformCampaignID) != nil {
 		return nil, fmt.Errorf("%s: the campaign's stored platform id is not a canonical Meta campaign id; re-dispatch the campaign: %w", op, domain.ErrCampaignUpstreamIdentityMismatch)
 	}
-	client, _, err := d.metaAdSetScope(ctx, op, projectID, platform, campaign)
+	client, accountID, err := d.metaAdSetScope(ctx, op, projectID, platform, campaign)
 	if err != nil {
 		return nil, err
 	}
@@ -37,8 +39,12 @@ func (d *MetaDispatcher) ReadDailyPerformance(ctx context.Context, projectID str
 		// The trailing days end today (UTC), as the account monitor's do.
 		window = model.DateRange(readAt.AddDate(0, 0, -(window.Days-1)), readAt)
 	}
-	perf, err := client.CampaignDailyPerformance(ctx, campaign.PlatformCampaignID, window.Start, window.End, metaConversionActionType(campaign))
+	perf, err := client.CampaignDailyPerformance(ctx, campaign.PlatformCampaignID, accountID, window.Start, window.End, metaConversionActionType(campaign))
 	if err != nil {
+		if errors.Is(err, meta.ErrCampaignAccountMismatch) {
+			// The connection already IS the recorded account, so the remedy is re-dispatch.
+			return nil, fmt.Errorf("%s: campaign %s: %w", op, campaign.PlatformCampaignID, errors.Join(err, domain.ErrCampaignUpstreamIdentityMismatch))
+		}
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 	out := &model.CampaignDailyPerformance{

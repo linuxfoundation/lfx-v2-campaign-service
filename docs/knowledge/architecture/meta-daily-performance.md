@@ -13,10 +13,12 @@ this page is what differs.
 
 ## Request
 
-`GET /{campaignID}/insights?level=campaign&fields=campaign_id,impressions,clicks,spend,account_currency[,actions]&time_range={"since":…,"until":…}&time_increment=1&limit=500`
+`GET /{campaignID}/insights?level=campaign&fields=campaign_id,account_id,impressions,clicks,spend,account_currency[,actions]&time_range={"since":…,"until":…}&time_increment=1&limit=500`
 
 - **Provenance:** the ad-set read's guards (`metaAdSetScope`), before Meta is contacted. The recorded ad
-  account must be the connection's.
+  account must be the connection's. The path is not account-scoped, so every row must also name that
+  account: a campaign Meta reports under another one is a 409, re-dispatch it. An account-scoped read with
+  a campaign filter was not used, because there such a campaign has no rows and looks undelivered.
 - **Window:** trailing `days` (7..90, default 30) ending today, UTC, or `start_date`..`end_date`.
   `time_range` includes both dates, so one day is a range. A start on or before the same day 37 months
   ago is a 400: Meta keeps no older insights (`metaReadRange`).
@@ -28,7 +30,7 @@ this page is what differs.
 
 ## Refused answers (503)
 
-A repeated key, a missing `data`, a row naming another campaign, a row that is not one day inside the
+A repeated key, a missing `data`, a row naming another campaign or no account, a row that is not one day inside the
 window, a repeated day, a null, negative or unreadable counter or spend, a currency that is not an ISO
 code or changes between rows, and paging that repeats a cursor, has none, or passes 5 pages.
 

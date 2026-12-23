@@ -23,7 +23,7 @@ func TestMeta_ReadDailyPerformance_ReadsTheCampaignsDays(t *testing.T) {
 	row := adSetRow()
 	row.Result = json.RawMessage(`{"AccountID":"act_777","CampaignID":"555","AdSetID":"888","ConversionEvent":"LEAD"}`)
 	d, api := adSetDispatcher(t, map[string]settingsRoute{"GET /555/insights": {status: 200, body: `{"data":[` +
-		`{"campaign_id":"555","date_start":"2026-06-02","date_stop":"2026-06-02","account_currency":"EUR","impressions":"400","clicks":"8","spend":"9.50","actions":[{"action_type":"offsite_conversion.fb_pixel_lead","value":"2"}]}` +
+		`{"campaign_id":"555","account_id":"777","date_start":"2026-06-02","date_stop":"2026-06-02","account_currency":"EUR","impressions":"400","clicks":"8","spend":"9.50","actions":[{"action_type":"offsite_conversion.fb_pixel_lead","value":"2"}]}` +
 		`],"paging":{}}`}})
 	window := model.DateRange(time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 6, 14, 0, 0, 0, 0, time.UTC))
 	perf, err := d.ReadDailyPerformance(context.Background(), "proj", model.ProviderMetaAds, row, window)
@@ -82,5 +82,17 @@ func TestMeta_ReadDailyPerformance_ProvenanceRefusedBeforeAnyRequest(t *testing.
 		if n := len(api.requests()); n != 0 {
 			t.Errorf("%s: %d requests, want none", name, n)
 		}
+	}
+}
+
+// Meta reporting the campaign under another ad account is a 409 whose remedy is re-dispatch.
+func TestMeta_ReadDailyPerformance_RefusesACampaignOfAnotherAccount(t *testing.T) {
+	d, _ := adSetDispatcher(t, map[string]settingsRoute{"GET /555/insights": {status: 200, body: `{"data":[` +
+		`{"campaign_id":"555","account_id":"778","date_start":"2026-06-02","date_stop":"2026-06-02","account_currency":"EUR","impressions":"400","clicks":"8","spend":"9.50"}` +
+		`],"paging":{}}`}})
+	window := model.DateRange(time.Date(2026, 6, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 6, 14, 0, 0, 0, 0, time.UTC))
+	perf, err := d.ReadDailyPerformance(context.Background(), "proj", model.ProviderMetaAds, adSetRow(), window)
+	if !errors.Is(err, domain.ErrCampaignUpstreamIdentityMismatch) || perf != nil {
+		t.Fatalf("got %+v, %v; want ErrCampaignUpstreamIdentityMismatch", perf, err)
 	}
 }
