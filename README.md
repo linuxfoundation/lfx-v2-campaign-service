@@ -1888,6 +1888,17 @@ openssl rand -base64 32
   re-read from the environment on every metrics read. Enable
   per-environment via the ArgoCD overlay. See
   `specs/006-force-system-ads-account`.
+- `STRICT_JSON_DUPLICATE_KEYS_ENABLED` (default unset, i.e. OFF) — the
+  briefs, audiences and audience-builder routes walk each JSON request body
+  for a key that one object declares twice (cs#850), which `encoding/json`
+  would silently resolve to the last value. Off, such a body is decoded as
+  before and logged once (warning `request body repeats a JSON key`, with
+  `route`, `duplicate_key_paths`, `refused` and, once authenticated,
+  `principal`; never a value). Exactly `true` refuses it with a
+  `decode_payload` 400 naming the first repeated key's path. Read per
+  request. The chart sets it to `"false"`
+  (`app.environment.STRICT_JSON_DUPLICATE_KEYS_ENABLED.value`) for one
+  release of logs before it is turned on.
 
 ### Snowflake (optional, audience building)
 

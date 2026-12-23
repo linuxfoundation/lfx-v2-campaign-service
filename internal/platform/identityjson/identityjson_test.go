@@ -57,3 +57,36 @@ func TestCheckExactKeysAndFoldedCollision(t *testing.T) {
 		t.Errorf("distinct keys refused: %v", err)
 	}
 }
+
+func TestDuplicateKeyPaths(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		raw   string
+		limit int
+		want  []string
+	}{
+		{"no repeat", `{"a":1,"b":{"a":2},"c":[{"a":3},{"a":4}]}`, 0, nil},
+		{"case-distinct keys are not a repeat", `{"Mobile":1,"mobile":2}`, 0, nil},
+		{"top level", `{"a":1,"a":2}`, 0, []string{"a"}},
+		{"escaped spelling is the same key", `{"m":1,"m":2}`, 0, []string{"m"}},
+		{"nested in an array element", `{"campaigns":[{"x":1},{"config":{"locationFacet":"profileLocations","locationFacet":"locations"}}]}`, 0,
+			[]string{"campaigns[1].config.locationFacet"}},
+		{"after a nested object and array", `{"a":{"b":[1,{"c":2}]},"d":[3,4],"a":5}`, 0, []string{"a"}},
+		{"every repeat in document order", `{"x":{"k":1,"k":2},"y":[{"j":1,"j":2}],"x":3}`, 0, []string{"x.k", "y[0].j", "x"}},
+		{"limit stops the walk", `{"a":1,"a":2,"b":1,"b":2}`, 1, []string{"a"}},
+		{"top-level array", `[{"a":1},{"a":1,"a":2}]`, 0, []string{"[1].a"}},
+		{"malformed JSON is left to the decoder", `{"a":1,"a":2,`, 0, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			got := DuplicateKeyPaths([]byte(tc.raw), tc.limit)
+			if len(got) != len(tc.want) {
+				t.Fatalf("DuplicateKeyPaths(%s) = %q, want %q", tc.raw, got, tc.want)
+			}
+			for i := range got {
+				if got[i] != tc.want[i] {
+					t.Fatalf("DuplicateKeyPaths(%s) = %q, want %q", tc.raw, got, tc.want)
+				}
+			}
+		})
+	}
+}

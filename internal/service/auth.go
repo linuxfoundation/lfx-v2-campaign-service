@@ -11,6 +11,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/middleware"
 )
 
 // TokenVerifier verifies a bearer token and returns the actor its claims describe.
@@ -118,6 +119,9 @@ func (g *authGuard) authenticate(ctx context.Context, token string) (_ context.C
 		slog.ErrorContext(ctx, "rejecting request: verifier accepted a token but returned no actor")
 		return ctx, "invalid bearer token", false
 	}
+	// A body that repeated a JSON key is logged after the handler returns (cs#850); this is the
+	// first point at which the caller is known.
+	middleware.NoteDuplicateKeyPrincipal(ctx, actor.Username)
 	return context.WithValue(ctx, actorCtxKey{}, actor), "", false
 }
 

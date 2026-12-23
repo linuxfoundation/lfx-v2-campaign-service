@@ -206,6 +206,23 @@ A dotted `nonNullKeys` entry names a key inside an object: the forecast lists `b
 each of its keys (#1005), so a null `objective` is refused as the create refuses it
 (`checkObjectiveShape`) rather than priced as the strategy's default.
 
+## Repeated JSON keys (`duplicate_keys.go`, cs#850)
+
+`DuplicateKeyRequestDecoder` is the request decoder of the briefs, audiences and audience-builder
+servers (`cmd/campaign-service/server.go`). For a body Goa decodes as JSON (`application/json`, or
+no Content-Type) it reads the body once (within `MaxBodyBytesPerRoute`'s cap), walks it once with
+`identityjson.DuplicateKeyPaths` (exact key comparison, the walker `identityjson.Check` uses for
+`ConnectionRequestDecoder`), then decodes the same bytes as `goahttp.RequestDecoder` would. Any
+other body goes to `goahttp.RequestDecoder` untouched.
+
+Phase 1 only logs: `DuplicateKeyReport` (installed with each server's `Use`) writes one warning per
+request after the handler, with `route` (`r.Pattern`), `duplicate_key_paths` (at most 20; a key
+that is longer than 64 bytes or not `[A-Za-z0-9_-]` is written `?`), `refused`, and `principal`, which the
+services' `authenticate` notes through `NoteDuplicateKeyPrincipal` because JWTAuth runs after the
+decode. Values are never logged. With `STRICT_JSON_DUPLICATE_KEYS_ENABLED` exactly `true` the
+decode returns an error naming the first path, which Goa answers as a `decode_payload` 400 before
+the service runs (so no principal is logged). Phase 2 turns the flag on after one release of logs.
+
 ## Response-writer capabilities
 
 `deferredBufferWriter` wraps every request with a non-nil body, so any interface it fails to

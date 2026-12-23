@@ -29,6 +29,8 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"io"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 )
@@ -90,48 +92,117 @@ func FoldedKeyCollision(keys []string) error {
 // fields a caller reads: a duplicate anywhere is evidence the producer is not emitting what the
 // caller thinks it is. Malformed JSON returns false (see Check).
 func hasDuplicateKeys(b []byte, fold func(string) string) bool {
+	return len(duplicateKeyPaths(b, fold, 1)) > 0
+}
+
+// DuplicateKeyPaths returns the path of each key that an object in raw declares more than once,
+// compared EXACTLY after JSON unescaping (as CheckExactKeys compares them), in document order and
+// at most limit of them (limit <= 0 means all). It is for a REQUEST body (cs#850): the caller logs
+// or refuses the repeat by name, so the answer is where, not only whether.
+//
+// A path joins object keys with "." and marks an array element with its index, so the second
+// "locationFacet" in {"campaigns":[{"config":{"locationFacet":1,"locationFacet":2}}]} is
+// "campaigns[0].config.locationFacet". A key repeated three times is reported twice. Keys are
+// returned as the caller sent them: a caller that writes one into a response or a log line must
+// bound and escape it. Malformed JSON returns nil: the caller's decode reports that.
+func DuplicateKeyPaths(raw []byte, limit int) []string {
+	return duplicateKeyPaths(raw, func(k string) string { return k }, limit)
+}
+
+// keyFrame is one still-open container in duplicateKeyPaths' walk.
+type keyFrame struct {
+	seen  map[string]struct{} // the object's keys so far (folded); nil for an array
+	key   string              // the object's current key, as sent
+	index int                 // the array's current element index
+}
+
+// duplicateKeyPaths is the single token walk behind hasDuplicateKeys and DuplicateKeyPaths.
+func duplicateKeyPaths(b []byte, fold func(string) string, limit int) []string {
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.UseNumber()
-	// One frame per still-open container: the keys seen so far in an object, nil for an array.
-	var stack []map[string]struct{}
-	expectKey := false
+	var (
+		stack     []keyFrame
+		dups      []string
+		expectKey bool
+	)
+	// endValue records that a value finished inside the innermost container: an object then
+	// expects its next key, an array moves on to its next element.
+	endValue := func() {
+		if len(stack) == 0 {
+			return
+		}
+		top := &stack[len(stack)-1]
+		if top.seen != nil {
+			expectKey = true
+		} else {
+			top.index++
+		}
+	}
 	for {
 		tok, err := dec.Token()
 		if err != nil {
-			return false
+			// Token answers a body cut off inside a container with io.EOF too, so only an EOF
+			// with every container closed is the end of a whole document.
+			if errors.Is(err, io.EOF) && len(stack) == 0 {
+				return dups
+			}
+			return nil
 		}
 		switch t := tok.(type) {
 		case json.Delim:
 			switch t {
 			case '{':
-				stack = append(stack, map[string]struct{}{})
+				stack = append(stack, keyFrame{seen: map[string]struct{}{}})
 				expectKey = true
 			case '[':
-				stack = append(stack, nil)
+				stack = append(stack, keyFrame{})
 				expectKey = false
 			case '}', ']':
 				if len(stack) == 0 {
-					return false
+					return nil
 				}
 				stack = stack[:len(stack)-1]
-				expectKey = len(stack) > 0 && stack[len(stack)-1] != nil
+				expectKey = false
+				endValue()
 			}
 		case string:
 			if expectKey {
-				seen := stack[len(stack)-1]
+				top := &stack[len(stack)-1]
+				top.key = t
 				k := fold(t)
-				if _, dup := seen[k]; dup {
-					return true
+				if _, dup := top.seen[k]; dup {
+					dups = append(dups, keyPath(stack))
+					if limit > 0 && len(dups) >= limit {
+						return dups
+					}
 				}
-				seen[k] = struct{}{}
+				top.seen[k] = struct{}{}
 				expectKey = false
 				continue
 			}
-			expectKey = len(stack) > 0 && stack[len(stack)-1] != nil
+			endValue()
 		default:
-			expectKey = len(stack) > 0 && stack[len(stack)-1] != nil
+			endValue()
 		}
 	}
+}
+
+// keyPath renders the walk's position: each object's current key, each array's current index.
+func keyPath(stack []keyFrame) string {
+	var sb strings.Builder
+	for _, f := range stack {
+		if f.seen == nil {
+			sb.WriteString("[")
+			sb.WriteString(strconv.Itoa(f.index))
+			sb.WriteString("]")
+			continue
+		}
+		if sb.Len() > 0 {
+			sb.WriteString(".")
+		}
+		sb.WriteString(f.key)
+	}
+	return sb.String()
 }
 
 // foldKey maps a key onto the form encoding/json matches struct fields by: case-insensitive,

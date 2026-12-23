@@ -50,3 +50,8 @@ The Google Ads adoption read applies the same three guards with its own unexport
 of scope for the change that added this package. **Convergence is a follow-up for the Google Ads
 owner:** `internal/platform/googleads` should import this package and delete its copies; until it
 does, a fix to either copy must be made to both.
+
+`DuplicateKeyPaths(raw, limit)` (cs#850) returns where each exact repeat is, as a dotted path with
+array indices (`input.config.linkedInConfig.locationFacet`), from the same single token walk
+`Check` and `CheckExactKeys` use. `middleware.DuplicateKeyRequestDecoder` logs or refuses request
+bodies with it.
