@@ -873,6 +873,10 @@ var (
 	// a type other than Display, Demand Gen or Performance Max. Mapped to 400.
 	ErrPlacementsUnsupported = errors.New("placements are not supported for this campaign")
 
+	// ErrRecommendationsUnsupported indicates the recommendations read (#1098) does not serve this
+	// campaign: another platform, never contacted. Mapped to 400.
+	ErrRecommendationsUnsupported = errors.New("recommendations are not supported for this campaign")
+
 	// ErrGoogleNegativesUnsupported indicates the Google negative keyword edits (G29, #955) do not
 	// serve this campaign: another platform, or GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is not
 	// "true" for a write. Google is never contacted; mapped to 400.
