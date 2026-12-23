@@ -9740,6 +9740,153 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/results-by-channel:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-results-by-channel lfx-v2-campaign-service-briefs
+            description: 'Read the RESULTS BY CHANNEL of one Google Ads Performance Max or Demand Gen campaign (#1026): per Google network (segments.ad_network_type: Search, Search partners, Display, YouTube, Discover, Gmail, Maps, Google TV, Cross-network and so on) its impressions, clicks, cost and conversions, over the same trailing `days` window as the account monitor (UTC days, today included). After a check that Google still holds the campaign ENABLED or PAUSED and reads its type, one GAQL query on `campaign` segmented by segments.ad_network_type and filtered on the campaign''s Google id. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the reads is sent to Google, so there is no feature flag. **400** for a campaign on any other platform, or one Google holds as a type other than Performance Max or Demand Gen. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a campaign with no type, a row for another campaign, the same network twice, more than 50 rows, or an unreadable or negative metric).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-results-by-channel
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 7754b13e-c229-4749-bd79-a871a51ac8d8
+                    format: uuid
+                  example: 7754b13e-c229-4749-bd79-a871a51ac8d8
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 81751cb6-f946-4634-97b1-ad994863a0d8
+                    format: uuid
+                  example: 81751cb6-f946-4634-97b1-ad994863a0d8
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignResultsByChannel'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                campaign_type: PERFORMANCE_MAX
+                                channels:
+                                    - clicks: 140
+                                      conversions: 3.5
+                                      cost_micros: 96500000
+                                      impressions: 12000
+                                      label: YouTube
+                                      network: YOUTUBE
+                                currency: USD
+                                days: 30
+                                platform: google-ads
+                                platform_campaign_id: "21345678901"
+                                read_at: "2026-12-19T10:00:00Z"
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule:
         patch:
             tags:
@@ -31348,6 +31495,94 @@ components:
             required:
                 - campaign_id
                 - brief_id
+        CampaignResultsByChannel:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_type:
+                    type: string
+                    description: The campaign's type as Google holds it (campaign.advertising_channel_type)
+                    example: PERFORMANCE_MAX
+                    enum:
+                        - PERFORMANCE_MAX
+                        - DEMAND_GEN
+                channels:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ChannelResultRow'
+                    description: One row per network Google reported for the campaign in the window, by impressions descending. A network with no delivery is absent (Google returns no row for it). Empty when the campaign delivered nothing in the window.
+                    example:
+                        - clicks: 140
+                          conversions: 3.5
+                          cost_micros: 96500000
+                          impressions: 12000
+                          label: YouTube
+                          network: YOUTUBE
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `cost_micros`, the Google Ads customer's own (customer.currency_code). ABSENT when Google did not name one on every row, including when there are no rows.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: google-ads
+                    enum:
+                        - google-ads
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "21345678901"
+                read_at:
+                    type: string
+                    description: When Google was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_type: PERFORMANCE_MAX
+                channels:
+                    - clicks: 140
+                      conversions: 3.5
+                      cost_micros: 96500000
+                      impressions: 12000
+                      label: YouTube
+                      network: YOUTUBE
+                currency: USD
+                days: 30
+                platform: google-ads
+                platform_campaign_id: "21345678901"
+                read_at: "2026-12-19T10:00:00Z"
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - campaign_type
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - channels
         CampaignSearchTerms:
             type: object
             properties:
@@ -31671,6 +31906,51 @@ components:
                 image_asset_id: 0b7f6a7e-2c43-4a8e-9a3e-5c1d7f9b2e11
             required:
                 - headline
+        ChannelResultRow:
+            type: object
+            properties:
+                clicks:
+                    type: integer
+                    description: Clicks on this network over the window
+                    example: 140
+                    format: int64
+                conversions:
+                    type: number
+                    description: Google's conversions on this network over the window. Fractional under data-driven attribution.
+                    example: 3.5
+                    format: double
+                cost_micros:
+                    type: integer
+                    description: Cost on this network over the window in micro-units of the Google Ads customer's own currency, named by `currency`
+                    example: 96500000
+                    format: int64
+                impressions:
+                    type: integer
+                    description: Impressions on this network over the window
+                    example: 12000
+                    format: int64
+                label:
+                    type: string
+                    description: A readable name for `network` (CONTENT is Display, MIXED is Cross-network). The `network` value itself when this service does not know it.
+                    example: YouTube
+                network:
+                    type: string
+                    description: 'Google''s network (segments.ad_network_type) as sent: SEARCH, SEARCH_PARTNERS, CONTENT, YOUTUBE, DISCOVER, GMAIL, MAPS, GOOGLE_TV, MIXED, GOOGLE_OWNED_CHANNELS (historical), UNKNOWN or UNSPECIFIED at v26. An open set: a value Google adds later passes through unchanged.'
+                    example: YOUTUBE
+            example:
+                clicks: 140
+                conversions: 3.5
+                cost_micros: 96500000
+                impressions: 12000
+                label: YouTube
+                network: YOUTUBE
+            required:
+                - network
+                - label
+                - impressions
+                - clicks
+                - cost_micros
+                - conversions
         ChatWizardTurnRequestBody:
             type: object
             properties:

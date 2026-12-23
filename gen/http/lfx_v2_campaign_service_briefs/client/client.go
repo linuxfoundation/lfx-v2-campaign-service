@@ -285,6 +285,10 @@ type Client struct {
 	// to the get-campaign-conversions-by-action endpoint.
 	GetCampaignConversionsByActionDoer goahttp.Doer
 
+	// GetCampaignResultsByChannel Doer is the HTTP client used to make requests to
+	// the get-campaign-results-by-channel endpoint.
+	GetCampaignResultsByChannelDoer goahttp.Doer
+
 	// GetGoogleCampaignNegatives Doer is the HTTP client used to make requests to
 	// the get-google-campaign-negatives endpoint.
 	GetGoogleCampaignNegativesDoer goahttp.Doer
@@ -385,6 +389,7 @@ func NewClient(
 		ListGoogleAdsDoer:                    doer,
 		ToggleGoogleAdStatusDoer:             doer,
 		GetCampaignConversionsByActionDoer:   doer,
+		GetCampaignResultsByChannelDoer:      doer,
 		GetGoogleCampaignNegativesDoer:       doer,
 		RemoveGoogleNegativeKeywordsDoer:     doer,
 		ChangeGoogleSharedNegativeListsDoer:  doer,
@@ -2009,6 +2014,31 @@ func (c *Client) GetCampaignConversionsByAction() goa.Endpoint {
 		resp, err := c.GetCampaignConversionsByActionDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignResultsByChannel returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// server.
+func (c *Client) GetCampaignResultsByChannel() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignResultsByChannelRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignResultsByChannelResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignResultsByChannelRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignResultsByChannelDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
 		}
 		return decodeResponse(resp)
 	}

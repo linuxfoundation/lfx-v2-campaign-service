@@ -766,6 +766,11 @@ var (
 	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")
 
+	// ErrResultsByChannelUnsupported indicates the results by channel read (#1026) does not serve
+	// this campaign: another platform (never contacted), or a Google Ads campaign that Google
+	// holds as a type other than Performance Max or Demand Gen. Mapped to 400.
+	ErrResultsByChannelUnsupported = errors.New("results by channel are not supported for this campaign")
+
 	// ErrGoogleNegativesUnsupported indicates the Google negative keyword edits (G29, #955) do not
 	// serve this campaign: another platform, or GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is not
 	// "true" for a write. Google is never contacted; mapped to 400.

@@ -83,6 +83,7 @@ type Endpoints struct {
 	ListGoogleAds                    goa.Endpoint
 	ToggleGoogleAdStatus             goa.Endpoint
 	GetCampaignConversionsByAction   goa.Endpoint
+	GetCampaignResultsByChannel      goa.Endpoint
 	GetGoogleCampaignNegatives       goa.Endpoint
 	RemoveGoogleNegativeKeywords     goa.Endpoint
 	ChangeGoogleSharedNegativeLists  goa.Endpoint
@@ -161,6 +162,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListGoogleAds:                    NewListGoogleAdsEndpoint(s, a.JWTAuth),
 		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusEndpoint(s, a.JWTAuth),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
+		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelEndpoint(s, a.JWTAuth),
 		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesEndpoint(s, a.JWTAuth),
 		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsEndpoint(s, a.JWTAuth),
 		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsEndpoint(s, a.JWTAuth),
@@ -237,6 +239,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListGoogleAds = m(e.ListGoogleAds)
 	e.ToggleGoogleAdStatus = m(e.ToggleGoogleAdStatus)
 	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
+	e.GetCampaignResultsByChannel = m(e.GetCampaignResultsByChannel)
 	e.GetGoogleCampaignNegatives = m(e.GetGoogleCampaignNegatives)
 	e.RemoveGoogleNegativeKeywords = m(e.RemoveGoogleNegativeKeywords)
 	e.ChangeGoogleSharedNegativeLists = m(e.ChangeGoogleSharedNegativeLists)
@@ -1799,6 +1802,30 @@ func NewGetCampaignConversionsByActionEndpoint(s Service, authJWTFn security.Aut
 			return nil, err
 		}
 		return s.GetCampaignConversionsByAction(ctx, p)
+	}
+}
+
+// NewGetCampaignResultsByChannelEndpoint returns an endpoint function that
+// calls the method "get-campaign-results-by-channel" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignResultsByChannelEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignResultsByChannelPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignResultsByChannel(ctx, p)
 	}
 }
 
