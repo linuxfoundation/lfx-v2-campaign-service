@@ -142,7 +142,7 @@ func TestFindCampaignByNameInGroup_BrandAwarenessReusesOnlyTheSameGoal(t *testin
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveBrandAwareness, tc.want, "", "")
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveBrandAwareness, tc.want, "", "", "")
 			if tc.wantErr {
 				if err == nil || id != "" || !strings.Contains(err.Error(), "not created for this goal") {
 					t.Fatalf("id=%q err=%v, want a goal abort", id, err)

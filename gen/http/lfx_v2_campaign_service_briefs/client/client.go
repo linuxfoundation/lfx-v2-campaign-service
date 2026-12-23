@@ -289,6 +289,10 @@ type Client struct {
 	// the get-campaign-results-by-channel endpoint.
 	GetCampaignResultsByChannelDoer goahttp.Doer
 
+	// GetCampaignPlacements Doer is the HTTP client used to make requests to the
+	// get-campaign-placements endpoint.
+	GetCampaignPlacementsDoer goahttp.Doer
+
 	// GetGoogleCampaignNegatives Doer is the HTTP client used to make requests to
 	// the get-google-campaign-negatives endpoint.
 	GetGoogleCampaignNegativesDoer goahttp.Doer
@@ -390,6 +394,7 @@ func NewClient(
 		ToggleGoogleAdStatusDoer:             doer,
 		GetCampaignConversionsByActionDoer:   doer,
 		GetCampaignResultsByChannelDoer:      doer,
+		GetCampaignPlacementsDoer:            doer,
 		GetGoogleCampaignNegativesDoer:       doer,
 		RemoveGoogleNegativeKeywordsDoer:     doer,
 		ChangeGoogleSharedNegativeListsDoer:  doer,
@@ -2039,6 +2044,30 @@ func (c *Client) GetCampaignResultsByChannel() goa.Endpoint {
 		resp, err := c.GetCampaignResultsByChannelDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignPlacements returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-campaign-placements server.
+func (c *Client) GetCampaignPlacements() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignPlacementsRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignPlacementsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignPlacementsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignPlacementsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
 		}
 		return decodeResponse(resp)
 	}

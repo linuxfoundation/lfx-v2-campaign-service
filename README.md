@@ -1332,6 +1332,17 @@ openssl rand -base64 32
   refused with a 400 before a job exists. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_VIDEO_VIEWS_ENABLED.value`); enable it once the
   paused probe on #1000 passes.
+- `LINKEDIN_ADS_BID_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn bidding options of #1014:
+  `linkedInConfig.manualCostType` `"CPM"` (a manual bid charged per 1,000
+  impressions, website visits and conversions) and `linkedInConfig.costCapUsd`
+  (cost cap bidding, `CAP_COST_AND_MAXIMIZE_*`, costType `CPM`).
+  `linkedInConfig.leadOptimization` `"qualified_leads"` (MAX_QUALIFIED_LEAD) is
+  refused either way. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming any of them is refused with a 400 before a
+  job exists. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_BID_OPTIONS_ENABLED.value`); enable it once the
+  paused probe on #1014 passes.
 - `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the `linkedInConfig.targeting` facets `ageRanges`,
   `genders` and `yearsOfExperienceRanges` (#975), at create only. Only the

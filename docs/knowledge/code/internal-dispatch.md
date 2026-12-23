@@ -6478,6 +6478,16 @@ goal reaches the client as `CampaignInput.AwarenessGoal`.
 `LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` is off, then by `linkedin.ValidateVideoViews` (a video create —
 the first variant names a `videoAssetId` — automatic bidding, no target cost).
 
+**LinkedIn bidding options (#1014).** `linkedin_bid_options.go`. `checkBidOptionsShape` refuses a
+wrong-typed or null `manualCostType`, `costCapUsd` or `leadOptimization` before the strict decode;
+`linkedinBidOptions` (both `PreflightCreate` and `Dispatch`, after `linkedinAwarenessGoal`) refuses
+them while `LINKEDIN_ADS_BID_OPTIONS_ENABLED` is off, always refuses `leadOptimization`
+`"qualified_leads"` (no documented way to confirm qualified-lead setup), and checks manual CPM and
+cost cap against the resolved bidding, objective and format. Accepted values reach the client as
+`CampaignInput.ManualCostType` and `CampaignInput.CostCap`. A manual CPM create sets
+`bidPlan.nonCPC`, so the row records strategy manual but no `max_cpc_bid`; the result blob records
+`costType` and, for cost cap, `costCap`.
+
 **LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
 `linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or
 `yearsOfExperienceRanges` (`linkedin.ExtraTargetingFacetsUsed`) while

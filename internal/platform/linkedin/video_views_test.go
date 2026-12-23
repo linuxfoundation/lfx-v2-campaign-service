@@ -122,7 +122,7 @@ func TestFindCampaignByNameInGroup_VideoViewsReusesOnlyMaxVideoView(t *testing.T
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveVideoView, OptimizationTargetMaxVideoView, "", "")
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveVideoView, OptimizationTargetMaxVideoView, "", "", "")
 			if tc.wantErr {
 				if err == nil || id != "" || !strings.Contains(err.Error(), "not MAX_VIDEO_VIEW") {
 					t.Fatalf("id=%q err=%v, want a bidding abort", id, err)
