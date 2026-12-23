@@ -68,6 +68,22 @@ func TestGoogleAds_PMaxPageFeedMixedCaseKeyIsPreflighted(t *testing.T) {
 	}
 }
 
+// With the flag on, a duplicate key in another case is refused for its shape too: the raw read
+// sees only the last value, while Dispatch's typed decode fails on the earlier wrong-type one.
+func TestGoogleAds_PMaxPageFeedDuplicateCaseKeyIsPreflighted(t *testing.T) {
+	setGateEnv(t, constants.EnvGoogleAdsPMaxPageFeedsEnabled, "true")
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{})
+	for _, raw := range []string{
+		`{"googleAdsConfig":{"budget":50,"channel":"performance-max","performanceMaxPageFeed":{"Pages":"x","pages":[{"url":"https://e.example.org/"}]}}}`,
+		`{"googleAdsConfig":{"budget":50,"channel":"performance-max","PerformanceMaxPageFeed":"x","performanceMaxPageFeed":{"pages":[]}}}`,
+	} {
+		if err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, json.RawMessage(raw)); !errors.Is(err, domain.ErrCreateConfigInvalid) ||
+			!strings.Contains(err.Error(), "must be an object with a pages list") {
+			t.Errorf("PreflightCreate(%s) = %v, want the shape refusal", raw, err)
+		}
+	}
+}
+
 // With the flag on the pages reach the client (no creative here, so the create stops nowhere
 // near the asset group, but the feed's own refusal for a bad page proves the mapping), and
 // PreflightCreate refuses a wrong shape before any job.

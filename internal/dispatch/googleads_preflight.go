@@ -6,6 +6,7 @@ package dispatch
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -103,6 +104,23 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 	// refused for its shape, and any non-empty pages list while the gate is off.
 	if err := googleAdsPreflightPageFeed(gated.PMaxPageFeed); err != nil {
 		return err
+	}
+	// Then the feed exactly as Dispatch decodes it: a duplicate key in another case
+	// ("Pages" beside "pages", or two performanceMaxPageFeed spellings) is read by the raw checks
+	// above as its last value only, while the typed decode also fails on an earlier one of the
+	// wrong type. The decoded struct holds this field alone, so a type error is this field's.
+	var typed struct {
+		PerformanceMaxPageFeed *googleAdsPageFeedConfig `json:"performanceMaxPageFeed"`
+	}
+	var typeErr *json.UnmarshalTypeError
+	if err := unmarshalPlatformConfig(config, "googleAdsConfig", &typed); errors.As(err, &typeErr) {
+		return domain.WrapPreflightRefusal(fmt.Errorf(
+			"%w: google-ads: googleAdsConfig.performanceMaxPageFeed must be an object with a pages list of %s",
+			domain.ErrCreateConfigInvalid, pageFeedEntries))
+	}
+	if typed.PerformanceMaxPageFeed != nil && len(typed.PerformanceMaxPageFeed.Pages) > 0 && !googleAdsPMaxPageFeedsEnabled() {
+		return googleAdsCreateConfigDisabled("performanceMaxPageFeed is",
+			constants.EnvGoogleAdsPMaxPageFeedsEnabled, "performanceMaxPageFeed")
 	}
 	return domain.ErrPreflightNotApplicable
 }
