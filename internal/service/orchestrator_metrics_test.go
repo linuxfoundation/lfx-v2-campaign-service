@@ -811,6 +811,22 @@ func (d upstreamCapableDispatcher) WriteGoogleAdSchedules(context.Context, strin
 	return &model.GoogleAdSchedules{}, nil
 }
 
+// ReadGoogleAdText (C17 step 2, #1101).
+func (d upstreamCapableDispatcher) ReadGoogleAdText(context.Context, string, model.Provider, *model.Campaign, string, string) (*model.GoogleAdText, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdText{}, nil
+}
+
+// WriteGoogleAdText (C17 step 2, #1101).
+func (d upstreamCapableDispatcher) WriteGoogleAdText(context.Context, string, model.Provider, *model.Campaign, model.GoogleAdTextChange) (*model.GoogleAdText, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdText{}, nil
+}
+
 // WriteGoogleCampaignAssets (C19, #1069).
 func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.GoogleCampaignAssetsChange) (*model.GoogleCampaignAssets, error) {
 	if d.err != nil {
@@ -1499,6 +1515,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteGoogleAdSchedules,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.WriteCampaignGoogleAdSchedules(ctx, "p1", platform, campaign, model.GoogleAdSchedulesChange{})
+				return err
+			},
+		},
+		{
+			name: "read google ad text",
+			op:   opReadGoogleAdText,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleAdText(ctx, "p1", platform, campaign, "55", "66")
+				return err
+			},
+		},
+		{
+			name: "write google ad text",
+			op:   opWriteGoogleAdText,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleAdText(ctx, "p1", platform, campaign, model.GoogleAdTextChange{})
 				return err
 			},
 		},
