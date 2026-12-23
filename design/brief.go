@@ -337,7 +337,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"project (403; "+
 		"503 when the check cannot be made). "+
 		"LINKEDIN OBJECTIVE (#582): linkedInConfig takes an optional `objective`, \"traffic\" or "+
-		"\"conversions\" (exact, lowercase), \"lead_generation\" (#664, see LINKEDIN LEAD GEN FORMS), or \"engagement\" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy decides as before (automatic: "+
+		"\"conversions\" (exact, lowercase), \"lead_generation\" (#664, see LINKEDIN LEAD GEN FORMS), \"engagement\" (#836, see LINKEDIN ENGAGEMENT), or \"brand_awareness\" (#983, see LINKEDIN BRAND AWARENESS). Omitted, the bidding strategy decides as before (automatic: "+
 		"objectiveType WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a "+
 		"manual CPC). \"traffic\" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered with automatic "+
 		"bidding only. \"conversions\" is objectiveType WEBSITE_CONVERSION: with manual bidding it is the "+
@@ -351,7 +351,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"activating. Both conversions shapes have the Conversions name segment; a same-name campaign of the "+
 		"other bidding mode (manual NONE / ENHANCED_CONVERSION versus automated) is never reused. "+
 		"update-campaign-bid answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has no "+
-		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the four "+
+		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the five "+
 		"strings above (an explicit null, \"\", a number, another word or casing), \"traffic\" with manual "+
 		"bidding, and \"conversions\" with automatic bidding and no conversions. "+
 		"LINKEDIN TARGET COST (#674): linkedInConfig.bidding alone also takes an optional `targetAmount` "+
@@ -415,6 +415,12 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"(OPTIMIZED), as every create always has. Refused with a 400 before any job exists: a value that is not "+
 		"a string, any other value (spelled exactly as above), and any value while the deployment has not set "+
 		"LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to \"true\". "+
+		"LINKEDIN BRAND AWARENESS (#983): linkedInConfig.objective \"brand_awareness\" with the required "+
+		"linkedInConfig.awarenessGoal, \"reach\" (MAX_REACH) or \"impressions\" (MAX_IMPRESSION), creates a "+
+		"BRAND_AWARENESS campaign, costType CPM, automatic bidding, name segment Awareness. Image and video take "+
+		"either goal, carousel impressions only. Refused with a 400 before any job exists: either field while the "+
+		"deployment has not set LINKEDIN_ADS_BRAND_AWARENESS_ENABLED to \"true\", a missing, misspelled or "+
+		"non-string goal, a goal with another objective, text, document or boost, a manual bid and targetAmount. "+
 		"REDDIT CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event a conversions "+
 		"campaign optimizes toward, sent as the campaign's and the ad group's optimization_goal: "+
 		"PURCHASE, SIGN_UP, LEAD, PAGE_VISIT, VIEW_CONTENT, ADD_TO_CART, ADD_TO_WISHLIST or SEARCH, "+

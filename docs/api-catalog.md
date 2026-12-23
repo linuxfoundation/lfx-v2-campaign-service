@@ -2170,6 +2170,19 @@ the value again, so a refused value creates nothing. It is written only into a c
 create makes: a campaign reused by name keeps its own rotation, and the result carries a warning
 step.
 
+#### LinkedInConfig brand awareness objective (#983)
+
+```
+objective: "brand_awareness"           — BRAND_AWARENESS, costType CPM, automatic only. Name segment Awareness.
+awarenessGoal: "reach" | "impressions" — REQUIRED with brand_awareness: MAX_REACH or MAX_IMPRESSION.
+                                         Refused with any other objective.
+```
+
+Behind `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` (off by default). Synchronous 400 before any job:
+either field while the flag is off; a missing or misspelled goal; a non-string goal; carousel with
+`reach`; text, document or boost; a manual bid or `targetAmount`. Not yet sent to a live account
+(probe on #983).
+
 #### LinkedInConfig targeting: age, gender and years of experience (#975)
 
 ```
