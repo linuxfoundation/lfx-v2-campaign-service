@@ -381,7 +381,7 @@ type googleAdsConfig struct {
 	// AudienceSegments are optional EXISTING Google Ads audience resource names (GA-4)
 	// — Customer Match user-list resources the caller has already built elsewhere,
 	// not created by this dispatcher. "search" attaches them as observation-only
-	// criteria (see googleads.validateAudienceSegments for the accepted shapes);
+	// criteria (see googleads.validateSearchAudienceSegments for the accepted shapes);
 	// "display" attaches them as TARGETING criteria and requires each to be on the
 	// campaign's own account (#462, googleads.validateDisplayAudienceList). Refused on
 	// every other channel: on "demand-gen" because Google refuses a user list on an

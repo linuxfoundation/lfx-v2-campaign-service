@@ -2907,7 +2907,8 @@ keywords?: {text, matchType,    — OPTIONAL positive Search keyword criteria (G
                                   ad group to hang them on. Accepting them elsewhere would
                                   validate every term and then discard the lot.
 audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTING Customer Match /
-                                  remarketing user lists (`customers/{id}/userLists/{id}`) to attach to
+                                  remarketing user lists (`customers/{id}/userLists/{id}`; on Search with
+                                  the C26 flag, also user interests and custom audiences) to attach to
                                   the ad group. This client does not create audiences. At most 20
                                   entries; duplicates are deduped. Each id must be in canonical form
                                   — `userLists/011` is refused rather than deduped against

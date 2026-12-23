@@ -326,9 +326,8 @@ func keywordsCarryCPCBid(keywords []Keyword) bool {
 // two that name a list the caller already built rather than a Google-defined
 // category — a Customer Match user list or a custom audience.
 //
-// Only "userList" is ever actually mutated. "customAudience" is recognized
-// solely so validateAudienceSegments can reject it with the reason ("not
-// supported for SEARCH campaigns") instead of the generic
+// "customAudience" is mutated only with C26's flag on (validateSearchAudienceSegments); off, it
+// is recognized so the refusal can give its reason instead of the generic
 // unrecognized-resource-name error, which would send a caller looking for a
 // typo in a resource name that is perfectly well formed.
 //
@@ -390,6 +389,22 @@ func userInterestName(s string) bool {
 	parts := strings.Split(s, "/")
 	return len(parts) == 4 && parts[0] == "customers" && numericID(parts[1]) &&
 		parts[2] == "userInterests" && numericID(parts[3])
+}
+
+// refuseForeignSearchSegments refuses a C26 segment (a user interest or a custom audience) on a
+// customer other than this campaign's, before the budget. User lists keep the pre-C26 rule
+// (no account check on Search), so a list-only create is judged exactly as before.
+func refuseForeignSearchSegments(customerID, group string, segments []string) error {
+	for _, seg := range segments {
+		parts := strings.Split(seg, "/")
+		if len(parts) != 4 || (parts[2] != "userInterests" && parts[2] != "customAudiences") {
+			continue
+		}
+		if parts[1] != customerID {
+			return fmt.Errorf("google-ads: ad group %q audience segment %q is on customer %q, not this campaign's account %q; name a resource on the campaign's own account", group, seg, parts[1], customerID)
+		}
+	}
+	return nil
 }
 
 // searchAudienceArm sets the criterion arm a validated Search audience segment names: a user
@@ -464,12 +479,15 @@ func validateSearchAudienceSegments(segments []string, segmentsOn bool) ([]strin
 		if !ok && userInterestName(s) {
 			return nil, fmt.Errorf("google-ads: audience segment %q is a user interest (affinity or in-market), which a Search ad group takes only on a deployment with GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED; omit it, or use a .../userLists/{id} user list", s)
 		}
+		if !ok && segmentsOn {
+			return nil, fmt.Errorf("google-ads: audience segment %q is not a recognized resource name (want a .../userLists/{id} user list, a .../userInterests/{id} affinity or in-market segment, or a .../customAudiences/{id} custom segment)", s)
+		}
 		if !ok {
 			return nil, fmt.Errorf("google-ads: audience segment %q is not a recognized resource name (want a .../userLists/{id} Customer Match user-list resource name)", s)
 		}
-		// Reject customAudiences: SEARCH campaigns do not support Custom Audiences
-		// per Google's documentation. A Display campaign takes them, in its own
-		// CustomAudiences list.
+		// Off (C26, GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED), Search refuses custom audiences, as
+		// this client did on an older reading of Google's docs; on, they are observed like
+		// user lists. A Display campaign takes them in its own CustomAudiences list.
 		if field == "customAudience" && !segmentsOn {
 			return nil, fmt.Errorf("google-ads: custom audiences are not supported for SEARCH campaigns on this deployment (GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED is off); only userLists are accepted (a Display campaign takes custom audiences in CustomAudiences)")
 		}
