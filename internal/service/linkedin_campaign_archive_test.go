@@ -196,3 +196,53 @@ func TestArchiveLinkedinCampaign_VerifyFailureIsClassified(t *testing.T) {
 		})
 	}
 }
+
+// The handler's own guards answer before the claim, and LinkedIn is never reached.
+func TestArchiveLinkedinCampaign_GuardsBeforeTheClaim(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, "true")
+	for name, tc := range map[string]struct {
+		row      func(*model.Campaign)
+		ifMatch  *string
+		platform model.Provider
+		code     int
+	}{
+		"missing If-Match":   {ifMatch: new(string), code: 428},
+		"stale If-Match":     {ifMatch: func() *string { v := "2"; return &v }(), code: 412},
+		"not linkedin":       {row: func(c *model.Campaign) { c.Platform = model.ProviderMetaAds }, platform: model.ProviderMetaAds, code: 400},
+		"still provisioning": {row: func(c *model.Campaign) { c.Status = model.CampaignStatusPending }, code: 409},
+		"no platform id":     {row: func(c *model.Campaign) { c.PlatformCampaignID = "" }, code: 409},
+	} {
+		t.Run(name, func(t *testing.T) {
+			row := liCreativeRow()
+			if tc.row != nil {
+				tc.row(row)
+			}
+			platform := tc.platform
+			if platform == "" {
+				platform = model.ProviderLinkedInAds
+			}
+			var d PlatformDispatcher = &liArchiveDispatcher{}
+			if platform != model.ProviderLinkedInAds {
+				d = &liCreativeDispatcher{}
+			}
+			s, repo := adSetService(row, platform, d)
+			p := liArchivePayload()
+			if tc.ifMatch != nil {
+				p.IfMatch = tc.ifMatch
+				if *tc.ifMatch == "" {
+					p.IfMatch = nil
+				}
+			}
+			_, err := s.ArchiveLinkedinCampaign(context.Background(), p)
+			if !isStatus(err, tc.code) {
+				t.Fatalf("%T %q, want %d", err, errMessage(err), tc.code)
+			}
+			if a, ok := d.(*liArchiveDispatcher); ok && a.reached != 0 {
+				t.Fatal("the dispatcher was reached")
+			}
+			if repo.claims != 0 || repo.replaces != 0 {
+				t.Fatalf("claims %d, writes %d; want none", repo.claims, repo.replaces)
+			}
+		})
+	}
+}
