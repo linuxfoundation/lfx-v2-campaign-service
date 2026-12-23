@@ -19904,6 +19904,228 @@ func DecodeGetCampaignRecommendationsResponse(decoder func(*http.Response) goaht
 	}
 }
 
+// BuildChangeGoogleRecommendationRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "change-google-recommendation" endpoint
+func (c *Client) BuildChangeGoogleRecommendationRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-google-recommendation", "*lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ChangeGoogleRecommendationLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "change-google-recommendation", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeChangeGoogleRecommendationRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs change-google-recommendation server.
+func EncodeChangeGoogleRecommendationRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-google-recommendation", "*lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewChangeGoogleRecommendationRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+		}
+		return nil
+	}
+}
+
+// DecodeChangeGoogleRecommendationResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs change-google-recommendation
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeChangeGoogleRecommendationResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeChangeGoogleRecommendationResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ChangeGoogleRecommendationResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			res := NewChangeGoogleRecommendationGoogleRecommendationChangeOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ChangeGoogleRecommendationBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, NewChangeGoogleRecommendationBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ChangeGoogleRecommendationConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, NewChangeGoogleRecommendationConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ChangeGoogleRecommendationServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, NewChangeGoogleRecommendationServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ChangeGoogleRecommendationInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, NewChangeGoogleRecommendationInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ChangeGoogleRecommendationNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, NewChangeGoogleRecommendationNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ChangeGoogleRecommendationPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, NewChangeGoogleRecommendationPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ChangeGoogleRecommendationUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			err = ValidateChangeGoogleRecommendationUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, NewChangeGoogleRecommendationUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "change-google-recommendation", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetGoogleCampaignNegativesRequest instantiates a HTTP request object
 // with method and path set to call the "lfx-v2-campaign-service-briefs"
 // service "get-google-campaign-negatives" endpoint
@@ -22692,6 +22914,21 @@ func unmarshalRecommendationMetricsResponseBodyToLfxv2campaignservicebriefsRecom
 		CostMicros:       v.CostMicros,
 		Conversions:      v.Conversions,
 		ConversionsValue: v.ConversionsValue,
+	}
+
+	return res
+}
+
+// unmarshalGoogleRecommendationKeywordResponseBodyToLfxv2campaignservicebriefsGoogleRecommendationKeyword
+// builds a value of type
+// *lfxv2campaignservicebriefs.GoogleRecommendationKeyword from a value of type
+// *GoogleRecommendationKeywordResponseBody.
+func unmarshalGoogleRecommendationKeywordResponseBodyToLfxv2campaignservicebriefsGoogleRecommendationKeyword(v *GoogleRecommendationKeywordResponseBody) *lfxv2campaignservicebriefs.GoogleRecommendationKeyword {
+	res := &lfxv2campaignservicebriefs.GoogleRecommendationKeyword{
+		Text:        *v.Text,
+		MatchType:   *v.MatchType,
+		AdGroupID:   *v.AdGroupID,
+		CriterionID: *v.CriterionID,
 	}
 
 	return res

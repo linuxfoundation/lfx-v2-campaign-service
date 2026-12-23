@@ -707,6 +707,14 @@ func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, mod
 	return &model.CampaignAssetResults{}, nil
 }
 
+// WriteGoogleRecommendation (#1098 part 2).
+func (d upstreamCapableDispatcher) WriteGoogleRecommendation(context.Context, string, model.Provider, *model.Campaign, model.GoogleRecommendationChange) (*model.GoogleRecommendationChangeResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleRecommendationChangeResult{}, nil
+}
+
 // ReadRecommendations (#1098).
 func (d upstreamCapableDispatcher) ReadRecommendations(context.Context, string, model.Provider, *model.Campaign) (*model.CampaignRecommendations, error) {
 	if d.err != nil {
@@ -1403,6 +1411,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadAssetResults,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignAssetResults(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "write google recommendation",
+			op:   opWriteGoogleRecommendation,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleRecommendation(ctx, "p1", platform, campaign, model.GoogleRecommendationChange{})
 				return err
 			},
 		},
