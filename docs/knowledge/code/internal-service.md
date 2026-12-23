@@ -2687,6 +2687,13 @@ the row is loaded; the capability is checked before provisioning. Errors go thro
 `classifyMetaAdSetError` with verb `read_ads` (its own 503 and not-provisioned wording). See
 [Meta Ad Read Under an Ad Set](../architecture/meta-ads.md).
 
+## Meta ad preview (`meta_ad_preview.go`, #1132)
+
+`GetMetaAdPreview` serves `get-meta-ad-preview` through the optional `MetaAdPreviewer` capability
+(`Orchestrator.ReadMetaAdPreview` under `metricsCallTimeout`, upstream op `read_meta_ad_preview`), with
+`ListMetaAds`'s order and `classifyMetaAdSetError` verb `preview_ad`. The response is `no-store`: its
+`preview_url` may grant access to the preview. See [Meta Ad Preview](../architecture/meta-ad-preview.md).
+
 
 ## LinkedIn audience read (`connection_linkedin_audience.go`, LFXV2-2665)
 

@@ -2321,6 +2321,98 @@ func BuildListMetaAdsPayload(lfxV2CampaignServiceBriefsListMetaAdsProjectID *str
 	return v, nil
 }
 
+// BuildGetMetaAdPreviewPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-meta-ad-preview endpoint from CLI flags.
+func BuildGetMetaAdPreviewPayload(lfxV2CampaignServiceBriefsGetMetaAdPreviewProjectID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewBriefID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewCampaignID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewAdSetID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewAdID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewFormat *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewBearerToken *string) (*lfxv2campaignservicebriefs.GetMetaAdPreviewPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adSetID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewAdSetID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-set-id")
+		}
+		adSetID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewAdSetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_set_id", adSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(adSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_set_id", adSetID, utf8.RuneCountInString(adSetID), 32, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewAdID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-id")
+		}
+		adID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewAdID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_id", adID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(adID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_id", adID, utf8.RuneCountInString(adID), 32, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var format string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewFormat == nil {
+			return nil, fmt.Errorf("missing required flag --format")
+		}
+		format = *lfxV2CampaignServiceBriefsGetMetaAdPreviewFormat
+		if !(format == "facebook_feed" || format == "facebook_feed_desktop" || format == "facebook_stories" || format == "facebook_reels" || format == "instagram_feed" || format == "instagram_stories" || format == "instagram_reels") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("format", format, []any{"facebook_feed", "facebook_feed_desktop", "facebook_stories", "facebook_reels", "instagram_feed", "instagram_stories", "instagram_reels"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetMetaAdPreviewBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetMetaAdPreviewPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdSetID = adSetID
+	v.AdID = adID
+	v.Format = format
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildToggleMetaAdSetStatusPayload builds the payload for the
 // lfx-v2-campaign-service-briefs toggle-meta-ad-set-status endpoint from CLI
 // flags.

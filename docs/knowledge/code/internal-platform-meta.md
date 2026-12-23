@@ -1368,6 +1368,11 @@ campaign-id rule. `ActivateCampaignHolding(campaign, adSet, holdAdSet, heldAdIDs
 cascade that skips each held ad's POST (and the ad set's when held); `updateCampaignTree` /
 `updateAdSetAndAds` carry the held set, which PAUSE never uses.
 
+**Ad preview (`ad_preview.go`, #1132).** `GetAdPreview` reads `GET /{ad}/previews?ad_format=…` for one of
+`adPreviewFormats`, needs exactly one row, and returns only the checked `src` and size of its one iframe
+(`parseAdPreview`, `ErrAdPreviewUnusable`). No error carries the address. See
+[Meta Ad Preview](../architecture/meta-ad-preview.md).
+
 ## Video ads (`video.go`, #550 gap 9)
 
 `AdVariant.VideoAssetID` (config) with `VideoBytes`/`VideoMIME` (`json:"-"`, set by the dispatcher)
