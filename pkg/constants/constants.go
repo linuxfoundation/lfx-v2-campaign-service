@@ -1247,6 +1247,12 @@ const (
 	// them before anything upstream exists. Off until a validateOnly probe accepts them.
 	EnvGoogleAdsDisplayCreativeOptionsEnabled = "GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED"
 
+	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
+	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
+	// negative WEBPAGE campaign criteria. Only the exact value "true" enables it; unset or any other
+	// value refuses the field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxURLExclusionsEnabled = "GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact

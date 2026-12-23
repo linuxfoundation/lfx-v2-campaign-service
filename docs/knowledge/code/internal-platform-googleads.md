@@ -3390,6 +3390,13 @@ and referenced as `youtubeVideos`; with no option set the payload is unchanged. 
 reads and compares the colours and format only when the brief sets them. The dispatcher gates
 them behind GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED. Not yet probed.
 
+**Performance Max URL exclusions (C11, #1085).** `CampaignInput.PerformanceMaxURLExclusions`
+(`pmax_url_exclusions.go`) are sent in the same Step 4 batch as negative `webpage` criteria, each
+with a generated `criterionName` and one `URL` condition: `CONTAINS` (default) or `EQUALS` (a full
+http(s) URL). They are refused off Performance Max, while `PerformanceMaxFinalURLExpansion` is
+off, past 100 entries, and for an empty, spaced, credential-bearing or malformed entry. Exact repeats collapse. The
+dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the

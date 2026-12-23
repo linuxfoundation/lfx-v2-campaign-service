@@ -3114,8 +3114,16 @@ recovery advice (`recordAdvice`, `errUnconfirmed`, `errClaimLost`, the settle-fa
 caller to re-read the campaign for an ETag and repeat the call (`repeatCallAdvice`), whose 200
 reports `deliberately_paused`, and since cs#911 names `list-reddit-campaign-entities` as the
 alternative (kept on purpose: that read is gated); Meta's wording is unchanged. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
-`ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable` 409) and the
-connection errors. The 200 carries `deliberately_paused`, the record after the call.
+`ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable`,
+`ErrRedditEntityStatusChanged` 409) and the connection errors. The optional `expected_status` (#910)
+is passed to the toggler as `expected` (empty when omitted; anything but `ACTIVE`/`PAUSED` is 400
+before the claim). The toggler compares it with its pre-write read BEFORE `beforeWrite`, so a
+mismatch reaches the service with no record written (`intentRecorded` false, no version bump) and
+nothing sent, and `classifyRedditEntityError` answers 409 telling the caller to re-read
+`list-reddit-campaign-entities`. It stops "Hold paused" (PAUSED on an entity read as PAUSED) and
+"Clear LFX pause" (ACTIVE on one read as ACTIVE), meant only to set or clear the record, from
+becoming real Reddit writes when the entity changed in Reddit Ads Manager after the read. A failed
+or unrecognised read keeps its own answer (503). The 200 carries `deliberately_paused`, the record after the call.
 `ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409, and a held
 entity reported under another campaign (`ErrRedditEntityNotInCampaign`) to a 409 advising to recreate
 the campaign: its status endpoint refuses that entity for the same reason, so it cannot clear the

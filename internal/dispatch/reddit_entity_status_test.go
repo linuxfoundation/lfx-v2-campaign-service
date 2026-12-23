@@ -23,7 +23,7 @@ import (
 
 // redditEntityStub answers GET /{entity}/{id} from entities (keyed "ad_groups/ag1") and records
 // every PATCH as "path status". A missing entity answers as the connection's own, under t3_c,
-// PAUSED. patchStatus, when non-zero, answers every PATCH with it. onGet, when set, is called with
+// PAUSED. patchStatus, when non-zero, answers every PATCH with it; getStatus, every GET. onGet, when set, is called with
 // the GET's 1-based count before it is answered.
 type redditEntityStub struct {
 	mu          sync.Mutex
@@ -31,6 +31,7 @@ type redditEntityStub struct {
 	patches     []string
 	gets        int
 	patchStatus int
+	getStatus   int
 	onGet       func(n int)
 }
 
@@ -59,6 +60,10 @@ func (s *redditEntityStub) handler() http.Handler {
 			s.gets++
 			if s.onGet != nil {
 				s.onGet(s.gets)
+			}
+			if s.getStatus != 0 {
+				w.WriteHeader(s.getStatus)
+				return
 			}
 			e, ok := s.entities[key]
 			if !ok {
@@ -159,7 +164,7 @@ func TestToggleRedditEntityStatus(t *testing.T) {
 			stub := &redditEntityStub{entities: tc.entities, patchStatus: tc.patchStatus}
 			d := redditEntityDispatcher(t, stub)
 			hook := 0
-			res, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), tc.kind, tc.id, tc.status,
+			res, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), tc.kind, tc.id, tc.status, "",
 				func(context.Context) error { hook++; return nil })
 			var unc interface{ Unconfirmed() bool }
 			isUnc := errors.As(err, &unc) && unc.Unconfirmed()
@@ -195,10 +200,96 @@ func TestToggleRedditEntityStatus(t *testing.T) {
 	}
 }
 
+// #910: expected_status is checked against the pre-write read, after its own refusals and BEFORE
+// ALREADY_IN_STATE and beforeWrite: a mismatch sends nothing and never runs the record hook; a
+// match proceeds as today; an unreadable entity keeps the answer it has without one.
+func TestToggleRedditEntityStatus_ExpectedStatus(t *testing.T) {
+	agActive := map[string]map[string]any{"ad_groups/ag1": {"campaign_id": "t3_c", "configured_status": "ACTIVE"}}
+	agPaused := map[string]map[string]any{"ad_groups/ag1": {"campaign_id": "t3_c", "configured_status": "PAUSED"}}
+	adActive := map[string]map[string]any{"ads/ad1": {"campaign_id": "t3_c", "ad_group_id": "ag1", "configured_status": "ACTIVE"}}
+	adPaused := map[string]map[string]any{"ads/ad1": {"campaign_id": "t3_c", "ad_group_id": "ag1", "configured_status": "PAUSED"}}
+	cases := []struct {
+		name             string
+		kind, id         string
+		status, expected string
+		entities         map[string]map[string]any
+		getStatus        int
+		wantChanged      bool
+		sameAsWithout    bool // an unreadable entity: the answer must be the one without expected
+		wantOutcome      string
+		wantPatches      []string
+		wantHook         int
+	}{
+		{name: "ad group hold paused, still PAUSED", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "PAUSED",
+			entities: agPaused, wantOutcome: model.MetaAdSetAlreadyInState},
+		{name: "ad group hold paused, now ACTIVE", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "PAUSED",
+			entities: agActive, wantChanged: true},
+		{name: "ad group clear pause, now PAUSED", kind: model.RedditEntityAdGroup, id: "ag1", status: "ACTIVE", expected: "ACTIVE",
+			entities: agPaused, wantChanged: true},
+		{name: "ad group pause that matches is sent", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "ACTIVE",
+			entities: agActive, wantOutcome: model.MetaAdSetApplied, wantPatches: []string{"ad_groups/ag1 PAUSED"}, wantHook: 1},
+		{name: "ad clear pause, still ACTIVE", kind: model.RedditEntityAd, id: "ad1", status: "ACTIVE", expected: "ACTIVE",
+			entities: adActive, wantOutcome: model.MetaAdSetAlreadyInState},
+		{name: "ad clear pause, now PAUSED", kind: model.RedditEntityAd, id: "ad1", status: "ACTIVE", expected: "ACTIVE",
+			entities: adPaused, wantChanged: true},
+		{name: "ad hold paused, now ACTIVE", kind: model.RedditEntityAd, id: "ad1", status: "PAUSED", expected: "PAUSED",
+			entities: adActive, wantChanged: true},
+		{name: "ad resume that matches is sent", kind: model.RedditEntityAd, id: "ad1", status: "ACTIVE", expected: "PAUSED",
+			entities: adPaused, wantOutcome: model.MetaAdSetApplied, wantPatches: []string{"ads/ad1 ACTIVE"}, wantHook: 1},
+		// The requested status already matches Reddit but expected does not: only a check that runs
+		// BEFORE the ALREADY_IN_STATE short-circuit refuses these, so they pin that ordering.
+		{name: "ad group pause, expected ACTIVE, already PAUSED", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "ACTIVE",
+			entities: agPaused, wantChanged: true},
+		{name: "ad resume, expected PAUSED, already ACTIVE", kind: model.RedditEntityAd, id: "ad1", status: "ACTIVE", expected: "PAUSED",
+			entities: adActive, wantChanged: true},
+		{name: "absent: a real write as today", kind: model.RedditEntityAd, id: "ad1", status: "PAUSED",
+			entities: adActive, wantOutcome: model.MetaAdSetApplied, wantPatches: []string{"ads/ad1 PAUSED"}, wantHook: 1},
+		{name: "unreadable keeps its answer", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "PAUSED",
+			getStatus: http.StatusNotFound, sameAsWithout: true},
+		{name: "unrecognised status keeps its answer", kind: model.RedditEntityAdGroup, id: "ag1", status: "PAUSED", expected: "PAUSED",
+			entities: map[string]map[string]any{"ad_groups/ag1": {"campaign_id": "t3_c", "configured_status": "PENDING"}}, sameAsWithout: true},
+		{name: "archived keeps its answer", kind: model.RedditEntityAd, id: "ad1", status: "ACTIVE", expected: "ACTIVE",
+			entities: map[string]map[string]any{"ads/ad1": {"campaign_id": "t3_c", "ad_group_id": "ag1", "configured_status": "ARCHIVED"}}, sameAsWithout: true},
+	}
+	call := func(t *testing.T, kind, id, status, expected string, entities map[string]map[string]any, getStatus int) (*model.RedditEntityStatusResult, []string, int, error) {
+		t.Helper()
+		stub := &redditEntityStub{entities: entities, getStatus: getStatus}
+		d := redditEntityDispatcher(t, stub)
+		hook := 0
+		res, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), kind, id, status, expected,
+			func(context.Context) error { hook++; return nil })
+		patches, _ := stub.snapshot()
+		return res, patches, hook, err
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			res, patches, hook, err := call(t, tc.kind, tc.id, tc.status, tc.expected, tc.entities, tc.getStatus)
+			switch {
+			case tc.wantChanged:
+				if !errors.Is(err, domain.ErrRedditEntityStatusChanged) {
+					t.Fatalf("want ErrRedditEntityStatusChanged, got %v", err)
+				}
+			case tc.sameAsWithout:
+				_, _, _, plain := call(t, tc.kind, tc.id, tc.status, "", tc.entities, tc.getStatus)
+				if err == nil || errors.Is(err, domain.ErrRedditEntityStatusChanged) || plain == nil || err.Error() != plain.Error() {
+					t.Fatalf("with expected %v, without %v", err, plain)
+				}
+			default:
+				if err != nil || res.Outcome != tc.wantOutcome {
+					t.Fatalf("got %+v, %v", res, err)
+				}
+			}
+			if strings.Join(patches, ",") != strings.Join(tc.wantPatches, ",") || hook != tc.wantHook {
+				t.Errorf("patches %v hook %d, want %v / %d", patches, hook, tc.wantPatches, tc.wantHook)
+			}
+		})
+	}
+}
+
 func TestToggleRedditEntityStatus_HookFailureSendsNothing(t *testing.T) {
 	stub := &redditEntityStub{entities: map[string]map[string]any{"ad_groups/ag1": {"campaign_id": "t3_c", "configured_status": "ACTIVE"}}}
 	d := redditEntityDispatcher(t, stub)
-	_, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), model.RedditEntityAdGroup, "ag1", "PAUSED",
+	_, err := d.ToggleRedditEntityStatus(context.Background(), "proj", model.ProviderRedditAds, splitRedditRow(""), model.RedditEntityAdGroup, "ag1", "PAUSED", "",
 		func(context.Context) error { return errors.New("record failed") })
 	patches, _ := stub.snapshot()
 	if err == nil || len(patches) != 0 {
@@ -282,7 +373,7 @@ func TestRedditEntityReads_UnaddressableAccountIsTheConnections(t *testing.T) {
 		return r
 	}
 	ctx := context.Background()
-	_, toggleErr := d.ToggleRedditEntityStatus(ctx, "proj", model.ProviderRedditAds, row(""), model.RedditEntityAdGroup, "ag1", "PAUSED", nil)
+	_, toggleErr := d.ToggleRedditEntityStatus(ctx, "proj", model.ProviderRedditAds, row(""), model.RedditEntityAdGroup, "ag1", "PAUSED", "", nil)
 	heldErr := d.ToggleStatus(ctx, "proj", model.ProviderRedditAds, row(`,"userPausedAdGroupIds":["ag2"]`), model.CampaignRunActive)
 	_, listErr := d.ListRedditCampaignEntities(ctx, "proj", model.ProviderRedditAds, row(""))
 	for name, err := range map[string]error{"entity toggle": toggleErr, "held read": heldErr, "entity list": listErr} {
