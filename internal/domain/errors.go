@@ -360,7 +360,8 @@ var (
 
 	// ErrScheduleUnsupported indicates the campaign's platform has no schedule-write capability
 	// wired (no dispatcher, or the dispatcher is not a ScheduleWriter). The platform is never
-	// contacted. Maps to 400. LinkedIn alone implements it (#873).
+	// contacted. Maps to 400. LinkedIn (#873), Reddit, Google Ads and
+	// Meta (#979) implement it.
 	ErrScheduleUnsupported = errors.New("schedule updates are not supported for this platform")
 
 	// ErrScheduleUnwritable indicates the campaign's end date cannot be changed through this
