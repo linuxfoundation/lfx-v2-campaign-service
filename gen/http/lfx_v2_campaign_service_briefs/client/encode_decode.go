@@ -17721,6 +17721,9 @@ func unmarshalMetaAdSetResponseBodyToLfxv2campaignservicebriefsMetaAdSet(v *Meta
 			res.Issues[i] = unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliveryIssue(val)
 		}
 	}
+	if v.LearningPhase != nil {
+		res.LearningPhase = unmarshalMetaLearningPhaseResponseBodyToLfxv2campaignservicebriefsMetaLearningPhase(v.LearningPhase)
+	}
 
 	return res
 }
@@ -17735,6 +17738,18 @@ func unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliv
 		ErrorMessage: v.ErrorMessage,
 		ErrorType:    v.ErrorType,
 		Level:        v.Level,
+	}
+
+	return res
+}
+
+// unmarshalMetaLearningPhaseResponseBodyToLfxv2campaignservicebriefsMetaLearningPhase
+// builds a value of type *lfxv2campaignservicebriefs.MetaLearningPhase from a
+// value of type *MetaLearningPhaseResponseBody.
+func unmarshalMetaLearningPhaseResponseBodyToLfxv2campaignservicebriefsMetaLearningPhase(v *MetaLearningPhaseResponseBody) *lfxv2campaignservicebriefs.MetaLearningPhase {
+	res := &lfxv2campaignservicebriefs.MetaLearningPhase{
+		Status:      *v.Status,
+		Conversions: v.Conversions,
 	}
 
 	return res

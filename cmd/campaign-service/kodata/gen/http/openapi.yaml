@@ -32227,6 +32227,8 @@ definitions:
                       error_summary: Ad account payment issue
                       error_type: HARD_ERROR
                       level: AD
+            learning_phase:
+                $ref: '#/definitions/MetaLearningPhase'
             listed:
                 type: boolean
                 description: 'false for an ad set that DELIVERED in the window but that Meta''s ad-set listing did not return (typically deleted or archived since): its counters are this campaign''s spend, so they are reported, but every descriptive field is absent.'
@@ -32270,6 +32272,9 @@ definitions:
                   error_summary: Ad account payment issue
                   error_type: HARD_ERROR
                   level: AD
+            learning_phase:
+                conversions: 12
+                status: LEARNING
             listed: true
             name: KubeCon NA — Leads — US
             recorded: true
@@ -32365,6 +32370,9 @@ definitions:
                           error_summary: Ad account payment issue
                           error_type: HARD_ERROR
                           level: AD
+                      learning_phase:
+                        conversions: 12
+                        status: LEARNING
                       listed: true
                       name: KubeCon NA — Leads — US
                       recorded: true
@@ -32395,6 +32403,9 @@ definitions:
                           error_summary: Ad account payment issue
                           error_type: HARD_ERROR
                           level: AD
+                      learning_phase:
+                        conversions: 12
+                        status: LEARNING
                       listed: true
                       name: KubeCon NA — Leads — US
                       recorded: true
@@ -32425,6 +32436,9 @@ definitions:
                           error_summary: Ad account payment issue
                           error_type: HARD_ERROR
                           level: AD
+                      learning_phase:
+                        conversions: 12
+                        status: LEARNING
                       listed: true
                       name: KubeCon NA — Leads — US
                       recorded: true
@@ -32455,6 +32469,9 @@ definitions:
                           error_summary: Ad account payment issue
                           error_type: HARD_ERROR
                           level: AD
+                      learning_phase:
+                        conversions: 12
+                        status: LEARNING
                       listed: true
                       name: KubeCon NA — Leads — US
                       recorded: true
@@ -33310,6 +33327,24 @@ definitions:
             - page_id
             - forms
             - form_count
+    MetaLearningPhase:
+        title: MetaLearningPhase
+        type: object
+        properties:
+            conversions:
+                type: integer
+                description: Conversions since the ad set's last significant edit, which restarts the phase. Absent when Meta sent none, and on SUCCESS, where Meta always sends 0.
+                example: 12
+                format: int64
+            status:
+                type: string
+                description: LEARNING (delivery is still being optimized, so results are less stable), SUCCESS (the ad set left the learning phase) or FAIL (it is not getting enough results to leave it). Reported verbatim.
+                example: LEARNING
+        example:
+            conversions: 12
+            status: LEARNING
+        required:
+            - status
     MetaPixel:
         title: MetaPixel
         type: object

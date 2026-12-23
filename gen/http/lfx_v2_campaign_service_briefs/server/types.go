@@ -9345,6 +9345,10 @@ type MetaAdSetResponseBody struct {
 	// Meta brief E4: the ad set's issues_info, what Meta says keeps it from
 	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
 	Issues []*MetaDeliveryIssueResponseBody `form:"issues,omitempty" json:"issues,omitempty" xml:"issues,omitempty"`
+	// The ad set's learning phase (#993, Meta's learning_stage_info). Absent when
+	// Meta reported none: it does so only for ACTIVE ad sets, not for Dynamic
+	// Creative ones, and not for every ad account.
+	LearningPhase *MetaLearningPhaseResponseBody `form:"learning_phase,omitempty" json:"learning_phase,omitempty" xml:"learning_phase,omitempty"`
 }
 
 // MetaDeliveryIssueResponseBody is used to define fields on response body
@@ -9364,6 +9368,18 @@ type MetaDeliveryIssueResponseBody struct {
 	// issues_info level: where the issue sits (ad, ad set or campaign), as Meta
 	// sent it. Absent when not reported.
 	Level *string `form:"level,omitempty" json:"level,omitempty" xml:"level,omitempty"`
+}
+
+// MetaLearningPhaseResponseBody is used to define fields on response body
+// types.
+type MetaLearningPhaseResponseBody struct {
+	// LEARNING (delivery is still being optimized, so results are less stable),
+	// SUCCESS (the ad set left the learning phase) or FAIL (it is not getting
+	// enough results to leave it). Reported verbatim.
+	Status string `form:"status" json:"status" xml:"status"`
+	// Conversions since the ad set's last significant edit, which restarts the
+	// phase. Absent when Meta sent none, and on SUCCESS, where Meta always sends 0.
+	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 }
 
 // MetaAdResponseBody is used to define fields on response body types.
