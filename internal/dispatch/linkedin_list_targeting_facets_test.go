@@ -187,11 +187,15 @@ func TestLinkedIn_ListTargetingEntities_ConcurrentColdReadsShareOneCall(t *testi
 	d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{}, linkedin.WithBaseURL(srv.URL))
 	const n = 5
 	errs := make(chan error, n)
+	var reported atomic.Int32
 	for range n {
 		go func() {
-			rows, _, err := d.SearchTargetingEntities(context.Background(), "cncf", model.ProviderLinkedInAds, model.TargetingEntityQuery{Facet: "growthRate"})
+			rows, called, err := d.SearchTargetingEntities(context.Background(), "cncf", model.ProviderLinkedInAds, model.TargetingEntityQuery{Facet: "growthRate"})
 			if err == nil && len(rows) != 1 {
 				err = errors.New("want one row")
+			}
+			if called {
+				reported.Add(1)
 			}
 			errs <- err
 		}()
@@ -209,5 +213,9 @@ func TestLinkedIn_ListTargetingEntities_ConcurrentColdReadsShareOneCall(t *testi
 	}
 	if got := calls.Load(); got != 1 {
 		t.Errorf("%d LinkedIn calls for %d overlapping cold reads, want 1", got, n)
+	}
+	// The shared read is reported as one upstream call, not one per waiter.
+	if got := reported.Load(); got != 1 {
+		t.Errorf("%d readers reported an upstream call for one shared read, want 1", got)
 	}
 }

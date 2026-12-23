@@ -176,13 +176,16 @@ func (d *LinkedInDispatcher) SearchTargetingEntities(ctx context.Context, projec
 const linkedInListEntitiesTimeout = 10 * time.Second
 
 // fetchTargetingEntityList reads one facet's list from LinkedIn and caches it, shared by every
-// concurrent cold read of the same facet through the same connection (d.listLookups, keyed by
-// cache key and connection id, so one connection's failure never answers another's caller): a
+// concurrent cold read of the same facet through the same credential (d.listLookups, keyed by
+// cache key, connection id and credential version, so neither another connection's failure nor a
+// replaced credential's answers a caller): a
 // restart or an expiry spends one adTargetingFacet call, not one per open picker. The shared call
 // runs on a context detached from any one caller's cancellation, under
-// linkedInListEntitiesTimeout; each caller waits no longer than its own context allows.
-func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, client *linkedin.Client, key, connID, facet string) ([]model.TargetingEntity, error) {
-	ch := d.listLookups.DoChan(key+"\x00"+connID, func() (any, error) {
+// linkedInListEntitiesTimeout; each caller waits no longer than its own context allows. led
+// reports whether this caller's read is the one that ran (only the leader's closure executes).
+func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, client *linkedin.Client, key, credID, facet string) (_ []model.TargetingEntity, led bool, _ error) {
+	ch := d.listLookups.DoChan(key+"\x00"+credID, func() (any, error) {
+		led = true
 		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), linkedInListEntitiesTimeout)
 		defer cancel()
 		listed, dropped, err := client.ListTargetingEntities(lctx, facet)
@@ -207,13 +210,15 @@ func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, clien
 	select {
 	case r := <-ch:
 		if r.Err != nil {
-			return nil, r.Err
+			return nil, led, r.Err
 		}
 		rows, _ := r.Val.([]model.TargetingEntity)
 		// Each caller filters its own copy: the shared slice is never handed out.
-		return slices.Clone(rows), nil
+		return slices.Clone(rows), led, nil
 	case <-ctx.Done():
-		return nil, ctx.Err()
+		// The leader's flag is written on the flight's goroutine; a caller that gives up does
+		// not read it, and reports the call only if it may have been the one that ran.
+		return nil, true, ctx.Err()
 	}
 }
 
@@ -239,12 +244,14 @@ func (d *LinkedInDispatcher) listTargetingEntities(ctx context.Context, projectI
 	rows, ok := d.entities.get(key)
 	if !ok {
 		client := d.cachedLinkedInClient(projectID, platform, res, creds, strings.TrimSpace(res.accountID))
-		listed, lerr := d.fetchTargetingEntityList(ctx, client, key, linkedinConnID(res), q.Facet)
+		_, connID, version := res.cacheIdentity(projectID, platform)
+		listed, led, lerr := d.fetchTargetingEntityList(ctx, client, key, fmt.Sprintf("%s\x00%d", connID, version), q.Facet)
 		if lerr != nil {
-			return nil, true, linkedInLookupError("list linkedin targeting entities", res, lerr)
+			return nil, led, linkedInLookupError("list linkedin targeting entities", res, lerr)
 		}
 		rows = listed
-		called = true
+		// Only the caller whose read ran reports the upstream call, so a shared read is one sample.
+		called = led
 	}
 	if filter == "" {
 		return rows, called, nil
