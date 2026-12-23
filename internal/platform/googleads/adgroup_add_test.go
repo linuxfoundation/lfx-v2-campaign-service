@@ -103,6 +103,9 @@ func TestPlanSearchAdGroupAddition(t *testing.T) {
 		"bad path":                   func(a *SearchAdGroupAddition) { a.Ads[0].Path1 = strings.Repeat("p", 16) },
 		"two headlines (no padding)": func(a *SearchAdGroupAddition) { a.Ads[0].Headlines = []string{"One", "Two"} },
 		"one description":            func(a *SearchAdGroupAddition) { a.Ads[1].Descriptions = []string{"Only one."} },
+		"repeated keyword": func(a *SearchAdGroupAddition) {
+			a.Keywords = []Keyword{{Text: "Cloud Native", MatchType: MatchTypePhrase}, {Text: " cloud native", MatchType: MatchTypePhrase}}
+		},
 	}
 	for name, mutate := range refused {
 		a := testAdGroupAddition()

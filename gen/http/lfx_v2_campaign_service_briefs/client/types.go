@@ -505,14 +505,14 @@ type ToggleGoogleAdGroupStatusRequestBody struct {
 type AddGoogleAdGroupRequestBody struct {
 	// The ad group's name (its theme label), at most 255 characters, distinct
 	// within the campaign ignoring case
-	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	Name string `form:"name" json:"name" xml:"name"`
 	// Optional max CPC for the group in whole units of the ad account's currency;
-	// 0 or absent sends none
+	// 0 or absent sends none. Only on a Manual CPC campaign; otherwise 409
 	CpcBid *float64 `form:"cpc_bid,omitempty" json:"cpc_bid,omitempty" xml:"cpc_bid,omitempty"`
 	// 1 to 60 keywords
-	Keywords []*GoogleAdGroupKeywordInputRequestBody `form:"keywords,omitempty" json:"keywords,omitempty" xml:"keywords,omitempty"`
+	Keywords []*GoogleAdGroupKeywordInputRequestBody `form:"keywords" json:"keywords" xml:"keywords"`
 	// 1 to 3 responsive search ads
-	Ads []*GoogleSearchAdInputRequestBody `form:"ads,omitempty" json:"ads,omitempty" xml:"ads,omitempty"`
+	Ads []*GoogleSearchAdInputRequestBody `form:"ads" json:"ads" xml:"ads"`
 }
 
 // UpdateGoogleLocationsRequestBody is the type of the
@@ -13801,7 +13801,8 @@ type EmailConfigTemplateInputRequestBody struct {
 // body types.
 type GoogleAdGroupKeywordInputRequestBody struct {
 	// The keyword text, checked by the Search create's keyword rules (Google's
-	// length and word limits; a duplicate under the same match type is 400).
+	// length and word limits). The same text twice under one match type, ignoring
+	// case and surrounding spaces, is 400.
 	Text string `form:"text" json:"text" xml:"text"`
 	// Exact, Phrase or Broad.
 	MatchType string `form:"match_type" json:"match_type" xml:"match_type"`
@@ -14408,7 +14409,7 @@ func NewToggleGoogleAdGroupStatusRequestBody(p *lfxv2campaignservicebriefs.Toggl
 // "lfx-v2-campaign-service-briefs" service.
 func NewAddGoogleAdGroupRequestBody(p *lfxv2campaignservicebriefs.AddGoogleAdGroupPayload) *AddGoogleAdGroupRequestBody {
 	body := &AddGoogleAdGroupRequestBody{
-		Name:   &p.Name,
+		Name:   p.Name,
 		CpcBid: p.CpcBid,
 	}
 	if p.Keywords != nil {
@@ -41376,6 +41377,22 @@ func ValidateGoogleAdGroupKeywordInputRequestBody(body *GoogleAdGroupKeywordInpu
 	return
 }
 
+// validateGoogleAdGroupKeywordInputRequestBody checks
+// google-ad-group-keyword-input and reports errors using the path supplied by
+// its caller
+func validateGoogleAdGroupKeywordInputRequestBody(body *GoogleAdGroupKeywordInputRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.Text) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", body.Text, utf8.RuneCountInString(body.Text), 1, true))
+	}
+	if utf8.RuneCountInString(body.Text) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", body.Text, utf8.RuneCountInString(body.Text), 200, false))
+	}
+	if !(body.MatchType == "Exact" || body.MatchType == "Phrase" || body.MatchType == "Broad") {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".match_type", body.MatchType, []any{"Exact", "Phrase", "Broad"}))
+	}
+	return
+}
+
 // ValidateGoogleSearchAdInputRequestBody runs the validations defined on
 // google-search-ad-input
 func ValidateGoogleSearchAdInputRequestBody(body *GoogleSearchAdInputRequestBody) (err error) {
@@ -41405,6 +41422,40 @@ func ValidateGoogleSearchAdInputRequestBody(body *GoogleSearchAdInputRequestBody
 	if body.Path2 != nil {
 		if utf8.RuneCountInString(*body.Path2) > 15 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path2", *body.Path2, utf8.RuneCountInString(*body.Path2), 15, false))
+		}
+	}
+	return
+}
+
+// validateGoogleSearchAdInputRequestBody checks google-search-ad-input and
+// reports errors using the path supplied by its caller
+func validateGoogleSearchAdInputRequestBody(body *GoogleSearchAdInputRequestBody, path string) (err error) {
+	if body.Headlines == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headlines", path))
+	}
+	if body.Descriptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("descriptions", path))
+	}
+	if len(body.Headlines) < 3 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".headlines", body.Headlines, len(body.Headlines), 3, true))
+	}
+	if len(body.Headlines) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".headlines", body.Headlines, len(body.Headlines), 15, false))
+	}
+	if len(body.Descriptions) < 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".descriptions", body.Descriptions, len(body.Descriptions), 2, true))
+	}
+	if len(body.Descriptions) > 4 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".descriptions", body.Descriptions, len(body.Descriptions), 4, false))
+	}
+	if body.Path1 != nil {
+		if utf8.RuneCountInString(*body.Path1) > 15 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path1", *body.Path1, utf8.RuneCountInString(*body.Path1), 15, false))
+		}
+	}
+	if body.Path2 != nil {
+		if utf8.RuneCountInString(*body.Path2) > 15 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".path2", *body.Path2, utf8.RuneCountInString(*body.Path2), 15, false))
 		}
 	}
 	return

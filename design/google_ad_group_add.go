@@ -14,7 +14,7 @@ import (
 
 // GoogleAdGroupKeywordInput is one keyword of an added ad group.
 var GoogleAdGroupKeywordInput = Type("google-ad-group-keyword-input", func() {
-	Attribute("text", String, "The keyword text, checked by the Search create's keyword rules (Google's length and word limits; a duplicate under the same match type is 400).", func() {
+	Attribute("text", String, "The keyword text, checked by the Search create's keyword rules (Google's length and word limits). The same text twice under one match type, ignoring case and surrounding spaces, is 400.", func() {
 		MinLength(1)
 		MaxLength(200)
 		Example("kubernetes security training")
@@ -73,7 +73,8 @@ func googleAdGroupAddMethods() {
 			"its row must record its ad groups as a list (409 otherwise). The name, bid, keywords and ads are checked by the " +
 			"create's rules (400). The campaign is READ first: it must exist and not be REMOVED (404) and be a SEARCH campaign " +
 			"(409: Display and Demand Gen ad groups are not added here yet); no ad group that is not REMOVED may have the same " +
-			"name ignoring case, the campaign may have at most 19 such groups, and its responsive search ads must carry exactly " +
+			"name ignoring case, the campaign may have at most 19 such groups, a cpc_bid needs a Manual CPC campaign, the row's " +
+			"ad groups may not carry demographic exclusions or targeting (an added group would not inherit them), and its responsive search ads must carry exactly " +
 			"one final URL, which the new ads copy (409 otherwise). Then the ad group, its ads and its keywords are created, each " +
 			"request sent once, and the group is recorded on the campaign row — in its ad group list and on its deliberate-pause " +
 			"record, so a campaign resume leaves it PAUSED. Google's definite refusal of the ad group is 400, nothing created. A " +
@@ -90,7 +91,7 @@ func googleAdGroupAddMethods() {
 				MaxLength(255)
 				Example("Security")
 			})
-			Attribute("cpc_bid", Float64, "Optional max CPC for the group in whole units of the ad account's currency; 0 or absent sends none", func() {
+			Attribute("cpc_bid", Float64, "Optional max CPC for the group in whole units of the ad account's currency; 0 or absent sends none. Only on a Manual CPC campaign; otherwise 409", func() {
 				Minimum(0)
 				Maximum(100000)
 				Example(1.5)
@@ -118,6 +119,7 @@ func googleAdGroupAddMethods() {
 				Attribute("cpc_bid")
 				Attribute("keywords")
 				Attribute("ads")
+				Required("name", "keywords", "ads")
 			})
 			Response(StatusCreated, func() { Header("etag:ETag") })
 			briefErrorResponses()

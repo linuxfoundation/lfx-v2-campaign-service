@@ -7074,7 +7074,10 @@ Google reports PAUSED stays PAUSED while its unheld ads are enabled beneath it
 create: the gate (`GOOGLE_ADS_AD_GROUP_ADD_ENABLED`); `googleads.PlanSearchAdGroupAddition` (the
 create's name, bid, keyword and ad rules, no copy padding) as `ErrGoogleAdGroupAddRejected`;
 provenance, `googleAdsCampaignCreatedHere`, a row with an `adGroups` list (a legacy scalar-only row
-would hide its first group from every reader's fallback) and the creating customer. Then reads:
+would hide its first group from every reader's fallback), no recorded group carrying demographic
+criteria (`googleAdsRecordedGroupsCarryDemographics`: the create copies income and parental
+exclusions onto every group, which an added one would not inherit) and the creating customer. A
+`cpc_bid` needs a Manual CPC campaign. Then reads:
 `GetCampaignSettings` (absent or REMOVED is `ErrPlatformCampaignAbsent`, not SEARCH is
 `ErrGoogleAdGroupAddUnwritable`), `ListCampaignAdGroups` (a non-REMOVED group with the same
 `textfold.Key` name, or 20 non-REMOVED groups, refuses) and `ListCampaignSearchAdFinalURLs` (exactly

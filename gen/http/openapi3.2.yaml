@@ -6580,7 +6580,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: add-google-ad-group lfx-v2-campaign-service-briefs
-            description: 'Add ONE ad group to a live Google Ads SEARCH campaign this service created (C17 step 3, G31, #1116): the group is created PAUSED, with its keywords and 1-3 responsive search ads (ENABLED inside the paused group), by the campaign create''s own cascade and rules. It goes live through toggle-google-ad-group-status, whose activation gates apply. Refused with 400 before anything else unless the deployment sets GOOGLE_ADS_AD_GROUP_ADD_ENABLED to exactly "true". If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held through the reads, the create and the row update. The campaign must be toggleable and created by this service, and its row must record its ad groups as a list (409 otherwise). The name, bid, keywords and ads are checked by the create''s rules (400). The campaign is READ first: it must exist and not be REMOVED (404) and be a SEARCH campaign (409: Display and Demand Gen ad groups are not added here yet); no ad group that is not REMOVED may have the same name ignoring case, the campaign may have at most 19 such groups, and its responsive search ads must carry exactly one final URL, which the new ads copy (409 otherwise). Then the ad group, its ads and its keywords are created, each request sent once, and the group is recorded on the campaign row — in its ad group list and on its deliberate-pause record, so a campaign resume leaves it PAUSED. Google''s definite refusal of the ad group is 400, nothing created. A lost answer, or a group created without every ad and keyword confirmed, is 503: what was confirmed is recorded, the write lock is held for a cooldown, and the group must be checked in Google Ads before retrying. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
+            description: 'Add ONE ad group to a live Google Ads SEARCH campaign this service created (C17 step 3, G31, #1116): the group is created PAUSED, with its keywords and 1-3 responsive search ads (ENABLED inside the paused group), by the campaign create''s own cascade and rules. It goes live through toggle-google-ad-group-status, whose activation gates apply. Refused with 400 before anything else unless the deployment sets GOOGLE_ADS_AD_GROUP_ADD_ENABLED to exactly "true". If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held through the reads, the create and the row update. The campaign must be toggleable and created by this service, and its row must record its ad groups as a list (409 otherwise). The name, bid, keywords and ads are checked by the create''s rules (400). The campaign is READ first: it must exist and not be REMOVED (404) and be a SEARCH campaign (409: Display and Demand Gen ad groups are not added here yet); no ad group that is not REMOVED may have the same name ignoring case, the campaign may have at most 19 such groups, a cpc_bid needs a Manual CPC campaign, the row''s ad groups may not carry demographic exclusions or targeting (an added group would not inherit them), and its responsive search ads must carry exactly one final URL, which the new ads copy (409 otherwise). Then the ad group, its ads and its keywords are created, each request sent once, and the group is recorded on the campaign row — in its ad group list and on its deliberate-pause record, so a campaign resume leaves it PAUSED. Google''s definite refusal of the ad group is 400, nothing created. A lost answer, or a group created without every ad and keyword confirmed, is 503: what was confirmed is recorded, the write lock is held for a cooldown, and the group must be checked in Google Ads before retrying. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
             operationId: lfx-v2-campaign-service-briefs#add-google-ad-group
             parameters:
                 - name: project_id
@@ -30931,7 +30931,7 @@ components:
                     maxItems: 3
                 cpc_bid:
                     type: number
-                    description: Optional max CPC for the group in whole units of the ad account's currency; 0 or absent sends none
+                    description: Optional max CPC for the group in whole units of the ad account's currency; 0 or absent sends none. Only on a Manual CPC campaign; otherwise 409
                     example: 1.5
                     format: double
                     minimum: 0
@@ -30977,6 +30977,10 @@ components:
                     - match_type: Phrase
                       text: kubernetes security training
                 name: Security
+            required:
+                - name
+                - keywords
+                - ads
         AddKeywordTargetingRequestBody:
             type: object
             properties:
@@ -39482,7 +39486,7 @@ components:
                         - Broad
                 text:
                     type: string
-                    description: The keyword text, checked by the Search create's keyword rules (Google's length and word limits; a duplicate under the same match type is 400).
+                    description: The keyword text, checked by the Search create's keyword rules (Google's length and word limits). The same text twice under one match type, ignoring case and surrounding spaces, is 400.
                     example: kubernetes security training
                     minLength: 1
                     maxLength: 200

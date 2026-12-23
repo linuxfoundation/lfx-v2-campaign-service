@@ -10,6 +10,8 @@ import (
 	"net/http"
 	"net/url"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/textfold"
 )
 
 // Add an ad group to a live SEARCH campaign (C17 step 3, G31, #1116). The group is created PAUSED,
@@ -54,6 +56,9 @@ func (p SearchAdGroupPlan) Name() string { return p.plan.name }
 // AdCount is how many ads the plan creates.
 func (p SearchAdGroupPlan) AdCount() int { return len(p.plan.ads) }
 
+// HasCPCBid reports whether the plan sends a group CPC bid.
+func (p SearchAdGroupPlan) HasCPCBid() bool { return p.plan.cpcBidMicros > 0 }
+
 // KeywordCount is how many keywords the plan creates.
 func (p SearchAdGroupPlan) KeywordCount() int { return len(p.plan.keywords) }
 
@@ -87,6 +92,16 @@ func planSearchAdGroupAddition(a SearchAdGroupAddition) (SearchAdGroupPlan, erro
 	}
 	if len(a.Keywords) == 0 {
 		return SearchAdGroupPlan{}, errors.New("the ad group needs at least one keyword: a Search ad group with none serves nothing")
+	}
+	// The create's list drops a repeat silently; the add refuses it, so the keywords created are
+	// the keywords sent.
+	seen := make(map[string]bool, len(a.Keywords))
+	for _, k := range a.Keywords {
+		key := k.MatchType + "\x00" + textfold.Key(strings.TrimSpace(k.Text))
+		if seen[key] {
+			return SearchAdGroupPlan{}, fmt.Errorf("keyword %q (%s) is listed more than once; keep one entry", strings.TrimSpace(k.Text), k.MatchType)
+		}
+		seen[key] = true
 	}
 	keywords, err := validateKeywords(a.Keywords)
 	if err != nil {

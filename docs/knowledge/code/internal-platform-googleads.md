@@ -5123,7 +5123,7 @@ mutate when every target is `AdsOnly`. Not probed live; the probe is on #1111.
 `PlanSearchAdGroupAddition` validates one `SearchAdGroupAddition` by the create's rules
 (`namedAdGroupNameTooLong`, `validateCPCBid`, `validateKeywords` with at least one keyword,
 `validateAdSpecs` with 1-3 ads) against an empty `CampaignInput`, so short copy is refused, never
-padded; refusals are restated without the create's "campaign creation aborted" wording.
+padded, and a repeated keyword is refused rather than dropped; refusals are restated without the create's "campaign creation aborted" wording.
 `AddSearchAdGroup` runs `createAdGroupAndAd` for that one plan: the group PAUSED, its ads ENABLED
 inside it (`adGroupPlan.adsEnabled`; the create leaves it false, so its ads stay PAUSED), then its
 keywords. A definite 4xx on the group (not 401 or 403) wraps `ErrAdGroupAddRefused`, and a group

@@ -507,7 +507,7 @@ type AddGoogleAdGroupRequestBody struct {
 	// within the campaign ignoring case
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// Optional max CPC for the group in whole units of the ad account's currency;
-	// 0 or absent sends none
+	// 0 or absent sends none. Only on a Manual CPC campaign; otherwise 409
 	CpcBid *float64 `form:"cpc_bid,omitempty" json:"cpc_bid,omitempty" xml:"cpc_bid,omitempty"`
 	// 1 to 60 keywords
 	Keywords []*GoogleAdGroupKeywordInputRequestBody `form:"keywords,omitempty" json:"keywords,omitempty" xml:"keywords,omitempty"`
@@ -13801,7 +13801,8 @@ type EmailConfigTemplateInputRequestBody struct {
 // body types.
 type GoogleAdGroupKeywordInputRequestBody struct {
 	// The keyword text, checked by the Search create's keyword rules (Google's
-	// length and word limits; a duplicate under the same match type is 400).
+	// length and word limits). The same text twice under one match type, ignoring
+	// case and surrounding spaces, is 400.
 	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
 	// Exact, Phrase or Broad.
 	MatchType *string `form:"match_type,omitempty" json:"match_type,omitempty" xml:"match_type,omitempty"`
@@ -25155,30 +25156,24 @@ func NewToggleGoogleAdGroupStatusPayload(body *ToggleGoogleAdGroupStatusRequestB
 // add-google-ad-group endpoint payload.
 func NewAddGoogleAdGroupPayload(body *AddGoogleAdGroupRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.AddGoogleAdGroupPayload {
 	v := &lfxv2campaignservicebriefs.AddGoogleAdGroupPayload{
+		Name:   *body.Name,
 		CpcBid: body.CpcBid,
 	}
-	if body.Name != nil {
-		v.Name = *body.Name
-	}
-	if body.Keywords != nil {
-		v.Keywords = make([]*lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput, len(body.Keywords))
-		for i, val := range body.Keywords {
-			if val == nil {
-				v.Keywords[i] = nil
-				continue
-			}
-			v.Keywords[i] = unmarshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput(val)
+	v.Keywords = make([]*lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput, len(body.Keywords))
+	for i, val := range body.Keywords {
+		if val == nil {
+			v.Keywords[i] = nil
+			continue
 		}
+		v.Keywords[i] = unmarshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput(val)
 	}
-	if body.Ads != nil {
-		v.Ads = make([]*lfxv2campaignservicebriefs.GoogleSearchAdInput, len(body.Ads))
-		for i, val := range body.Ads {
-			if val == nil {
-				v.Ads[i] = nil
-				continue
-			}
-			v.Ads[i] = unmarshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput(val)
+	v.Ads = make([]*lfxv2campaignservicebriefs.GoogleSearchAdInput, len(body.Ads))
+	for i, val := range body.Ads {
+		if val == nil {
+			v.Ads[i] = nil
+			continue
 		}
+		v.Ads[i] = unmarshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput(val)
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -26286,6 +26281,15 @@ func ValidateToggleGoogleAdGroupStatusRequestBody(body *ToggleGoogleAdGroupStatu
 // ValidateAddGoogleAdGroupRequestBody runs the validations defined on
 // AddGoogleAdGroupRequestBody
 func ValidateAddGoogleAdGroupRequestBody(body *AddGoogleAdGroupRequestBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Keywords == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("keywords", "body"))
+	}
+	if body.Ads == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ads", "body"))
+	}
 	if body.Name != nil {
 		if utf8.RuneCountInString(*body.Name) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", *body.Name, utf8.RuneCountInString(*body.Name), 1, true))

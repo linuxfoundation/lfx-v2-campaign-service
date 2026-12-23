@@ -97,6 +97,23 @@ func googleAdsResultHasAdGroupList(campaign *model.Campaign) bool {
 	return len(campaign.Result) > 0 && json.Unmarshal(campaign.Result, &result) == nil && len(result.AdGroups) > 0
 }
 
+// googleAdsRecordedGroupsCarryDemographics reports whether any ad group the row records carries
+// demographic criteria: the create copies income and parental exclusions, observed demographics
+// and demographic targeting onto EVERY group, so a group added without them would reach what its
+// siblings exclude.
+func googleAdsRecordedGroupsCarryDemographics(campaign *model.Campaign) bool {
+	var result googleads.CampaignResult
+	if len(campaign.Result) == 0 || json.Unmarshal(campaign.Result, &result) != nil {
+		return false
+	}
+	for _, g := range result.AdGroups {
+		if len(g.DemographicCriteriaIDs) > 0 || len(g.ObservedDemographicCriteriaIDs) > 0 || len(g.DemographicTargetingCriteriaIDs) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 // AddGoogleSearchAdGroup implements service.GoogleAdGroupAdder (C17 step 3, #1116): it adds ONE
 // ad group to a live Search campaign this service created — PAUSED, with its keywords and 1-3
 // responsive search ads ENABLED inside it — through the create's own cascade. The group goes live
@@ -104,8 +121,9 @@ func googleAdsResultHasAdGroupList(campaign *model.Campaign) bool {
 //
 // GUARDS, all before any write: the gate (400); the create's rules for the name, bid, keywords and
 // ads (400); provenance, an addressable id and the creating customer (409); creation evidence and
-// a row that records its ad groups as a list (409); the reads — the campaign present and not
-// REMOVED (404), a SEARCH campaign (409); no ad group of that name (case folded) that is not REMOVED, and
+// a row that records its ad groups as a list and whose groups carry no demographic criteria the new
+// group would not inherit (409); the reads — the campaign present and not
+// REMOVED (404), a SEARCH campaign, and bidding Manual CPC when a cpc_bid is sent (409); no ad group of that name (case folded) that is not REMOVED, and
 // fewer than googleAdsMaxAdGroupsAfterAdd; exactly one final URL across the campaign's responsive
 // search ads, which the new ads copy so their attribution matches (409).
 //
@@ -135,6 +153,10 @@ func (d *GoogleAdsDispatcher) AddGoogleSearchAdGroup(ctx context.Context, projec
 		return nil, googleAdsAdGroupAddRefused("this campaign was not created by this service (it was adopted, or its record shows no budget this service made), so ad groups are added to it in Google Ads",
 			errors.New("no creation evidence"), domain.ErrGoogleAdGroupAddUnwritable)
 	}
+	if googleAdsRecordedGroupsCarryDemographics(campaign) {
+		return nil, googleAdsAdGroupAddRefused("this campaign's ad groups carry demographic exclusions or targeting (such as excluded income ranges), which live on each ad group and which an added group would not inherit; add the ad group in Google Ads",
+			errors.New("recorded groups carry demographic criteria"), domain.ErrGoogleAdGroupAddUnwritable)
+	}
 	if !googleAdsResultHasAdGroupList(campaign) {
 		return nil, googleAdsAdGroupAddRefused("this campaign's record predates per-ad-group records, so a second ad group would hide its first from the campaign's pause and resume; add the ad group in Google Ads",
 			errors.New("no adGroups list on the row"), domain.ErrGoogleAdGroupAddUnwritable)
@@ -158,6 +180,12 @@ func (d *GoogleAdsDispatcher) AddGoogleSearchAdGroup(ctx context.Context, projec
 	if settings.AdvertisingChannelType == nil || *settings.AdvertisingChannelType != googleAdsSearchChannel {
 		return nil, googleAdsAdGroupAddRefused("ad groups are added here to Search campaigns only; Display and Demand Gen ad groups carry creatives and audiences this does not build yet",
 			fmt.Errorf("campaign %s is not SEARCH", campaignID), domain.ErrGoogleAdGroupAddUnwritable)
+	}
+	// A group bid is stored and never used under any strategy but Manual CPC, as the create and
+	// the keyword add refuse it.
+	if plan.HasCPCBid() && (settings.BiddingStrategyType == nil || *settings.BiddingStrategyType != googleAdsManualCPC) {
+		return nil, googleAdsAdGroupAddRefused("the campaign does not bid Manual CPC, so a cpc_bid would be stored and never used; send none",
+			fmt.Errorf("campaign %s is not MANUAL_CPC", campaignID), domain.ErrGoogleAdGroupAddUnwritable)
 	}
 	groups, err := client.ListCampaignAdGroups(ctx, campaignID)
 	if err != nil {

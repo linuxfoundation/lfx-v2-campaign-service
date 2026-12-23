@@ -99,6 +99,16 @@ func TestAddGoogleSearchAdGroup_RefusesBeforeAnyCreate(t *testing.T) {
 			mutate: func(_ *gAdAPI, c *model.Campaign, _ *model.GoogleSearchAdGroupAdd) {
 				c.Result = []byte(`{"customerId":"1234567890","campaignId":"777","campaignBudgetId":"555","adGroupId":"333","adId":"21"}`)
 			}},
+		{name: "groups carry income exclusions", sentinel: domain.ErrGoogleAdGroupAddUnwritable,
+			mutate: func(_ *gAdAPI, c *model.Campaign, _ *model.GoogleSearchAdGroupAdd) {
+				c.Result = []byte(`{"customerId":"1234567890","campaignId":"777","campaignBudgetId":"555","adGroups":[{"name":"A","id":"333","adIds":["21"],"keywordCriteriaIds":["9"],"demographicCriteriaIds":["31000"]}]}`)
+			}},
+		{name: "a cpc bid on an automated strategy", sentinel: domain.ErrGoogleAdGroupAddUnwritable,
+			mutate: func(_ *gAdAPI, _ *model.Campaign, a *model.GoogleSearchAdGroupAdd) { a.CPCBid = 1.5 }},
+		{name: "repeated keyword", sentinel: domain.ErrGoogleAdGroupAddRejected,
+			mutate: func(_ *gAdAPI, _ *model.Campaign, a *model.GoogleSearchAdGroupAdd) {
+				a.Keywords = append(a.Keywords, a.Keywords[0])
+			}},
 		{name: "display campaign", sentinel: domain.ErrGoogleAdGroupAddUnwritable,
 			mutate: func(a *gAdAPI, _ *model.Campaign, _ *model.GoogleSearchAdGroupAdd) { a.channel = "DISPLAY" }},
 		{name: "removed campaign", sentinel: domain.ErrPlatformCampaignAbsent,

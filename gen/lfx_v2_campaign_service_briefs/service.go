@@ -2104,7 +2104,9 @@ type Service interface {
 	// must exist and not be REMOVED (404) and be a SEARCH campaign (409: Display
 	// and Demand Gen ad groups are not added here yet); no ad group that is not
 	// REMOVED may have the same name ignoring case, the campaign may have at most
-	// 19 such groups, and its responsive search ads must carry exactly one final
+	// 19 such groups, a cpc_bid needs a Manual CPC campaign, the row's ad groups
+	// may not carry demographic exclusions or targeting (an added group would not
+	// inherit them), and its responsive search ads must carry exactly one final
 	// URL, which the new ads copy (409 otherwise). Then the ad group, its ads and
 	// its keywords are created, each request sent once, and the group is recorded
 	// on the campaign row — in its ad group list and on its deliberate-pause
@@ -2642,7 +2644,7 @@ type AddGoogleAdGroupPayload struct {
 	// within the campaign ignoring case
 	Name string
 	// Optional max CPC for the group in whole units of the ad account's currency;
-	// 0 or absent sends none
+	// 0 or absent sends none. Only on a Manual CPC campaign; otherwise 409
 	CpcBid *float64
 	// 1 to 60 keywords
 	Keywords []*GoogleAdGroupKeywordInput
@@ -6032,7 +6034,8 @@ type GoogleAdGroupAdded struct {
 
 type GoogleAdGroupKeywordInput struct {
 	// The keyword text, checked by the Search create's keyword rules (Google's
-	// length and word limits; a duplicate under the same match type is 400).
+	// length and word limits). The same text twice under one match type, ignoring
+	// case and surrounding spaces, is 400.
 	Text string
 	// Exact, Phrase or Broad.
 	MatchType string

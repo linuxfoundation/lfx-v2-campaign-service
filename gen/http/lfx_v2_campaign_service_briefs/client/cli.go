@@ -4787,6 +4787,55 @@ func BuildAddGoogleAdGroupPayload(lfxV2CampaignServiceBriefsAddGoogleAdGroupBody
 		if err != nil {
 			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ads\": [\n         {\n            \"descriptions\": [\n               \"Two days of labs with project maintainers.\",\n               \"Seats are limited. Book yours now.\"\n            ],\n            \"headlines\": [\n               \"Kubernetes Security Training\",\n               \"Hands-on Labs\",\n               \"Register Today\"\n            ],\n            \"path1\": \"pf2\",\n            \"path2\": \"aql\"\n         }\n      ],\n      \"cpc_bid\": 1.5,\n      \"keywords\": [\n         {\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security training\"\n         },\n         {\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security training\"\n         },\n         {\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security training\"\n         }\n      ],\n      \"name\": \"Security\"\n   }'")
 		}
+		if body.Keywords == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("keywords", "body"))
+		}
+		if body.Ads == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("ads", "body"))
+		}
+		if utf8.RuneCountInString(body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+		}
+		if utf8.RuneCountInString(body.Name) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 255, false))
+		}
+		if body.CpcBid != nil {
+			if *body.CpcBid < 0 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.cpc_bid", *body.CpcBid, 0, true))
+			}
+			if *body.CpcBid > 100000 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.cpc_bid", *body.CpcBid, 100000, false))
+			}
+		}
+		if len(body.Keywords) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords", body.Keywords, len(body.Keywords), 1, true))
+		}
+		if len(body.Keywords) > 60 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords", body.Keywords, len(body.Keywords), 60, false))
+		}
+		for _, e := range body.Keywords {
+			if e != nil {
+				if err2 := validateGoogleAdGroupKeywordInputRequestBody(e, "body.keywords[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if len(body.Ads) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ads", body.Ads, len(body.Ads), 1, true))
+		}
+		if len(body.Ads) > 3 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ads", body.Ads, len(body.Ads), 3, false))
+		}
+		for _, e := range body.Ads {
+			if e != nil {
+				if err2 := validateGoogleSearchAdInputRequestBody(e, "body.ads[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
 	}
 	var projectID string
 	{
@@ -4830,10 +4879,8 @@ func BuildAddGoogleAdGroupPayload(lfxV2CampaignServiceBriefsAddGoogleAdGroupBody
 		}
 	}
 	v := &lfxv2campaignservicebriefs.AddGoogleAdGroupPayload{
+		Name:   body.Name,
 		CpcBid: body.CpcBid,
-	}
-	if body.Name != nil {
-		v.Name = *body.Name
 	}
 	if body.Keywords != nil {
 		v.Keywords = make([]*lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput, len(body.Keywords))
@@ -4844,6 +4891,8 @@ func BuildAddGoogleAdGroupPayload(lfxV2CampaignServiceBriefsAddGoogleAdGroupBody
 			}
 			v.Keywords[i] = marshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput(val)
 		}
+	} else {
+		v.Keywords = []*lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput{}
 	}
 	if body.Ads != nil {
 		v.Ads = make([]*lfxv2campaignservicebriefs.GoogleSearchAdInput, len(body.Ads))
@@ -4854,6 +4903,8 @@ func BuildAddGoogleAdGroupPayload(lfxV2CampaignServiceBriefsAddGoogleAdGroupBody
 			}
 			v.Ads[i] = marshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput(val)
 		}
+	} else {
+		v.Ads = []*lfxv2campaignservicebriefs.GoogleSearchAdInput{}
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
