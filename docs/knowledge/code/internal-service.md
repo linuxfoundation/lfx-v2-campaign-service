@@ -3192,6 +3192,16 @@ read is `list-google-ads`). The record is the row's `userPausedAdGroupAdIds`, co
 ETag. `classifyGoogleAdError` maps both; `toggleCampaignStatus` maps the held-ad refusals of a Google
 ACTIVATE to 409.
 
+## Google Ads per-ad-group pause/resume (`google_ad_group_status.go`, C17 #1111)
+
+`ToggleGoogleAdGroupStatus` serves `toggle-google-ad-group-status` behind
+`GOOGLE_ADS_AD_GROUP_STATUS_ENABLED`, with the per-ad lever's If-Match, claim, cooldown and record
+contract (`googleAdGroupPauseRecord`, the row's `userPausedAdGroupIds`). A `created_degraded`
+campaign may only pause. The 200 carries `campaign_left_without_active_ad_group` and a warning, or a
+warning when a resumed group has no enabled ad. `classifyGoogleAdGroupError` maps the group's own
+refusals and hands the rest to `classifyGoogleAdError`. `list-google-ads` reports
+`ad_group_deliberately_paused`; `toggleCampaignStatus` maps the held-group refusals to 409.
+
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 
 `AddLinkedinCreative` serves `add-linkedin-creative` behind `LINKEDIN_ADS_CREATIVE_ADD_ENABLED`

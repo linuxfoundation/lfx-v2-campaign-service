@@ -4602,6 +4602,139 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: toggle-google-ad-group-status lfx-v2-campaign-service-briefs
+            description: 'Pause or resume ONE ad group of a Google Ads campaign (C17, G31, #1111); its ads are not touched. Refused with 400 before anything else unless the deployment sets GOOGLE_ADS_AD_GROUP_STATUS_ENABLED to exactly "true". Guarded like toggle-google-ad-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale), the campaign''s write lock is held through the read, the change and the re-read, the campaign must be toggleable (a ''created_degraded'' one may be PAUSED here, never resumed) and created by this service (409 otherwise). The campaign, its ads and its ad groups are READ first: a REMOVED or Performance Max campaign is 409, the ad group must be under this campaign (409 otherwise) and a REMOVED ad group is 409. When the read shows the requested status already, NOTHING is sent (ALREADY_IN_STATE). A RESUME then passes the campaign resume''s activation gates (409 otherwise, nothing changed): the row must record the campaign''s ad groups, a Display or Demand Gen campaign must have location targeting, and a Search ad group must hold an ENABLED keyword. Then ONE adGroups:mutate of the group''s status is sent and the group re-read: 200 APPLIED when the re-read shows it; Google''s definite refusal is 503 saying nothing was changed; a lost answer, or a re-read that fails or disagrees, is 503 saying the change is UNCONFIRMED, and the write lock is held for a cooldown. The 200 says whether the campaign is left with no active ad group (campaign_left_without_active_ad_group, with a warning). A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: it is recorded on the campaign row before it is sent (withdrawn if Google definitely refused it, kept after an UNCONFIRMED outcome), toggle-campaign-status ACTIVE leaves the group PAUSED (while enabling its ads beneath it, so they serve once the group is resumed), and only a CONFIRMED resume here clears it. After any 503 or 409 re-read list-google-ads (ad_group_deliberately_paused, fresh ETag) and repeat this call. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
+            operationId: lfx-v2-campaign-service-briefs#toggle-google-ad-group-status
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: ad_group_id
+                  in: path
+                  description: 'The Google ad group id: digits, at most 19.'
+                  required: true
+                  type: string
+                  maxLength: 19
+                  pattern: ^[0-9]+$
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  required: false
+                  type: string
+                - name: Toggle-Google-Ad-Group-StatusRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusRequestBody'
+                    required:
+                        - status
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleAdGroupStatusChange'
+                        required:
+                            - campaign_id
+                            - ad_group_id
+                            - requested_status
+                            - outcome
+                            - enabled_ads_in_ad_group
+                            - other_enabled_ad_groups
+                            - campaign_left_without_active_ad_group
+                            - deliberately_paused
+                    headers:
+                        ETag:
+                            description: 'ETag header value: the campaign row''s version after this call. It CHANGES when the call records or clears the deliberate pause; otherwise it is UNCHANGED.'
+                            type: string
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    schema:
+                        $ref: '#/definitions/PreconditionFailedError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    schema:
+                        $ref: '#/definitions/PreconditionRequiredError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-schedules:
         get:
             tags:
@@ -4805,7 +4938,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: list-google-ads lfx-v2-campaign-service-briefs
-            description: 'List a Google Ads campaign''s ADS (C17, #1021): each ad''s id, type and status, its ad group''s id, name and status, and whether this service holds a deliberate pause of it. One campaign read and one ad_group_ad read; nothing is written, so there is no feature flag. The ETag is the campaign row''s, for toggle-google-ad-status. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
+            description: 'List a Google Ads campaign''s ADS (C17, #1021): each ad''s id, type and status, its ad group''s id, name and status, and whether this service holds a deliberate pause of it (deliberately_paused) or of its ad group (ad_group_deliberately_paused, #1111). One campaign read and one ad_group_ad read; nothing is written, so there is no feature flag. The ETag is the campaign row''s, for toggle-google-ad-status and toggle-google-ad-group-status. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
             operationId: lfx-v2-campaign-service-briefs#list-google-ads
             parameters:
                 - name: project_id
@@ -4836,7 +4969,7 @@ paths:
                             - ads
                     headers:
                         ETag:
-                            description: 'ETag header value: the campaign row''s version, for toggle-google-ad-status''s If-Match.'
+                            description: 'ETag header value: the campaign row''s version, for the If-Match of toggle-google-ad-status and toggle-google-ad-group-status.'
                             type: string
                 "400":
                     description: 'BadRequest: Bad request'
@@ -27332,6 +27465,78 @@ definitions:
         required:
             - code
             - message
+    GoogleAdGroupStatusChange:
+        title: GoogleAdGroupStatusChange
+        type: object
+        properties:
+            ad_group_id:
+                type: string
+                description: The ad group id whose status was addressed
+                example: "150000000001"
+            campaign_id:
+                type: string
+                description: Campaign UUID
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_left_without_active_ad_group:
+                type: boolean
+                description: 'True when, after this pause, the campaign has no other ad group that is ENABLED on Google or, while the campaign is PAUSED, that its next resume would enable: it serves nothing. Always false on a resume.'
+                example: false
+            deliberately_paused:
+                type: boolean
+                description: 'This service''s record after the call: true when the campaign row now holds a DELIBERATE pause of this ad group, so toggle-campaign-status ACTIVE leaves it PAUSED; false after a confirmed resume.'
+                example: true
+            enabled_ads_in_ad_group:
+                type: integer
+                description: How many ads of this ad group Google reported ENABLED before the change. A resumed group with none serves nothing.
+                example: 2
+                format: int64
+            other_enabled_ad_groups:
+                type: integer
+                description: How many OTHER ad groups of the campaign Google reported ENABLED before the change.
+                example: 1
+                format: int64
+            outcome:
+                type: string
+                description: 'APPLIED — Google confirmed the change and a re-read shows it. ALREADY_IN_STATE — the pre-write read showed the ad group already at the requested status, so NOTHING WAS SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying the change is unconfirmed.)'
+                example: APPLIED
+                enum:
+                    - APPLIED
+                    - ALREADY_IN_STATE
+            previous_status:
+                type: string
+                description: The ad group's status the pre-write read observed, in Google's vocabulary (ENABLED or PAUSED).
+                example: ENABLED
+            requested_status:
+                type: string
+                description: The status requested
+                example: PAUSED
+                enum:
+                    - ACTIVE
+                    - PAUSED
+            warning:
+                type: string
+                description: A sentence for the operator when the campaign is left without an active ad group, or a resumed ad group has no enabled ad; absent otherwise.
+                example: Laborum sed repudiandae.
+        example:
+            ad_group_id: "150000000001"
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_left_without_active_ad_group: false
+            deliberately_paused: true
+            enabled_ads_in_ad_group: 2
+            other_enabled_ad_groups: 1
+            outcome: APPLIED
+            previous_status: ENABLED
+            requested_status: PAUSED
+            warning: Laborum sed repudiandae.
+        required:
+            - campaign_id
+            - ad_group_id
+            - requested_status
+            - outcome
+            - enabled_ads_in_ad_group
+            - other_enabled_ad_groups
+            - campaign_left_without_active_ad_group
+            - deliberately_paused
     GoogleAdScheduleInterval:
         title: GoogleAdScheduleInterval
         type: object
@@ -29014,6 +29219,10 @@ definitions:
         title: GoogleCampaignAd
         type: object
         properties:
+            ad_group_deliberately_paused:
+                type: boolean
+                description: 'True when this service holds a DELIBERATE pause of the ad''s ad group (toggle-google-ad-group-status, #1111), so toggle-campaign-status ACTIVE leaves the group PAUSED. This service''s record, not Google''s.'
+                example: false
             ad_group_id:
                 type: string
                 description: Google's ad group id
@@ -29043,6 +29252,7 @@ definitions:
                 description: The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
                 example: ENABLED
         example:
+            ad_group_deliberately_paused: false
             ad_group_id: "150000000001"
             ad_group_name: Search - KubeCon NA
             ad_group_status: ENABLED
@@ -29056,6 +29266,7 @@ definitions:
             - ad_id
             - status
             - deliberately_paused
+            - ad_group_deliberately_paused
     GoogleCampaignAds:
         title: GoogleCampaignAds
         type: object
@@ -29066,28 +29277,32 @@ definitions:
                     $ref: '#/definitions/GoogleCampaignAd'
                 description: Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty on Performance Max, which has no ads.
                 example:
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
                       ad_type: RESPONSIVE_SEARCH_AD
                       deliberately_paused: false
                       status: ENABLED
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
                       ad_type: RESPONSIVE_SEARCH_AD
                       deliberately_paused: false
                       status: ENABLED
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
                       ad_type: RESPONSIVE_SEARCH_AD
                       deliberately_paused: false
                       status: ENABLED
-                    - ad_group_id: "150000000001"
+                    - ad_group_deliberately_paused: false
+                      ad_group_id: "150000000001"
                       ad_group_name: Search - KubeCon NA
                       ad_group_status: ENABLED
                       ad_id: "700000000001"
@@ -29104,28 +29319,32 @@ definitions:
                 example: "21345678901"
         example:
             ads:
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
                   ad_type: RESPONSIVE_SEARCH_AD
                   deliberately_paused: false
                   status: ENABLED
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
                   ad_type: RESPONSIVE_SEARCH_AD
                   deliberately_paused: false
                   status: ENABLED
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
                   ad_type: RESPONSIVE_SEARCH_AD
                   deliberately_paused: false
                   status: ENABLED
-                - ad_group_id: "150000000001"
+                - ad_group_deliberately_paused: false
+                  ad_group_id: "150000000001"
                   ad_group_name: Search - KubeCon NA
                   ad_group_status: ENABLED
                   ad_id: "700000000001"
@@ -33120,6 +33339,21 @@ definitions:
                     - paused
         example:
             status: active
+        required:
+            - status
+    LfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusRequestBody:
+        title: LfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusRequestBody
+        type: object
+        properties:
+            status:
+                type: string
+                description: 'Desired status: ACTIVE (Google ENABLED) or PAUSED'
+                example: ACTIVE
+                enum:
+                    - ACTIVE
+                    - PAUSED
+        example:
+            status: ACTIVE
         required:
             - status
     LfxV2CampaignServiceBriefsToggleGoogleAdStatusRequestBody:

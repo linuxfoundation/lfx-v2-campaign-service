@@ -725,6 +725,14 @@ const (
 	// list read (GET .../google-ads) is not gated. Off by default until a paused probe confirms it.
 	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
 
+	// EnvGoogleAdsAdGroupStatusEnabled opts a deployment IN to the Google Ads per-ad-group
+	// pause/resume lever (C17, G31, #1111): POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status,
+	// one adGroups:mutate of ONE ad group's status. Only the exact value "true" enables it;
+	// otherwise it answers 400 before anything is read or written. A campaign resume honours a
+	// deliberate-pause record whatever this says, so turning it off never re-activates an ad group
+	// an operator paused. Off by default until a paused probe confirms it.
+	EnvGoogleAdsAdGroupStatusEnabled = "GOOGLE_ADS_AD_GROUP_STATUS_ENABLED"
+
 	// EnvGoogleAdsLocationUpdateEnabled opts a deployment IN to the Google Ads location change
 	// (C18 / G30, #1060): PUT .../campaigns/{campaign_id}/google-locations sets a live campaign's
 	// targeted (and optionally excluded) locations in one campaignCriteria:mutate of removes and
@@ -1279,6 +1287,12 @@ const (
 	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsDisplayCreativeOptionsEnabled opts a deployment IN to the C13 options on a
+	// Display creative (#1096): youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and
+	// formatSetting. Only the exact value "true" enables them; unset or any other value refuses
+	// them before anything upstream exists. Off until a validateOnly probe accepts them.
+	EnvGoogleAdsDisplayCreativeOptionsEnabled = "GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED"
 
 	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
