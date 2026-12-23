@@ -1305,6 +1305,20 @@ failed": `google-ads: <fields> is disabled on this deployment (<FLAG> is not "tr
 <fields>; or ask an operator to set <FLAG> to "true"`. The two remedies are split by `;`
 because a Display refusal joins several fields with `, `.
 
+`GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED` (G14, #965, `googleAdsDemandGenChannelsEnabled`) gates
+`googleAdsConfig.demandGenChannels` the same way: any list at all, `[]` included and on any
+channel, is refused through `googleAdsInputDisabled` before the budget unless the value is exactly
+`"true"`. With it on the list is mapped to `googleads.CampaignInput.DemandGenChannels` verbatim;
+every other refusal is the client's `validateDemandGenChannels`. It names no account resource, so
+it is in `sharedAccountUngatedFields`. The same gate also runs synchronously in
+`GoogleAdsDispatcher.PreflightCreate` (`googleads_preflight.go`, a `service.CreatePreflighter`): it
+decodes only the gated keys as raw JSON (so an unrelated wrong-typed field, such as a
+`marketingImages` entry, cannot stop the decode before the gated list is read), refused through `googleAdsCreateConfigDisabled` (the same
+sentence wrapped in `domain.ErrCreateConfigInvalid`), so the create endpoint answers 400 before any
+job exists; `ErrPreflightNotApplicable` otherwise, and the `Dispatch` guard stays as the backstop.
+Pinned by `TestGoogleAds_DemandGenChannelsGate`, `TestGoogleAds_PreflightCreate` and
+`TestGoogleAds_DemandGenChannelsReachTheAdGroup`.
+
 `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (G13, #918, `googleAdsFrequencyCapEnabled`) gates
 `googleAdsConfig.frequencyCap` the same way: any `frequencyCap` object at all, `{}` included and
 on any channel, is refused through `googleAdsInputDisabled` before the budget unless the value is
@@ -1312,6 +1326,53 @@ exactly `"true"`. With it on the cap is mapped to `googleads.CampaignInput.Frequ
 verbatim; the channel, range and unit refusals are the client's `validateFrequencyCap`. It names
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
+
+`GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (G15, #966, `googleAdsContentSuitabilityEnabled`) gates
+`googleAdsConfig.excludedContentLabels` the same way: any non-empty list, on any channel and
+whatever it holds, is refused through `googleAdsInputDisabled` before the budget unless the value
+is exactly `"true"`; an empty list is not gated. With it on the list is mapped to
+`googleads.CampaignInput.ExcludedContentLabels` verbatim; the channel and vocabulary refusals are
+the client's `validateContentLabelExclusions`. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The same gate also runs synchronously in
+`GoogleAdsDispatcher.PreflightCreate` (a 400 before any job, as for G14 above). Pinned by
+`TestGoogleAds_ContentSuitabilityGate`, `TestGoogleAds_PreflightCreate` and
+`TestGoogleAds_ContentSuitabilityReachesTheDisplayCampaign`.
+
+`GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (#972, `googleAdsCombinedAudiencesEnabled`) gates
+`googleAdsConfig.combinedAudiences` and each `displayAdGroups` entry's `combinedAudiences` the same
+way: any non-empty list, at either level, on any channel and whatever it holds, is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`
+(`googleAdsCombinedAudienceFieldsSet` names the lists); an empty list is not gated. With it on the
+lists are mapped to `googleads.CampaignInput.CombinedAudiences` and
+`googleads.DisplayAdGroup.CombinedAudiences` verbatim; the channel, shape and account refusals are
+the client's. Combined audiences are resources of the shared account, so both paths are in
+`sharedAccountGatedFields` and `service.GoogleAdsMarketingOpsInputs` names them (global_marketing_ops
+at create). The same gate also runs synchronously in `GoogleAdsDispatcher.PreflightCreate`
+(`googleAdsPreflightCombinedAudiencesSet`, each `displayAdGroups` entry decoded on its own). Pinned by
+`TestGoogleAds_CombinedAudiencesGate`, `TestGoogleAds_PreflightCreate` and
+`TestGoogleAds_CombinedAudiencesReachTheDisplayAdGroup`.
+
+`GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (G16, #956, `googleAdsTotalBudgetEnabled`) gates
+`googleAdsConfig.lifetimeBudget` the same way: `true` on any channel is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on the
+flag is mapped to `googleads.CampaignInput.LifetimeBudget` verbatim (the channel, date and duration
+refusals are the client's `validateTotalBudget`), and `applyCampaignConfig` records the row's
+`budget_type` as `lifetime` on both the create and the adoption path. It names no account
+resource, so it is in `sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TotalBudgetGate` and
+`TestGoogleAds_TotalBudgetRecordedAsLifetime` and `TestGoogleAds_TotalBudgetRecordedOnAdoption`.
+
+`GOOGLE_ADS_TRACKING_ENABLED` (G34, #953, `googleAdsTrackingEnabled`) gates
+`googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters` the same way:
+any of them set, an empty `urlCustomParameters` list included, is refused through
+`googleAdsInputDisabled` before the budget unless the value is exactly `"true"`. With it on they
+are mapped to `googleads.CampaignInput.Tracking` verbatim; the format refusals are the client's
+`validateURLTracking`. `googleAdsSnapshotConfig` stores only their shape in config_snapshot: an
+https:// template reduced to scheme+host (an `{lpurl}` one to the tag alone), the suffix as its
+parameter count alone (`[redacted: N parameter(s)]`: a suffix key is unchecked caller text and
+can be a URL with a token in it, `TestSnapshotFinalURLSuffix`), and the custom parameters' keys (`TestGoogleAdsSnapshotConfig_RedactsTracking`).
+They name no account resource, so they are in
+`sharedAccountUngatedFields`. Pinned by `TestGoogleAds_TrackingGate` and
+`TestGoogleAds_TrackingReachesTheCampaign`.
 
 `GOOGLE_ADS_DISPLAY_RESUME_ENABLED` (#839, `googleAdsDisplayResumeEnabled`) is not a refusal
 gate: exactly `"true"` sets `CampaignInput.DisplayResume`, which lets a Display create that
@@ -6352,6 +6413,24 @@ is not a JSON boolean (null reads as omitted); `Dispatch` runs it before the str
 (`audience_expansion_enabled`, `offsite_delivery_enabled`) through `boolToStrPtr`, so an
 unreported value is absent, not `"false"`.
 
+**LinkedIn creative rotation (#963).** `linkedin_creative_rotation.go`.
+`checkCreativeSelectionShape` refuses a `creativeSelection` that is not a JSON string (null reads as
+omitted); `Dispatch` runs it before the strict decode. `linkedinCreativeSelection` refuses any value
+while `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` is off, then runs
+`linkedin.ValidateCreativeSelection`. `PreflightCreate` (synchronous 400) and `Dispatch`
+(not-created refusal) both run them; the result reaches the client as
+`CampaignInput.CreativeSelection`.
+
+**LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
+`linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or
+`yearsOfExperienceRanges` (`linkedin.ExtraTargetingFacetsUsed`) while
+`LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` is off. `linkedinTargeting` runs it before
+`linkedin.ValidateTargeting`, so `PreflightCreate` (synchronous 400) and `Dispatch` (not-created
+refusal) both refuse before any request; it then validates with `linkedin.ValidateCreateTargeting`,
+accepting the three only while the gate is on, so an unknown-facet refusal lists them only then.
+`linkedinTargetingNotEditable` reports a live campaign carrying any of them as not editable, since
+the update lever does not carry them.
+
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused
 with a manual bid. `checkLeadGenShape` refuses a `leadGenForm` or `leadGenCallToAction` that is not a
@@ -6494,6 +6573,22 @@ today (400), the end not past and not before the start (400). One `UpdateCampaig
 unconfirmed outcome is `unconfirmedScheduleWriteError`, `googleads.ErrScheduleRefused` is a 400.
 `recordGoogleAdsDates` sets `EndDate`/`StartDate` and the snapshot's `endDate`/`startDate` through
 `snapshotWithField` (which `snapshotWithEndDate` now wraps).
+
+**Google Ads bid strategy lever (G27, #954).** `googleads_bid_strategy.go` makes `GoogleAdsDispatcher`
+a `service.BidStrategyReader` and `service.BidStrategyWriter`. Both run provenance, an addressable id
+and the creating customer first. `ReadBidStrategy` returns `GetCampaignBidStrategy`'s strategy and
+target with the channel's allowed set (none for a campaign without creation evidence, a removed or a
+portfolio one). `WriteBidStrategy` refuses (400) while `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` is not
+exactly `"true"`, then refuses (409) a campaign without creation evidence, and after the read an absent
+one (404), an unreported status or channel, REMOVED or a portfolio strategy (409). Creation evidence
+(`googleAdsCampaignCreatedHere`) is no `adopted` marker AND a recorded `campaignBudgetId`: neither
+adoption path records a budget, so an unmarked adopted row (adopt-campaign before the marker, or a
+dispatch-time `adoptExisting` row) is refused too. `googleads.PlanBidStrategyChange` applies the create
+path's rules for the channel (400 with its sentence). A campaign already bidding as asked gets no write;
+otherwise one `UpdateCampaignBidStrategy` (unconfirmed → `unconfirmedBidStrategyWriteError`,
+`ErrBidStrategyRefused` → 400), then a re-read that is returned; a re-read that fails or does not match
+the plan is unconfirmed (503), so a mask Google accepts without switching is never reported as written.
+Nothing is persisted.
 
 ### Newsletter slot lines under the full rebuild
 

@@ -64,6 +64,9 @@ type displayCampaignCreate struct {
 	// refused on this channel even though Google accepts it; see
 	// displayBiddingStrategies for why.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// Display attaches its location criteria at the CAMPAIGN level, like Search,
 	// Performance Max and Video and unlike Demand Gen — so this setting governs
 	// criteria this campaign actually carries. See the type's doc in campaign.go.
@@ -268,6 +271,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		EndDateTime:                    pf.endDateTime,
 		FrequencyCaps:                  pf.frequencyCaps,
 		biddingFields:                  pf.bidding.fields(),
+		trackingFields:                 pf.tracking,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -288,6 +292,9 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		return budgetPartial(), fmt.Errorf("google-ads display campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, %s, %s, %s)", campaignID, advertisingChannelDisplay, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 	if line := frequencyCapStep(pf.frequencyCaps); line != "" {
 		steps = append(steps, line)
 	}

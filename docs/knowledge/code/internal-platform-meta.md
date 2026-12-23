@@ -1205,6 +1205,16 @@ object on its own (`decodeMetaFrequencyCap`, sharing `decodeMetaConfigObject` wi
 best-effort one, which can leave a partly filled cap behind a type error. Not live-verified: the
 payload and the 1–90 bounds.
 
+`CampaignInput.AttributionSetting` (`metaConfig.attributionSetting`, #964: `clickThroughDays`,
+`viewThroughDays`, `engagedViewDays`) is sent as the ad set's `attribution_spec` (`CLICK_THROUGH`,
+then `VIEW_THROUGH` and `ENGAGED_VIDEO_VIEW` when set). Only the conversions objective's ad set
+optimizes for a pixel event, so `NormalizeAttributionSetting` (`attribution.go`) refuses it on every
+other objective, a click-through window other than 1 or 7 days, a view-through or engaged-view
+window other than 0 or 1, and engaged-view without view-through. A reused ad set keeps its own
+window, with a warning step. The dispatcher gates it behind `META_ATTRIBUTION_SETTING_ENABLED`
+(default off) and `PreflightCreate` decodes it on its own (`decodeMetaAttributionSetting`). Not
+live-verified: the payload.
+
 `CampaignInput.AdSchedule` (`metaConfig.adSchedule`, gap 16: `days` 0–6 plus `startMinute` /
 `endMinute`) is sent as the ad set's `adset_schedule`
 (`[{"start_minute","end_minute","days","timezone_type":"ADVERTISER"}]`) with `pacing_type:

@@ -958,6 +958,16 @@ app:
     GOOGLE_ADS_KEYWORD_ADD_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the negative keyword edits on a live Google Ads
+    # campaign this service created (G29, #955): POST .../negative-keywords/removals
+    # removes negative keyword criteria the campaign holds, and POST
+    # .../shared-negative-lists attaches or detaches shared negative keyword
+    # lists (global_marketing_ops only). A removal or detach WIDENS delivery on a
+    # live paid campaign and no live edit has run yet. While off, both answer 400
+    # before Google is contacted. Any value other than "true" is treated as off.
+    GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Display audience lists that name an
     # account-owned segment (#462): googleAdsConfig.audienceSegments on the
     # "display" channel, customAudiences and customAffinities, and (#475) the
@@ -1007,12 +1017,56 @@ app:
     GOOGLE_ADS_DISPLAY_RESUME_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.demandGenChannels (G14, #965):
+    # the channels a Demand Gen campaign's ad groups serve on (YouTube
+    # in-stream, in-feed, Shorts, Discover, Gmail, Display), sent as each ad
+    # group's channel controls. Absent means all channels. Off until a paused
+    # live create has exercised it. While off, a create carrying the field is
+    # refused before anything is sent. Any value other than "true" is treated
+    # as off.
+    GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.frequencyCap (G13, #918):
     # impressions per user per day, week or month, sent as a Display
     # campaign's frequencyCaps. Off until a paused live create has exercised
     # it. While off, a create carrying the field is refused before anything is
     # sent. Any value other than "true" is treated as off.
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.excludedContentLabels (G15,
+    # #966): Google content labels sent as negative CONTENT_LABEL campaign
+    # criteria on Display and Demand Gen. Off until a paused live create has
+    # exercised it. While off, a create carrying the field is refused before
+    # anything is sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.combinedAudiences (#972):
+    # existing Google combined audiences targeted on a Display ad group as
+    # combinedAudience criteria, campaign-level or per displayAdGroups entry.
+    # Off until a paused live create has exercised it. While off, a create
+    # carrying the field is refused before anything is sent. Any value other
+    # than "true" is treated as off.
+    GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.lifetimeBudget (G16, #956): a
+    # campaign total budget for the whole flight (period CUSTOM_PERIOD) instead
+    # of a daily one, on Search, Performance Max and Demand Gen. Off until a
+    # paused live create has exercised it. While off, a create asking for it is
+    # refused before anything is sent. Any value other than "true" is treated
+    # as off.
+    GOOGLE_ADS_TOTAL_BUDGET_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.trackingUrlTemplate,
+    # finalUrlSuffix and urlCustomParameters (G34, #953): the campaign's
+    # tracking template, final URL suffix and custom parameters, set at create.
+    # While off, a create carrying any of them is refused before anything is
+    # sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_TRACKING_ENABLED:
       value: "false"
 
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
@@ -1045,6 +1099,17 @@ app:
     # a create carrying the field is refused with a 400 before any job exists. It
     # names no account resource. Any value other than "true" is treated as off.
     META_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.attributionSetting (#964): the
+    # conversions objective's ad set attribution window, sent as its
+    # attribution_spec (click-through 1 or 7 days, view-through none or 1 day,
+    # engaged-view none or 1 day, engaged-view only with view-through). Off by
+    # default until the payload is verified against a live ad account; set
+    # exactly "true" in lfx-v2-argocd. While off, a create carrying the field is
+    # refused with a 400 before any job exists. It names no account resource.
+    # Any value other than "true" is treated as off.
+    META_ATTRIBUTION_SETTING_ENABLED:
       value: "false"
 
     # Opts this deployment IN to metaConfig.spendCap (#835): the campaign's
@@ -1334,6 +1399,17 @@ app:
     GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Google Ads bid strategy lever (G27,
+    # #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a
+    # live Google Ads campaign between the strategies the create path offers,
+    # or changes its target CPA or ROAS (one campaigns:mutate). No such mutate
+    # has been sent to a live Google Ads account. Set it to exactly "true" in
+    # lfx-v2-argocd once a paused probe campaign confirms it. While off, the
+    # PATCH answers 400 before Google is contacted. Any value other than
+    # "true" is treated as off.
+    GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
     # rule ids associated with the campaign through a Campaign Conversions PUT
     # once it exists. The PUT has not been exercised against a live LinkedIn
@@ -1469,6 +1545,22 @@ app:
     # off, a create naming either (false included) is refused before a job
     # exists. Any value other than "true" is treated as off.
     LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to linkedInConfig.creativeSelection (#963): the
+    # campaign's creative rotation, OPTIMIZED (LinkedIn's default) or
+    # ROUND_ROBIN. Off, every create sends no creativeSelection, as before.
+    # While off, a create naming one is refused before a job exists. Any value
+    # other than "true" is treated as off.
+    LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the create-only linkedInConfig.targeting facets
+    # ageRanges, genders and yearsOfExperienceRanges (#975). Off, targeting
+    # accepts the facets it always has. While off, a create naming any of them
+    # is refused before a job exists. Any value other than "true" is treated as
+    # off.
+    LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to LinkedIn Lead Gen Form campaigns (#664):

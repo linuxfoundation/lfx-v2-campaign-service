@@ -76,6 +76,12 @@ type Endpoints struct {
 	GetCampaignCreativePerformance   goa.Endpoint
 	GetCampaignSearchTerms           goa.Endpoint
 	GetCampaignConversionPerformance goa.Endpoint
+	GetGoogleBidStrategy             goa.Endpoint
+	UpdateGoogleBidStrategy          goa.Endpoint
+	GetCampaignConversionsByAction   goa.Endpoint
+	GetGoogleCampaignNegatives       goa.Endpoint
+	RemoveGoogleNegativeKeywords     goa.Endpoint
+	ChangeGoogleSharedNegativeLists  goa.Endpoint
 }
 
 // NewEndpoints wraps the methods of the "lfx-v2-campaign-service-briefs"
@@ -144,6 +150,12 @@ func NewEndpoints(s Service) *Endpoints {
 		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceEndpoint(s, a.JWTAuth),
 		GetCampaignSearchTerms:           NewGetCampaignSearchTermsEndpoint(s, a.JWTAuth),
 		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceEndpoint(s, a.JWTAuth),
+		GetGoogleBidStrategy:             NewGetGoogleBidStrategyEndpoint(s, a.JWTAuth),
+		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyEndpoint(s, a.JWTAuth),
+		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
+		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesEndpoint(s, a.JWTAuth),
+		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsEndpoint(s, a.JWTAuth),
+		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsEndpoint(s, a.JWTAuth),
 	}
 }
 
@@ -210,6 +222,12 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetCampaignCreativePerformance = m(e.GetCampaignCreativePerformance)
 	e.GetCampaignSearchTerms = m(e.GetCampaignSearchTerms)
 	e.GetCampaignConversionPerformance = m(e.GetCampaignConversionPerformance)
+	e.GetGoogleBidStrategy = m(e.GetGoogleBidStrategy)
+	e.UpdateGoogleBidStrategy = m(e.UpdateGoogleBidStrategy)
+	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
+	e.GetGoogleCampaignNegatives = m(e.GetGoogleCampaignNegatives)
+	e.RemoveGoogleNegativeKeywords = m(e.RemoveGoogleNegativeKeywords)
+	e.ChangeGoogleSharedNegativeLists = m(e.ChangeGoogleSharedNegativeLists)
 }
 
 // NewCreateBriefEndpoint returns an endpoint function that calls the method
@@ -1604,5 +1622,148 @@ func NewGetCampaignConversionPerformanceEndpoint(s Service, authJWTFn security.A
 			return nil, err
 		}
 		return s.GetCampaignConversionPerformance(ctx, p)
+	}
+}
+
+// NewGetGoogleBidStrategyEndpoint returns an endpoint function that calls the
+// method "get-google-bid-strategy" of service "lfx-v2-campaign-service-briefs".
+func NewGetGoogleBidStrategyEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetGoogleBidStrategyPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetGoogleBidStrategy(ctx, p)
+	}
+}
+
+// NewUpdateGoogleBidStrategyEndpoint returns an endpoint function that calls
+// the method "update-google-bid-strategy" of service
+// "lfx-v2-campaign-service-briefs".
+func NewUpdateGoogleBidStrategyEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UpdateGoogleBidStrategyPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UpdateGoogleBidStrategy(ctx, p)
+	}
+}
+
+// NewGetCampaignConversionsByActionEndpoint returns an endpoint function that
+// calls the method "get-campaign-conversions-by-action" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignConversionsByActionEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignConversionsByActionPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignConversionsByAction(ctx, p)
+	}
+}
+
+// NewGetGoogleCampaignNegativesEndpoint returns an endpoint function that
+// calls the method "get-google-campaign-negatives" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetGoogleCampaignNegativesEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetGoogleCampaignNegativesPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetGoogleCampaignNegatives(ctx, p)
+	}
+}
+
+// NewRemoveGoogleNegativeKeywordsEndpoint returns an endpoint function that
+// calls the method "remove-google-negative-keywords" of service
+// "lfx-v2-campaign-service-briefs".
+func NewRemoveGoogleNegativeKeywordsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*RemoveGoogleNegativeKeywordsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.RemoveGoogleNegativeKeywords(ctx, p)
+	}
+}
+
+// NewChangeGoogleSharedNegativeListsEndpoint returns an endpoint function that
+// calls the method "change-google-shared-negative-lists" of service
+// "lfx-v2-campaign-service-briefs".
+func NewChangeGoogleSharedNegativeListsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ChangeGoogleSharedNegativeListsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ChangeGoogleSharedNegativeLists(ctx, p)
 	}
 }

@@ -270,6 +270,11 @@ type CampaignInput struct {
 	// a start date Google accepts for an account several hours behind.
 	StartDate string
 	EndDate   string
+	// LifetimeBudget makes Budget the TOTAL for the whole flight (G16, a campaign total budget:
+	// period CUSTOM_PERIOD, total_amount_micros) instead of an average daily amount. False, the
+	// default, creates the daily budget exactly as before. Search, Performance Max and Demand Gen
+	// only, and it needs StartDate and EndDate; see validateTotalBudget.
+	LifetimeBudget bool
 	// AudienceSegments are EXISTING Google Ads audience resource names (Customer
 	// Match "user list" resources the caller has already built elsewhere — this
 	// client does not create audiences) attached to the ad group. SEARCH and DISPLAY,
@@ -335,6 +340,12 @@ type CampaignInput struct {
 	CustomAudiences  []string
 	CustomAffinities []string
 	UserInterests    []string
+	// CombinedAudiences are EXISTING combined audiences on this campaign's own account
+	// (customers/{id}/combinedAudiences/{id}), targeted on the Display ad group as
+	// combinedAudience criteria next to the lists above (#972). The client creates none.
+	// DISPLAY ONLY, refused on every other channel; same shape and account rules as
+	// CustomAudiences (validateDisplayAudienceList).
+	CombinedAudiences []string
 	// ExcludedPlacements are websites a Display campaign must never appear on, as bare
 	// domains ("example.com"), attached as CAMPAIGN-level negative placement criteria
 	// so they cover every ad group (#462). DISPLAY ONLY, refused on every other
@@ -407,9 +418,11 @@ type CampaignInput struct {
 	// an event campaign wants.
 	//
 	// The ATTACH LEVEL differs per channel, as it does for GeoTargets: campaign
-	// criteria on Search, Performance Max, Video and Display, and AD GROUP criteria on
-	// Demand Gen (#459), which refuses a campaign-level language. See
-	// validateCriteriaPlan and createDemandGenAdGroupTargeting.
+	// criteria on Performance Max, Video and Display, and AD GROUP criteria on
+	// Demand Gen (#459), which refuses a campaign-level language. On SEARCH they are
+	// validated and then NOT SENT, with a step saying so, because Google ends language
+	// targeting there in January 2027 (#977). See validateCriteriaPlan and
+	// createDemandGenAdGroupTargeting.
 	Languages []string
 	// AdSchedules restrict WHEN the campaign serves, one interval per day of week,
 	// optionally each with its own bid modifier. Optional; left empty the campaign
@@ -432,6 +445,12 @@ type CampaignInput struct {
 	// belong inside the Audience DemandGenAudience references.
 	ExcludedAgeRanges []string
 	ExcludedGenders   []string
+	// ExcludedContentLabels are Google content labels to keep the campaign's ads away from
+	// (G15): ContentLabelType names such as SEXUALLY_SUGGESTIVE, TRAGEDY or SOCIAL_ISSUES, sent
+	// as negative CONTENT_LABEL campaign criteria. Optional; empty sends nothing, as before G15.
+	// Display and Demand Gen only: refused at preflight on every other channel. See
+	// validateContentLabelExclusions.
+	ExcludedContentLabels []string
 	// ExcludedIncomeRanges and ExcludedParentalStatuses are demographic EXCLUSIONS too
 	// (#473), but attached as negative AD GROUP criteria on every ad group the cascade
 	// creates — the level the validateOnly probes verified. Income ranges are taken on
@@ -575,11 +594,21 @@ type CampaignInput struct {
 	// groups created that way showed optimized targeting off. DISPLAY ONLY: true on any other
 	// channel is refused at preflight.
 	DisplayOptimizedTargeting bool
+	// DemandGenChannels names the channels a Demand Gen campaign's ad groups serve on (G14):
+	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY, sent on
+	// every ad group as demandGenAdGroupSettings.channelControls.selectedChannels. nil, the
+	// default, sends nothing, so Google serves on all channels exactly as before G14. DEMAND GEN
+	// ONLY: set on any other channel it is refused at preflight. See validateDemandGenChannels.
+	DemandGenChannels []string
 	// FrequencyCap caps how often one user sees this campaign's ads (G13): impressions per day,
 	// week or month, sent as the Display campaign's frequencyCaps. nil, the default, sends
 	// nothing, exactly as before G13. DISPLAY ONLY: set on any other channel it is refused at
 	// preflight. See validateFrequencyCap.
 	FrequencyCap *FrequencyCap
+	// Tracking is the campaign's caller-set tracking template, final URL suffix and custom
+	// parameters (G34), on every channel. The zero value sends nothing, exactly as before G34.
+	// See validateURLTracking.
+	Tracking URLTracking
 	// DisplayResume lets a Display create whose campaign already exists finish it (#839): when
 	// the campaign is this brief's own, PAUSED, every ad group the input names is there and the
 	// budget and criteria match the brief, the responsive display ad goes on each ad group that has none.
@@ -1030,9 +1059,17 @@ func ValidateBudgetMicros(budget float64) (int64, error) {
 
 // campaignBudgetCreate is the create payload for campaignBudgets:mutate.
 type campaignBudgetCreate struct {
-	Name           string `json:"name"`
-	AmountMicros   int64  `json:"amountMicros"`
-	DeliveryMethod string `json:"deliveryMethod"`
+	Name string `json:"name"`
+	// AmountMicros is the DAILY amount. omitempty because a total budget (G16, withTotal)
+	// carries TotalAmountMicros instead and the two are mutually exclusive; a daily amount is
+	// always > 0, so the daily body is unchanged.
+	AmountMicros int64 `json:"amountMicros,omitempty"`
+	// Period and TotalAmountMicros are set only on a campaign total budget (G16): CUSTOM_PERIOD
+	// and the whole-flight amount. Both omitted on a daily budget, whose period Google defaults
+	// to DAILY.
+	Period            string `json:"period,omitempty"`
+	TotalAmountMicros *int64 `json:"totalAmountMicros,omitempty"`
+	DeliveryMethod    string `json:"deliveryMethod"`
 	// ExplicitlyShared=false makes this a non-shared budget bound to one campaign
 	// (Google defaults budgets to shared). A pointer so the false value is always
 	// emitted rather than omitted.
@@ -1074,6 +1111,9 @@ type campaignCreate struct {
 	// manualCpc could only ever create a manually-bid campaign. Exactly one of its
 	// strategy pointers is non-nil — see biddingPlan.fields.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// StartDateTime/EndDateTime are campaign.start_date_time / campaign.end_date_time,
 	// formatted 'yyyy-MM-dd HH:mm:ss' and interpreted by Google in the ad ACCOUNT's
 	// timezone — NOT UTC and NOT the bare YYYY-MM-DD this service's config uses.
@@ -1504,6 +1544,9 @@ type campaignPreflight struct {
 	// whether a URL serves a 600x314 JPEG is not knowable from the string. See
 	// validateDemandGenCreative and fetchDemandGenGroupImages.
 	creative demandGenCreativePlan
+	// demandGenSettings is every Demand Gen ad group's channel controls (G14), nil for all
+	// channels and off Demand Gen. See validateDemandGenChannels.
+	demandGenSettings *demandGenAdGroupSettings
 	// demandGenGroups are the Demand Gen ad groups the cascade creates, each with its
 	// Audience and its ads (#474), each ad an image or video creative — the single
 	// campaign-level group when DemandGenAdGroups is empty, nil off Demand Gen. See
@@ -1549,6 +1592,9 @@ type campaignPreflight struct {
 	// frequencyCaps is the Display campaign's frequencyCaps (G13), nil for no cap and off
 	// Display. See validateFrequencyCap.
 	frequencyCaps []frequencyCapEntry
+	// tracking is the campaign's validated caller tracking (G34), zero for none. See
+	// validateURLTracking.
+	tracking trackingFields
 	// searchAssets are the validated Search campaign assets (#477); their image bytes are
 	// fetched by the Search cascade before the budget mutate. sharedNegativeLists are the
 	// validated shared set resource names to attach. See search_assets.go and
@@ -2145,6 +2191,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	if err := validateTotalBudget(kind, in.LifetimeBudget, in.StartDate, in.EndDate); err != nil {
+		return nil, err
+	}
 	// The ad group list is resolved LAST of the pre-mutate block because it is the
 	// only validator that needs other preflight results: every per-group fallback
 	// — the composed name, the bid, the keywords, the audiences, the ad copy —
@@ -2181,6 +2230,12 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	// The Demand Gen channel controls (G14), after the ad groups because the image-ad check
+	// reads each group's ads.
+	demandGenSettings, err := validateDemandGenChannels(kind, in.DemandGenChannels, demandGenGroups)
+	if err != nil {
+		return nil, err
+	}
 	// The Demand Gen demographic Audience (#498), after the ad groups so its refusals of a
 	// group's own Audience come after that group's own checks.
 	demandGenDemographics, err := validateDemandGenDemographics(kind, c.account.CustomerID, campaignName, in)
@@ -2207,13 +2262,18 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err != nil {
 		return nil, err
 	}
+	tracking, err := validateURLTracking(in.Tracking)
+	if err != nil {
+		return nil, err
+	}
 	displayGroups, err := validateDisplayAdGroups(kind, c.account.CustomerID, in, displayGroupPlan{
 		name: displayGroupName,
 		targeting: displayTargetingPlan{
-			userLists:        displayTargeting.userLists,
-			customAudiences:  displayTargeting.customAudiences,
-			customAffinities: displayTargeting.customAffinities,
-			userInterests:    displayTargeting.userInterests,
+			userLists:         displayTargeting.userLists,
+			customAudiences:   displayTargeting.customAudiences,
+			customAffinities:  displayTargeting.customAffinities,
+			userInterests:     displayTargeting.userInterests,
+			combinedAudiences: displayTargeting.combinedAudiences,
 		},
 		creative: display,
 	}, displayTargeting.excludedUserLists)
@@ -2235,6 +2295,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		campaignAudienceSegments:  campaignAudienceSegments,
 		searchExcludedUserLists:   searchExcludedUserLists,
 		demandGenGroups:           demandGenGroups,
+		demandGenSettings:         demandGenSettings,
 		geo:                       geo,
 		criteria:                  criteria,
 		adGroupDemographics:       adGroupDemographics,
@@ -2250,6 +2311,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		displayOptimizedTargeting: in.DisplayOptimizedTargeting,
 		pmaxFinalURLExpansion:     in.PerformanceMaxFinalURLExpansion,
 		frequencyCaps:             frequencyCaps,
+		tracking:                  tracking,
 		searchAssets:              searchAssets,
 		sharedNegativeLists:       sharedNegativeLists,
 		adGroups:                  adGroups,
@@ -2369,7 +2431,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		AmountMicros:     amountMicros,
 		DeliveryMethod:   "STANDARD",
 		ExplicitlyShared: &shared,
-	}}}}
+	}.withTotal(in.LifetimeBudget)}}}
 	budgetPath := c.customerPath("campaignBudgets:mutate")
 	budgetResp, err := c.doRequest(ctx, http.MethodPost, budgetPath, budgetReq, false)
 	// The arms are a single switch rather than `if err != nil { switch }` so the
@@ -2380,13 +2442,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	case err == nil:
 		// A 2xx with no/malformed resourceName is a malformed success: the budget WAS
 		// created and only its id is lost, so budgetFromCreateResponse goes and finds it
-		// rather than dead-ending on an orphan nobody can see.
+		// rather than dead-ending on an orphan nobody can see. A total budget is refused
+		// instead (budgetFromTotalCreateResponse).
 		var recovered string
-		budgetResource, budgetID, recovered, err = c.budgetFromCreateResponse(ctx, "campaign", budgetName, amountMicros, budgetResp)
+		budgetResource, budgetID, recovered, err = c.budgetFromTotalCreateResponse(ctx, "campaign", budgetName, amountMicros, budgetResp, in.LifetimeBudget)
 		if err != nil {
 			return campaignNamePartial(), err
 		}
-		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%.2f/day in account currency, STANDARD delivery, non-shared)", budgetID, in.Budget))
+		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%s in account currency, STANDARD delivery, non-shared)", budgetID, budgetAmountLabel(in.Budget, in.LifetimeBudget)))
 		if recovered != "" {
 			steps = append(steps, recovered)
 		}
@@ -2398,7 +2461,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// dispatched again: a non-shared budget with no campaign on it has no Google Ads UI
 		// surface the operator could delete it from. Anything short of proof keeps the
 		// original refusal, with the reason the reuse was declined carried in it.
-		resource, id, reuseSteps, reuseErr := c.reuseBudgetAfterDuplicateName(ctx, budgetName, amountMicros, in.Budget)
+		resource, id, reuseSteps, reuseErr := c.reuseBudgetForCreate(ctx, budgetName, amountMicros, in.Budget, in.LifetimeBudget)
 		if reuseErr != nil {
 			// BOTH errors are wrapped, and the DUPLICATE_NAME refusal goes FIRST
 			// because that order is load-bearing: isDuplicateBudgetNameErr (and every
@@ -2453,7 +2516,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// Resolved in the preflight. With no BiddingStrategy supplied this is
 		// `manualCpc:{}` and nothing else — the exact payload this create sent before
 		// the strategy was selectable.
-		biddingFields: pf.bidding.fields(),
+		biddingFields:  pf.bidding.fields(),
+		trackingFields: pf.tracking,
 		// Both omitempty: an empty string here is "the caller gave no such date", and the
 		// field disappears rather than being sent empty — which Google rejects outright.
 		StartDateTime: startDateTime,
@@ -2492,6 +2556,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// "manual CPC" on a campaign created with maximize-conversions would be the only
 	// record of the bid an operator ever reads, and it would be wrong.
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, SEARCH, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(startDateTime, endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 
 	res := budgetPartial()
 	res.CampaignID = campaignID
@@ -2561,7 +2628,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		res.Steps = steps
 	}
 
-	// Language, ad schedule, device and demographic criteria are campaign-level too,
+	// Search languages are never sent (#977); say so before the mutate below can fail.
+	if line := searchLanguagesNotSentStep(pf.criteria); line != "" {
+		steps = append(steps, line)
+		res.Steps = steps
+	}
+
+	// Ad schedule, device and demographic criteria are campaign-level too,
 	// and go in last of the three criteria steps — still before the ad group, so a
 	// failure has as little built on top of it as possible. Separate mutate from both
 	// of the above, for the reason createCampaignTargetingCriteria documents. Same

@@ -56,6 +56,7 @@ var criterionTypeByField = map[string]string{
 	"device": "DEVICE", "ageRange": "AGE_RANGE", "gender": "GENDER", "incomeRange": "INCOME_RANGE",
 	"parentalStatus": "PARENTAL_STATUS", "placement": "PLACEMENT", "userList": "USER_LIST",
 	"customAudience": "CUSTOM_AUDIENCE", "customAffinity": "CUSTOM_AFFINITY", "userInterest": "USER_INTEREST",
+	"contentLabel": "CONTENT_LABEL", "combinedAudience": "COMBINED_AUDIENCE",
 }
 
 func (cr resumeFakeCriterion) rowJSON(id int) string {
@@ -135,7 +136,8 @@ func resumeInput(base string) CampaignInput {
 }
 
 // richResumeInput adds every other criterion a Display create sends: a proximity, a
-// language, an ad schedule, a device opt-out, the
+// language, an ad schedule, a device opt-out, a content label exclusion (G15), a combined
+// audience (#972), the
 // ad-group demographic exclusions and targeting, and presence-or-interest location targeting.
 func richResumeInput(base string) CampaignInput {
 	in := resumeInput(base)
@@ -145,6 +147,8 @@ func richResumeInput(base string) CampaignInput {
 	in.AdSchedules = []AdSchedule{{DayOfWeek: "MONDAY", StartHour: 9, EndHour: 17}}
 	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}}
 	in.ExcludedAgeRanges = []string{"65+"}
+	in.ExcludedContentLabels = []string{"TRAGEDY"}
+	in.CombinedAudiences = []string{"customers/1234567890/combinedAudiences/55"}
 	in.ExcludedIncomeRanges = []string{"INCOME_RANGE_0_50"}
 	in.DisplayDemographics = DisplayDemographics{AgeRanges: []string{"25-34", "35-44"}}
 	return in
@@ -543,7 +547,7 @@ func TestCreateDisplayCampaign_ResumeAddsOnlyTheMissingGroupsAd(t *testing.T) {
 // types the other tests exercise.
 func TestCreateDisplayCampaign_ResumeMatchesEveryCriterionTheCreateWrites(t *testing.T) {
 	acct := stuckAccount(t, richResumeInput)
-	want := map[string]bool{"PROXIMITY": false, "LANGUAGE": false, "AD_SCHEDULE": false, "DEVICE": false, "AGE_RANGE": false, "INCOME_RANGE": false}
+	want := map[string]bool{"PROXIMITY": false, "LANGUAGE": false, "AD_SCHEDULE": false, "DEVICE": false, "AGE_RANGE": false, "INCOME_RANGE": false, "CONTENT_LABEL": false, "COMBINED_AUDIENCE": false}
 	for _, cr := range append(slices.Clone(acct.campaignCriteria), acct.adGroupCriteria...) {
 		if _, ok := want[cr.typ]; ok {
 			want[cr.typ] = true
@@ -700,6 +704,9 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 		{name: "proximity radius changed", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
 			editField(t, a.campaignCriteria, "proximity", "radius", 25)
 		}, why: "PROXIMITY 40700000,-74000000 r25 MILES 1"},
+		{name: "content label exclusion changed", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			editField(t, a.campaignCriteria, "contentLabel", "type", "PROFANITY")
+		}, why: "-CONTENT_LABEL PROFANITY 1"},
 		{name: "schedule bid added", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
 			editTop(t, a.campaignCriteria, "AD_SCHEDULE", "bidModifier", 1.5)
 		}, why: "AD_SCHEDULE MONDAY 9:ZERO-17:ZERO bid 1.5 1"},
@@ -769,6 +776,12 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 		{name: "ad group read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
 		{name: "criteria read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
 		{name: "a named group missing", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups = a.adGroups[:1] }, why: "has 1 ad group(s) and this brief names 2"},
+		// G34: the resume writes no campaign field, so a brief with tracking is refused outright.
+		{name: "campaign tracking set", input: func(base string) CampaignInput {
+			in := resumeInput(base)
+			in.Tracking = URLTracking{FinalURLSuffix: "ref=lfx"}
+			return in
+		}, edit: func(*testing.T, *resumeAccount) {}, why: "cannot be resumed with campaign tracking set"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := tc.input

@@ -1615,6 +1615,25 @@ runs it before the campaign group. A campaign reused by name keeps its settings,
 gets a warning step. `GetCampaignSettings` reads both into `CampaignSettings`, nil when not
 reported. Neither has been sent as `true` to a live account.
 
+## Creative rotation (`creative_rotation.go`, #963)
+
+`CampaignInput.CreativeSelection` is `OPTIMIZED`, `ROUND_ROBIN` or `""` (not chosen).
+`createSponsoredCampaign` writes it with `applyCreativeSelection` only when chosen, so the zero
+value is the body every create sent before. `ValidateCreativeSelection` refuses any other value,
+and `CreateCampaign` runs it before the campaign group. LinkedIn refuses OPTIMIZED only on
+SPONSORED_INMAILS and Connected TV campaigns, which this client never creates. A campaign reused
+by name keeps its rotation, and the result gets a warning step.
+
+## Extra targeting facets (`targeting_criteria.go`, #975)
+
+`ageRanges`, `genders` and `yearsOfExperienceRanges` are `createOnly` entries of `targetingFacets`,
+each a fixed value set (`ageRangeValues`, `genderValues`, `yearsOfExperienceValues`, 1 to 12).
+`ageRanges` and `genders` are include-only (LinkedIn's "Special Note"); `yearsOfExperienceRanges`
+takes at most two values (a lower and an optional upper limit). `ValidateTargeting` (a create)
+accepts them; `PrepareTargetingUpdate` calls `validateTargeting` with `create` false, so the update
+lever refuses them as unknown facets and lists only the other facets, as before. The deployment gate
+is in `internal/dispatch`.
+
 ## Lead Gen Form campaigns (`lead_gen.go`, #664)
 
 `CampaignInput.LeadGen` (a form id and a button label) with `Objective` `ObjectiveLeadGeneration`

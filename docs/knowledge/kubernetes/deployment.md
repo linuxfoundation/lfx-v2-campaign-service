@@ -88,6 +88,13 @@ exactly `"true"` enables it, read per call (`googleAdsKeywordAddEnabled` in
 `internal/dispatch/googleads_keyword_add.go`); off, the endpoint answers 400 before Google is
 contacted.
 
+`GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` defaults to `"false"` (G29, #955): it opts a cluster
+in to removing negative keyword criteria from, and attaching or detaching shared negative keyword
+lists on, a live Google Ads campaign this service created. Only exactly `"true"` enables it, read
+per call (`googleAdsNegativeKeywordRemoveEnabled` in
+`internal/dispatch/googleads_negative_edits.go`); off, both writes answer 400 before Google is
+contacted.
+
 `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is a plain feature gate, defaulting to `"false"`
 (#459): it opts a cluster in to `googleAdsConfig.demandGenAudience`, one existing Google Ads
 Audience on a Demand Gen ad group. It is a per-deployment opt-in, turned on by setting it to
@@ -131,6 +138,10 @@ a 400 before any job exists. It names no account resource, so it is not behind
 `META_FREQUENCY_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.
+
+`META_ATTRIBUTION_SETTING_ENABLED` is the same kind of gate, defaulting to `"false"` (#964), for
+`metaConfig.attributionSetting` (the conversions ad set's `attribution_spec`). Only exactly `"true"`
+enables it; off, a create carrying the field is refused with a 400 before any job exists.
 
 `META_SPEND_CAP_ENABLED` and `META_BRAND_SAFETY_ENABLED` are the same kind of gate, defaulting to
 `"false"` (#835), for `metaConfig.spendCap` (the campaign's `spend_cap`) and `metaConfig.brandSafety`
@@ -336,11 +347,27 @@ been sent to a live Google Ads account. Only exactly `"true"` enables it, read p
 (`googleAdsScheduleUpdateEnabled` in `internal/dispatch/googleads_schedule_update.go`); off, the endpoint
 answers 400 before Google is contacted.
 
+`GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` defaults to `"false"` (G27, #954) and gates
+`update-google-bid-strategy`, which sends one `campaigns:mutate` of a live Google Ads campaign's
+bidding strategy field. No such mutate has been sent to a live Google Ads account. Only exactly
+`"true"` enables it, read per call (`googleAdsBidStrategyUpdateEnabled` in
+`internal/dispatch/googleads_bid_strategy.go`); off, the PATCH answers 400 before Google is contacted.
+The read, `get-google-bid-strategy`, is not gated.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends
 `offsiteDeliveryEnabled: false` and no `audienceExpansionEnabled`, as before; a create naming
 either (`false` included) is refused with a 400 before a job exists.
+
+`LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` defaults to `"false"` (#963) and is the same kind of gate
+for `linkedInConfig.creativeSelection`, the campaign's creative rotation. Off, every create sends no
+`creativeSelection`, as before; a create naming one is refused with a 400 before a job exists.
+
+`LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` defaults to `"false"` (#975) and is the same kind of
+gate for the `linkedInConfig.targeting` facets `ageRanges`, `genders` and
+`yearsOfExperienceRanges`. Off, targeting accepts the facets it always has; a create naming any of
+them is refused with a 400 before a job exists.
 
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and

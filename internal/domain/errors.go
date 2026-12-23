@@ -717,6 +717,39 @@ var (
 	// Google Ads only). The platform is never contacted; mapped to 400.
 	ErrSearchTermsUnsupported = errors.New("search terms are not supported for this platform")
 
+	// ErrBidStrategyUnsupported indicates the campaign's platform has no bid strategy lever (G27,
+	// #954: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrBidStrategyUnsupported = errors.New("bid strategy changes are not supported for this platform")
+
+	// ErrBidStrategyRejected indicates a requested bid strategy change was refused and the
+	// platform was NOT changed: by the deployment gate, by the create path's strategy and target
+	// rules for the campaign's channel, or by the platform's definite refusal. Mapped to 400.
+	ErrBidStrategyRejected = errors.New("the requested bid strategy was rejected")
+
+	// ErrBidStrategyUnwritable indicates the campaign's bid strategy cannot be changed through
+	// this service and was NOT changed: it was adopted, is removed, is on a portfolio strategy,
+	// or Google did not report what the change needs. Mapped to 409.
+	ErrBidStrategyUnwritable = errors.New("the campaign's bid strategy could not be changed")
+
+	// ErrConversionsByActionUnsupported indicates the campaign's platform has no conversions by
+	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")
+
+	// ErrGoogleNegativesUnsupported indicates the Google negative keyword edits (G29, #955) do not
+	// serve this campaign: another platform, or GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is not
+	// "true" for a write. Google is never contacted; mapped to 400.
+	ErrGoogleNegativesUnsupported = errors.New("google negative keyword edits are not supported or not enabled for this campaign")
+
+	// ErrGoogleNegativesInvalid indicates a Google negative keyword edit (G29, #955) was refused
+	// before anything was written: a malformed request, a criterion or shared list that is not this
+	// campaign's, or a shared list the account does not hold as an ENABLED negative keyword list.
+	// Mapped to 400.
+	ErrGoogleNegativesInvalid = errors.New("the google negative keyword edit is not valid")
+
+	// ErrGoogleSharedNegativeListLimit indicates an attach would leave the campaign with more than
+	// 20 shared negative keyword lists (G29, #955). Nothing was written; mapped to 409.
+	ErrGoogleSharedNegativeListLimit = errors.New("the campaign would hold more than 20 shared negative keyword lists")
+
 	// ErrConversionPerformanceUnsupported indicates the campaign's platform has no per-conversion-rule
 	// read (#938: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrConversionPerformanceUnsupported = errors.New("conversion performance is not supported for this platform")

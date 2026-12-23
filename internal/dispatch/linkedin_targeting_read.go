@@ -140,6 +140,11 @@ func linkedinTargetingNotEditable(campaign *model.Campaign, settings *linkedin.C
 	if recorded != current.LocationFacet {
 		return fmt.Sprintf("LinkedIn targets this campaign's locations by %s, but an update would send them as %s; change its targeting in LinkedIn Campaign Manager", current.LocationFacet, recorded)
 	}
+	// Age, gender and years of experience (#975) are create-only: the update lever does not carry
+	// them, so say that rather than PrepareTargetingUpdate's "unknown facet".
+	if used := linkedin.ExtraTargetingFacetsUsed(targeting); len(used) > 0 {
+		return "this campaign targets by " + strings.Join(used, ", ") + ", which the targeting update does not carry; change its targeting in LinkedIn Campaign Manager"
+	}
 	if _, err := linkedin.PrepareTargetingUpdate(targeting, current.GeoURNs, exclusions); err != nil {
 		reason, ok := linkedin.TargetingUpdateReason(err)
 		if !ok {

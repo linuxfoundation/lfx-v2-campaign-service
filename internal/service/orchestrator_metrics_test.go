@@ -596,6 +596,40 @@ func (d upstreamCapableDispatcher) AddNegativeKeywords(_ context.Context, _ stri
 	return out, nil
 }
 
+// ReadGoogleNegatives, RemoveGoogleNegativeKeywords and ChangeGoogleSharedNegativeLists (G29, #955):
+// each write returns ONE outcome per requested item, for ApplyKeywordActions' reason below.
+func (d upstreamCapableDispatcher) ReadGoogleNegatives(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignNegatives, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignNegatives{}, nil
+}
+
+func (d upstreamCapableDispatcher) RemoveGoogleNegativeKeywords(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, criterionIDs []string) ([]model.GoogleNegativeEditOutcome, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	out := make([]model.GoogleNegativeEditOutcome, 0, len(criterionIDs))
+	for _, id := range criterionIDs {
+		out = append(out, model.GoogleNegativeEditOutcome{ID: id, Outcome: model.KeywordOutcomeApplied})
+	}
+	return out, nil
+}
+
+func (d upstreamCapableDispatcher) ChangeGoogleSharedNegativeLists(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, attach, detach []string) ([]model.GoogleNegativeEditOutcome, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	out := make([]model.GoogleNegativeEditOutcome, 0, len(attach)+len(detach))
+	for _, l := range attach {
+		out = append(out, model.GoogleNegativeEditOutcome{ID: l, Action: model.SharedNegativeListAttach, Outcome: model.KeywordOutcomeApplied})
+	}
+	for _, l := range detach {
+		out = append(out, model.GoogleNegativeEditOutcome{ID: l, Action: model.SharedNegativeListDetach, Outcome: model.KeywordOutcomeApplied})
+	}
+	return out, nil
+}
+
 // ReadKeywordTargeting and RemoveKeywordTargeting (LFXV2-2665): the removal returns ONE outcome
 // per requested removal, for ApplyKeywordActions' reason below.
 func (d upstreamCapableDispatcher) ReadKeywordTargeting(context.Context, string, model.Provider, *model.Campaign) (*model.KeywordTargeting, error) {
@@ -621,6 +655,14 @@ func (d upstreamCapableDispatcher) ReadSearchTerms(context.Context, string, mode
 	return &model.CampaignSearchTerms{}, nil
 }
 
+// ReadConversionsByAction (#952).
+func (d upstreamCapableDispatcher) ReadConversionsByAction(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignConversionsByAction, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignConversionsByAction{}, nil
+}
+
 // ReadCreativePerformance (#917).
 func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignCreativePerformance, error) {
 	if d.err != nil {
@@ -635,6 +677,22 @@ func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, st
 		return nil, d.err
 	}
 	return &model.CampaignConversionPerformance{}, nil
+}
+
+// ReadBidStrategy (G27, #954).
+func (d upstreamCapableDispatcher) ReadBidStrategy(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleBidStrategy, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleBidStrategy{}, nil
+}
+
+// WriteBidStrategy (G27, #954).
+func (d upstreamCapableDispatcher) WriteBidStrategy(context.Context, string, model.Provider, *model.Campaign, model.BidStrategyChange) (*model.GoogleBidStrategy, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleBidStrategy{}, nil
 }
 
 func (d upstreamCapableDispatcher) RemoveKeywordTargeting(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, removals []model.KeywordTargetingRemoval, _ string) ([]model.KeywordTargetingOutcome, error) {
@@ -1089,10 +1147,58 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "read conversions by action",
+			op:   opReadConversionsByAction,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignConversionsByAction(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
 			name: "read conversion performance",
 			op:   opReadConversionPerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read bid strategy",
+			op:   opReadBidStrategy,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignBidStrategy(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write bid strategy",
+			op:   opWriteBidStrategy,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignBidStrategy(ctx, "p1", platform, campaign, model.BidStrategyChange{Strategy: "manual-cpc"})
+				return err
+			},
+		},
+		{
+			name: "read google negatives",
+			op:   opReadGoogleNegatives,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadGoogleNegatives(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "remove google negative keywords",
+			op:   opRemoveGoogleNegativeKeywords,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.RemoveGoogleNegativeKeywords(ctx, "p1", platform, campaign, []string{"11"})
+				return err
+			},
+		},
+		{
+			name: "change google shared negative lists",
+			op:   opChangeGoogleSharedNegatives,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ChangeGoogleSharedNegativeLists(ctx, "p1", platform, campaign, []string{"customers/1/sharedSets/5"}, nil)
 				return err
 			},
 		},

@@ -75,11 +75,17 @@ type Client struct {
 	GetCampaignCreativePerformanceEndpoint   goa.Endpoint
 	GetCampaignSearchTermsEndpoint           goa.Endpoint
 	GetCampaignConversionPerformanceEndpoint goa.Endpoint
+	GetGoogleBidStrategyEndpoint             goa.Endpoint
+	UpdateGoogleBidStrategyEndpoint          goa.Endpoint
+	GetCampaignConversionsByActionEndpoint   goa.Endpoint
+	GetGoogleCampaignNegativesEndpoint       goa.Endpoint
+	RemoveGoogleNegativeKeywordsEndpoint     goa.Endpoint
+	ChangeGoogleSharedNegativeListsEndpoint  goa.Endpoint
 }
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, getCampaignConversionsByAction, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                      createBrief,
 		FindBriefEndpoint:                        findBrief,
@@ -141,6 +147,12 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		GetCampaignCreativePerformanceEndpoint:   getCampaignCreativePerformance,
 		GetCampaignSearchTermsEndpoint:           getCampaignSearchTerms,
 		GetCampaignConversionPerformanceEndpoint: getCampaignConversionPerformance,
+		GetGoogleBidStrategyEndpoint:             getGoogleBidStrategy,
+		UpdateGoogleBidStrategyEndpoint:          updateGoogleBidStrategy,
+		GetCampaignConversionsByActionEndpoint:   getCampaignConversionsByAction,
+		GetGoogleCampaignNegativesEndpoint:       getGoogleCampaignNegatives,
+		RemoveGoogleNegativeKeywordsEndpoint:     removeGoogleNegativeKeywords,
+		ChangeGoogleSharedNegativeListsEndpoint:  changeGoogleSharedNegativeLists,
 	}
 }
 
@@ -1388,4 +1400,127 @@ func (c *Client) GetCampaignConversionPerformance(ctx context.Context, p *GetCam
 		return
 	}
 	return ires.(*CampaignConversionPerformance), nil
+}
+
+// GetGoogleBidStrategy calls the "get-google-bid-strategy" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetGoogleBidStrategy may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleBidStrategy(ctx context.Context, p *GetGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error) {
+	var ires any
+	ires, err = c.GetGoogleBidStrategyEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleBidStrategy), nil
+}
+
+// UpdateGoogleBidStrategy calls the "update-google-bid-strategy" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+// UpdateGoogleBidStrategy may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) UpdateGoogleBidStrategy(ctx context.Context, p *UpdateGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error) {
+	var ires any
+	ires, err = c.UpdateGoogleBidStrategyEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleBidStrategy), nil
+}
+
+// GetCampaignConversionsByAction calls the
+// "get-campaign-conversions-by-action" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetCampaignConversionsByAction may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignConversionsByAction(ctx context.Context, p *GetCampaignConversionsByActionPayload) (res *CampaignConversionsByAction, err error) {
+	var ires any
+	ires, err = c.GetCampaignConversionsByActionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignConversionsByAction), nil
+}
+
+// GetGoogleCampaignNegatives calls the "get-google-campaign-negatives"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// GetGoogleCampaignNegatives may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleCampaignNegatives(ctx context.Context, p *GetGoogleCampaignNegativesPayload) (res *GoogleCampaignNegatives, err error) {
+	var ires any
+	ires, err = c.GetGoogleCampaignNegativesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleCampaignNegatives), nil
+}
+
+// RemoveGoogleNegativeKeywords calls the "remove-google-negative-keywords"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// RemoveGoogleNegativeKeywords may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) RemoveGoogleNegativeKeywords(ctx context.Context, p *RemoveGoogleNegativeKeywordsPayload) (res *GoogleNegativeKeywordRemovals, err error) {
+	var ires any
+	ires, err = c.RemoveGoogleNegativeKeywordsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleNegativeKeywordRemovals), nil
+}
+
+// ChangeGoogleSharedNegativeLists calls the
+// "change-google-shared-negative-lists" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// ChangeGoogleSharedNegativeLists may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "Forbidden" (type *ForbiddenError): The caller lacks global_marketing_ops
+//   - error: internal error
+func (c *Client) ChangeGoogleSharedNegativeLists(ctx context.Context, p *ChangeGoogleSharedNegativeListsPayload) (res *GoogleSharedNegativeListChanges, err error) {
+	var ires any
+	ires, err = c.ChangeGoogleSharedNegativeListsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleSharedNegativeListChanges), nil
 }

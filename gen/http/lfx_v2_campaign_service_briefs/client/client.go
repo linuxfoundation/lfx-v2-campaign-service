@@ -257,6 +257,30 @@ type Client struct {
 	// requests to the get-campaign-conversion-performance endpoint.
 	GetCampaignConversionPerformanceDoer goahttp.Doer
 
+	// GetGoogleBidStrategy Doer is the HTTP client used to make requests to the
+	// get-google-bid-strategy endpoint.
+	GetGoogleBidStrategyDoer goahttp.Doer
+
+	// UpdateGoogleBidStrategy Doer is the HTTP client used to make requests to the
+	// update-google-bid-strategy endpoint.
+	UpdateGoogleBidStrategyDoer goahttp.Doer
+
+	// GetCampaignConversionsByAction Doer is the HTTP client used to make requests
+	// to the get-campaign-conversions-by-action endpoint.
+	GetCampaignConversionsByActionDoer goahttp.Doer
+
+	// GetGoogleCampaignNegatives Doer is the HTTP client used to make requests to
+	// the get-google-campaign-negatives endpoint.
+	GetGoogleCampaignNegativesDoer goahttp.Doer
+
+	// RemoveGoogleNegativeKeywords Doer is the HTTP client used to make requests
+	// to the remove-google-negative-keywords endpoint.
+	RemoveGoogleNegativeKeywordsDoer goahttp.Doer
+
+	// ChangeGoogleSharedNegativeLists Doer is the HTTP client used to make
+	// requests to the change-google-shared-negative-lists endpoint.
+	ChangeGoogleSharedNegativeListsDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -338,6 +362,12 @@ func NewClient(
 		GetCampaignCreativePerformanceDoer:   doer,
 		GetCampaignSearchTermsDoer:           doer,
 		GetCampaignConversionPerformanceDoer: doer,
+		GetGoogleBidStrategyDoer:             doer,
+		UpdateGoogleBidStrategyDoer:          doer,
+		GetCampaignConversionsByActionDoer:   doer,
+		GetGoogleCampaignNegativesDoer:       doer,
+		RemoveGoogleNegativeKeywordsDoer:     doer,
+		ChangeGoogleSharedNegativeListsDoer:  doer,
 		RestoreResponseBody:                  restoreBody,
 		scheme:                               scheme,
 		host:                                 host,
@@ -1788,6 +1818,154 @@ func (c *Client) GetCampaignConversionPerformance() goa.Endpoint {
 		resp, err := c.GetCampaignConversionPerformanceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleBidStrategy returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-bid-strategy server.
+func (c *Client) GetGoogleBidStrategy() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleBidStrategyRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleBidStrategyResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleBidStrategyRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleBidStrategyDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleBidStrategy returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-bid-strategy server.
+func (c *Client) UpdateGoogleBidStrategy() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleBidStrategyRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleBidStrategyResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleBidStrategyRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleBidStrategyDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignConversionsByAction returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-briefs service
+// get-campaign-conversions-by-action server.
+func (c *Client) GetCampaignConversionsByAction() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignConversionsByActionRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignConversionsByActionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignConversionsByActionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignConversionsByActionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleCampaignNegatives returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service get-google-campaign-negatives
+// server.
+func (c *Client) GetGoogleCampaignNegatives() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleCampaignNegativesRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleCampaignNegativesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleCampaignNegativesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleCampaignNegativesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RemoveGoogleNegativeKeywords returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// server.
+func (c *Client) RemoveGoogleNegativeKeywords() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRemoveGoogleNegativeKeywordsRequest(c.encoder)
+		decodeResponse = DecodeRemoveGoogleNegativeKeywordsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRemoveGoogleNegativeKeywordsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RemoveGoogleNegativeKeywordsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ChangeGoogleSharedNegativeLists returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-briefs service
+// change-google-shared-negative-lists server.
+func (c *Client) ChangeGoogleSharedNegativeLists() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeChangeGoogleSharedNegativeListsRequest(c.encoder)
+		decodeResponse = DecodeChangeGoogleSharedNegativeListsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildChangeGoogleSharedNegativeListsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ChangeGoogleSharedNegativeListsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
 		}
 		return decodeResponse(resp)
 	}

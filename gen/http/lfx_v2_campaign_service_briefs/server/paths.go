@@ -308,3 +308,33 @@ func GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath(projectID string, brie
 func GetCampaignConversionPerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversion-performance", projectID, briefID, campaignID)
 }
+
+// GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-bid-strategy HTTP endpoint.
+func GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-bid-strategy", projectID, briefID, campaignID)
+}
+
+// UpdateGoogleBidStrategyLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-google-bid-strategy HTTP endpoint.
+func UpdateGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-bid-strategy", projectID, briefID, campaignID)
+}
+
+// GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action HTTP endpoint.
+func GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversions-by-action", projectID, briefID, campaignID)
+}
+
+// GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-campaign-negatives HTTP endpoint.
+func GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-negatives", projectID, briefID, campaignID)
+}
+
+// RemoveGoogleNegativeKeywordsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service remove-google-negative-keywords HTTP endpoint.
+func RemoveGoogleNegativeKeywordsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/negative-keywords/removals", projectID, briefID, campaignID)
+}
+
+// ChangeGoogleSharedNegativeListsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-google-shared-negative-lists HTTP endpoint.
+func ChangeGoogleSharedNegativeListsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/shared-negative-lists", projectID, briefID, campaignID)
+}

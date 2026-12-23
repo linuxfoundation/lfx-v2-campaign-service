@@ -440,8 +440,8 @@ func TestGoogleAds_GeoTargetTypeConfigReachesCampaignCreate(t *testing.T) {
 	}
 }
 
-// Language / schedule / device / demographics: all four reach the campaign-level
-// criteria mutate, in the client's documented order, with the bid-modifier pointer
+// Schedule / device / demographics: all three reach the campaign-level criteria mutate on
+// Search, and the languages do not (#977). They go in the client's documented order, with the bid-modifier pointer
 // preserved through the wire type.
 func TestGoogleAds_CriteriaConfigReachesCampaignCriteria(t *testing.T) {
 	opts, cap := targetingServers(t)
@@ -459,45 +459,43 @@ func TestGoogleAds_CriteriaConfigReachesCampaignCriteria(t *testing.T) {
 		t.Fatalf("Dispatch: %v", err)
 	}
 
-	body := cap.campaignCriteriaWith("language")
+	body := cap.campaignCriteriaWith("adSchedule")
 	if body == nil {
-		t.Fatal("no targeting criteria were sent — the language/schedule/device/demographic config never reached the client")
+		t.Fatal("no targeting criteria were sent — the schedule/device/demographic config never reached the client")
 	}
 	ops := criterionOps(t, body)
-	if len(ops) != 6 {
-		t.Fatalf("got %d criteria, want 6 (2 languages + 1 schedule + 1 device + 1 age + 1 gender): %s", len(ops), body)
+	if len(ops) != 4 {
+		t.Fatalf("got %d criteria, want 4 (1 schedule + 1 device + 1 age + 1 gender): %s", len(ops), body)
 	}
-	for i, want := range []string{"languageConstants/1000", "languageConstants/1001"} {
-		if ops[i].Language == nil || ops[i].Language.LanguageConstant != want {
-			t.Errorf("operation %d: got %+v, want language %q", i, ops[i].Language, want)
-		}
+	if cap.campaignCriteriaWith("language") != nil {
+		t.Error("a Search create must send no language criterion")
 	}
-	sched := ops[2].AdSchedule
+	sched := ops[0].AdSchedule
 	if sched == nil {
-		t.Fatalf("operation 2 carries no adSchedule: %s", body)
+		t.Fatalf("operation 0 carries no adSchedule: %s", body)
 	}
 	if sched.DayOfWeek != "MONDAY" || sched.StartHour != 9 || sched.StartMinute != "THIRTY" || sched.EndHour != 17 || sched.EndMinute != "ZERO" {
 		t.Errorf("ad schedule = %+v, want MONDAY 09:30–17:00 with Google's minute enums", sched)
 	}
-	if ops[2].BidModifier == nil || *ops[2].BidModifier != 1.2 {
-		t.Errorf("ad schedule bid modifier = %v, want 1.2 carried through the pointer", ops[2].BidModifier)
+	if ops[0].BidModifier == nil || *ops[0].BidModifier != 1.2 {
+		t.Errorf("ad schedule bid modifier = %v, want 1.2 carried through the pointer", ops[0].BidModifier)
 	}
-	if ops[3].Device == nil || ops[3].Device.Type != "TABLET" {
-		t.Errorf("device criterion = %+v, want TABLET", ops[3].Device)
+	if ops[1].Device == nil || ops[1].Device.Type != "TABLET" {
+		t.Errorf("device criterion = %+v, want TABLET", ops[1].Device)
 	}
 	// The whole reason both sides use a pointer: an explicit 0 is the -100% opt-out
 	// and must survive as 0, not be dropped as an empty value.
-	if ops[3].BidModifier == nil || *ops[3].BidModifier != 0 {
-		t.Errorf("device bid modifier = %v, want an explicit 0 (the do-not-serve opt-out)", ops[3].BidModifier)
+	if ops[1].BidModifier == nil || *ops[1].BidModifier != 0 {
+		t.Errorf("device bid modifier = %v, want an explicit 0 (the do-not-serve opt-out)", ops[1].BidModifier)
 	}
-	if ops[4].AgeRange == nil || ops[4].AgeRange.Type != "AGE_RANGE_18_24" {
-		t.Errorf("age range criterion = %+v, want AGE_RANGE_18_24", ops[4].AgeRange)
+	if ops[2].AgeRange == nil || ops[2].AgeRange.Type != "AGE_RANGE_18_24" {
+		t.Errorf("age range criterion = %+v, want AGE_RANGE_18_24", ops[2].AgeRange)
 	}
-	if !ops[4].Negative || !ops[5].Negative {
+	if !ops[2].Negative || !ops[3].Negative {
 		t.Error("demographic criteria are EXCLUSIONS and must carry negative:true")
 	}
-	if ops[5].Gender == nil || ops[5].Gender.Type != "UNDETERMINED" {
-		t.Errorf("gender criterion = %+v, want UNDETERMINED", ops[5].Gender)
+	if ops[3].Gender == nil || ops[3].Gender.Type != "UNDETERMINED" {
+		t.Errorf("gender criterion = %+v, want UNDETERMINED", ops[3].Gender)
 	}
 }
 

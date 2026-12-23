@@ -600,6 +600,16 @@ openssl rand -base64 32
   groups' live keywords and allows the activation if one is ENABLED (#930); a
   failed read refuses it. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_KEYWORD_ADD_ENABLED.value`).
+- `GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to the negative keyword edits on a live Google Ads campaign
+  this service created (G29, #955): `POST .../negative-keywords/removals`
+  (`remove-google-negative-keywords`) removes negative keyword criteria the
+  campaign holds, and `POST .../shared-negative-lists`
+  (`change-google-shared-negative-lists`, global_marketing_ops only) attaches
+  or detaches shared negative keyword lists. Only the exact value `true`
+  enables them; otherwise both answer 400 before Google is contacted. The read
+  (`GET .../google-negatives`) is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED.value`).
 - `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of `update-campaign-targeting` (#903):
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`
@@ -889,6 +899,16 @@ openssl rand -base64 32
   Only the exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_RESUME_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.demandGenChannels` (G14, #965): the
+  channels a Demand Gen campaign's ad groups serve on (`YOUTUBE_IN_STREAM`,
+  `YOUTUBE_IN_FEED`, `YOUTUBE_SHORTS`, `DISCOVER`, `GMAIL`, `DISPLAY`), sent
+  on every ad group as `demandGenAdGroupSettings.channelControls.selectedChannels`.
+  Omitted means all channels, as before. Demand Gen only. While off, a create
+  carrying the field is refused before anything is sent. Only the exact value
+  `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
   `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`
@@ -899,6 +919,46 @@ openssl rand -base64 32
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.combinedAudiences` and each
+  `displayAdGroups` entry's `combinedAudiences` (#972): existing Google
+  combined audiences (`customers/{id}/combinedAudiences/{id}` on the
+  campaign's own account) sent as `combinedAudience` ad group criteria.
+  Display only; refused on every other channel. While off, a create carrying
+  a non-empty list is refused before anything is sent. Only the exact value
+  `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `googleAdsConfig.excludedContentLabels` (G15, #966):
+  Google content labels (`SEXUALLY_SUGGESTIVE`, `TRAGEDY`, `SOCIAL_ISSUES`,
+  `PROFANITY`, `VIDEO_RATING_DV_MA`, `LIVE_STREAMING_VIDEO`, …) sent as
+  negative `CONTENT_LABEL` campaign criteria. Display and Demand Gen only;
+  refused on every other channel, Performance Max included. While off, a
+  create carrying a non-empty list is refused before anything is sent. Only
+  the exact value `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.lifetimeBudget` (G16, #956): `budget` is a
+  campaign total budget for the whole flight (`period: CUSTOM_PERIOD`,
+  `totalAmountMicros`) instead of an average daily one. Search, Performance Max
+  and Demand Gen only; it needs `startDate` and `endDate`, a flight of 3 to 90
+  days (Demand Gen: up to 365). A total-budget create never reuses a left-over
+  budget of the same name; remove it in Google Ads before a retry. While off, a
+  create asking for it is refused before anything is sent. Only the exact value `true` enables it. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_TOTAL_BUDGET_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TRACKING_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and
+  `urlCustomParameters` (G34, #953): the campaign's tracking template, final
+  URL suffix and custom parameters, set at create on every channel. The
+  automatic UTMs on every final URL are unchanged; a template or suffix that
+  sets `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` or `utm_content`
+  is refused. While off, a create carrying any of them is refused before
+  anything is sent. Only the exact value `true` enables it. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_TRACKING_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
@@ -920,6 +980,14 @@ openssl rand -base64 32
   `intervalDays` (1–90 each) on the awareness objective's ad set, sent as
   `frequency_control_specs`. Only the exact value `true` enables it;
   anything else fails closed, and a create carrying the field is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
+- `META_ATTRIBUTION_SETTING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.attributionSetting` (#964): the conversions
+  objective's ad set attribution window, sent as `attribution_spec`
+  (click-through 1 or 7 days, view-through none or 1 day, engaged-view none
+  or 1 day and only with view-through). Only the exact value `true` enables
+  it; anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
 - `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
@@ -1199,6 +1267,20 @@ openssl rand -base64 32
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.creativeSelection` (#963), the campaign's
+  creative rotation (`OPTIMIZED` or `ROUND_ROBIN`). Only the exact value `true`
+  enables it; anything else fails closed, and a create naming one is refused
+  with a 400 before a job exists. Off, every create sends no
+  `creativeSelection` (LinkedIn's default), as before. The chart sets it to
+  `"false"` (`app.environment.LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED.value`).
+- `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets `ageRanges`,
+  `genders` and `yearsOfExperienceRanges` (#975), at create only. Only the
+  exact value `true` enables them; anything else fails closed, and a create
+  naming any of them is refused with a 400 before a job exists. The targeting
+  update lever never accepts them. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,
@@ -1237,6 +1319,16 @@ openssl rand -base64 32
   `"false"` (`app.environment.GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay once a paused probe campaign
   passes.
+- `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Google Ads bid strategy lever (G27, #954):
+  `PATCH .../campaigns/{campaign_id}/google-bid-strategy` switches a live
+  campaign between the strategies the create path offers on its channel, or
+  changes its target CPA or ROAS, in one `campaigns:mutate`. Only the exact
+  value `true` enables it; anything else fails closed and the PATCH answers 400
+  before Google is contacted. The GET of the same path is a read and is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

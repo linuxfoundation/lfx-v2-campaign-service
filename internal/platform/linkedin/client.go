@@ -404,6 +404,11 @@ type CampaignInput struct {
 	// create has always sent: offsiteDeliveryEnabled false and no audienceExpansionEnabled.
 	// CreateCampaign runs ValidateDeliveryOptions on it before any request. See delivery_options.go.
 	DeliveryOptions DeliveryOptions
+	// CreativeSelection is the caller's creative rotation (#963): CreativeSelectionOptimized,
+	// CreativeSelectionRoundRobin, or "" for not chosen (nothing sent, LinkedIn's default). Written
+	// only into the body of a campaign this run creates. CreateCampaign runs
+	// ValidateCreativeSelection on it before any request. See creative_rotation.go.
+	CreativeSelection string
 	// LeadGen is a lead generation create's form and button label (#664), with Objective
 	// ObjectiveLeadGeneration; nil otherwise. Every creative carries it as leadgenCallToAction.
 	// CreateCampaign runs ValidateLeadGen on it and reads the form before any POST. See lead_gen.go.
@@ -2496,7 +2501,7 @@ func (c *Client) readCampaignGroupSchedule(ctx context.Context, path, groupID st
 // format is the campaign's ad format: empty (LinkedIn sets it from the first creative, the
 // behaviour every image campaign has always had) or campaignFormatSingleVideo for a video
 // campaign, which LinkedIn requires to be set at creation (#586).
-func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, locationFacet, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions) (id string, reused *ReusedCampaign, groupsOmitted bool, err error) {
+func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID, name, startDate string, endMs int64, budgetUSD float64, geoURNs []string, locationFacet, targetingProfile string, jobFns []string, custom *Targeting, lifetimeBudget bool, bidding campaignBiddingPlan, dailyCap, campaignType, format string, delivery DeliveryOptions, creativeSelection string) (id string, reused *ReusedCampaign, groupsOmitted bool, err error) {
 	campaignsPath := fmt.Sprintf("adAccounts/%s/adCampaigns", accountID)
 
 	// Scope the idempotency lookup to the resolved campaign group: the campaign
@@ -2577,6 +2582,9 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// decision, so it is sent false unless the caller chose it (#667), and audienceExpansionEnabled
 	// is sent only when chosen. See delivery_options.go.
 	delivery.apply(body)
+	// creativeSelection (#963) is sent only when the caller chose one; omitted, LinkedIn applies its
+	// default. See creative_rotation.go.
+	applyCreativeSelection(body, creativeSelection)
 	runSchedule := map[string]any{"start": startMs, "end": endMs}
 	body["runSchedule"] = runSchedule
 	// A lifetime budget may also carry a daily cap (#584). dailyCap is ValidateDailyCap's wire
@@ -3414,6 +3422,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := ValidateDeliveryOptions(in.DeliveryOptions, format); err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
+	// Creative rotation (#963): a value LinkedIn does not document is refused before the first POST.
+	if err := ValidateCreativeSelection(in.CreativeSelection); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
 	// Lead generation (#664): the form, its label, and what a lead gen campaign cannot be (text,
 	// the Audience Network, a post-level call to action), before the first POST.
 	if in.LeadGen, err = ValidateLeadGen(in.LeadGen, bidding.objectiveType, format, in.DeliveryOptions, in.Variants); err != nil {
@@ -3894,7 +3906,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	campaignID, reusedCampaign, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, locationFacet, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions)
+	campaignID, reusedCampaign, groupsOmitted, err := c.createSponsoredCampaign(ctx, accountID, groupID, campaignName, in.StartDate, endMs, in.BudgetUSD, geoURNs, locationFacet, in.TargetingProfile, jobFns, targeting, in.LifetimeBudget, bidding, dailyCap, campaignTypeFor(format), campaignFormat, in.DeliveryOptions, in.CreativeSelection)
 	// A campaign found by name (#722) is reused, never created: reusedCampaign carries what LinkedIn
 	// reported about it.
 	campaignReused := reusedCampaign != nil
@@ -3950,6 +3962,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// Audience Expansion and the Audience Network (#667) are create-time body fields too.
 		if in.DeliveryOptions.Set() {
 			steps = append(steps, fmt.Sprintf("Warning: %s and %s NOT applied to reused campaign %s; its existing settings are unchanged — verify them in Campaign Manager", FieldAudienceExpansionEnabled, FieldOffsiteDeliveryEnabled, campaignID))
+		}
+		// Creative rotation (#963) likewise.
+		if in.CreativeSelection != "" {
+			steps = append(steps, fmt.Sprintf("Warning: %s NOT applied to reused campaign %s; its existing creative rotation is unchanged — verify it in Campaign Manager", FieldCreativeSelection, campaignID))
 		}
 	}
 
