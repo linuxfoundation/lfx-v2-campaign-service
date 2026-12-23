@@ -4940,13 +4940,6 @@ type KeywordInsightsReader interface {
 	ReadAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error)
 }
 
-// GoogleAudienceDimensionsReader is an OPTIONAL dispatcher capability (#1043, Google Ads only):
-// ReadAudienceInsights with the breakdowns named in dimensions, in order. Type-asserted, so a
-// dispatcher without it is ErrKeywordInsightsUnsupported → 400 when dimensions are named.
-type GoogleAudienceDimensionsReader interface {
-	ReadGoogleAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.AudienceInsights, error)
-}
-
 // MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's age+gender and placement
 // audience breakdowns for the campaigns a project OWNS, live from the platform. Type-asserted
 // like KeywordInsightsReader, so a dispatcher without it — every platform but Meta — yields
@@ -5243,6 +5236,13 @@ func (o *Orchestrator) ReadAudienceInsights(ctx context.Context, projectID strin
 				ai.Buckets = []model.AudienceBucket{}
 			}
 		})
+}
+
+// GoogleAudienceDimensionsReader is an OPTIONAL dispatcher capability (#1043, Google Ads only):
+// ReadAudienceInsights with the breakdowns named in dimensions, in order. Type-asserted, so a
+// dispatcher without it is ErrKeywordInsightsUnsupported → 400 when dimensions are named.
+type GoogleAudienceDimensionsReader interface {
+	ReadGoogleAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.AudienceInsights, error)
 }
 
 // ReadGoogleAudienceInsights is ReadAudienceInsights with the breakdowns named in dimensions
