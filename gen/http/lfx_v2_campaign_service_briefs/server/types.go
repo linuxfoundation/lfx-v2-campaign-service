@@ -2667,6 +2667,47 @@ type GetCampaignResultsByChannelResponseBody struct {
 	Channels []*ChannelResultRowResponseBody `form:"channels" json:"channels" xml:"channels"`
 }
 
+// GetCampaignAssetResultsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body.
+type GetCampaignAssetResultsResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string `form:"campaign_type" json:"campaign_type" xml:"campaign_type"`
+	// The Google view read: ad_group_ad_asset_view (Search, Demand Gen; one row
+	// per ad, asset and slot) or asset_group_asset (Performance Max; one row per
+	// asset group, asset and slot).
+	Source string `form:"source" json:"source" xml:"source"`
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. [asset_group_id, status] for
+	// ad_group_ad_asset_view; [ad_group_id, ad_id, performance_label,
+	// pinned_field, enabled] for asset_group_asset.
+	MissingFields []string `form:"missing_fields" json:"missing_fields" xml:"missing_fields"`
+	// The trailing days read, as requested
+	Days int `form:"days" json:"days" xml:"days"`
+	// First UTC day of the window, inclusive
+	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// The campaign's assets with activity in the window, by impressions
+	// descending; at most 200. Empty when nothing served.
+	Assets []*AssetResultRowResponseBody `form:"assets" json:"assets" xml:"assets"`
+	// True when the campaign had more than 200 rows in the window; `assets` holds
+	// the 200 with the most impressions.
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
 // GetGoogleCampaignNegativesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body.
@@ -8307,6 +8348,79 @@ type GetCampaignResultsByChannelUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignAssetResultsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignAssetResultsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAssetResultsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignAssetResultsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignAssetResultsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignAssetResultsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAssetResultsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetCampaignAssetResultsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAssetResultsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignAssetResultsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAssetResultsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignAssetResultsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignAssetResultsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignAssetResultsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -9891,6 +10005,57 @@ type ChannelResultRowResponseBody struct {
 	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
 	// Google's conversions on this network over the window. Fractional under
 	// data-driven attribution.
+	Conversions float64 `form:"conversions" json:"conversions" xml:"conversions"`
+}
+
+// AssetResultRowResponseBody is used to define fields on response body types.
+type AssetResultRowResponseBody struct {
+	// Google's asset id
+	AssetID string `form:"asset_id" json:"asset_id" xml:"asset_id"`
+	// Google's AssetType as sent (TEXT, IMAGE, YOUTUBE_VIDEO, ...). An open set.
+	AssetType string `form:"asset_type" json:"asset_type" xml:"asset_type"`
+	// The slot the asset serves in, Google's AssetFieldType as sent (HEADLINE,
+	// DESCRIPTION, LONG_HEADLINE, MARKETING_IMAGE, LOGO, YOUTUBE_VIDEO,
+	// BUSINESS_NAME, ...). An open set.
+	FieldType string `form:"field_type" json:"field_type" xml:"field_type"`
+	// The text of a text asset. ABSENT for other assets.
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// The asset's name. ABSENT when Google returned none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The full-size URL of an image asset. ABSENT for other assets.
+	ImageURL *string `form:"image_url,omitempty" json:"image_url,omitempty" xml:"image_url,omitempty"`
+	// The video id of a YouTube video asset. ABSENT for other assets.
+	YoutubeVideoID *string `form:"youtube_video_id,omitempty" json:"youtube_video_id,omitempty" xml:"youtube_video_id,omitempty"`
+	// Google's id of the ad group. ABSENT on Performance Max rows (named in
+	// `missing_fields`).
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// Google's id of the ad the asset serves in. ABSENT on Performance Max rows.
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// Google's id of the Performance Max asset group. ABSENT on Search and Demand
+	// Gen rows.
+	AssetGroupID *string `form:"asset_group_id,omitempty" json:"asset_group_id,omitempty" xml:"asset_group_id,omitempty"`
+	// Google's performance label for the asset in this ad (BEST, GOOD, LOW,
+	// LEARNING, PENDING, NOT_APPLICABLE, UNKNOWN, UNSPECIFIED; an open set).
+	// ABSENT on Performance Max rows: asset_group_asset has none at v26.
+	PerformanceLabel *string `form:"performance_label,omitempty" json:"performance_label,omitempty" xml:"performance_label,omitempty"`
+	// Where the asset is pinned (Google's ServedAssetFieldType, e.g. HEADLINE_1).
+	// ABSENT when it is not pinned, and on Performance Max rows.
+	PinnedField *string `form:"pinned_field,omitempty" json:"pinned_field,omitempty" xml:"pinned_field,omitempty"`
+	// Whether the asset is enabled in this ad. ABSENT on Performance Max rows (see
+	// `status`).
+	Enabled *bool `form:"enabled,omitempty" json:"enabled,omitempty" xml:"enabled,omitempty"`
+	// The asset's status in the asset group (ENABLED, PAUSED, ...). Performance
+	// Max only.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Impressions over the window
+	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
+	// Clicks over the window
+	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`
+	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
+	// Google's conversions over the window. Fractional under data-driven
+	// attribution.
 	Conversions float64 `form:"conversions" json:"conversions" xml:"conversions"`
 }
 
@@ -12787,6 +12952,46 @@ func NewGetCampaignResultsByChannelResponseBody(res *lfxv2campaignservicebriefs.
 		}
 	} else {
 		body.Channels = []*ChannelResultRowResponseBody{}
+	}
+	return body
+}
+
+// NewGetCampaignAssetResultsResponseBody builds the HTTP response body from
+// the result of the "get-campaign-asset-results" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsResponseBody(res *lfxv2campaignservicebriefs.CampaignAssetResults) *GetCampaignAssetResultsResponseBody {
+	body := &GetCampaignAssetResultsResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Platform:           res.Platform,
+		CampaignType:       res.CampaignType,
+		Source:             res.Source,
+		Days:               res.Days,
+		WindowStart:        res.WindowStart,
+		WindowEnd:          res.WindowEnd,
+		Currency:           res.Currency,
+		ReadAt:             res.ReadAt,
+		Truncated:          res.Truncated,
+	}
+	if res.MissingFields != nil {
+		body.MissingFields = make([]string, len(res.MissingFields))
+		for i, val := range res.MissingFields {
+			body.MissingFields[i] = val
+		}
+	} else {
+		body.MissingFields = []string{}
+	}
+	if res.Assets != nil {
+		body.Assets = make([]*AssetResultRowResponseBody, len(res.Assets))
+		for i, val := range res.Assets {
+			if val == nil {
+				body.Assets[i] = nil
+				continue
+			}
+			body.Assets[i] = marshalLfxv2campaignservicebriefsAssetResultRowToAssetResultRowResponseBody(val)
+		}
+	} else {
+		body.Assets = []*AssetResultRowResponseBody{}
 	}
 	return body
 }
@@ -18770,6 +18975,84 @@ func NewGetCampaignResultsByChannelUnauthorizedResponseBody(res *lfxv2campaignse
 	return body
 }
 
+// NewGetCampaignAssetResultsBadRequestResponseBody builds the HTTP response
+// body from the result of the "get-campaign-asset-results" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignAssetResultsBadRequestResponseBody {
+	body := &GetCampaignAssetResultsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAssetResultsConflictResponseBody builds the HTTP response body
+// from the result of the "get-campaign-asset-results" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignAssetResultsConflictResponseBody {
+	body := &GetCampaignAssetResultsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignAssetResultsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-asset-results" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignAssetResultsServiceUnavailableResponseBody {
+	body := &GetCampaignAssetResultsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAssetResultsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-campaign-asset-results" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignAssetResultsInternalServerErrorResponseBody {
+	body := &GetCampaignAssetResultsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAssetResultsNotFoundResponseBody builds the HTTP response body
+// from the result of the "get-campaign-asset-results" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignAssetResultsNotFoundResponseBody {
+	body := &GetCampaignAssetResultsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAssetResultsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-campaign-asset-results" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignAssetResultsPayloadTooLargeResponseBody {
+	body := &GetCampaignAssetResultsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignAssetResultsUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "get-campaign-asset-results" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignAssetResultsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignAssetResultsUnauthorizedResponseBody {
+	body := &GetCampaignAssetResultsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleCampaignNegativesBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-google-campaign-negatives" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -20021,6 +20304,19 @@ func NewGetCampaignConversionsByActionPayload(projectID string, briefID string, 
 // endpoint payload.
 func NewGetCampaignResultsByChannelPayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload {
 	v := &lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignAssetResultsPayload builds a lfx-v2-campaign-service-briefs
+// service get-campaign-asset-results endpoint payload.
+func NewGetCampaignAssetResultsPayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
