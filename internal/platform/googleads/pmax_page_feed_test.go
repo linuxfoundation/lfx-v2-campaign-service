@@ -100,6 +100,7 @@ func TestCreatePerformanceMaxCampaign_CreatesPageFeed(t *testing.T) {
 		`"pageFeedAsset":{"pageUrl":"https://events.example.org/kubecon/","labels":["events","kubecon"]}`,
 		`"pageFeedAsset":{"pageUrl":"https://events.example.org/cfp"}`,
 		`"assetSetOperation":{"create":{"resourceName":"customers/1234567890/assetSets/-3",`,
+		`"name":"LFX page feed `,
 		`"type":"PAGE_FEED"`,
 		`"assetSetAssetOperation":{"create":{"assetSet":"customers/1234567890/assetSets/-3","asset":"customers/1234567890/assets/-2"}}`,
 		`"campaignAssetSetOperation":{"create":{"campaign":"customers/1234567890/campaigns/`,

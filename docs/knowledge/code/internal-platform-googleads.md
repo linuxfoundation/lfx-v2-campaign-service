@@ -3390,7 +3390,7 @@ dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
 
 **Performance Max page feeds (C11 part 2, #1092).** `CampaignInput.PerformanceMaxPageFeed`
 (`pmax_page_feed.go`) becomes, at Step 4c, one atomic `googleAds:mutate`: a `pageFeedAsset` per
-page, one `PAGE_FEED` asset set named after the campaign, an `assetSetAsset` per page and one
+page, one `PAGE_FEED` asset set named "LFX page feed <campaign id>" (short whatever the campaign name), an `assetSetAsset` per page and one
 `campaignAssetSet`, all by temporary ids, before the asset group. Every result is checked by
 position (UNCONFIRMED otherwise), and the ids land in `PageFeedAssetIDs` and `PageFeedAssetSetID`.
 Pages must be full http(s) URLs without credentials, named once, at most 100, with at most 10

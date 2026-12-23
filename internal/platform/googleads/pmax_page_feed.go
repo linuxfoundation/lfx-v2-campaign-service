@@ -168,10 +168,12 @@ type campaignAssetSetCreate struct {
 	AssetSet string `json:"assetSet"`
 }
 
-// pageFeedAssetSetName names the feed's asset set after the campaign, whose name is already
-// unique in the account (it is this client's idempotency key).
-func pageFeedAssetSetName(campaignName string) string {
-	return campaignName + " page feed"
+// pageFeedAssetSetName names the feed's asset set after the campaign's ID: unique in the account,
+// and short whatever the campaign's name (an AssetSet name has its own length limit, and a
+// campaign name can be far longer), so the name can never fail the mutate after the campaign
+// exists.
+func pageFeedAssetSetName(campaignID string) string {
+	return "LFX page feed " + campaignID
 }
 
 // assetSetID parses "customers/{cid}/assetSets/{id}" of this account, or "".
@@ -202,7 +204,7 @@ func (c *Client) compositeID(resourceName, collection string) (string, string) {
 // the campaign create follows: a definite refusal means none of them exists, an ambiguous
 // failure is UNCONFIRMED with no id known, and a 2xx that does not describe every operation as
 // asked is UNCONFIRMED with the well-formed ids it did carry.
-func (c *Client) createPerformanceMaxPageFeed(ctx context.Context, campaignResource, campaignID, campaignName string, plan pageFeedPlan) ([]string, string, error) {
+func (c *Client) createPerformanceMaxPageFeed(ctx context.Context, campaignResource, campaignID string, plan pageFeedPlan) ([]string, string, error) {
 	if plan.empty() {
 		return nil, "", nil
 	}
@@ -222,7 +224,7 @@ func (c *Client) createPerformanceMaxPageFeed(ctx context.Context, campaignResou
 		}}})
 	}
 	ops = append(ops, googleAdsMutateOperation{AssetSetOperation: &mutateOperation{Create: assetSetCreate{
-		ResourceName: setName, Name: pageFeedAssetSetName(campaignName), Type: assetSetTypePageFeed,
+		ResourceName: setName, Name: pageFeedAssetSetName(campaignID), Type: assetSetTypePageFeed,
 	}}})
 	for i := range plan.pages {
 		ops = append(ops, googleAdsMutateOperation{AssetSetAssetOperation: &mutateOperation{Create: assetSetAssetCreate{

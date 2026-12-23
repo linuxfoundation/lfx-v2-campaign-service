@@ -547,7 +547,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	// one atomic googleAds:mutate. BEFORE the asset group, for the reason Step 4b gives: a
 	// failure leaves no group, and the error says so. Absent, nothing is sent.
 	if !pf.pageFeed.empty() {
-		feedIDs, setID, feedErr := c.createPerformanceMaxPageFeed(ctx, campaignResource, campaignID, campaignName, pf.pageFeed)
+		feedIDs, setID, feedErr := c.createPerformanceMaxPageFeed(ctx, campaignResource, campaignID, pf.pageFeed)
 		res.PageFeedAssetIDs, res.PageFeedAssetSetID = feedIDs, setID
 		if feedErr != nil {
 			return res, fmt.Errorf("%w; the Performance Max asset group was NOT attempted (campaign %s has no asset group)", feedErr, campaignID)
