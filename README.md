@@ -1007,6 +1007,15 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_SPECIAL_AD_CATEGORIES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.specialAdCategories` and
+  `metaConfig.specialAdCategoryCountries` (#1029): the campaign's
+  `special_ad_categories` (`HOUSING`, `EMPLOYMENT`,
+  `FINANCIAL_PRODUCTS_SERVICES`) and `special_ad_category_country`. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  carrying either field is refused with a 400 before any job exists. The
+  chart sets it to `"false"`; enable it per-environment in the ArgoCD
+  overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
