@@ -6,6 +6,7 @@ package dispatch
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"strconv"
 	"strings"
@@ -42,6 +43,8 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
 		// C11 (#1085): Performance Max URL exclusions.
 		PMaxURLExclusions json.RawMessage `json:"performanceMaxUrlExclusions"`
+		// C11 part 2 (#1092): the Performance Max page feed.
+		PMaxPageFeed json.RawMessage `json:"performanceMaxPageFeed"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
 	// A gated list that is not a JSON array at all (a string, an object, a number) is the wrong
@@ -97,7 +100,68 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		return googleAdsCreateConfigDisabled("performanceMaxUrlExclusions is",
 			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
 	}
+	// C11 part 2 (#1092): a performanceMaxPageFeed whose pages are not a list of objects is
+	// refused for its shape, and any non-empty pages list while the gate is off.
+	if err := googleAdsPreflightPageFeed(gated.PMaxPageFeed); err != nil {
+		return err
+	}
+	// Then the feed exactly as Dispatch decodes it: a duplicate key in another case
+	// ("Pages" beside "pages", or two performanceMaxPageFeed spellings) is read by the raw checks
+	// above as its last value only, while the typed decode also fails on an earlier one of the
+	// wrong type. Only a type error on this field's own path counts: a non-object config or
+	// googleAdsConfig fails the decode too, and is not this field's to name (Dispatch reports it).
+	var typed struct {
+		PerformanceMaxPageFeed *googleAdsPageFeedConfig `json:"performanceMaxPageFeed"`
+	}
+	var typeErr *json.UnmarshalTypeError
+	if err := unmarshalPlatformConfig(config, "googleAdsConfig", &typed); errors.As(err, &typeErr) &&
+		// Field spells the key as the input did, so the match ignores case as the decode does.
+		strings.HasPrefix(strings.ToLower(typeErr.Field), "performancemaxpagefeed") {
+		return domain.WrapPreflightRefusal(fmt.Errorf(
+			"%w: google-ads: googleAdsConfig.performanceMaxPageFeed must be an object with a pages list of %s",
+			domain.ErrCreateConfigInvalid, pageFeedEntries))
+	}
+	if typed.PerformanceMaxPageFeed != nil && len(typed.PerformanceMaxPageFeed.Pages) > 0 && !googleAdsPMaxPageFeedsEnabled() {
+		return googleAdsCreateConfigDisabled("performanceMaxPageFeed is",
+			constants.EnvGoogleAdsPMaxPageFeedsEnabled, "performanceMaxPageFeed")
+	}
 	return domain.ErrPreflightNotApplicable
+}
+
+// pageFeedEntries names what a performanceMaxPageFeed.pages entry is, for the shape refusals.
+const pageFeedEntries = "objects with a url and optional labels"
+
+// googleAdsPreflightPageFeed is PreflightCreate's check of performanceMaxPageFeed (C11): absent
+// or null passes; anything but an object with a pages list of objects is refused for its shape;
+// a non-empty pages list is refused while GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED is off.
+func googleAdsPreflightPageFeed(raw json.RawMessage) error {
+	if len(raw) == 0 || isJSONNull(raw) {
+		return nil
+	}
+	var feed map[string]json.RawMessage
+	if json.Unmarshal(raw, &feed) != nil || feed == nil {
+		return domain.WrapPreflightRefusal(fmt.Errorf(
+			"%w: google-ads: googleAdsConfig.performanceMaxPageFeed must be an object with a pages list", domain.ErrCreateConfigInvalid))
+	}
+	// A struct decode, not feed["pages"]: Dispatch's decoder matches the key case-insensitively,
+	// so a "Pages" list must meet the same shape checks and gate here.
+	var shaped struct {
+		Pages json.RawMessage `json:"pages"`
+	}
+	_ = json.Unmarshal(raw, &shaped)
+	pages := shaped.Pages
+	if err := googleAdsPreflightListShape("performanceMaxPageFeed.pages", pageFeedEntries, pages); err != nil {
+		return err
+	}
+	if err := googleAdsPreflightObjectEntries("performanceMaxPageFeed.pages", pageFeedEntries, pages); err != nil {
+		return err
+	}
+	var list []json.RawMessage
+	if json.Unmarshal(pages, &list) == nil && len(list) > 0 && !googleAdsPMaxPageFeedsEnabled() {
+		return googleAdsCreateConfigDisabled("performanceMaxPageFeed is",
+			constants.EnvGoogleAdsPMaxPageFeedsEnabled, "performanceMaxPageFeed")
+	}
+	return nil
 }
 
 // googleAdsPreflightListShape refuses, as a 400 before any job exists, a present, non-null

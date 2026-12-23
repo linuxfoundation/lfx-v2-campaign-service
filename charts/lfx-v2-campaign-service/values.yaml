@@ -1465,6 +1465,14 @@ app:
     GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to googleAdsConfig.performanceMaxPageFeed on a
+    # Performance Max create (C11 part 2, #1092): PAGE_FEED assets in one asset
+    # set linked to the campaign. Off until a validateOnly probe accepts it; while
+    # off, a create naming a feed is refused before anything upstream exists. Any
+    # value other than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads demographic inputs not yet
     # exercised by a live (persisted) create: googleAdsConfig.observedDemographics
     # (#497), displayDemographics (#499) and demandGenDemographics (#498: its create
@@ -1648,6 +1656,16 @@ app:
     # Google is contacted; the GET is not gated. Any value other than "true" is
     # off.
     GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads ad text change (C17 step 2,
+    # #1101): PUT .../google-ad-groups/{ad_group_id}/ads/{ad_id}/text changes
+    # one live responsive search, responsive display or Demand Gen image ad's
+    # text in place, in one ads:mutate. Not yet probed. Set exactly "true" in
+    # lfx-v2-argocd once a validateOnly probe per ad type passes. While off, the
+    # PUT answers 400 before Google is contacted; the GET is not gated. Any
+    # value other than "true" is off.
+    GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion

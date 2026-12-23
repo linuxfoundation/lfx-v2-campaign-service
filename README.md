@@ -1268,6 +1268,14 @@ openssl rand -base64 32
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
+  Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset
+  set linked to the campaign, before the asset group. Only the exact value
+  `true` enables it; anything else refuses the field before the budget. The
+  chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:
@@ -1605,6 +1613,16 @@ openssl rand -base64 32
   value `true` enables it; otherwise the PUT answers 400 before Google is
   contacted. The GET is not gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing one live Google ad's text (C17 step 2, #1101):
+  `PUT .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text`
+  (`update-google-ad-text`) changes a responsive search, responsive display or
+  Demand Gen image ad's headlines, descriptions, long headline, business name
+  or display paths in place, in one `ads:mutate` whose mask names only the
+  changed fields. Only the exact value `true` enables it; otherwise the PUT
+  answers 400 before Google is contacted. The GET (`get-google-ad-text`) is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn

@@ -2237,6 +2237,55 @@ type Service interface {
 	// or credentials cannot be decrypted. **503** when Google could not be read or
 	// its answer could not be trusted.
 	UpdateGoogleAdSchedules(context.Context, *UpdateGoogleAdSchedulesPayload) (res *GoogleAdSchedules, err error)
+	// Read ONE Google ad's TEXT (C17 step 2, G31, #1101): its type, status,
+	// headlines, descriptions, and long headline, business name or display paths
+	// where its type has them, and whether update-google-ad-text accepts it. Two
+	// GAQL reads; nothing is written, so there is no feature flag. Google Ads
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, the connection has no ad
+	// account selected or is not usable, or Google lists no such ad under the
+	// named ad group of this campaign. **404** with no connection, or when Google
+	// holds no campaign with this id. **500** when the LF system connection is
+	// missing or unusable or credentials cannot be decrypted. **503** when Google
+	// could not be read or its answer could not be trusted.
+	GetGoogleAdText(context.Context, *GetGoogleAdTextPayload) (res *GoogleAdText, err error)
+	// Change ONE live Google ad's TEXT in place (C17 step 2, G31, #1101). The ad
+	// keeps its id, status and images; Google reviews the changed text again.
+	// Responsive search ads (headlines with optional pins, descriptions, path1,
+	// path2), responsive display ads (headlines, long_headline, descriptions,
+	// business_name) and Demand Gen image ads (headlines, descriptions,
+	// business_name). Google cannot update text, image, expanded dynamic search or
+	// Gmail ads in place, and this service creates none of them; they and every
+	// other type are refused (409). A field left out is unchanged; a list sent is
+	// the full new list (send a line's pinned_field again to keep its pin); an
+	// empty path1 or path2 clears it. The create path's rules apply to what is
+	// sent: counts and display widths per type, no duplicate line, the pin fill
+	// rule, no path2 without path1, and Google's Display editorial rules. The ad
+	// is read; an ad already reading as asked is answered with no write
+	// (updated_fields empty); otherwise ONE ads:mutate update whose updateMask
+	// names only the changed fields is sent, then the ad is read again and that
+	// read is returned. Nothing is persisted on the campaign row. **400** for a
+	// request fault: no field sent, a field the ad's type does not take, text that
+	// breaks the rules, Google's definite refusal, or while
+	// GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **409** also when the campaign was not created by this service
+	// or is REMOVED, or the ad or its ad group is REMOVED, or the ad is of a type
+	// this service does not edit; nothing was changed. Also **409** while another
+	// write to the campaign is in progress (retry). **503** when the change is
+	// unconfirmed, including when the read after the write does not show it: read
+	// the ad again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, its
+	// recorded Google id cannot address a request, it does not record the customer
+	// it was created under (re-dispatch), it belongs to a different customer than
+	// the project's connection, the connection has no ad account selected or is
+	// not usable, or Google lists no such ad under the named ad group of this
+	// campaign. **404** with no connection, or when Google holds no campaign with
+	// this id. **500** when the LF system connection is missing or unusable or
+	// credentials cannot be decrypted. **503** when Google could not be read or
+	// its answer could not be trusted.
+	UpdateGoogleAdText(context.Context, *UpdateGoogleAdTextPayload) (res *GoogleAdText, err error)
 	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
 	// row G20): per conversion action its id and name, conversions, all
 	// conversions and conversion value, plus the campaign's view-through
@@ -2397,7 +2446,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [83]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [85]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5628,6 +5677,23 @@ type GetGoogleAdSchedulesPayload struct {
 	CampaignID string
 }
 
+// GetGoogleAdTextPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-ad-text method.
+type GetGoogleAdTextPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The ad's Google ad group id: digits, at most 19.
+	AdGroupID string
+	// The Google ad id: digits, at most 19.
+	AdID string
+}
+
 // GetGoogleBidStrategyPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-google-bid-strategy method.
 type GetGoogleBidStrategyPayload struct {
@@ -5821,6 +5887,62 @@ type GoogleAdStatusChange struct {
 	// when the call records or clears the deliberate pause; otherwise it is
 	// UNCHANGED.
 	Etag *string
+}
+
+// GoogleAdText is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-ad-text method.
+type GoogleAdText struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's ad group id
+	AdGroupID string
+	// Google's ad id. A text change keeps it.
+	AdID string
+	// Google's ad type, verbatim
+	AdType string
+	// The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	Status string
+	// The ad group's status as Google reports it
+	AdGroupStatus string
+	// Whether update-google-ad-text accepts this ad: the campaign was created here
+	// and is not removed, the ad and its ad group are not removed, and the ad is a
+	// responsive search, responsive display or Demand Gen image ad.
+	Editable bool
+	// The request fields this ad's type takes: headlines, descriptions and path1,
+	// path2 on a responsive search ad; headlines, long_headline, descriptions and
+	// business_name on a responsive display ad; headlines, descriptions and
+	// business_name on a Demand Gen image ad. Empty for any other type.
+	EditableFields []string
+	// The ad's headlines, in Google's order (short headlines on a responsive
+	// display ad)
+	Headlines []*GoogleAdTextLine
+	// The ad's descriptions, in Google's order
+	Descriptions []*GoogleAdTextLine
+	// Responsive display ads only: the long headline
+	LongHeadline *string
+	// Responsive display and Demand Gen image ads only: the business name
+	BusinessName *string
+	// Responsive search ads only: the first display path segment
+	Path1 *string
+	// Responsive search ads only: the second display path segment
+	Path2 *string
+	// update-google-ad-text only: the request fields that were sent to Google.
+	// Empty when the ad already read as asked and NOTHING was sent.
+	UpdatedFields []string
+	// update-google-ad-text only, when something was sent: Google reviews the
+	// changed text again before it serves.
+	Warning *string
+}
+
+type GoogleAdTextLine struct {
+	// The line's text, trimmed. Widths are Google's display widths, where a
+	// double-width character counts twice.
+	Text string
+	// Responsive search ads only: the position this line is fixed to. Absent means
+	// unpinned. Refused (400) on any other ad type.
+	PinnedField *string
 }
 
 // GoogleBidStrategy is the result type of the lfx-v2-campaign-service-briefs
@@ -7920,6 +8042,35 @@ type UpdateGoogleAdSchedulesPayload struct {
 	// it rather than an empty ad_schedules from a generated client, which drops an
 	// empty list. Refused (400) together with a non-empty ad_schedules.
 	ClearAdSchedules bool
+}
+
+// UpdateGoogleAdTextPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-ad-text method.
+type UpdateGoogleAdTextPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The ad's Google ad group id: digits, at most 19.
+	AdGroupID string
+	// The Google ad id: digits, at most 19.
+	AdID string
+	// The full new list of headlines (short headlines on a responsive display ad).
+	Headlines []*GoogleAdTextLine
+	// The full new list of descriptions.
+	Descriptions []*GoogleAdTextLine
+	// Responsive display ads only: the new long headline.
+	LongHeadline *string
+	// Responsive display and Demand Gen image ads only: the new business name.
+	BusinessName *string
+	// Responsive search ads only: the new first display path; empty clears it.
+	Path1 *string
+	// Responsive search ads only: the new second display path; empty clears it.
+	Path2 *string
 }
 
 // UpdateGoogleBidStrategyPayload is the payload type of the

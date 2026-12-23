@@ -3398,6 +3398,15 @@ http(s) URL). They are refused off Performance Max, while `PerformanceMaxFinalUR
 off, past 100 entries, and for an empty, spaced, credential-bearing or malformed entry. Exact repeats collapse. The
 dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
 
+**Performance Max page feeds (C11 part 2, #1092).** `CampaignInput.PerformanceMaxPageFeed`
+(`pmax_page_feed.go`) becomes, at Step 4c, one atomic `googleAds:mutate`: a `pageFeedAsset` per
+page, one `PAGE_FEED` asset set named "LFX page feed <campaign id>" (short whatever the campaign name), an `assetSetAsset` per page and one
+`campaignAssetSet`, all by temporary ids, before the asset group. Every result is checked by
+position (UNCONFIRMED otherwise), and the ids land in `PageFeedAssetIDs` and `PageFeedAssetSetID`.
+Pages must be full http(s) URLs without credentials, named once, at most 100, with at most 10
+labels each. Refused off PMax. The create sends no TEXT_ASSET_AUTOMATION setting, so it is unset;
+Google allows the campaign link only while it is OPTED_IN or unset. Not yet probed; the probe is on #1092.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the
@@ -5037,6 +5046,21 @@ device update), then creates, in ONE atomic `campaignCriteria:mutate` (`sendNega
 operation now also carries `update`/`updateMask`; a definite 400 that is not only CONCURRENT_MODIFICATION
 wraps `ErrAdSchedulesRefused`). Not probed live: the probe (on #1079) must confirm a remove and an
 overlapping create in one request, the in-place modifier update, and how an unadjusted interval reads.
+
+## One ad's text read and change (`ad_text_update.go`, C17 step 2, #1101)
+
+Google updates an ad in place through `ads:mutate` (AdService), keeping its id; only text, image,
+expanded dynamic search and Gmail ads are immutable, and LFX creates none of them, so no ad is replaced.
+`GetAdText` reads the campaign's status and channel, then the one `ad_group_ad` (REMOVED included)
+with the responsive search, responsive display and Demand Gen multi-asset text fields; the row must
+name the campaign, ad group and ad asked for. `PlanAdTextChange` takes the fields that type has
+(`AdTextEditableFields`), validates only those sent with the create's rules (counts and widths per
+type, `validateCreativeText`'s duplicate refusal, `resolvePins`'s fill rule, the display path rules,
+the Display copy policy), and keeps only the fields that differ. `UpdateAdText` sends one update whose
+mask names those fields (`responsive_search_ad.headlines`, ...), so images and URLs are untouched; a
+definite 400 that is not only CONCURRENT_MODIFICATION wraps `ErrAdTextRefused`. Not probed live: the
+probe (on #1101) must confirm each type's update, that a Display update keeps its images, and how
+unpinned lines read.
 
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 
