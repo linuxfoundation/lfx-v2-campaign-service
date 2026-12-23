@@ -1412,6 +1412,12 @@ on any channel, right after the shared-list gate, through `googleAdsInputDisable
 account resource; it keeps an unprobed request shape off the shared account.
 `TestGoogleAds_CountdownGate` and `TestGoogleAds_CountdownReachesTheAPI` pin both halves.
 
+`GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` (C7, #999; `googleAdsPMaxNegativeKeywordsEnabled`) is a
+`Dispatch` refusal like the countdown gate: a non-empty `negativeKeywords` on a `performance-max`
+create is refused unless it is exactly `"true"`. Search attached them before the gate and stays
+outside it; other channels are refused by the client's preflight whatever the flag says.
+`googleads_pmax_negative_keywords_test.go` pins the gate, Search left alone, and the API payload.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (C8, #1002; `googleAdsDGTargetROASEnabled`) is not a
 dispatch-time refusal: `Dispatch` passes it to the client as `CampaignInput.DemandGenTargetROAS`,
 and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrategyChange`. On, Demand

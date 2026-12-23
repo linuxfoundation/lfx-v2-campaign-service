@@ -25,7 +25,8 @@ var _ service.CreativePerformanceReader = (*LinkedInDispatcher)(nil)
 //
 // STRICTLY READ-ONLY: nothing is sent to LinkedIn but the read, nothing is written to the row. No
 // deployment gate on the read itself, like the account monitor and metrics reads it sits beside;
-// only the extra reach call (#931) waits for LINKEDIN_ADS_REACH_ENABLED, as on the monitor.
+// only the extra side reads wait for their flags, as on the monitor: reach (#931) for
+// LINKEDIN_ADS_REACH_ENABLED and the member counts (#1008) for LINKEDIN_ADS_MEMBER_METRICS_ENABLED.
 //
 // PROVENANCE is ReadTargeting's: the stored id is validated verbatim, a row that does not record
 // its creation account is refused (it could name another foundation's campaign on the shared LF
@@ -94,10 +95,17 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 	// Read only after the creatives answered, and never fails them: a failed read leaves the
 	// currency absent, as on the metrics and audience reads (#821).
 	out.Currency = linkedInCostCurrency(ctx, client, accountID, "creative performance")
-	if linkedinReachEnabled() {
-		// Best-effort and last, after the currency, so its own bounded wait (#931) can delay only
-		// itself: it never fails the read and never leaves the currency an expired context.
+	// The side reads are best-effort and last, after the currency, so each one's bounded wait
+	// (#931) can delay only itself: they never fail the read and never leave the currency an
+	// expired context.
+	reach, members := linkedinReachEnabled(), linkedinMemberMetricsEnabled()
+	if reach {
 		client.FillCreativeReach(ctx, accountID, campaign.PlatformCampaignID, perf)
+	}
+	if members {
+		client.FillCreativeMemberCounts(ctx, accountID, campaign.PlatformCampaignID, perf)
+	}
+	if reach || members {
 		for i := range perf.Creatives {
 			out.Creatives[i].Engagement = engagementOrNil(perf.Creatives[i].Engagement)
 		}

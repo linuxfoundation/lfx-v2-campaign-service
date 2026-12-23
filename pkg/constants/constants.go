@@ -1418,6 +1418,15 @@ const (
 	// LinkedIn answering the call on both pivots.
 	EnvLinkedInAdsReachEnabled = "LINKEDIN_ADS_REACH_ENABLED"
 
+	// EnvLinkedInAdsMemberMetricsEnabled opts a deployment IN to LinkedIn member-profile follows
+	// and clicks (#1008): one more read-only Ad Analytics call (memberFollows, memberProfileClicks;
+	// 202610, Thought Leader Ads only) on the account monitor and on the per-creative read,
+	// after the main read succeeds. Its own call, as reach is, so a field LinkedIn rejects cannot
+	// fail the monitor read; a failed or untrusted answer leaves both counts absent. Only the exact
+	// value "true" enables it. It stays off until one live read shows LinkedIn answering the call
+	// on both pivots.
+	EnvLinkedInAdsMemberMetricsEnabled = "LINKEDIN_ADS_MEMBER_METRICS_ENABLED"
+
 	// EnvLinkedInAdsAudienceValueNamesEnabled opts a deployment IN to naming the LinkedIn audience
 	// read's industry and country values (#887): after the read succeeds, one
 	// read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each bucket's
