@@ -3445,13 +3445,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
 	}
 	var bidding campaignBiddingPlan
-	switch {
-	case in.Objective == ObjectiveBrandAwareness:
+	switch in.Objective {
+	case ObjectiveBrandAwareness:
 		if err := ValidateBrandAwareness(normFormat, in.AwarenessGoal, in.ManualCPCBid, in.TargetCost); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 		bidding = brandAwarenessBidding(in.AwarenessGoal)
-	case in.Objective == ObjectiveVideoView:
+	case ObjectiveVideoView:
 		// Video views (#1000): a video create, automatic only, before any POST.
 		if err := ValidateVideoViews(normFormat, isVideoInput(in), in.ManualCPCBid, in.TargetCost); err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
