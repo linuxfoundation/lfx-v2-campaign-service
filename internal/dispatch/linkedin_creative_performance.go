@@ -94,10 +94,17 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 	// Read only after the creatives answered, and never fails them: a failed read leaves the
 	// currency absent, as on the metrics and audience reads (#821).
 	out.Currency = linkedInCostCurrency(ctx, client, accountID, "creative performance")
-	if linkedinReachEnabled() {
-		// Best-effort and last, after the currency, so its own bounded wait (#931) can delay only
-		// itself: it never fails the read and never leaves the currency an expired context.
+	// The side reads are best-effort and last, after the currency, so each one's bounded wait
+	// (#931) can delay only itself: they never fail the read and never leave the currency an
+	// expired context.
+	reach, members := linkedinReachEnabled(), linkedinMemberMetricsEnabled()
+	if reach {
 		client.FillCreativeReach(ctx, accountID, campaign.PlatformCampaignID, perf)
+	}
+	if members {
+		client.FillCreativeMemberCounts(ctx, accountID, campaign.PlatformCampaignID, perf)
+	}
+	if reach || members {
 		for i := range perf.Creatives {
 			out.Creatives[i].Engagement = engagementOrNil(perf.Creatives[i].Engagement)
 		}

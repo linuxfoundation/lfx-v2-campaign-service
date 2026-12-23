@@ -61,6 +61,9 @@ nothing was measured. Where `LINKEDIN_ADS_REACH_ENABLED` is `"true"`, `FillCreat
 more pivot=CREATIVE call with the same facets and window projecting `approximateMemberReach`, and
 sets `reach` and `frequency` (impressions / reach). It is best-effort on the account monitor's
 rules (see [Account Monitor Endpoints](account-monitor-endpoints.md)): it never fails the read.
+Where `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` is `"true"`, `FillCreativeMemberCounts` does the same
+for `memberFollows` and `memberProfileClicks` (#1008), setting `member_follows` and
+`member_profile_clicks`, each absent when LinkedIn reports no count for the creative.
 
 ## Guards
 

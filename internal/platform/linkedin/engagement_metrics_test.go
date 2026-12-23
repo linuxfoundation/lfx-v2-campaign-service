@@ -143,8 +143,8 @@ func TestDecodeReach(t *testing.T) {
 		"not_json":       `<html>`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := decodeReach([]byte(body), p); !errors.Is(err, errReachUntrusted) {
-				t.Errorf("err = %v, want errReachUntrusted", err)
+			if _, err := decodeReach([]byte(body), p); !errors.Is(err, errSideReadUntrusted) {
+				t.Errorf("err = %v, want errSideReadUntrusted", err)
 			}
 		})
 	}
@@ -158,8 +158,8 @@ func TestDecodeReach(t *testing.T) {
 			b.WriteString(`{"pivotValues":["urn:li:sponsoredCampaign:` + strconv.Itoa(i+1) + `"]}`)
 		}
 		b.WriteString(`]}`)
-		if _, err := decodeReach([]byte(b.String()), p); !errors.Is(err, errReachUntrusted) {
-			t.Errorf("err = %v, want errReachUntrusted at the ceiling", err)
+		if _, err := decodeReach([]byte(b.String()), p); !errors.Is(err, errSideReadUntrusted) {
+			t.Errorf("err = %v, want errSideReadUntrusted at the ceiling", err)
 		}
 	})
 }
@@ -322,9 +322,9 @@ func TestListAccountCampaigns_OddEngagementValueCostsOnlyThatCount(t *testing.T)
 // A slow reach answer costs only reach: the fill returns at its own timeout, well before the
 // caller's deadline, and leaves reach absent.
 func TestFillCreativeReach_SlowAnswerIsBounded(t *testing.T) {
-	old := reachTimeout
-	reachTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { reachTimeout = old })
+	old := sideReadTimeout
+	sideReadTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { sideReadTimeout = old })
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {

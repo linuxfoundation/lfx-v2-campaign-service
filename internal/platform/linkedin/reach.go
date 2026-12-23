@@ -23,17 +23,19 @@ import (
 // schema, li-lms-2026-11). A longer window is not asked for.
 const reachMaxDays = 92
 
-// reachTimeout bounds the reach call on its own, inside whatever is left of the caller's deadline:
-// it is optional, so a slow answer must not hold rows that are already read, or leave the reads that
-// follow it (the creative read's currency) an expired context. A var so tests can shorten it.
-var reachTimeout = 5 * time.Second
+// sideReadTimeout bounds each optional side read (reach, #931; the member counts, #1008) on its
+// own, inside whatever is left of the caller's deadline: the read is optional, so a slow answer
+// must not hold rows that are already read, or leave the reads that follow it (the creative read's
+// currency) an expired context. A var so tests can shorten it.
+var sideReadTimeout = 5 * time.Second
 
-// errReachUntrusted marks a reach answer readReach will not report from. It is never returned to
-// a caller: reach is best-effort, so the answer is dropped and logged.
-var errReachUntrusted = errors.New("reach analytics could not be trusted")
+// errSideReadUntrusted marks a side-read answer readSideCounts will not report from. It is never
+// returned to a caller: a side read is best-effort, so the answer is dropped and logged.
+var errSideReadUntrusted = errors.New("optional analytics could not be trusted")
 
-// reachQuery is one reach read: the pivot, the URN prefix its pivotValues carry, the account it is
-// filtered by, optionally one campaign, and the window, both ends inclusive UTC days.
+// reachQuery is one side read (reach, or the member counts): the pivot, the URN prefix its
+// pivotValues carry, the account it is filtered by, optionally one campaign, and the window, both
+// ends inclusive UTC days.
 type reachQuery struct {
 	pivot      string
 	urnPrefix  string
@@ -64,9 +66,24 @@ func (c *Client) readReach(ctx context.Context, q reachQuery) map[string]int64 {
 			"pivot", q.pivot, "days", days, "max_days", reachMaxDays)
 		return nil
 	}
+	counts := c.readSideCounts(ctx, q, "reach", reachField)
+	if counts == nil {
+		return nil
+	}
+	return counts[reachField]
+}
+
+// reachField is the Ad Analytics reach metric.
+const reachField = "approximateMemberReach"
+
+// readSideCounts reads the given Ad Analytics count fields per pivot value over the query's window
+// in ONE call of its own, bounded by sideReadTimeout, and returns them keyed by field, then by the
+// id after urnPrefix. BEST-EFFORT: nil, logged under what, when the read fails or its answer
+// cannot be trusted whole. A value that is not a measured count is left out: not measured, never 0.
+func (c *Client) readSideCounts(ctx context.Context, q reachQuery, what string, fields ...string) map[string]map[string]int64 {
 	u, err := url.Parse(c.baseURL + "/adAnalytics")
 	if err != nil {
-		slog.WarnContext(ctx, "linkedin reach: not read", "pivot", q.pivot, "error", err)
+		slog.WarnContext(ctx, "linkedin "+what+": not read", "pivot", q.pivot, "error", err)
 		return nil
 	}
 	// Every interpolated value is a constant, a date this client computed, or a query-escaped URN
@@ -79,31 +96,41 @@ func (c *Client) readReach(ctx context.Context, q reachQuery) map[string]int64 {
 		raw += "&campaigns=List(" + url.QueryEscape(campaignURNPrefix+q.campaignID) + ")"
 	}
 	raw += "&accounts=List(" + url.QueryEscape("urn:li:sponsoredAccount:"+q.accountID) + ")" +
-		"&fields=approximateMemberReach,pivotValues"
+		"&fields=" + strings.Join(fields, ",") + ",pivotValues"
 	u.RawQuery = raw
 
-	reachCtx, cancel := context.WithTimeout(ctx, reachTimeout)
+	sideCtx, cancel := context.WithTimeout(ctx, sideReadTimeout)
 	defer cancel()
-	body, err := c.getAdAnalyticsRaw(reachCtx, u.String())
+	body, err := c.getAdAnalyticsRaw(sideCtx, u.String())
 	if err != nil {
-		slog.WarnContext(ctx, "linkedin reach: not read; reach and frequency are left absent", "pivot", q.pivot, "error", err)
+		slog.WarnContext(ctx, "linkedin "+what+": not read; left absent", "pivot", q.pivot, "error", err)
 		return nil
 	}
-	out, err := decodeReach(body, q.urnPrefix)
+	out, err := decodeSideCounts(body, q.urnPrefix, fields...)
 	if err != nil {
-		slog.WarnContext(ctx, "linkedin reach: answer refused; reach and frequency are left absent", "pivot", q.pivot, "error", err)
+		slog.WarnContext(ctx, "linkedin "+what+": answer refused; left absent", "pivot", q.pivot, "error", err)
 		return nil
 	}
 	return out
 }
 
-// decodeReach decodes and checks a reach response. Pure. The whole answer is refused (an error)
+// decodeReach decodes and checks a reach response on decodeSideCounts' terms. Pure.
+func decodeReach(body []byte, urnPrefix string) (map[string]int64, error) {
+	out, err := decodeSideCounts(body, urnPrefix, reachField)
+	if err != nil {
+		return nil, err
+	}
+	return out[reachField], nil
+}
+
+// decodeSideCounts decodes and checks a side-read response, keyed by field, then by id; every
+// field has a map, empty when nothing measured it. Pure. The whole answer is refused (an error)
 // when it repeats a key, offers a next page, reaches LinkedIn's element ceiling, or has an element
 // that names no single id of the expected type or repeats one: any of those could attribute a
-// reach to the wrong row or read a partial answer as whole.
-func decodeReach(body []byte, urnPrefix string) (map[string]int64, error) {
+// count to the wrong row or read a partial answer as whole.
+func decodeSideCounts(body []byte, urnPrefix string, fields ...string) (map[string]map[string]int64, error) {
 	untrusted := func(format string, args ...any) error {
-		return fmt.Errorf("%w: "+format, append([]any{errReachUntrusted}, args...)...)
+		return fmt.Errorf("%w: "+format, append([]any{errSideReadUntrusted}, args...)...)
 	}
 	if err := identityjson.Check(body); err != nil {
 		return nil, untrusted("the response repeats a key")
@@ -112,11 +139,8 @@ func decodeReach(body []byte, urnPrefix string) (map[string]int64, error) {
 		return nil, untrusted("%v", err)
 	}
 	var parsed struct {
-		Elements *[]struct {
-			PivotValues []string `json:"pivotValues"`
-			// Raw, so an absent value, a null and a number can each be read on their own terms.
-			Reach json.RawMessage `json:"approximateMemberReach"`
-		} `json:"elements"`
+		// Raw values, so an absent value, a null and a number can each be read on their own terms.
+		Elements *[]map[string]json.RawMessage `json:"elements"`
 	}
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return nil, untrusted("malformed JSON (%d bytes)", len(body))
@@ -127,13 +151,17 @@ func decodeReach(body []byte, urnPrefix string) (map[string]int64, error) {
 	if n := len(*parsed.Elements); n >= audienceMaxElements {
 		return nil, untrusted("%d elements reaches LinkedIn's %d-element response ceiling", n, audienceMaxElements)
 	}
-	out := make(map[string]int64, len(*parsed.Elements))
+	out := make(map[string]map[string]int64, len(fields))
+	for _, f := range fields {
+		out[f] = make(map[string]int64, len(*parsed.Elements))
+	}
 	seen := make(map[string]struct{}, len(*parsed.Elements))
 	for i, el := range *parsed.Elements {
-		if len(el.PivotValues) != 1 {
-			return nil, untrusted("element %d names %d pivot values, want 1", i, len(el.PivotValues))
+		var pivotValues []string
+		if err := json.Unmarshal(el["pivotValues"], &pivotValues); err != nil || len(pivotValues) != 1 {
+			return nil, untrusted("element %d does not name exactly 1 pivot value", i)
 		}
-		id, ok := strings.CutPrefix(el.PivotValues[0], urnPrefix)
+		id, ok := strings.CutPrefix(pivotValues[0], urnPrefix)
 		if !ok || !isPositiveLong(id) {
 			// The value is not echoed: it is upstream text.
 			return nil, untrusted("element %d does not name a row of the read's pivot", i)
@@ -142,8 +170,10 @@ func decodeReach(body []byte, urnPrefix string) (map[string]int64, error) {
 			return nil, untrusted("element %d repeats a pivot value", i)
 		}
 		seen[id] = struct{}{}
-		if reach, ok := wholeCount(el.Reach); ok {
-			out[id] = reach
+		for _, f := range fields {
+			if n, ok := wholeCount(el[f]); ok {
+				out[f][id] = n
+			}
 		}
 	}
 	return out, nil
@@ -180,14 +210,7 @@ func (c *Client) FillAccountReach(ctx context.Context, accountID string, rows []
 	if ValidateAccountID(accountID) != nil || len(rows) == 0 {
 		return
 	}
-	var start, end time.Time
-	found := false
-	for _, r := range rows {
-		if r.Engagement != nil && !r.windowStart.IsZero() {
-			start, end, found = r.windowStart, r.windowEnd, true
-			break
-		}
-	}
+	start, end, found := reportedRowsWindow(rows)
 	if !found {
 		return
 	}
@@ -200,6 +223,17 @@ func (c *Client) FillAccountReach(ctx context.Context, accountID string, rows []
 			rows[i].Engagement.SetReach(reach, rows[i].Impressions)
 		}
 	}
+}
+
+// reportedRowsWindow is the window the monitor's analytics read covered, from the first row it
+// reported (Engagement set); found is false when it reported none, so a side read has nothing to fill.
+func reportedRowsWindow(rows []AccountCampaignRow) (start, end time.Time, found bool) {
+	for _, r := range rows {
+		if r.Engagement != nil && !r.windowStart.IsZero() {
+			return r.windowStart, r.windowEnd, true
+		}
+	}
+	return time.Time{}, time.Time{}, false
 }
 
 // FillCreativeReach sets reach and frequency on a per-creative read's rows (#931) with ONE more Ad

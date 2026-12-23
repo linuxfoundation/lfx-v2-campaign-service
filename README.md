@@ -1443,6 +1443,16 @@ openssl rand -base64 32
   the read. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.LINKEDIN_ADS_REACH_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once one live read passes.
+- `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to LinkedIn new follows and profile clicks (#1008): one more
+  read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`, added in
+  202610 for some ad types only) on the account monitor and on the
+  per-creative read, after the main read succeeds. Its own call, so a field
+  LinkedIn rejects cannot fail the monitor read; a failed or untrusted answer
+  leaves both counts absent, never 0. Only the exact value `true` enables it.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_MEMBER_METRICS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to naming the LinkedIn audience read's industry and
   country values (#887): after the read succeeds, one read-only

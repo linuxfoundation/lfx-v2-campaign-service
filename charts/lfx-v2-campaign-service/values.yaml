@@ -1658,6 +1658,17 @@ app:
     LINKEDIN_ADS_REACH_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to LinkedIn new follows and profile clicks
+    # (#1008): one more read-only Ad Analytics call (memberFollows,
+    # memberProfileClicks; 202610, some ad types only) on the account monitor
+    # and on the per-creative read, after the main read succeeds. Its own call,
+    # so a rejected field never fails the read; a failed or untrusted answer
+    # leaves both counts absent. Set it to exactly "true" in lfx-v2-argocd once
+    # one live read shows LinkedIn answering the call on both pivots. Any value
+    # other than "true" is treated as off.
+    LINKEDIN_ADS_MEMBER_METRICS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to naming the LinkedIn audience read's industry
     # and country values (#887): after the read succeeds, one
     # read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each

@@ -27,13 +27,19 @@ type LinkedInEngagement struct {
 	// Frequency is impressions / Reach over the same window: the average impressions per member
 	// reached. nil whenever Reach is nil or 0.
 	Frequency *float64
+	// MemberFollows and MemberProfileClicks are memberFollows and memberProfileClicks (#1008):
+	// members who followed the page from the ad, and clicks through to the company page. LinkedIn
+	// reports them for some ad types only, and they are read in their own call; nil when that call
+	// was not made, failed or could not be trusted, or LinkedIn reported no count.
+	MemberFollows       *int64
+	MemberProfileClicks *int64
 }
 
 // IsZero reports whether nothing was measured, so a reader can omit the block.
 func (e *LinkedInEngagement) IsZero() bool {
 	return e == nil || (e.VideoViews == nil && e.VideoCompletions == nil && e.LandingPageClicks == nil &&
 		e.TotalEngagements == nil && e.DocumentFirstQuartileCompletions == nil && e.DocumentCompletions == nil &&
-		e.Reach == nil && e.Frequency == nil)
+		e.Reach == nil && e.Frequency == nil && e.MemberFollows == nil && e.MemberProfileClicks == nil)
 }
 
 // SetReach records reach and derives Frequency from impressions. A negative reach is not a

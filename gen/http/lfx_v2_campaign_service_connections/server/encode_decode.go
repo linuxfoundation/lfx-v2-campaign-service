@@ -16247,6 +16247,8 @@ func marshalLfxv2campaignserviceconnectionsLinkedinEngagementToLinkedinEngagemen
 		DocumentFirstQuartileCompletions: v.DocumentFirstQuartileCompletions,
 		DocumentCompletions:              v.DocumentCompletions,
 		Reach:                            v.Reach,
+		MemberFollows:                    v.MemberFollows,
+		MemberProfileClicks:              v.MemberProfileClicks,
 		Frequency:                        v.Frequency,
 	}
 
