@@ -2066,7 +2066,8 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// at the adGroups:mutate after that, and a malformed date at the campaign create
 	// itself, which is already one paid resource too late.
 	// REFUSED on Demand Gen rather than dropped, for the same reason the CPC bid below
-	// is. createCampaignNegativeKeywords is called only from the Search and PMax cascades;
+	// is. The negatives are attached only by the Search and PMax cascades (createCampaignNegativeKeywords
+	// and createPerformanceMaxNegativeKeywords, both over mutateCampaignNegativeKeywords);
 	// CreateDemandGenCampaign never reads pf.negativeKeywords, so accepting the list
 	// there would validate every term and then discard the lot — and the operator would
 	// read "campaign created" and believe the exclusions are live while the campaign
@@ -2077,9 +2078,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// list, the bid); this was the one that neither refused nor applied.
 	//
 	// The fence names the channels that ATTACH the list rather than the ones that do
-	// not: createCampaignNegativeKeywords is reached only from the Search cascade and,
-	// since C7, the Performance Max one (Google allows up to 10,000 campaign negative
-	// keywords there), so the drop this refusal exists to prevent happens on every
+	// not: the list is attached only by the Search cascade (createCampaignNegativeKeywords)
+	// and, since C7, the Performance Max one (createPerformanceMaxNegativeKeywords; Google
+	// allows up to 10,000 campaign negative keywords there), so the drop this refusal exists to prevent happens on every
 	// other channel, and a fence naming one refused channel would silently admit the
 	// next one added.
 	if len(in.NegativeKeywords) > 0 && kind != campaignKindSearch && kind != campaignKindPerformanceMax {
