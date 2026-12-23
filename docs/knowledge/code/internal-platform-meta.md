@@ -1203,7 +1203,7 @@ verified live: the edge's default population (owned vs shared pixels).
 (`list-meta-instagram-accounts`), the picker for `metaConfig.instagramUserId`:
 `GET /act_<id>/instagram_accounts?fields=id,username&limit=100`, walked like the pixel listing above
 (all or nothing, at most 5 pages, `ErrInstagramAccountListTooLarge` past that). Each row must carry a
-numeric id and a username, and appear once. `MetaDispatcher` resolves with `creds.resolve`, so the ad
+numeric id and appear once; a missing username is empty. `MetaDispatcher` resolves with `creds.resolve`, so the ad
 account is the one a create runs on; the service sorts by username, then id. The route is on the
 gateway's `marketing-ops-api` rule (`global_marketing_ops`), because the LF Meta ad account is shared
 by every foundation. No flag.

@@ -69,14 +69,22 @@ func TestListInstagramAccounts_EmptyAccountIsEmptyList(t *testing.T) {
 	}
 }
 
+// An account without a username is still listed: a create needs only its id, and the shared account's
+// list must not fail for every project over one row.
+func TestListInstagramAccounts_MissingUsernameIsEmpty(t *testing.T) {
+	srv, _ := instagramAccountPages(t, `{"data":[{"id":"1"},{"id":"2","username":" "},{"id":"3","username":"cncf"}]}`)
+	got, err := audienceClient(srv.URL).ListInstagramAccounts(context.Background(), "act_777")
+	if want := []InstagramAccount{{ID: "1"}, {ID: "2"}, {ID: "3", Username: "cncf"}}; err != nil || !slices.Equal(got, want) {
+		t.Fatalf("got %+v, %v; want %+v", got, err, want)
+	}
+}
+
 // Every malformed answer fails the whole read, without echoing the upstream value.
 func TestListInstagramAccounts_RefusesMalformedAnswers(t *testing.T) {
 	for name, body := range map[string]string{
 		"no data field":         `{}`,
 		"non-numeric id":        `{"data":[{"id":"IGX9","username":"x"}]}`,
 		"missing id":            `{"data":[{"username":"x"}]}`,
-		"missing username":      `{"data":[{"id":"1"}]}`,
-		"blank username":        `{"data":[{"id":"1","username":" "}]}`,
 		"username too long":     `{"data":[{"id":"1","username":"` + strings.Repeat("n", maxInstagramUsernameBytes+1) + `"}]}`,
 		"duplicate account":     `{"data":[{"id":"1","username":"x"},{"id":"1","username":"x"}]}`,
 		"repeated JSON key":     `{"data":[{"id":"1","id":"2","username":"x"}]}`,

@@ -8917,7 +8917,8 @@ type MetaPixelResponseBody struct {
 type MetaInstagramAccountResponseBody struct {
 	// The Instagram account id, what metaConfig.instagramUserId takes
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
-	// The account's Instagram username. Not an identifier.
+	// The account's Instagram username. Not an identifier; empty when Meta sent
+	// none.
 	Username *string `form:"username,omitempty" json:"username,omitempty" xml:"username,omitempty"`
 }
 

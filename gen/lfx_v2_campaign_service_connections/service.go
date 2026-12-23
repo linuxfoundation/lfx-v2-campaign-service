@@ -3973,7 +3973,8 @@ type MetaCustomAudiences struct {
 type MetaInstagramAccount struct {
 	// The Instagram account id, what metaConfig.instagramUserId takes
 	ID string
-	// The account's Instagram username. Not an identifier.
+	// The account's Instagram username. Not an identifier; empty when Meta sent
+	// none.
 	Username string
 }
 

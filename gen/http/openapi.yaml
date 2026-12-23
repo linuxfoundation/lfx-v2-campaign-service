@@ -38744,7 +38744,7 @@ definitions:
                 example: "17841400000000001"
             username:
                 type: string
-                description: The account's Instagram username. Not an identifier.
+                description: The account's Instagram username. Not an identifier; empty when Meta sent none.
                 example: linuxfoundation
         example:
             id: "17841400000000001"

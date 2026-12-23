@@ -86,7 +86,7 @@ func TestMeta_ListInstagramAccountsLocalRefusals(t *testing.T) {
 		want error
 	}{
 		{"no connection", fakeConnReader{err: domain.ErrNotFound}, domain.ErrNotFound},
-		{"no ad account", fakeConnReader{conn: noAccount}, nil},
+		{"no ad account", fakeConnReader{conn: noAccount}, domain.ErrAccountNotSelected},
 		{"malformed ad account", fakeConnReader{conn: badAccount}, domain.ErrConnectionNotUsable},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -95,7 +95,7 @@ func TestMeta_ListInstagramAccountsLocalRefusals(t *testing.T) {
 			if err == nil || called || res != nil {
 				t.Fatalf("= %+v, called=%v, err=%v; want a local refusal", res, called, err)
 			}
-			if tc.want != nil && !errors.Is(err, tc.want) {
+			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
 		})

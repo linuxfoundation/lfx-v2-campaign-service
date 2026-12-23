@@ -150,7 +150,7 @@ var MetaAccountSpendingLimit = Type("meta-account-spending-limit", func() {
 // MetaInstagramAccount is one Instagram account of the Meta ad account.
 var MetaInstagramAccount = Type("meta-instagram-account", func() {
 	Attribute("id", String, "The Instagram account id, what metaConfig.instagramUserId takes", func() { Example("17841400000000001") })
-	Attribute("username", String, "The account's Instagram username. Not an identifier.", func() { Example("linuxfoundation") })
+	Attribute("username", String, "The account's Instagram username. Not an identifier; empty when Meta sent none.", func() { Example("linuxfoundation") })
 	Required("id", "username")
 })
 

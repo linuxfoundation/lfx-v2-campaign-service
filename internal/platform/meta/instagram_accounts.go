@@ -32,14 +32,14 @@ var ErrInstagramAccountListTooLarge = errors.New("meta: the ad account has more 
 // metaConfig.instagramUserId takes.
 type InstagramAccount struct {
 	ID       string
-	Username string
+	Username string // empty when Meta sent none
 }
 
 // ListInstagramAccounts lists every Instagram account Meta reports for accountID (act_<digits>), all
 // or nothing: `GET /act_<id>/instagram_accounts?fields=id,username&limit=100`, following the opaque
 // `after` cursor (never Meta's token-bearing paging.next URL) for at most
 // instagramAccountListMaxPages pages. Every page passes identityjson on its raw bytes; every row must
-// carry a numeric id and a username, and appear once. A missing data field, a next page without a
+// carry a numeric id and appear once; a missing username is empty. A missing data field, a next page without a
 // cursor, a repeated cursor, or more accounts than the bound fails the read. Errors never echo an
 // upstream value.
 //
@@ -107,11 +107,12 @@ func decodeInstagramAccount(raw json.RawMessage) (InstagramAccount, error) {
 	if w.ID == nil || !numericIDRE.MatchString(string(*w.ID)) || len(*w.ID) > maxMetaIDDigits {
 		return InstagramAccount{}, errors.New("row has no canonical Instagram account id")
 	}
-	if w.Username == nil || strings.TrimSpace(*w.Username) == "" {
-		return InstagramAccount{}, errors.New("row has no username")
+	a := InstagramAccount{ID: string(*w.ID)}
+	if w.Username != nil {
+		a.Username = strings.TrimSpace(*w.Username)
 	}
-	if len(*w.Username) > maxInstagramUsernameBytes {
+	if len(a.Username) > maxInstagramUsernameBytes {
 		return InstagramAccount{}, fmt.Errorf("username exceeds %d bytes", maxInstagramUsernameBytes)
 	}
-	return InstagramAccount{ID: string(*w.ID), Username: *w.Username}, nil
+	return a, nil
 }
