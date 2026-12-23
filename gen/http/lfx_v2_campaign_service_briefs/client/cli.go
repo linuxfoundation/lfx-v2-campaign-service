@@ -4457,6 +4457,158 @@ func BuildUpdateGoogleBidStrategyPayload(lfxV2CampaignServiceBriefsUpdateGoogleB
 	return v, nil
 }
 
+// BuildListGoogleAdsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs list-google-ads endpoint from CLI flags.
+func BuildListGoogleAdsPayload(lfxV2CampaignServiceBriefsListGoogleAdsProjectID *string, lfxV2CampaignServiceBriefsListGoogleAdsBriefID *string, lfxV2CampaignServiceBriefsListGoogleAdsCampaignID *string, lfxV2CampaignServiceBriefsListGoogleAdsBearerToken *string) (*lfxv2campaignservicebriefs.ListGoogleAdsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsListGoogleAdsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsListGoogleAdsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsListGoogleAdsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsListGoogleAdsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsListGoogleAdsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsListGoogleAdsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsListGoogleAdsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsListGoogleAdsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ListGoogleAdsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildToggleGoogleAdStatusPayload builds the payload for the
+// lfx-v2-campaign-service-briefs toggle-google-ad-status endpoint from CLI
+// flags.
+func BuildToggleGoogleAdStatusPayload(lfxV2CampaignServiceBriefsToggleGoogleAdStatusBody *string, lfxV2CampaignServiceBriefsToggleGoogleAdStatusProjectID *string, lfxV2CampaignServiceBriefsToggleGoogleAdStatusBriefID *string, lfxV2CampaignServiceBriefsToggleGoogleAdStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleGoogleAdStatusAdGroupID *string, lfxV2CampaignServiceBriefsToggleGoogleAdStatusAdID *string, lfxV2CampaignServiceBriefsToggleGoogleAdStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleGoogleAdStatusIfMatch *string) (*lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload, error) {
+	var err error
+	var body ToggleGoogleAdStatusRequestBody
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleGoogleAdStatusBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+		}
+		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsToggleGoogleAdStatusProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsToggleGoogleAdStatusBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsToggleGoogleAdStatusCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adGroupID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusAdGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-group-id")
+		}
+		adGroupID = *lfxV2CampaignServiceBriefsToggleGoogleAdStatusAdGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_group_id", adGroupID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adGroupID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_group_id", adGroupID, utf8.RuneCountInString(adGroupID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusAdID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-id")
+		}
+		adID = *lfxV2CampaignServiceBriefsToggleGoogleAdStatusAdID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_id", adID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_id", adID, utf8.RuneCountInString(adID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsToggleGoogleAdStatusBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdStatusIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsToggleGoogleAdStatusIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload{
+		Status: body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildGetCampaignConversionsByActionPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-conversions-by-action endpoint
 // from CLI flags.

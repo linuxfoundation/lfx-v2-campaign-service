@@ -3670,9 +3670,34 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 		return fmt.Errorf("toggle google ads campaign status: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
 			campaign.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
 	}
-	// The deferred keyword arm of the activation gate (#930): reads only, before any mutate.
+	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021) survive a campaign
+	// resume, as LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad to prove it is
+	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The record is
+	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED says. A PAUSE cascades to every ad as always.
+	if gaStatus == googleads.StatusEnabled {
+		if held := googleAdsHeldAds(campaign); len(held) > 0 && len(targets) > 0 {
+			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held))
+			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held)
+			if hErr != nil {
+				return hErr
+			}
+			targets = kept
+			// On Search the ads left to enable must sit in an ad group with a keyword, or the
+			// campaign is enabled with nothing able to serve (the keyword gate above passed on
+			// every group, held ones included). The live arm below checks the same on a read.
+			if keywordsProvisioned && googleAdsSearchArm(campaign) && !googleAdsServableGroupRecordsKeywords(campaign, targets) {
+				if kErr := googleAdsHeldKeywordsFallback(ctx, client, campaign, targets); kErr != nil {
+					return kErr
+				}
+			}
+		}
+	}
+	// The deferred keyword arm of the activation gate (#930): reads only, before any mutate. It
+	// reads only the ad groups left with an ad to enable, so a keyword in a group whose every ad
+	// is held (#1021) does not let the campaign through.
 	if liveKeywords {
-		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, targets); kErr != nil {
+		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, googleAdsServableTargets(targets)); kErr != nil {
 			return kErr
 		}
 	}

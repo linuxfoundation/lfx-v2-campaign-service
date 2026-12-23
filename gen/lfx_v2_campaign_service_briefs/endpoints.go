@@ -81,6 +81,8 @@ type Endpoints struct {
 	GetCampaignDailyPerformance      goa.Endpoint
 	GetGoogleBidStrategy             goa.Endpoint
 	UpdateGoogleBidStrategy          goa.Endpoint
+	ListGoogleAds                    goa.Endpoint
+	ToggleGoogleAdStatus             goa.Endpoint
 	GetCampaignConversionsByAction   goa.Endpoint
 	GetCampaignResultsByChannel      goa.Endpoint
 	GetCampaignAssetResults          goa.Endpoint
@@ -161,6 +163,8 @@ func NewEndpoints(s Service) *Endpoints {
 		GetCampaignDailyPerformance:      NewGetCampaignDailyPerformanceEndpoint(s, a.JWTAuth),
 		GetGoogleBidStrategy:             NewGetGoogleBidStrategyEndpoint(s, a.JWTAuth),
 		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyEndpoint(s, a.JWTAuth),
+		ListGoogleAds:                    NewListGoogleAdsEndpoint(s, a.JWTAuth),
+		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusEndpoint(s, a.JWTAuth),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
 		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelEndpoint(s, a.JWTAuth),
 		GetCampaignAssetResults:          NewGetCampaignAssetResultsEndpoint(s, a.JWTAuth),
@@ -239,6 +243,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetCampaignDailyPerformance = m(e.GetCampaignDailyPerformance)
 	e.GetGoogleBidStrategy = m(e.GetGoogleBidStrategy)
 	e.UpdateGoogleBidStrategy = m(e.UpdateGoogleBidStrategy)
+	e.ListGoogleAds = m(e.ListGoogleAds)
+	e.ToggleGoogleAdStatus = m(e.ToggleGoogleAdStatus)
 	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
 	e.GetCampaignResultsByChannel = m(e.GetCampaignResultsByChannel)
 	e.GetCampaignAssetResults = m(e.GetCampaignAssetResults)
@@ -1758,6 +1764,52 @@ func NewUpdateGoogleBidStrategyEndpoint(s Service, authJWTFn security.AuthJWTFun
 			return nil, err
 		}
 		return s.UpdateGoogleBidStrategy(ctx, p)
+	}
+}
+
+// NewListGoogleAdsEndpoint returns an endpoint function that calls the method
+// "list-google-ads" of service "lfx-v2-campaign-service-briefs".
+func NewListGoogleAdsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListGoogleAdsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListGoogleAds(ctx, p)
+	}
+}
+
+// NewToggleGoogleAdStatusEndpoint returns an endpoint function that calls the
+// method "toggle-google-ad-status" of service "lfx-v2-campaign-service-briefs".
+func NewToggleGoogleAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ToggleGoogleAdStatusPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ToggleGoogleAdStatus(ctx, p)
 	}
 }
 

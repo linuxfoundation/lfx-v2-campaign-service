@@ -51,6 +51,15 @@ func googleAdsActivationNeedsLiveKeywords(campaign *model.Campaign, targets []go
 	if keywordsProvisioned || len(targets) == 0 || campaign == nil || !googleAdsKeywordAddEnabled() {
 		return false
 	}
+	return googleAdsSearchArm(campaign)
+}
+
+// googleAdsSearchArm reports whether the campaign takes the Search arm of googleAdsActivationGate
+// (every variant but Performance Max, Demand Gen, Video and Display), the only one needing keywords.
+func googleAdsSearchArm(campaign *model.Campaign) bool {
+	if campaign == nil {
+		return false
+	}
 	switch model.NormalizeVariant(campaign.Variant) {
 	case googleAdsChannelPerformanceMax, googleAdsChannelDemandGen, googleAdsChannelVideo, googleAdsChannelDisplay:
 		return false

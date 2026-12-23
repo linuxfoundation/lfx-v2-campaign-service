@@ -1507,6 +1507,18 @@ app:
     GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Google Ads per-ad pause/resume lever
+    # (C17, #1021): POST .../campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status,
+    # one adGroupAds:mutate of ONE ad's status. Off, it answers 400. A campaign
+    # resume honours a deliberate-pause record whatever this says, so turning it
+    # off never re-activates an ad an operator paused (but a held ad resumed in
+    # the Google Ads UI then blocks a campaign resume until the flag is back on
+    # to clear it). The list read (GET .../google-ads) is not gated. Set exactly
+    # "true" in lfx-v2-argocd once a paused probe campaign confirms it. Any
+    # value other than "true" is treated as off.
+    GOOGLE_ADS_AD_STATUS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
     # rule ids associated with the campaign through a Campaign Conversions PUT
     # once it exists. The PUT has not been exercised against a live LinkedIn
