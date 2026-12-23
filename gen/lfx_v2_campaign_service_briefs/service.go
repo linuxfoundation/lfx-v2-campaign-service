@@ -577,8 +577,16 @@ type Service interface {
 	// 409 (pause it, or resume it to clear the record, through that lever first),
 	// one Reddit reports under another campaign is 409 (its pause cannot be
 	// confirmed; resume it through that lever to clear the record), and an
-	// unreadable one is 503 with the campaign not modified. PAUSE cascades to
-	// every entity as before.
+	// unreadable one is 503 with the campaign not modified. LINKEDIN (cs#982):
+	// ACTIVE lifts every creative EXCEPT those deliberately paused through
+	// toggle-linkedin-creative-status, which are left as they are while the rest
+	// and the campaign are activated. Each held one is READ first and nothing is
+	// written unless LinkedIn reports it not serving (PAUSED, DRAFT, or
+	// archived/cancelled/removed): one LinkedIn reports ACTIVE is 409, one whose
+	// own read reports another campaign is left as it is (not lifted), a campaign
+	// whose every creative is held is 409 (resume one first), and an unreadable
+	// one is 503 with the campaign not modified. PAUSE cascades to every entity as
+	// before.
 	ToggleCampaignStatus(context.Context, *ToggleCampaignStatusPayload) (res *Campaign, err error)
 	// Change how much a campaign may spend, on its ad platform, then persist the
 	// new amount. A MUTATION on a live paid campaign, dispatched to the platform
@@ -1491,6 +1499,49 @@ type Service interface {
 	// (pause) or clearing (resume) the record. The 200 reports the record as
 	// `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
+	// Pause or resume ONE creative of a LinkedIn campaign (cs#982), the LinkedIn
+	// counterpart of toggle-reddit-ad-status. Refused with 400 before anything
+	// else unless the deployment sets LINKEDIN_ADS_CREATIVE_STATUS_ENABLED to
+	// exactly "true" (off by default until a live pause and resume are verified).
+	// A MUTATION on a live paid campaign, guarded like toggle-campaign-status:
+	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
+	// and the campaign's write lock is held for the call. The campaign must be in
+	// a toggleable state (409 while it is still provisioning or needs
+	// reconciliation; a 'created_degraded' campaign may still be PAUSED here,
+	// never ACTIVATED), must have a platform campaign id (409 when it has none
+	// yet), and its stored LinkedIn campaign id must be valid (409 otherwise). An
+	// ADOPTED campaign is 409: its creatives are changed in Campaign Manager. A
+	// campaign recorded as created under another ad account than the connection's
+	// is 409. The creative is then READ (GET
+	// /adAccounts/{account}/creatives/{urn}) and must be reported under THIS
+	// campaign and, when LinkedIn names one, the connection's ad account (409
+	// otherwise); a creative LinkedIn reports ARCHIVED, CANCELED, PENDING_DELETION
+	// or REMOVED is 409 — all before anything is written. When the read shows the
+	// requested intendedStatus already, NOTHING is sent and the outcome is
+	// ALREADY_IN_STATE. Otherwise ONE PARTIAL_UPDATE {intendedStatus} is sent,
+	// never retried: 200 APPLIED when LinkedIn confirms it; LinkedIn refuses to
+	// pause a creative it is still reviewing, and that refusal is 409 saying so
+	// (wait for the review, or pause the campaign); a failed pre-write read or any
+	// other write LinkedIn definitely refused is 503 saying nothing was changed; a
+	// write whose outcome is unknown (a transport failure, a 5xx, a throttle) is
+	// 503 saying the change is UNCONFIRMED and the campaign's write lock is held
+	// for a cooldown. No LinkedIn connection is 404; an unusable connection or one
+	// with no ad account is 409; a problem with the LF system connection,
+	// stored-credential decryption or this service itself is 500. If the write was
+	// APPLIED but the campaign row changed or was deleted concurrently, the answer
+	// is 409 stating that the status WAS changed on LinkedIn. A DELIBERATE PAUSE
+	// SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row
+	// BEFORE it is sent (withdrawn if LinkedIn definitely refused it; kept after
+	// an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status
+	// ACTIVE then leaves the creative PAUSED while activating the others and the
+	// campaign, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE)
+	// clears the record — the Reddit and Meta levers' record rules. After any 503
+	// or 409 do not assume the record: re-read the campaign for a fresh ETag and
+	// repeat this call — its 200 reports `deliberately_paused`, and a call that
+	// finds the creative already in the requested state sends nothing to LinkedIn
+	// while still setting (pause) or clearing (resume) the record. Any platform
+	// but LinkedIn is 400.
+	ToggleLinkedinCreativeStatus(context.Context, *ToggleLinkedinCreativeStatusPayload) (res *LinkedinCreativeStatusChange, err error)
 	// Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW
 	// promoted post the way the create authors an image post (always an IMAGE
 	// post, with this headline, call to action and image, from a stored image
@@ -1840,7 +1891,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [66]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [67]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5063,6 +5114,36 @@ type LinkedinCampaignTargeting struct {
 	RedditTargeting *RedditTargetingRead
 }
 
+// LinkedinCreativeStatusChange is the result type of the
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// method.
+type LinkedinCreativeStatusChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The LinkedIn creative id whose status was addressed (the tail of
+	// urn:li:sponsoredCreative:{id}, as the creative performance read reports it)
+	CreativeID string
+	// The status requested
+	RequestedStatus string
+	// The creative's intendedStatus the pre-write read observed (ACTIVE, PAUSED or
+	// DRAFT).
+	PreviousStatus *string
+	// APPLIED — LinkedIn confirmed the change. ALREADY_IN_STATE — the pre-write
+	// read showed the creative already at the requested status, so NOTHING WAS
+	// SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying
+	// the change is unconfirmed.)
+	Outcome string
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves
+	// it PAUSED; false after a confirmed resume. It is this service's record, not
+	// LinkedIn's.
+	DeliberatelyPaused bool
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// when the call records or clears the deliberate pause; otherwise it is
+	// UNCHANGED — the creative's status itself is not stored on the campaign row.
+	Etag *string
+}
+
 // LinkedIn Ads only (#931): engagement over the window, from the same Ad
 // Analytics read as the row's other metrics, except reach, which is read in
 // its own call where the deployment enables it. Every field is ABSENT when
@@ -6074,6 +6155,26 @@ type ToggleCampaignStatusPayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
 	// Desired run state
+	Status string
+}
+
+// ToggleLinkedinCreativeStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// method.
+type ToggleLinkedinCreativeStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The LinkedIn creative id: digits, no leading zero, at most 19.
+	CreativeID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// Desired intendedStatus, in LinkedIn's vocabulary
 	Status string
 }
 

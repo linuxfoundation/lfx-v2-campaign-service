@@ -334,6 +334,12 @@ the end-date update lever (`PATCH .../campaigns/{id}/schedule`): a `runSchedule`
 been sent to a live LinkedIn account. Only exactly `"true"` enables it; off, the endpoint answers 400
 before LinkedIn is contacted.
 
+`LINKEDIN_ADS_CREATIVE_STATUS_ENABLED` defaults to `"false"` (cs#982) and opts a cluster in to
+`toggle-linkedin-creative-status`, which pauses or resumes one creative of a LinkedIn campaign; off,
+the endpoint is a 400. Read per call (`linkedInCreativeStatusEnabled` in
+`internal/service/linkedin_creative_status.go`). A campaign resume honours a deliberate-pause record
+whatever the flag says.
+
 `REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
 cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
 every recorded ad group. No such PATCH has been sent to a live Reddit account. Only exactly `"true"`
