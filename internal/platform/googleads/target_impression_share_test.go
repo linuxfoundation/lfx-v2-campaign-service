@@ -38,12 +38,13 @@ func TestValidateBiddingPlan_TargetImpressionShareGated(t *testing.T) {
 	in := tisInput()
 	in.TargetImpressionShare = false
 	if _, err := validateBiddingPlan(campaignKindSearch, biddingTestCustomer, in); err == nil ||
-		!strings.Contains(err.Error(), "GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED") {
-		t.Errorf("flag off: err = %v, want the refusal naming the flag", err)
+		!strings.Contains(err.Error(), "GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED") ||
+		!strings.Contains(err.Error(), "choose another Search strategy") || strings.Contains(err.Error(), "create a Search campaign") {
+		t.Errorf("flag off: err = %v, want the refusal naming the flag and a Search remedy", err)
 	}
 	for _, kind := range []string{campaignKindDisplay, campaignKindDemandGen, campaignKindPerformanceMax, campaignKindVideo} {
-		if _, err := validateBiddingPlan(kind, biddingTestCustomer, tisInput()); err == nil {
-			t.Errorf("%s accepted target impression share", kind)
+		if _, err := validateBiddingPlan(kind, biddingTestCustomer, tisInput()); err == nil || !strings.Contains(err.Error(), "not supported on") {
+			t.Errorf("%s: err = %v, want the channel refusal", kind, err)
 		}
 	}
 	if _, err := PlanBidStrategyChange("SEARCH", biddingTargetImpressionShare, 0, 0, false); err == nil ||
@@ -67,11 +68,32 @@ func TestValidateBiddingPlan_TargetImpressionShareFields(t *testing.T) {
 		"ceiling too big":  {func(in *CampaignInput) { in.MaxCPCBidLimit = maxCPCBid + 1 }, "maxCpcBidLimit"},
 		"with a cpc bid":   {func(in *CampaignInput) { in.CPCBid = 1 }, "CPC bid is ignored"},
 		"under manual cpc": {func(in *CampaignInput) { in.BiddingStrategy = biddingManualCPC }, "used only by"},
+		"under manual cpc, flag off": {func(in *CampaignInput) {
+			in.BiddingStrategy, in.TargetImpressionShare = biddingManualCPC, false
+		}, "off on this deployment"},
+		"ceiling below min": {func(in *CampaignInput) { in.MaxCPCBidLimit = 0.001 }, "maxCpcBidLimit"},
+		"negative ceiling":  {func(in *CampaignInput) { in.MaxCPCBidLimit = -1 }, "maxCpcBidLimit"},
+		"device modifier": {func(in *CampaignInput) {
+			in.DeviceBidModifiers = []DeviceBidModifier{{Device: "MOBILE", BidModifier: 1.2}}
+		}, "device bid modifier"},
+		"keyword cpc bid":  {func(in *CampaignInput) { in.Keywords = []Keyword{{Text: "kubecon", MatchType: "EXACT", CPCBid: 1}} }, "keyword CPC bid"},
+		"ad group cpc bid": {func(in *CampaignInput) { in.AdGroups = []AdGroupSpec{{Name: "A", CPCBid: 1}} }, "CPC bid is ignored"},
 	} {
 		in := tisInput()
 		tc.mut(&in)
 		if _, err := validateBiddingPlan(campaignKindSearch, biddingTestCustomer, in); err == nil || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
+		}
+	}
+}
+
+// The percent bounds are inclusive.
+func TestValidateBiddingPlan_TargetImpressionSharePercentBounds(t *testing.T) {
+	for _, p := range []float64{1, 100} {
+		in := tisInput()
+		in.ImpressionSharePercent = p
+		if _, err := validateBiddingPlan(campaignKindSearch, biddingTestCustomer, in); err != nil {
+			t.Errorf("percent %v: %v", p, err)
 		}
 	}
 }

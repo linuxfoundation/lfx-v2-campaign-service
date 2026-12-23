@@ -3427,6 +3427,7 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                     target-cpa                 ..., at a target cost per conversion
                                     maximize-conversion-value  most conversion VALUE the budget allows
                                     target-roas                ..., at a target return on ad spend
+                                    target-impression-share    show in a page location (Search, flag; C27)
 
                                   `target-cpa`/`target-roas` are the UI's names for
                                   `maximize-conversions`/`maximize-conversion-value` WITH a target

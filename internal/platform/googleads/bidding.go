@@ -438,7 +438,9 @@ var displayBiddingStrategiesWithManualCPC = unionStrategies(displayBiddingStrate
 	map[string]bool{biddingManualCPC: true})
 
 // searchBiddingStrategies is the set this client will send on SEARCH — every strategy it
-// offers. Search is the channel the manual and the automated strategies were both designed
+// offers without GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED. This set, without target impression
+// share, is what the flag-off create and the live bid strategy change use (see
+// searchBiddingStrategiesWithImpressionShare, C27). Search is the channel the manual and the automated strategies were both designed
 // for, and `manualCpc` is what this client has always sent there.
 var searchBiddingStrategies = map[string]bool{
 	biddingManualCPC:               true,
@@ -593,7 +595,11 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		if !biddingSetIsLiveVerified(kind) {
 			reason = "a set read off Google's published documentation for this channel; this client has NOT yet verified it against the live API, and sending an unverified strategy fails AFTER the budget is created"
 		}
-		return biddingPlan{}, fmt.Errorf("google-ads: bidding strategy %q is not supported on %s (this client sends only %s there, %s); omit BiddingStrategy for the channel default, or create a Search campaign", strategy, kind, strings.Join(sortedKeys(allowed), ", "), reason)
+		remedy := "omit BiddingStrategy for the channel default, or create a Search campaign"
+		if kind == campaignKindSearch {
+			remedy = "omit BiddingStrategy for the channel default, or choose another Search strategy"
+		}
+		return biddingPlan{}, fmt.Errorf("google-ads: bidding strategy %q is not supported on %s (this client sends only %s there, %s); %s", strategy, kind, strings.Join(sortedKeys(allowed), ", "), reason, remedy)
 	}
 
 	// The two targets are validated against the strategy that can carry them, and REFUSED
@@ -717,7 +723,11 @@ func validateImpressionShare(strategy string, in CampaignInput) (*targetImpressi
 	set := in.ImpressionShareLocation != "" || in.ImpressionSharePercent != 0 || in.MaxCPCBidLimit != 0
 	if strategy != biddingTargetImpressionShare {
 		if set {
-			return nil, fmt.Errorf("google-ads: impressionShareLocation, impressionSharePercent and maxCpcBidLimit are used only by the %q bidding strategy, not %q; omit them, or choose that strategy", biddingTargetImpressionShare, strategy)
+			hint := "omit them, or choose that strategy"
+			if !in.TargetImpressionShare {
+				hint = "omit them (that strategy is off on this deployment: GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED)"
+			}
+			return nil, fmt.Errorf("google-ads: impressionShareLocation, impressionSharePercent and maxCpcBidLimit are used only by the %q bidding strategy, not %q; %s", biddingTargetImpressionShare, strategy, hint)
 		}
 		return nil, nil
 	}
