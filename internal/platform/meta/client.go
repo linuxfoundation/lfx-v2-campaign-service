@@ -2796,6 +2796,11 @@ type AdVariant struct {
 	// VideoMIME must be video/mp4.
 	VideoBytes []byte `json:"-"`
 	VideoMIME  string `json:"-"`
+
+	// LinkURL is the page this CAROUSEL card opens instead of the registration page (#1032), an
+	// absolute https URL. It gets the registration link's UTM parameters. Refused on a variant of
+	// any other format (CheckCardLinks). omitempty keeps the snapshot of a config without it as it was.
+	LinkURL string `json:",omitempty"`
 }
 
 // CampaignInput mirrors MetaCampaignCreateRequest.
@@ -3135,6 +3140,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 
 	if err := validateRegistrationURL(in.RegistrationURL); err != nil {
+		return nil, err
+	}
+	// A carousel card's own link (#1032), before any request.
+	if err := CheckCardLinks(in.Format, in.Variants); err != nil {
 		return nil, err
 	}
 

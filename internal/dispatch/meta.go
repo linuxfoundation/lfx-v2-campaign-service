@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -297,8 +298,12 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 // checkMetaFormat refuses a metaConfig.format the create cannot build (#550 gap 10): any value but
 // blank or single while META_CAROUSEL_ENABLED is not exactly "true" (read per call), a value other
 // than single or carousel, a carousel on a leadFormId create (meta.CheckCarouselLeadForm), and a carousel whose
-// variants are not 2-10 image cards with one message (meta.ValidateCarousel). A blank format is single. The client re-checks all but the gate.
+// variants are not 2-10 image cards with one message (meta.ValidateCarousel), after a linkUrl
+// checkMetaCardLinks refuses. A blank format is single. The client re-checks all but the gate.
 func checkMetaFormat(cfg metaConfig) error {
+	if err := checkMetaCardLinks(cfg); err != nil {
+		return err
+	}
 	// The gate comes first, so that while it is off no message advertises carousel as a valid
 	// value: any format other than blank or single is refused as the disabled option.
 	if v := strings.ToLower(strings.TrimSpace(cfg.Format)); v != "" && v != meta.FormatSingle &&
@@ -313,6 +318,26 @@ func checkMetaFormat(cfg metaConfig) error {
 		return err
 	}
 	return meta.ValidateCarousel(cfg.Variants)
+}
+
+// checkMetaCardLinks refuses a variant's linkUrl (#1032) while META_CAROUSEL_CARD_LINKS_ENABLED or
+// META_CAROUSEL_ENABLED is not exactly "true" (read per call), so that no message advertises carousel
+// while carousels are off, and otherwise one meta.CheckCardLinks refuses. An unknown format is left to
+// checkMetaFormat.
+func checkMetaCardLinks(cfg metaConfig) error {
+	if !slices.ContainsFunc(cfg.Variants, func(v meta.AdVariant) bool { return strings.TrimSpace(v.LinkURL) != "" }) {
+		return nil
+	}
+	if os.Getenv(constants.EnvMetaCarouselCardLinksEnabled) != "true" {
+		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselCardLinksEnabled)
+	}
+	if os.Getenv(constants.EnvMetaCarouselEnabled) != "true" {
+		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselEnabled)
+	}
+	if _, err := meta.NormalizeFormat(cfg.Format); err != nil {
+		return nil
+	}
+	return meta.CheckCardLinks(cfg.Format, cfg.Variants)
 }
 
 // metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel.
@@ -1740,6 +1765,7 @@ func metaSnapshotConfig(cfg metaConfig) metaConfig {
 		for i := range snapshot.Variants {
 			v := &snapshot.Variants[i]
 			v.ImageURL = sanitizeSnapshotURL(cfg.Variants[i].ImageURL)
+			v.LinkURL = sanitizeSnapshotURL(cfg.Variants[i].LinkURL)
 			v.PrimaryText = sanitizeSnapshotText(cfg.Variants[i].PrimaryText)
 			v.Headline = sanitizeSnapshotText(cfg.Variants[i].Headline)
 			v.Description = sanitizeSnapshotText(cfg.Variants[i].Description)
@@ -2320,7 +2346,7 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 			}
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s must be a string", domain.ErrCreateConfigInvalid, quoteKey(k)))
 		}
-		// variants[].videoAssetId (#550 gap 9): a wrong-typed one would decode to "" here, skip the
+		// variants[].videoAssetId (#550 gap 9) and linkUrl (#1032): a wrong-typed one would decode to "" here, skip the
 		// video gate and its 400, and fail the job only in Dispatch's strict decode.
 		if strings.EqualFold(k, "variants") {
 			var variants []map[string]json.RawMessage
@@ -2338,6 +2364,10 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
 						}
 						hasVideo = hasVideo || strings.TrimSpace(str) != ""
+					case strings.EqualFold(vk, "linkUrl"):
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].linkUrl must be a string", domain.ErrCreateConfigInvalid, i))
+						}
 					case strings.EqualFold(vk, "imageAssetId"):
 						badImage = badImage || wrongType
 					}
