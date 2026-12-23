@@ -50,7 +50,7 @@ import (
 // WHAT THE CREATE PATH SENDS DECIDES WHICH CAMPAIGNS THIS LEG ACCEPTS: a create with manual
 // bidding (CampaignInput.BidCap) makes the ad set a link-click bid cap — bid_strategy
 // LOWEST_COST_WITH_BID_CAP, billing_event and optimization_goal LINK_CLICKS — which this lever
-// reads as a max CPC. An automatic create (billing_event IMPRESSIONS, LOWEST_COST_WITHOUT_CAP) is
+// reads as a max CPC. An automatic create (billing_event IMPRESSIONS, LOWEST_COST_WITHOUT_CAP or COST_CAP) is
 // refused by the dispatcher (409) until an operator moves its ad set to a link-click bid cap in
 // Ads Manager. Writing bid_amount under LOWEST_COST_WITHOUT_CAP would either be refused by Meta or
 // be read as half of a strategy switch; this path never sends bid_strategy or billing_event.

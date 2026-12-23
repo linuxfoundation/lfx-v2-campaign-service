@@ -270,6 +270,12 @@ type Service interface {
 	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a
 	// targeted one, or a lookalike or other audience Meta does not allow for the
 	// category, fail the job before anything is created. So is a
+	// metaConfig.costCap (#1038: the average cost per result to aim for, in whole
+	// units of the ad account's currency, sent as the ad set's COST_CAP bid
+	// strategy) that is not a positive number, is not below the budget, is sent
+	// with manual bidding, an adSchedule or the awareness objective, or while
+	// META_COST_CAP_ENABLED is not "true"; one finer than the currency's minor
+	// unit fails the job before anything is created. So is a
 	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
 	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
 	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
@@ -752,32 +758,33 @@ type Service interface {
 	// optimizationTargetType NONE and unitCost — so it can be re-bid here. One
 	// created with AUTOMATIC bidding (the default) is refused (409) until an
 	// operator moves it to a manual per-click bid in the platform's own UI:
-	// Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, Reddit BIDLESS, X AUTO,
-	// LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not
-	// cover, is the exception: a SEARCH campaign this service creates defaults to
-	// MANUAL_CPC, so the guard is expected to pass there without any operator
-	// change — while a Demand Gen, Performance Max, Video or Display campaign
-	// defaults to an automated strategy and is refused. Either way the guard
-	// decides on what the platform REPORTS, never on what was created. On every
-	// adapter the amount is in the AD ACCOUNT's own currency, not USD, and this
-	// service converts nothing; the LinkedIn adapter writes it in the currency the
-	// campaign's current unitCost reports and refuses (409) a campaign whose bid
-	// currency is unreported or malformed. Google Ads, Microsoft Advertising,
-	// Reddit, Meta, X and LinkedIn today: a campaign on any other platform is
-	// refused with 400. **409** when the change is refused BEFORE the platform is
-	// written, so nothing has changed: the campaign is unprovisioned; it belongs
-	// to a different ad account than the project's connection now resolves to, or
-	// does not record which ad account it was created under; its bid strategy is
-	// automated, a target, or unreported; or the bid could not be addressed (no
-	// recorded ad group, ad set or line item, one reporting another campaign or
-	// deleted, or one bidding in a unit other than `bid_type`). None is retryable.
-	// **400** for a request fault: a non-positive, non-finite or out-of-range bid,
-	// an unknown bid type, a platform with no bid-write capability wired, or a bid
-	// the campaign's platform refuses on its own minimum or maximum — the response
-	// names what it was. **503** when the platform could not be reached or did not
-	// confirm — including a throttled Meta, X or LinkedIn write, which is never
-	// retried in-call; the row is unchanged. Setting the same bid twice converges,
-	// but verify the bid in the ad platform before retrying.
+	// Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, Reddit
+	// BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which
+	// `bidding` does not cover, is the exception: a SEARCH campaign this service
+	// creates defaults to MANUAL_CPC, so the guard is expected to pass there
+	// without any operator change — while a Demand Gen, Performance Max, Video or
+	// Display campaign defaults to an automated strategy and is refused. Either
+	// way the guard decides on what the platform REPORTS, never on what was
+	// created. On every adapter the amount is in the AD ACCOUNT's own currency,
+	// not USD, and this service converts nothing; the LinkedIn adapter writes it
+	// in the currency the campaign's current unitCost reports and refuses (409) a
+	// campaign whose bid currency is unreported or malformed. Google Ads,
+	// Microsoft Advertising, Reddit, Meta, X and LinkedIn today: a campaign on any
+	// other platform is refused with 400. **409** when the change is refused
+	// BEFORE the platform is written, so nothing has changed: the campaign is
+	// unprovisioned; it belongs to a different ad account than the project's
+	// connection now resolves to, or does not record which ad account it was
+	// created under; its bid strategy is automated, a target, or unreported; or
+	// the bid could not be addressed (no recorded ad group, ad set or line item,
+	// one reporting another campaign or deleted, or one bidding in a unit other
+	// than `bid_type`). None is retryable. **400** for a request fault: a
+	// non-positive, non-finite or out-of-range bid, an unknown bid type, a
+	// platform with no bid-write capability wired, or a bid the campaign's
+	// platform refuses on its own minimum or maximum — the response names what it
+	// was. **503** when the platform could not be reached or did not confirm —
+	// including a throttled Meta, X or LinkedIn write, which is never retried
+	// in-call; the row is unchanged. Setting the same bid twice converges, but
+	// verify the bid in the ad platform before retrying.
 	UpdateCampaignBid(context.Context, *UpdateCampaignBidPayload) (res *Campaign, err error)
 	// REPLACE a campaign's AUDIENCE TARGETING on its ad platform after create
 	// (#666), then record it on the row's config snapshot. LinkedIn, Reddit (#903,
@@ -3185,37 +3192,38 @@ type CampaignCreateInput struct {
 	// (LFXV2-2665): microsoftConfig, metaConfig, redditConfig, twitterConfig and
 	// linkedInConfig each accept an optional `bidding` object, {"strategy":
 	// "automatic" | "manual", "bidAmount": number}. Omitted means automatic
-	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP; Reddit BIDLESS; X AUTO).
-	// DEFAULT CHANGES: a Microsoft campaign created with no bidding and no cpcBid
-	// used to get Microsoft's EnhancedCpc default and is now MaxClicks, so
-	// update-campaign-bid answers 409 for it; a LinkedIn campaign created with no
-	// bidding is now WEBSITE_VISIT / MAX_CLICK / CPM with a Traffic name segment.
-	// Manual-created campaigns are immediately eligible for the bid lever;
-	// eligibility follows the platform's current strategy. LinkedIn automatic
-	// creates an objectiveType WEBSITE_VISIT campaign bidding MAX_CLICK with
-	// costType CPM (decision 2026-10-13: automatic LinkedIn campaigns optimise for
-	// clicks because MAX_CONVERSION, the only automated target of
-	// WEBSITE_CONVERSION, needs a conversion association, which this service
-	// creates only when linkedInConfig.conversions is supplied (#552); automatic
-	// targets MAX_CLICK unless linkedInConfig.objective is "conversions", see
-	// LINKEDIN OBJECTIVE); LinkedIn manual keeps objectiveType WEBSITE_CONVERSION.
-	// `manual` requires `bidAmount`, the starting max cost-per-click bid in the ad
-	// account's own currency (LinkedIn: USD), greater than zero, at most 1,000,000
-	// and a whole number of micro-units; it creates the campaign in the shape
-	// update-campaign-bid accepts. Per platform, a manual bid must also be:
-	// Microsoft within 0.01–1,000 (a legacy microsoftConfig.cpcBid without
-	// `bidding` still means a manual bid at that amount; with `bidding` it must be
-	// omitted or equal bidAmount); Meta at most two decimals, a whole minor unit
-	// of the account currency (checked against the currency at dispatch), and only
-	// for the traffic or leads objective; Reddit only for the traffic objective (a
-	// target cost or cost cap: see REDDIT BID STRATEGIES; with adGroupBudgets and
-	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
-	// video_views with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn
-	// whole cents; X at most the campaign's daily budget (X does not accept a line
-	// item bid above it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes
-	// `customAudienceIds` and `excludedCustomAudienceIds`, arrays of Reddit custom
-	// audience ids (list-reddit-ads-custom-audiences offers them) to target and to
-	// exclude, sent as the ad group's targeting.custom_audience_ids and
+	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with
+	// metaConfig.costCap; Reddit BIDLESS; X AUTO). DEFAULT CHANGES: a Microsoft
+	// campaign created with no bidding and no cpcBid used to get Microsoft's
+	// EnhancedCpc default and is now MaxClicks, so update-campaign-bid answers 409
+	// for it; a LinkedIn campaign created with no bidding is now WEBSITE_VISIT /
+	// MAX_CLICK / CPM with a Traffic name segment. Manual-created campaigns are
+	// immediately eligible for the bid lever; eligibility follows the platform's
+	// current strategy. LinkedIn automatic creates an objectiveType WEBSITE_VISIT
+	// campaign bidding MAX_CLICK with costType CPM (decision 2026-10-13: automatic
+	// LinkedIn campaigns optimise for clicks because MAX_CONVERSION, the only
+	// automated target of WEBSITE_CONVERSION, needs a conversion association,
+	// which this service creates only when linkedInConfig.conversions is supplied
+	// (#552); automatic targets MAX_CLICK unless linkedInConfig.objective is
+	// "conversions", see LINKEDIN OBJECTIVE); LinkedIn manual keeps objectiveType
+	// WEBSITE_CONVERSION. `manual` requires `bidAmount`, the starting max
+	// cost-per-click bid in the ad account's own currency (LinkedIn: USD), greater
+	// than zero, at most 1,000,000 and a whole number of micro-units; it creates
+	// the campaign in the shape update-campaign-bid accepts. Per platform, a
+	// manual bid must also be: Microsoft within 0.01–1,000 (a legacy
+	// microsoftConfig.cpcBid without `bidding` still means a manual bid at that
+	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
+	// two decimals, a whole minor unit of the account currency (checked against
+	// the currency at dispatch), and only for the traffic or leads objective;
+	// Reddit only for the traffic objective (a target cost or cost cap: see REDDIT
+	// BID STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
+	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
+	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
+	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
+	// CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and
+	// `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
+	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
+	// sent as the ad group's targeting.custom_audience_ids and
 	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
 	// the retry that drops communities and interests. Each id is 1-64 letters,
 	// digits, underscores or single dots between them, sent exactly as given; at
