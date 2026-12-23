@@ -203,7 +203,10 @@ type ForecastLinkedinAdsAudienceRequestBody struct {
 	// linkedInConfig.targeting, exactly as the create will send it
 	Targeting *LinkedinTargetingUpdateRequestBody `form:"targeting,omitempty" json:"targeting,omitempty" xml:"targeting,omitempty"`
 	// linkedInConfig.employerExclusions, exactly as the create will send it (the
-	// self-serve ConfigMap list), so the count leaves out the same employers
+	// self-serve ConfigMap list), so the count leaves out the same employers. A
+	// null or empty entry is refused, as the create refuses it. Unknown keys
+	// anywhere in the body are refused, as the create refuses them in
+	// linkedInConfig.targeting.
 	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
 }
 
@@ -20148,6 +20151,11 @@ func ValidateForecastLinkedinAdsAudienceRequestBody(body *ForecastLinkedinAdsAud
 	}
 	if len(body.EmployerExclusions) > 200 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions", body.EmployerExclusions, len(body.EmployerExclusions), 200, false))
+	}
+	for _, e := range body.EmployerExclusions {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
 	}
 	return
 }

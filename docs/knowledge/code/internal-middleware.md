@@ -185,6 +185,18 @@ never gated, so a memory control cannot become an availability regression.
 a body indefinitely while holding a permit, which would exhaust the budget with requests that
 never complete.
 
+## Strict body decoding (`strict_decoder.go`, #985)
+
+`ConnectionRequestDecoder` is the connections server's request decoder (`cmd/campaign-service/server.go`).
+It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`, today
+only `linkedin-ads/audience-forecast`, whose body is decoded with `DisallowUnknownFields` and must
+be one JSON value. The forecast takes `linkedInConfig.targeting`, which the create refuses with an
+unknown key (dispatch `checkTargetingShape`), so a misspelled `exclude` is refused rather than
+dropped into a wider count. Any decode failure returns `errBodyShape`'s fixed sentence: Goa
+answers it as a `decode_payload` 400 with the error's text, which the non-echoing encoder does not
+rewrite, and `encoding/json`'s own message would quote the caller's key. A read error (the body
+cap) passes through unchanged.
+
 ## Response-writer capabilities
 
 `deferredBufferWriter` wraps every request with a non-nil body, so any interface it fails to

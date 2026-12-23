@@ -29,7 +29,12 @@ var LinkedInAdsAudienceForecastRequest = Type("linkedin-ads-audience-forecast-re
 		Example("locations")
 	})
 	Attribute("targeting", LinkedInTargetingUpdate, "linkedInConfig.targeting, exactly as the create will send it")
-	Attribute("employer_exclusions", ArrayOf(String), "linkedInConfig.employerExclusions, exactly as the create will send it (the self-serve ConfigMap list), so the count leaves out the same employers", func() {
+	// MinLength(1) on each element: a JSON null element decodes to "" and would otherwise be
+	// dropped as blank, where the create refuses it (checkTargetingShape).
+	Attribute("employer_exclusions", ArrayOf(String, func() {
+		MinLength(1)
+		Example("urn:li:organization:1337")
+	}), "linkedInConfig.employerExclusions, exactly as the create will send it (the self-serve ConfigMap list), so the count leaves out the same employers. A null or empty entry is refused, as the create refuses it. Unknown keys anywhere in the body are refused, as the create refuses them in linkedInConfig.targeting.", func() {
 		MaxLength(200)
 		Example([]string{"urn:li:organization:1337"})
 	})

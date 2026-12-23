@@ -33392,8 +33392,9 @@ components:
                     type: array
                     items:
                         type: string
-                        example: Nobis nihil dicta nam sed.
-                    description: linkedInConfig.employerExclusions, exactly as the create will send it (the self-serve ConfigMap list), so the count leaves out the same employers
+                        example: urn:li:organization:1337
+                        minLength: 1
+                    description: linkedInConfig.employerExclusions, exactly as the create will send it (the self-serve ConfigMap list), so the count leaves out the same employers. A null or empty entry is refused, as the create refuses it. Unknown keys anywhere in the body are refused, as the create refuses them in linkedInConfig.targeting.
                     example:
                         - urn:li:organization:1337
                     maxItems: 200

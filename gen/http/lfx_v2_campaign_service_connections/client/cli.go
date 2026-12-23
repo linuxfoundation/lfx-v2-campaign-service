@@ -2830,6 +2830,11 @@ func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsFore
 		if len(body.EmployerExclusions) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions", body.EmployerExclusions, len(body.EmployerExclusions), 200, false))
 		}
+		for _, e := range body.EmployerExclusions {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
+		}
 		if err != nil {
 			return nil, err
 		}

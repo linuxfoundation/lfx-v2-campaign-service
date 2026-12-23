@@ -1811,7 +1811,10 @@ type ForecastLinkedinAdsAudiencePayload struct {
 	// linkedInConfig.targeting, exactly as the create will send it
 	Targeting *LinkedinTargetingUpdate
 	// linkedInConfig.employerExclusions, exactly as the create will send it (the
-	// self-serve ConfigMap list), so the count leaves out the same employers
+	// self-serve ConfigMap list), so the count leaves out the same employers. A
+	// null or empty entry is refused, as the create refuses it. Unknown keys
+	// anywhere in the body are refused, as the create refuses them in
+	// linkedInConfig.targeting.
 	EmployerExclusions []string
 }
 
