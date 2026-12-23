@@ -1083,6 +1083,14 @@ func (c *Client) updateCreativesStatus(ctx context.Context, accountID, campaignI
 	if !mutatedBefore && status == StatusActive && len(creativeURNs) == 0 {
 		return fmt.Errorf("%w: linkedin campaign %s has no creatives", ErrCampaignNotServable, campaignID)
 	}
+	return c.applyCreativesStatus(ctx, accountID, creativeURNs, status, mutatedBefore)
+}
+
+// applyCreativesStatus PARTIAL_UPDATEs each of creativeURNs' intendedStatus to match the run
+// status, with updateCreativesStatus's failure classification (mutatedBefore, the in-review
+// tolerance on a PAUSE and the all-skipped guard). ActivateCampaignAndCreativesHolding (cs#982)
+// calls it with the creatives that are not held.
+func (c *Client) applyCreativesStatus(ctx context.Context, accountID string, creativeURNs []string, status string, mutatedBefore bool) error {
 	creativeStatus := creativeIntendedStatus(status)
 	mutated := mutatedBefore
 	// Track how many creatives were tolerated as an in-review 400 skip vs actually paused. LinkedIn

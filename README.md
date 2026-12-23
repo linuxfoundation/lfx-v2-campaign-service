@@ -1309,6 +1309,15 @@ openssl rand -base64 32
   chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to pausing or resuming ONE creative of a LinkedIn campaign
+  (cs#982), `POST .../campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status`
+  (`toggle-linkedin-creative-status`). A deliberate pause is recorded on the
+  campaign row, and a campaign resume leaves that creative PAUSED, as on
+  Reddit and Meta. Only the exact value `true` enables the lever; otherwise it
+  answers 400 before LinkedIn is contacted. A campaign resume honours an
+  existing record whatever the flag says. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CREATIVE_STATUS_ENABLED.value`).
 - `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of the same end-date lever (#903),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,

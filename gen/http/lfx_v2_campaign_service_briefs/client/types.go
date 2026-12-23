@@ -249,6 +249,14 @@ type ToggleRedditAdStatusRequestBody struct {
 	Status string `form:"status" json:"status" xml:"status"`
 }
 
+// ToggleLinkedinCreativeStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP request body.
+type ToggleLinkedinCreativeStatusRequestBody struct {
+	// Desired intendedStatus, in LinkedIn's vocabulary
+	Status string `form:"status" json:"status" xml:"status"`
+}
+
 // ChangeRedditAdCreativeRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
 // endpoint HTTP request body.
@@ -2053,6 +2061,32 @@ type ToggleRedditAdStatusResponseBody struct {
 	// DELIBERATE pause of this ad group or ad, so toggle-campaign-status ACTIVE
 	// leaves it PAUSED; false after a confirmed resume. It is this service's
 	// record, not Reddit's.
+	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body.
+type ToggleLinkedinCreativeStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The LinkedIn creative id whose status was addressed (the tail of
+	// urn:li:sponsoredCreative:{id}, as the creative performance read reports it)
+	CreativeID *string `form:"creative_id,omitempty" json:"creative_id,omitempty" xml:"creative_id,omitempty"`
+	// The status requested
+	RequestedStatus *string `form:"requested_status,omitempty" json:"requested_status,omitempty" xml:"requested_status,omitempty"`
+	// The creative's intendedStatus the pre-write read observed (ACTIVE, PAUSED or
+	// DRAFT).
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// APPLIED — LinkedIn confirmed the change. ALREADY_IN_STATE — the pre-write
+	// read showed the creative already at the requested status, so NOTHING WAS
+	// SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying
+	// the change is unconfirmed.)
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves
+	// it PAUSED; false after a confirmed resume. It is this service's record, not
+	// LinkedIn's.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
 }
 
@@ -6112,6 +6146,103 @@ type ToggleRedditAdStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ToggleRedditAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "BadRequest" error.
+type ToggleLinkedinCreativeStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "Conflict" error.
+type ToggleLinkedinCreativeStatusConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ToggleLinkedinCreativeStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ToggleLinkedinCreativeStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "NotFound" error.
+type ToggleLinkedinCreativeStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusPreconditionFailedResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "PreconditionFailed" error.
+type ToggleLinkedinCreativeStatusPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "PreconditionRequired" error.
+type ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ToggleLinkedinCreativeStatusUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -10946,6 +11077,16 @@ func NewToggleRedditAdGroupStatusRequestBody(p *lfxv2campaignservicebriefs.Toggl
 // "lfx-v2-campaign-service-briefs" service.
 func NewToggleRedditAdStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload) *ToggleRedditAdStatusRequestBody {
 	body := &ToggleRedditAdStatusRequestBody{
+		Status: p.Status,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusRequestBody builds the HTTP request body from
+// the payload of the "toggle-linkedin-creative-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload) *ToggleLinkedinCreativeStatusRequestBody {
+	body := &ToggleLinkedinCreativeStatusRequestBody{
 		Status: p.Status,
 	}
 	return body
@@ -16001,6 +16142,133 @@ func NewToggleRedditAdStatusUnauthorized(body *ToggleRedditAdStatusUnauthorizedR
 	return v
 }
 
+// NewToggleLinkedinCreativeStatusLinkedinCreativeStatusChangeOK builds a
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint result from a HTTP "OK" response.
+func NewToggleLinkedinCreativeStatusLinkedinCreativeStatusChangeOK(body *ToggleLinkedinCreativeStatusResponseBody, etag *string) *lfxv2campaignservicebriefs.LinkedinCreativeStatusChange {
+	v := &lfxv2campaignservicebriefs.LinkedinCreativeStatusChange{
+		CampaignID:         *body.CampaignID,
+		CreativeID:         *body.CreativeID,
+		RequestedStatus:    *body.RequestedStatus,
+		PreviousStatus:     body.PreviousStatus,
+		Outcome:            *body.Outcome,
+		DeliberatelyPaused: *body.DeliberatelyPaused,
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusBadRequest builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint BadRequest error.
+func NewToggleLinkedinCreativeStatusBadRequest(body *ToggleLinkedinCreativeStatusBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusConflict builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint Conflict error.
+func NewToggleLinkedinCreativeStatusConflict(body *ToggleLinkedinCreativeStatusConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint ServiceUnavailable error.
+func NewToggleLinkedinCreativeStatusServiceUnavailable(body *ToggleLinkedinCreativeStatusServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusInternalServerError builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint InternalServerError error.
+func NewToggleLinkedinCreativeStatusInternalServerError(body *ToggleLinkedinCreativeStatusInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusNotFound builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint NotFound error.
+func NewToggleLinkedinCreativeStatusNotFound(body *ToggleLinkedinCreativeStatusNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint PayloadTooLarge error.
+func NewToggleLinkedinCreativeStatusPayloadTooLarge(body *ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusPreconditionFailed builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint PreconditionFailed error.
+func NewToggleLinkedinCreativeStatusPreconditionFailed(body *ToggleLinkedinCreativeStatusPreconditionFailedResponseBody) *lfxv2campaignservicebriefs.PreconditionFailedError {
+	v := &lfxv2campaignservicebriefs.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusPreconditionRequired builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint PreconditionRequired error.
+func NewToggleLinkedinCreativeStatusPreconditionRequired(body *ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody) *lfxv2campaignservicebriefs.PreconditionRequiredError {
+	v := &lfxv2campaignservicebriefs.PreconditionRequiredError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleLinkedinCreativeStatusUnauthorized builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint Unauthorized error.
+func NewToggleLinkedinCreativeStatusUnauthorized(body *ToggleLinkedinCreativeStatusUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewChangeRedditAdCreativeRedditAdCreativeChangeOK builds a
 // "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
 // endpoint result from a HTTP "OK" response.
@@ -20515,6 +20783,37 @@ func ValidateToggleRedditAdStatusResponseBody(body *ToggleRedditAdStatusResponse
 		if !(*body.Entity == "ad_group" || *body.Entity == "ad") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.entity", *body.Entity, []any{"ad_group", "ad"}))
 		}
+	}
+	if body.RequestedStatus != nil {
+		if !(*body.RequestedStatus == "ACTIVE" || *body.RequestedStatus == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.requested_status", *body.RequestedStatus, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
+		}
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusResponseBody runs the validations
+// defined on ToggleLinkedinCreativeStatusResponseBody
+func ValidateToggleLinkedinCreativeStatusResponseBody(body *ToggleLinkedinCreativeStatusResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", "body"))
+	}
+	if body.RequestedStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("requested_status", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.DeliberatelyPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", "body"))
 	}
 	if body.RequestedStatus != nil {
 		if !(*body.RequestedStatus == "ACTIVE" || *body.RequestedStatus == "PAUSED") {
@@ -25582,6 +25881,124 @@ func ValidateToggleRedditAdStatusPreconditionRequiredResponseBody(body *ToggleRe
 // ValidateToggleRedditAdStatusUnauthorizedResponseBody runs the validations
 // defined on ToggleRedditAdStatusUnauthorizedResponseBody
 func ValidateToggleRedditAdStatusUnauthorizedResponseBody(body *ToggleRedditAdStatusUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusBadRequestResponseBody runs the
+// validations defined on ToggleLinkedinCreativeStatusBadRequestResponseBody
+func ValidateToggleLinkedinCreativeStatusBadRequestResponseBody(body *ToggleLinkedinCreativeStatusBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusConflictResponseBody runs the
+// validations defined on ToggleLinkedinCreativeStatusConflictResponseBody
+func ValidateToggleLinkedinCreativeStatusConflictResponseBody(body *ToggleLinkedinCreativeStatusConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusServiceUnavailableResponseBody runs the
+// validations defined on
+// ToggleLinkedinCreativeStatusServiceUnavailableResponseBody
+func ValidateToggleLinkedinCreativeStatusServiceUnavailableResponseBody(body *ToggleLinkedinCreativeStatusServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusInternalServerErrorResponseBody runs the
+// validations defined on
+// ToggleLinkedinCreativeStatusInternalServerErrorResponseBody
+func ValidateToggleLinkedinCreativeStatusInternalServerErrorResponseBody(body *ToggleLinkedinCreativeStatusInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusNotFoundResponseBody runs the
+// validations defined on ToggleLinkedinCreativeStatusNotFoundResponseBody
+func ValidateToggleLinkedinCreativeStatusNotFoundResponseBody(body *ToggleLinkedinCreativeStatusNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusPayloadTooLargeResponseBody runs the
+// validations defined on
+// ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody
+func ValidateToggleLinkedinCreativeStatusPayloadTooLargeResponseBody(body *ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusPreconditionFailedResponseBody runs the
+// validations defined on
+// ToggleLinkedinCreativeStatusPreconditionFailedResponseBody
+func ValidateToggleLinkedinCreativeStatusPreconditionFailedResponseBody(body *ToggleLinkedinCreativeStatusPreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusPreconditionRequiredResponseBody runs
+// the validations defined on
+// ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody
+func ValidateToggleLinkedinCreativeStatusPreconditionRequiredResponseBody(body *ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusUnauthorizedResponseBody runs the
+// validations defined on ToggleLinkedinCreativeStatusUnauthorizedResponseBody
+func ValidateToggleLinkedinCreativeStatusUnauthorizedResponseBody(body *ToggleLinkedinCreativeStatusUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
