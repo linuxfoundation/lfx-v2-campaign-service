@@ -106,7 +106,11 @@ func (d *LinkedInDispatcher) WriteTargeting(ctx context.Context, projectID strin
 	if msg := linkedinSearchTargetingFacetsRefusal(requested, "targeting:"); msg != "" {
 		return targetingRejected(msg, errors.New("deployment gate off"))
 	}
-	update, err := linkedin.PrepareGatedTargetingUpdate(requested, change.GeoTargets, exclusions, linkedinSearchTargetingFacetsEnabled())
+	// So are the list-based facets (#1047).
+	if msg := linkedinListTargetingFacetsRefusal(requested, "targeting:"); msg != "" {
+		return targetingRejected(msg, errors.New("deployment gate off"))
+	}
+	update, err := linkedin.PrepareGatedTargetingUpdate(requested, change.GeoTargets, exclusions, linkedinSearchTargetingFacetsEnabled(), linkedinListTargetingFacetsEnabled())
 	if err != nil {
 		reason, _ := linkedin.TargetingUpdateReason(err)
 		return targetingRejected("targeting: "+reason, err)

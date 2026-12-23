@@ -132,6 +132,9 @@ func (d *LinkedInDispatcher) ListConversionActions(ctx context.Context, projectI
 // asks for, and the client sending the request once, so a 429 is not retried into more spend
 // but fails fast (503). called is false for a cache hit and for every local refusal.
 func (d *LinkedInDispatcher) SearchTargetingEntities(ctx context.Context, projectID string, platform model.Provider, q model.TargetingEntityQuery) (_ []model.TargetingEntity, called bool, _ error) {
+	if linkedin.IsListFinderFacet(q.Facet) {
+		return d.listTargetingEntities(ctx, projectID, platform, q)
+	}
 	query, err := linkedin.NormalizeTypeaheadQuery(q.Query)
 	if err != nil {
 		return nil, false, fmt.Errorf("%w: %w", domain.ErrTargetingQueryInvalid, err)
@@ -166,6 +169,103 @@ func (d *LinkedInDispatcher) SearchTargetingEntities(ctx context.Context, projec
 	}
 	d.entities.put(key, out)
 	return out, true, nil
+}
+
+// linkedInListEntitiesTimeout caps the one shared list read (fetchTargetingEntityList), as the
+// orchestrator's 10 s bound caps each caller.
+const linkedInListEntitiesTimeout = 10 * time.Second
+
+// fetchTargetingEntityList reads one facet's list from LinkedIn and caches it, shared by every
+// concurrent cold read of the same facet through the same credential (d.listLookups, keyed by
+// cache key, connection id and credential version, so neither another connection's failure nor a
+// replaced credential's answers a caller): a
+// restart or an expiry spends one adTargetingFacet call, not one per open picker. The shared call
+// runs on a context detached from any one caller's cancellation, under
+// linkedInListEntitiesTimeout; each caller waits no longer than its own context allows. The bool
+// reports whether this caller's read is the one that ran (only the leader's closure executes).
+func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, client *linkedin.Client, key, credID, facet string) ([]model.TargetingEntity, bool, error) {
+	// ran is written only by this caller's closure, on the flight's goroutine, and read only after
+	// the result arrives on ch, which orders the two; the cancel branch never touches it.
+	ran := false
+	ch := d.listLookups.DoChan(key+"\x00"+credID, func() (any, error) {
+		ran = true
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), linkedInListEntitiesTimeout)
+		defer cancel()
+		listed, dropped, err := client.ListTargetingEntities(lctx, facet)
+		if err != nil {
+			return nil, err
+		}
+		if dropped > 0 {
+			slog.WarnContext(lctx, "linkedin targeting list dropped entries a create would not accept, or past the cap",
+				"facet", facet, "dropped", dropped, "kept", len(listed))
+		}
+		rows := make([]model.TargetingEntity, 0, len(listed))
+		for _, r := range listed {
+			rows = append(rows, model.TargetingEntity{URN: r.URN, Name: r.Name})
+		}
+		// An empty list for a whole facet is a sign of trouble (a changed URN shape), not an
+		// answer: it is not cached, so the next read asks LinkedIn again.
+		if len(rows) > 0 {
+			d.entities.put(key, rows)
+		}
+		return rows, nil
+	})
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, ran, r.Err
+		}
+		rows, _ := r.Val.([]model.TargetingEntity)
+		// Each caller filters its own copy: the shared slice is never handed out.
+		return slices.Clone(rows), ran, nil
+	case <-ctx.Done():
+		// A caller that gives up does not read ran (still being written, maybe), and reports
+		// the call in case it was the one that ran.
+		return nil, true, ctx.Err()
+	}
+}
+
+// listTargetingEntities serves a list facet (#1047) from LinkedIn's adTargetingFacet finder, the
+// finder LinkedIn recommends for it. The whole list is cached per facet (one key each, so at most
+// four entries), and an optional query filters the cached list by name locally, case-insensitive,
+// so a picker's keystrokes never reach LinkedIn. Credentials resolve as for the typeahead, BEFORE
+// the cache, so a project that can reach no credential still gets its refusal.
+func (d *LinkedInDispatcher) listTargetingEntities(ctx context.Context, projectID string, platform model.Provider, q model.TargetingEntityQuery) (_ []model.TargetingEntity, called bool, _ error) {
+	filter := ""
+	if q.Query != "" {
+		query, err := linkedin.NormalizeTypeaheadQuery(q.Query)
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: %w", domain.ErrTargetingQueryInvalid, err)
+		}
+		filter = strings.ToLower(query)
+	}
+	res, creds, err := d.resolveLinkedInDiscoveryCredentials(ctx, projectID, platform)
+	if err != nil {
+		return nil, false, err
+	}
+	key := "list\x00" + q.Facet
+	rows, ok := d.entities.get(key)
+	if !ok {
+		client := d.cachedLinkedInClient(projectID, platform, res, creds, strings.TrimSpace(res.accountID))
+		_, connID, version := res.cacheIdentity(projectID, platform)
+		listed, led, lerr := d.fetchTargetingEntityList(ctx, client, key, fmt.Sprintf("%s\x00%d", connID, version), q.Facet)
+		if lerr != nil {
+			return nil, led, linkedInLookupError("list linkedin targeting entities", res, lerr)
+		}
+		rows = listed
+		// Only the caller whose read ran reports the upstream call, so a shared read is one sample.
+		called = led
+	}
+	if filter == "" {
+		return rows, called, nil
+	}
+	out := make([]model.TargetingEntity, 0, len(rows))
+	for _, r := range rows {
+		if strings.Contains(strings.ToLower(r.Name), filter) {
+			out = append(out, r)
+		}
+	}
+	return out, called, nil
 }
 
 // targetingEntityTTL and targetingEntityMaxEntries bound the typeahead cache. LinkedIn's
