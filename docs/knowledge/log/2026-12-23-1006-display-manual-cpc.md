@@ -5,6 +5,6 @@ is exactly `"true"` (default off). The bid (`cpcBid`, or `displayAdGroups[].cpcB
 sent as each `DISPLAY_STANDARD` ad group's `cpcBidMicros` and is required: a group without one is
 refused before the budget. A bid under an automated strategy is still refused, and the live bid
 strategy change still never switches Display to manual CPC. The existing bid edit works on a
-one-group Display campaign and refuses one with several groups. The validateOnly probe is listed on
+one-group Display campaign and refuses one with several groups. The Display resume refuses a group whose live bid is not the brief's. The validateOnly probe is listed on
 #1006. Concepts updated: `code/internal-platform-googleads.md`, `code/internal-dispatch.md`,
 `kubernetes/deployment.md`.

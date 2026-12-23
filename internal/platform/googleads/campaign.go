@@ -2129,16 +2129,26 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// supplied here could ever have reached a Google call that wanted it.
 	// Widened from a Demand Gen test to every non-Search channel for the same reason
 	// the negatives above were: no other channel's payload carries an ad-group bid, and
-	// none of them has manual bidding at all, so accepting a bid there would validate a
-	// number and then discard it.
+	// none of them has manual bidding at all (except Display under C9, below), so accepting a
+	// bid there would validate a number and then discard it.
 	// Display under manual CPC (C9) is the one other channel that sends the bid, on each ad
 	// group; whether the strategy is manual CPC is the bidding plan's check below.
-	if in.CPCBid != 0 && kind != campaignKindSearch && (kind != campaignKindDisplay || !in.DisplayManualCPC) {
+	// A per-group Display bid is fenced here too, so a flag-off caller hears the flag rather
+	// than the bidding plan's "use manual-cpc", which the flag would then refuse.
+	if (in.CPCBid != 0 || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) && kind != campaignKindSearch && (kind != campaignKindDisplay || !in.DisplayManualCPC) {
 		return nil, fmt.Errorf("google-ads: a CPC bid is not supported on %s (only Search bids manually here, and Display where the deployment enables manual CPC; the other channels have no manual bidding strategy and their ad-group payloads carry no bid); omit CPCBid, or create a Search campaign for manual bidding", kind)
 	}
 	cpcBidMicros, err := validateCPCBid(in.CPCBid)
 	if err != nil {
 		return nil, err
+	}
+	// Each Display group's own bid is range-checked here too, before the bidding plan, so a
+	// range error comes before a strategy one as for the campaign bid; validateDisplayAdGroups
+	// converts it again when it builds the group plan.
+	for i, g := range in.DisplayAdGroups {
+		if _, err := validateCPCBid(g.CPCBid); err != nil {
+			return nil, fmt.Errorf("google-ads: Display ad group %d: %w", i+1, err)
+		}
 	}
 	// Ad-group keywords are REFUSED on every non-Search channel, and audience segments on
 	// every channel but Search and Display, for the same reason the fences above are;

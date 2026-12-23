@@ -133,7 +133,14 @@ func TestPreflight_DisplayManualCPCRefusals(t *testing.T) {
 			in.DisplayManualCPC, in.BiddingStrategy, in.CPCBid = true, biddingManualCPC, 1
 			in.DisplayAdGroups[1].CPCBid = 2_500_000
 			return in
-		}(), "Prospecting"},
+		}(), "Display ad group 2"},
+		// Flag off, only a group bid: the refusal names the flag and does not advise manual-cpc,
+		// which the flag would then refuse.
+		"flag off, group bid only": {func() CampaignInput {
+			in := listed()
+			in.DisplayAdGroups[1].CPCBid = 1
+			return in
+		}(), "Display where the deployment enables manual CPC"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

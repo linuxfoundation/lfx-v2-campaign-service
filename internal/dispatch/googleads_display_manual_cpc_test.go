@@ -58,6 +58,42 @@ func TestGoogleAds_DisplayManualCPCReachesTheAdGroup(t *testing.T) {
 	}
 }
 
+// displayAdGroups[].cpcBid maps to each group's DisplayAdGroup.CPCBid, and reaches the client's
+// preflight: a second group's out-of-range bid is refused by position, before the budget.
+func TestGoogleAds_DisplayManualCPCPerGroupBids(t *testing.T) {
+	var cfg googleAdsConfig
+	if err := json.Unmarshal([]byte(`{"displayAdGroups":[{"name":"Retargeting"},{"name":"Prospecting","cpcBid":2.25}]}`), &cfg); err != nil {
+		t.Fatalf("unmarshal: %v", err)
+	}
+	groups := googleAdsDisplayAdGroups(cfg.DisplayAdGroups)
+	if len(groups) != 2 || groups[0].CPCBid != 0 || groups[1].CPCBid != 2.25 {
+		t.Fatalf("mapped groups = %+v, want CPCBid 0 then 2.25", groups)
+	}
+
+	setGateEnv(t, constants.EnvGoogleAdsDisplayManualCPCEnabled, "true")
+	opts, cap := targetingServers(t)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	raw, err := json.Marshal(map[string]any{"googleAdsConfig": map[string]any{
+		"budget": 50, "channel": "display", "biddingStrategy": "manual-cpc", "cpcBid": 1.5,
+		"displayAdGroups": []any{
+			map[string]any{"name": "Retargeting", "creative": displayWireCreative()},
+			map[string]any{"name": "Prospecting", "creative": displayWireCreative(), "cpcBid": 2_500_000},
+		},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, raw)
+	if err == nil || !strings.Contains(err.Error(), "Display ad group 2") {
+		t.Fatalf("err = %v, want the second group's out-of-range bid refused", err)
+	}
+	cap.mu.Lock()
+	defer cap.mu.Unlock()
+	if cap.sawBudget {
+		t.Error("the group bid refusal landed after the budget")
+	}
+}
+
 // Flag on, manual CPC with no bid anywhere: refused before the budget, never defaulted.
 func TestGoogleAds_DisplayManualCPCRequiresABid(t *testing.T) {
 	setGateEnv(t, constants.EnvGoogleAdsDisplayManualCPCEnabled, "true")

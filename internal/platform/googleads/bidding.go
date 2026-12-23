@@ -335,12 +335,12 @@ var videoBiddingStrategies = map[string]bool{
 // published support for them is not in doubt — a standard Display campaign takes the
 // portfolio strategies the Search channel takes, less the manual one.
 //
-// MANUAL CPC IS THE DELIBERATE OMISSION, and it is the one refusal in this package that
+// MANUAL CPC WAS THE DELIBERATE OMISSION, and it was the one refusal in this package that
 // is NOT a restatement of an upstream rule. Google accepts manualCpc on a Display
-// campaign. This client refuses it because its DISPLAY AD GROUP PAYLOAD CARRIES NO BID:
-// displayAdGroupCreate has no cpcBidMicros field, and the preflight refuses CPCBid on
-// every non-Search channel, so a manual-CPC Display campaign created from here would go
-// live bidding a number nobody supplied. That is the same shape of reasoning the campaign
+// campaign. This client refused it because its DISPLAY AD GROUP PAYLOAD CARRIED NO BID:
+// displayAdGroupCreate had no cpcBidMicros field, and the preflight refused CPCBid on
+// every non-Search channel, so a manual-CPC Display campaign created from here would have
+// gone live bidding a number nobody supplied. That is the same shape of reasoning the campaign
 // negative-keyword fence uses about Performance Max — Google accepts the thing; this
 // client does not create it — and it is stated as a client limitation rather than dressed
 // up as an upstream rule, because the two are not interchangeable and a reader widening
@@ -557,7 +557,9 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// forgiving: the operator who set a 2.50 ceiling and then switched the campaign to
 	// Maximize Conversions gets no signal at all that their ceiling stopped applying, and
 	// the readback reports a bid the campaign does not honour. The refusal costs nothing —
-	// a caller who wants their bid honoured names manual-cpc, which is also the default.
+	// a caller who wants their bid honoured names manual-cpc, which is also Search's default (on
+	// Display it is reachable only behind GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED, whose flag-off
+	// refusal of any bid comes earlier in the preflight).
 	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups) || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) {
 		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is ignored by the %q bidding strategy (Google keeps the ad-group bid but never bids it while the campaign bids automatically); omit the CPC bid, or use %q", strategy, biddingManualCPC)
 	}

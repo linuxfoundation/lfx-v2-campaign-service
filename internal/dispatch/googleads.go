@@ -483,9 +483,10 @@ type googleAdsConfig struct {
 	// keeps Google Search only, as every caller before this field.
 	SearchPartners bool `json:"searchPartners"`
 	// CPCBid is an optional manual CPC bid for the ad group, in whole units of the ad
-	// ACCOUNT's currency (no FX conversion, same as Budget). Search only — no other
-	// channel here has a manual bidding strategy, and their ad-group payloads carry no
-	// bid field at all, so the value is REFUSED there rather than silently dropped.
+	// ACCOUNT's currency (no FX conversion, same as Budget). Search, and Display under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED (C9) — no other channel here
+	// has a manual bidding strategy, and their ad-group payloads carry no bid field at all,
+	// so the value is REFUSED there rather than silently dropped.
 	//
 	// 0 or absent means no bid is sent and Google's own derivation stands, which is
 	// what every campaign created before this field existed did. See
