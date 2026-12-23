@@ -3821,6 +3821,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if err != nil {
 			return nil, domain.WrapPreflightRefusal(err)
 		}
+		// The event's own group carries the brief's short id, which keeps one brief's campaigns
+		// from meeting another's by name (#721). A chosen group may hold any brief's campaigns, so
+		// the campaign name carries that id instead (appended below, after any rename); without a
+		// brief id nothing would keep them apart, so the create is refused.
+		if briefShortID(in.BriefID) == "" {
+			return nil, domain.PreflightRefusalf("linkedInConfig.campaignGroupId needs the brief's id, which keeps this brief's campaigns apart from others in the chosen group; none was supplied, and nothing was created")
+		}
 		name, err := c.checkChosenCampaignGroup(ctx, accountID, id, startMs)
 		if err != nil {
 			if errors.Is(err, ErrCampaignGroupUnusable) {
@@ -3895,6 +3902,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
+	// In a chosen group (#1066) the campaign name ends with the brief's short id (checked above),
+	// so a campaign of another brief in that group is never found by name and reused.
+	if chosenGroupID != "" {
+		campaignName += " | " + briefShortID(in.BriefID)
+		if n := len([]rune(campaignName)); n > maxNameLen {
+			return nil, domain.PreflightRefusalf("campaign name is %d characters, exceeds the %d-character limit; shorten the event name or project", n, maxNameLen)
+		}
+	}
 	// A chosen group (#1066) is used as it is, never created: it is a reused group from here on, so
 	// its end goes through ensureCampaignGroupCoversEnd below like any other.
 	groupID, groupReused, err := chosenGroupID, true, error(nil)

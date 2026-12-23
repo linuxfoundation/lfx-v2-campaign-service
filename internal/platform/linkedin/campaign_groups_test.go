@@ -97,6 +97,8 @@ func TestListCampaignGroups(t *testing.T) {
 		{"repeated key", `{"elements":[{"id":1,"name":"a","status":"ACTIVE","status":"ARCHIVED"}]}`, "repeats a key"},
 		{"no elements", `{"metadata":{}}`, "not a campaign group page"},
 		{"a token that repeats", `{"elements":[],"metadata":{"nextPageToken":"same"}}`, "token repeats"},
+		{"no metadata", `{"elements":[{"id":1,"name":"a","status":"ACTIVE"}]}`, "no metadata block"},
+		{"null metadata", `{"elements":[{"id":1,"name":"a","status":"ACTIVE"}],"metadata":null}`, "no metadata block"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) { _, _ = io.WriteString(w, tc.body) }))
@@ -121,7 +123,9 @@ type chosenGroupServer struct {
 	groupCreates  int
 	groupWidens   int
 	writes        int
+	requests      int
 	campaignGroup string
+	campaignName  string
 }
 
 func (s *chosenGroupServer) start(t *testing.T) *httptest.Server {
@@ -129,6 +133,7 @@ func (s *chosenGroupServer) start(t *testing.T) *httptest.Server {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
+		s.requests++
 		w.Header().Set("Content-Type", "application/json")
 		path := r.URL.Path
 		switch {
@@ -161,6 +166,7 @@ func (s *chosenGroupServer) start(t *testing.T) *httptest.Server {
 			var body map[string]any
 			_ = json.Unmarshal(raw, &body)
 			s.campaignGroup, _ = body["campaignGroup"].(string)
+			s.campaignName, _ = body["name"].(string)
 			_, _ = io.WriteString(w, `{"id":"urn:li:sponsoredCampaign:777"}`)
 		case strings.Contains(path, "posts"):
 			s.writes++
@@ -184,6 +190,7 @@ func chosenGroupInput(group string) CampaignInput {
 		TargetingProfile: "cloud-native",
 		Variants:         []CreativeVariant{{IntroText: "Join us", Headline: "KubeCon 2099"}},
 		Project:          "CNCF",
+		BriefID:          "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d",
 		CampaignGroupID:  group,
 	}
 }
@@ -213,6 +220,11 @@ func TestCreateCampaign_ChosenCampaignGroup(t *testing.T) {
 			}
 			if s.campaignGroup != "urn:li:sponsoredCampaignGroup:555" {
 				t.Errorf("campaign POST campaignGroup = %q, want group 555", s.campaignGroup)
+			}
+			// The group carries no brief id, so the campaign name does: another brief's campaign
+			// in the same chosen group is never found by name and reused.
+			if !strings.HasSuffix(s.campaignName, " | 0a1b2c3d4e5f") || res.CampaignName != s.campaignName {
+				t.Errorf("campaign name = %q (result %q), want it to end with the brief's short id", s.campaignName, res.CampaignName)
 			}
 			if (s.groupWidens > 0) != tc.wantWiden {
 				t.Errorf("group widenings = %d, want %v", s.groupWidens, tc.wantWiden)
@@ -262,6 +274,21 @@ func TestCreateCampaign_ChosenCampaignGroupRefused(t *testing.T) {
 			}
 		})
 	}
+	t.Run("no brief id: refused before any request", func(t *testing.T) {
+		s := &chosenGroupServer{}
+		c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(s.start(t).URL), WithClock(fixedClock()))
+		in := chosenGroupInput("555")
+		in.BriefID = ""
+		_, err := c.CreateCampaign(context.Background(), in)
+		if _, pre := domain.AsPreflightRefusal(err); !pre || !strings.Contains(err.Error(), "needs the brief's id") {
+			t.Fatalf("err = %v, want the brief-id pre-flight refusal", err)
+		}
+		s.mu.Lock()
+		defer s.mu.Unlock()
+		if s.requests != 0 {
+			t.Errorf("requests = %d, want none", s.requests)
+		}
+	})
 	t.Run("malformed id: refused before any request", func(t *testing.T) {
 		s := &chosenGroupServer{}
 		c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(s.start(t).URL), WithClock(fixedClock()))

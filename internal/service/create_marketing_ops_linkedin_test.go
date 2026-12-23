@@ -55,6 +55,11 @@ func TestLinkedInMarketingOpsInputs(t *testing.T) {
 		{"a mistyped campaign group still counts", `{"linkedInConfig":{"campaignGroupId":555}}`, []string{"linkedInConfig.campaignGroupId"}},
 		{"a null or empty campaign group does not count", `{"linkedInConfig":{"campaignGroupId":null}}`, nil},
 		{"an empty campaign group does not count", `{"linkedInConfig":{"campaignGroupId":""}}`, nil},
+		// Every occurrence counts, whatever its case or order (#1066 review): a decoder keeps the
+		// string and drops the null, so the null cannot hide it.
+		{"a later null spelling does not hide it", `{"linkedInConfig":{"campaignGroupId":"555","campaigngroupid":null}}`, []string{"linkedInConfig.campaignGroupId"}},
+		{"an earlier empty spelling does not hide it", `{"linkedInConfig":{"CAMPAIGNGROUPID":"","campaignGroupId":"555"}}`, []string{"linkedInConfig.campaignGroupId"}},
+		{"an exact duplicate null does not hide it", `{"linkedInConfig":{"campaignGroupId":"555","campaignGroupId":null}}`, []string{"linkedInConfig.campaignGroupId"}},
 		{"malformed envelope", `{`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -193,6 +198,34 @@ func TestBriefService_CreateCampaigns_LinkedInConversionsNeedMarketingOps(t *tes
 			}
 			if got := len(tc.checker.calls); got != tc.wantCalls {
 				t.Fatalf("checker called %d time(s), want %d", got, tc.wantCalls)
+			}
+		})
+	}
+}
+
+// TestBriefService_CreateCampaigns_ChosenCampaignGroupNeedsMarketingOps (#1066 review): through
+// CreateCampaigns, a second spelling of campaignGroupId holding null does not hide the first from
+// the role check; an executive director's create is a 403 with no job.
+func TestBriefService_CreateCampaigns_ChosenCampaignGroupNeedsMarketingOps(t *testing.T) {
+	for name, cfg := range map[string]map[string]any{
+		"one spelling":            {"campaignGroupId": "555"},
+		"a null second spelling":  {"campaignGroupId": "555", "campaigngroupid": nil},
+		"an empty first spelling": {"CampaignGroupId": "", "campaignGroupId": "555"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, jobs, _ := approvedPaidBriefService(t)
+			checker := &fakeMarketingOps{}
+			s.SetMarketingOpsChecker(checker)
+			_, err := s.CreateCampaigns(ctxWithActor(testActor), &briefs.CreateCampaignsPayload{
+				ProjectID: "cncf", BriefID: "b1",
+				Input: &briefs.CampaignCreateInput{Platforms: []string{"linkedin-ads"}, Config: map[string]any{"linkedInConfig": cfg}},
+			})
+			var forbidden *briefs.ForbiddenError
+			if want := linkedInMarketingOpsForbiddenMessage([]string{"linkedInConfig.campaignGroupId"}); !errors.As(err, &forbidden) || forbidden.Message != want {
+				t.Fatalf("CreateCampaigns = %T (%v), want a 403 %q", err, err, want)
+			}
+			if len(jobs.jobs) != 0 || len(checker.calls) != 1 {
+				t.Fatalf("jobs = %d, checks = %d; want 0 and 1", len(jobs.jobs), len(checker.calls))
 			}
 		})
 	}

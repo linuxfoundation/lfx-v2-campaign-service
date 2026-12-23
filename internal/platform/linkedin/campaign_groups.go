@@ -175,10 +175,12 @@ func (c *Client) ListCampaignGroups(ctx context.Context) ([]CampaignGroup, error
 			}
 			out = append(out, g)
 		}
-		next := ""
-		if resp.Metadata != nil {
-			next = strings.TrimSpace(resp.Metadata.NextPageToken)
+		// Only a metadata block can say the cursor is exhausted; without one the list cannot be
+		// confirmed complete, as in the other cursor walks.
+		if resp.Metadata == nil {
+			return nil, fmt.Errorf("list linkedin campaign groups: a page carried no metadata block, so the list cannot be confirmed complete")
 		}
+		next := strings.TrimSpace(resp.Metadata.NextPageToken)
 		if next == "" {
 			break
 		}

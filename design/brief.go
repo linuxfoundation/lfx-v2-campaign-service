@@ -419,7 +419,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"audience_expansion_enabled and offsite_delivery_enabled. "+
 		"LINKEDIN CHOSEN CAMPAIGN GROUP (#1066): linkedInConfig.campaignGroupId is optional, an existing "+
 		"campaign group of the ad account (its id, or urn:li:sponsoredCampaignGroup:<id>) the campaign is created "+
-		"in instead of the event's own group. Requires global_marketing_ops of the project (403; 503 when the "+
+		"in instead of the event's own group; its campaign name ends with the brief's short id. Requires global_marketing_ops of the project (403; 503 when the "+
 		"check cannot be made). Refused with a 400 before any job exists: a value that is not a string or not an "+
 		"id or group URN, and any value while the deployment has not set "+
 		"LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED to \"true\". Before anything is created the group is read "+

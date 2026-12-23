@@ -2196,8 +2196,9 @@ Requires `global_marketing_ops` (403), like `leadGenForm`.
 Behind `LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` (off: a synchronous `400` naming the flag;
 so is a non-string or malformed value). Before anything is created the group is read and refused
 if it is not in the account, is not ACTIVE, PAUSED or DRAFT, or starts after the campaign. Its end
-is then checked and widened like a reused event group's, daily-capped guards included. Omitted,
-the event's group is found or created as before.
+is then checked and widened like a reused event group's, daily-capped guards included. The
+campaign name ends with the brief's short id, so another brief's campaign in that group is never
+reused. Omitted, the event's group is found or created as before.
 
 #### LinkedInConfig brand awareness objective (#983)
 

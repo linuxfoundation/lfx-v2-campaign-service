@@ -136,7 +136,10 @@ func TestLinkedIn_CampaignGroupIDReachesTheCampaign(t *testing.T) {
 			d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{},
 				linkedin.WithBaseURL(srv.URL), linkedin.WithClock(clock))
 
-			camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderLinkedInAds, linkedInDeliveryConfig(tc.extra))
+			// A real brief id (a uuid): a chosen group's campaign name ends with its short id.
+			brief := testBrief()
+			brief.ID = "0a1b2c3d-4e5f-4a6b-8c7d-9e0f1a2b3c4d"
+			camp, err := d.Dispatch(context.Background(), brief, model.ProviderLinkedInAds, linkedInDeliveryConfig(tc.extra))
 			if err != nil {
 				t.Fatalf("Dispatch: %v", err)
 			}

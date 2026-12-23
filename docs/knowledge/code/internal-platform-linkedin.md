@@ -499,8 +499,12 @@ group before anything is created and refuses (`ErrCampaignGroupUnusable`, a Pref
 LinkedIn reports missing, one whose `account` is absent or another account's, one not ACTIVE,
 PAUSED or DRAFT, and one starting after the campaign. `eventGroupLocks` is then keyed on the
 group's own name, and the group is a reused one: `ensureCampaignGroupCoversEnd` and the
-`group_capped.go` guards apply unchanged. `ListCampaignGroups` is the picker read. Pinned by
-`campaign_groups_test.go`.
+`group_capped.go` guards apply unchanged. A chosen group carries no brief id, so the campaign name
+gets `" | " + briefShortID` instead (no brief id: refused before any request), and another brief's
+campaign there is never found by name. `ListCampaignGroups` is the picker read; a page with no
+`metadata` block fails it. The role gate counts every `campaignGroupId` spelling
+(`anyKeyOccurrenceSet`), so a second key holding null cannot hide one. Pinned by
+`campaign_groups_test.go` and `create_marketing_ops_linkedin_test.go`.
 
 **An uncapped lifetime budget on a fixed schedule has a per-day floor (#633).** LinkedIn spreads
 the total over the flight and needs $10 a day, so `ValidateFixedScheduleLifetime(total, startMs,
