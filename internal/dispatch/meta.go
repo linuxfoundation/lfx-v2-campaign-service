@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -257,12 +258,12 @@ func checkMetaAdSchedule(lifetimeBudget bool, s *meta.AdSchedule) error {
 
 // checkMetaVideoVariants refuses a variant's videoAssetId the create cannot send (#550 gap 9): any
 // while META_VIDEO_ENABLED is not exactly "true" (read per call), one that is not a uuid, one
-// alongside an image (imageUrl or imageAssetId) — Meta uses the video's auto-generated thumbnail —
-// and one on a lead form create (leadFormId): the form is attached to link_data only, and the
+// alongside an imageUrl, one alongside an imageAssetId (the video's thumbnail, #1031) that is not a
+// uuid or is sent while META_VIDEO_THUMBNAIL_ENABLED is not exactly "true", and one on a lead form create (leadFormId): the form is attached to link_data only, and the
 // video_data lead-ad shape is not verified.
 // Every refusal wraps domain.ErrCreateConfigInvalid and is a PreflightRefusal, so PreflightCreate
-// answers 400 and Dispatch fails the job before any Meta request. The client re-checks the image
-// exclusion and the resolved MP4 (meta.ValidateVideoVariant).
+// answers 400 and Dispatch fails the job before any Meta request. The client re-checks the imageUrl
+// exclusion, the resolved thumbnail and the resolved MP4 (meta.ValidateVideoVariant).
 func checkMetaVideoVariants(cfg metaConfig) error {
 	for i, v := range cfg.Variants {
 		id := strings.TrimSpace(v.VideoAssetID)
@@ -275,8 +276,17 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 		if _, err := uuid.Parse(id); err != nil {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: %s is not a valid asset id", domain.ErrCreateConfigInvalid, i, domain.CallerValue(id)))
 		}
-		if strings.TrimSpace(v.ImageURL) != "" || strings.TrimSpace(v.ImageAssetID) != "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant carries no imageUrl or imageAssetId; Meta uses one of the video's auto-generated thumbnails", domain.ErrCreateConfigInvalid, i))
+		if strings.TrimSpace(v.ImageURL) != "" {
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant carries no imageUrl", domain.ErrCreateConfigInvalid, i))
+		}
+		// A stored image on a video variant is its thumbnail (#1031).
+		if thumb := strings.TrimSpace(v.ImageAssetID); thumb != "" {
+			if os.Getenv(constants.EnvMetaVideoThumbnailEnabled) != "true" {
+				return metaCreativeOptionDisabled("variants[].imageAssetId on a video variant", constants.EnvMetaVideoThumbnailEnabled)
+			}
+			if _, err := uuid.Parse(thumb); err != nil {
+				return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId: %s is not a valid asset id", domain.ErrCreateConfigInvalid, i, domain.CallerValue(thumb)))
+			}
 		}
 		if strings.TrimSpace(cfg.LeadFormID) != "" {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant cannot be combined with leadFormId; video lead ads are not supported", domain.ErrCreateConfigInvalid, i))
@@ -288,8 +298,12 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 // checkMetaFormat refuses a metaConfig.format the create cannot build (#550 gap 10): any value but
 // blank or single while META_CAROUSEL_ENABLED is not exactly "true" (read per call), a value other
 // than single or carousel, a carousel on a leadFormId create (meta.CheckCarouselLeadForm), and a carousel whose
-// variants are not 2-10 image cards with one message (meta.ValidateCarousel). A blank format is single. The client re-checks all but the gate.
+// variants are not 2-10 image cards with one message (meta.ValidateCarousel), after a linkUrl
+// checkMetaCardLinks refuses. A blank format is single. The client re-checks all but the gate.
 func checkMetaFormat(cfg metaConfig) error {
+	if err := checkMetaCardLinks(cfg); err != nil {
+		return err
+	}
 	// The gate comes first, so that while it is off no message advertises carousel as a valid
 	// value: any format other than blank or single is refused as the disabled option.
 	if v := strings.ToLower(strings.TrimSpace(cfg.Format)); v != "" && v != meta.FormatSingle &&
@@ -304,6 +318,26 @@ func checkMetaFormat(cfg metaConfig) error {
 		return err
 	}
 	return meta.ValidateCarousel(cfg.Variants)
+}
+
+// checkMetaCardLinks refuses a variant's linkUrl (#1032) while META_CAROUSEL_CARD_LINKS_ENABLED or
+// META_CAROUSEL_ENABLED is not exactly "true" (read per call), so that no message advertises carousel
+// while carousels are off, and otherwise one meta.CheckCardLinks refuses. An unknown format is left to
+// checkMetaFormat.
+func checkMetaCardLinks(cfg metaConfig) error {
+	if !slices.ContainsFunc(cfg.Variants, func(v meta.AdVariant) bool { return strings.TrimSpace(v.LinkURL) != "" }) {
+		return nil
+	}
+	if os.Getenv(constants.EnvMetaCarouselCardLinksEnabled) != "true" {
+		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselCardLinksEnabled)
+	}
+	if os.Getenv(constants.EnvMetaCarouselEnabled) != "true" {
+		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselEnabled)
+	}
+	if _, err := meta.NormalizeFormat(cfg.Format); err != nil {
+		return nil
+	}
+	return meta.CheckCardLinks(cfg.Format, cfg.Variants)
 }
 
 // metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel.
@@ -1479,41 +1513,50 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// in the `actions` list as {action_type, value}, and which action type counts is a per-campaign
 	// choice. That choice IS recorded for a campaign this service created with the conversions
 	// objective (CampaignResult.ConversionEvent, #559), so only such a campaign, and only while
-	// META_CONVERSIONS_METRICS_ENABLED is "true", has its actions read; every other campaign
-	// reports conversions as unavailable, as before. Never a guessed action type: a wrong one
+	// META_CONVERSIONS_METRICS_ENABLED is "true", has its conversions counted; every other campaign
+	// reports them as unavailable, even when the extended read (#987) requests actions. Never a guessed action type: a wrong one
 	// would publish a false zero, which the no_conversions rule would flag.
 	actionType := metaConversionActionType(campaign)
-	if actionType == "" {
-		m, err := client.GetCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow)
-		if err != nil {
-			return nil, err
-		}
-		return &model.CampaignMetrics{
-			CampaignID:        m.CampaignID,
-			Window:            window,
-			Impressions:       m.Impressions,
-			Clicks:            m.Clicks,
-			CostMicros:        m.CostMicros,
-			Ctr:               m.Ctr,
-			ConversionsStatus: model.ConversionsUnavailable,
-		}, nil
-	}
-	m, err := client.GetCampaignMetricsWithConversions(ctx, campaign.PlatformCampaignID, metaWindow, actionType)
+	extended := os.Getenv(constants.EnvMetaExtendedMetricsEnabled) == "true"
+	m, err := client.ReadCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow, meta.MetricsOptions{ConversionActionType: actionType, Extended: extended})
 	if err != nil {
 		return nil, err
 	}
-	// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
-	// clicks into no_conversions, as for every other channel.
-	return &model.CampaignMetrics{
+	out := &model.CampaignMetrics{
 		CampaignID:        m.CampaignID,
 		Window:            window,
 		Impressions:       m.Impressions,
 		Clicks:            m.Clicks,
 		CostMicros:        m.CostMicros,
 		Ctr:               m.Ctr,
-		Conversions:       m.Conversions,
-		ConversionsStatus: model.ConversionsReported,
-	}, nil
+		ConversionsStatus: model.ConversionsUnavailable,
+		// #987; nil unless META_EXTENDED_METRICS_ENABLED is "true".
+		Reach:            m.Reach,
+		Frequency:        m.Frequency,
+		LandingPageViews: m.LandingPageViews,
+	}
+	if actionType != "" {
+		// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
+		// clicks into no_conversions, as for every other channel.
+		out.Conversions, out.ConversionsStatus = m.Conversions, model.ConversionsReported
+	}
+	// Leads only where the ads carry an instant form: on any other campaign a 0 would read as a
+	// form nobody filled in.
+	if metaUsesLeadForm(campaign) {
+		out.Leads = m.OnFacebookLeads
+	}
+	return out, nil
+}
+
+// metaUsesLeadForm reports whether the row's create result records the instant form its ads carry
+// (meta.CampaignResult.LeadFormID). The config snapshot is not used: a caller can replace it, which
+// would hide real leads or publish a false zero. A row created before #987 records no form.
+func metaUsesLeadForm(campaign *model.Campaign) bool {
+	if campaign == nil || len(campaign.Result) == 0 {
+		return false
+	}
+	var blob meta.CampaignResult
+	return json.Unmarshal(campaign.Result, &blob) == nil && blob.LeadFormID != ""
 }
 
 // metaConversionActionType returns the Insights action_type whose count is this campaign's
@@ -1722,6 +1765,7 @@ func metaSnapshotConfig(cfg metaConfig) metaConfig {
 		for i := range snapshot.Variants {
 			v := &snapshot.Variants[i]
 			v.ImageURL = sanitizeSnapshotURL(cfg.Variants[i].ImageURL)
+			v.LinkURL = sanitizeSnapshotURL(cfg.Variants[i].LinkURL)
 			v.PrimaryText = sanitizeSnapshotText(cfg.Variants[i].PrimaryText)
 			v.Headline = sanitizeSnapshotText(cfg.Variants[i].Headline)
 			v.Description = sanitizeSnapshotText(cfg.Variants[i].Description)
@@ -2097,7 +2141,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return err
 	}
-	// The video variants (#550 gap 9): the gate, the id shape and no image alongside.
+	// The video variants (#550 gap 9): the gates, the ids' shape and no imageUrl alongside.
 	if err := checkMetaVideoVariants(cfg); err != nil {
 		return err
 	}
@@ -2302,7 +2346,7 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 			}
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s must be a string", domain.ErrCreateConfigInvalid, quoteKey(k)))
 		}
-		// variants[].videoAssetId (#550 gap 9): a wrong-typed one would decode to "" here, skip the
+		// variants[].videoAssetId (#550 gap 9) and linkUrl (#1032): a wrong-typed one would decode to "" here, skip the
 		// video gate and its 400, and fail the job only in Dispatch's strict decode.
 		if strings.EqualFold(k, "variants") {
 			var variants []map[string]json.RawMessage
@@ -2310,11 +2354,27 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 				continue
 			}
 			for i, v := range variants {
+				hasVideo, badImage := false, false
 				for vk, vraw := range v {
 					var str string
-					if strings.EqualFold(vk, "videoAssetId") && !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil {
-						return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+					wrongType := !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil
+					switch {
+					case strings.EqualFold(vk, "videoAssetId"):
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+						}
+						hasVideo = hasVideo || strings.TrimSpace(str) != ""
+					case strings.EqualFold(vk, "linkUrl"):
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].linkUrl must be a string", domain.ErrCreateConfigInvalid, i))
+						}
+					case strings.EqualFold(vk, "imageAssetId"):
+						badImage = badImage || wrongType
 					}
+				}
+				// The same hole for a video's thumbnail (#1031).
+				if hasVideo && badImage {
+					return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId must be a string", domain.ErrCreateConfigInvalid, i))
 				}
 			}
 		}

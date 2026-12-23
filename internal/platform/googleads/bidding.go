@@ -117,11 +117,22 @@ type maximizeConversions struct {
 // standalone one with the same error, so the choice is per channel, never global. No
 // omitempty: this arm is rendered only when a target exists, and the target is its content.
 //
-// VERSION-SCOPED to v23: settingsQueryFields (campaign_settings.go) records target_cpa.*
-// leaving the selectable set in v25, so a client API version bump must re-probe this
-// payload on Demand Gen and Display before trusting it.
+// VERSION-SCOPED: probed at v23 only. Campaign.target_cpa is still in the v26 reference and
+// no v24-v26 release note changes it, but a client API version bump must re-probe this
+// payload on Demand Gen and Display before trusting it; the v26 probe is listed on #996.
 type targetCPA struct {
 	TargetCpaMicros int64 `json:"targetCpaMicros"`
+}
+
+// targetROAS is `campaign.target_roas`, the standalone strategy the note at the top of this file
+// says Google folded into maximizeConversionValue. Demand Gen is the only channel this client
+// sends it on, and only while GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8, #1002): the standalone
+// form is the one Demand Gen accepted for target CPA (see targetCPA), so it is the documented
+// shape built first. NOT PROBED: the validateOnly probe of this payload, the folded form and a
+// control is listed on #1002, and the flag stays off until it passes. No omitempty: this arm is
+// rendered only when a target exists.
+type targetROAS struct {
+	TargetRoas float64 `json:"targetRoas"`
 }
 
 // maximizeConversionValue is `campaign.maximize_conversion_value`, with the same
@@ -145,9 +156,12 @@ type biddingFields struct {
 	MaximizeConversions     *maximizeConversions     `json:"maximizeConversions,omitempty"`
 	MaximizeConversionValue *maximizeConversionValue `json:"maximizeConversionValue,omitempty"`
 	// TargetCpa is set on Demand Gen and Display only; see targetCPA and
-	// biddingPlan.standaloneTargetCPA. Probed at v23 only: settingsQueryFields (campaign_settings.go) records target_cpa.*
-	// leaving the selectable set in v25, so a version bump must re-probe it (see targetCPA).
+	// biddingPlan.standaloneTargetCPA. Probed at v23 only; the v26 re-probe is listed on #996
+	// (see targetCPA).
 	TargetCpa *targetCPA `json:"targetCpa,omitempty"`
+	// TargetRoas is set on Demand Gen only, behind GOOGLE_ADS_DG_TARGET_ROAS_ENABLED; see
+	// targetROAS and biddingPlan.standaloneTargetROAS.
+	TargetRoas *targetROAS `json:"targetRoas,omitempty"`
 }
 
 // biddingPlan is the validated, resolved bidding intent: which strategy, its target if it
@@ -173,6 +187,10 @@ type biddingPlan struct {
 	// the channels whose probes refused the folded form; Search and Performance Max refuse
 	// the standalone form instead (see targetCPA).
 	standaloneTargetCPA bool
+	// standaloneTargetROAS renders a target ROAS as the standalone `targetRoas` strategy rather
+	// than as maximizeConversionValue.targetRoas. Set on Demand Gen only (C8), which reaches a
+	// target ROAS only with GOOGLE_ADS_DG_TARGET_ROAS_ENABLED on; see targetROAS.
+	standaloneTargetROAS bool
 }
 
 // fields renders the plan as the payload half of a campaign create. Exactly one strategy
@@ -191,6 +209,10 @@ func (p biddingPlan) fields() biddingFields {
 		}
 		f.MaximizeConversions = &maximizeConversions{TargetCpaMicros: p.targetCPAMicros}
 	case biddingMaximizeConversionValue, biddingTargetROAS:
+		if p.standaloneTargetROAS && p.targetROAS != 0 {
+			f.TargetRoas = &targetROAS{TargetRoas: p.targetROAS}
+			break
+		}
 		f.MaximizeConversionValue = &maximizeConversionValue{TargetRoas: p.targetROAS}
 	}
 	return f
@@ -270,16 +292,31 @@ func defaultBiddingStrategy(kind string) string {
 // BIDDING_STRATEGY_TYPE_INCOMPATIBLE_WITH_SHARED_BUDGET for DEMAND_GEN + maximizeConversions,
 // and that refusal was about a SHARED budget, not the channel; see the note in demandgen.go.
 //
-// TARGET ROAS IS REFUSED because it was not probed: the accepted maximize-conversion-value
-// payload carried no target, and the folded target CPA is refused here, so the folded
-// targetRoas cannot be assumed to pass. validateBiddingPlan refuses `target-roas` (absent
-// from this set) and a TargetROAS under `maximize-conversion-value` on this channel.
-// Widening this set is a live-API question, not a code-reading one.
+// TARGET ROAS is not probed: the accepted maximize-conversion-value payload carried no target,
+// and the folded target CPA is refused here, so the folded targetRoas cannot be assumed to pass.
+// It is offered only while GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8, #1002;
+// demandGenBiddingStrategiesWithTargetROAS), sent as the standalone `targetRoas` (see
+// targetROAS). With the flag off validateBiddingPlan refuses `target-roas` (absent from this
+// set) and a TargetROAS under `maximize-conversion-value` on this channel, as before.
 var demandGenBiddingStrategies = map[string]bool{
 	biddingMaximizeClicks:          true,
 	biddingMaximizeConversions:     true,
 	biddingTargetCPA:               true,
 	biddingMaximizeConversionValue: true,
+}
+
+// demandGenBiddingStrategiesWithTargetROAS is demandGenBiddingStrategies plus target ROAS, the
+// set while GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8).
+var demandGenBiddingStrategiesWithTargetROAS = unionStrategies(demandGenBiddingStrategies,
+	map[string]bool{biddingTargetROAS: true})
+
+// demandGenStrategies is Demand Gen's set for this deployment: targetROAS is
+// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED, passed in by the dispatcher.
+func demandGenStrategies(targetROAS bool) map[string]bool {
+	if targetROAS {
+		return demandGenBiddingStrategiesWithTargetROAS
+	}
+	return demandGenBiddingStrategies
 }
 
 // performanceMaxBiddingStrategies is the set this client will send on PERFORMANCE_MAX.
@@ -335,19 +372,21 @@ var videoBiddingStrategies = map[string]bool{
 // published support for them is not in doubt — a standard Display campaign takes the
 // portfolio strategies the Search channel takes, less the manual one.
 //
-// MANUAL CPC IS THE DELIBERATE OMISSION, and it is the one refusal in this package that
+// MANUAL CPC WAS THE DELIBERATE OMISSION, and it was the one refusal in this package that
 // is NOT a restatement of an upstream rule. Google accepts manualCpc on a Display
-// campaign. This client refuses it because its DISPLAY AD GROUP PAYLOAD CARRIES NO BID:
-// displayAdGroupCreate has no cpcBidMicros field, and the preflight refuses CPCBid on
-// every non-Search channel, so a manual-CPC Display campaign created from here would go
-// live bidding a number nobody supplied. That is the same shape of reasoning the campaign
+// campaign. This client refused it because its DISPLAY AD GROUP PAYLOAD CARRIED NO BID:
+// displayAdGroupCreate had no cpcBidMicros field, and the preflight refused CPCBid on
+// every non-Search channel, so a manual-CPC Display campaign created from here would have
+// gone live bidding a number nobody supplied. That is the same shape of reasoning the campaign
 // negative-keyword fence uses about Performance Max — Google accepts the thing; this
 // client does not create it — and it is stated as a client limitation rather than dressed
 // up as an upstream rule, because the two are not interchangeable and a reader widening
 // this set later needs to know which one they are arguing with.
 //
-// Closing it is an implementation question, not an API one: give the ad group a bid field
-// and admit manualCpc here. Until then it is a named gap.
+// C9 (#1006) closed it at create: the ad group now carries cpcBidMicros, and
+// displayBiddingStrategiesWithManualCPC admits manualCpc behind
+// GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED. This set, without it, is still what the flag-off
+// create and the live bid strategy change use.
 var displayBiddingStrategies = map[string]bool{
 	biddingMaximizeClicks:          true,
 	biddingMaximizeConversions:     true,
@@ -355,6 +394,14 @@ var displayBiddingStrategies = map[string]bool{
 	biddingMaximizeConversionValue: true,
 	biddingTargetROAS:              true,
 }
+
+// displayBiddingStrategiesWithManualCPC is displayBiddingStrategies plus manual CPC, the set a
+// Display CREATE takes while GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED is on (C9, #1006), now that
+// the Display ad group carries cpcBidMicros. NOT PROBED: the probe is listed on #1006. The live
+// bid strategy change keeps displayBiddingStrategies, because it would switch a campaign whose
+// ad groups may carry no bid.
+var displayBiddingStrategiesWithManualCPC = unionStrategies(displayBiddingStrategies,
+	map[string]bool{biddingManualCPC: true})
 
 // searchBiddingStrategies is the set this client will send on SEARCH — every strategy it
 // offers. Search is the channel the manual and the automated strategies were both designed
@@ -452,13 +499,16 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	var allowed map[string]bool
 	switch kind {
 	case campaignKindDemandGen:
-		allowed = demandGenBiddingStrategies
+		allowed = demandGenStrategies(in.DemandGenTargetROAS)
 	case campaignKindPerformanceMax:
 		allowed = performanceMaxBiddingStrategies
 	case campaignKindVideo:
 		allowed = videoBiddingStrategies
 	case campaignKindDisplay:
 		allowed = displayBiddingStrategies
+		if in.DisplayManualCPC {
+			allowed = displayBiddingStrategiesWithManualCPC
+		}
 	default:
 		allowed = searchBiddingStrategies
 	}
@@ -479,10 +529,19 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		// would have to be found and extended again by whoever adds the sixth.
 		reason := "which is the only combination verified against the live API; the others were rejected AFTER the budget was created"
 		if kind == campaignKindDemandGen {
-			reason = "the set verified by validateOnly probes; target ROAS was not probed on this channel, and an unverified strategy fails AFTER the budget is created"
+			// The target ROAS clause follows the same flag value that chose `allowed`, so the
+			// message never calls target ROAS off while listing it.
+			roasNote := "target ROAS was not probed on this channel and is off on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED)"
+			if in.DemandGenTargetROAS {
+				roasNote = "target ROAS is enabled on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED) but not yet probed"
+			}
+			reason = "the set verified by validateOnly probes; " + roasNote + ", and an unverified strategy fails AFTER the budget is created"
 		}
 		if kind == campaignKindDisplay {
-			reason = "the automated strategies verified by a validateOnly probe; manual CPC is refused because this client's Display ad group carries no bid to send, not because Google refuses it"
+			reason = "the automated strategies verified by a validateOnly probe; manual CPC is off on this deployment (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED), not refused by Google"
+			if in.DisplayManualCPC {
+				reason = "the automated strategies verified by a validateOnly probe, and manual CPC, enabled on this deployment (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED) but not yet probed"
+			}
 		}
 		if !biddingSetIsLiveVerified(kind) {
 			reason = "a set read off Google's published documentation for this channel; this client has NOT yet verified it against the live API, and sending an unverified strategy fails AFTER the budget is created"
@@ -503,8 +562,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// BEFORE the strategy-carries-a-target arms: under any strategy, the answer on this
 	// channel is "omit it", and the generic arm would send a caller on maximize-clicks to a
 	// strategy that refuses the same target, one mistake in two round trips.
-	if in.TargetROAS != 0 && kind == campaignKindDemandGen {
-		return biddingPlan{}, fmt.Errorf("google-ads: a target ROAS is not supported on %s (this client has verified %q there only without a target); omit TargetROAS", kind, biddingMaximizeConversionValue)
+	// With GOOGLE_ADS_DG_TARGET_ROAS_ENABLED on (C8) the target is accepted and sent as the
+	// standalone targetRoas (standaloneTargetROAS below), so this refusal applies only while off.
+	if in.TargetROAS != 0 && kind == campaignKindDemandGen && !in.DemandGenTargetROAS {
+		return biddingPlan{}, fmt.Errorf("google-ads: a target ROAS is not supported on %s on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is off; this client has verified %q there only without a target); omit TargetROAS", kind, biddingMaximizeConversionValue)
 	}
 	takesCPA := strategy == biddingMaximizeConversions || strategy == biddingTargetCPA
 	takesROAS := strategy == biddingMaximizeConversionValue || strategy == biddingTargetROAS
@@ -541,8 +602,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// forgiving: the operator who set a 2.50 ceiling and then switched the campaign to
 	// Maximize Conversions gets no signal at all that their ceiling stopped applying, and
 	// the readback reports a bid the campaign does not honour. The refusal costs nothing —
-	// a caller who wants their bid honoured names manual-cpc, which is also the default.
-	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups)) {
+	// a caller who wants their bid honoured names manual-cpc, which is also Search's default (on
+	// Display it is reachable only behind GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED, whose flag-off
+	// refusal of any bid comes earlier in the preflight).
+	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups) || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) {
 		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is ignored by the %q bidding strategy (Google keeps the ad-group bid but never bids it while the campaign bids automatically); omit the CPC bid, or use %q", strategy, biddingManualCPC)
 	}
 	// A KEYWORD's own bid (G8, #869) is refused for the same reason: Google stores a
@@ -590,6 +653,8 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		targetROAS:          targetROAS,
 		conversionActions:   conversionActions,
 		standaloneTargetCPA: kind == campaignKindDemandGen || kind == campaignKindDisplay,
+		// Reached with a target only while the Demand Gen flag is on; see the refusal above.
+		standaloneTargetROAS: kind == campaignKindDemandGen,
 	}, nil
 }
 
@@ -598,6 +663,16 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 // strategy check that looked only at the campaign field would accept exactly the
 // multi-ad-group create whose per-group bids are the ones being silently ignored.
 func adGroupsCarryCPCBid(groups []AdGroupSpec) bool {
+	for _, g := range groups {
+		if g.CPCBid != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// displayAdGroupsCarryCPCBid is adGroupsCarryCPCBid for the Display ad group list (C9).
+func displayAdGroupsCarryCPCBid(groups []DisplayAdGroup) bool {
 	for _, g := range groups {
 		if g.CPCBid != 0 {
 			return true

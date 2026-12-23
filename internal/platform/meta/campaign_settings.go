@@ -30,8 +30,9 @@ var ErrAdSetNotInCampaign = errors.New("meta: the recorded ad set belongs to a d
 const settingsCampaignFields = "id,name,status,account_id,objective,daily_budget,lifetime_budget,bid_strategy"
 
 // settingsAdSetFields is the ad set field set the readback asks for: the budget, flight and bid
-// strategy the create path sets ON THE AD SET, plus campaign_id to prove which campaign it is in.
-const settingsAdSetFields = "id,campaign_id,daily_budget,lifetime_budget,start_time,end_time,bid_strategy"
+// strategy the create path sets ON THE AD SET, plus campaign_id to prove which campaign it is in
+// and the ad set's own status, which the end-date update checks (#979).
+const settingsAdSetFields = "id,campaign_id,status,daily_budget,lifetime_budget,start_time,end_time,bid_strategy"
 
 // settingsAdSetTargetingFields is added to settingsAdSetFields when the caller asks for the
 // targeting readback (#550): the ad set's targeting spec (whose geo_locations carry the regions and
@@ -60,7 +61,9 @@ type CampaignSettings struct {
 
 // AdSetSettings is the configuration the create path writes onto the ad set.
 type AdSetSettings struct {
-	ID            string
+	ID string
+	// Status is the ad set's OWN configured status, not the campaign's.
+	Status        *string
 	DailyMinor    *int64
 	LifetimeMinor *int64
 	// StartTime / EndTime are raw Graph timestamps ("2026-08-01T00:00:00+0000"), parsed by the
@@ -108,6 +111,7 @@ type campaignSettingsWire struct {
 type adSetSettingsWire struct {
 	ID             *string `json:"id"`
 	CampaignID     *string `json:"campaign_id"`
+	Status         *string `json:"status"`
 	DailyBudget    *string `json:"daily_budget"`
 	LifetimeBudget *string `json:"lifetime_budget"`
 	StartTime      *string `json:"start_time"`
@@ -215,7 +219,7 @@ func (c *Client) getCampaignSettings(ctx context.Context, campaignID, adSetID st
 	if ad.CampaignID == nil || *ad.CampaignID != campaignID {
 		return nil, fmt.Errorf("meta campaign settings read for %s: ad set %s: %w", campaignID, adSetID, ErrAdSetNotInCampaign)
 	}
-	as := &AdSetSettings{ID: adSetID, StartTime: ad.StartTime, EndTime: ad.EndTime, BidStrategy: ad.BidStrategy}
+	as := &AdSetSettings{ID: adSetID, Status: ad.Status, StartTime: ad.StartTime, EndTime: ad.EndTime, BidStrategy: ad.BidStrategy}
 	var bad bool
 	as.DailyMinor = parseOptionalMinorUnits(ad.DailyBudget, &bad)
 	as.LifetimeMinor = parseOptionalMinorUnits(ad.LifetimeBudget, &bad)

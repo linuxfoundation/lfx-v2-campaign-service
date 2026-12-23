@@ -190,6 +190,31 @@ type CreateRedditAdsRetargetingAudienceRequestBody struct {
 	CampaignIds []string `form:"campaign_ids,omitempty" json:"campaign_ids,omitempty" xml:"campaign_ids,omitempty"`
 }
 
+// ForecastLinkedinAdsAudienceRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP request body.
+type ForecastLinkedinAdsAudienceRequestBody struct {
+	// The urn of each linkedInConfig.geoTargets entry (urn:li:geo:<id>, as the
+	// locations typeahead returns). Repeats are dropped.
+	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
+	// linkedInConfig.locationFacet: locations (recent or permanent location, the
+	// default) or profileLocations (permanent location only)
+	LocationFacet *string `form:"location_facet,omitempty" json:"location_facet,omitempty" xml:"location_facet,omitempty"`
+	// linkedInConfig.targeting, exactly as the create will send it
+	Targeting *LinkedinTargetingUpdateRequestBody `form:"targeting,omitempty" json:"targeting,omitempty" xml:"targeting,omitempty"`
+	// linkedInConfig.employerExclusions, exactly as the create will send it (the
+	// self-serve ConfigMap list), so the count leaves out the same employers. A
+	// null or empty entry is refused, as the create refuses it. Unknown keys
+	// anywhere in the body are refused, as the create refuses them in
+	// linkedInConfig.targeting.
+	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
+	// Also price the campaign the create would make (#1005): the suggested bid,
+	// bid limits and daily budget limits for this audience. Off unless
+	// LINKEDIN_ADS_SUGGESTED_BID_ENABLED is "true" (400). Omit for the audience
+	// size only.
+	BidPricing *LinkedinAdsBidPricingRequestRequestBody `form:"bid_pricing,omitempty" json:"bid_pricing,omitempty" xml:"bid_pricing,omitempty"`
+}
+
 // CreateHubspotCampaignRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service "create-hubspot-campaign"
 // endpoint HTTP request body.
@@ -1132,10 +1157,11 @@ type ListMicrosoftAdsConversionGoalsResponseBody struct {
 type GetMetaAdsAudienceResponseBody struct {
 	// The reporting window these counters cover
 	Window string `form:"window" json:"window" xml:"window"`
-	// Every bucket across both breakdowns, discriminated by `dimension`. Ordered
-	// by dimension (age_gender, then placement) then impressions descending.
+	// Every bucket across the breakdowns read, discriminated by `dimension`.
+	// Ordered by dimension (the requested `dimensions` order; age_gender, then
+	// placement, by default) then impressions descending.
 	Buckets []*MetaAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
-	// How many buckets are in `buckets`, across both dimensions. Each dimension
+	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing any counter across
 	// dimensions double-counts it — total within one dimension only.
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
@@ -1304,6 +1330,23 @@ type SearchLinkedinAdsTargetingEntitiesResponseBody struct {
 	Entities []*LinkedinAdsTargetingEntityResponseBody `form:"entities" json:"entities" xml:"entities"`
 	// How many entities are in `entities`
 	EntityCount int `form:"entity_count" json:"entity_count" xml:"entity_count"`
+}
+
+// ForecastLinkedinAdsAudienceResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body.
+type ForecastLinkedinAdsAudienceResponseBody struct {
+	// true when LinkedIn reports fewer than minimum_audience members (it answers 0
+	// then, to protect member privacy, and a campaign under it does not run): show
+	// "under 300", not a count
+	BelowMinimum bool `form:"below_minimum" json:"below_minimum" xml:"below_minimum"`
+	// LinkedIn's estimate of the members the targeting matches, a rounded
+	// approximation (Audience Counts total). Absent when below_minimum: never 0.
+	AudienceCount *int64 `form:"audience_count,omitempty" json:"audience_count,omitempty" xml:"audience_count,omitempty"`
+	// LinkedIn's documented minimum audience for a campaign to run
+	MinimumAudience int `form:"minimum_audience" json:"minimum_audience" xml:"minimum_audience"`
+	// Present exactly when the request asked for bid_pricing
+	BidPricing *LinkedinAdsBidPricingResponseBody `form:"bid_pricing,omitempty" json:"bid_pricing,omitempty" xml:"bid_pricing,omitempty"`
 }
 
 // GetMicrosoftAdsKeywordsResponseBody is the type of the
@@ -6265,6 +6308,83 @@ type SearchLinkedinAdsTargetingEntitiesUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ForecastLinkedinAdsAudienceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "BadRequest" error.
+type ForecastLinkedinAdsAudienceBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ForecastLinkedinAdsAudienceServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ForecastLinkedinAdsAudienceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ForecastLinkedinAdsAudienceForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "Forbidden" error.
+type ForecastLinkedinAdsAudienceForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ForecastLinkedinAdsAudienceInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ForecastLinkedinAdsAudienceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ForecastLinkedinAdsAudienceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "NotFound" error.
+type ForecastLinkedinAdsAudienceNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ForecastLinkedinAdsAudienceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ForecastLinkedinAdsAudienceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetMicrosoftAdsKeywordsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "get-microsoft-ads-keywords"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -8414,7 +8534,8 @@ type MicrosoftAdsConversionGoalResponseBody struct {
 // types.
 type MetaAdsAudienceBucketResponseBody struct {
 	// Which breakdown this bucket belongs to: age_gender (Meta's combined
-	// age,gender breakdown) or placement (publisher_platform,platform_position)
+	// age,gender breakdown), placement (publisher_platform,platform_position),
+	// country, region, device (Meta's device_platform) or hour (hour of day)
 	Dimension string `form:"dimension" json:"dimension" xml:"dimension"`
 	// Meta's age bucket, verbatim (e.g. 25-34, 65+, Unknown). Present only on
 	// age_gender buckets.
@@ -8428,6 +8549,11 @@ type MetaAdsAudienceBucketResponseBody struct {
 	// Meta's placement within the publisher platform, verbatim (e.g. feed,
 	// instagram_stories). Present only on placement buckets.
 	PlatformPosition *string `form:"platform_position,omitempty" json:"platform_position,omitempty" xml:"platform_position,omitempty"`
+	// The segment of a country, region, device or hour bucket (#1003), verbatim
+	// from Meta: a country code, a region name, a device platform (e.g.
+	// mobile_app, desktop), or an hour of the day in the ad account's time zone
+	// (e.g. 09:00:00 - 09:59:59). Present only on those buckets.
+	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// Impressions over the window
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
 	// Clicks over the window
@@ -8604,6 +8730,46 @@ type LinkedinAdsTargetingEntityResponseBody struct {
 	// LinkedIn's display name for the entity (en_US). Not an identifier; for
 	// locations, the label of the geoTargets entry.
 	Name string `form:"name" json:"name" xml:"name"`
+}
+
+// LinkedinAdsBidPricingResponseBody is used to define fields on response body
+// types.
+type LinkedinAdsBidPricingResponseBody struct {
+	// The ad account the price was asked on
+	AdAccountID string `form:"ad_account_id" json:"ad_account_id" xml:"ad_account_id"`
+	// campaignType sent (SPONSORED_UPDATES or TEXT_AD)
+	CampaignType string `form:"campaign_type" json:"campaign_type" xml:"campaign_type"`
+	// bidType sent: the create's costType (CPM or CPC)
+	BidType string `form:"bid_type" json:"bid_type" xml:"bid_type"`
+	// objectiveType sent
+	ObjectiveType string `form:"objective_type" json:"objective_type" xml:"objective_type"`
+	// optimizationTargetType sent
+	OptimizationTargetType string `form:"optimization_target_type" json:"optimization_target_type" xml:"optimization_target_type"`
+	// suggestedBid.default: the suggested bid
+	SuggestedBid *LinkedinAdsMoneyResponseBody `form:"suggested_bid,omitempty" json:"suggested_bid,omitempty" xml:"suggested_bid,omitempty"`
+	// suggestedBid.min: low end of the suggested range
+	SuggestedBidMin *LinkedinAdsMoneyResponseBody `form:"suggested_bid_min,omitempty" json:"suggested_bid_min,omitempty" xml:"suggested_bid_min,omitempty"`
+	// suggestedBid.max: high end of the suggested range
+	SuggestedBidMax *LinkedinAdsMoneyResponseBody `form:"suggested_bid_max,omitempty" json:"suggested_bid_max,omitempty" xml:"suggested_bid_max,omitempty"`
+	// bidLimits.min: below it delivery may be poor (Sponsored Updates) or the bid
+	// is refused (Text Ads)
+	BidLimitMin *LinkedinAdsMoneyResponseBody `form:"bid_limit_min,omitempty" json:"bid_limit_min,omitempty" xml:"bid_limit_min,omitempty"`
+	// bidLimits.max: the largest bid allowed
+	BidLimitMax *LinkedinAdsMoneyResponseBody `form:"bid_limit_max,omitempty" json:"bid_limit_max,omitempty" xml:"bid_limit_max,omitempty"`
+	// dailyBudgetLimits.default
+	DailyBudgetDefault *LinkedinAdsMoneyResponseBody `form:"daily_budget_default,omitempty" json:"daily_budget_default,omitempty" xml:"daily_budget_default,omitempty"`
+	// dailyBudgetLimits.min
+	DailyBudgetMin *LinkedinAdsMoneyResponseBody `form:"daily_budget_min,omitempty" json:"daily_budget_min,omitempty" xml:"daily_budget_min,omitempty"`
+	// dailyBudgetLimits.max
+	DailyBudgetMax *LinkedinAdsMoneyResponseBody `form:"daily_budget_max,omitempty" json:"daily_budget_max,omitempty" xml:"daily_budget_max,omitempty"`
+}
+
+// LinkedinAdsMoneyResponseBody is used to define fields on response body types.
+type LinkedinAdsMoneyResponseBody struct {
+	// Decimal amount as LinkedIn wrote it
+	Amount string `form:"amount" json:"amount" xml:"amount"`
+	// ISO-4217 currency code
+	CurrencyCode string `form:"currency_code" json:"currency_code" xml:"currency_code"`
 }
 
 // MicrosoftAdsAudienceBucketResponseBody is used to define fields on response
@@ -9068,6 +9234,19 @@ type LinkedinEngagementResponseBody struct {
 	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
 	// reach read never fails the row. Unique members do not add up across rows.
 	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
+	// Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER's
+	// profile (not a company page) from the ad. LinkedIn reports it only for
+	// Sponsored Updates such as Thought Leader Ads, and member follower ads. Read
+	// in a separate best-effort call made only where the deployment enables it
+	// (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made,
+	// failed or could not be trusted, or LinkedIn reported no count. Never 0 for
+	// missing.
+	MemberFollows *int64 `form:"member_follows,omitempty" json:"member_follows,omitempty" xml:"member_follows,omitempty"`
+	// Ad Analytics memberProfileClicks (#1008): clicks on the profile of the
+	// member whose post the ad sponsors (not a company page). LinkedIn reports it
+	// only for Sponsored Updates such as Thought Leader Ads. Otherwise on
+	// member_follows' terms.
+	MemberProfileClicks *int64 `form:"member_profile_clicks,omitempty" json:"member_profile_clicks,omitempty" xml:"member_profile_clicks,omitempty"`
 	// Average impressions per member reached: the row's impressions / reach over
 	// the same window. ABSENT whenever reach is absent or 0.
 	Frequency *float64 `form:"frequency,omitempty" json:"frequency,omitempty" xml:"frequency,omitempty"`
@@ -9773,6 +9952,42 @@ type HubspotConnectionConfigRequestBody struct {
 type HubspotCredentialsRequestBody struct {
 	// HubSpot private app token
 	PrivateAppToken *string `form:"private_app_token,omitempty" json:"private_app_token,omitempty" xml:"private_app_token,omitempty"`
+}
+
+// LinkedinTargetingUpdateRequestBody is used to define fields on request body
+// types.
+type LinkedinTargetingUpdateRequestBody struct {
+	// ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets:
+	// skills, groups, industries, titles, seniorities, jobFunctions, employers,
+	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
+	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
+	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies.
+	Include []map[string][]string `form:"include,omitempty" json:"include,omitempty" xml:"include,omitempty"`
+	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
+	// include-only.
+	Exclude map[string][]string `form:"exclude,omitempty" json:"exclude,omitempty" xml:"exclude,omitempty"`
+}
+
+// LinkedinAdsBidPricingRequestRequestBody is used to define fields on request
+// body types.
+type LinkedinAdsBidPricingRequestRequestBody struct {
+	// linkedInConfig.adAccountId: the ad account the create would use. Omit for
+	// the connection's account.
+	AdAccountID *string `form:"ad_account_id,omitempty" json:"ad_account_id,omitempty" xml:"ad_account_id,omitempty"`
+	// linkedInConfig.format; omit for single_image
+	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
+	// linkedInConfig.objective; omit to let the bidding strategy decide, as the
+	// create does
+	Objective *string `form:"objective,omitempty" json:"objective,omitempty" xml:"objective,omitempty"`
+	// linkedInConfig.awarenessGoal, with objective brand_awareness only
+	AwarenessGoal *string `form:"awareness_goal,omitempty" json:"awareness_goal,omitempty" xml:"awareness_goal,omitempty"`
+	// linkedInConfig.bidding.strategy: automatic or manual
+	BiddingStrategy *string `form:"bidding_strategy,omitempty" json:"bidding_strategy,omitempty" xml:"bidding_strategy,omitempty"`
+	// The daily budget in USD LinkedIn sizes the suggestion for, checked as a
+	// create's daily budget (rounded to cents, then at least 10). Omit to send
+	// none.
+	DailyBudget *float64 `form:"daily_budget,omitempty" json:"daily_budget,omitempty" xml:"daily_budget,omitempty"`
 }
 
 // NewCreateGoogleAdsResponseBody builds the HTTP response body from the result
@@ -10896,6 +11111,21 @@ func NewSearchLinkedinAdsTargetingEntitiesResponseBody(res *lfxv2campaignservice
 		}
 	} else {
 		body.Entities = []*LinkedinAdsTargetingEntityResponseBody{}
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceResponseBody builds the HTTP response body
+// from the result of the "forecast-linkedin-ads-audience" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceResponseBody(res *lfxv2campaignserviceconnections.LinkedinAdsAudienceForecast) *ForecastLinkedinAdsAudienceResponseBody {
+	body := &ForecastLinkedinAdsAudienceResponseBody{
+		BelowMinimum:    res.BelowMinimum,
+		AudienceCount:   res.AudienceCount,
+		MinimumAudience: res.MinimumAudience,
+	}
+	if res.BidPricing != nil {
+		body.BidPricing = marshalLfxv2campaignserviceconnectionsLinkedinAdsBidPricingToLinkedinAdsBidPricingResponseBody(res.BidPricing)
 	}
 	return body
 }
@@ -16548,6 +16778,83 @@ func NewSearchLinkedinAdsTargetingEntitiesUnauthorizedResponseBody(res *lfxv2cam
 	return body
 }
 
+// NewForecastLinkedinAdsAudienceBadRequestResponseBody builds the HTTP
+// response body from the result of the "forecast-linkedin-ads-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ForecastLinkedinAdsAudienceBadRequestResponseBody {
+	body := &ForecastLinkedinAdsAudienceBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "forecast-linkedin-ads-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ForecastLinkedinAdsAudienceServiceUnavailableResponseBody {
+	body := &ForecastLinkedinAdsAudienceServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceForbiddenResponseBody builds the HTTP response
+// body from the result of the "forecast-linkedin-ads-audience" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *ForecastLinkedinAdsAudienceForbiddenResponseBody {
+	body := &ForecastLinkedinAdsAudienceForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "forecast-linkedin-ads-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ForecastLinkedinAdsAudienceInternalServerErrorResponseBody {
+	body := &ForecastLinkedinAdsAudienceInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceNotFoundResponseBody builds the HTTP response
+// body from the result of the "forecast-linkedin-ads-audience" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ForecastLinkedinAdsAudienceNotFoundResponseBody {
+	body := &ForecastLinkedinAdsAudienceNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudiencePayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "forecast-linkedin-ads-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudiencePayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody {
+	body := &ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "forecast-linkedin-ads-audience"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ForecastLinkedinAdsAudienceUnauthorizedResponseBody {
+	body := &ForecastLinkedinAdsAudienceUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetMicrosoftAdsKeywordsBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-microsoft-ads-keywords" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -19086,10 +19393,11 @@ func NewListMicrosoftAdsConversionGoalsPayload(projectID string, bearerToken *st
 
 // NewGetMetaAdsAudiencePayload builds a lfx-v2-campaign-service-connections
 // service get-meta-ads-audience endpoint payload.
-func NewGetMetaAdsAudiencePayload(projectID string, window *string, bearerToken *string) *lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload {
+func NewGetMetaAdsAudiencePayload(projectID string, window *string, dimensions []string, bearerToken *string) *lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload {
 	v := &lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v
@@ -19185,6 +19493,33 @@ func NewSearchLinkedinAdsTargetingEntitiesPayload(projectID string, facet string
 	v.ProjectID = projectID
 	v.Facet = facet
 	v.Query = query
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudiencePayload builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint payload.
+func NewForecastLinkedinAdsAudiencePayload(body *ForecastLinkedinAdsAudienceRequestBody, projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ForecastLinkedinAdsAudiencePayload {
+	v := &lfxv2campaignserviceconnections.ForecastLinkedinAdsAudiencePayload{
+		LocationFacet: body.LocationFacet,
+	}
+	v.GeoTargets = make([]string, len(body.GeoTargets))
+	for i, val := range body.GeoTargets {
+		v.GeoTargets[i] = val
+	}
+	v.Targeting = unmarshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignserviceconnectionsLinkedinTargetingUpdate(body.Targeting)
+	if body.EmployerExclusions != nil {
+		v.EmployerExclusions = make([]string, len(body.EmployerExclusions))
+		for i, val := range body.EmployerExclusions {
+			v.EmployerExclusions[i] = val
+		}
+	}
+	if body.BidPricing != nil {
+		v.BidPricing = unmarshalLinkedinAdsBidPricingRequestRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsBidPricingRequest(body.BidPricing)
+	}
+	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 
 	return v
@@ -19905,6 +20240,50 @@ func ValidateCreateRedditAdsRetargetingAudienceRequestBody(body *CreateRedditAds
 	return
 }
 
+// ValidateForecastLinkedinAdsAudienceRequestBody runs the validations defined
+// on ForecastLinkedinAdsAudienceRequestBody
+func ValidateForecastLinkedinAdsAudienceRequestBody(body *ForecastLinkedinAdsAudienceRequestBody) (err error) {
+	if body.GeoTargets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
+	}
+	if body.Targeting == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("targeting", "body"))
+	}
+	if len(body.GeoTargets) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 1, true))
+	}
+	if len(body.GeoTargets) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 100, false))
+	}
+	for _, e := range body.GeoTargets {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.geo_targets[*]", e, "^urn:li:geo:[0-9]+$"))
+	}
+	if body.LocationFacet != nil {
+		if !(*body.LocationFacet == "locations" || *body.LocationFacet == "profileLocations") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.location_facet", *body.LocationFacet, []any{"locations", "profileLocations"}))
+		}
+	}
+	if body.Targeting != nil {
+		if err2 := validateLinkedinTargetingUpdateRequestBody(body.Targeting, "body.targeting"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(body.EmployerExclusions) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions", body.EmployerExclusions, len(body.EmployerExclusions), 200, false))
+	}
+	for _, e := range body.EmployerExclusions {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+	}
+	if body.BidPricing != nil {
+		if err2 := validateLinkedinAdsBidPricingRequestRequestBody(body.BidPricing, "body.bid_pricing"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateCreateHubspotCampaignRequestBody runs the validations defined on
 // CreateHubspotCampaignRequestBody
 func ValidateCreateHubspotCampaignRequestBody(body *CreateHubspotCampaignRequestBody) (err error) {
@@ -20411,6 +20790,101 @@ func ValidateHubspotCredentialsRequestBody(body *HubspotCredentialsRequestBody) 
 func validateHubspotCredentialsRequestBody(body *HubspotCredentialsRequestBody, path string) (err error) {
 	if body.PrivateAppToken == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("private_app_token", path))
+	}
+	return
+}
+
+// ValidateLinkedinTargetingUpdateRequestBody runs the validations defined on
+// linkedin-targeting-update
+func ValidateLinkedinTargetingUpdateRequestBody(body *LinkedinTargetingUpdateRequestBody) (err error) {
+	if body.Include == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("include", "body"))
+	}
+	if len(body.Include) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include", body.Include, len(body.Include), 1, true))
+	}
+	if len(body.Include) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include", body.Include, len(body.Include), 10, false))
+	}
+	return
+}
+
+// validateLinkedinTargetingUpdateRequestBody checks linkedin-targeting-update
+// and reports errors using the path supplied by its caller
+func validateLinkedinTargetingUpdateRequestBody(body *LinkedinTargetingUpdateRequestBody, path string) (err error) {
+	if body.Include == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("include", path))
+	}
+	if len(body.Include) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include", body.Include, len(body.Include), 1, true))
+	}
+	if len(body.Include) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include", body.Include, len(body.Include), 10, false))
+	}
+	return
+}
+
+// ValidateLinkedinAdsBidPricingRequestRequestBody runs the validations defined
+// on linkedin-ads-bid-pricing-request
+func ValidateLinkedinAdsBidPricingRequestRequestBody(body *LinkedinAdsBidPricingRequestRequestBody) (err error) {
+	if body.BiddingStrategy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("bidding_strategy", "body"))
+	}
+	if body.AdAccountID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_account_id", *body.AdAccountID, "^[0-9]{1,19}$"))
+	}
+	if body.Format != nil {
+		if !(*body.Format == "single_image" || *body.Format == "text" || *body.Format == "carousel" || *body.Format == "document" || *body.Format == "boost") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", *body.Format, []any{"single_image", "text", "carousel", "document", "boost"}))
+		}
+	}
+	if body.Objective != nil {
+		if !(*body.Objective == "traffic" || *body.Objective == "conversions" || *body.Objective == "lead_generation" || *body.Objective == "engagement" || *body.Objective == "brand_awareness" || *body.Objective == "video_views") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.objective", *body.Objective, []any{"traffic", "conversions", "lead_generation", "engagement", "brand_awareness", "video_views"}))
+		}
+	}
+	if body.AwarenessGoal != nil {
+		if !(*body.AwarenessGoal == "reach" || *body.AwarenessGoal == "impressions") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.awareness_goal", *body.AwarenessGoal, []any{"reach", "impressions"}))
+		}
+	}
+	if body.BiddingStrategy != nil {
+		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
+	}
+	return
+}
+
+// validateLinkedinAdsBidPricingRequestRequestBody checks
+// linkedin-ads-bid-pricing-request and reports errors using the path supplied
+// by its caller
+func validateLinkedinAdsBidPricingRequestRequestBody(body *LinkedinAdsBidPricingRequestRequestBody, path string) (err error) {
+	if body.BiddingStrategy == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("bidding_strategy", path))
+	}
+	if body.AdAccountID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_account_id", *body.AdAccountID, "^[0-9]{1,19}$"))
+	}
+	if body.Format != nil {
+		if !(*body.Format == "single_image" || *body.Format == "text" || *body.Format == "carousel" || *body.Format == "document" || *body.Format == "boost") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".format", *body.Format, []any{"single_image", "text", "carousel", "document", "boost"}))
+		}
+	}
+	if body.Objective != nil {
+		if !(*body.Objective == "traffic" || *body.Objective == "conversions" || *body.Objective == "lead_generation" || *body.Objective == "engagement" || *body.Objective == "brand_awareness" || *body.Objective == "video_views") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".objective", *body.Objective, []any{"traffic", "conversions", "lead_generation", "engagement", "brand_awareness", "video_views"}))
+		}
+	}
+	if body.AwarenessGoal != nil {
+		if !(*body.AwarenessGoal == "reach" || *body.AwarenessGoal == "impressions") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".awareness_goal", *body.AwarenessGoal, []any{"reach", "impressions"}))
+		}
+	}
+	if body.BiddingStrategy != nil {
+		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
 	}
 	return
 }

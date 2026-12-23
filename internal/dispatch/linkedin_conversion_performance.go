@@ -24,7 +24,7 @@ var _ service.ConversionPerformanceReader = (*LinkedInDispatcher)(nil)
 var linkedInConversionRuleNamesTimeout = 3 * time.Second
 
 // ReadConversionPerformance implements service.ConversionPerformanceReader for LinkedIn (#938): one
-// Ad Analytics pivot=CONVERSION read of the campaign over the account monitor's trailing `days`
+// Ad Analytics pivot=CONVERSION read of the campaign over the account monitor's trailing `days` (or the caller's dates, #984)
 // window, filtered by the campaign and its ad account (linkedin.Client.CampaignConversionPerformance),
 // then two best-effort reads that never fail it: the rules' names from the account's conversion
 // rules (the picker's ListConversionRules) and the value's currency.
@@ -32,7 +32,7 @@ var linkedInConversionRuleNamesTimeout = 3 * time.Second
 // STRICTLY READ-ONLY, with ReadCreativePerformance's provenance guards, all before LinkedIn is read:
 // the stored id is validated verbatim, a row that does not record its creation account is refused,
 // and the account the connection resolves to must be the recorded one.
-func (d *LinkedInDispatcher) ReadConversionPerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, days int) (*model.CampaignConversionPerformance, error) {
+func (d *LinkedInDispatcher) ReadConversionPerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, window model.ReadWindow) (*model.CampaignConversionPerformance, error) {
 	const op = "read linkedin conversion performance"
 	if err := linkedin.ValidateCampaignID(campaign.PlatformCampaignID); err != nil {
 		return nil, fmt.Errorf("%s: the campaign row's platform campaign id is not a canonical LinkedIn campaign id; re-dispatch the campaign: %w: %w",
@@ -57,7 +57,12 @@ func (d *LinkedInDispatcher) ReadConversionPerformance(ctx context.Context, proj
 	client := d.cachedLinkedInClient(projectID, platform, res, creds, accountID)
 
 	readAt := time.Now().UTC()
-	perf, err := client.CampaignConversionPerformance(ctx, accountID, campaign.PlatformCampaignID, days)
+	var perf *linkedin.ConversionPerformance
+	if window.Custom() {
+		perf, err = client.CampaignConversionPerformanceRange(ctx, accountID, campaign.PlatformCampaignID, window.Start, window.End)
+	} else {
+		perf, err = client.CampaignConversionPerformance(ctx, accountID, campaign.PlatformCampaignID, window.Days)
+	}
 	if err != nil {
 		if linkedinConnectionDefect(err) {
 			return nil, res.systemScoped(linkedinExpiry(fmt.Errorf("%s: %w", op, err)))
@@ -68,7 +73,7 @@ func (d *LinkedInDispatcher) ReadConversionPerformance(ctx context.Context, proj
 		CampaignID:         campaign.ID,
 		PlatformCampaignID: campaign.PlatformCampaignID,
 		Platform:           platform,
-		Days:               days,
+		Days:               window.Days,
 		WindowStart:        perf.WindowStart,
 		WindowEnd:          perf.WindowEnd,
 		ReadAt:             readAt,

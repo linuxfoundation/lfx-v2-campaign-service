@@ -460,6 +460,13 @@ func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ForecastLinkedInAudience(context.Context, string, model.Provider, model.LinkedInAudienceForecastQuery) (*model.LinkedInAudienceForecast, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInAudienceForecast{AudienceCount: 1000}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, model.Provider) (*model.MetaLeadForms, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -663,8 +670,32 @@ func (d upstreamCapableDispatcher) ReadConversionsByAction(context.Context, stri
 	return &model.CampaignConversionsByAction{}, nil
 }
 
+// ReadAssetResults (#1034).
+func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignAssetResults, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignAssetResults{}, nil
+}
+
+// ReadPlacements (#1028).
+func (d upstreamCapableDispatcher) ReadPlacements(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignPlacements, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignPlacements{}, nil
+}
+
+// ReadResultsByChannel (#1026).
+func (d upstreamCapableDispatcher) ReadResultsByChannel(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignResultsByChannel, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignResultsByChannel{}, nil
+}
+
 // ReadCreativePerformance (#917).
-func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignCreativePerformance, error) {
+func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignCreativePerformance, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -672,11 +703,19 @@ func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, stri
 }
 
 // ReadConversionPerformance (#938).
-func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignConversionPerformance, error) {
+func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignConversionPerformance, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
 	return &model.CampaignConversionPerformance{}, nil
+}
+
+// ReadDailyPerformance (#984).
+func (d upstreamCapableDispatcher) ReadDailyPerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignDailyPerformance, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignDailyPerformance{}, nil
 }
 
 // ReadBidStrategy (G27, #954).
@@ -685,6 +724,22 @@ func (d upstreamCapableDispatcher) ReadBidStrategy(context.Context, string, mode
 		return nil, d.err
 	}
 	return &model.GoogleBidStrategy{}, nil
+}
+
+// ToggleGoogleAdStatus (#1021).
+func (d upstreamCapableDispatcher) ToggleGoogleAdStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.GoogleAdStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// ListGoogleAds (#1021).
+func (d upstreamCapableDispatcher) ListGoogleAds(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAds, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAds{}, nil
 }
 
 // WriteBidStrategy (G27, #954).
@@ -846,6 +901,22 @@ func (d upstreamCapableDispatcher) ChangeRedditAdCreative(context.Context, strin
 		return nil, d.err
 	}
 	return &model.RedditAdCreativeResult{}, nil
+}
+
+// ToggleLinkedInCreativeStatus implements the LinkedIn per-creative lever (cs#982) for the same reason.
+func (d upstreamCapableDispatcher) ToggleLinkedInCreativeStatus(context.Context, string, model.Provider, *model.Campaign, string, string, MetaAdSetBeforeWrite) (*model.LinkedInCreativeStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCreativeStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
+func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCreativeAddResult{IntendedStatus: "DRAFT"}, nil
 }
 
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
@@ -1011,6 +1082,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "forecast linkedin audience",
+			op:   opForecastLinkedInAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadLinkedInAudienceForecast(ctx, "p1", platform, model.LinkedInAudienceForecastQuery{})
+				return err
+			},
+		},
+		{
 			name: "list reddit custom audiences",
 			op:   opListRedditCustomAudiences,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1134,7 +1213,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "read creative performance",
 			op:   opReadCreativePerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ReadCampaignCreativePerformance(ctx, "p1", platform, campaign, 30)
+				_, err := o.ReadCampaignCreativePerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
 				return err
 			},
 		},
@@ -1155,10 +1234,42 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "read asset results",
+			op:   opReadAssetResults,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignAssetResults(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read placements",
+			op:   opReadPlacements,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignPlacements(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read results by channel",
+			op:   opReadResultsByChannel,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignResultsByChannel(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
 			name: "read conversion performance",
 			op:   opReadConversionPerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, 30)
+				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
+				return err
+			},
+		},
+		{
+			name: "read daily performance",
+			op:   opReadDailyPerformance,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignDailyPerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
 				return err
 			},
 		},
@@ -1167,6 +1278,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadBidStrategy,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignBidStrategy(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "toggle google ad status",
+			op:   opToggleGoogleAdStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleGoogleAdStatus(ctx, "p1", platform, campaign, "11", "21", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			name: "list google ads",
+			op:   opListGoogleAds,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ListGoogleAds(ctx, "p1", platform, campaign)
 				return err
 			},
 		},
@@ -1285,6 +1412,24 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opChangeRedditAdCreative,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
+				return err
+			},
+		},
+		{
+			// The LinkedIn creative add (cs#1035): creates a dark post and a creative on a live campaign.
+			name: "add linkedin creative",
+			op:   opAddLinkedInCreative,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.AddLinkedInCreative(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.LinkedInCreativeAdd{})
+				return err
+			},
+		},
+		{
+			// The LinkedIn per-creative lever (cs#982): a mutation of live delivery.
+			name: "toggle linkedin creative status",
+			op:   opToggleLinkedInCreativeStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleLinkedInCreativeStatus(ctx, "p1", platform, campaign, "901", model.MetaAdSetStatusPaused, nil)
 				return err
 			},
 		},

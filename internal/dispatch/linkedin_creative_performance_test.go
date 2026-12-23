@@ -8,6 +8,7 @@ import (
 	"errors"
 	"net/http"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -27,7 +28,7 @@ func TestLinkedIn_ReadCreativePerformance_ReadsTheCampaignsCreatives(t *testing.
 		"/adAnalytics": {status: 200, body: liCreativeAnalyticsJSON},
 		liAccountPath:  {status: 200, body: `{"id":123456789,"currency":"EUR"}`},
 	})
-	perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
+	perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
 	if err != nil {
 		t.Fatalf("ReadCreativePerformance: %v", err)
 	}
@@ -59,7 +60,7 @@ func TestLinkedIn_ReadCreativePerformance_CurrencyFailureKeepsTheRows(t *testing
 		"/adAnalytics": {status: 200, body: liCreativeAnalyticsJSON},
 		liAccountPath:  {status: 500, body: `{}`},
 	})
-	perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 7)
+	perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(7))
 	if err != nil || perf.Currency != "" || len(perf.Creatives) != 2 {
 		t.Fatalf("got %+v, %v; want both rows and no currency", perf, err)
 	}
@@ -84,7 +85,7 @@ func TestLinkedIn_ReadCreativePerformance_ProvenanceRefusedBeforeAnyRequest(t *t
 	} {
 		t.Run(name, func(t *testing.T) {
 			d, api := liLeverDispatcher(t, map[string]settingsRoute{"/adAnalytics": {status: 200, body: liCreativeAnalyticsJSON}})
-			_, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, tc.row, 30)
+			_, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, tc.row, model.TrailingDays(30))
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
@@ -100,7 +101,7 @@ func TestLinkedIn_ReadCreativePerformance_ProvenanceRefusedBeforeAnyRequest(t *t
 // An upstream failure is an error the service answers 503 (it matches none of the domain arms).
 func TestLinkedIn_ReadCreativePerformance_UpstreamFailure(t *testing.T) {
 	d, _ := liLeverDispatcher(t, map[string]settingsRoute{"/adAnalytics": {status: 502, body: `{}`}})
-	_, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
+	_, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
 	if err == nil || errors.Is(err, domain.ErrConnectionNotUsable) || errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("err = %v, want a plain upstream error", err)
 	}
@@ -122,7 +123,7 @@ func TestLinkedIn_ReadCreativePerformance_ReachBehindFlag(t *testing.T) {
 				"/adAnalytics": {status: 200, body: body},
 				liAccountPath:  {status: 200, body: `{"id":123456789,"currency":"EUR"}`},
 			})
-			perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
+			perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
 			if err != nil {
 				t.Fatalf("ReadCreativePerformance: %v", err)
 			}
@@ -145,6 +146,75 @@ func TestLinkedIn_ReadCreativePerformance_ReachBehindFlag(t *testing.T) {
 			}
 			if tc.on != (e.Reach != nil && *e.Reach == 100 && e.Frequency != nil && *e.Frequency == 4) {
 				t.Errorf("reach/frequency = %v/%v, want 100/4 only when on (on=%v)", e.Reach, e.Frequency, tc.on)
+			}
+		})
+	}
+}
+
+// #984: a custom window is read as given, not as trailing days, on both per-campaign reads.
+func TestLinkedIn_PerformanceReads_CustomWindow(t *testing.T) {
+	window := model.DateRange(time.Date(2026, 9, 1, 0, 0, 0, 0, time.UTC), time.Date(2026, 9, 14, 0, 0, 0, 0, time.UTC))
+	d, _ := liLeverDispatcher(t, map[string]settingsRoute{
+		"/adAnalytics": {status: 200, body: liCreativeAnalyticsJSON},
+		liAccountPath:  {status: 200, body: `{"id":123456789,"currency":"EUR"}`},
+	})
+	perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), window)
+	if err != nil {
+		t.Fatalf("ReadCreativePerformance: %v", err)
+	}
+	if perf.Days != 14 || !perf.WindowStart.Equal(window.Start) || !perf.WindowEnd.Equal(window.End) {
+		t.Errorf("creative window = %d days %v..%v, want 14 days %v..%v", perf.Days, perf.WindowStart, perf.WindowEnd, window.Start, window.End)
+	}
+	cd, _ := liLeverDispatcher(t, map[string]settingsRoute{"/adAnalytics": {status: 200, body: `{"elements":[]}`}})
+	conv, err := cd.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), window)
+	if err != nil {
+		t.Fatalf("ReadConversionPerformance: %v", err)
+	}
+	if conv.Days != 14 || !conv.WindowStart.Equal(window.Start) || !conv.WindowEnd.Equal(window.End) {
+		t.Errorf("conversion window = %d days %v..%v, want 14 days %v..%v", conv.Days, conv.WindowStart, conv.WindowEnd, window.Start, window.End)
+	}
+}
+
+// #1008: with LINKEDIN_ADS_MEMBER_METRICS_ENABLED exactly "true" the read makes one more analytics
+// call, for new follows and profile clicks, and carries them onto the creatives; off, it makes none
+// and leaves them absent, even though the main answer here carries the fields.
+func TestLinkedIn_ReadCreativePerformance_MemberCountsBehindFlag(t *testing.T) {
+	const body = `{"elements":[` +
+		`{"pivotValues":["urn:li:sponsoredCreative:501"],"impressions":400,"clicks":8,"costInLocalCurrency":"9.50","videoViews":40,"memberFollows":3,"memberProfileClicks":6}]}`
+	for _, tc := range []struct {
+		flag string
+		on   bool
+	}{{"true", true}, {"", false}, {"yes", false}} {
+		t.Run("flag="+tc.flag, func(t *testing.T) {
+			t.Setenv(constants.EnvLinkedInAdsMemberMetricsEnabled, tc.flag)
+			d, api := liLeverDispatcher(t, map[string]settingsRoute{
+				"/adAnalytics": {status: 200, body: body},
+				liAccountPath:  {status: 200, body: `{"id":123456789,"currency":"EUR"}`},
+			})
+			perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
+			if err != nil {
+				t.Fatalf("ReadCreativePerformance: %v", err)
+			}
+			analytics := 0
+			for _, r := range api.requests() {
+				if r.Path == "/adAnalytics" {
+					analytics++
+				}
+			}
+			want := 1
+			if tc.on {
+				want = 2
+			}
+			if analytics != want {
+				t.Errorf("analytics requests = %d, want %d", analytics, want)
+			}
+			e := perf.Creatives[0].Engagement
+			if e == nil || e.VideoViews == nil || *e.VideoViews != 40 {
+				t.Fatalf("engagement = %+v, want video views 40", e)
+			}
+			has := e.MemberFollows != nil && *e.MemberFollows == 3 && e.MemberProfileClicks != nil && *e.MemberProfileClicks == 6
+			if has != tc.on || (!tc.on && (e.MemberFollows != nil || e.MemberProfileClicks != nil)) {
+				t.Errorf("member follows/profile clicks = %v/%v, want 3/6 only when on (on=%v)", e.MemberFollows, e.MemberProfileClicks, tc.on)
 			}
 		})
 	}

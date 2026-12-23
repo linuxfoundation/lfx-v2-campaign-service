@@ -257,6 +257,30 @@ func TestLinkedInTargetingTypeaheadIsACampaignManagerRead(t *testing.T) {
 	}
 }
 
+// The LinkedIn audience forecast (#985) is a campaign_manager read, like the create whose targeting
+// it forecasts, and the route forwards it.
+func TestLinkedInAudienceForecastIsACampaignManagerRead(t *testing.T) {
+	ruleset := helmTemplate(t, "templates/ruleset.yaml")
+	const path = "/projects/p1/linkedin-ads/audience-forecast"
+	matched := false
+	for _, p := range rulePatterns(t, ruleset, projectAPIRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			matched = true
+		}
+	}
+	if !matched {
+		t.Errorf("%s rule must match %s", projectAPIRuleID, path)
+	}
+	for _, p := range rulePatterns(t, ruleset, marketingOpsRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			t.Errorf("%s rule pattern %s matches %s; the forecast is a campaign_manager read", marketingOpsRuleID, p, path)
+		}
+	}
+	if !extractRouteRegex(t, helmTemplate(t, "templates/httproute.yaml")).MatchString(path) {
+		t.Errorf("the route regex does not forward %s", path)
+	}
+}
+
 // metaCustomAudiencesPath is the Meta custom-audience read (#550). It lists every foundation's
 // audiences on the shared Meta ad account, so it is ruled by marketing-ops-api only, and
 // TestMetaCustomAudiencesIsAMarketingOpsRead pins that.
@@ -1033,6 +1057,15 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// campaign_manager rule; these rows fail if a narrowing drops them.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ad-groups/2054937812345678901/status", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ads/2054937812345678999/status", true},
+		// The LinkedIn per-creative pause/resume (cs#982) inherits the same briefs match and
+		// campaign_manager rule; this row fails if a narrowing drops it.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives/412345678/status", true},
+		// The Google Ads per-ad pause/resume and its list (#1021) inherit the same briefs match and
+		// campaign_manager rule; these rows fail if a narrowing drops them.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-groups/150000000001/ads/700000000001/status", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ads", true},
+		// The LinkedIn creative add (cs#1035), the collection path of the same family.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment
 		// below the campaign, inherits the same briefs match and campaign_manager rule as the levers.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-entities", true},

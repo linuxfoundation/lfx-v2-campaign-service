@@ -74,17 +74,26 @@ type ConversionPerformance struct {
 // rule id. A response this client cannot prove whole and unambiguous is refused with
 // ErrConversionPerformanceUntrusted rather than reported in part.
 func (c *Client) CampaignConversionPerformance(ctx context.Context, accountID, campaignID string, days int) (*ConversionPerformance, error) {
+	if days < 1 {
+		return nil, fmt.Errorf("read conversion performance: days must be at least 1, got %d", days)
+	}
+	end := c.now().UTC()
+	return c.CampaignConversionPerformanceRange(ctx, accountID, campaignID, end.AddDate(0, 0, -(days-1)), end)
+}
+
+// CampaignConversionPerformanceRange is CampaignConversionPerformance over the explicit UTC
+// calendar days start..end, both inclusive (#984), as CampaignCreativePerformanceRange is.
+func (c *Client) CampaignConversionPerformanceRange(ctx context.Context, accountID, campaignID string, start, end time.Time) (*ConversionPerformance, error) {
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, fmt.Errorf("read conversion performance: %w", err)
 	}
 	if err := ValidateCampaignID(campaignID); err != nil {
 		return nil, fmt.Errorf("read conversion performance: %w", err)
 	}
-	if days < 1 {
-		return nil, fmt.Errorf("read conversion performance: days must be at least 1, got %d", days)
+	start, end, err := utcDayRange(start, end)
+	if err != nil {
+		return nil, fmt.Errorf("read conversion performance: %w", err)
 	}
-	end := c.now().UTC()
-	start := end.AddDate(0, 0, -(days - 1))
 	u, err := url.Parse(c.baseURL + "/adAnalytics")
 	if err != nil {
 		return nil, fmt.Errorf("parse url: %w", err)
@@ -107,11 +116,7 @@ func (c *Client) CampaignConversionPerformance(ctx context.Context, accountID, c
 	if err != nil {
 		return nil, fmt.Errorf("read conversion performance: %w", err)
 	}
-	return &ConversionPerformance{
-		WindowStart: time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC),
-		WindowEnd:   time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, time.UTC),
-		Rules:       rules,
-	}, nil
+	return &ConversionPerformance{WindowStart: start, WindowEnd: end, Rules: rules}, nil
 }
 
 // decodeConversionPerformance decodes and checks a pivot=CONVERSION response. Pure.

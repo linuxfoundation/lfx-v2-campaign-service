@@ -88,7 +88,8 @@ var LinkedInAdsLeadForms = Type("linkedin-ads-lead-forms", func() {
 // linkedInTypeaheadFacets are the facets search-linkedin-ads-targeting-entities serves: the
 // linkedInConfig.targeting facets LinkedIn's typeahead finder supports, plus locations for
 // linkedInConfig.geoTargets. Mirrors linkedin.TypeaheadFacetKeys, which a service test pins.
-var linkedInTypeaheadFacets = []any{"employers", "groups", "industries", "interests", "locations", "skills", "titles"}
+var linkedInTypeaheadFacets = []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries",
+	"interests", "locations", "schools", "skills", "titles", "titlesPast"}
 
 // linkedInTypeaheadQueryMax mirrors linkedin.MaxTypeaheadQueryLen, and linkedInTypeaheadQueryMin
 // linkedin.MinTypeaheadQueryLen. Goa applies both to the raw parameter; the service applies them
@@ -347,7 +348,9 @@ func linkedInAdsLookupMethods() {
 	Method("search-linkedin-ads-targeting-entities", func() {
 		Description("Search LinkedIn's targeting taxonomy by name, live from LinkedIn's Ad Targeting Entities " +
 			"typeahead finder (GET /rest/adTargetingEntities?q=typeahead), for picking linkedInConfig.targeting " +
-			"values (skills, groups, titles, interests, industries, employers) and linkedInConfig.geoTargets " +
+			"values (skills, groups, titles, interests, industries, employers, and with #1015 schools, degrees, " +
+			"fieldsOfStudy, titlesPast, employersPast and followedCompanies, whatever their deployment gate) " +
+			"and linkedInConfig.geoTargets " +
 			"(locations) by name instead of by URN (#585). Only URNs of the shape a create accepts for the facet " +
 			"are returned. The answer is LinkedIn's own taxonomy, the same for every token, and names nothing any " +
 			"ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, " +
@@ -396,7 +399,7 @@ func linkedInAdsLookupMethods() {
 // LinkedInTargetingUpdate is update-campaign-targeting's targeting (#666): linkedInConfig.targeting's
 // shape, validated by the same rules (linkedin.ValidateTargeting) in the service.
 var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
-	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments.", func() {
+	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) also schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies.", func() {
 		MinLength(1)
 		MaxLength(10)
 	})
@@ -443,6 +446,109 @@ var RedditTargetingUpdate = Type("reddit-targeting-update", func() {
 	Example(map[string]any{
 		"communities":  []string{"kubernetes", "golang"},
 		"geolocations": []string{"US", "CA"},
+	})
+})
+
+// MetaTargetingUpdate is update-campaign-targeting's meta_targeting (#981). A nil member is absent
+// (left as Meta holds it); an empty list clears one.
+var MetaTargetingUpdate = Type("meta-targeting-update", func() {
+	Attribute("age_min", Int, "Lowest age targeted, 18 to 65. 18 is Meta's default.", func() {
+		Minimum(18)
+		Maximum(65)
+		Example(25)
+	})
+	Attribute("age_max", Int, "Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.", func() {
+		Minimum(18)
+		Maximum(65)
+		Example(54)
+	})
+	Attribute("genders", ArrayOf(String, func() {
+		Enum("male", "female")
+	}), "Genders targeted: male, female. Both, or an empty list, is everyone.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "genders")
+		MaxLength(2)
+		Example([]string{"female"})
+	})
+	Attribute("custom_audiences", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Custom audience ids of the ad account to include, lookalikes too. Requires global_marketing_ops, an empty list included.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "custom_audiences")
+		MaxLength(25)
+		Example([]string{"120210000000001"})
+	})
+	Attribute("excluded_custom_audiences", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Custom audience ids of the ad account to exclude. Requires global_marketing_ops, an empty list included.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "excluded_custom_audiences")
+		MaxLength(25)
+		Example([]string{"120210000000002"})
+	})
+	Attribute("advantage_audience", Boolean, "Advantage+ audience: true lets Meta reach beyond the audience below; false keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on for an ad set that targets custom audiences needs custom_audiences in the same request.", func() {
+		Example(false)
+	})
+	Attribute("locales", ArrayOf(Int, func() {
+		Minimum(1)
+	}), "Meta language keys. An empty list is every language.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "locales")
+		MaxLength(50)
+		Example([]int{6, 24})
+	})
+	Attribute("interests", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta interest ids. A person matching any listed interest, behavior or work position qualifies.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "interests")
+		MaxLength(25)
+		Example([]string{"6003107902433"})
+	})
+	Attribute("behaviors", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta behavior ids.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "behaviors")
+		MaxLength(25)
+		Example([]string{"6002714895372"})
+	})
+	Attribute("work_positions", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta work position ids.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "work_positions")
+		MaxLength(25)
+		Example([]string{"105763692790962"})
+	})
+	Attribute("countries", ArrayOf(String, func() {
+		Pattern(`^[A-Za-z]{2}$`)
+	}), "Countries targeted, ISO 3166-1 alpha-2. An empty list is accepted only while a region or city remains.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "countries")
+		MaxLength(300)
+		Example([]string{"US", "CA"})
+	})
+	Attribute("regions", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta region keys, none inside a targeted country.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "regions")
+		MaxLength(25)
+		Example([]string{"3847"})
+	})
+	Attribute("cities", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta city keys, none inside a targeted country or region.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "cities")
+		MaxLength(25)
+		Example([]string{"2418779"})
+	})
+	Example(map[string]any{
+		"age_min":   25,
+		"interests": []string{"6003107902433"},
+		"countries": []string{"US", "CA"},
 	})
 })
 

@@ -1412,6 +1412,30 @@ on any channel, right after the shared-list gate, through `googleAdsInputDisable
 account resource; it keeps an unprobed request shape off the shared account.
 `TestGoogleAds_CountdownGate` and `TestGoogleAds_CountdownReachesTheAPI` pin both halves.
 
+`GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` (C7, #999; `googleAdsPMaxNegativeKeywordsEnabled`) is a
+`Dispatch` refusal like the countdown gate: a non-empty `negativeKeywords` on a `performance-max`
+create is refused unless it is exactly `"true"`. Search attached them before the gate and stays
+outside it; other channels are refused by the client's preflight whatever the flag says.
+`googleads_pmax_negative_keywords_test.go` pins the gate, Search left alone, and the API payload.
+
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (C8, #1002; `googleAdsDGTargetROASEnabled`) is not a
+dispatch-time refusal: `Dispatch` passes it to the client as `CampaignInput.DemandGenTargetROAS`,
+and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrategyChange`. On, Demand
+Gen takes a target ROAS (sent as the standalone `targetRoas`); off, the client refuses it as before.
+`googleads_dg_target_roas_test.go` pins create and live change with the flag on and off.
+
+`GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (C9, #1006; `googleAdsDisplayManualCPCEnabled`) is not a
+`Dispatch` refusal: it is passed to the client as `CampaignInput.DisplayManualCPC`, whose preflight
+refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. Each
+`displayAdGroups[]` entry's `cpcBid` maps to `DisplayAdGroup.CPCBid`. The bid edit after create
+(`WriteBid`) needs no flag: it keys on MANUAL_CPC and one recorded ad group, so it works on a
+one-group Display campaign and refuses several. `googleads_display_manual_cpc_test.go` pins both.
+
+`GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (C10, #1010; `googleAdsPMaxAgeExclusionsEnabled`) is also
+passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends
+`excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
+Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
+
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the
@@ -2331,8 +2355,9 @@ a campaign in a DIFFERENT account, so answering "not provisioned" would explain 
 campaign. This is the same trap `verifyMicrosoftAccountMatch` records at the keyword gate.
 
 **Meta** also implements it: `MetaDispatcher.ReadMetrics` resolves the connection the same way
-`ToggleStatus`/`Dispatch` do, then calls `meta.Client.GetCampaignMetrics`, which issues a single
-`GET /{campaign-id}/insights` Graph API request for `impressions`, `clicks`, `spend` over a
+`ToggleStatus`/`Dispatch` do, then calls `meta.Client.ReadCampaignMetrics`, which issues a single
+`GET /{campaign-id}/insights` Graph API request for `impressions`, `clicks`, `spend` (plus `actions`
+for conversions, and `reach`, `frequency` and `actions` for the extended read, #987) over a
 `date_preset` mapped from `window` (validated against a platform-side allow-list — an invalid
 caller value fails inside the client). The campaign id is validated as digits-only (the same
 `numericIDRE` sibling Meta client methods use) BEFORE string concatenation into the request path,
@@ -6289,6 +6314,26 @@ design and in `NormalizeTypeaheadQuery`), the caller's debounce (which the API a
 platform client sending the request once, so a 429 fails fast as a 503 instead of being retried. Dropped entries are logged as counts with the facet, never the
 query.
 
+**LinkedIn audience forecast (#985).** `LinkedInDispatcher` implements
+`service.LinkedInAudienceForecaster` (`linkedin_audience_forecast.go`). Before credentials are
+resolved, in order: an empty targeting is refused, then `linkedinTargeting` (the create's own
+pre-flight: the `LINKEDIN_ADS_TARGETING_ENABLED` and create-only facet gates, then
+`linkedin.ValidateCreateTargeting` with the request's employer exclusions),
+`linkedin.ValidateLocationFacet`, `linkedin.ValidateForecastGeoURNs` and
+`linkedin.ForecastTargetingCriteria`; each refusal is a `PreflightRefusal` with `called` false.
+Credentials then resolve through `resolveLinkedInDiscoveryCredentials` with the cached client, so
+no ad account need be selected. One `audienceCounts` call follows, sent once (a 429 answers 503),
+and an upstream error goes through `linkedInLookupError`.
+
+With `q.BidPricing` (#1005) the forecast also prices the campaign: `linkedinPricingObjective` maps
+`linkedInConfig.objective` to its objectiveType and `linkedin.PrepareBidPricing` applies the
+create's bidding rules, both before credentials (`PreflightRefusal`, `called` false). The create's
+feature gates and conversions requirement are not applied: they guard what a create sends. The
+account is the create's (`selectLinkedInAccount` with `adAccountId`, else the connection's, which
+must be selected: `ErrAccountNotSelected`, system-scoped on the LF row, and a positive 64-bit id: `ValidAccountID`, else
+`linkedinAccountIDUnusable`, both before the count is sent). One `adBudgetPricing` call follows the count; its
+failure fails the read.
+
 **LinkedIn conversions (#552).** `linkedinConfig.Conversions` is gated by
 `linkedinConversionsEnabled` (`LINKEDIN_ADS_CONVERSIONS_ENABLED`, off by default) and validated by
 `linkedin.ValidateConversions` in `linkedinConversions`, which `PreflightCreate` (synchronous 400)
@@ -6375,6 +6420,12 @@ document and carousel fields (#665), and a boost with either is refused as under
 `linkedinCreativeCount` is 1 for a boost; the snapshot keeps `format` and `boostPost` and the
 result `boostedPostUrn`.
 
+**LinkedIn video thumbnails (#1044).** `checkLinkedInVideoVariants` also gates
+`variants[].thumbnailAssetId` on `LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` (uuid, only beside a
+`videoAssetId`, one thumbnail per shared video); `resolveLinkedInImages` resolves it in the same
+reservation as a third map (PNG/JPEG, `linkedin.ValidateVideoThumbnail`), passed as
+`CampaignInput.VideoThumbnails`.
+
 **LinkedIn video variants (#586).** `checkLinkedInVideoVariants` (gate `LINKEDIN_ADS_VIDEO_ENABLED`,
 uuid shape, no image alongside, all-or-none) runs in `PreflightCreate` and `Dispatch`.
 `resolveLinkedInImages` now resolves images AND videos under one `AssetReserver` reservation and
@@ -6421,6 +6472,28 @@ while `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` is off, then runs
 (not-created refusal) both run them; the result reaches the client as
 `CampaignInput.CreativeSelection`.
 
+**LinkedIn brand awareness (#983).** `linkedin_brand_awareness.go`. `linkedInConfig.objective`
+`"brand_awareness"` resolves in `linkedinObjective` through `linkedinBrandAwarenessObjective`: refused
+while `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` is off, then by `linkedin.ValidateBrandAwareness`.
+`checkAwarenessGoalShape` refuses a non-string `awarenessGoal`; `linkedinAwarenessGoal` refuses a goal
+with another objective or while the gate is off. Both `PreflightCreate` and `Dispatch` run them; the
+goal reaches the client as `CampaignInput.AwarenessGoal`.
+
+**LinkedIn video views (#1000).** `linkedin_video_views.go`. `linkedInConfig.objective`
+`"video_views"` resolves in `linkedinObjective` through `linkedinVideoViewsObjective`: refused while
+`LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` is off, then by `linkedin.ValidateVideoViews` (a video create —
+the first variant names a `videoAssetId` — automatic bidding, no target cost).
+
+**LinkedIn bidding options (#1014).** `linkedin_bid_options.go`. `checkBidOptionsShape` refuses a
+wrong-typed or null `manualCostType`, `costCapUsd` or `leadOptimization` before the strict decode;
+`linkedinBidOptions` (both `PreflightCreate` and `Dispatch`, after `linkedinAwarenessGoal`) refuses
+them while `LINKEDIN_ADS_BID_OPTIONS_ENABLED` is off, always refuses `leadOptimization`
+`"qualified_leads"` (no documented way to confirm qualified-lead setup), and checks manual CPM and
+cost cap against the resolved bidding, objective and format. Accepted values reach the client as
+`CampaignInput.ManualCostType` and `CampaignInput.CostCap`. A manual CPM create sets
+`bidPlan.nonCPC`, so the row records strategy manual but no `max_cpc_bid`; the result blob records
+`costType` and, for cost cap, `costCap`.
+
 **LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
 `linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or
 `yearsOfExperienceRanges` (`linkedin.ExtraTargetingFacetsUsed`) while
@@ -6430,6 +6503,17 @@ refusal) both refuse before any request; it then validates with `linkedin.Valida
 accepting the three only while the gate is on, so an unknown-facet refusal lists them only then.
 `linkedinTargetingNotEditable` reports a live campaign carrying any of them as not editable, since
 the update lever does not carry them.
+
+**LinkedIn search-based targeting facets (#1015).** Same file. `schools`, `degrees`,
+`fieldsOfStudy`, `titlesPast`, `employersPast` and `followedCompanies`
+(`linkedin.SearchTargetingFacetsUsed`) are refused by name while
+`LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` is off: at create by
+`linkedinSearchTargetingFacetsGate` in `linkedinTargeting`, and on the update lever in
+`WriteTargeting` before `linkedin.PrepareGatedTargetingUpdate`, so neither sends anything; the
+targeting read checks editability with the same gate.
+Validation takes the gate too, so an unknown-facet refusal lists them only while it is on.
+`linkedinTargetingNotEditable` reports a campaign carrying any of them as not editable while the
+gate is off.
 
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused
@@ -6444,7 +6528,7 @@ the delivery options; the result reaches the client as `CampaignInput.LeadGen`.
 recorded `LEAD_GENERATION`, so the settings readback compares it.
 
 **Meta video variants (#550 gap 9).** `checkMetaVideoVariants` (gate `META_VIDEO_ENABLED`, uuid
-shape, no image alongside) runs in `PreflightCreate` and `Dispatch`. `resolveVariantAssets` resolves
+shape, no `imageUrl`, and an `imageAssetId` as its thumbnail only behind `META_VIDEO_THUMBNAIL_ENABLED`, #1031) runs in `PreflightCreate` and `Dispatch`. `resolveVariantAssets` resolves
 each variant's image slot and video slot through one `resolveSlot` closure (shared dedupe cache and
 `AssetReserver` reservation); `checkMetaSlotMime` refuses a non-MP4 named as a video and an MP4 named
 as an image. `TestPlatformConfigsNameTheirAssetUnderOneKey` accepts `videoAssetId` as the second
@@ -6454,7 +6538,8 @@ snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 `checkMetaFormat` (`META_CAROUSEL_ENABLED`, `meta.NormalizeFormat`, `meta.ValidateCarousel`) in
 `PreflightCreate` and `Dispatch`, and type-checked through `metaStringConfigKeys`. `Dispatch`
 compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created carousel is not
-`created_degraded`. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+`created_degraded`. `checkMetaCardLinks` gates a card's `linkUrl`
+(`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
 **LinkedIn targeting update lever (#666, #552 gap 10).** `linkedin_targeting_update.go` makes
 `LinkedInDispatcher` a `service.TargetingWriter`. `WriteTargeting` refuses (400, `rejectedTargetingError`
@@ -6574,6 +6659,33 @@ unconfirmed outcome is `unconfirmedScheduleWriteError`, `googleads.ErrScheduleRe
 `recordGoogleAdsDates` sets `EndDate`/`StartDate` and the snapshot's `endDate`/`startDate` through
 `snapshotWithField` (which `snapshotWithEndDate` now wraps).
 
+**Meta end-date update lever (#979).** `meta_schedule_update.go` makes `MetaDispatcher` a
+`service.ScheduleWriter`. `WriteSchedule` refuses (400) while `META_SCHEDULE_UPDATE_ENABLED` is not exactly
+`"true"`, then: provenance, a recorded ad set (`metaAdSetID`; an adopted row records none → 409) and a
+calendar `end_date` (`meta.AdSetEndTime`, 23:59:59 UTC as at create). The identity checks are `openMetaAdSet` and the
+status rule `metaClosedStatus` (`meta_ad_set_edit.go`), shared with the targeting lever (#981). The create writes the flight on the
+AD SET, so that is the object written. It reads the campaign and the ad set (`GetCampaignSettings`): reported
+under the creating account, the ad set present and this campaign's (409). An end the ad set already has is
+recorded with no write (retry reconciles). Otherwise `metaScheduleGuards`: the campaign's status and the ad set's
+own reported and not DELETED/ARCHIVED, start and end readable, not ended (409), the new end not past and after the start (400).
+One `UpdateAdSetEndDate`; an outcome `meta.ClassifyAdSetWrite` calls unconfirmed is `unconfirmedScheduleWriteError`,
+`meta.ErrScheduleRefused` is a 400. Meta's minimum budget for a longer flight varies by account and is left
+to Meta's own refusal. `recordMetaEndDate` sets `EndDate` and the snapshot's `endDate`.
+
+**Meta targeting update lever (#981).** `meta_targeting_update.go` makes `MetaDispatcher` a
+`service.TargetingWriter`. `WriteTargeting` refuses (400) while `META_TARGETING_UPDATE_ENABLED` is not exactly `"true"`,
+when `change.Meta` is nil or names nothing, and for a non-empty member whose create flag is off
+(`metaTargetingUpdateGates`; a clear needs only the update's flag). After `openMetaAdSet` it reads the ad set's
+targeting and merges the request into it (`meta.PlanTargetingUpdate`), because Meta replaces the whole object: members
+the request does not name go back as read. A result equal to what the ad set holds is recorded with no write and no
+status rule or lookups (retry reconciles). Otherwise `metaClosedStatus` (409), then the create's read-only lookups
+(`meta.CheckPlannedTargeting`), then a second targeting read (409 if it moved meanwhile), then one `UpdateAdSetTargeting`. `metaTargetingFailure` maps a `PreflightRefusal` to a
+400 with `metaUpdateWording` turning the create's sentence into the update's, and `ErrTargetingNarrowed`,
+`ErrTargetingOtherLocations` and `ErrTargetingUnreadable` to a 409; a failed read stays a 503.
+`recordMetaTargeting` writes `targeting` and `geoTargets` into the snapshot. The service requires
+`global_marketing_ops` when either custom audience list is named, empty included
+(`MetaTargetingUpdateMarketingOpsInputs`).
+
 **Google Ads bid strategy lever (G27, #954).** `googleads_bid_strategy.go` makes `GoogleAdsDispatcher`
 a `service.BidStrategyReader` and `service.BidStrategyWriter`. Both run provenance, an addressable id
 and the creating customer first. `ReadBidStrategy` returns `GetCampaignBidStrategy`'s strategy and
@@ -6584,7 +6696,8 @@ one (404), an unreported status or channel, REMOVED or a portfolio strategy (409
 (`googleAdsCampaignCreatedHere`) is no `adopted` marker AND a recorded `campaignBudgetId`: neither
 adoption path records a budget, so an unmarked adopted row (adopt-campaign before the marker, or a
 dispatch-time `adoptExisting` row) is refused too. `googleads.PlanBidStrategyChange` applies the create
-path's rules for the channel (400 with its sentence). A campaign already bidding as asked gets no write;
+path's rules for the channel (400 with its sentence); both it and the read's allowed set take
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, which adds `target-roas` on Demand Gen (C8). A campaign already bidding as asked gets no write;
 otherwise one `UpdateCampaignBidStrategy` (unconfirmed → `unconfirmedBidStrategyWriteError`,
 `ErrBidStrategyRefused` → 400), then a re-read that is returned; a re-read that fails or does not match
 the plan is unconfirmed (503), so a mask Google accepts without switching is never reported as written.
@@ -6722,3 +6835,64 @@ PAUSED matches `FAILED` `PAUSED`. Then one
 `AddAdGroupKeyword` per new keyword in order: APPLIED, FAILED REJECTED (continues), FAILED NOT_SENT,
 or UNCONFIRMED (stops; the rest FAILED NOT_SENT). Pinned by `googleads_keyword_add_test.go`. See
 [Google Ads Positive Keyword Add](../architecture/keyword-add-google.md).
+
+## LinkedIn per-creative pause/resume (`linkedin_creative_status.go`, cs#982)
+
+`LinkedInDispatcher.ToggleLinkedInCreativeStatus` implements `service.LinkedInCreativeStatusToggler`.
+Before any write: the creative id (`linkedin.ValidateCreativeID`) and status are checked
+(`ErrLinkedInCreativeInvalid`); an adopted row is `ErrLinkedInCreativeAdopted`; provenance
+(`verifyLinkedInAccountMatch`); then `GetCreativeState` must report this campaign
+(`ErrLinkedInCreativeNotInCampaign`) and, when it names one, the connection's account
+(`ErrCampaignAccountMismatch`). ARCHIVED, CANCELED, PENDING_DELETION or REMOVED is
+`ErrLinkedInCreativeUnwritable`. A matching status is `ALREADY_IN_STATE` with nothing sent; otherwise
+`beforeWrite` runs once and `SetCreativeIntendedStatus` sends the write: nil is APPLIED, unconfirmed
+an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
+
+`ToggleStatus` ACTIVE honours the record: when the row's `userPausedCreativeIds` is not empty
+(`linkedInHeldCreatives`) it calls `ActivateCampaignAndCreativesHolding`, and
+`linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
+`ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
+creative as before.
+
+## Google Ads per-ad pause/resume (`googleads_ad_status.go`, C17 #1021)
+
+`GoogleAdsDispatcher.ToggleGoogleAdStatus` implements `service.GoogleAdStatusToggler`, and
+`ListGoogleAds` `service.GoogleAdLister`. Before any write: numeric ad group and ad ids
+(`ErrGoogleAdInvalid`); creation evidence (`googleAdsCampaignCreatedHere`, else
+`ErrGoogleAdNotCreatedHere`); provenance, an addressable id and the creating customer
+(`googleAdsAdClient`, the bid strategy lever's order); then `ListCampaignAds` must list the ad under
+the named ad group (`ErrGoogleAdNotInCampaign`). A REMOVED or Performance Max campaign, or a REMOVED ad
+or ad group, is `ErrGoogleAdUnwritable`. A matching status is `ALREADY_IN_STATE` with nothing sent;
+otherwise `beforeWrite` runs once and `UpdateAdStatus` sends one `adGroupAds:mutate`. The result says
+whether the ad group is left with no active ad (`googleAdsGroupActiveAfter`: no other ad ENABLED, and
+none a campaign resume would enable).
+
+`ToggleStatus` ACTIVE honours the record: when the row's `userPausedAdGroupAdIds` is not empty
+(`googleAdsHeldAds`), `googleAdsHoldTargets` reads the campaign's ads after the account check and
+before any mutate. A held ad ENABLED on Google is `ErrGoogleHeldAdActive`, every recorded ad held is
+`ErrGoogleAllAdsHeld` (409); a held ad no longer listed or REMOVED is left alone. Held ads are dropped
+from the cascade, and a group left with none is enabled alone (`AdGroupStatusTarget.NoAds`). On
+Search the ads left must sit in an ad group with a keyword: with recorded keyword ids, no such group is
+`ErrGoogleHeldAdsLeaveNoKeywords` (409), unless `GOOGLE_ADS_KEYWORD_ADD_ENABLED` is on and a live read
+finds an ENABLED keyword in a group left with an ad (`googleAdsHeldKeywordsFallback`); the #930 live keyword read runs after the hold filter and reads
+only the groups left with an ad (`googleAdsServableTargets`), so it refuses with
+`ErrCampaignNotProvisioned`. PAUSE cascades to every ad as before. `googleads_ad_status_test.go` pins
+each case.
+
+## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
+
+`LinkedInDispatcher.AddLinkedInCreative` implements `service.LinkedInCreativeAdder`. Before any
+write: an adopted row is `ErrLinkedInCreativeAdopted`; the row's config snapshot must record a single
+image / article create (`linkedInCreativeAddSnapshot`, a video one when its variants were videos;
+any other format is `ErrLinkedInCreativeAddUnfit`); a lead gen create's form and button come back
+through `linkedinLeadGen` with the new variant; `checkLinkedInVideoVariants`, the brief's
+registration URL and `linkedin.ValidateCreativeAdd` refuse the request (`ErrLinkedInCreativeAddInvalid`);
+`resolveLinkedInImages` loads a stored asset; provenance and the connection's org (the dark post's
+author, so a fresh client with the org, not the cached lever one); `GetCampaignSettings` must pass
+`linkedin.CheckCreativeAddFit`; a replaced creative is read with LC1's rules; the creatives are
+counted for the variant number. Then `AddCreative`, and with `activate` one
+`SetCreativeIntendedStatus(ACTIVE)`; a failure after the first write is a
+`model.LinkedInCreativeAddWriteError` (`NewLinkedInCreativeAddWriteError`, its cause unexported). A
+lead gen or video campaign whose feature gate is off now is `ErrLinkedInCreativeAddUnfit` (409): the
+campaign's record needs it, the request cannot omit it. The add's client caps the media waits
+(`linkedInAddImageWait`, `linkedInAddVideoWait`) so the writes fit `creativeAddCallTimeout`.

@@ -2439,7 +2439,7 @@ func BuildListMicrosoftAdsConversionGoalsPayload(lfxV2CampaignServiceConnections
 // BuildGetMetaAdsAudiencePayload builds the payload for the
 // lfx-v2-campaign-service-connections get-meta-ads-audience endpoint from CLI
 // flags.
-func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload, error) {
+func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -2460,6 +2460,26 @@ func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAud
 			}
 		}
 	}
+	var dimensions []string
+	{
+		if lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions != nil {
+			err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions), &dimensions)
+			if err != nil {
+				return nil, fmt.Errorf("invalid JSON for dimensions, \nerror: %s, \nexample of valid JSON:\n%s", err, "'[\n      \"age_gender\",\n      \"placement\"\n   ]'")
+			}
+			if len(dimensions) > 3 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
+			}
+			for _, e := range dimensions {
+				if !(e == "age_gender" || e == "placement" || e == "country" || e == "region" || e == "device" || e == "hour") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"age_gender", "placement", "country", "region", "device", "hour"}))
+				}
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken != nil {
@@ -2469,6 +2489,7 @@ func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAud
 	v := &lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v, nil
@@ -2749,8 +2770,8 @@ func BuildSearchLinkedinAdsTargetingEntitiesPayload(lfxV2CampaignServiceConnecti
 			return nil, fmt.Errorf("missing required flag --facet")
 		}
 		facet = *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesFacet
-		if !(facet == "employers" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "skills" || facet == "titles") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"employers", "groups", "industries", "interests", "locations", "skills", "titles"}))
+		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast"}))
 		}
 		if err != nil {
 			return nil, err
@@ -2783,6 +2804,104 @@ func BuildSearchLinkedinAdsTargetingEntitiesPayload(lfxV2CampaignServiceConnecti
 	v.ProjectID = projectID
 	v.Facet = facet
 	v.Query = query
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildForecastLinkedinAdsAudiencePayload builds the payload for the
+// lfx-v2-campaign-service-connections forecast-linkedin-ads-audience endpoint
+// from CLI flags.
+func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBody *string, lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.ForecastLinkedinAdsAudiencePayload, error) {
+	var err error
+	var body ForecastLinkedinAdsAudienceRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bid_pricing\": {\n         \"bidding_strategy\": \"automatic\",\n         \"daily_budget\": 50,\n         \"format\": \"single_image\",\n         \"objective\": \"traffic\"\n      },\n      \"employer_exclusions\": [\n         \"urn:li:organization:1337\"\n      ],\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:103644278\"\n      ],\n      \"location_facet\": \"locations\",\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }'")
+		}
+		if body.GeoTargets == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
+		}
+		if body.Targeting == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("targeting", "body"))
+		}
+		if len(body.GeoTargets) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 1, true))
+		}
+		if len(body.GeoTargets) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 100, false))
+		}
+		for _, e := range body.GeoTargets {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.geo_targets[*]", e, "^urn:li:geo:[0-9]+$"))
+		}
+		if body.LocationFacet != nil {
+			if !(*body.LocationFacet == "locations" || *body.LocationFacet == "profileLocations") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.location_facet", *body.LocationFacet, []any{"locations", "profileLocations"}))
+			}
+		}
+		if body.Targeting != nil {
+			if err2 := validateLinkedinTargetingUpdateRequestBody(body.Targeting, "body.targeting"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if len(body.EmployerExclusions) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions", body.EmployerExclusions, len(body.EmployerExclusions), 200, false))
+		}
+		for _, e := range body.EmployerExclusions {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
+		}
+		if body.BidPricing != nil {
+			if err2 := validateLinkedinAdsBidPricingRequestRequestBody(body.BidPricing, "body.bid_pricing"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ForecastLinkedinAdsAudiencePayload{
+		LocationFacet: body.LocationFacet,
+	}
+	if body.GeoTargets != nil {
+		v.GeoTargets = make([]string, len(body.GeoTargets))
+		for i, val := range body.GeoTargets {
+			v.GeoTargets[i] = val
+		}
+	} else {
+		v.GeoTargets = []string{}
+	}
+	if body.Targeting != nil {
+		v.Targeting = marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignserviceconnectionsLinkedinTargetingUpdate(body.Targeting)
+	}
+	if body.EmployerExclusions != nil {
+		v.EmployerExclusions = make([]string, len(body.EmployerExclusions))
+		for i, val := range body.EmployerExclusions {
+			v.EmployerExclusions[i] = val
+		}
+	}
+	if body.BidPricing != nil {
+		v.BidPricing = marshalLinkedinAdsBidPricingRequestRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsBidPricingRequest(body.BidPricing)
+	}
+	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 
 	return v, nil

@@ -463,11 +463,11 @@ type googleAdsConfig struct {
 	// they name the shared account's user lists (service.GoogleAdsMarketingOpsInputs).
 	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
 	// NegativeKeywords are optional CAMPAIGN-level keyword exclusions — queries the
-	// campaign must never pay for, however broadly Keywords match. SEARCH ONLY, and
-	// REFUSED on every other channel rather than ignored — as Keywords are too, and
-	// AudienceSegments everywhere but Display: a field here refuses on every channel
-	// that does not attach it rather than being dropped. See
-	// googleads.CampaignInput.NegativeKeywords.
+	// campaign must never pay for, however broadly Keywords match. Search and, behind
+	// GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED, Performance Max (C7); REFUSED on every
+	// other channel rather than ignored — as Keywords are too, and AudienceSegments
+	// everywhere but Display: a field here refuses on every channel that does not attach
+	// it rather than being dropped. See googleads.CampaignInput.NegativeKeywords.
 	//
 	// Left empty, no exclusions are created, which is the behaviour of every caller
 	// that predates this field.
@@ -483,9 +483,10 @@ type googleAdsConfig struct {
 	// keeps Google Search only, as every caller before this field.
 	SearchPartners bool `json:"searchPartners"`
 	// CPCBid is an optional manual CPC bid for the ad group, in whole units of the ad
-	// ACCOUNT's currency (no FX conversion, same as Budget). Search only — no other
-	// channel here has a manual bidding strategy, and their ad-group payloads carry no
-	// bid field at all, so the value is REFUSED there rather than silently dropped.
+	// ACCOUNT's currency (no FX conversion, same as Budget). Search, and Display under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED (C9) — no other channel here
+	// has a manual bidding strategy, and their ad-group payloads carry no bid field at all,
+	// so the value is REFUSED there rather than silently dropped.
 	//
 	// 0 or absent means no bid is sent and Google's own derivation stands, which is
 	// what every campaign created before this field existed did. See
@@ -500,7 +501,8 @@ type googleAdsConfig struct {
 	// this adapter has always sent for the channels that predate this field, so an
 	// older config produces a byte-identical campaign payload. Demand Gen accepts
 	// `maximize-clicks`, `maximize-conversions`, `target-cpa` and
-	// `maximize-conversion-value` (#474) and refuses `target-roas` and any targetRoas; see
+	// `maximize-conversion-value` (#474), and `target-roas` and a targetRoas only while
+	// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8, #1002); see
 	// googleads.demandGenBiddingStrategies for the validateOnly probes behind that set.
 	// Performance Max accepts only the four conversion-oriented strategies and has no
 	// manual form at all; see googleads.performanceMaxBiddingStrategies.
@@ -514,7 +516,8 @@ type googleAdsConfig struct {
 	// TargetROAS is the target return on ad spend as a RATIO, not a percentage: 4.0
 	// means four units of conversion value per unit spent. Optional under
 	// `maximize-conversion-value`, required under `target-roas`, refused elsewhere —
-	// including on "demand-gen", where it is not verified (#474).
+	// including on "demand-gen" unless GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8), when it
+	// is sent as the standalone `targetRoas` strategy.
 	TargetROAS float64 `json:"targetRoas"`
 	// ConversionActions are the conversion actions the campaign should optimize
 	// toward, as bare numeric ids or full `customers/<id>/conversionActions/<id>`
@@ -600,8 +603,9 @@ type googleAdsConfig struct {
 	// a device only with bidModifier 0 — and refuses the two demographic exclusions,
 	// which belong inside the Audience demandGenAudience references; "performance-max"
 	// takes languages, ad schedules (Google documents them as PMax campaign criteria) and
-	// DeviceBidModifiers with bidModifier 0 only (#500), and refuses the two demographic
-	// exclusions. Refused, never silently dropped. The one exception is Languages on "search":
+	// DeviceBidModifiers with bidModifier 0 only (#500), refuses ExcludedGenders, and takes
+	// ExcludedAgeRanges only under GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED (C10). Refused, never
+	// silently dropped. The one exception is Languages on "search":
 	// validated, not sent, and reported in the create's steps (#977), because Google ends
 	// language targeting on Search in January 2027 and self-serve sends EN by default.
 	//
@@ -1076,6 +1080,33 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
+// Display create (C9). Read per call, like the gates above. See
+// constants.EnvGoogleAdsDisplayManualCPCEnabled.
+func googleAdsDisplayManualCPCEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayManualCPCEnabled) == "true"
+}
+
+// googleAdsPMaxAgeExclusionsEnabled reports whether this deployment opted in to age exclusions on
+// a Performance Max create (C10). Read per call. See constants.EnvGoogleAdsPMaxAgeExclusionsEnabled.
+func googleAdsPMaxAgeExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
+}
+
+// googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
+// googleAdsConfig.negativeKeywords on a Performance Max create (C7). Read per call, like the
+// gates above. See constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled.
+func googleAdsPMaxNegativeKeywordsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled) == "true"
+}
+
+// googleAdsDGTargetROASEnabled reports whether this deployment opted in to target ROAS on Demand
+// Gen (C8), at create and on the live bid strategy change. Read per call, like the gates above.
+// See constants.EnvGoogleAdsDGTargetROASEnabled.
+func googleAdsDGTargetROASEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDGTargetROASEnabled) == "true"
+}
+
 // googleAdsFrequencyCapEnabled reports whether this deployment opted in to
 // googleAdsConfig.frequencyCap (G13). Read per call, like the gates above, and like
 // googleAdsDemographicTargetingEnabled it names no account resource: it keeps a request shape
@@ -1394,6 +1425,15 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("headlineCountdown is",
 			constants.EnvGoogleAdsCountdownEnabled, "headlineCountdown")
 	}
+	// Negative keywords on Performance Max (C7), on the same terms: any non-empty list on a
+	// performance-max create. Search attached them before this gate and stays outside it; every
+	// other channel is refused by the client's preflight whatever the flag says.
+	if len(cfg.NegativeKeywords) > 0 &&
+		strings.ToLower(strings.TrimSpace(cfg.Channel)) == googleAdsChannelPerformanceMax &&
+		!googleAdsPMaxNegativeKeywordsEnabled() {
+		return nil, googleAdsInputDisabled("negativeKeywords on Performance Max is",
+			constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled, "negativeKeywords")
+	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
 	// validation of the values.
@@ -1544,9 +1584,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// whether a conversion action belongs to this account are all decided by the
 		// client's preflight BEFORE its first mutate, so re-stating any of it here
 		// would be a second copy of the rules that could drift from the first.
-		BiddingStrategy:   cfg.BiddingStrategy,
-		TargetCPA:         cfg.TargetCPA,
-		TargetROAS:        cfg.TargetROAS,
+		BiddingStrategy: cfg.BiddingStrategy,
+		TargetCPA:       cfg.TargetCPA,
+		TargetROAS:      cfg.TargetROAS,
+		// The client refuses a Demand Gen target ROAS unless this is on (C8).
+		DemandGenTargetROAS: googleAdsDGTargetROASEnabled(),
+		// The client refuses manual CPC and a bid on Display unless this is on (C9).
+		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
 		ConversionActions: cfg.ConversionActions,
 		EndDate:           cfg.EndDate,
 		// Mapped verbatim once the gate above has passed; the channel, date and duration
@@ -1558,13 +1602,15 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// by the client's preflight, BEFORE its first mutate, so they are refused in one
 		// place for both the create path and the ValidateCampaignInput call below rather
 		// than re-stated here where the two could drift.
-		ExcludedGeoTargets:       cfg.ExcludedGeoTargets,
-		GeoTargetType:            cfg.GeoTargetType,
-		ProximityTargets:         googleAdsProximityTargets(cfg.ProximityTargets),
-		Languages:                cfg.Languages,
-		AdSchedules:              googleAdsAdSchedules(cfg.AdSchedules),
-		DeviceBidModifiers:       deviceBidModifiers,
-		ExcludedAgeRanges:        cfg.ExcludedAgeRanges,
+		ExcludedGeoTargets: cfg.ExcludedGeoTargets,
+		GeoTargetType:      cfg.GeoTargetType,
+		ProximityTargets:   googleAdsProximityTargets(cfg.ProximityTargets),
+		Languages:          cfg.Languages,
+		AdSchedules:        googleAdsAdSchedules(cfg.AdSchedules),
+		DeviceBidModifiers: deviceBidModifiers,
+		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
+		// The client refuses age exclusions on Performance Max unless this is on (C10).
+		PMaxAgeExclusions:        googleAdsPMaxAgeExclusionsEnabled(),
 		ExcludedGenders:          cfg.ExcludedGenders,
 		ExcludedContentLabels:    cfg.ExcludedContentLabels,
 		ExcludedIncomeRanges:     cfg.ExcludedIncomeRanges,
@@ -2455,6 +2501,9 @@ type googleAdsDisplayAdGroupConfig struct {
 	// campaign-level list is (#972).
 	CombinedAudiences        []string `json:"combinedAudiences"`
 	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
+	// CPCBid is this group's manual CPC bid (C9), overriding googleAdsConfig.cpcBid; only under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED on. See googleads.DisplayAdGroup.
+	CPCBid float64 `json:"cpcBid"`
 }
 
 // googleAdsDisplayDemographicsConfig is googleAdsConfig.displayDemographics on the wire (#499).
@@ -2495,6 +2544,7 @@ func googleAdsDisplayAdGroups(in []googleAdsDisplayAdGroupConfig) []googleads.Di
 			UserInterests:            g.UserInterests,
 			CombinedAudiences:        g.CombinedAudiences,
 			ExcludedAudienceSegments: g.ExcludedAudienceSegments,
+			CPCBid:                   g.CPCBid,
 		}
 	}
 	return out
@@ -3620,9 +3670,34 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 		return fmt.Errorf("toggle google ads campaign status: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
 			campaign.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
 	}
-	// The deferred keyword arm of the activation gate (#930): reads only, before any mutate.
+	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021) survive a campaign
+	// resume, as LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad to prove it is
+	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The record is
+	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED says. A PAUSE cascades to every ad as always.
+	if gaStatus == googleads.StatusEnabled {
+		if held := googleAdsHeldAds(campaign); len(held) > 0 && len(targets) > 0 {
+			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held))
+			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held)
+			if hErr != nil {
+				return hErr
+			}
+			targets = kept
+			// On Search the ads left to enable must sit in an ad group with a keyword, or the
+			// campaign is enabled with nothing able to serve (the keyword gate above passed on
+			// every group, held ones included). The live arm below checks the same on a read.
+			if keywordsProvisioned && googleAdsSearchArm(campaign) && !googleAdsServableGroupRecordsKeywords(campaign, targets) {
+				if kErr := googleAdsHeldKeywordsFallback(ctx, client, campaign, targets); kErr != nil {
+					return kErr
+				}
+			}
+		}
+	}
+	// The deferred keyword arm of the activation gate (#930): reads only, before any mutate. It
+	// reads only the ad groups left with an ad to enable, so a keyword in a group whose every ad
+	// is held (#1021) does not let the campaign through.
 	if liveKeywords {
-		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, targets); kErr != nil {
+		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, googleAdsServableTargets(targets)); kErr != nil {
 			return kErr
 		}
 	}

@@ -220,8 +220,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"adGroups[].name":                        true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
 	"adGroups[].ads": true, "adGroups[].negativeKeywords": true,
 	"displayAdGroups[].name": true, "displayAdGroups[].creative": true,
-	"displayAdGroups[].userInterests": true,
-	"demandGenAdGroups[].name":        true, "demandGenAdGroups[].creative": true,
+	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true,
+	"demandGenAdGroups[].name": true, "demandGenAdGroups[].creative": true,
 	"demandGenAdGroups[].videoCreative": true, "demandGenAdGroups[].ads": true,
 	// #518: a group's own demographic brackets, ungated like the campaign-level ones.
 	"demandGenAdGroups[].demographics.ageRanges":        true,

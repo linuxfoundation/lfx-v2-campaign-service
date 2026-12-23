@@ -422,6 +422,13 @@ func (c *Client) trustedUploadURL(raw string) bool {
 // URL does not take. The error types match doRequest's, so createOutcomeAmbiguous classifies
 // them the same way; no response body is ever rendered.
 func (c *Client) mediaRequest(ctx context.Context, method, rawURL, label string, body []byte, contentType string, api bool) ([]byte, http.Header, error) {
+	return c.mediaRequestWithHeaders(ctx, method, rawURL, label, body, contentType, api, nil)
+}
+
+// mediaRequestWithHeaders is mediaRequest with extra request headers (the video thumbnail upload's
+// media-type-family, #1044). They are set before Authorization and the version headers, so they
+// can never replace them.
+func (c *Client) mediaRequestWithHeaders(ctx context.Context, method, rawURL, label string, body []byte, contentType string, api bool, extra http.Header) ([]byte, http.Header, error) {
 	attemptCtx, cancel, token, err := c.authorizedAttempt(ctx)
 	defer cancel()
 	if err != nil {
@@ -434,6 +441,11 @@ func (c *Client) mediaRequest(ctx context.Context, method, rawURL, label string,
 	req, err := http.NewRequestWithContext(attemptCtx, method, rawURL, rdr)
 	if err != nil {
 		return nil, nil, fmt.Errorf("linkedin %s %s: build request failed", method, label)
+	}
+	for k, vs := range extra {
+		for _, v := range vs {
+			req.Header.Add(k, v)
+		}
 	}
 	req.Header.Set("Authorization", "Bearer "+token)
 	if contentType != "" {

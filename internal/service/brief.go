@@ -1516,7 +1516,9 @@ func (s *BriefService) GetCampaignMetrics(ctx context.Context, p *briefs.GetCamp
 		Currency:        optionalString(m.Currency),
 		Leads:           m.Leads,
 		LeadFormOpens:   m.LeadFormOpens,
-		// Reddit only (#868); nil on every other channel and with the flag off.
+		// Reddit (#868) sets all but landing page views; Meta (#987) sets only landing page views,
+		// reach and frequency. Nil on every other channel and with the channel's flag off.
+		LandingPageViews:       m.LandingPageViews,
 		Reach:                  m.Reach,
 		Frequency:              m.Frequency,
 		EngagedClicks:          m.EngagedClicks,
@@ -1882,6 +1884,32 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
 			return nil, &briefs.ConflictError{Code: "409", Message: "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"}
+		case errors.Is(terr, domain.ErrLinkedInHeldCreativeActive), errors.Is(terr, domain.ErrLinkedInAllCreativesHeld):
+			// The LinkedIn sibling (cs#982): a creative held as deliberately paused through
+			// toggle-linkedin-creative-status. Decided by reads before any write, so nothing changed.
+			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused LinkedIn creative blocks it",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
+				"platform", existing.Platform, "error", terr)
+			msg := "a creative of this campaign is recorded as deliberately paused, but LinkedIn reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the creative (or resume it to clear the record) through the creative status endpoint, then resume the campaign"
+			if errors.Is(terr, domain.ErrLinkedInAllCreativesHeld) {
+				msg = "every creative of this campaign is deliberately paused, so resuming it would serve nothing; nothing was changed — resume at least one creative through the creative status endpoint, then resume the campaign"
+			}
+			return nil, &briefs.ConflictError{Code: "409", Message: msg}
+		case errors.Is(terr, domain.ErrGoogleHeldAdActive), errors.Is(terr, domain.ErrGoogleAllAdsHeld),
+			errors.Is(terr, domain.ErrGoogleHeldAdsLeaveNoKeywords):
+			// The Google Ads sibling (#1021): an ad held as deliberately paused through
+			// toggle-google-ad-status. Decided by a read before any write, so nothing changed.
+			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused Google ad blocks it",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
+				"platform", existing.Platform, "error", terr)
+			msg := "an ad of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"
+			if errors.Is(terr, domain.ErrGoogleAllAdsHeld) {
+				msg = "every ad of this campaign is deliberately paused, so resuming it would serve nothing; nothing was changed — resume at least one ad through the ad status endpoint, then resume the campaign"
+			}
+			if errors.Is(terr, domain.ErrGoogleHeldAdsLeaveNoKeywords) {
+				msg = "every ad in this campaign's ad groups with keywords is deliberately paused, so resuming it would serve nothing; nothing was changed — resume an ad in an ad group with keywords through the ad status endpoint, then resume the campaign"
+			}
+			return nil, &briefs.ConflictError{Code: "409", Message: msg}
 		case errors.Is(terr, domain.ErrRedditHeldAdGroupActive), errors.Is(terr, domain.ErrRedditHeldAdActive):
 			// The Reddit siblings of the held Meta ad set and ads above (cs#900): decided by pure
 			// reads before any write, so nothing changed.
@@ -3379,6 +3407,7 @@ func renderBriefMetrics(briefID string, requested *model.MetricsWindow, rows []b
 				Currency:               optionalString(r.metrics.Currency),
 				Leads:                  r.metrics.Leads,
 				LeadFormOpens:          r.metrics.LeadFormOpens,
+				LandingPageViews:       r.metrics.LandingPageViews,
 				Reach:                  r.metrics.Reach,
 				Frequency:              r.metrics.Frequency,
 				EngagedClicks:          r.metrics.EngagedClicks,

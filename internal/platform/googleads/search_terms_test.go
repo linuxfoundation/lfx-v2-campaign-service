@@ -24,6 +24,13 @@ var searchTermsWindow = model.NewMonitorWindow(time.Date(2026, 12, 19, 15, 0, 0,
 // termRows, routing on the FROM clause, and records every query and request it sees.
 func searchTermsServer(t *testing.T, campRows, termRows []json.RawMessage) (*httptest.Server, func() []string, func() []string) {
 	t.Helper()
+	return searchTermsServerWithPMax(t, campRows, termRows, nil)
+}
+
+// searchTermsServerWithPMax is searchTermsServer that also answers campaign_search_term_view with
+// pmaxTermRows.
+func searchTermsServerWithPMax(t *testing.T, campRows, termRows, pmaxTermRows []json.RawMessage) (*httptest.Server, func() []string, func() []string) {
+	t.Helper()
 	var (
 		mu      sync.Mutex
 		queries []string
@@ -49,6 +56,8 @@ func searchTermsServer(t *testing.T, campRows, termRows []json.RawMessage) (*htt
 			rows = campRows
 		case strings.Contains(req.Query, "FROM search_term_view") && termRows != nil:
 			rows = termRows
+		case strings.Contains(req.Query, "FROM campaign_search_term_view") && pmaxTermRows != nil:
+			rows = pmaxTermRows
 		}
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(searchResponse{Results: rows})
@@ -59,7 +68,16 @@ func searchTermsServer(t *testing.T, campRows, termRows []json.RawMessage) (*htt
 		func() []string { mu.Lock(); defer mu.Unlock(); return append([]string(nil), seen...) }
 }
 
-var liveCampaign555 = []json.RawMessage{json.RawMessage(`{"campaign":{"id":"555"}}`)}
+var liveCampaign555 = []json.RawMessage{json.RawMessage(`{"campaign":{"id":"555","advertisingChannelType":"SEARCH"}}`)}
+
+var livePMaxCampaign555 = []json.RawMessage{json.RawMessage(`{"campaign":{"id":"555","advertisingChannelType":"PERFORMANCE_MAX"}}`)}
+
+// pmaxTermRow builds one campaign_search_term_view row: no ad group and no status on this view.
+func pmaxTermRow(campaignID, term string, impressions int) json.RawMessage {
+	return json.RawMessage(fmt.Sprintf(`{"campaign":{"id":%q},"customer":{"currencyCode":"USD"},`+
+		`"campaignSearchTermView":{"searchTerm":%q},"metrics":{"impressions":"%d","clicks":"3","costMicros":"4500000","conversions":1.5}}`,
+		campaignID, term, impressions))
+}
 
 // termRow builds one search term row; status "" omits the field.
 func termRow(campaignID, adGroupID, term, status string, impressions int) json.RawMessage {
@@ -102,8 +120,18 @@ func TestGetSearchTerms_ReadsTermsStatusesAndMetrics(t *testing.T) {
 	if len(q) != 2 {
 		t.Fatalf("queries = %d, want 2", len(q))
 	}
-	if !strings.Contains(q[0], "FROM campaign WHERE campaign.id IN (555) AND campaign.status IN ('ENABLED', 'PAUSED')") {
+	if !strings.Contains(q[0], "SELECT campaign.id, campaign.advertising_channel_type FROM campaign WHERE campaign.id IN (555) AND campaign.status IN ('ENABLED', 'PAUSED')") {
 		t.Errorf("campaign check = %s", q[0])
+	}
+	// A Search read sends #935's query unchanged.
+	wantQuery := "SELECT campaign.id, ad_group.id, customer.currency_code, search_term_view.search_term, search_term_view.status, " +
+		"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM search_term_view " +
+		"WHERE segments.date BETWEEN '2026-11-20' AND '2026-12-19' AND campaign.id IN (555) ORDER BY metrics.impressions DESC LIMIT 201"
+	if q[1] != wantQuery {
+		t.Errorf("search term query = %s\nwant %s", q[1], wantQuery)
+	}
+	if got.Source != SearchTermSourceView || got.MissingFields == nil || len(got.MissingFields) != 0 {
+		t.Errorf("source = %q missing = %#v, want search_term_view and an empty non-nil list", got.Source, got.MissingFields)
 	}
 	for _, want := range []string{
 		"FROM search_term_view", "search_term_view.search_term", "search_term_view.status",
@@ -223,5 +251,78 @@ func TestGetSearchTerms_RefusesBeforeContactingGoogle(t *testing.T) {
 	}
 	if n := len(queries()); n != 0 {
 		t.Errorf("empty window: %d queries sent, want 0", n)
+	}
+}
+
+func TestGetSearchTerms_PMaxReadsCampaignSearchTermView(t *testing.T) {
+	srv, queries, seen := searchTermsServerWithPMax(t, livePMaxCampaign555,
+		// search_term_view rows a PMax read must never use.
+		[]json.RawMessage{termRow("555", "11", "from the wrong view", "NONE", 999)},
+		[]json.RawMessage{pmaxTermRow("555", "kubecon tickets", 90), pmaxTermRow("555", "cloud native", 80)})
+	got, err := newAccountsTestClient(t, srv).GetSearchTerms(context.Background(), "555", searchTermsWindow)
+	if err != nil {
+		t.Fatalf("GetSearchTerms: %v", err)
+	}
+	if got.Source != SearchTermSourceCampaignView || got.Currency != "USD" || got.Truncated || len(got.Rows) != 2 {
+		t.Fatalf("got %+v, want 2 campaign_search_term_view rows in USD", got)
+	}
+	if want := []string{"ad_group_id", "status", "added", "excluded"}; strings.Join(got.MissingFields, ",") != strings.Join(want, ",") {
+		t.Errorf("missing = %v, want %v", got.MissingFields, want)
+	}
+	r := got.Rows[0]
+	if r.SearchTerm != "kubecon tickets" || r.AdGroupID != "" || r.Status != "" ||
+		r.Impressions != 90 || r.Clicks != 3 || r.CostMicros != 4500000 || r.Conversions != 1.5 {
+		t.Errorf("first row = %+v, want no ad group and no status", r)
+	}
+	q := queries()
+	if len(q) != 2 {
+		t.Fatalf("queries = %d, want 2", len(q))
+	}
+	wantQuery := "SELECT campaign.id, customer.currency_code, campaign_search_term_view.search_term, " +
+		"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign_search_term_view " +
+		"WHERE segments.date BETWEEN '2026-11-20' AND '2026-12-19' AND campaign.id IN (555) ORDER BY metrics.impressions DESC LIMIT 201"
+	if q[1] != wantQuery {
+		t.Errorf("pmax query = %s\nwant %s", q[1], wantQuery)
+	}
+	// Any keyword segment on this view drops every PMax row (v26 reference).
+	if strings.Contains(q[1], "keyword") || strings.Contains(q[1], "ad_group") {
+		t.Errorf("pmax query selects a keyword or ad group field: %s", q[1])
+	}
+	for _, s := range seen() {
+		if strings.Contains(s, ":mutate") {
+			t.Errorf("a read issued a mutate: %s", s)
+		}
+	}
+}
+
+func TestGetSearchTerms_PMaxRefusesUntrustedRows(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		rows []json.RawMessage
+		want string
+	}{
+		{"another campaign", []json.RawMessage{pmaxTermRow("555", "a", 5), pmaxTermRow("999", "b", 4)}, "outside the requested campaign scope"},
+		{"same term twice", []json.RawMessage{pmaxTermRow("555", "a", 5), pmaxTermRow("555", "a", 4)}, "repeats a search term;"},
+		{"blank term", []json.RawMessage{pmaxTermRow("555", " ", 5)}, "missing its search term"},
+		{"negative metric", []json.RawMessage{pmaxTermRow("555", "a", -1)}, "negative metric"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			srv, _, _ := searchTermsServerWithPMax(t, livePMaxCampaign555, nil, tc.rows)
+			_, err := newAccountsTestClient(t, srv).GetSearchTerms(context.Background(), "555", searchTermsWindow)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want %q", err, tc.want)
+			}
+		})
+	}
+}
+
+func TestGetSearchTerms_RefusesCampaignWithoutChannelType(t *testing.T) {
+	srv, queries, _ := searchTermsServer(t, []json.RawMessage{json.RawMessage(`{"campaign":{"id":"555"}}`)}, nil)
+	_, err := newAccountsTestClient(t, srv).GetSearchTerms(context.Background(), "555", searchTermsWindow)
+	if err == nil || !strings.Contains(err.Error(), "no advertising channel type") {
+		t.Fatalf("err = %v, want a refusal when the view cannot be chosen", err)
+	}
+	if n := len(queries()); n != 1 {
+		t.Errorf("queries = %d, want only the campaign check", n)
 	}
 }

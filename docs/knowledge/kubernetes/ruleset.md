@@ -84,6 +84,11 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    answers LinkedIn's own taxonomy, the same for every token, and names nothing any ad account
    holds, so like `google-ads/geo-targets` it needs no wider audience than `campaign_manager`.
    `TestLinkedInTargetingTypeaheadIsACampaignManagerRead` pins it to this rule.
+   `linkedin-ads/audience-forecast` (#985, the LinkedIn audience size before create) stays HERE
+   too: a rounded member count for targeting the same caller may already send in a create, so
+   `campaign_manager` like the create. Ad segment facets (`audienceMatchingSegments`,
+   `dynamicSegments`) are in the body, so the service checks `global_marketing_ops` for them, as
+   the create does. `TestLinkedInAudienceForecastIsACampaignManagerRead` pins it.
    `reddit-ads/targeting-search` (#870, the Reddit location and interest search) stays HERE for
    the same reason: it answers Reddit's own taxonomy, and
    `TestRedditTargetingSearchIsACampaignManagerRead` pins it to this rule and off
@@ -200,7 +205,7 @@ output is empty, because whether a skipped contextualizer's `Outputs` are
 safely absent vs. an error is not documented Heimdall behavior — the
 mutually-exclusive `if:` guards avoid relying on it.
 
-The Meta ad-set read and pause/resume (`campaigns/{id}/meta-ad-sets`, `campaigns/{id}/meta-ad-sets/{adSetId}/status`, LFXV2-2665) the read-only ad listing under one ad set (`campaigns/{id}/meta-ad-sets/{adSetId}/ads`) the per-ad pause/resume (`campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status`, #550) and the Reddit per-entity pause/resume (`campaigns/{id}/reddit-ad-groups/{adGroupId}/status`, `campaigns/{id}/reddit-ads/{adId}/status`, cs#900) with its read-only list (`campaigns/{id}/reddit-entities`, cs#911) and the Reddit per-ad creative change (`campaigns/{id}/reddit-ads/{adId}/creative`, cs#945) are routed and ruled by the `briefs` family with no entry of their own; `parity_test.go` pins all eight paths.
+The Meta ad-set read and pause/resume (`campaigns/{id}/meta-ad-sets`, `campaigns/{id}/meta-ad-sets/{adSetId}/status`, LFXV2-2665) the read-only ad listing under one ad set (`campaigns/{id}/meta-ad-sets/{adSetId}/ads`) the per-ad pause/resume (`campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status`, #550) and the Reddit per-entity pause/resume (`campaigns/{id}/reddit-ad-groups/{adGroupId}/status`, `campaigns/{id}/reddit-ads/{adId}/status`, cs#900) with its read-only list (`campaigns/{id}/reddit-entities`, cs#911) the Reddit per-ad creative change (`campaigns/{id}/reddit-ads/{adId}/creative`, cs#945) the LinkedIn per-creative pause/resume (`campaigns/{id}/linkedin-creatives/{creativeId}/status`, cs#982) and the Google Ads per-ad pause/resume (`campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status`, #1021) with its list (`campaigns/{id}/google-ads`) are routed and ruled by the `briefs` family with no entry of their own; `parity_test.go` pins all eleven paths.
 
 **#564 gap 12.** `POST /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-targeting/additions`
 (`add-keyword-targeting`, the X positive keyword add) adds no route or rule of its own: like the

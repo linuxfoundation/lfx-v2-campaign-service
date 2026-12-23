@@ -170,7 +170,7 @@ func TestFindCampaignByNameInGroup_RefusesAnObjectiveMismatch(t *testing.T) {
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveWebsiteVisit, OptimizationTargetMaxClick, "", "")
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveWebsiteVisit, OptimizationTargetMaxClick, "", "", "")
 			if tc.wantErr {
 				if err == nil || !strings.Contains(err.Error(), "objectiveType WEBSITE_CONVERSION, not WEBSITE_VISIT") {
 					t.Fatalf("id=%q err=%v, want an objective-mismatch abort", id, err)
@@ -339,7 +339,7 @@ func TestCreateCampaign_ObjectiveRefusalsSendNothing(t *testing.T) {
 		want      string
 	}{
 		"automatic conversions without a conversion": {0, ObjectiveWebsiteConversion, "requires at least one conversion rule"},
-		"unknown objective":                          {0, "BRAND_AWARENESS", "is not one this service creates"},
+		"unknown objective":                          {0, "JOB_APPLICANT", "is not one this service creates"},
 	} {
 		t.Run(label, func(t *testing.T) {
 			srv, _, posts := biddingCreateServer(t)
@@ -459,7 +459,7 @@ func TestFindCampaignByNameInGroup_WebsiteVisitBiddingMode(t *testing.T) {
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveWebsiteVisit, tc.want, "", "")
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveWebsiteVisit, tc.want, "", "", "")
 			if tc.wantErr {
 				if err == nil || !strings.Contains(err.Error(), "optimizationTargetType") {
 					t.Fatalf("id=%q err=%v, want a bidding-mode abort", id, err)
@@ -499,7 +499,7 @@ func TestFindCampaignByNameInGroup_RefusesABiddingModeMismatch(t *testing.T) {
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveWebsiteConversion, tc.want, "", "")
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveWebsiteConversion, tc.want, "", "", "")
 			if tc.wantErr {
 				if err == nil || !strings.Contains(err.Error(), "optimizationTargetType") {
 					t.Fatalf("id=%q err=%v, want a bidding-mode abort", id, err)

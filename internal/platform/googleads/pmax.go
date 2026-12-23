@@ -16,7 +16,7 @@ const (
 	advertisingChannelPerformanceMax = "PERFORMANCE_MAX"
 
 	// assetAutomationFinalURLExpansion is the AssetAutomationType that carries final-URL
-	// expansion at v23, and assetAutomationOptedOut the status that turns it off. v23
+	// expansion at v23 (still a member of AssetAutomationTypeEnum at v26), and assetAutomationOptedOut the status that turns it off. v23
 	// removed `url_expansion_opt_out` from the campaign and the asset group alike, but it
 	// did NOT remove the control: it moved into `campaign.asset_automation_settings`,
 	// which is settable at CREATE and supported on this channel.
@@ -484,10 +484,11 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	}
 
 	// Step 4: the remaining campaign criteria. On this channel the preflight has
-	// already narrowed these to languages, ad schedules and device EXCLUSIONS (#500) —
-	// a non-zero device bid modifier and campaign-level demographic exclusions are
-	// refused. The device exclusions are updates (bidModifier 0) of the four device rows
-	// Google created with the campaign above, which is why they can only come after it;
+	// already narrowed these to languages, ad schedules, device EXCLUSIONS (#500) and, behind
+	// GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED, negative age ranges (C10) — a non-zero device
+	// bid modifier and gender exclusions are refused. The device exclusions are updates
+	// (bidModifier 0) of the four device rows Google created with the campaign above, which
+	// is why they can only come after it;
 	// they ride in the same atomic campaignCriteria:mutate as the language and schedule
 	// creates. A failure here returns the PAUSED campaign alongside the error, like every
 	// step past the campaign create. On a definite rejection the error says which kinds did
@@ -501,6 +502,21 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 			return res, critErr
 		}
 		steps = append(steps, fmt.Sprintf("Campaign targeting applied: %d criteria (%s)", len(critIDs), criteriaStep(pf.criteria)))
+		res.Steps = steps
+	}
+
+	// Step 4a: campaign-level negative keywords (C7), in one atomic campaignCriteria:mutate,
+	// the Search cascade's request. After the criteria and BEFORE the asset group, for the
+	// reason Step 4b gives: a failure leaves no group, and the error says so. Absent, nothing
+	// is sent, so every create that predates C7 keeps its payload.
+	if len(pf.negativeKeywords) > 0 {
+		negIDs, negErr := c.createPerformanceMaxNegativeKeywords(ctx, campaignResource, campaignID, pf.negativeKeywords)
+		if negErr != nil {
+			// %w keeps the chain, so IsOutcomeUnconfirmed still reads an ambiguous outcome.
+			return res, fmt.Errorf("%w; the Performance Max asset group was NOT attempted (campaign %s has no asset group)", negErr, campaignID)
+		}
+		res.NegativeKeywordCriteriaIDs = negIDs
+		steps = append(steps, fmt.Sprintf("Negative keywords applied: %d campaign-level exclusions", len(negIDs)))
 		res.Steps = steps
 	}
 

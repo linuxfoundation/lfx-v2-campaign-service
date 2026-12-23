@@ -261,6 +261,11 @@ type CreativeVariant struct {
 	// CampaignInput.Videos, is MUTUALLY EXCLUSIVE with ImageURN and ImageAssetID, and is
 	// all-or-none across a campaign's variants: a video campaign has format SINGLE_VIDEO.
 	VideoAssetID string
+	// ThumbnailAssetID optionally names a stored PNG or JPEG creative asset (#1044) uploaded as the
+	// thumbnail of this variant's video (videos.go). It is a key into CampaignInput.VideoThumbnails,
+	// is refused without VideoAssetID, and variants sharing a video must name the same one: the
+	// thumbnail belongs to the video upload. Empty uploads the video as before.
+	ThumbnailAssetID string
 	// Name optionally names this variant's creative (#589); empty keeps "<event> | variant-N".
 	// See creativeName. No two variants of one campaign may share a name (ValidateVariantFields).
 	Name string
@@ -312,18 +317,32 @@ type CampaignInput struct {
 	// conversion; ObjectiveLeadGeneration (#664) is automatic only (MAX_LEAD) and requires LeadGen.
 	// See campaignBidding.
 	Objective string
+	// AwarenessGoal is linkedInConfig.awarenessGoal (#983): AwarenessGoalReach (MAX_REACH) or
+	// AwarenessGoalImpressions (MAX_IMPRESSION), required with ObjectiveBrandAwareness and refused
+	// with any other objective. See ValidateBrandAwareness.
+	AwarenessGoal string
 	// TargetCost is automatic bidding's optional target (#674), in USD at whole cents like
 	// ManualCPCBid. ZERO sends no target, exactly as before #674; a positive value is sent as the
 	// campaign's unitCost beside MAX_CLICK or MAX_CONVERSION (costType stays CPM). Refused with a
 	// manual bid. The dispatcher gates it behind LINKEDIN_ADS_TARGET_COST_ENABLED. See
 	// withTargetCost.
 	TargetCost float64
+	// ManualCostType is linkedInConfig.manualCostType (#1014): "" charges a manual bid per click
+	// (costType CPC) as before; ManualCostTypeCPM per 1,000 impressions. See withManualCostType.
+	ManualCostType string
+	// CostCap is linkedInConfig.costCapUsd (#1014), in USD at whole cents: ZERO sends no cap; a
+	// positive value turns automatic bidding into cost cap bidding (CAP_COST_AND_*, costType CPM,
+	// unitCost = the cap). See withCostCap.
+	CostCap float64
 	// Images holds the stored image for every ImageAssetID a variant names, keyed by that
 	// id. Each distinct key is uploaded ONCE per CreateCampaign however many variants share it.
 	Images map[string]ImageUpload
 	// Videos holds the stored video for every VideoAssetID a variant names, keyed by that id
 	// (#586). Each distinct key is uploaded ONCE per CreateCampaign.
 	Videos map[string]VideoUpload
+	// VideoThumbnails holds the stored image for every ThumbnailAssetID a variant names, keyed by
+	// that id (#1044). Each is sent with the video it belongs to.
+	VideoThumbnails map[string]ImageUpload
 	// StageToken, Tactic and SlotToken name a LABELLED or later-slot campaign (multi-campaign
 	// cs-4). The dispatcher reads all three from the CLAIMED campaign row (its stored labels and
 	// slot version), never from a request. All empty is an unlabelled slot-1 campaign
@@ -461,6 +480,11 @@ type CampaignResult struct {
 	// TargetCost is the automatic target (#674) this run created the campaign with, as the USD
 	// unitCost amount string it sent; set beside BidApplied, omitted when the create named none.
 	TargetCost string `json:"targetCost,omitempty"`
+	// CostType and CostCap are the costType this run created the campaign with and, for cost cap
+	// bidding (#1014), the cap as the USD unitCost amount string it sent; set beside BidApplied, so
+	// a manual CPM or cost cap row is told apart by what this service recorded, not the snapshot.
+	CostType string `json:"costType,omitempty"`
+	CostCap  string `json:"costCap,omitempty"`
 	// LocationFacet is the location facet this run created the campaign with when it is not the
 	// default (#837): FacetProfileLocations, recorded so the targeting update lever keeps the
 	// permanent-only choice from service-owned data. Omitted for FacetLocations (every row created
@@ -626,6 +650,9 @@ type responseElement struct {
 	// OptimizationTargetType is a campaign search result's bidding target, checked by
 	// findCampaignByNameInGroup so a manual campaign is not reused for automatic bidding (#582).
 	OptimizationTargetType string `json:"optimizationTargetType"`
+	// CostType is a campaign search result's costType, checked by findCampaignByNameInGroup so a
+	// manual CPC campaign is not reused for a manual CPM create, nor the reverse (#1014).
+	CostType string `json:"costType"`
 	// Type is also a campaign search result's campaign type (SPONSORED_UPDATES, TEXT_AD),
 	// checked by findCampaignByNameInGroup so a same-name campaign of another type is not
 	// reused (#586). Currency, Test, ServingStatuses and Reference are only populated for
@@ -1079,6 +1106,14 @@ func (c *Client) updateCreativesStatus(ctx context.Context, accountID, campaignI
 	if !mutatedBefore && status == StatusActive && len(creativeURNs) == 0 {
 		return fmt.Errorf("%w: linkedin campaign %s has no creatives", ErrCampaignNotServable, campaignID)
 	}
+	return c.applyCreativesStatus(ctx, accountID, creativeURNs, status, mutatedBefore)
+}
+
+// applyCreativesStatus PARTIAL_UPDATEs each of creativeURNs' intendedStatus to match the run
+// status, with updateCreativesStatus's failure classification (mutatedBefore, the in-review
+// tolerance on a PAUSE and the all-skipped guard). ActivateCampaignAndCreativesHolding (cs#982)
+// calls it with the creatives that are not held.
+func (c *Client) applyCreativesStatus(ctx context.Context, accountID string, creativeURNs []string, status string, mutatedBefore bool) error {
 	creativeStatus := creativeIntendedStatus(status)
 	mutated := mutatedBefore
 	// Track how many creatives were tolerated as an in-review 400 skip vs actually paused. LinkedIn
@@ -1343,6 +1378,19 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body map[st
 		encoded = b
 	}
 
+	// LinkedIn answers 414 to a query string over 4 KB, and a finder with long targeting (the
+	// audience forecast's 100 geos plus a facet list, #985) can exceed it. Such a GET is sent as
+	// LinkedIn's documented query tunnel: a POST carrying `X-HTTP-Method-Override: GET`, the form
+	// content type and the unchanged query string as its body. It stays a GET for every other
+	// purpose (retries, errors), since LinkedIn serves it as one.
+	wireMethod := method
+	tunneled := method == http.MethodGet && body == nil && len(u.RawQuery) > maxQueryStringBytes
+	if tunneled {
+		encoded = []byte(u.RawQuery)
+		u.RawQuery = ""
+		wireMethod = http.MethodPost
+	}
+
 	// A 429 is retried up to retryMax times with a bounded backoff (honoring
 	// Retry-After when present), since CreateCampaign drives several sequential
 	// Marketing API calls (campaign group, campaign, dark post, creative) that
@@ -1387,7 +1435,7 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body map[st
 			return nil, err
 		}
 
-		req, err := http.NewRequestWithContext(attemptCtx, method, u.String(), reqBody)
+		req, err := http.NewRequestWithContext(attemptCtx, wireMethod, u.String(), reqBody)
 		if err != nil {
 			cancel()
 			return nil, fmt.Errorf("new request: %w", err)
@@ -1397,6 +1445,10 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body map[st
 		req.Header.Set("X-RestLi-Protocol-Version", "2.0.0")
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
+		}
+		if tunneled {
+			req.Header.Set("X-HTTP-Method-Override", http.MethodGet)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		}
 		// Optional per-call headers (e.g. X-Restli-Method: PARTIAL_UPDATE for a campaign
 		// status update). Set AFTER the defaults so a caller can override if ever needed.
@@ -1746,15 +1798,15 @@ func (c *Client) findByName(ctx context.Context, nestedPath, name string) (strin
 // findMatch exhaust the set and report absence, and the caller would POST a
 // DUPLICATE. So this case returns an error to abort, consistent with the
 // fail-closed handling for matched-but-id-less elements inside findMatch.
-func (c *Client) findCampaignByNameInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat string) (string, error) {
-	id, _, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat)
+func (c *Client) findCampaignByNameInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat, costType string) (string, error) {
+	id, _, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat, costType)
 	return id, err
 }
 
 // findCampaignInGroup is findCampaignByNameInGroup that also returns what LinkedIn reported about
 // the campaign it found (#722): its status, budget and creation time, where the search result
 // carries them. The facts are nil exactly when the id is "".
-func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat string) (string, *ReusedCampaign, error) {
+func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat, costType string) (string, *ReusedCampaign, error) {
 	// findMatch returns on the first element the matcher accepts, so the one recorded here is the
 	// one whose id it returns.
 	var found responseElement
@@ -1813,6 +1865,59 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 				reported += " and no objectiveType"
 			}
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
+		}
+		// A Brand awareness create (#983) is reused only when the campaign reports BRAND_AWARENESS
+		// and exactly the requested goal: reach and impressions share the "Awareness" name segment,
+		// and both are automatic, so the manual-vs-automated check below would not tell them apart.
+		// A different or unreported target or objective aborts.
+		// A Video views create (#1000) likewise: reused only when the campaign reports VIDEO_VIEW and
+		// MAX_VIDEO_VIEW, so a same-name video campaign bidding a target cost, a cost cap or manually
+		// is never taken over.
+		if (objectiveType == ObjectiveBrandAwareness || objectiveType == ObjectiveVideoView) &&
+			(el.OptimizationTargetType != optimizationTarget || el.ObjectiveType != objectiveType) {
+			reported := el.OptimizationTargetType
+			if reported == "" {
+				reported = "no optimizationTargetType"
+			}
+			if el.ObjectiveType == "" {
+				reported += " and no objectiveType"
+			}
+			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this goal; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
+		}
+		// Cost cap (#1014): a cost cap create is reused only when the campaign reports exactly the
+		// same CAP_COST_AND_* target AND the same objectiveType (CAP_COST_AND_MAXIMIZE_CLICKS is both
+		// Website visits' and Engagement's, and the objective check above lets an unreported
+		// objectiveType through), and any other create never reuses one that reports a cost cap.
+		// Automatic and cost cap campaigns share a name segment and are both non-manual, so the
+		// manual-vs-automated check below would not tell them apart.
+		if optimizationTarget != "" && (isCostCapTarget(optimizationTarget) || isCostCapTarget(el.OptimizationTargetType)) &&
+			(el.OptimizationTargetType != optimizationTarget || (isCostCapTarget(optimizationTarget) && el.ObjectiveType != objectiveType)) {
+			reported := el.OptimizationTargetType
+			if reported == "" {
+				reported = "no optimizationTargetType"
+			}
+			if el.ObjectiveType == "" {
+				reported += " and no objectiveType"
+			}
+			return false, fmt.Errorf("campaign %q already exists in this campaign group with %s, not %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, reported, optimizationTarget)
+		}
+		// Manual CPM (#1014): manual CPC and CPM campaigns share a name segment and a target, so a
+		// manual CPM create is reused only when the campaign reports costType CPM AND a manual
+		// optimizationTargetType (CPM is also every automatic campaign's costType, and the
+		// unreported-target exemption below for manual conversions predates CPM), and a manual CPC
+		// create never reuses one reporting CPM. An unreported costType keeps a CPC retry reusing
+		// it, as before #1014.
+		if manualBiddingTarget(optimizationTarget) && costType != "" &&
+			((costType == costTypeCPM && (el.CostType != costTypeCPM || !manualBiddingTarget(el.OptimizationTargetType))) ||
+				(costType != costTypeCPM && el.CostType == costTypeCPM)) {
+			reported := el.CostType
+			if reported == "" {
+				reported = "no costType"
+			}
+			if el.OptimizationTargetType == "" {
+				reported += " and no optimizationTargetType"
+			}
+			return false, fmt.Errorf("campaign %q already exists in this campaign group with %s, not costType %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, reported, costType)
 		}
 		if optimizationTarget != "" && el.OptimizationTargetType == "" &&
 			(objectiveType == ObjectiveWebsiteVisit ||
@@ -2053,7 +2158,14 @@ var preEncodedParams = map[string]struct{}{
 	"query":             {}, // SearchTargetingEntities — the typeahead text, %20 not "+" (#585)
 	"owner":             {}, // ListLeadForms — the lead form finder's (sponsoredAccount:urn) owner (#664)
 	"urns":              {}, // ResolveTargetingEntityNames — the URN finder's List() of restliEncode'd URNs (#887)
+	"targetingCriteria": {}, // AudienceCount — the Rest.li criteria literal restliValue renders (#985)
+	"dailyBudget":       {}, // BidPricing — the (amount:…,currencyCode:USD) literal restliValue renders (#1005)
 }
+
+// maxQueryStringBytes is the longest query string doRequest sends on the URL. LinkedIn refuses a
+// query string over 4 KB with 414 (Query Tunneling Migration Guide); 4000 stays under it however
+// "KB" is counted. A longer GET is tunneled over POST.
+const maxQueryStringBytes = 4000
 
 // buildRawQuery renders params as a query string, percent-encoding every value
 // EXCEPT those in preEncodedParams, which are emitted verbatim. Keys are sorted
@@ -2512,7 +2624,7 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// silently run the other bidding strategy.
 	// A campaign found here is reused, and what LinkedIn reported about it (#722) is returned so the
 	// result can say so: non-nil exactly when the campaign was found rather than created.
-	existing, found, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignType, format)
+	existing, found, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignType, format, bidding.costType())
 	if err != nil {
 		return "", nil, false, err
 	}
@@ -3377,24 +3489,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// nothing else. ENGAGEMENT for an image, video or carousel create (#836) is "Engagement
 	// clicks" (MAX_CLICK, automatic, no target cost) and refused for text and boost (engagement.go).
 	normFormat, _ := NormalizeFormat(in.Format)
-	if normFormat == FormatDocument {
-		if in.Objective, err = documentObjective(in.Objective); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
-		}
-	} else if in.Objective == ObjectiveEngagement {
-		if err := ValidateEngagement(normFormat, in.ManualCPCBid, in.TargetCost); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
-		}
+	var bidding campaignBiddingPlan
+	if in.Objective, bidding, err = createBidding(normFormat, in.Objective, in.AwarenessGoal, isVideoInput(in), in.ManualCPCBid, in.TargetCost); err != nil {
+		return nil, err
 	}
-	bidding, err := campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
-	if err != nil {
-		// ValidateBidAmount's sentences are service-authored and numeric-only (issue #208), and
-		// campaignBidding's objective sentences name only this package's constants.
+	// More bidding (#1014): manual CPM and cost cap, then LinkedIn's allowable combinations and a
+	// non-zero unitCost on every plan, all before any POST.
+	if bidding, err = withManualCostType(bidding, in.ManualCostType, normFormat); err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
-	// Automatic bidding's optional target (#674), checked before any POST like the bid. Its
-	// sentences are service-authored and numeric-only, as ValidateBidAmount's are.
-	if bidding, err = withTargetCost(bidding, in.TargetCost); err != nil {
+	if bidding, err = withCostCap(bidding, in.CostCap); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
+	if err := checkBiddingCombination(bidding); err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
 
@@ -3433,7 +3540,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	if format == FormatText {
 		if in.ManualCPCBid == 0 {
-			return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: a text create requires manual bidding: LinkedIn Text Ads support only a manual bid (optimizationTargetType NONE)", ErrFormatInvalid))
+			return nil, domain.WrapPreflightRefusal(errTextNeedsManualBid())
 		}
 		if len(in.Variants) > 0 {
 			return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: a text create takes its creatives from textAds, not variants", ErrFormatInvalid))
@@ -3525,54 +3632,30 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// collapses away — is caught here rather than upstream. Both the article
 	// headline (title) and the primary/commentary text (introText) are required
 	// for the article dark post, so both are validated.
+	videoThumb := map[string]string{} // video asset -> the thumbnail asset its variants name (#1044)
 	for i, variant := range in.Variants {
-		if normalizeCreativeText(variant.Headline) == "" {
-			return nil, domain.PreflightRefusalf("variant-%d headline is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
+		if err := validateVariantContent(i, variant, in); err != nil {
+			return nil, err
 		}
-		if normalizeCreativeText(variant.IntroText) == "" {
-			return nil, domain.PreflightRefusalf("variant-%d intro text is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
-		}
-		// ImageURN is optional public/AI-derived input. When non-empty it is sent
-		// verbatim as the article thumbnail by createDarkPost, so validate its
-		// digital-asset URN shape up front: unlike geo URNs, an unchecked malformed
-		// value would otherwise reach LinkedIn only AFTER the campaign group and
-		// campaign (permanent resources) already exist. An empty ImageURN stays
-		// allowed.
-		if variant.ImageURN != "" && !imageURNRE.MatchString(variant.ImageURN) {
-			return nil, domain.PreflightRefusalf("variant-%d image URN %s is malformed: expected an Images-API urn:li:image:<id> (the legacy urn:li:digitalmediaAsset form is not accepted by the Posts API)", i+1, domain.CallerValue(variant.ImageURN))
-		}
-		// A stored image is validated here too, so it is refused before any POST however the
-		// client is called (images.go).
-		if variant.ImageAssetID != "" {
-			if variant.ImageURN != "" {
-				return nil, domain.PreflightRefusalf("variant-%d names both an image URN and a stored image asset; supply one", i+1)
+		// A stored thumbnail (#1044) belongs to the video upload, so it needs a video, and every
+		// variant sharing that video must name the same one.
+		if variant.ThumbnailAssetID != "" {
+			if variant.VideoAssetID == "" {
+				return nil, domain.PreflightRefusalf("variant-%d names a video thumbnail without a video; a thumbnail is only for a video variant", i+1)
 			}
-			img, ok := in.Images[variant.ImageAssetID]
+			img, ok := in.VideoThumbnails[variant.ThumbnailAssetID]
 			if !ok {
-				return nil, domain.PreflightRefusalf("variant-%d names stored image asset %s, which was not supplied", i+1, domain.CallerValue(variant.ImageAssetID))
+				return nil, domain.PreflightRefusalf("variant-%d names stored thumbnail asset %s, which was not supplied", i+1, domain.CallerValue(variant.ThumbnailAssetID))
 			}
-			if err := ValidateImage(img); err != nil {
-				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d image asset %s: %w", i+1, domain.CallerValue(variant.ImageAssetID), err))
+			if err := ValidateVideoThumbnail(img); err != nil {
+				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d thumbnail asset %s: %w", i+1, domain.CallerValue(variant.ThumbnailAssetID), err))
 			}
 		}
-		// A stored video (#586) is validated here too. A video campaign is created with format
-		// SINGLE_VIDEO, which takes only video creatives, so every variant must carry a video or
-		// none may; the first variant decides which (isVideoInput).
 		if variant.VideoAssetID != "" {
-			if variant.ImageURN != "" || variant.ImageAssetID != "" {
-				return nil, domain.PreflightRefusalf("variant-%d names both a video and an image; a video variant carries no image", i+1)
+			if prev, ok := videoThumb[variant.VideoAssetID]; ok && prev != variant.ThumbnailAssetID {
+				return nil, domain.PreflightRefusalf("variant-%d names video asset %s with a different thumbnail from an earlier variant; a video has one thumbnail, so variants sharing it must name the same one or none", i+1, domain.CallerValue(variant.VideoAssetID))
 			}
-			// The description is the ARTICLE's (#588); a video post has no article to carry it.
-			if strings.TrimSpace(variant.Description) != "" {
-				return nil, domain.PreflightRefusalf("variant-%d names a video and a description; the description is an article field and a video post has none", i+1)
-			}
-			vid, ok := in.Videos[variant.VideoAssetID]
-			if !ok {
-				return nil, domain.PreflightRefusalf("variant-%d names stored video asset %s, which was not supplied", i+1, domain.CallerValue(variant.VideoAssetID))
-			}
-			if err := ValidateVideo(vid); err != nil {
-				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d video asset %s: %w", i+1, domain.CallerValue(variant.VideoAssetID), err))
-			}
+			videoThumb[variant.VideoAssetID] = variant.ThumbnailAssetID
 		}
 		if (variant.VideoAssetID != "") != isVideoInput(in) {
 			return nil, domain.PreflightRefusalf("variant-%d mixes video and non-video variants; a LinkedIn video campaign (format SINGLE_VIDEO) takes only video creatives, so give every variant a videoAssetId or none", i+1)
@@ -3820,7 +3903,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// single-image campaign.
 	if groupReused && format != FormatText && format != FormatBoost && campaignFormat == "" {
 		if legacy := legacyCampaignName(eventName, bidding.nameObjective, project, in); legacy != campaignName {
-			found, err := c.findCampaignByNameInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), legacy, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+			found, err := c.findCampaignByNameInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), legacy, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat, bidding.costType())
 			if err != nil {
 				return nil, fmt.Errorf("campaign group %q: looking up a campaign under its pre-#587 name failed; nothing was created, and a retry looks again: %w", groupID, err)
 			}
@@ -3877,7 +3960,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		var earlyFound *ReusedCampaign
 		var lookupErr error
 		beforeWrite := func() error {
-			existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+			existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat, bidding.costType())
 			if err != nil {
 				lookupErr = fmt.Errorf("campaign group %q: looking up campaign %q before widening the group failed or refused reuse; nothing was changed or created: %w", groupID, campaignName, err)
 				return lookupErr
@@ -4066,6 +4149,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			result.ObjectiveType = bidding.objectiveType
 			result.OptimizationTarget = bidding.optimizationTarget
 			result.TargetCost = bidding.targetCost
+			result.CostType = bidding.costType()
+			result.CostCap = bidding.costCap
 		}
 		return result
 	}
@@ -4227,6 +4312,62 @@ func (c *Client) validateCredentialShape() error {
 	}
 	if strings.TrimSpace(c.creds.AccessToken) == "" && !c.creds.CanRefresh() {
 		return fmt.Errorf("linkedin: access token is required")
+	}
+	return nil
+}
+
+// validateVariantContent is the create's up-front check of ONE variant's content (i is its zero-based
+// position): the headline and intro text must survive normalisation, an image URN must have the
+// Images API shape, and a stored image or video must be supplied and pass LinkedIn's limits. The
+// create runs it on every variant before any POST; AddCreative (cs#1035) runs it on the one it adds.
+func validateVariantContent(i int, variant CreativeVariant, in CampaignInput) error {
+	if normalizeCreativeText(variant.Headline) == "" {
+		return domain.PreflightRefusalf("variant-%d headline is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
+	}
+	if normalizeCreativeText(variant.IntroText) == "" {
+		return domain.PreflightRefusalf("variant-%d intro text is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
+	}
+	// ImageURN is optional public/AI-derived input. When non-empty it is sent
+	// verbatim as the article thumbnail by createDarkPost, so validate its
+	// digital-asset URN shape up front: unlike geo URNs, an unchecked malformed
+	// value would otherwise reach LinkedIn only AFTER the campaign group and
+	// campaign (permanent resources) already exist. An empty ImageURN stays
+	// allowed.
+	if variant.ImageURN != "" && !imageURNRE.MatchString(variant.ImageURN) {
+		return domain.PreflightRefusalf("variant-%d image URN %s is malformed: expected an Images-API urn:li:image:<id> (the legacy urn:li:digitalmediaAsset form is not accepted by the Posts API)", i+1, domain.CallerValue(variant.ImageURN))
+	}
+	// A stored image is validated here too, so it is refused before any POST however the
+	// client is called (images.go).
+	if variant.ImageAssetID != "" {
+		if variant.ImageURN != "" {
+			return domain.PreflightRefusalf("variant-%d names both an image URN and a stored image asset; supply one", i+1)
+		}
+		img, ok := in.Images[variant.ImageAssetID]
+		if !ok {
+			return domain.PreflightRefusalf("variant-%d names stored image asset %s, which was not supplied", i+1, domain.CallerValue(variant.ImageAssetID))
+		}
+		if err := ValidateImage(img); err != nil {
+			return domain.WrapPreflightRefusal(fmt.Errorf("variant-%d image asset %s: %w", i+1, domain.CallerValue(variant.ImageAssetID), err))
+		}
+	}
+	// A stored video (#586) is validated here too. A video campaign is created with format
+	// SINGLE_VIDEO, which takes only video creatives, so every variant must carry a video or
+	// none may; the first variant decides which (isVideoInput).
+	if variant.VideoAssetID != "" {
+		if variant.ImageURN != "" || variant.ImageAssetID != "" {
+			return domain.PreflightRefusalf("variant-%d names both a video and an image; a video variant carries no image", i+1)
+		}
+		// The description is the ARTICLE's (#588); a video post has no article to carry it.
+		if strings.TrimSpace(variant.Description) != "" {
+			return domain.PreflightRefusalf("variant-%d names a video and a description; the description is an article field and a video post has none", i+1)
+		}
+		vid, ok := in.Videos[variant.VideoAssetID]
+		if !ok {
+			return domain.PreflightRefusalf("variant-%d names stored video asset %s, which was not supplied", i+1, domain.CallerValue(variant.VideoAssetID))
+		}
+		if err := ValidateVideo(vid); err != nil {
+			return domain.WrapPreflightRefusal(fmt.Errorf("variant-%d video asset %s: %w", i+1, domain.CallerValue(variant.VideoAssetID), err))
+		}
 	}
 	return nil
 }

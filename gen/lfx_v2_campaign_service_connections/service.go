@@ -466,17 +466,18 @@ type Service interface {
 	// an unusable or repeated id, any partial error) is 503 with nothing partial.
 	// A pure read: nothing is persisted.
 	ListMicrosoftAdsConversionGoals(context.Context, *ListMicrosoftAdsConversionGoalsPayload) (res *MicrosoftAdsConversionGoals, err error)
-	// Read Meta audience insights — age and gender (one combined breakdown) and
-	// placement (publisher_platform and platform_position) — for this project's
-	// own campaigns, live from the Meta Marketing API Insights edge of the
-	// connected ad account. Scoped to the campaigns this service holds for the
-	// project, NOT to the ad account: the request filters on those campaign ids
-	// and every returned row is checked against them, because the account is
-	// shared across foundations. A pure read-through; nothing is persisted. A
-	// project with no Meta campaigns of its own receives an empty `buckets` array
-	// and Meta is not contacted. Both breakdowns must load or the request fails
-	// (503): each covers the same traffic independently, and one presented without
-	// the other is a partial picture. Spend is in the account's own currency
+	// Read Meta audience insights — by default age and gender (one combined
+	// breakdown) and placement (publisher_platform and platform_position);
+	// `dimensions` picks the breakdowns instead (#1003) — for this project's own
+	// campaigns, live from the Meta Marketing API Insights edge of the connected
+	// ad account. Scoped to the campaigns this service holds for the project, NOT
+	// to the ad account: the request filters on those campaign ids and every
+	// returned row is checked against them, because the account is shared across
+	// foundations. A pure read-through; nothing is persisted. A project with no
+	// Meta campaigns of its own receives an empty `buckets` array and Meta is not
+	// contacted. Every breakdown read must load or the request fails (503): each
+	// covers the same traffic independently, and one presented without the others
+	// is a partial picture. Spend is in the account's own currency
 	// (`account_currency`); no FX conversion is performed. There is no conversions
 	// counter: Meta reports conversions only as per-action-type entries, not as
 	// one scalar.
@@ -628,7 +629,9 @@ type Service interface {
 	// Search LinkedIn's targeting taxonomy by name, live from LinkedIn's Ad
 	// Targeting Entities typeahead finder (GET
 	// /rest/adTargetingEntities?q=typeahead), for picking linkedInConfig.targeting
-	// values (skills, groups, titles, interests, industries, employers) and
+	// values (skills, groups, titles, interests, industries, employers, and with
+	// #1015 schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies, whatever their deployment gate) and
 	// linkedInConfig.geoTargets (locations) by name instead of by URN (#585). Only
 	// URNs of the shape a create accepts for the facet are returned. The answer is
 	// LinkedIn's own taxonomy, the same for every token, and names nothing any ad
@@ -640,6 +643,35 @@ type Service interface {
 	// from LinkedIn is not retried and answers 503. A pure read: nothing is
 	// persisted.
 	SearchLinkedinAdsTargetingEntities(context.Context, *SearchLinkedinAdsTargetingEntitiesPayload) (res *LinkedinAdsTargetingEntities, err error)
+	// Forecast the audience size of a LinkedIn create's targeting before anything
+	// is created (#985): LinkedIn's Audience Counts finder (GET
+	// /rest/audienceCounts?q=targetingCriteriaV2) for the targetingCriteria the
+	// create would send, built by the create's own code from geo_targets,
+	// location_facet, targeting and employer_exclusions, plus the en_US interface
+	// locale every create's campaign locale implies (unless targeting names
+	// interfaceLocales). The targeting is checked by the create's own pre-flight
+	// first (the LINKEDIN_ADS_TARGETING_ENABLED and create-only facet gates, the
+	// facet and value rules, the location facet), refused with the create's
+	// sentence (400); geo_targets must be 1 to 100 distinct urn:li:geo:<id>.
+	// LinkedIn reports an audience under 300 members as 0; that is answered
+	// below_minimum with no audience_count. Off unless
+	// LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any credential
+	// is resolved). Gated on campaign_manager of {project_id}, like the create; ad
+	// segment targeting (audienceMatchingSegments, dynamicSegments), and a
+	// non-empty bid_pricing.ad_account_id while
+	// LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is "true", also need
+	// global_marketing_ops, as on the create (403 without it, 503 when the role
+	// cannot be checked), before any credential is resolved. Credentials resolve
+	// as for the targeting typeahead; no ad account need be selected. Sent once: a
+	// 429 is not retried and answers 503. POST only because the targeting is a
+	// nested body: a pure read, nothing is persisted and nothing is sent to
+	// LinkedIn but the count request. With bid_pricing (#1005, behind
+	// LINKEDIN_ADS_SUGGESTED_BID_ENABLED) the bidding is checked by the create's
+	// own rules (400 with its sentence) and one GET
+	// /rest/adBudgetPricing?q=criteriaV2 follows on the create's ad account, for
+	// the same criteria: bid_pricing answers the suggested bid, bid limits and
+	// daily budget limits.
+	ForecastLinkedinAdsAudience(context.Context, *ForecastLinkedinAdsAudiencePayload) (res *LinkedinAdsAudienceForecast, err error)
 	// Read Microsoft Advertising keyword performance for this project's own
 	// campaigns, in the same row shape as get-google-ads-keywords. Scoped to the
 	// campaigns this service holds for the project, NOT to the connected ad
@@ -1212,7 +1244,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [97]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [98]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1775,6 +1807,42 @@ type DeleteTwitterAdsPayload struct {
 	ProjectID string
 }
 
+type ForbiddenError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
+}
+
+// ForecastLinkedinAdsAudiencePayload is the payload type of the
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// method.
+type ForecastLinkedinAdsAudiencePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The urn of each linkedInConfig.geoTargets entry (urn:li:geo:<id>, as the
+	// locations typeahead returns). Repeats are dropped.
+	GeoTargets []string
+	// linkedInConfig.locationFacet: locations (recent or permanent location, the
+	// default) or profileLocations (permanent location only)
+	LocationFacet *string
+	// linkedInConfig.targeting, exactly as the create will send it
+	Targeting *LinkedinTargetingUpdate
+	// linkedInConfig.employerExclusions, exactly as the create will send it (the
+	// self-serve ConfigMap list), so the count leaves out the same employers. A
+	// null or empty entry is refused, as the create refuses it. Unknown keys
+	// anywhere in the body are refused, as the create refuses them in
+	// linkedInConfig.targeting.
+	EmployerExclusions []string
+	// Also price the campaign the create would make (#1005): the suggested bid,
+	// bid limits and daily budget limits for this audience. Off unless
+	// LINKEDIN_ADS_SUGGESTED_BID_ENABLED is "true" (400). Omit for the audience
+	// size only.
+	BidPricing *LinkedinAdsBidPricingRequest
+}
+
 // GetGoogleAdsAudiencePayload is the payload type of the
 // lfx-v2-campaign-service-connections service get-google-ads-audience method.
 type GetGoogleAdsAudiencePayload struct {
@@ -1855,6 +1923,12 @@ type GetMetaAdsAudiencePayload struct {
 	ProjectID string
 	// Platform-agnostic reporting window; defaults to last_30_days when omitted
 	Window *string
+	// The breakdowns to read, 1 to 3 distinct values; repeat the parameter for
+	// several. The buckets come back grouped by dimension in this order. Omitted
+	// means age_gender, placement. An empty, repeated or unknown value, or more
+	// than 3, is 400 before any credential is looked up. hour is the hour of the
+	// day in the ad account's time zone, summed over the window.
+	Dimensions []string
 }
 
 // GetMetaAdsPayload is the payload type of the
@@ -2640,6 +2714,23 @@ type LinkedinAdsAudienceBucket struct {
 	Ctr float64
 }
 
+// LinkedinAdsAudienceForecast is the result type of the
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// method.
+type LinkedinAdsAudienceForecast struct {
+	// true when LinkedIn reports fewer than minimum_audience members (it answers 0
+	// then, to protect member privacy, and a campaign under it does not run): show
+	// "under 300", not a count
+	BelowMinimum bool
+	// LinkedIn's estimate of the members the targeting matches, a rounded
+	// approximation (Audience Counts total). Absent when below_minimum: never 0.
+	AudienceCount *int64
+	// LinkedIn's documented minimum audience for a campaign to run
+	MinimumAudience int
+	// Present exactly when the request asked for bid_pricing
+	BidPricing *LinkedinAdsBidPricing
+}
+
 type LinkedinAdsAudienceSegment struct {
 	// The ad segment's numeric id
 	ID string
@@ -2678,6 +2769,55 @@ type LinkedinAdsAudienceSegments struct {
 	// Always false: the read never truncates (more than 1000 segments fails it
 	// with 503). Kept for shape parity with the Google audience picker.
 	Truncated bool
+}
+
+type LinkedinAdsBidPricing struct {
+	// The ad account the price was asked on
+	AdAccountID string
+	// campaignType sent (SPONSORED_UPDATES or TEXT_AD)
+	CampaignType string
+	// bidType sent: the create's costType (CPM or CPC)
+	BidType string
+	// objectiveType sent
+	ObjectiveType string
+	// optimizationTargetType sent
+	OptimizationTargetType string
+	// suggestedBid.default: the suggested bid
+	SuggestedBid *LinkedinAdsMoney
+	// suggestedBid.min: low end of the suggested range
+	SuggestedBidMin *LinkedinAdsMoney
+	// suggestedBid.max: high end of the suggested range
+	SuggestedBidMax *LinkedinAdsMoney
+	// bidLimits.min: below it delivery may be poor (Sponsored Updates) or the bid
+	// is refused (Text Ads)
+	BidLimitMin *LinkedinAdsMoney
+	// bidLimits.max: the largest bid allowed
+	BidLimitMax *LinkedinAdsMoney
+	// dailyBudgetLimits.default
+	DailyBudgetDefault *LinkedinAdsMoney
+	// dailyBudgetLimits.min
+	DailyBudgetMin *LinkedinAdsMoney
+	// dailyBudgetLimits.max
+	DailyBudgetMax *LinkedinAdsMoney
+}
+
+type LinkedinAdsBidPricingRequest struct {
+	// linkedInConfig.adAccountId: the ad account the create would use. Omit for
+	// the connection's account.
+	AdAccountID *string
+	// linkedInConfig.format; omit for single_image
+	Format *string
+	// linkedInConfig.objective; omit to let the bidding strategy decide, as the
+	// create does
+	Objective *string
+	// linkedInConfig.awarenessGoal, with objective brand_awareness only
+	AwarenessGoal *string
+	// linkedInConfig.bidding.strategy: automatic or manual
+	BiddingStrategy string
+	// The daily budget in USD LinkedIn sizes the suggestion for, checked as a
+	// create's daily budget (rounded to cents, then at least 10). Omit to send
+	// none.
+	DailyBudget *float64
 }
 
 // LinkedinAdsConnection is the result type of the
@@ -2817,6 +2957,13 @@ type LinkedinAdsLeadForms struct {
 	FormCount int
 }
 
+type LinkedinAdsMoney struct {
+	// Decimal amount as LinkedIn wrote it
+	Amount string
+	// ISO-4217 currency code
+	CurrencyCode string
+}
+
 type LinkedinAdsSelectableAccount struct {
 	// The LinkedIn ad account, in exactly the form linkedInConfig.adAccountId takes
 	AccountID string
@@ -2930,12 +3077,13 @@ type LinkedinCreativeStatus struct {
 }
 
 // LinkedIn Ads only (#931): engagement over the window, from the same Ad
-// Analytics read as the row's other metrics, except reach, which is read in
-// its own call where the deployment enables it. Every field is ABSENT when
-// LinkedIn did not report it (or reported a negative count): not measured,
-// never 0. Which fields mean anything depends on the ad's format — the video
-// counts on a video ad, the document counts on a document ad — and LinkedIn
-// may report 0 for the others, so pick the columns by format.
+// Analytics read as the row's other metrics, except reach and the member
+// counts, each read in its own call where the deployment enables it. Every
+// field is ABSENT when LinkedIn did not report it (or reported a negative
+// count): not measured, never 0. Which fields mean anything depends on the
+// ad's format — the video counts on a video ad, the document counts on a
+// document ad — and LinkedIn may report 0 for the others, so pick the columns
+// by format.
 type LinkedinEngagement struct {
 	// Ad Analytics videoViews.
 	VideoViews *int64
@@ -2958,9 +3106,35 @@ type LinkedinEngagement struct {
 	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
 	// reach read never fails the row. Unique members do not add up across rows.
 	Reach *int64
+	// Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER's
+	// profile (not a company page) from the ad. LinkedIn reports it only for
+	// Sponsored Updates such as Thought Leader Ads, and member follower ads. Read
+	// in a separate best-effort call made only where the deployment enables it
+	// (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made,
+	// failed or could not be trusted, or LinkedIn reported no count. Never 0 for
+	// missing.
+	MemberFollows *int64
+	// Ad Analytics memberProfileClicks (#1008): clicks on the profile of the
+	// member whose post the ad sponsors (not a company page). LinkedIn reports it
+	// only for Sponsored Updates such as Thought Leader Ads. Otherwise on
+	// member_follows' terms.
+	MemberProfileClicks *int64
 	// Average impressions per member reached: the row's impressions / reach over
 	// the same window. ABSENT whenever reach is absent or 0.
 	Frequency *float64
+}
+
+type LinkedinTargetingUpdate struct {
+	// ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets:
+	// skills, groups, industries, titles, seniorities, jobFunctions, employers,
+	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
+	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
+	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies.
+	Include []map[string][]string
+	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
+	// include-only.
+	Exclude map[string][]string
 }
 
 // ListGoogleAdsAccountsPayload is the payload type of the
@@ -3300,10 +3474,11 @@ type MarketingEmail struct {
 type MetaAdsAudience struct {
 	// The reporting window these counters cover
 	Window string
-	// Every bucket across both breakdowns, discriminated by `dimension`. Ordered
-	// by dimension (age_gender, then placement) then impressions descending.
+	// Every bucket across the breakdowns read, discriminated by `dimension`.
+	// Ordered by dimension (the requested `dimensions` order; age_gender, then
+	// placement, by default) then impressions descending.
 	Buckets []*MetaAdsAudienceBucket
-	// How many buckets are in `buckets`, across both dimensions. Each dimension
+	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing any counter across
 	// dimensions double-counts it — total within one dimension only.
 	BucketCount int
@@ -3314,7 +3489,8 @@ type MetaAdsAudience struct {
 
 type MetaAdsAudienceBucket struct {
 	// Which breakdown this bucket belongs to: age_gender (Meta's combined
-	// age,gender breakdown) or placement (publisher_platform,platform_position)
+	// age,gender breakdown), placement (publisher_platform,platform_position),
+	// country, region, device (Meta's device_platform) or hour (hour of day)
 	Dimension string
 	// Meta's age bucket, verbatim (e.g. 25-34, 65+, Unknown). Present only on
 	// age_gender buckets.
@@ -3328,6 +3504,11 @@ type MetaAdsAudienceBucket struct {
 	// Meta's placement within the publisher platform, verbatim (e.g. feed,
 	// instagram_stories). Present only on placement buckets.
 	PlatformPosition *string
+	// The segment of a country, region, device or hour bucket (#1003), verbatim
+	// from Meta: a country code, a region name, a device platform (e.g.
+	// mobile_app, desktop), or an hour of the day in the ad account's time zone
+	// (e.g. 09:00:00 - 09:59:59). Present only on those buckets.
+	Value *string
 	// Impressions over the window
 	Impressions int64
 	// Clicks over the window
@@ -4868,6 +5049,23 @@ func (e *ConnServiceUnavailableError) ErrorName() string {
 // GoaErrorName returns the error name.
 func (e *ConnServiceUnavailableError) GoaErrorName() string {
 	return "ServiceUnavailable"
+}
+
+// Error returns an error description.
+func (e *ForbiddenError) Error() string {
+	return ""
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *ForbiddenError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *ForbiddenError) GoaErrorName() string {
+	return "Forbidden"
 }
 
 // Error returns an error description.

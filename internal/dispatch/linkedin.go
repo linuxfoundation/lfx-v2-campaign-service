@@ -255,6 +255,15 @@ type linkedinConfig struct {
 	// "lead_generation" is the only other value accepted, and a manual bid is refused (see
 	// linkedinDocumentFormat).
 	Objective string `json:"objective,omitempty"`
+	// AwarenessGoal is the Brand awareness goal (#983), "reach" or "impressions", required with
+	// objective "brand_awareness" and refused with any other, behind
+	// LINKEDIN_ADS_BRAND_AWARENESS_ENABLED. See linkedinBrandAwarenessObjective.
+	AwarenessGoal string `json:"awarenessGoal,omitempty"`
+	// ManualCostType, CostCapUSD and LeadOptimization are the bidding options of #1014, all behind
+	// LINKEDIN_ADS_BID_OPTIONS_ENABLED; see linkedinBidOptions.
+	ManualCostType   string   `json:"manualCostType,omitempty"`
+	CostCapUSD       *float64 `json:"costCapUsd,omitempty"`
+	LeadOptimization string   `json:"leadOptimization,omitempty"`
 	// JobFunctions replace the default job functions in the profile's jobFunctions clause
 	// (#585). Not read with Targeting. See linkedin.ValidateJobFunctions.
 	JobFunctions []string `json:"jobFunctions,omitempty"`
@@ -499,9 +508,13 @@ func linkedinTargeting(cfg linkedinConfig) (*linkedin.Targeting, error) {
 	if err := linkedinExtraTargetingFacetsGate(cfg.Targeting); err != nil {
 		return nil, err
 	}
+	// So do the search-based facets (#1015).
+	if err := linkedinSearchTargetingFacetsGate(cfg.Targeting); err != nil {
+		return nil, err
+	}
 	// cfg.EmployerExclusions is exactly the runtime EmployerExclusions Dispatch hands the client
 	// (no deployment default is added), so this checks the same merged list CreateCampaign does.
-	t, err := linkedin.ValidateCreateTargeting(cfg.Targeting, cfg.EmployerExclusions, linkedinExtraTargetingFacetsEnabled())
+	t, err := linkedin.ValidateCreateTargeting(cfg.Targeting, cfg.EmployerExclusions, linkedinExtraTargetingFacetsEnabled(), linkedinSearchTargetingFacetsEnabled())
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.targeting: %w", domain.ErrCreateConfigInvalid, err))
 	}
@@ -519,7 +532,8 @@ func linkedinCallToActionEnabled() bool {
 // variantStringFields are the optional per-variant strings checkVariantsShape type-checks.
 // videoAssetId (#586) is one too: a wrong-typed one would decode to "" in the best-effort
 // pre-flight decode, skip the video gate and its 400, and fail the job in Dispatch's strict decode.
-var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId"}
+// thumbnailAssetId (#1044) likewise.
+var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId", "thumbnailAssetId"}
 
 // checkVariantsShape refuses a linkedInConfig.variants entry whose name, callToAction or description
 // (#588, #589) is not a JSON string, explicit null included. encoding/json skips a wrong-typed field
@@ -615,7 +629,7 @@ func checkObjectiveShape(config json.RawMessage) error {
 		var str string
 		// An empty string decodes like an omitted field and is refused as null is.
 		if isJSONNull(raw) || json.Unmarshal(raw, &str) != nil || str == "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\", \"lead_generation\" or \"engagement\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\", \"lead_generation\", \"engagement\", \"brand_awareness\" or \"video_views\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
 		}
 	}
 	return nil
@@ -629,6 +643,11 @@ func checkObjectiveShape(config json.RawMessage) error {
 //   - omitted: "" — automatic is WEBSITE_VISIT / MAX_CLICK, manual WEBSITE_CONVERSION / NONE.
 //   - "engagement" (#836): ENGAGEMENT / MAX_CLICK ("Engagement clicks") for an image, video or
 //     carousel create, automatic only; see linkedinEngagementObjective.
+//   - "brand_awareness" (#983): BRAND_AWARENESS / MAX_REACH or MAX_IMPRESSION (awarenessGoal),
+//     costType CPM, automatic only, behind LINKEDIN_ADS_BRAND_AWARENESS_ENABLED; see
+//     linkedinBrandAwarenessObjective.
+//   - "video_views" (#1000): VIDEO_VIEW / MAX_VIDEO_VIEW, costType CPV, for a video create,
+//     automatic only, behind LINKEDIN_ADS_VIDEO_VIEWS_ENABLED; see linkedinVideoViewsObjective.
 //   - "traffic": WEBSITE_VISIT. Automatic is MAX_CLICK. Manual (#675) is costType CPC,
 //     optimizationTargetType NONE and unitCost = the bid — the manual CPC LinkedIn allows under
 //     Website visits ("Ad Budget Type Allowable Combinations": row WEBSITE_VISIT allows NONE), and
@@ -651,8 +670,10 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 	// nobody has checked unitCost against, so it is refused rather than sent.
 	// An engagement create (#836) is another: MAX_CLICK under ENGAGEMENT has not been checked with a
 	// target either.
-	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Objective == linkedinObjectiveEngagement || cfg.Format == linkedin.FormatDocument) {
-		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation, engagement or document ads; remove targetAmount")
+	// A brand awareness create (#983) bids MAX_REACH or MAX_IMPRESSION, and a video views create
+	// (#1000) MAX_VIDEO_VIEW, automatic only.
+	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Objective == linkedinObjectiveEngagement || cfg.Objective == linkedinObjectiveBrandAwareness || cfg.Objective == linkedinObjectiveVideoViews || cfg.Format == linkedin.FormatDocument) {
+		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation, engagement, brand awareness, video views or document ads; remove targetAmount")
 	}
 	switch cfg.Objective {
 	case "":
@@ -673,6 +694,10 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 		return linkedin.ObjectiveLeadGeneration, nil
 	case linkedinObjectiveEngagement:
 		return linkedinEngagementObjective(cfg, plan)
+	case linkedinObjectiveBrandAwareness:
+		return linkedinBrandAwarenessObjective(cfg, plan)
+	case linkedinObjectiveVideoViews:
+		return linkedinVideoViewsObjective(cfg, plan)
 	case linkedinObjectiveConversions:
 		if !plan.manual() && len(cfg.Conversions) == 0 {
 			gate := ""
@@ -684,7 +709,7 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 		}
 		return linkedin.ObjectiveWebsiteConversion, nil
 	}
-	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\" or \"engagement\"", domain.ErrCreateConfigInvalid))
+	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\", \"engagement\", \"brand_awareness\" or \"video_views\"", domain.ErrCreateConfigInvalid))
 }
 
 // linkedinBidPlan resolves linkedInConfig's bidding choice. Unless linkedInConfig.objective names
@@ -901,7 +926,24 @@ func (d *LinkedInDispatcher) PreflightCreate(ctx context.Context, projectID stri
 		return err
 	}
 	cfg.Conversions = conversions
+	// The Brand awareness goal's JSON type (#983) before the objective reads it: a wrong type
+	// decodes as omitted and would be refused as missing.
+	if err := checkAwarenessGoalShape(config); err != nil {
+		return err
+	}
 	if _, err := linkedinObjective(cfg, plan); err != nil {
+		return err
+	}
+	// The Brand awareness goal likewise: a goal with another objective, or while the gate is off, is
+	// refused rather than dropped.
+	if _, err := linkedinAwarenessGoal(cfg); err != nil {
+		return err
+	}
+	// The bidding options (#1014): their JSON types, then the gate and the rules.
+	if err := checkBidOptionsShape(config); err != nil {
+		return err
+	}
+	if _, err := linkedinBidOptions(cfg, plan); err != nil {
 		return err
 	}
 	// linkedInConfig.targeting (#552) is promised as a synchronous 400 too. checkTargetingShape
@@ -1098,6 +1140,14 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	if err := checkCreativeSelectionShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a wrong-typed awarenessGoal (#983).
+	if err := checkAwarenessGoalShape(config); err != nil {
+		return nil, notCreated(err)
+	}
+	// And a wrong-typed manualCostType, costCapUsd or leadOptimization (#1014).
+	if err := checkBidOptionsShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	// And a wrong-typed documentAssetId, documentTitle or documentIntroText (#665).
 	if err := checkDocumentShape(config); err != nil {
 		return nil, notCreated(err)
@@ -1154,6 +1204,21 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	objective, err := linkedinObjective(cfg, plan)
 	if err != nil {
 		return nil, notCreated(err)
+	}
+	// The Brand awareness goal (#983). Its JSON type is checked before the strict decode, above.
+	awarenessGoal, err := linkedinAwarenessGoal(cfg)
+	if err != nil {
+		return nil, notCreated(err)
+	}
+	// The bidding options (#1014). Their JSON types are checked before the strict decode, above.
+	bidOptions, err := linkedinBidOptions(cfg, plan)
+	if err != nil {
+		return nil, notCreated(err)
+	}
+	// A manual CPM bid is not a cost per click: the row records the strategy but no max_cpc_bid,
+	// which the bid lever and the indexer read as CPC (as Reddit's CPM bid, #943).
+	if bidOptions.manualCostType == linkedin.ManualCostTypeCPM {
+		plan.nonCPC = true
 	}
 	// Caller targeting (#552), gated and validated before any upstream call. The normalised copy
 	// replaces the request's, so the client and the stored snapshot both see it.
@@ -1253,7 +1318,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	}
 	// Stored variant images are resolved and validated BEFORE anything is created; the
 	// reservation is held until the upload inside CreateCampaign is done.
-	images, videos, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
+	images, videos, thumbnails, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
 	if err != nil {
 		return nil, notCreated(err)
 	}
@@ -1317,9 +1382,13 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		AdAccountID:      adAccountID,
 		Images:           images,
 		Videos:           videos,
+		VideoThumbnails:  thumbnails,
 		ManualCPCBid:     plan.amount,
 		TargetCost:       plan.targetCost,
 		Objective:        objective,
+		AwarenessGoal:    awarenessGoal,
+		ManualCostType:   bidOptions.manualCostType,
+		CostCap:          bidOptions.costCap,
 		Conversions:      cfg.Conversions,
 		Targeting:        cfg.Targeting,
 		LocationFacet:    cfg.LocationFacet,
@@ -1499,7 +1568,30 @@ func (d *LinkedInDispatcher) ToggleStatus(ctx context.Context, projectID string,
 	if linkedInAdopted(campaign) {
 		update = client.UpdateCampaignStatus
 	}
+	// Deliberate per-creative pauses made through toggle-linkedin-creative-status (cs#982) survive a
+	// campaign resume, as Reddit's and Meta's do: ACTIVATE leaves each held creative as it is, after
+	// reading LinkedIn to prove it is not ACTIVE (fail closed), and lifts the rest. The record is
+	// honoured whatever LINKEDIN_ADS_CREATIVE_STATUS_ENABLED says. A PAUSE cascades to every
+	// creative as always.
+	if liStatus == linkedin.StatusActive {
+		if held := linkedInHeldCreatives(campaign); len(held) > 0 {
+			slog.InfoContext(ctx, "linkedin campaign activate leaves its deliberately paused creatives paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_creatives", len(held))
+			update = func(ctx context.Context, campaignID, _ string) error {
+				err := client.ActivateCampaignAndCreativesHolding(ctx, campaignID, held)
+				if mapped := linkedInHeldActivateErr(err); mapped != nil {
+					return mapped
+				}
+				return err
+			}
+		}
+	}
 	if uerr := update(ctx, campaign.PlatformCampaignID, liStatus); uerr != nil {
+		// A held creative ACTIVE on LinkedIn, or every creative held (cs#982): decided by reads
+		// before any write, so nothing changed.
+		if errors.Is(uerr, domain.ErrLinkedInHeldCreativeActive) || errors.Is(uerr, domain.ErrLinkedInAllCreativesHeld) {
+			return uerr
+		}
 		// An activate refused up front because the campaign has no servable creatives is a
 		// local/state error (the platform mutation never ran), so classify it as
 		// ErrCampaignNotProvisioned → 409, not the default 503. Mirrors reddit/meta.
@@ -1848,6 +1940,13 @@ func linkedinReachEnabled() bool {
 	return os.Getenv(constants.EnvLinkedInAdsReachEnabled) == "true"
 }
 
+// linkedinMemberMetricsEnabled reports whether this deployment reads LinkedIn member-profile
+// follows and clicks (#1008): one more best-effort Ad Analytics call on the account monitor and the
+// per-creative read. Off unless set to exactly "true".
+func linkedinMemberMetricsEnabled() bool {
+	return os.Getenv(constants.EnvLinkedInAdsMemberMetricsEnabled) == "true"
+}
+
 // ReadAccountMonitor implements service.AccountMonitorReader: ListAccountCampaignMetrics' read
 // (the body of both, with every guard described above), plus the currency the amounts are in,
 // from the budgets' currencyCode in the same campaign list — no extra call. Spend is
@@ -1886,6 +1985,9 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 	}
 	if linkedinReachEnabled() {
 		client.FillAccountReach(ctx, scopedAccountID, rows)
+	}
+	if linkedinMemberMetricsEnabled() {
+		client.FillAccountMemberCounts(ctx, scopedAccountID, rows)
 	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {

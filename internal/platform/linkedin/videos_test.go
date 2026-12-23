@@ -50,6 +50,18 @@ type videoAPI struct {
 	existing string
 	// quoteETag answers each part PUT with a quoted entity tag (ETag: "etag-1").
 	quoteETag bool
+	// thumbURL, when set, replaces the thumbnailUploadUrl initializeUpload returns when asked for
+	// one (#1044); "-" returns none. thumbStatus fails the thumbnail PUT. thumbPuts records each.
+	thumbURL    string
+	thumbStatus int
+	thumbPuts   []thumbPut
+	initReqs    []map[string]any
+}
+
+// thumbPut is one request the fake's thumbnail upload URL received.
+type thumbPut struct {
+	contentType, mediaTypeFamily string
+	body                         []byte
 }
 
 func newVideoAPI(t *testing.T) *videoAPI {
@@ -73,6 +85,14 @@ func (a *videoAPI) serve(w http.ResponseWriter, r *http.Request) {
 	a.calls = append(a.calls, r.Method+" "+r.URL.Path+"?"+r.URL.RawQuery)
 	w.Header().Set("Content-Type", "application/json")
 	switch {
+	case r.Method == http.MethodPut && r.URL.Path == "/dms-uploads/T/1":
+		a.thumbPuts = append(a.thumbPuts, thumbPut{contentType: r.Header.Get("Content-Type"), mediaTypeFamily: r.Header.Get("media-type-family"), body: body})
+		if a.thumbStatus != 0 {
+			w.WriteHeader(a.thumbStatus)
+			_, _ = io.WriteString(w, vidLeakText)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
 	case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/dms-uploads/"):
 		if a.putStatus != 0 {
 			w.WriteHeader(a.putStatus)
@@ -93,12 +113,21 @@ func (a *videoAPI) serve(w http.ResponseWriter, r *http.Request) {
 		var m map[string]any
 		_ = json.Unmarshal(body, &m)
 		req, _ := m["initializeUploadRequest"].(map[string]any)
+		a.initReqs = append(a.initReqs, req)
 		size, _ := req["fileSizeBytes"].(float64)
 		instr := a.instructions
 		if instr == "" {
 			instr = a.twoParts(int(size))
 		}
-		_, _ = io.WriteString(w, `{"value":{"video":"urn:li:video:V1","uploadToken":"t","uploadInstructions":`+instr+`}}`)
+		thumb := ""
+		if req["uploadThumbnail"] == true && a.thumbURL != "-" {
+			u := a.thumbURL
+			if u == "" {
+				u = a.srv.URL + "/dms-uploads/T/1"
+			}
+			thumb = `,"thumbnailUploadUrl":"` + u + `"`
+		}
+		_, _ = io.WriteString(w, `{"value":{"video":"urn:li:video:V1","uploadToken":"t","uploadInstructions":`+instr+thumb+`}}`)
 	case r.Method == http.MethodPost && r.URL.Path == "/videos" && r.URL.Query().Get("action") == "finalizeUpload":
 		_ = json.Unmarshal(body, &a.finBody)
 		if a.finStatus != 0 {

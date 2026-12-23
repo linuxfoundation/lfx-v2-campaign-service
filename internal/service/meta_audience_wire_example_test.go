@@ -8,6 +8,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 	"testing"
 )
 
@@ -17,9 +19,21 @@ var (
 	metaAudienceDimensionFields = map[string][]string{
 		"age_gender": {"age", "gender"},
 		"placement":  {"publisher_platform", "platform_position"},
+		"country":    {"value"},
+		"region":     {"value"},
+		"device":     {"value"},
+		"hour":       {"value"},
 	}
-	metaAudienceDimensionRank = map[string]int{"age_gender": 0, "placement": 1}
+	metaAudienceDimensionRank = map[string]int{
+		"age_gender": 0, "placement": 1, "country": 2, "region": 3, "device": 4, "hour": 5,
+	}
 )
+
+// isMetaAudiencePath limits the walk to the Meta audience route and schemas: other platforms'
+// audience buckets share dimension names such as country and device.
+func isMetaAudiencePath(path string) bool {
+	return strings.Contains(path, "/meta-ads/audience/") || strings.Contains(path, "MetaAdsAudience")
+}
 
 // publishedSpecs are every generated OpenAPI document — v2 and v3, in gen/ and in the kodata copy
 // the binary embeds. The JSON renderings carry the same examples as the YAML ones.
@@ -95,6 +109,9 @@ func TestPublishedMetaAudienceExamplesArePossible(t *testing.T) {
 		t.Run(rel, func(t *testing.T) {
 			sawBuckets, sawEnvelope := false, false
 			for path, ex := range publishedExamples(t, rel) {
+				if !isMetaAudiencePath(path) {
+					continue
+				}
 				visitValues(ex, func(v any) {
 					switch n := v.(type) {
 					case map[string]any:
@@ -144,9 +161,9 @@ func isMetaBucketList(list []any) bool {
 
 func checkMetaBucketFields(t *testing.T, path, dim string, b map[string]any) {
 	t.Helper()
-	for d, fields := range metaAudienceDimensionFields {
+	for _, fields := range metaAudienceDimensionFields {
 		for _, f := range fields {
-			if _, present := b[f]; present != (d == dim) {
+			if _, present := b[f]; present != slices.Contains(metaAudienceDimensionFields[dim], f) {
 				t.Errorf("%s: %s bucket has %s present=%v", path, dim, f, present)
 			}
 		}
@@ -165,7 +182,7 @@ func checkMetaBucketList(t *testing.T, path string, list []any) {
 		} else {
 			prevRank = rank
 		}
-		key := fmt.Sprint(dim, b["age"], b["gender"], b["publisher_platform"], b["platform_position"])
+		key := fmt.Sprint(dim, b["age"], b["gender"], b["publisher_platform"], b["platform_position"], b["value"])
 		if seen[key] {
 			t.Errorf("%s[%d]: segment %s repeated; rows are merged per segment", path, i, key)
 		}

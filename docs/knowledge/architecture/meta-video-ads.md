@@ -1,7 +1,7 @@
 ---
 type: "Architecture"
 title: "Meta Video Ads"
-description: "Meta video ads from stored MP4 creative assets (#550 gap 9), behind META_VIDEO_ENABLED: each distinct video uploaded once to /advideos after the ad set exists, one bounded readiness wait shared by every video inside the provider call, Meta's preferred auto-generated thumbnail, a video_data creative per variant, and every minted video id kept on the result so a retry never re-uploads."
+description: "Meta video ads from stored MP4 creative assets (#550 gap 9), behind META_VIDEO_ENABLED: each distinct video uploaded once to /advideos after the ad set exists, one bounded readiness wait shared by every video inside the provider call, Meta's preferred auto-generated thumbnail or the variant's own stored image (#1031), a video_data creative per variant, and every minted video id kept on the result so a retry never re-uploads."
 tags:
   - meta
   - creative-assets
@@ -18,11 +18,12 @@ tags:
 
 `META_VIDEO_ENABLED` (exactly `"true"`; default off). `checkMetaVideoVariants` runs in
 `PreflightCreate` (synchronous 400) and again in `Dispatch` (not-created refusal): the gate, a uuid
-id, no `imageUrl`/`imageAssetId` on a video variant, and no video variant on a `leadFormId` create
+id, no `imageUrl` on a video variant, an `imageAssetId` on one only while
+`META_VIDEO_THUMBNAIL_ENABLED` is exactly `"true"` (default off, #1031), and no video variant on a `leadFormId` create
 (the form is attached to `link_data` only, and the `video_data` lead-ad shape is unverified). `resolveVariantAssets` resolves the video
 slot like the image slot (brief scope, dedupe, `AssetReserver`) and `checkMetaSlotMime` refuses a
 non-MP4 in the video slot and an MP4 in the image slot. The client re-checks with
-`meta.ValidateVideoVariant` (no image alongside, resolved bytes, `video/mp4`). Every refusal wraps
+`meta.ValidateVideoVariant` (no `imageUrl`, resolved bytes for the video and its thumbnail, `video/mp4`). Every refusal wraps
 `domain.ErrCreateConfigInvalid` and is a `domain.PreflightRefusal`.
 
 ## Flow (`internal/platform/meta/video.go`)
@@ -44,8 +45,16 @@ After the ad set exists and before the first creative, `prepareVideos`:
 3. reads `GET /{video_id}/thumbnails?fields=uri,is_preferred` and takes the preferred https
    thumbnail (else the first). The thumbnail reads share one budget that ends `videoAdReserve`
    (15 s) before the caller's deadline; a read that outlasts it fails only its video's variants.
+   A variant with its own image (#1031) does not use this read, so it cannot fail it, and a video
+   whose variants all have one is not read at all.
 
-Each variant's creative carries `object_story_spec.video_data` {`video_id`, `image_url`,
+A video variant's `imageAssetId` is its thumbnail (#1031): `prepareVideos` uploads it to
+`/adimages` through the same per-campaign cache as an image ad, and `videoStorySpec` sends it as
+`image_hash` in place of `image_url`. The uploads run beside the thumbnail reads and
+stop at the same point (`videoAdReserve` before the caller's deadline), so neither kind can use up the
+other's time, and a failed or slow upload fails only that variant.
+
+Each variant's creative carries `object_story_spec.video_data` {`video_id`, `image_url` or `image_hash`,
 `message`, `title`, `link_description`, `call_to_action` {`type`, `value.link` = the UTM URL}}.
 
 ## Failure and retry safety
@@ -71,4 +80,5 @@ the text when that URL carries a signature).
   upload from create rather than lengthening the wait.
 - The non-resumable `source` upload of a 30 MiB file inside the 30 s per-request timeout.
 - The thumbnails edge shape (`uri`, `is_preferred`) and that `video_data.image_url` accepts it.
+- `video_data.image_hash` with a stored image (#1031), behind its own flag.
 - `video_data.link_description` and the call to action on every objective.

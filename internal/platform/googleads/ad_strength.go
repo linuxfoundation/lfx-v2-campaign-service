@@ -34,7 +34,7 @@ const (
 	maxAdStrengthActionItems = 20
 )
 
-// adStrengthValues is Google's AdStrengthEnum (v23). A value outside it is reported as
+// adStrengthValues is Google's AdStrengthEnum (v23; unchanged at v26). A value outside it is reported as
 // UNKNOWN rather than passed through, so the API can declare a closed enum without a new
 // upstream value failing the whole response.
 var adStrengthValues = map[string]struct{}{
@@ -42,8 +42,8 @@ var adStrengthValues = map[string]struct{}{
 	"POOR": {}, "AVERAGE": {}, "GOOD": {}, "EXCELLENT": {},
 }
 
-// policyApprovalStatusValues is Google's PolicyApprovalStatusEnum (v23) and
-// policyReviewStatusValues its PolicyReviewStatusEnum (v23), for the ad's policy summary (#814).
+// policyApprovalStatusValues is Google's PolicyApprovalStatusEnum and
+// policyReviewStatusValues its PolicyReviewStatusEnum (both v23; unchanged at v26), for the ad's policy summary (#814).
 // A value outside either is reported as UNKNOWN, as adStrengthValues does.
 var (
 	policyApprovalStatusValues = map[string]struct{}{

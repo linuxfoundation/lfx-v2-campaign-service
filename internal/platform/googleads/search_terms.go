@@ -17,6 +17,13 @@ import (
 // read live from search_term_view so an operator can spot a wasteful one and add it as a
 // negative keyword (add-negative-keywords) without opening Google Ads.
 //
+// Performance Max (#1022, C12a): search_term_view aggregates by ad group and holds no PMax data,
+// so a PMax campaign is read from campaign_search_term_view instead (v26: campaign-level, cost
+// metrics included, Search and PMax). That view has no ad group and no status attribute, so a
+// PMax row carries neither and the readback names them in MissingFields rather than reporting a
+// zero, a false or UNKNOWN. It selects no keyword segment: Google documents that any keyword
+// segment on this view drops every PMax row.
+//
 // Strictly read-only: two GAQL searches, nothing mutated and nothing persisted.
 // ---------------------------------------------------------------------------
 
@@ -26,7 +33,7 @@ import (
 // an operator reads, and Truncated says when the campaign had more.
 const maxSearchTermRows = 200
 
-// Search term targeting statuses: Google's SearchTermTargetingStatusEnum (v23). A value outside
+// Search term targeting statuses: Google's SearchTermTargetingStatusEnum (v23; unchanged at v26). A value outside
 // it, UNSPECIFIED, or an omitted one is reported as UNKNOWN, so the API can declare a closed
 // enum without a new upstream value failing the whole response.
 const (
@@ -42,7 +49,19 @@ var searchTermStatusValues = map[string]struct{}{
 	SearchTermStatusNone: {}, SearchTermStatusUnknown: {},
 }
 
-// SearchTermRow is one search term's delivery in one ad group over the window.
+// The Google views a search terms readback is read from (SearchTerms.Source).
+const (
+	SearchTermSourceView         = "search_term_view"
+	SearchTermSourceCampaignView = "campaign_search_term_view"
+)
+
+// The row fields campaign_search_term_view does not report, in wire names. Its four metrics are
+// all selectable on the view at v26, so none of them is missing.
+var campaignViewMissingFields = []string{"ad_group_id", "status", "added", "excluded"}
+
+// SearchTermRow is one search term's delivery over the window: in one ad group for
+// search_term_view, in the whole campaign for campaign_search_term_view, where AdGroupID and
+// Status are "" because the view does not report them.
 type SearchTermRow struct {
 	SearchTerm  string
 	AdGroupID   string
@@ -55,13 +74,16 @@ type SearchTermRow struct {
 
 // SearchTerms is the whole readback for one campaign. Currency is customer.currency_code, ""
 // when Google did not name one consistently. Truncated reports that the campaign had more terms
-// than Rows carries.
+// than Rows carries. Source names the view read, and MissingFields the row fields that view does
+// not report (never nil; empty for search_term_view).
 type SearchTerms struct {
-	CampaignID string
-	Window     model.MonitorWindow
-	Currency   string
-	Rows       []SearchTermRow
-	Truncated  bool
+	CampaignID    string
+	Window        model.MonitorWindow
+	Currency      string
+	Source        string
+	MissingFields []string
+	Rows          []SearchTermRow
+	Truncated     bool
 }
 
 // gaqlSearchTermRow is one googleAds:search row of the search term query.
@@ -79,6 +101,9 @@ type gaqlSearchTermRow struct {
 		SearchTerm string  `json:"searchTerm"`
 		Status     *string `json:"status"`
 	} `json:"searchTermView"`
+	CampaignSearchTermView struct {
+		SearchTerm string `json:"searchTerm"`
+	} `json:"campaignSearchTermView"`
 	Metrics gaqlMetricRowMetrics `json:"metrics"`
 }
 
@@ -104,9 +129,11 @@ func SearchTermExcluded(status string) bool {
 //   - anything unverifiable -> (nil, error)
 //
 // segments.date is filtered by BETWEEN but not selected, so Google aggregates each term over the
-// window: one row per (ad group, term). Every row is checked to name the requested campaign
-// (assertCampaignInScope), because the customer is shared across foundations. A campaign type
-// that has no search terms (Display, Demand Gen) answers an empty list.
+// window: one row per (ad group, term), or per term for a PMax campaign, whose check reports
+// PERFORMANCE_MAX and which is read from campaign_search_term_view. Every row is checked to name
+// the requested campaign (assertCampaignInScope), because the customer is shared across
+// foundations. A campaign type that has no search terms (Display, Demand Gen) answers an empty
+// list.
 func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window model.MonitorWindow) (*SearchTerms, error) {
 	if err := c.validateAccountIDs(); err != nil {
 		return nil, err
@@ -120,29 +147,44 @@ func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window m
 	if err != nil {
 		return nil, err
 	}
-	live, err := c.checkLiveCampaign(ctx, scope, inScope, "search terms")
+	live, channel, err := c.readLiveCampaign(ctx, scope, inScope, "search terms", true)
 	if err != nil || !live {
 		return nil, err
 	}
+	pmax := channel == advertisingChannelPerformanceMax
 
+	// The search_term_view query is byte-for-byte the one #935 shipped, so a Search read is
+	// unchanged.
+	selectFrom := "SELECT campaign.id, ad_group.id, customer.currency_code, " +
+		"search_term_view.search_term, search_term_view.status, " +
+		"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions " +
+		"FROM search_term_view "
+	if pmax {
+		selectFrom = "SELECT campaign.id, customer.currency_code, campaign_search_term_view.search_term, " +
+			"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions " +
+			"FROM campaign_search_term_view "
+	}
 	query := fmt.Sprintf(
-		"SELECT campaign.id, ad_group.id, customer.currency_code, "+
-			"search_term_view.search_term, search_term_view.status, "+
-			"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions "+
-			"FROM search_term_view "+
+		"%s"+
 			"WHERE segments.date BETWEEN '%s' AND '%s' AND %s "+
 			"ORDER BY metrics.impressions DESC "+
 			"LIMIT %d",
-		window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope, maxSearchTermRows+1,
+		selectFrom, window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope, maxSearchTermRows+1,
 	)
 	rows, err := c.gaqlSearch(ctx, query)
 	if err != nil {
 		return nil, fmt.Errorf("google-ads search terms: %w", err)
 	}
 	out := &SearchTerms{
-		CampaignID: campaignID,
-		Window:     window,
-		Rows:       make([]SearchTermRow, 0, min(len(rows), maxSearchTermRows)),
+		CampaignID:    campaignID,
+		Window:        window,
+		Source:        SearchTermSourceView,
+		MissingFields: []string{},
+		Rows:          make([]SearchTermRow, 0, min(len(rows), maxSearchTermRows)),
+	}
+	if pmax {
+		out.Source = SearchTermSourceCampaignView
+		out.MissingFields = append([]string(nil), campaignViewMissingFields...)
 	}
 	seen := make(map[string]struct{}, len(rows))
 	currencyOK := true
@@ -157,20 +199,25 @@ func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window m
 		if err := assertCampaignInScope(row.Campaign.ID, inScope, describe); err != nil {
 			return nil, err
 		}
-		if strings.TrimSpace(row.SearchTermView.SearchTerm) == "" {
+		term, adGroupID, where := row.SearchTermView.SearchTerm, row.AdGroup.ID, " in the same ad group"
+		if pmax {
+			// No ad group on this view: one row per term for the whole campaign.
+			term, adGroupID, where = row.CampaignSearchTermView.SearchTerm, "", ""
+		}
+		if strings.TrimSpace(term) == "" {
 			return nil, fmt.Errorf("google-ads search terms: row %d is missing its search term", i)
 		}
 		// The ad group id is published under the design's ^[1-9][0-9]{0,18}$, and a value outside
 		// it would make the generated client reject the whole 200. Checked raw, as campaign ids are.
-		if canonicalCampaignID(row.AdGroup.ID) == "" {
+		if !pmax && canonicalCampaignID(adGroupID) == "" {
 			return nil, fmt.Errorf("google-ads search terms: row %d has no canonical ad group id", i)
 		}
-		// Without a date segment a search term view is one row per ad group and term, so a
-		// repeat means the rows are not what they seem; summing or dropping it would publish a
-		// figure Google did not report.
-		key := row.AdGroup.ID + "\x00" + row.SearchTermView.SearchTerm
+		// Without a date segment a search term view is one row per ad group and term (per term on
+		// campaign_search_term_view), so a repeat means the rows are not what they seem; summing
+		// or dropping it would publish a figure Google did not report.
+		key := adGroupID + "\x00" + term
 		if _, dup := seen[key]; dup {
-			return nil, fmt.Errorf("google-ads search terms: row %d repeats a search term in the same ad group; refusing to trust this response", i)
+			return nil, fmt.Errorf("google-ads search terms: row %d repeats a search term%s; refusing to trust this response", i, where)
 		}
 		seen[key] = struct{}{}
 		impressions, clicks, costMicros, conversions, err := parseRowMetrics(row.Metrics, describe)
@@ -189,13 +236,16 @@ func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window m
 			out.Truncated = true
 			continue
 		}
-		status := SearchTermStatusUnknown
-		if s := normaliseClosedEnum(row.SearchTermView.Status, searchTermStatusValues); s != nil {
-			status = *s
+		status := ""
+		if !pmax {
+			status = SearchTermStatusUnknown
+			if s := normaliseClosedEnum(row.SearchTermView.Status, searchTermStatusValues); s != nil {
+				status = *s
+			}
 		}
 		out.Rows = append(out.Rows, SearchTermRow{
-			SearchTerm:  row.SearchTermView.SearchTerm,
-			AdGroupID:   row.AdGroup.ID,
+			SearchTerm:  term,
+			AdGroupID:   adGroupID,
 			Status:      status,
 			Impressions: impressions,
 			Clicks:      clicks,
@@ -211,26 +261,49 @@ func (c *Client) GetSearchTerms(ctx context.Context, campaignID string, window m
 
 // checkLiveCampaign reports whether Google holds the scoped campaign ENABLED or PAUSED, the check
 // GetAdStrength runs first: a campaign deleted or removed upstream is reported as gone (false,
-// nil) rather than as one with nothing to report. op names the read in errors. Shared by the
-// search terms and conversions by action reads.
+// nil) rather than as one with nothing to report. op names the read in errors. Used by the
+// conversions by action read; the search terms read uses readLiveCampaign for the channel type.
 func (c *Client) checkLiveCampaign(ctx context.Context, scope string, inScope map[string]struct{}, op string) (bool, error) {
+	live, _, err := c.readLiveCampaign(ctx, scope, inScope, op, false)
+	return live, err
+}
+
+// gaqlLiveCampaignRow is one row of readLiveCampaign's check.
+type gaqlLiveCampaignRow struct {
+	Campaign struct {
+		ID                     string `json:"id"`
+		AdvertisingChannelType string `json:"advertisingChannelType"`
+	} `json:"campaign"`
+}
+
+// readLiveCampaign is checkLiveCampaign, and with withChannel it also selects and returns
+// campaign.advertising_channel_type. A live row without one is refused rather than guessed: the
+// caller picks the Google view by it.
+func (c *Client) readLiveCampaign(ctx context.Context, scope string, inScope map[string]struct{}, op string, withChannel bool) (bool, string, error) {
+	fields := "campaign.id"
+	if withChannel {
+		fields += ", campaign.advertising_channel_type"
+	}
 	live := "('" + StatusEnabled + "', '" + StatusPaused + "')"
-	campRows, err := c.gaqlSearch(ctx, "SELECT campaign.id FROM campaign WHERE "+scope+" AND campaign.status IN "+live)
+	campRows, err := c.gaqlSearch(ctx, "SELECT "+fields+" FROM campaign WHERE "+scope+" AND campaign.status IN "+live)
 	if err != nil {
-		return false, fmt.Errorf("google-ads %s: %w", op, err)
+		return false, "", fmt.Errorf("google-ads %s: %w", op, err)
 	}
 	if len(campRows) == 0 {
-		return false, nil
+		return false, "", nil
 	}
 	if len(campRows) > 1 {
-		return false, fmt.Errorf("google-ads %s: expected at most 1 campaign row, got %d; refusing to trust this response", op, len(campRows))
+		return false, "", fmt.Errorf("google-ads %s: expected at most 1 campaign row, got %d; refusing to trust this response", op, len(campRows))
 	}
-	var camp gaqlAdStrengthCampaignRow
+	var camp gaqlLiveCampaignRow
 	if err := c.decodeGuardedRow(campRows[0], 0, op, "campaign", &camp); err != nil {
-		return false, err
+		return false, "", err
 	}
 	if err := assertCampaignInScope(camp.Campaign.ID, inScope, "get "+op+": campaign row"); err != nil {
-		return false, err
+		return false, "", err
 	}
-	return true, nil
+	if withChannel && strings.TrimSpace(camp.Campaign.AdvertisingChannelType) == "" {
+		return false, "", fmt.Errorf("google-ads %s: the campaign row has no advertising channel type; refusing to trust this response", op)
+	}
+	return true, camp.Campaign.AdvertisingChannelType, nil
 }

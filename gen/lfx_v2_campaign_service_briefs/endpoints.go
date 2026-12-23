@@ -56,6 +56,8 @@ type Endpoints struct {
 	ListRedditCampaignEntities       goa.Endpoint
 	ToggleRedditAdGroupStatus        goa.Endpoint
 	ToggleRedditAdStatus             goa.Endpoint
+	ToggleLinkedinCreativeStatus     goa.Endpoint
+	AddLinkedinCreative              goa.Endpoint
 	ChangeRedditAdCreative           goa.Endpoint
 	DeleteCampaign                   goa.Endpoint
 	AbandonCampaign                  goa.Endpoint
@@ -76,9 +78,15 @@ type Endpoints struct {
 	GetCampaignCreativePerformance   goa.Endpoint
 	GetCampaignSearchTerms           goa.Endpoint
 	GetCampaignConversionPerformance goa.Endpoint
+	GetCampaignDailyPerformance      goa.Endpoint
 	GetGoogleBidStrategy             goa.Endpoint
 	UpdateGoogleBidStrategy          goa.Endpoint
+	ListGoogleAds                    goa.Endpoint
+	ToggleGoogleAdStatus             goa.Endpoint
 	GetCampaignConversionsByAction   goa.Endpoint
+	GetCampaignResultsByChannel      goa.Endpoint
+	GetCampaignAssetResults          goa.Endpoint
+	GetCampaignPlacements            goa.Endpoint
 	GetGoogleCampaignNegatives       goa.Endpoint
 	RemoveGoogleNegativeKeywords     goa.Endpoint
 	ChangeGoogleSharedNegativeLists  goa.Endpoint
@@ -130,6 +138,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesEndpoint(s, a.JWTAuth),
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusEndpoint(s, a.JWTAuth),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusEndpoint(s, a.JWTAuth),
+		ToggleLinkedinCreativeStatus:     NewToggleLinkedinCreativeStatusEndpoint(s, a.JWTAuth),
+		AddLinkedinCreative:              NewAddLinkedinCreativeEndpoint(s, a.JWTAuth),
 		ChangeRedditAdCreative:           NewChangeRedditAdCreativeEndpoint(s, a.JWTAuth),
 		DeleteCampaign:                   NewDeleteCampaignEndpoint(s, a.JWTAuth),
 		AbandonCampaign:                  NewAbandonCampaignEndpoint(s, a.JWTAuth),
@@ -150,9 +160,15 @@ func NewEndpoints(s Service) *Endpoints {
 		GetCampaignCreativePerformance:   NewGetCampaignCreativePerformanceEndpoint(s, a.JWTAuth),
 		GetCampaignSearchTerms:           NewGetCampaignSearchTermsEndpoint(s, a.JWTAuth),
 		GetCampaignConversionPerformance: NewGetCampaignConversionPerformanceEndpoint(s, a.JWTAuth),
+		GetCampaignDailyPerformance:      NewGetCampaignDailyPerformanceEndpoint(s, a.JWTAuth),
 		GetGoogleBidStrategy:             NewGetGoogleBidStrategyEndpoint(s, a.JWTAuth),
 		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyEndpoint(s, a.JWTAuth),
+		ListGoogleAds:                    NewListGoogleAdsEndpoint(s, a.JWTAuth),
+		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusEndpoint(s, a.JWTAuth),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
+		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelEndpoint(s, a.JWTAuth),
+		GetCampaignAssetResults:          NewGetCampaignAssetResultsEndpoint(s, a.JWTAuth),
+		GetCampaignPlacements:            NewGetCampaignPlacementsEndpoint(s, a.JWTAuth),
 		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesEndpoint(s, a.JWTAuth),
 		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsEndpoint(s, a.JWTAuth),
 		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsEndpoint(s, a.JWTAuth),
@@ -202,6 +218,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListRedditCampaignEntities = m(e.ListRedditCampaignEntities)
 	e.ToggleRedditAdGroupStatus = m(e.ToggleRedditAdGroupStatus)
 	e.ToggleRedditAdStatus = m(e.ToggleRedditAdStatus)
+	e.ToggleLinkedinCreativeStatus = m(e.ToggleLinkedinCreativeStatus)
+	e.AddLinkedinCreative = m(e.AddLinkedinCreative)
 	e.ChangeRedditAdCreative = m(e.ChangeRedditAdCreative)
 	e.DeleteCampaign = m(e.DeleteCampaign)
 	e.AbandonCampaign = m(e.AbandonCampaign)
@@ -222,9 +240,15 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetCampaignCreativePerformance = m(e.GetCampaignCreativePerformance)
 	e.GetCampaignSearchTerms = m(e.GetCampaignSearchTerms)
 	e.GetCampaignConversionPerformance = m(e.GetCampaignConversionPerformance)
+	e.GetCampaignDailyPerformance = m(e.GetCampaignDailyPerformance)
 	e.GetGoogleBidStrategy = m(e.GetGoogleBidStrategy)
 	e.UpdateGoogleBidStrategy = m(e.UpdateGoogleBidStrategy)
+	e.ListGoogleAds = m(e.ListGoogleAds)
+	e.ToggleGoogleAdStatus = m(e.ToggleGoogleAdStatus)
 	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
+	e.GetCampaignResultsByChannel = m(e.GetCampaignResultsByChannel)
+	e.GetCampaignAssetResults = m(e.GetCampaignAssetResults)
+	e.GetCampaignPlacements = m(e.GetCampaignPlacements)
 	e.GetGoogleCampaignNegatives = m(e.GetGoogleCampaignNegatives)
 	e.RemoveGoogleNegativeKeywords = m(e.RemoveGoogleNegativeKeywords)
 	e.ChangeGoogleSharedNegativeLists = m(e.ChangeGoogleSharedNegativeLists)
@@ -1157,6 +1181,53 @@ func NewToggleRedditAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) 
 	}
 }
 
+// NewToggleLinkedinCreativeStatusEndpoint returns an endpoint function that
+// calls the method "toggle-linkedin-creative-status" of service
+// "lfx-v2-campaign-service-briefs".
+func NewToggleLinkedinCreativeStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ToggleLinkedinCreativeStatusPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ToggleLinkedinCreativeStatus(ctx, p)
+	}
+}
+
+// NewAddLinkedinCreativeEndpoint returns an endpoint function that calls the
+// method "add-linkedin-creative" of service "lfx-v2-campaign-service-briefs".
+func NewAddLinkedinCreativeEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*AddLinkedinCreativePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.AddLinkedinCreative(ctx, p)
+	}
+}
+
 // NewChangeRedditAdCreativeEndpoint returns an endpoint function that calls
 // the method "change-reddit-ad-creative" of service
 // "lfx-v2-campaign-service-briefs".
@@ -1625,6 +1696,30 @@ func NewGetCampaignConversionPerformanceEndpoint(s Service, authJWTFn security.A
 	}
 }
 
+// NewGetCampaignDailyPerformanceEndpoint returns an endpoint function that
+// calls the method "get-campaign-daily-performance" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignDailyPerformanceEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignDailyPerformancePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignDailyPerformance(ctx, p)
+	}
+}
+
 // NewGetGoogleBidStrategyEndpoint returns an endpoint function that calls the
 // method "get-google-bid-strategy" of service "lfx-v2-campaign-service-briefs".
 func NewGetGoogleBidStrategyEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
@@ -1672,6 +1767,52 @@ func NewUpdateGoogleBidStrategyEndpoint(s Service, authJWTFn security.AuthJWTFun
 	}
 }
 
+// NewListGoogleAdsEndpoint returns an endpoint function that calls the method
+// "list-google-ads" of service "lfx-v2-campaign-service-briefs".
+func NewListGoogleAdsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListGoogleAdsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListGoogleAds(ctx, p)
+	}
+}
+
+// NewToggleGoogleAdStatusEndpoint returns an endpoint function that calls the
+// method "toggle-google-ad-status" of service "lfx-v2-campaign-service-briefs".
+func NewToggleGoogleAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ToggleGoogleAdStatusPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ToggleGoogleAdStatus(ctx, p)
+	}
+}
+
 // NewGetCampaignConversionsByActionEndpoint returns an endpoint function that
 // calls the method "get-campaign-conversions-by-action" of service
 // "lfx-v2-campaign-service-briefs".
@@ -1693,6 +1834,77 @@ func NewGetCampaignConversionsByActionEndpoint(s Service, authJWTFn security.Aut
 			return nil, err
 		}
 		return s.GetCampaignConversionsByAction(ctx, p)
+	}
+}
+
+// NewGetCampaignResultsByChannelEndpoint returns an endpoint function that
+// calls the method "get-campaign-results-by-channel" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignResultsByChannelEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignResultsByChannelPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignResultsByChannel(ctx, p)
+	}
+}
+
+// NewGetCampaignAssetResultsEndpoint returns an endpoint function that calls
+// the method "get-campaign-asset-results" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetCampaignAssetResultsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignAssetResultsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignAssetResults(ctx, p)
+	}
+}
+
+// NewGetCampaignPlacementsEndpoint returns an endpoint function that calls the
+// method "get-campaign-placements" of service "lfx-v2-campaign-service-briefs".
+func NewGetCampaignPlacementsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignPlacementsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignPlacements(ctx, p)
 	}
 }
 

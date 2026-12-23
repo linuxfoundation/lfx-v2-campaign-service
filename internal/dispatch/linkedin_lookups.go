@@ -57,7 +57,8 @@ func (d *LinkedInDispatcher) createLookupClient(ctx context.Context, projectID s
 
 // linkedInLookupError classifies a picker lookup failure the way the other LinkedIn reads do: a
 // credential defect is the connection's, everything else is the platform's (503 upstream). A
-// malformed bound account never gets here: createLookupClient refuses it first.
+// malformed bound account never gets here: createLookupClient, and the forecast's bid pricing, refuse
+// it first.
 func linkedInLookupError(op string, res *resolved, err error) error {
 	if linkedinConnectionDefect(err) {
 		return res.systemScoped(linkedinExpiry(err))

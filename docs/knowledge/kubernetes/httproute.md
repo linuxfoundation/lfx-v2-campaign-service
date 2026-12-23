@@ -135,9 +135,10 @@ routed project-nested family except `google-ads/conversion-actions`,
 `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
 `linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`, `meta-ads/lead-forms`, `meta-ads/pixels` and `meta-ads/publisher-block-lists`, which its
 `marketing-ops-api` rule covers, and `reddit-ads/retargeting-audiences`, which its
-`marketing-ops-write-api` rule covers (#947) (`linkedin-ads/targeting-entities`, #585, shares the
-`linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities)` branch
-of the regex but is a `project-api` path); its
+`marketing-ops-write-api` rule covers (#947) (`linkedin-ads/targeting-entities`, #585, and
+`linkedin-ads/audience-forecast`, #985, share the
+`linkedin-ads/(audiences|conversions|lead-forms|adoptable-campaigns|create-account|targeting-entities|audience-forecast)` branch
+of the regex but are `project-api` paths); its
 `campaigns-placeholder` rule covers the reserved prefixes, so chart↔route parity holds.
 
 This parity is enforced by a Go test — `TestRouteRuleSetParity`
@@ -190,7 +191,7 @@ object correctly paired to its guard": a path moved into an `allow_all` / `deny_
 differently-scoped rule, a downgrade of the rule's relation, or a swapped guard/object
 pairing, must FAIL the security regression test rather than silently satisfy path parity.
 
-The Meta ad-set read and pause/resume (`campaigns/{id}/meta-ad-sets`, `campaigns/{id}/meta-ad-sets/{adSetId}/status`, LFXV2-2665) the read-only ad listing under one ad set (`campaigns/{id}/meta-ad-sets/{adSetId}/ads`) the per-ad pause/resume (`campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status`, #550) and the Reddit per-entity pause/resume (`campaigns/{id}/reddit-ad-groups/{adGroupId}/status`, `campaigns/{id}/reddit-ads/{adId}/status`, cs#900) with its read-only list (`campaigns/{id}/reddit-entities`, cs#911) and the Reddit per-ad creative change (`campaigns/{id}/reddit-ads/{adId}/creative`, cs#945) are routed and ruled by the `briefs` family with no entry of their own; `parity_test.go` pins all eight paths.
+The Meta ad-set read and pause/resume (`campaigns/{id}/meta-ad-sets`, `campaigns/{id}/meta-ad-sets/{adSetId}/status`, LFXV2-2665) the read-only ad listing under one ad set (`campaigns/{id}/meta-ad-sets/{adSetId}/ads`) the per-ad pause/resume (`campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status`, #550) and the Reddit per-entity pause/resume (`campaigns/{id}/reddit-ad-groups/{adGroupId}/status`, `campaigns/{id}/reddit-ads/{adId}/status`, cs#900) with its read-only list (`campaigns/{id}/reddit-entities`, cs#911) the Reddit per-ad creative change (`campaigns/{id}/reddit-ads/{adId}/creative`, cs#945) the LinkedIn per-creative pause/resume (`campaigns/{id}/linkedin-creatives/{creativeId}/status`, cs#982) and the Google Ads per-ad pause/resume (`campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status`, #1021) with its list (`campaigns/{id}/google-ads`) are routed and ruled by the `briefs` family with no entry of their own; `parity_test.go` pins all eleven paths.
 
 **#564 gap 12.** `POST /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-targeting/additions`
 (`add-keyword-targeting`, the X positive keyword add) adds no route or rule of its own: like the

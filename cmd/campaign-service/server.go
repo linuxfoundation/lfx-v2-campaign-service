@@ -153,7 +153,10 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	if connEndpoints == nil {
 		return nil, fmt.Errorf("buildMux: connEndpoints is nil (connection routes would be unmounted)")
 	}
-	connServer := connsvcsvr.New(connEndpoints, mux, goahttp.RequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	// The connection routes decode with goahttp.RequestDecoder, except the LinkedIn audience
+	// forecast (#985), whose body refuses unknown keys as the create's targeting does
+	// (middleware.ConnectionRequestDecoder).
+	connServer := connsvcsvr.New(connEndpoints, mux, middleware.ConnectionRequestDecoder, nonEchoingResponseEncoder, eh, nil)
 	// `?q=` must be refused like any other blank q, not decoded as an omitted one (#496).
 	connServer.ListGoogleAdsAudiences = refuseEmptyQueryParam("q", connServer.ListGoogleAdsAudiences)
 	// The same for the Meta custom-audience picker (#550).
@@ -173,6 +176,11 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.SearchRedditAdsTargeting = refuseMalformedQuery(
 		&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage},
 		encodeRedditTargetingErr, connServer.SearchRedditAdsTargeting)
+	// The Meta audience read (#1003): r.URL.Query() drops a `dimensions` value with an invalid escape,
+	// so the read would run the default breakdowns, or only the values that did parse.
+	connServer.GetMetaAdsAudience = refuseMalformedQuery(
+		&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage},
+		connsvcsvr.EncodeGetMetaAdsAudienceError(nonEchoingResponseEncoder, nil), connServer.GetMetaAdsAudience)
 	// The Reddit retargeting audience create (#947) answers "not supported" while its flag is off
 	// whatever the body holds. The generated handler decodes and validates the body before the
 	// service runs, so without this gate `{}` or an unknown type would get a validation error
@@ -186,6 +194,15 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 		return nil, fmt.Errorf("buildMux: briefEndpoints is nil (brief routes would be unmounted)")
 	}
 	briefServer := briefsvcsvr.New(briefEndpoints, mux, goahttp.RequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	// The LinkedIn creative, conversion and daily reads (#984): Goa decodes `?start_date=` as omitted, so a
+	// blank date (a screen with no date picked) would silently read the trailing 30 days, and an
+	// invalid escape would drop the date the same way. Both are the route's typed 400 instead.
+	briefServer.GetCampaignCreativePerformance = refuseBlankReadRange(
+		briefsvcsvr.EncodeGetCampaignCreativePerformanceError(nonEchoingResponseEncoder, nil), briefServer.GetCampaignCreativePerformance)
+	briefServer.GetCampaignConversionPerformance = refuseBlankReadRange(
+		briefsvcsvr.EncodeGetCampaignConversionPerformanceError(nonEchoingResponseEncoder, nil), briefServer.GetCampaignConversionPerformance)
+	briefServer.GetCampaignDailyPerformance = refuseBlankReadRange(
+		briefsvcsvr.EncodeGetCampaignDailyPerformanceError(nonEchoingResponseEncoder, nil), briefServer.GetCampaignDailyPerformance)
 	briefsvcsvr.Mount(mux, briefServer)
 
 	if audienceEndpoints == nil {
