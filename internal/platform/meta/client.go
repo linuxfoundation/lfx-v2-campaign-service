@@ -2789,7 +2789,8 @@ type AdVariant struct {
 	// VideoAssetID references an MP4 uploaded against this brief (#550 gap 9): the variant
 	// becomes a VIDEO ad (object_story_spec.video_data). A config field like ImageAssetID — the
 	// dispatcher resolves it to VideoBytes/VideoMIME, and only it is snapshotted. A video
-	// variant carries no image (ValidateVideoVariant); Meta's auto-generated thumbnail is used.
+	// variant's ImageAssetID is its thumbnail (#1031), and it takes no ImageURL
+	// (ValidateVideoVariant); without one Meta's auto-generated thumbnail is used.
 	VideoAssetID string
 	// VideoBytes and VideoMIME are the resolved video, set ONLY by the dispatcher (json:"-").
 	// VideoMIME must be video/mp4.
@@ -4770,9 +4771,10 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 // orchestrator reuses as-is, so this call is not reached again.
 //
 // A VIDEO variant (#550 gap 9) arrives with its video already uploaded and ready (video.videoID,
-// prepareVideos): no image upload runs, and the creative carries video_data instead of link_data.
+// prepareVideos), and the creative carries video_data instead of link_data. Its image, if any, is
+// the video's thumbnail (#1031), uploaded here like any other.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
-	if video.videoID == "" && len(variant.ImageBytes) > 0 {
+	if len(variant.ImageBytes) > 0 {
 		if imageHash, err = uploads.upload(ctx, c, variant.ImageBytes, variant.ImageMIME); err != nil {
 			// No bytes, size, or checksum in the message — only which variant failed.
 			//
@@ -4791,7 +4793,7 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 		"object_story_spec": objectStorySpec(c.account.PageID, utmURL, variant, imageHash, in.CallToAction),
 	}
 	if video.videoID != "" {
-		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, in.CallToAction)
+		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, imageHash, in.CallToAction)
 	}
 	// An instant-form lead ad's button opens the form (#550, gap 8): Meta's Lead Ads guide puts
 	// lead_gen_form_id in link_data.call_to_action.value in place of the click link. A video

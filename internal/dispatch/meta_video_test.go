@@ -24,8 +24,9 @@ import (
 const metaVideoAssetID = "6f1c2d3e-4a5b-4c7d-8e9f-0a1b2c3d4e5f"
 
 // TestMeta_PreflightCreate_VideoVariants: a videoAssetId is a synchronous 400 naming the flag while
-// META_VIDEO_ENABLED is not exactly "true"; with it on, a non-uuid id and an image alongside are
-// 400s too, and a well-formed video variant passes.
+// META_VIDEO_ENABLED is not exactly "true"; with it on, a non-uuid id and an imageUrl alongside are
+// 400s too, and a well-formed video variant passes. An imageAssetId alongside, the thumbnail, needs
+// META_VIDEO_THUMBNAIL_ENABLED as well.
 func TestMeta_PreflightCreate_VideoVariants(t *testing.T) {
 	for _, v := range []string{"", "TRUE", "1"} {
 		t.Run("flag="+v, func(t *testing.T) {
@@ -48,11 +49,22 @@ func TestMeta_PreflightCreate_VideoVariants(t *testing.T) {
 			{name: "not a uuid", config: `{"metaConfig":{"variants":[{},{"videoAssetId":"clip.mp4"}]}}`,
 				want: `metaConfig.variants[1].videoAssetId: "clip.mp4" is not a valid asset id`},
 			{name: "image url alongside", config: `{"metaConfig":{"variants":[{"videoAssetId":"` + metaVideoAssetID + `","imageUrl":"https://cdn.example.org/a.png"}]}}`,
-				want: "a video variant carries no imageUrl or imageAssetId"},
+				want: "a video variant carries no imageUrl"},
 			{name: "image asset alongside", config: `{"metaConfig":{"variants":[{"videoAssetId":"` + metaVideoAssetID + `","imageAssetId":"` + metaVideoAssetID + `"}]}}`,
-				want: "a video variant carries no imageUrl or imageAssetId"},
+				want: "metaConfig.variants[].imageAssetId on a video variant is disabled on this deployment (META_VIDEO_THUMBNAIL_ENABLED is not \"true\")"},
 			{name: "lead form alongside", config: `{"metaConfig":{"objective":"leads","leadFormId":"1234567890","variants":[{"videoAssetId":"` + metaVideoAssetID + `"}]}}`,
 				want: "a video variant cannot be combined with leadFormId"},
+		})
+	})
+	t.Run("thumbnail flag on", func(t *testing.T) {
+		t.Setenv(constants.EnvMetaVideoEnabled, "true")
+		t.Setenv(constants.EnvMetaVideoThumbnailEnabled, "true")
+		runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
+			{name: "thumbnail", config: `{"metaConfig":{"variants":[{"videoAssetId":"` + metaVideoAssetID + `","imageAssetId":"` + metaVideoAssetID + `"}]}}`},
+			{name: "not a uuid", config: `{"metaConfig":{"variants":[{"videoAssetId":"` + metaVideoAssetID + `","imageAssetId":"still.png"}]}}`,
+				want: `metaConfig.variants[0].imageAssetId: "still.png" is not a valid asset id`},
+			{name: "image url stays refused", config: `{"metaConfig":{"variants":[{"videoAssetId":"` + metaVideoAssetID + `","imageUrl":"https://cdn.example.org/a.png"}]}}`,
+				want: "a video variant carries no imageUrl"},
 		})
 	})
 }

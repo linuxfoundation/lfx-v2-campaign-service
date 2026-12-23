@@ -1022,6 +1022,14 @@ const (
 	// call and must not be lengthened.
 	EnvMetaVideoEnabled = "META_VIDEO_ENABLED"
 
+	// EnvMetaVideoThumbnailEnabled opts a deployment IN to an imageAssetId on a Meta video variant
+	// (#1031): the stored image is uploaded to /act_<id>/adimages and sent as the video's thumbnail,
+	// video_data.image_hash, instead of the one Meta generates. Only the exact value "true" enables
+	// it; off, such a variant is refused with a 400 before any job exists. It adds to
+	// EnvMetaVideoEnabled, which the video itself still needs, and stays off until the payload is
+	// verified against a live ad account.
+	EnvMetaVideoThumbnailEnabled = "META_VIDEO_THUMBNAIL_ENABLED"
+
 	// EnvMetaCarouselEnabled opts a deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
 	// Meta ad whose 2-10 cards are the variants (link_data.child_attachments) instead of one ad per
 	// variant. Only the exact value "true" enables it; unset or any other value fails closed, and a
