@@ -887,6 +887,14 @@ func (d upstreamCapableDispatcher) ToggleLinkedInCreativeStatus(context.Context,
 	return &model.LinkedInCreativeStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// ArchiveLinkedInCampaign implements the LinkedIn campaign archive (cs#1040) for the same reason.
+func (d upstreamCapableDispatcher) ArchiveLinkedInCampaign(context.Context, string, model.Provider, *model.Campaign) (*model.LinkedInCampaignArchiveResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCampaignArchiveResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
 	return d.err
 }
@@ -1365,6 +1373,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opToggleLinkedInCreativeStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ToggleLinkedInCreativeStatus(ctx, "p1", platform, campaign, "901", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			// The LinkedIn campaign archive (cs#1040): a mutation of a campaign's lifecycle.
+			name: "archive linkedin campaign",
+			op:   opArchiveLinkedInCampaign,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ArchiveLinkedInCampaign(ctx, "p1", platform, campaign)
 				return err
 			},
 		},

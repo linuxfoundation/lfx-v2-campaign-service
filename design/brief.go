@@ -2568,6 +2568,22 @@ var LinkedInCreativeStatusChange = Type("linkedin-creative-status-change", func(
 	Required("campaign_id", "creative_id", "requested_status", "outcome", "deliberately_paused")
 })
 
+// LinkedInCampaignArchive is the outcome of archive-linkedin-campaign (cs#1040).
+var LinkedInCampaignArchive = Type("linkedin-campaign-archive", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("previous_status", String, "The campaign's status on LinkedIn as the pre-write read observed it (PAUSED, DRAFT, COMPLETED or ARCHIVED).", func() { Example("PAUSED") })
+	Attribute("outcome", String, "APPLIED — LinkedIn confirmed the campaign ARCHIVED. ALREADY_IN_STATE — the read showed it ARCHIVED already, so NOTHING WAS SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying the archive is unconfirmed.)", func() {
+		Enum("APPLIED", "ALREADY_IN_STATE")
+		Example("APPLIED")
+	})
+	Attribute("archived_at", String, "When this service recorded the archive (RFC 3339, UTC): the campaign row's linkedInArchivedAt. It is this service's record, not LinkedIn's.", func() {
+		Format(FormatDateTime)
+		Example("2026-12-23T10:00:00Z")
+	})
+	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES when the archive is recorded on the row; an ALREADY_IN_STATE call on a row that already records it leaves it UNCHANGED.")
+	Required("campaign_id", "outcome", "archived_at")
+})
+
 // RedditAdCreativeChange is the outcome of change-reddit-ad-creative (cs#945).
 var RedditAdCreativeChange = Type("reddit-ad-creative-change", func() {
 	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
@@ -4973,6 +4989,34 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("archive-linkedin-campaign", func() {
+		Description("Archive ONE LinkedIn campaign this service created (cs#1040, LinkedIn brief item LC4): set its LinkedIn status to ARCHIVED, which LinkedIn documents as reversible (preferred over deleting; delete-campaign never touches LinkedIn). " +
+			"Refused with 400 before anything else unless the deployment sets LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED to exactly \"true\" (off by default until a paused probe confirms it). A MUTATION guarded like toggle-campaign-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation) and have a valid platform campaign id (409 otherwise). An ADOPTED campaign is 409 (archive it in Campaign Manager), as is one recorded under another ad account than the connection's. The campaign is then READ: one LinkedIn reports ACTIVE is 409 — pause it first with toggle-campaign-status, then archive it; CANCELED, PENDING_DELETION, REMOVED or no status is 409; ARCHIVED already sends NOTHING (ALREADY_IN_STATE). Otherwise (PAUSED, DRAFT, COMPLETED) ONE PARTIAL_UPDATE {status: ARCHIVED} is sent, never retried: 200 APPLIED when LinkedIn confirms it; a definite refusal is 409; a failed read is 503 saying nothing was changed; an unknown outcome is 503 UNCONFIRMED and the write lock is held for a cooldown. " +
+			"On APPLIED, and on ALREADY_IN_STATE for a row that does not record it yet, the campaign row's result records linkedInArchivedAt and the ETag changes; the row's status is unchanged. If that row write fails the answer is 409 or 503 saying the campaign IS archived on LinkedIn; repeating the call records it without writing LinkedIn again. No LinkedIn connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but LinkedIn is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			ifMatchAttr()
+			Required("project_id", "brief_id", "campaign_id")
+		})
+		Result(LinkedInCampaignArchive)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-archive")
 			Header("bearer_token:Authorization")
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })

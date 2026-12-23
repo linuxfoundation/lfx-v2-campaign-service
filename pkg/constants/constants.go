@@ -1247,6 +1247,13 @@ const (
 	// keeps an UNVERIFIED request shape off the live ad account until a paused probe confirms it.
 	EnvLinkedInAdsCreativeStatusEnabled = "LINKEDIN_ADS_CREATIVE_STATUS_ENABLED"
 
+	// EnvLinkedInAdsCampaignArchiveEnabled opts a deployment IN to archiving a LinkedIn campaign
+	// (cs#1040, LinkedIn brief item LC4): archive-linkedin-campaign, one status ARCHIVED
+	// PARTIAL_UPDATE on a campaign that is not ACTIVE. Only the exact value "true" enables it;
+	// otherwise it answers 400 before anything is read or written. It keeps an UNVERIFIED request
+	// shape off the live ad account until a paused probe confirms it.
+	EnvLinkedInAdsCampaignArchiveEnabled = "LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED"
+
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.
 	// Only the exact value "true" enables it; unset or any other value fails closed, and a create

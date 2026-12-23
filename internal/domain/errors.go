@@ -954,6 +954,22 @@ var (
 	// Decided before any request; mapped to 409 (cs#982).
 	ErrLinkedInCreativeAdopted = errors.New("the campaign was adopted; its creatives are changed in LinkedIn Campaign Manager")
 
+	// ErrLinkedInArchiveUnsupported indicates archive-linkedin-campaign (cs#1040) on a platform
+	// whose dispatcher cannot archive.
+	ErrLinkedInArchiveUnsupported = errors.New("archiving is supported for LinkedIn campaigns only")
+
+	// ErrLinkedInArchiveActive refuses archiving a campaign LinkedIn reports ACTIVE: it is paused
+	// first. Decided by a read before any write; mapped to 409.
+	ErrLinkedInArchiveActive = errors.New("the linkedin campaign is active; pause it before archiving it")
+
+	// ErrLinkedInArchiveUnwritable refuses a campaign that cannot be archived here: adopted,
+	// terminal on LinkedIn, or reporting no status. Decided before any write; mapped to 409.
+	ErrLinkedInArchiveUnwritable = errors.New("the linkedin campaign cannot be archived here")
+
+	// ErrLinkedInArchiveRefused marks LinkedIn's definite refusal of the ARCHIVED write; nothing
+	// changed. Mapped to 409.
+	ErrLinkedInArchiveRefused = errors.New("linkedin refused to archive the campaign")
+
 	// ErrLinkedInHeldCreativeActive refuses a LinkedIn campaign ACTIVATE when a creative the row
 	// holds as deliberately paused is ACTIVE on LinkedIn: activating the campaign would let it
 	// serve, so nothing is written; mapped to 409 (cs#982). The operator pauses the creative, or

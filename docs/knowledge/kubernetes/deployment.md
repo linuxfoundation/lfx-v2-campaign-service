@@ -359,6 +359,11 @@ the endpoint is a 400. Read per call (`linkedInCreativeStatusEnabled` in
 `internal/service/linkedin_creative_status.go`). A campaign resume honours a deliberate-pause record
 whatever the flag says.
 
+`LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` defaults to `"false"` (cs#1040) and opts a cluster in to
+`archive-linkedin-campaign`, which sets a LinkedIn campaign that is not ACTIVE to ARCHIVED; off, the
+endpoint is a 400. Read per call (`linkedInCampaignArchiveEnabled` in
+`internal/service/linkedin_campaign_archive.go`).
+
 `REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
 cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
 every recorded ad group. No such PATCH has been sent to a live Reddit account. Only exactly `"true"`

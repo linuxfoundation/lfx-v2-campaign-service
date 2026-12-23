@@ -1542,6 +1542,35 @@ type Service interface {
 	// while still setting (pause) or clearing (resume) the record. Any platform
 	// but LinkedIn is 400.
 	ToggleLinkedinCreativeStatus(context.Context, *ToggleLinkedinCreativeStatusPayload) (res *LinkedinCreativeStatusChange, err error)
+	// Archive ONE LinkedIn campaign this service created (cs#1040, LinkedIn brief
+	// item LC4): set its LinkedIn status to ARCHIVED, which LinkedIn documents as
+	// reversible (preferred over deleting; delete-campaign never touches
+	// LinkedIn). Refused with 400 before anything else unless the deployment sets
+	// LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED to exactly "true" (off by default
+	// until a paused probe confirms it). A MUTATION guarded like
+	// toggle-campaign-status: If-Match carries the campaign row's ETag (428 when
+	// missing, 412 when stale) and the campaign's write lock is held for the call.
+	// The campaign must be in a toggleable state (409 while it is still
+	// provisioning or needs reconciliation) and have a valid platform campaign id
+	// (409 otherwise). An ADOPTED campaign is 409 (archive it in Campaign
+	// Manager), as is one recorded under another ad account than the connection's.
+	// The campaign is then READ: one LinkedIn reports ACTIVE is 409 — pause it
+	// first with toggle-campaign-status, then archive it; CANCELED,
+	// PENDING_DELETION, REMOVED or no status is 409; ARCHIVED already sends
+	// NOTHING (ALREADY_IN_STATE). Otherwise (PAUSED, DRAFT, COMPLETED) ONE
+	// PARTIAL_UPDATE {status: ARCHIVED} is sent, never retried: 200 APPLIED when
+	// LinkedIn confirms it; a definite refusal is 409; a failed read is 503 saying
+	// nothing was changed; an unknown outcome is 503 UNCONFIRMED and the write
+	// lock is held for a cooldown. On APPLIED, and on ALREADY_IN_STATE for a row
+	// that does not record it yet, the campaign row's result records
+	// linkedInArchivedAt and the ETag changes; the row's status is unchanged. If
+	// that row write fails the answer is 409 or 503 saying the campaign IS
+	// archived on LinkedIn; repeating the call records it without writing LinkedIn
+	// again. No LinkedIn connection is 404; an unusable connection or one with no
+	// ad account is 409; a problem with the LF system connection,
+	// stored-credential decryption or this service itself is 500. Any platform but
+	// LinkedIn is 400.
+	ArchiveLinkedinCampaign(context.Context, *ArchiveLinkedinCampaignPayload) (res *LinkedinCampaignArchive, err error)
 	// Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW
 	// promoted post the way the create authors an image post (always an IMAGE
 	// post, with this headline, call to action and image, from a stored image
@@ -1964,7 +1993,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [70]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [71]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2151,6 +2180,21 @@ type ApproveEmailConfigurationPayload struct {
 	// The configuration version the caller read; a different current version is
 	// refused with 409
 	ConfigVersion int64
+}
+
+// ArchiveLinkedinCampaignPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign method.
+type ArchiveLinkedinCampaignPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
 }
 
 type BadRequestError struct {
@@ -5392,6 +5436,27 @@ type KeywordTargetingRemovals struct {
 	Results []*KeywordTargetingRemovalResult
 	// How many results are APPLIED.
 	AppliedCount int
+}
+
+// LinkedinCampaignArchive is the result type of the
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign method.
+type LinkedinCampaignArchive struct {
+	// Campaign UUID
+	CampaignID string
+	// The campaign's status on LinkedIn as the pre-write read observed it (PAUSED,
+	// DRAFT, COMPLETED or ARCHIVED).
+	PreviousStatus *string
+	// APPLIED — LinkedIn confirmed the campaign ARCHIVED. ALREADY_IN_STATE — the
+	// read showed it ARCHIVED already, so NOTHING WAS SENT. (A write whose outcome
+	// is unknown is never a 200: it is a 503 saying the archive is unconfirmed.)
+	Outcome string
+	// When this service recorded the archive (RFC 3339, UTC): the campaign row's
+	// linkedInArchivedAt. It is this service's record, not LinkedIn's.
+	ArchivedAt string
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// when the archive is recorded on the row; an ALREADY_IN_STATE call on a row
+	// that already records it leaves it UNCHANGED.
+	Etag *string
 }
 
 // LinkedinCampaignTargeting is the result type of the

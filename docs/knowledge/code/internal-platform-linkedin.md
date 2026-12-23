@@ -1823,3 +1823,10 @@ repeated key cannot hide a held creative), reads each held one first (ACTIVE
 left as it is, so the record can always be cleared), refuses a campaign whose every creative is held (`ErrAllCreativesHeld`), then lifts the
 rest (`applyCreativesStatus`, the loop `updateCreativesStatus` now shares) and the campaign last.
 Not probed live.
+
+## Archive a campaign (`campaign_archive.go`, cs#1040)
+
+`DecideArchive` reads a `CampaignSettings`: ACTIVE is `ErrArchiveActive`, PAUSED, DRAFT and COMPLETED
+are archived, ARCHIVED sends nothing, anything else is `ErrArchiveUnwritable`. `ArchiveCampaign`
+sends one `PARTIAL_UPDATE {status: ARCHIVED}` (`withSendOnce`); a 400/422 is `ErrArchiveRefused`, an
+ambiguous outcome `IsOutcomeUnconfirmed`. Not probed live.

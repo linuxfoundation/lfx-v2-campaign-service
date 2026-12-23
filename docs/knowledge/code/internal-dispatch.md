@@ -6822,3 +6822,12 @@ an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
 `linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
 `ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
 creative as before.
+
+## LinkedIn campaign archive (`linkedin_campaign_archive.go`, cs#1040)
+
+`LinkedInDispatcher.ArchiveLinkedInCampaign` implements `service.LinkedInCampaignArchiver`. Before
+the write: the stored id; an adopted row is `ErrLinkedInArchiveUnwritable`; provenance; then
+`GetCampaignSettings` must report the connection's account, and `linkedin.DecideArchive` decides:
+ACTIVE is `ErrLinkedInArchiveActive`, terminal or no status `ErrLinkedInArchiveUnwritable`, ARCHIVED
+already is ALREADY_IN_STATE with nothing sent. `ArchiveCampaign` sends the one write: nil is APPLIED,
+unconfirmed an `unconfirmedToggleError`, a 400/422 `ErrLinkedInArchiveRefused`.

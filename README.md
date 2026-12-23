@@ -1378,6 +1378,14 @@ openssl rand -base64 32
   answers 400 before LinkedIn is contacted. A campaign resume honours an
   existing record whatever the flag says. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_CREATIVE_STATUS_ENABLED.value`).
+- `LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to archiving a LinkedIn campaign (cs#1040),
+  `POST .../campaigns/{campaign_id}/linkedin-archive`
+  (`archive-linkedin-campaign`): one status `ARCHIVED` write on a campaign
+  LinkedIn does not report ACTIVE (pause it first), recorded on the row as
+  `linkedInArchivedAt`. Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED.value`).
 - `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of the same end-date lever (#903),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,

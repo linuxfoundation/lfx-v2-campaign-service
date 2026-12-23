@@ -1,0 +1,166 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package service
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"strings"
+	"testing"
+	"time"
+
+	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
+)
+
+// cs#1040: archive a LinkedIn campaign — the flag, the record on the row, and the answers.
+
+type liArchiveDispatcher struct {
+	res     *model.LinkedInCampaignArchiveResult
+	err     error
+	reached int
+}
+
+func (d *liArchiveDispatcher) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
+	return nil, errors.New("unused")
+}
+
+func (d *liArchiveDispatcher) ArchiveLinkedInCampaign(context.Context, string, model.Provider, *model.Campaign) (*model.LinkedInCampaignArchiveResult, error) {
+	d.reached++
+	return d.res, d.err
+}
+
+func liArchivePayload() *briefs.ArchiveLinkedinCampaignPayload {
+	v := "3"
+	return &briefs.ArchiveLinkedinCampaignPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", IfMatch: &v}
+}
+
+func liArchiveAt(t *testing.T) {
+	t.Helper()
+	prev := archiveNow
+	archiveNow = func() time.Time { return time.Date(2026, 12, 23, 10, 0, 0, 0, time.UTC) }
+	t.Cleanup(func() { archiveNow = prev })
+}
+
+func TestArchiveLinkedinCampaign_FlagOffIs400BeforeAnything(t *testing.T) {
+	for _, v := range []string{"", "TRUE", "1"} {
+		t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, v)
+		d := &liArchiveDispatcher{}
+		s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, d)
+		_, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
+		if !isStatus(err, 400) || !strings.Contains(errMessage(err), "LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED") {
+			t.Fatalf("flag %q: %T %q", v, err, errMessage(err))
+		}
+		if d.reached != 0 || repo.replaces != 0 || repo.claims != 0 {
+			t.Fatalf("flag %q: reached %d, writes %d, claims %d", v, d.reached, repo.replaces, repo.claims)
+		}
+	}
+}
+
+func TestArchiveLinkedinCampaign_Record(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, "true")
+	recorded := func(t *testing.T) *model.Campaign {
+		c := liCreativeRow()
+		res, err := model.WithLinkedInArchivedAt(c.Result, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+		if err != nil {
+			t.Fatal(err)
+		}
+		c.Result = res
+		return c
+	}
+	for _, tc := range []struct {
+		name       string
+		row        func(*testing.T) *model.Campaign
+		res        *model.LinkedInCampaignArchiveResult
+		wantWrites int
+		wantAt     string
+		wantEtag   string
+	}{
+		{name: "applied is recorded", row: func(*testing.T) *model.Campaign { return liCreativeRow() },
+			res:        &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied},
+			wantWrites: 1, wantAt: "2026-12-23T10:00:00Z", wantEtag: `"4"`},
+		{name: "already archived, not recorded yet, is recorded", row: func(*testing.T) *model.Campaign { return liCreativeRow() },
+			res:        &model.LinkedInCampaignArchiveResult{PreviousStatus: "ARCHIVED", Outcome: model.MetaAdSetAlreadyInState},
+			wantWrites: 1, wantAt: "2026-12-23T10:00:00Z", wantEtag: `"4"`},
+		{name: "already archived and recorded writes nothing", row: recorded,
+			res:    &model.LinkedInCampaignArchiveResult{PreviousStatus: "ARCHIVED", Outcome: model.MetaAdSetAlreadyInState},
+			wantAt: "2026-12-01T00:00:00Z", wantEtag: `"3"`},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			liArchiveAt(t)
+			s, repo := adSetService(tc.row(t), model.ProviderLinkedInAds, &liArchiveDispatcher{res: tc.res})
+			out, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
+			if err != nil {
+				t.Fatalf("ArchiveLinkedinCampaign: %v", err)
+			}
+			if repo.replaces != tc.wantWrites {
+				t.Fatalf("row writes = %d, want %d", repo.replaces, tc.wantWrites)
+			}
+			if out.Outcome != tc.res.Outcome || out.ArchivedAt != tc.wantAt || out.Etag == nil || *out.Etag != tc.wantEtag {
+				t.Fatalf("result = %+v (etag %v)", out, out.Etag)
+			}
+			repo.dataMu.Lock()
+			got := model.LinkedInArchivedAt(repo.got.Result)
+			status := repo.got.Status
+			repo.dataMu.Unlock()
+			if got != tc.wantAt || status != model.CampaignStatusCreated {
+				t.Fatalf("row records %q with status %q, want %q and the status unchanged", got, status, tc.wantAt)
+			}
+		})
+	}
+}
+
+func TestArchiveLinkedinCampaign_Answers(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, "true")
+	for name, tc := range map[string]struct {
+		err      error
+		code     int
+		want     string
+		cooldown int
+	}{
+		"active":      {err: domain.ErrLinkedInArchiveActive, code: 409, want: "pause it first"},
+		"unwritable":  {err: domain.ErrLinkedInArchiveUnwritable, code: 409, want: "cannot be archived here"},
+		"refused":     {err: domain.ErrLinkedInArchiveRefused, code: 409, want: "LinkedIn refused"},
+		"absent":      {err: domain.ErrPlatformCampaignAbsent, code: 409, want: "no such campaign"},
+		"unconfirmed": {err: adSetUnconfirmedErr{msg: "linkedin 502"}, code: 503, want: "UNCONFIRMED", cooldown: 1},
+		"upstream":    {err: context.DeadlineExceeded, code: 503, want: "nothing was changed"},
+		"connection":  {err: errors.Join(domain.ErrNotFound, domain.ErrConnectionAbsent), code: 404},
+	} {
+		t.Run(name, func(t *testing.T) {
+			s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, &liArchiveDispatcher{err: tc.err})
+			_, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
+			if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), tc.want) {
+				t.Fatalf("%T %q, want %d containing %q", err, errMessage(err), tc.code, tc.want)
+			}
+			if repo.cooldowns != tc.cooldown || repo.replaces != 0 {
+				t.Fatalf("cooldowns %d (want %d), row writes %d (want 0)", repo.cooldowns, tc.cooldown, repo.replaces)
+			}
+		})
+	}
+}
+
+func TestArchiveLinkedinCampaign_RowWriteFailureSaysItIsArchived(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, "true")
+	for name, tc := range map[string]struct {
+		err  error
+		code int
+	}{
+		"modified meanwhile": {err: domain.ErrPreconditionFailed, code: 409},
+		"store failure":      {err: errors.New("db down"), code: 503},
+	} {
+		t.Run(name, func(t *testing.T) {
+			liArchiveAt(t)
+			s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds,
+				&liArchiveDispatcher{res: &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied}})
+			repo.replaceErrs = []error{tc.err}
+			_, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
+			if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), "IS archived on LinkedIn") {
+				t.Fatalf("%T %q, want %d saying it IS archived", err, errMessage(err), tc.code)
+			}
+		})
+	}
+}

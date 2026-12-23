@@ -2104,6 +2104,24 @@ type ToggleLinkedinCreativeStatusResponseBody struct {
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 }
 
+// ArchiveLinkedinCampaignResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body.
+type ArchiveLinkedinCampaignResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The campaign's status on LinkedIn as the pre-write read observed it (PAUSED,
+	// DRAFT, COMPLETED or ARCHIVED).
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// APPLIED — LinkedIn confirmed the campaign ARCHIVED. ALREADY_IN_STATE — the
+	// read showed it ARCHIVED already, so NOTHING WAS SENT. (A write whose outcome
+	// is unknown is never a 200: it is a 503 saying the archive is unconfirmed.)
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// When this service recorded the archive (RFC 3339, UTC): the campaign row's
+	// linkedInArchivedAt. It is this service's record, not LinkedIn's.
+	ArchivedAt string `form:"archived_at" json:"archived_at" xml:"archived_at"`
+}
+
 // ChangeRedditAdCreativeResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
 // endpoint HTTP response body.
@@ -6368,6 +6386,99 @@ type ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
 // endpoint HTTP response body for the "Unauthorized" error.
 type ToggleLinkedinCreativeStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "BadRequest" error.
+type ArchiveLinkedinCampaignBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "Conflict" error.
+type ArchiveLinkedinCampaignConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ArchiveLinkedinCampaignServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ArchiveLinkedinCampaignServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ArchiveLinkedinCampaignInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "NotFound" error.
+type ArchiveLinkedinCampaignNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ArchiveLinkedinCampaignPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "PreconditionFailed" error.
+type ArchiveLinkedinCampaignPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "PreconditionRequired" error.
+type ArchiveLinkedinCampaignPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ArchiveLinkedinCampaignUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ArchiveLinkedinCampaignUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -12323,6 +12434,19 @@ func NewToggleLinkedinCreativeStatusResponseBody(res *lfxv2campaignservicebriefs
 	return body
 }
 
+// NewArchiveLinkedinCampaignResponseBody builds the HTTP response body from
+// the result of the "archive-linkedin-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignResponseBody(res *lfxv2campaignservicebriefs.LinkedinCampaignArchive) *ArchiveLinkedinCampaignResponseBody {
+	body := &ArchiveLinkedinCampaignResponseBody{
+		CampaignID:     res.CampaignID,
+		PreviousStatus: res.PreviousStatus,
+		Outcome:        res.Outcome,
+		ArchivedAt:     res.ArchivedAt,
+	}
+	return body
+}
+
 // NewChangeRedditAdCreativeResponseBody builds the HTTP response body from the
 // result of the "change-reddit-ad-creative" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -16870,6 +16994,106 @@ func NewToggleLinkedinCreativeStatusUnauthorizedResponseBody(res *lfxv2campaigns
 	return body
 }
 
+// NewArchiveLinkedinCampaignBadRequestResponseBody builds the HTTP response
+// body from the result of the "archive-linkedin-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ArchiveLinkedinCampaignBadRequestResponseBody {
+	body := &ArchiveLinkedinCampaignBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignConflictResponseBody builds the HTTP response body
+// from the result of the "archive-linkedin-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ArchiveLinkedinCampaignConflictResponseBody {
+	body := &ArchiveLinkedinCampaignConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "archive-linkedin-campaign" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ArchiveLinkedinCampaignServiceUnavailableResponseBody {
+	body := &ArchiveLinkedinCampaignServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "archive-linkedin-campaign" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ArchiveLinkedinCampaignInternalServerErrorResponseBody {
+	body := &ArchiveLinkedinCampaignInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignNotFoundResponseBody builds the HTTP response body
+// from the result of the "archive-linkedin-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ArchiveLinkedinCampaignNotFoundResponseBody {
+	body := &ArchiveLinkedinCampaignNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "archive-linkedin-campaign" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ArchiveLinkedinCampaignPayloadTooLargeResponseBody {
+	body := &ArchiveLinkedinCampaignPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignPreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "archive-linkedin-campaign" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *ArchiveLinkedinCampaignPreconditionFailedResponseBody {
+	body := &ArchiveLinkedinCampaignPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignPreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "archive-linkedin-campaign" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *ArchiveLinkedinCampaignPreconditionRequiredResponseBody {
+	body := &ArchiveLinkedinCampaignPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewArchiveLinkedinCampaignUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "archive-linkedin-campaign" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewArchiveLinkedinCampaignUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ArchiveLinkedinCampaignUnauthorizedResponseBody {
+	body := &ArchiveLinkedinCampaignUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewChangeRedditAdCreativeBadRequestResponseBody builds the HTTP response
 // body from the result of the "change-reddit-ad-creative" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -19887,6 +20111,19 @@ func NewToggleLinkedinCreativeStatusPayload(body *ToggleLinkedinCreativeStatusRe
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.CreativeID = creativeID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignPayload builds a lfx-v2-campaign-service-briefs
+// service archive-linkedin-campaign endpoint payload.
+func NewArchiveLinkedinCampaignPayload(projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload {
+	v := &lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
 

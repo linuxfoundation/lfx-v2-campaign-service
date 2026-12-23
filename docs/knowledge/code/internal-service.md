@@ -3162,6 +3162,16 @@ row's `userPausedCreativeIds` (`model.WithLinkedInUserPausedCreative`). `classif
 maps the dispatcher's sentinels, the in-review refusal to a 409. `toggleCampaignStatus` maps the
 held-creative refusals of a LinkedIn ACTIVATE to 409.
 
+## LinkedIn campaign archive (`linkedin_campaign_archive.go`, cs#1040)
+
+`ArchiveLinkedinCampaign` serves `archive-linkedin-campaign` behind
+`LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` through the `LinkedInCampaignArchiver` dispatcher capability
+(`archive_linkedin_campaign`), with the campaign levers' If-Match, claim and cooldown. APPLIED, or
+ALREADY_IN_STATE on a row with no record, writes `linkedInArchivedAt` into the row's Result
+(`model.WithLinkedInArchivedAt`); the row's status column is left alone. An unconfirmed write holds
+the claim for the cooldown. `classifyLinkedInArchiveError` maps the archive's own sentinels and
+delegates the connection classes to `classifyLinkedInCreativeError`.
+
 ## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
 
 `ForecastLinkedinAdsAudience` serves `POST .../linkedin-ads/audience-forecast` through the
