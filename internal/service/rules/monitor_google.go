@@ -8,6 +8,7 @@ import (
 	"math"
 	"slices"
 	"strings"
+	"time"
 	"unicode"
 	"unicode/utf8"
 
@@ -41,15 +42,24 @@ import (
 // EvaluateGoogleMonitor computes each row's pacing percentage/label and the account's action
 // items, mirroring campaign-metrics.service.ts's parseCampaignMetrics + generateActionItems.
 //
-// days is the caller's requested window (7..90, validated by the service layer) — Google's
-// port, unlike LinkedIn/Meta/Reddit, computes expected spend as budgetDay*days directly rather
-// than from the campaign's own flight dates, exactly as resolveDateRange/parseCampaignMetrics
-// do (Google Ads campaigns read here are not flight-scheduled in the BFF's model).
+// days is the caller's requested window (7..90, validated by the service layer), and now the
+// clock it ends on: the window is model.NewMonitorWindow(now, days), the days the read covers.
+// Expected spend is budgetDay times the days of that window the campaign was running (#789):
+// the window clipped to the campaign's StartDate and EndDate when the read reported them, the
+// whole window when it did not. A campaign that ran less than one full day inside the window
+// (it starts today or yesterday, after the window, or ended before it) has nothing to pace and
+// reads unknown (see googleActiveDays). The BFF paced the whole window whatever the flight, so every campaign read as
+// underspending for most of its first month.
+//
+// A PAUSED campaign is not evaluated at all (#789): its pacing reads unknown and it raises no
+// action item. It is paused on purpose (LFX creates every campaign paused), and a $0 spend is
+// what pausing means, not underspending.
 //
 // currency is the ad account's ISO 4217 code as the read reported it (customer.currency_code), or
 // "". It sizes the two rules whose thresholds are amounts of money — the placeholder budget and
 // the high average CPC — in the account's own currency; see monitorUnitsPerUSD.
-func EvaluateGoogleMonitor(rows []model.AccountCampaignMetrics, days int, currency string) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
+func EvaluateGoogleMonitor(rows []model.AccountCampaignMetrics, days int, now time.Time, currency string) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
+	window := model.NewMonitorWindow(now, days)
 	out := make([]model.AccountMonitorRow, 0, len(rows))
 	items := make([]model.AccountMonitorActionItem, 0)
 
@@ -90,14 +100,23 @@ func EvaluateGoogleMonitor(rows []model.AccountCampaignMetrics, days int, curren
 		// says the accurate thing — that the budget is a placeholder — at HIGH rather than
 		// burying it in a pacing complaint at MED.
 		// A campaign total budget (G16) has no daily amount to pace a window against: Google
-		// spreads the total over the flight, and this port's formula reads no flight dates. Its
+		// spreads the total over the flight, which this daily formula does not prorate. Its
 		// pacing is unknown rather than "underspending a $0 daily budget"; the rules that read
 		// BudgetDay skip it (see googleActionItems).
-		expectedSpend := m.BudgetDay * float64(days)
+		//
+		// A paused campaign, and one that ran no full day of the window (#789), reads unknown too.
+		// A paused campaign raises nothing at all (#789): it is paused on purpose, and what it did
+		// before the pause is not something to act on now.
+		if strings.EqualFold(m.Status, googleStatusPaused) {
+			out = append(out, unknownPacingRow(m))
+			continue
+		}
+		activeDays := googleActiveDays(m, window)
+		expectedSpend := m.BudgetDay * float64(activeDays)
 		if expectedSpend <= 0 || m.TotalBudget > 0 {
 			row := unknownPacingRow(m)
 			out = append(out, row)
-			items = append(items, googleActionItems(row.Metrics, 0, row.PacingLabel, days, currency)...)
+			items = append(items, googleActionItems(row.Metrics, 0, row.PacingLabel, activeDays, currency)...)
 			continue
 		}
 
@@ -107,14 +126,50 @@ func EvaluateGoogleMonitor(rows []model.AccountCampaignMetrics, days int, curren
 		row := model.AccountMonitorRow{Metrics: m, PacingPct: pacingPct, PacingLabel: label}
 		out = append(out, row)
 
-		items = append(items, googleActionItems(m, pacingPct, label, days, currency)...)
+		items = append(items, googleActionItems(m, pacingPct, label, activeDays, currency)...)
 	}
 
-	if it, ok := moneyRulesSkippedItem(currency, moneyRulesSkippedGoogleMicrosoft, out); ok {
+	// Over the rows the money rules looked at: a paused campaign is not evaluated (#789), so it
+	// must not raise the "checks were skipped" notice either.
+	if it, ok := moneyRulesSkippedItem(currency, moneyRulesSkippedGoogleMicrosoft, googleEvaluatedRows(out)); ok {
 		items = append(items, it)
 	}
 	sortByPriority(items)
 	return out, items
+}
+
+// googleEvaluatedRows is rows without the paused campaigns, which EvaluateGoogleMonitor skips.
+func googleEvaluatedRows(rows []model.AccountMonitorRow) []model.AccountMonitorRow {
+	out := make([]model.AccountMonitorRow, 0, len(rows))
+	for _, r := range rows {
+		if !strings.EqualFold(r.Metrics.Status, googleStatusPaused) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
+// googleActiveDays is how many days of window (both ends inclusive, as the read's segments.date
+// BETWEEN) the campaign was running: the window clipped to m.StartDate and m.EndDate, each only
+// when set and parseable. 0 when the clipped span is empty, and 0 when the campaign started on the
+// window's last day or the day before it. The window's days are UTC and the campaign's are the
+// account's own, so the window's last UTC day can be a day the account has not reached (every
+// evening in the Americas): a campaign that started on either of those days may have run less
+// than one full day, and reads unknown rather than underspending. It reads paced from its second
+// full day on.
+func googleActiveDays(m model.AccountCampaignMetrics, window model.MonitorWindow) int {
+	from, to := window.Start, window.End
+	start := parseMonitorDate(m.StartDate)
+	if !start.IsZero() && start.After(from) {
+		from = start
+	}
+	if end := parseMonitorDate(m.EndDate); !end.IsZero() && end.Before(to) {
+		to = end
+	}
+	if from.After(to) || (!start.IsZero() && !start.Before(window.End.AddDate(0, 0, -1))) {
+		return 0
+	}
+	return int(to.Sub(from).Hours()/24) + 1
 }
 
 // googleStatusEnabled/Paused/Draft are Google Ads' own run-state literals as
@@ -140,6 +195,9 @@ const (
 	googleStatusDraft          = "draft"
 )
 
+// days is the days the campaign was paced over (googleActiveDays), for the expected-spend figure.
+// It is never called for a paused campaign (#789): the BFF's MED "Campaign is paused" fired on
+// every campaign LFX created paused on purpose.
 func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label model.MonitorPacingLabel, days int, currency string) []model.AccountMonitorActionItem {
 	var items []model.AccountMonitorActionItem
 	status := strings.ToLower(m.Status)
@@ -169,11 +227,6 @@ func googleActionItems(m model.AccountCampaignMetrics, pacingPct float64, label 
 		add(model.MonitorPriorityHigh,
 			fmt.Sprintf("Daily budget is %s — this is a placeholder and won't generate meaningful traffic", accountMoney(m.BudgetDay)),
 			"Set a realistic daily budget for the campaign's goal and audience before expecting results")
-	}
-	if status == googleStatusPaused {
-		add(model.MonitorPriorityMed,
-			fmt.Sprintf("Campaign is paused — spent %s before pause", accountMoney(m.Spend)),
-			"Check if this was intentionally paused or if the event is still upcoming and needs reactivation")
 	}
 	if label == model.MonitorPacingUnderspending && status == googleStatusEnabled {
 		add(model.MonitorPriorityMed,

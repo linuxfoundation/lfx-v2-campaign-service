@@ -1064,8 +1064,12 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// campaign_manager rule; these rows fail if a narrowing drops them.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-groups/150000000001/ads/700000000001/status", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ads", true},
+		// The Google Ads location read and change (#1060) inherit the same briefs match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-locations", true},
 		// The LinkedIn creative add (cs#1035), the collection path of the same family.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
+		// The LinkedIn campaign archive (cs#1040).
+		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-archive", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment
 		// below the campaign, inherits the same briefs match and campaign_manager rule as the levers.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-entities", true},
