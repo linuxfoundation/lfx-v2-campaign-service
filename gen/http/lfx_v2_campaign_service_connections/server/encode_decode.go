@@ -6770,19 +6770,30 @@ func DecodeGetGoogleAdsAudienceRequest(mux goahttp.Muxer, decoder func(*http.Req
 		var (
 			projectID   string
 			window      *string
+			dimensions  []string
 			bearerToken *string
 			err         error
 
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
-		windowRaw := r.URL.Query().Get("window")
+		qp := r.URL.Query()
+		windowRaw := qp.Get("window")
 		if windowRaw != "" {
 			window = &windowRaw
 		}
 		if window != nil {
 			if !(*window == "today" || *window == "yesterday" || *window == "last_7_days" || *window == "last_14_days" || *window == "last_30_days" || *window == "this_month" || *window == "last_month") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("window", *window, []any{"today", "yesterday", "last_7_days", "last_14_days", "last_30_days", "this_month", "last_month"}))
+			}
+		}
+		dimensions = qp["dimensions"]
+		if len(dimensions) > 6 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 6, false))
+		}
+		for _, e := range dimensions {
+			if !(e == "age" || e == "gender" || e == "device" || e == "country" || e == "hour" || e == "day_of_week") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"age", "gender", "device", "country", "hour", "day_of_week"}))
 			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")
@@ -6792,7 +6803,7 @@ func DecodeGetGoogleAdsAudienceRequest(mux goahttp.Muxer, decoder func(*http.Req
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetGoogleAdsAudiencePayload(projectID, window, bearerToken)
+		payload = NewGetGoogleAdsAudiencePayload(projectID, window, dimensions, bearerToken)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -10795,7 +10806,7 @@ func DecodeSearchLinkedinAdsTargetingEntitiesRequest(mux goahttp.Muxer, decoder 
 		var (
 			projectID   string
 			facet       string
-			query       string
+			query       *string
 			bearerToken *string
 			err         error
 
@@ -10807,19 +10818,25 @@ func DecodeSearchLinkedinAdsTargetingEntitiesRequest(mux goahttp.Muxer, decoder 
 		if facet == "" {
 			err = goa.MergeErrors(err, goa.MissingFieldError("facet", "query string"))
 		}
-		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast"}))
+		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast" || facet == "buyerGroups" || facet == "companyCategory" || facet == "growthRate" || facet == "memberBehaviors") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast", "buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}))
 		}
-		query = qp.Get("query")
-		if query == "" {
-			err = goa.MergeErrors(err, goa.MissingFieldError("query", "query string"))
+		queryRaw := qp.Get("query")
+		if queryRaw != "" {
+			query = &queryRaw
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("query", query, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
-		if utf8.RuneCountInString(query) < 2 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 2, true))
+		if query != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("query", *query, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
 		}
-		if utf8.RuneCountInString(query) > 100 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 100, false))
+		if query != nil {
+			if utf8.RuneCountInString(*query) < 2 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 2, true))
+			}
+		}
+		if query != nil {
+			if utf8.RuneCountInString(*query) > 100 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 100, false))
+			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {

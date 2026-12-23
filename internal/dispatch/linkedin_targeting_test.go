@@ -115,7 +115,7 @@ func TestLinkedIn_TargetingPreflight(t *testing.T) {
 	}{
 		{"valid", validLinkedInTargeting, ""},
 		{"titles with seniorities", `{"include":[{"titles":["urn:li:title:1"]},{"seniorities":["urn:li:seniority:5"]}]}`, "titles together"},
-		{"unknown facet", `{"include":[{"memberBehaviors":["urn:li:memberBehavior:2"]}]}`, "unknown facet"},
+		{"unknown facet", `{"include":[{"firstDegreeConnectionCompanies":["urn:li:organization:2"]}]}`, "unknown facet"},
 		{"no clauses", `{"include":[]}`, "at least one clause"},
 		{"exclude as an array", `{"include":[{"skills":["urn:li:skill:1"]}],"exclude":[]}`, "must be an object"},
 		{"exclude as a string", `{"include":[{"skills":["urn:li:skill:1"]}],"exclude":"x"}`, "must be an object"},

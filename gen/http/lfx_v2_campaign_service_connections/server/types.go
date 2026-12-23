@@ -880,12 +880,15 @@ type GetGoogleAdsKeywordsResponseBody struct {
 type GetGoogleAdsAudienceResponseBody struct {
 	// The reporting window these counters cover
 	Window string `form:"window" json:"window" xml:"window"`
-	// Every bucket across all three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension then impressions descending.
+	// Every bucket across the breakdowns read (age, gender, device by default; the
+	// requested `dimensions` otherwise, #1043), discriminated by `dimension`.
+	// Ordered by dimension (in that order) then impressions descending.
 	Buckets []*GoogleAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
-	// dimensions triple-counts it — total within one dimension only.
+	// dimensions counts them once per dimension read — total within one dimension
+	// only (country can total less: geographic_view has no row for traffic Google
+	// could not place in a country).
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
 }
 
@@ -1325,8 +1328,8 @@ type GetLinkedinAdsCreateAccountResponseBody struct {
 type SearchLinkedinAdsTargetingEntitiesResponseBody struct {
 	// The facet searched, as requested
 	Facet string `form:"facet" json:"facet" xml:"facet"`
-	// The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when
-	// nothing matches.
+	// The matches, in LinkedIn's order (relevance for a typeahead facet),
+	// de-duplicated by urn. Empty when nothing matches.
 	Entities []*LinkedinAdsTargetingEntityResponseBody `form:"entities" json:"entities" xml:"entities"`
 	// How many entities are in `entities`
 	EntityCount int `form:"entity_count" json:"entity_count" xml:"entity_count"`
@@ -8169,13 +8172,15 @@ type GoogleAdsKeywordResponseBody struct {
 // GoogleAdsAudienceBucketResponseBody is used to define fields on response
 // body types.
 type GoogleAdsAudienceBucketResponseBody struct {
-	// Which breakdown this bucket belongs to
+	// Which breakdown this bucket belongs to. country, hour and day_of_week only
+	// when the request names them (#1043).
 	Dimension string `form:"dimension" json:"dimension" xml:"dimension"`
-	// The bucket within that breakdown, as Google's own enum literal.
-	// UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable
-	// share of impressions genuinely cannot be attributed to a demographic, and
-	// folding them away would make the buckets sum to less than the campaign's
-	// traffic with no indication why.
+	// The bucket within that breakdown, as Google's own enum literal (country: the
+	// geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are
+	// real Google values, not read failures — a sizeable share of impressions
+	// genuinely cannot be attributed to a demographic, and folding them away would
+	// make the buckets sum to less than the campaign's traffic with no indication
+	// why.
 	Value string `form:"value" json:"value" xml:"value"`
 	// Impressions over the window
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
@@ -8186,7 +8191,8 @@ type GoogleAdsAudienceBucketResponseBody struct {
 	// Clicks/Impressions, 0 when Impressions is 0
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
 	// Conversions over the window, fraction intact. Summable WITHIN a dimension
-	// for the same reason impressions are; summing across dimensions triple-counts.
+	// for the same reason impressions are; summing across dimensions counts the
+	// same conversions once per dimension read.
 	Conversions float64 `form:"conversions" json:"conversions" xml:"conversions"`
 }
 
@@ -9962,7 +9968,8 @@ type LinkedinTargetingUpdateRequestBody struct {
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
 	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
 	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
-	// followedCompanies.
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string `form:"include,omitempty" json:"include,omitempty" xml:"include,omitempty"`
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
@@ -19162,10 +19169,11 @@ func NewGetGoogleAdsKeywordsPayload(projectID string, window *string, bearerToke
 
 // NewGetGoogleAdsAudiencePayload builds a lfx-v2-campaign-service-connections
 // service get-google-ads-audience endpoint payload.
-func NewGetGoogleAdsAudiencePayload(projectID string, window *string, bearerToken *string) *lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload {
+func NewGetGoogleAdsAudiencePayload(projectID string, window *string, dimensions []string, bearerToken *string) *lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload {
 	v := &lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v
@@ -19488,7 +19496,7 @@ func NewGetLinkedinAdsCreateAccountPayload(projectID string, bearerToken *string
 // NewSearchLinkedinAdsTargetingEntitiesPayload builds a
 // lfx-v2-campaign-service-connections service
 // search-linkedin-ads-targeting-entities endpoint payload.
-func NewSearchLinkedinAdsTargetingEntitiesPayload(projectID string, facet string, query string, bearerToken *string) *lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload {
+func NewSearchLinkedinAdsTargetingEntitiesPayload(projectID string, facet string, query *string, bearerToken *string) *lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload {
 	v := &lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload{}
 	v.ProjectID = projectID
 	v.Facet = facet
