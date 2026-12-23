@@ -15,9 +15,11 @@ import (
 // Change the TEXT of one live ad (C17 step 2, G31, #1101). Google updates an ad in place through
 // AdService.MutateAds, keeping its id: "Updating ads is not supported for TextAd,
 // ExpandedDynamicSearchAd, GmailAd and ImageAd" (MutateAds, v26), and the Ad resource marks only
-// those legacy oneof members Immutable. Every ad type LFX creates with text is therefore changed in
-// place, and no ad is replaced: the immutable types are ones LFX never makes, and they are refused
-// by name. Images, videos, final URLs and calls to action are not part of this change.
+// those legacy oneof members Immutable, and LFX never creates any of those, so no ad is replaced.
+// This lever edits responsive search, responsive display and Demand Gen multi-asset ads only. Video
+// responsive and Demand Gen video responsive ads also carry text LFX wrote, and Google can update
+// them in place, but they are out of this lever's scope and refused by name, as every other type is.
+// Images, videos, final URLs and calls to action are not part of this change.
 
 // Ad types this lever changes, as ad_group_ad.ad.type reports them.
 const (

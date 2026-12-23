@@ -124,6 +124,12 @@ func (f *gAdTextFake) serve(t *testing.T) *GoogleAdsDispatcher {
 	)
 }
 
+func (f *gAdTextFake) requestCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.requests
+}
+
 func (f *gAdTextFake) sent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -165,8 +171,8 @@ func TestWriteGoogleAdText_GateOffRefusesBeforeGoogle(t *testing.T) {
 	f := newGAdTextFake(googleads.AdTypeResponsiveSearch, searchAdMember())
 	_, err := f.serve(t).WriteGoogleAdText(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(),
 		model.GoogleAdTextChange{AdGroupID: "55", AdID: "66", Path1: strp("kc")})
-	if !errors.Is(err, domain.ErrGoogleAdTextRejected) || f.requests != 0 {
-		t.Fatalf("err = %v, requests = %d; want ErrGoogleAdTextRejected and Google never contacted", err, f.requests)
+	if n := f.requestCount(); !errors.Is(err, domain.ErrGoogleAdTextRejected) || n != 0 {
+		t.Fatalf("err = %v, requests = %d; want ErrGoogleAdTextRejected and Google never contacted", err, n)
 	}
 }
 
