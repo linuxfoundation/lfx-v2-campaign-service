@@ -38,7 +38,62 @@ var LinkedInAdsAudienceForecastRequest = Type("linkedin-ads-audience-forecast-re
 		MaxLength(200)
 		Example([]string{"urn:li:organization:1337"})
 	})
+	Attribute("bid_pricing", LinkedInAdsBidPricingRequest, "Also price the campaign the create would make (#1005): the suggested bid, bid limits and daily budget limits for this audience. Off unless LINKEDIN_ADS_SUGGESTED_BID_ENABLED is \"true\" (400). Omit for the audience size only.")
 	Required("geo_targets", "targeting")
+})
+
+// LinkedInAdsBidPricingRequest is the bidding a create would choose, in linkedInConfig's words.
+var LinkedInAdsBidPricingRequest = Type("linkedin-ads-bid-pricing-request", func() {
+	Attribute("ad_account_id", String, "linkedInConfig.adAccountId: the ad account the create would use. Omit for the connection's account.", func() {
+		Pattern(`^[0-9]{1,19}$`)
+		Example("509430019")
+	})
+	Attribute("format", String, "linkedInConfig.format; omit for single_image", func() {
+		Enum("single_image", "text", "carousel", "document", "boost")
+		Example("single_image")
+	})
+	Attribute("objective", String, "linkedInConfig.objective; omit to let the bidding strategy decide, as the create does", func() {
+		Enum("traffic", "conversions", "lead_generation", "engagement", "brand_awareness")
+		Example("traffic")
+	})
+	Attribute("awareness_goal", String, "linkedInConfig.awarenessGoal, with objective brand_awareness only", func() {
+		Enum("reach", "impressions")
+		Example("reach")
+	})
+	Attribute("bidding_strategy", String, "linkedInConfig.bidding.strategy: automatic or manual", func() {
+		Enum("automatic", "manual")
+		Example("manual")
+	})
+	Attribute("daily_budget", Float64, "The daily budget in USD LinkedIn sizes the suggestion for, checked as a create's daily budget (at least 10, whole cents). Omit to send none.", func() {
+		Example(50.0)
+	})
+	Required("bidding_strategy")
+})
+
+// LinkedInAdsMoney is one LinkedIn amount, exactly as LinkedIn answered it.
+var LinkedInAdsMoney = Type("linkedin-ads-money", func() {
+	Attribute("amount", String, "Decimal amount as LinkedIn wrote it", func() { Example("7.10") })
+	Attribute("currency_code", String, "ISO-4217 currency code", func() { Example("USD") })
+	Required("amount", "currency_code")
+})
+
+// LinkedInAdsBidPricing is LinkedIn's price for the campaign the create would make. Each amount is
+// absent when LinkedIn left it out, never 0.
+var LinkedInAdsBidPricing = Type("linkedin-ads-bid-pricing", func() {
+	Attribute("ad_account_id", String, "The ad account the price was asked on", func() { Example("509430019") })
+	Attribute("campaign_type", String, "campaignType sent (SPONSORED_UPDATES or TEXT_AD)", func() { Example("SPONSORED_UPDATES") })
+	Attribute("bid_type", String, "bidType sent: the create's costType (CPM or CPC)", func() { Example("CPC") })
+	Attribute("objective_type", String, "objectiveType sent", func() { Example("WEBSITE_CONVERSION") })
+	Attribute("optimization_target_type", String, "optimizationTargetType sent", func() { Example("NONE") })
+	Attribute("suggested_bid", LinkedInAdsMoney, "suggestedBid.default: the suggested bid")
+	Attribute("suggested_bid_min", LinkedInAdsMoney, "suggestedBid.min: low end of the suggested range")
+	Attribute("suggested_bid_max", LinkedInAdsMoney, "suggestedBid.max: high end of the suggested range")
+	Attribute("bid_limit_min", LinkedInAdsMoney, "bidLimits.min: below it delivery may be poor (Sponsored Updates) or the bid is refused (Text Ads)")
+	Attribute("bid_limit_max", LinkedInAdsMoney, "bidLimits.max: the largest bid allowed")
+	Attribute("daily_budget_default", LinkedInAdsMoney, "dailyBudgetLimits.default")
+	Attribute("daily_budget_min", LinkedInAdsMoney, "dailyBudgetLimits.min")
+	Attribute("daily_budget_max", LinkedInAdsMoney, "dailyBudgetLimits.max")
+	Required("ad_account_id", "campaign_type", "bid_type", "objective_type", "optimization_target_type")
 })
 
 // LinkedInAdsAudienceForecast is the forecast's answer.
@@ -52,6 +107,7 @@ var LinkedInAdsAudienceForecast = Type("linkedin-ads-audience-forecast", func() 
 	Attribute("minimum_audience", Int, "LinkedIn's documented minimum audience for a campaign to run", func() {
 		Example(300)
 	})
+	Attribute("bid_pricing", LinkedInAdsBidPricing, "Present exactly when the request asked for bid_pricing")
 	Required("below_minimum", "minimum_audience")
 })
 
@@ -72,7 +128,9 @@ func linkedInAdsAudienceForecastMethod() {
 			"(403 without it, 503 when the role cannot be checked), before any credential is resolved. " +
 			"Credentials resolve as for the targeting typeahead; no ad account need be selected. Sent once: a 429 is not " +
 			"retried and answers 503. POST only because the targeting is a nested body: a pure read, nothing is persisted " +
-			"and nothing is sent to LinkedIn but the count request.")
+			"and nothing is sent to LinkedIn but the count request. With bid_pricing (#1005, behind LINKEDIN_ADS_SUGGESTED_BID_ENABLED) " +
+			"the bidding is checked by the create's own rules (400 with its sentence) and one GET /rest/adBudgetPricing?q=criteriaV2 " +
+			"follows on the create's ad account, for the same criteria: bid_pricing answers the suggested bid, bid limits and daily budget limits.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()

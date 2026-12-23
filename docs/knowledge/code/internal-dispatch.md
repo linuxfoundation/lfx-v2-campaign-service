@@ -6300,6 +6300,14 @@ Credentials then resolve through `resolveLinkedInDiscoveryCredentials` with the 
 no ad account need be selected. One `audienceCounts` call follows, sent once (a 429 answers 503),
 and an upstream error goes through `linkedInLookupError`.
 
+With `q.BidPricing` (#1005) the forecast also prices the campaign: `linkedinPricingObjective` maps
+`linkedInConfig.objective` to its objectiveType and `linkedin.PrepareBidPricing` applies the
+create's bidding rules, both before credentials (`PreflightRefusal`, `called` false). The create's
+feature gates and conversions requirement are not applied: they guard what a create sends. The
+account is the create's (`selectLinkedInAccount` with `adAccountId`, else the connection's, which
+must be selected: `ErrAccountNotSelected`). One `adBudgetPricing` call follows the count; its
+failure fails the read.
+
 **LinkedIn conversions (#552).** `linkedinConfig.Conversions` is gated by
 `linkedinConversionsEnabled` (`LINKEDIN_ADS_CONVERSIONS_ENABLED`, off by default) and validated by
 `linkedin.ValidateConversions` in `linkedinConversions`, which `PreflightCreate` (synchronous 400)

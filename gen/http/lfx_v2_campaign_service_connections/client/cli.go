@@ -2800,7 +2800,7 @@ func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsFore
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"employer_exclusions\": [\n         \"urn:li:organization:1337\"\n      ],\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:103644278\"\n      ],\n      \"location_facet\": \"locations\",\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bid_pricing\": {\n         \"ad_account_id\": \"509430019\",\n         \"awareness_goal\": \"reach\",\n         \"bidding_strategy\": \"manual\",\n         \"daily_budget\": 50,\n         \"format\": \"single_image\",\n         \"objective\": \"traffic\"\n      },\n      \"employer_exclusions\": [\n         \"urn:li:organization:1337\"\n      ],\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:103644278\"\n      ],\n      \"location_facet\": \"locations\",\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }'")
 		}
 		if body.GeoTargets == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
@@ -2833,6 +2833,11 @@ func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsFore
 		for _, e := range body.EmployerExclusions {
 			if utf8.RuneCountInString(e) < 1 {
 				err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
+		}
+		if body.BidPricing != nil {
+			if err2 := validateLinkedinAdsBidPricingRequestRequestBody(body.BidPricing, "body.bid_pricing"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
 			}
 		}
 		if err != nil {
@@ -2871,6 +2876,9 @@ func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsFore
 		for i, val := range body.EmployerExclusions {
 			v.EmployerExclusions[i] = val
 		}
+	}
+	if body.BidPricing != nil {
+		v.BidPricing = marshalLinkedinAdsBidPricingRequestRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsBidPricingRequest(body.BidPricing)
 	}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken

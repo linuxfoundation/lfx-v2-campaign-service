@@ -3174,3 +3174,7 @@ as `forecast_linkedin_audience` only when LinkedIn was reached). Order: the rese
 (`ConnectionService.SetMarketingOpsChecker`, wired by the container), no username or a failed
 check. A dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
 `classifyTargetingLookupError`. Under 300 members is `below_minimum` with `audience_count` absent.
+A `bid_pricing` (#1005) is refused with 400 unless `LINKEDIN_ADS_SUGGESTED_BID_ENABLED` is
+`"true"`, before any credential is resolved; it passes down as `model.LinkedInBidPricingQuery`
+(`linkedInBidPricingQuery`) and the answer goes out as `bid_pricing`, each amount absent when
+LinkedIn left it out (`linkedInAdsMoney`).

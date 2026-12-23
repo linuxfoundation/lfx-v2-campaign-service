@@ -1680,6 +1680,15 @@ app:
     LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the audience forecast's bid_pricing (#1005):
+    # one read-only adBudgetPricing call on the create's ad account for the
+    # suggested bid, bid limits and daily budget limits of the campaign the
+    # create would make. Off, a forecast naming bid_pricing answers 400 before
+    # any credential is resolved. Set it to exactly "true" in lfx-v2-argocd once
+    # one live read passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_SUGGESTED_BID_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Reddit account monitor's ad review read
     # (#858): one read-only GET /ad_accounts/{id}/ads?effective_status=
     # REJECTED,PENDING_APPROVAL per monitor read, reported per campaign as

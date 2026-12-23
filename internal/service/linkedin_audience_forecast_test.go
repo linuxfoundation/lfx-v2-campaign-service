@@ -203,3 +203,60 @@ func TestForecastLinkedinAdsAudience_NoSegmentsNoRoleCheck(t *testing.T) {
 		t.Errorf("role checked %v for targeting with no segments", ops.calls)
 	}
 }
+
+func bidPricingPayload() *conn.ForecastLinkedinAdsAudiencePayload {
+	p := forecastPayload()
+	acct, format, objective, budget := "509430019", "text", "conversions", 40.0
+	p.BidPricing = &conn.LinkedinAdsBidPricingRequest{AdAccountID: &acct, Format: &format, Objective: &objective, BiddingStrategy: "manual", DailyBudget: &budget}
+	return p
+}
+
+// bid_pricing (#1005) has its own gate, checked before the dispatcher: a forecast naming it on a
+// deployment that does not serve it is refused, never answered with the count alone.
+func TestForecastLinkedinAdsAudience_BidPricingOffByDefault(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsAudienceForecastEnabled, "true")
+	for _, v := range []string{"", "false", "TRUE"} {
+		t.Setenv(constants.EnvLinkedInAdsSuggestedBidEnabled, v)
+		d := &mockAudienceForecaster{res: &model.LinkedInAudienceForecast{AudienceCount: 1000}}
+		_, err := typeaheadService(d).ForecastLinkedinAdsAudience(context.Background(), bidPricingPayload())
+		var bad *conn.BadRequestError
+		if !errors.As(err, &bad) || !strings.Contains(bad.Message, constants.EnvLinkedInAdsSuggestedBidEnabled) {
+			t.Errorf("flag %q: err = %v, want a 400 naming the flag", v, err)
+		}
+		if d.calls != 0 {
+			t.Errorf("flag %q: the dispatcher was called %d times while off", v, d.calls)
+		}
+	}
+	// The count alone is unaffected by the suggested bid gate.
+	t.Setenv(constants.EnvLinkedInAdsSuggestedBidEnabled, "")
+	d := &mockAudienceForecaster{res: &model.LinkedInAudienceForecast{AudienceCount: 1000}}
+	if _, err := typeaheadService(d).ForecastLinkedinAdsAudience(context.Background(), forecastPayload()); err != nil {
+		t.Errorf("count without bid_pricing: %v", err)
+	}
+}
+
+// The bidding passes down in linkedInConfig's words, and the price goes out on the wire with each
+// amount LinkedIn left out absent.
+func TestForecastLinkedinAdsAudience_BidPricingOnTheWire(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsAudienceForecastEnabled, "true")
+	t.Setenv(constants.EnvLinkedInAdsSuggestedBidEnabled, "true")
+	d := &mockAudienceForecaster{res: &model.LinkedInAudienceForecast{AudienceCount: 48000, BidPricing: &model.LinkedInBidPricing{
+		AccountID: "509430019", CampaignType: "TEXT_AD", BidType: "CPC", ObjectiveType: "WEBSITE_CONVERSION", OptimizationTargetType: "NONE",
+		SuggestedBidDefault: &model.Money{Amount: "7.10", CurrencyCode: "USD"},
+		BidLimitMin:         &model.Money{Amount: "4.0", CurrencyCode: "USD"},
+	}}}
+	res, err := typeaheadService(d).ForecastLinkedinAdsAudience(context.Background(), bidPricingPayload())
+	if err != nil {
+		t.Fatalf("ForecastLinkedinAdsAudience: %v", err)
+	}
+	bp := d.got.BidPricing
+	if bp == nil || bp.AdAccountID != "509430019" || bp.Format != "text" || bp.Objective != "conversions" || !bp.Manual ||
+		bp.DailyBudgetUSD == nil || *bp.DailyBudgetUSD != 40 || bp.AwarenessGoal != "" {
+		t.Errorf("bid pricing passed down = %+v", bp)
+	}
+	body, _ := json.Marshal(connsvr.NewForecastLinkedinAdsAudienceResponseBody(res))
+	want := `{"below_minimum":false,"audience_count":48000,"minimum_audience":300,"bid_pricing":{"ad_account_id":"509430019","campaign_type":"TEXT_AD","bid_type":"CPC","objective_type":"WEBSITE_CONVERSION","optimization_target_type":"NONE","suggested_bid":{"amount":"7.10","currency_code":"USD"},"bid_limit_min":{"amount":"4.0","currency_code":"USD"}}}`
+	if string(body) != want {
+		t.Errorf("wire body\n got %s\nwant %s", body, want)
+	}
+}
