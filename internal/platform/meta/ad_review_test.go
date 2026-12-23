@@ -6,6 +6,7 @@ package meta
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/url"
 	"reflect"
@@ -260,6 +261,40 @@ func TestListCampaignAdSets_Issues(t *testing.T) {
 	as, err = decodeListedAdSet(json.RawMessage(adSetRow("888", "555", "777", `,"issues_info":"bad"`)), "555", "act_777")
 	if err != nil || as.Issues != nil {
 		t.Fatalf("a malformed issues_info must be dropped, not fail: %v %+v", err, as.Issues)
+	}
+}
+
+// The ad-set read carries learning_stage_info (#993); an unreadable value never fails it.
+func TestListCampaignAdSets_LearningPhase(t *testing.T) {
+	if !strings.Contains(adSetListFields, "learning_stage_info") {
+		t.Fatalf("adSetListFields = %q", adSetListFields)
+	}
+	for raw, want := range map[string]string{
+		`{"status":"LEARNING","conversions":12,"last_sig_edit_ts":1790000000}`: "LEARNING 12",
+		`{"status":"FAIL","conversions":0}`:                                    "FAIL 0",
+		`{"status":"SUCCESS","conversions":0}`:                                 "SUCCESS -",
+		`{"status":"LEARNING"}`:                                                "LEARNING -",
+		`{"status":"LEARNING","conversions":-1}`:                               "LEARNING -",
+		`{"status":"LEARNING","conversions":1.5}`:                              "LEARNING -",
+		`{"conversions":12}`:                                                   "none",
+		`{"status":"not a token"}`:                                             "none",
+		`null`:                                                                 "none",
+		`"bad"`:                                                                "none",
+	} {
+		as, err := decodeListedAdSet(json.RawMessage(adSetRow("888", "555", "777", `,"learning_stage_info":`+raw)), "555", "act_777")
+		if err != nil {
+			t.Fatalf("%s: %v", raw, err)
+		}
+		got := "none"
+		if as.Learning != nil {
+			got = as.Learning.Status + " -"
+			if as.Learning.Conversions != nil {
+				got = fmt.Sprintf("%s %d", as.Learning.Status, *as.Learning.Conversions)
+			}
+		}
+		if got != want {
+			t.Errorf("%s = %q, want %q", raw, got, want)
+		}
 	}
 }
 
