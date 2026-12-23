@@ -42,14 +42,26 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
-	// G14: any demandGenChannels list at all, `[]` included and on any channel; null is absent,
+	// A gated list that is not a JSON array at all (a string, an object, a number) is the wrong
+	// shape whatever the gate says, and Dispatch's decode would fail it into a generic job error.
+	// Say so here, synchronously, instead of the gate's "disabled" message (#971). null is absent,
 	// as Dispatch reads it.
-	if len(gated.DemandGenChannels) > 0 && !isJSONNull(gated.DemandGenChannels) && !googleAdsDemandGenChannelsEnabled() {
+	if err := googleAdsPreflightListShape("demandGenChannels", gated.DemandGenChannels); err != nil {
+		return err
+	}
+	if err := googleAdsPreflightListShape("excludedContentLabels", gated.ExcludedContentLabels); err != nil {
+		return err
+	}
+	// G14: any demandGenChannels list at all, `[]` included, whatever its entries hold and on
+	// any channel.
+	var channels []json.RawMessage
+	if json.Unmarshal(gated.DemandGenChannels, &channels) == nil && channels != nil &&
+		!googleAdsDemandGenChannelsEnabled() {
 		return googleAdsCreateConfigDisabled("demandGenChannels is",
 			constants.EnvGoogleAdsDemandGenChannelsEnabled, "demandGenChannels")
 	}
 	// G15: any non-empty excludedContentLabels list, whatever its entries hold and on any
-	// channel. A value that is not a list is left to Dispatch's decode.
+	// channel.
 	var labels []json.RawMessage
 	if json.Unmarshal(gated.ExcludedContentLabels, &labels) == nil && len(labels) > 0 &&
 		!googleAdsContentSuitabilityEnabled() {
@@ -67,6 +79,22 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		}
 	}
 	return domain.ErrPreflightNotApplicable
+}
+
+// googleAdsPreflightListShape refuses, as a 400 before any job exists, a present, non-null
+// googleAdsConfig list field whose raw value is not a JSON array. Absent and null pass, and so
+// does any array: its entries are left to the gate and to Dispatch. field is a fixed string,
+// never a caller value, and the value itself is never echoed.
+func googleAdsPreflightListShape(field string, raw json.RawMessage) error {
+	if len(raw) == 0 || isJSONNull(raw) {
+		return nil
+	}
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) == nil {
+		return nil
+	}
+	return domain.WrapPreflightRefusal(fmt.Errorf(
+		"%w: google-ads: googleAdsConfig.%s must be a list of strings", domain.ErrCreateConfigInvalid, field))
 }
 
 // googleAdsPreflightCombinedAudiencesSet names the non-empty combinedAudiences lists in the raw
