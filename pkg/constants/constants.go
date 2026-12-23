@@ -1427,6 +1427,13 @@ const (
 	// LinkedIn answering the criteria a create sends.
 	EnvLinkedInAdsAudienceForecastEnabled = "LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED"
 
+	// EnvLinkedInAdsSuggestedBidEnabled opts a deployment IN to the audience forecast's bid_pricing
+	// (#1005): one read-only adBudgetPricing call on the create's ad account for the suggested bid,
+	// bid limits and daily budget limits. Only the exact value "true" enables it; otherwise a
+	// forecast naming bid_pricing answers 400 before any credential is resolved. It stays off until
+	// one live read shows LinkedIn pricing the bidding a create sends.
+	EnvLinkedInAdsSuggestedBidEnabled = "LINKEDIN_ADS_SUGGESTED_BID_ENABLED"
+
 	// EnvForceSystemAdsAccount, when exactly "true", makes the LF-owned system account
 	// (model.SystemProjectID) the PRIMARY credential source for every paid-ads dispatch,
 	// so every campaign authenticates as the marketing-ops account regardless of any

@@ -1504,6 +1504,15 @@ openssl rand -base64 32
   exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once one live forecast passes.
+- `LINKEDIN_ADS_SUGGESTED_BID_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the forecast's `bid_pricing` (#1005): the bidding is checked
+  by the create's own rules, then one read-only `adBudgetPricing` call on the
+  create's ad account answers the suggested bid, bid limits and daily budget
+  limits. Off, a forecast naming `bid_pricing` answers 400 before any
+  credential is resolved. Only the exact value `true` enables it. The chart
+  sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SUGGESTED_BID_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `REDDIT_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit account monitor's ad review read (#858): one
   read-only `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`

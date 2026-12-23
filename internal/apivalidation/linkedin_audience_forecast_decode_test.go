@@ -102,3 +102,38 @@ func TestConnectionRequestDecoder_OnlyTheForecastIsStrict(t *testing.T) {
 		t.Errorf("a non-forecast route decoded strictly: %v", err)
 	}
 }
+
+// bid_pricing (#1005) decodes in linkedInConfig's words; a null, an unknown key or a value outside
+// the create's enums is refused rather than priced as a default.
+func TestLinkedInAudienceForecastDecoder_BidPricing(t *testing.T) {
+	p, err := decodeLinkedInAudienceForecast(t, `{"geo_targets":["urn:li:geo:1"],`+forecastTargeting+
+		`,"bid_pricing":{"ad_account_id":"509430019","format":"text","objective":"conversions","bidding_strategy":"manual","daily_budget":40}}`)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	bp := p.BidPricing
+	if bp == nil || *bp.AdAccountID != "509430019" || *bp.Format != "text" || *bp.Objective != "conversions" ||
+		bp.BiddingStrategy != "manual" || *bp.DailyBudget != 40 {
+		t.Errorf("bid_pricing = %+v", bp)
+	}
+	for name, pricing := range map[string]string{
+		"null bid_pricing":       `null`,
+		"null objective":         `{"bidding_strategy":"automatic","objective":null}`,
+		"null objective, cased":  `{"bidding_strategy":"automatic","Objective":null}`,
+		"null format":            `{"bidding_strategy":"automatic","format":null}`,
+		"null daily budget":      `{"bidding_strategy":"automatic","daily_budget":null}`,
+		"null ad account":        `{"bidding_strategy":"automatic","ad_account_id":null}`,
+		"null awareness goal":    `{"bidding_strategy":"automatic","awareness_goal":null}`,
+		"no bidding strategy":    `{"objective":"traffic"}`,
+		"null bidding strategy":  `{"bidding_strategy":null}`,
+		"unknown strategy":       `{"bidding_strategy":"target_cost"}`,
+		"unknown objective":      `{"bidding_strategy":"automatic","objective":"awareness"}`,
+		"unknown key":            `{"bidding_strategy":"automatic","bid_amount":5}`,
+		"ad account urn":         `{"bidding_strategy":"automatic","ad_account_id":"urn:li:sponsoredAccount:1"}`,
+		"daily budget as string": `{"bidding_strategy":"automatic","daily_budget":"40"}`,
+	} {
+		if _, err := decodeLinkedInAudienceForecast(t, `{"geo_targets":["urn:li:geo:1"],`+forecastTargeting+`,"bid_pricing":`+pricing+`}`); err == nil {
+			t.Errorf("%s: decoded; want a 400", name)
+		}
+	}
+}

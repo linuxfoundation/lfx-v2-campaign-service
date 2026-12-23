@@ -462,6 +462,10 @@ audience forecast (`POST .../linkedin-ads/audience-forecast`): the create's targ
 then one read-only `audienceCounts` call. Off, the endpoint answers 400 before any credential is
 resolved. Only exactly `"true"` enables it.
 
+`LINKEDIN_ADS_SUGGESTED_BID_ENABLED` defaults to `"false"` (#1005) and gates the forecast's
+`bid_pricing`: one read-only `adBudgetPricing` call on the create's ad account. Off, a forecast
+naming `bid_pricing` answers 400 before any credential is resolved. Only exactly `"true"` enables it.
+
 `SURVEY_SEQUENCE_WORKFLOW_ID` is a plain value defaulting to `""`, which selects the in-code
 default `1841232183`: the LF Research survey-promo workflow a survey send series
 (`send-workflows`) is copied from when a request names none. That id exists only in the LF
