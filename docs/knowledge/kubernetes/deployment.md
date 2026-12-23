@@ -271,6 +271,11 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
 
+`GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
+`googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
+campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
+is refused before anything upstream exists. Gender exclusions stay refused on PMax.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and
@@ -456,6 +461,10 @@ read. Only exactly `"true"` enables it; off, the read makes no extra call.
 audience forecast (`POST .../linkedin-ads/audience-forecast`): the create's targeting pre-flight,
 then one read-only `audienceCounts` call. Off, the endpoint answers 400 before any credential is
 resolved. Only exactly `"true"` enables it.
+
+`LINKEDIN_ADS_SUGGESTED_BID_ENABLED` defaults to `"false"` (#1005) and gates the forecast's
+`bid_pricing`: one read-only `adBudgetPricing` call on the create's ad account. Off, a forecast
+naming `bid_pricing` answers 400 before any credential is resolved. Only exactly `"true"` enables it.
 
 `SURVEY_SEQUENCE_WORKFLOW_ID` is a plain value defaulting to `""`, which selects the in-code
 default `1841232183`: the LF Research survey-promo workflow a survey send series

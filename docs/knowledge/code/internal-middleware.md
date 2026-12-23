@@ -202,6 +202,10 @@ answers it as a `decode_payload` 400 with the error's text, which the non-echoin
 rewrite, and `encoding/json`'s own message would quote the caller's key. A read error (the body
 cap) passes through unchanged.
 
+A dotted `nonNullKeys` entry names a key inside an object: the forecast lists `bid_pricing` and
+each of its keys (#1005), so a null `objective` is refused as the create refuses it
+(`checkObjectiveShape`) rather than priced as the strategy's default.
+
 ## Response-writer capabilities
 
 `deferredBufferWriter` wraps every request with a non-nil body, so any interface it fails to
