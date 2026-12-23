@@ -1094,22 +1094,35 @@ type GetCampaignMetricsResponseBody struct {
 	// every other channel, and on LinkedIn when the ad account's currency could
 	// not be read; absence says nothing about the currency.
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
-	// LinkedIn Ads only (#820): lead gen form submissions over the window (Ad
-	// Analytics oneClickLeads). ABSENT when not measured — every other channel, a
-	// LinkedIn window with no activity, or a response that omitted the metric for
-	// part of the campaign — never a measured 0.
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): on-Facebook
+	// leads over the window (action onsite_conversion.lead_grouped), only for a
+	// campaign created with an instant form; 0 is a measured zero, and it is
+	// ABSENT when the campaign had no delivery. LinkedIn Ads (#820), the rest of
+	// this description: lead gen form submissions over the window (Ad Analytics
+	// oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn
+	// window with no activity, or a response that omitted the metric for part of
+	// the campaign — never a measured 0.
 	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
-	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
-	// unique users who saw the ad over the window (report field REACH). Unique
-	// users do not add up across report rows, so it is present only when Reddit's
-	// report was a single row for the campaign over the window. ABSENT otherwise,
-	// when Reddit sent null, and on every other channel — never a measured 0.
+	// Meta Ads only (#987, while META_EXTENDED_METRICS_ENABLED is "true"): landing
+	// page views over the window (Insights action landing_page_view). ABSENT when
+	// Meta lists none, which also happens when the page has no pixel, and on every
+	// other channel — never a measured 0.
+	LandingPageViews *int64 `form:"landing_page_views,omitempty" json:"landing_page_views,omitempty" xml:"landing_page_views,omitempty"`
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
+	// estimate for the campaign over the window, ABSENT when it had no delivery.
+	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
+	// users who saw the ad over the window (report field REACH). Unique users do
+	// not add up across report rows, so it is present only when Reddit's report
+	// was a single row for the campaign over the window. ABSENT otherwise, when
+	// Reddit sent null, and on every other channel — never a measured 0.
 	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
-	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
-	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
+	// estimate for the campaign over the window, ABSENT when it had no delivery.
+	// Reddit Ads (#868), on the same terms as reach: Reddit's average number of
+	// times each user saw the ad over the window (report field FREQUENCY), as
 	// Reddit reports it — never derived from impressions and reach. ABSENT
 	// whenever reach would be, and when Reddit's value is not a non-negative
 	// number.
@@ -8492,22 +8505,35 @@ type CampaignMetricsResponseBody struct {
 	// every other channel, and on LinkedIn when the ad account's currency could
 	// not be read; absence says nothing about the currency.
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
-	// LinkedIn Ads only (#820): lead gen form submissions over the window (Ad
-	// Analytics oneClickLeads). ABSENT when not measured — every other channel, a
-	// LinkedIn window with no activity, or a response that omitted the metric for
-	// part of the campaign — never a measured 0.
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): on-Facebook
+	// leads over the window (action onsite_conversion.lead_grouped), only for a
+	// campaign created with an instant form; 0 is a measured zero, and it is
+	// ABSENT when the campaign had no delivery. LinkedIn Ads (#820), the rest of
+	// this description: lead gen form submissions over the window (Ad Analytics
+	// oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn
+	// window with no activity, or a response that omitted the metric for part of
+	// the campaign — never a measured 0.
 	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
-	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
-	// unique users who saw the ad over the window (report field REACH). Unique
-	// users do not add up across report rows, so it is present only when Reddit's
-	// report was a single row for the campaign over the window. ABSENT otherwise,
-	// when Reddit sent null, and on every other channel — never a measured 0.
+	// Meta Ads only (#987, while META_EXTENDED_METRICS_ENABLED is "true"): landing
+	// page views over the window (Insights action landing_page_view). ABSENT when
+	// Meta lists none, which also happens when the page has no pixel, and on every
+	// other channel — never a measured 0.
+	LandingPageViews *int64 `form:"landing_page_views,omitempty" json:"landing_page_views,omitempty" xml:"landing_page_views,omitempty"`
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
+	// estimate for the campaign over the window, ABSENT when it had no delivery.
+	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
+	// users who saw the ad over the window (report field REACH). Unique users do
+	// not add up across report rows, so it is present only when Reddit's report
+	// was a single row for the campaign over the window. ABSENT otherwise, when
+	// Reddit sent null, and on every other channel — never a measured 0.
 	Reach *int64 `form:"reach,omitempty" json:"reach,omitempty" xml:"reach,omitempty"`
-	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
-	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
+	// estimate for the campaign over the window, ABSENT when it had no delivery.
+	// Reddit Ads (#868), on the same terms as reach: Reddit's average number of
+	// times each user saw the ad over the window (report field FREQUENCY), as
 	// Reddit reports it — never derived from impressions and reach. ABSENT
 	// whenever reach would be, and when Reddit's value is not a non-negative
 	// number.
@@ -13033,6 +13059,7 @@ func NewGetCampaignMetricsCampaignMetricsOK(body *GetCampaignMetricsResponseBody
 		Currency:               body.Currency,
 		Leads:                  body.Leads,
 		LeadFormOpens:          body.LeadFormOpens,
+		LandingPageViews:       body.LandingPageViews,
 		Reach:                  body.Reach,
 		Frequency:              body.Frequency,
 		EngagedClicks:          body.EngagedClicks,
@@ -19547,6 +19574,11 @@ func ValidateGetCampaignMetricsResponseBody(body *GetCampaignMetricsResponseBody
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.LandingPageViews != nil {
+		if *body.LandingPageViews < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.landing_page_views", *body.LandingPageViews, 0, true))
 		}
 	}
 	if body.Reach != nil {
@@ -28485,6 +28517,11 @@ func ValidateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody) (err
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lead_form_opens", *body.LeadFormOpens, 0, true))
 		}
 	}
+	if body.LandingPageViews != nil {
+		if *body.LandingPageViews < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.landing_page_views", *body.LandingPageViews, 0, true))
+		}
+	}
 	if body.Reach != nil {
 		if *body.Reach < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.reach", *body.Reach, 0, true))
@@ -28586,6 +28623,11 @@ func validateCampaignMetricsResponseBody(body *CampaignMetricsResponseBody, path
 	if body.LeadFormOpens != nil {
 		if *body.LeadFormOpens < 0 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".lead_form_opens", *body.LeadFormOpens, 0, true))
+		}
+	}
+	if body.LandingPageViews != nil {
+		if *body.LandingPageViews < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".landing_page_views", *body.LandingPageViews, 0, true))
 		}
 	}
 	if body.Reach != nil {

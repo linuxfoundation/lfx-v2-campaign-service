@@ -1514,3 +1514,11 @@ into `no_conversions` as for every channel. Any other Meta campaign reads as bef
 `actions` requested, `ConversionsUnavailable`.
 
 Not verified live: no Meta call was made, and the action-type mapping is from the reference.
+
+**Extended read (#987).** `ReadCampaignMetrics` takes `MetricsOptions`; with `Extended` the same one request also asks for
+`reach`, `frequency` and `actions`. `extendedMetrics` fills `Reach`, `Frequency` (Meta's estimates),
+`LandingPageViews` (`landing_page_view`; nil when not listed, which also happens without a pixel) and
+`OnFacebookLeads` (`onsite_conversion.lead_grouped`; 0 when not listed). An unreadable value leaves its field nil and
+never fails the read; with no delivery all four are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
+`META_EXTENDED_METRICS_ENABLED` is `"true"`, and reports `Leads` only for a row whose snapshot names a `leadFormId`.
+ThruPlay is not read: Meta's reference does not document the shape of its field.

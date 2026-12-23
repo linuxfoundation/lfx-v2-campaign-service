@@ -1483,37 +1483,44 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// reports conversions as unavailable, as before. Never a guessed action type: a wrong one
 	// would publish a false zero, which the no_conversions rule would flag.
 	actionType := metaConversionActionType(campaign)
-	if actionType == "" {
-		m, err := client.GetCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow)
-		if err != nil {
-			return nil, err
-		}
-		return &model.CampaignMetrics{
-			CampaignID:        m.CampaignID,
-			Window:            window,
-			Impressions:       m.Impressions,
-			Clicks:            m.Clicks,
-			CostMicros:        m.CostMicros,
-			Ctr:               m.Ctr,
-			ConversionsStatus: model.ConversionsUnavailable,
-		}, nil
-	}
-	m, err := client.GetCampaignMetricsWithConversions(ctx, campaign.PlatformCampaignID, metaWindow, actionType)
+	extended := os.Getenv(constants.EnvMetaExtendedMetricsEnabled) == "true"
+	m, err := client.ReadCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow, meta.MetricsOptions{ConversionActionType: actionType, Extended: extended})
 	if err != nil {
 		return nil, err
 	}
-	// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
-	// clicks into no_conversions, as for every other channel.
-	return &model.CampaignMetrics{
+	out := &model.CampaignMetrics{
 		CampaignID:        m.CampaignID,
 		Window:            window,
 		Impressions:       m.Impressions,
 		Clicks:            m.Clicks,
 		CostMicros:        m.CostMicros,
 		Ctr:               m.Ctr,
-		Conversions:       m.Conversions,
-		ConversionsStatus: model.ConversionsReported,
-	}, nil
+		ConversionsStatus: model.ConversionsUnavailable,
+		// #987; nil unless META_EXTENDED_METRICS_ENABLED is "true".
+		Reach:            m.Reach,
+		Frequency:        m.Frequency,
+		LandingPageViews: m.LandingPageViews,
+	}
+	if actionType != "" {
+		// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
+		// clicks into no_conversions, as for every other channel.
+		out.Conversions, out.ConversionsStatus = m.Conversions, model.ConversionsReported
+	}
+	// Leads only where the ads carry an instant form: on any other campaign a 0 would read as a
+	// form nobody filled in.
+	if metaUsesLeadForm(campaign) {
+		out.Leads = m.OnFacebookLeads
+	}
+	return out, nil
+}
+
+// metaUsesLeadForm reports whether the row's config snapshot names the instant form its create
+// attached to every ad (metaConfig.leadFormId, #550).
+func metaUsesLeadForm(campaign *model.Campaign) bool {
+	var cfg struct {
+		LeadFormID string `json:"leadFormId"`
+	}
+	return json.Unmarshal(campaign.ConfigSnapshot, &cfg) == nil && strings.TrimSpace(cfg.LeadFormID) != ""
 }
 
 // metaConversionActionType returns the Insights action_type whose count is this campaign's

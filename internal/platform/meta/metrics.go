@@ -71,7 +71,32 @@ type CampaignMetrics struct {
 	// a measured zero: the row carried no entry for the action (Meta omits empty action lists),
 	// or there was no delivery. Meta's value can be fractional and is kept as is.
 	Conversions *float64 `json:"conversions,omitempty"`
+	// Reach, Frequency, LandingPageViews and OnFacebookLeads (#987) are set only by a read with
+	// MetricsOptions.Extended, and only when the campaign had delivery and Meta's value could be
+	// read; nil otherwise. Reach and Frequency are Meta's estimates, never derived here.
+	// LandingPageViews is also nil when Meta lists no such action, which it does both for none and
+	// for a page without a pixel. OnFacebookLeads is 0 when Meta lists none.
+	Reach            *int64   `json:"reach,omitempty"`
+	Frequency        *float64 `json:"frequency,omitempty"`
+	LandingPageViews *int64   `json:"landingPageViews,omitempty"`
+	OnFacebookLeads  *int64   `json:"onFacebookLeads,omitempty"`
 }
+
+// MetricsOptions are the optional parts of a campaign metrics read.
+type MetricsOptions struct {
+	// ConversionActionType, when set, is counted into Conversions (ConversionActionType).
+	ConversionActionType string
+	// Extended also reads reach, frequency and the landing page view and on-Facebook lead actions.
+	Extended bool
+}
+
+// The Insights action types the extended read counts (Ads Action Stats reference, read 2026-12-23).
+// onsite_conversion.lead_grouped is "All On-Facebook Leads"; the plain `lead` type also counts
+// pixel leads, so it is not used.
+const (
+	actionLandingPageView = "landing_page_view"
+	actionOnFacebookLead  = "onsite_conversion.lead_grouped"
+)
 
 // insightsResponse is the shape of a Graph API .../insights read. Meta returns
 // numeric fields as JSON strings (impressions/clicks/spend), same convention as
@@ -98,6 +123,9 @@ type insightsResponse struct {
 		// the row had at least one action. Raw, so a malformed list is told apart from an
 		// absent one.
 		Actions json.RawMessage `json:"actions"`
+		// Reach and Frequency are present only when the extended read asked for them.
+		Reach     json.RawMessage `json:"reach"`
+		Frequency json.RawMessage `json:"frequency"`
 	} `json:"data"`
 }
 
@@ -134,11 +162,17 @@ type actionStat struct {
 // not a non-negative finite number is an error: summing duplicates could double count, and a
 // guessed number is worse than none. Errors never echo a value.
 func countAction(raw json.RawMessage, actionType string) (float64, error) {
+	v, _, err := findAction(raw, actionType)
+	return v, err
+}
+
+// findAction is countAction that also reports whether the list carried an entry for actionType.
+func findAction(raw json.RawMessage, actionType string) (total float64, found bool, err error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return 0, nil
+		return 0, false, nil
 	}
 	if bytes.Equal(bytes.TrimSpace(raw), []byte("null")) {
-		return 0, errors.New("actions is an explicit null")
+		return 0, false, errors.New("actions is an explicit null")
 	}
 	// Entries are decoded one by one as raw objects, so a null entry, or one whose action_type is
 	// missing, null, not a string or blank, is refused rather than skipped: skipping it would
@@ -146,40 +180,70 @@ func countAction(raw json.RawMessage, actionType string) (float64, error) {
 	// could be the conversion count itself.
 	var entries []json.RawMessage
 	if err := json.Unmarshal(raw, &entries); err != nil {
-		return 0, fmt.Errorf("actions is not a list (%d bytes)", len(raw))
+		return 0, false, fmt.Errorf("actions is not a list (%d bytes)", len(raw))
 	}
-	found := false
-	var total float64
 	for i, e := range entries {
 		if bytes.Equal(bytes.TrimSpace(e), []byte("null")) {
-			return 0, fmt.Errorf("actions entry %d is null", i+1)
+			return 0, false, fmt.Errorf("actions entry %d is null", i+1)
 		}
 		var s actionStat
 		if err := json.Unmarshal(e, &s); err != nil {
-			return 0, fmt.Errorf("actions entry %d is not an object (%d bytes)", i+1, len(e))
+			return 0, false, fmt.Errorf("actions entry %d is not an object (%d bytes)", i+1, len(e))
 		}
 		var at string
 		if len(s.ActionType) == 0 || json.Unmarshal(s.ActionType, &at) != nil || strings.TrimSpace(at) == "" {
-			return 0, fmt.Errorf("actions entry %d has no readable action_type", i+1)
+			return 0, false, fmt.Errorf("actions entry %d has no readable action_type", i+1)
 		}
 		if at != actionType {
 			continue
 		}
 		if found {
-			return 0, errors.New("actions lists the conversion action type twice")
+			return 0, false, errors.New("actions lists the conversion action type twice")
 		}
 		found = true
 		var str string
 		if err := json.Unmarshal(s.Value, &str); err != nil {
-			return 0, fmt.Errorf("conversion action value is not a JSON string (%d bytes)", len(s.Value))
+			return 0, false, fmt.Errorf("conversion action value is not a JSON string (%d bytes)", len(s.Value))
 		}
 		v, err := strconv.ParseFloat(str, 64)
 		if err != nil || math.IsNaN(v) || math.IsInf(v, 0) || v < 0 {
-			return 0, fmt.Errorf("conversion action value is not a non-negative number (%d bytes)", len(str))
+			return 0, false, fmt.Errorf("conversion action value is not a non-negative number (%d bytes)", len(str))
 		}
 		total = v
 	}
-	return total, nil
+	return total, found, nil
+}
+
+// extendedMetrics fills m's extended fields from an Insights row. A value that cannot be read
+// leaves its field nil: these are additions, and never fail a read whose counters are good.
+func extendedMetrics(m *CampaignMetrics, reach, frequency, actions json.RawMessage) {
+	var s string
+	if json.Unmarshal(reach, &s) == nil && s != "" {
+		if n, err := parseMetricInt(s); err == nil {
+			m.Reach = &n
+		}
+	}
+	s = ""
+	if json.Unmarshal(frequency, &s) == nil {
+		if f, err := strconv.ParseFloat(s, 64); err == nil && !math.IsNaN(f) && !math.IsInf(f, 0) && f >= 0 {
+			m.Frequency = &f
+		}
+	}
+	if v, found, err := findAction(actions, actionLandingPageView); err == nil && found {
+		m.LandingPageViews = wholeCount(v)
+	}
+	if v, _, err := findAction(actions, actionOnFacebookLead); err == nil {
+		m.OnFacebookLeads = wholeCount(v)
+	}
+}
+
+// wholeCount is v as a count, nil when it is not a whole number an int64 holds exactly.
+func wholeCount(v float64) *int64 {
+	if v != math.Trunc(v) || v > 1<<53 {
+		return nil
+	}
+	n := int64(v)
+	return &n
 }
 
 // parseMetricInt parses a metric string value, treating empty string as zero.
@@ -215,7 +279,7 @@ func parseMetricInt(s string) (int64, error) {
 // empty data array, and this method returns a zero-value CampaignMetrics rather
 // than surfacing "not found" — mirrors googleads.GetCampaignMetrics.
 func (c *Client) GetCampaignMetrics(ctx context.Context, campaignID string, window MetricsWindow) (*CampaignMetrics, error) {
-	return c.getCampaignMetrics(ctx, campaignID, window, "")
+	return c.ReadCampaignMetrics(ctx, campaignID, window, MetricsOptions{})
 }
 
 // GetCampaignMetricsWithConversions is GetCampaignMetrics that also requests the Insights
@@ -226,10 +290,12 @@ func (c *Client) GetCampaignMetricsWithConversions(ctx context.Context, campaign
 	if actionType == "" {
 		return nil, errors.New("get campaign metrics: no conversion action type to count")
 	}
-	return c.getCampaignMetrics(ctx, campaignID, window, actionType)
+	return c.ReadCampaignMetrics(ctx, campaignID, window, MetricsOptions{ConversionActionType: actionType})
 }
 
-func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, window MetricsWindow, actionType string) (*CampaignMetrics, error) {
+// ReadCampaignMetrics is GetCampaignMetrics with opts' additions, all from the same one request.
+func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, window MetricsWindow, opts MetricsOptions) (*CampaignMetrics, error) {
+	actionType := opts.ConversionActionType
 	id := strings.TrimSpace(campaignID)
 	if id == "" || !numericIDRE.MatchString(id) {
 		return nil, fmt.Errorf("get campaign metrics: campaign id %q must be numeric", campaignID)
@@ -244,17 +310,20 @@ func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, wind
 	}
 
 	fields := "impressions,clicks,spend"
-	if actionType != "" {
+	if opts.Extended {
+		fields += ",reach,frequency"
+	}
+	if actionType != "" || opts.Extended {
 		fields += ",actions"
 	}
 	path := "/" + id + "/insights?fields=" + fields + "&date_preset=" + preset
 	var resp insightsResponse
-	if actionType == "" {
+	if actionType == "" && !opts.Extended {
 		if err := c.doRequest(ctx, http.MethodGet, path, nil, &resp); err != nil {
 			return nil, fmt.Errorf("get campaign metrics: %w", err)
 		}
 	} else {
-		// The conversions read decodes only a body identityjson accepted (getChecked): a
+		// A read of `actions` decodes only a body identityjson accepted (getChecked): a
 		// duplicated key such as "value":"7","value":"0", or a repeated action_type or actions
 		// key (case variants included), is resolved last-wins by encoding/json and could turn a
 		// conversion count into a published zero.
@@ -328,6 +397,9 @@ func (c *Client) getCampaignMetrics(ctx context.Context, campaignID string, wind
 			}
 		}
 		m.Conversions = &conv
+	}
+	if opts.Extended {
+		extendedMetrics(m, row.Reach, row.Frequency, row.Actions)
 	}
 	return m, nil
 }

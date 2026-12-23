@@ -985,13 +985,22 @@ type CampaignMetrics struct {
 	// currency, read from the ad account; "" when that read failed or named no well-formed code.
 	// Every other adapter leaves it "", which says nothing about the currency.
 	Currency string
-	// Leads and LeadFormOpens are LinkedIn only (#820): lead gen form submissions
+	// LandingPageViews is Meta only (#987), while META_EXTENDED_METRICS_ENABLED is "true": Meta's
+	// landing_page_view action. nil when Meta lists none, which also happens without a pixel.
+	LandingPageViews *int64
+	// Meta also sets Leads (#987, same flag): on-Facebook leads of a campaign created with an instant
+	// form, where 0 is a measured zero in a window with delivery.
+	//
+	// Leads and LeadFormOpens are otherwise LinkedIn only (#820): lead gen form submissions
 	// (oneClickLeads) and form opens (oneClickLeadFormOpens) over Window. nil when not
 	// measured — every other channel, a LinkedIn window with no activity, or a response in which
 	// any element omitted the metric — never a measured zero.
 	Leads         *int64
 	LeadFormOpens *int64
-	// Reach and Frequency are Reddit only (#868), and only while
+	// Reach and Frequency on Meta (#987, while META_EXTENDED_METRICS_ENABLED is "true") are Meta's own
+	// estimates for the campaign over Window; nil without delivery or when unreadable.
+	//
+	// They are otherwise Reddit only (#868), and only while
 	// REDDIT_EXTENDED_METRICS_ENABLED is "true": Reddit's unique users who saw the ad and its own
 	// average number of times each of them saw it, over Window. Neither adds across report rows,
 	// so both are set only when the report was exactly one row for the campaign over the window;
