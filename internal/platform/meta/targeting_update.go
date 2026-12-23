@@ -27,10 +27,10 @@ var (
 	// ("narrow audience further"), or held outside flexible_spec, so which entry a new list
 	// belongs to is unknown.
 	ErrTargetingNarrowed = errors.New("the ad set's detailed targeting is narrowed or held outside flexible_spec")
-	// ErrTargetingOtherLocations marks geo_locations holding a kind of location this service does
-	// not send (postal codes, DMAs, a radius, a country group), whose overlap with new locations
-	// cannot be checked.
-	ErrTargetingOtherLocations = errors.New("the ad set targets a kind of location this service does not send")
+	// ErrTargetingOtherLocations marks geo_locations holding a kind of location the update does not
+	// replace (postal codes, DMAs, a radius, a country group), whose overlap with new locations
+	// it does not check.
+	ErrTargetingOtherLocations = errors.New("the ad set targets a kind of location this update does not change")
 )
 
 // TargetingUpdate is a change to an ad set's audience (#981). A nil member is left as Meta holds

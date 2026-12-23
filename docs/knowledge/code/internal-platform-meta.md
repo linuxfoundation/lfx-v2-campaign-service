@@ -1461,10 +1461,21 @@ country target (Meta refuses overlapping locations) or a DSA territory without b
 refusal, and so is a city whose `region_id` (decoded through `graphID`) is one of the request's
 regions, the same overlap one level down. A city whose country also holds a listed region but whose
 `region_id` is missing or null is an error: the overlap cannot be checked, so nothing is created. Its own flag, `META_REGION_TARGETING_ENABLED` (default off), gates it like the locale flag;
-not behind `global_marketing_ops`. Not built: a city radius (Meta's default radius applies) and zip
-codes. Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
+not behind `global_marketing_ops`. Not built: a city radius (Meta's default radius applies). Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
 overlap. The settings readback reports the regions and cities as `regions` / `cities` while
 `META_TARGETING_READBACK_ENABLED` is on (see the settings readback section).
+
+**Postal codes and excluded places (#1039, `geo_targeting.go`).** `AudienceTargeting.Zips`
+(`US:94304`, at most `MaxZips`, 100) joins `geo_locations.zips` under every rule above, plus one: a
+postal code whose `primary_city_id` is a listed city is an overlap. `ExcludedRegions` and
+`ExcludedCities` are sent as `excluded_geo_locations`. All go in the same lookup, and
+`checkGeoExclusions` refuses an excluded place outside every targeted country (or, for a city, listed
+region), since it would do nothing, and a city inside an excluded region. Behind
+`META_LOCATION_OPTIONS_ENABLED`. A special ad category refuses all three (Meta forbids postal codes;
+exclusions are untested with one). The targeting update changes none of them: it refuses new
+locations on an ad set that holds postal codes, and keeps exclusions as Meta reports them. The settings
+readback does not report them. Not verified live: that Meta takes `cities` in
+`excluded_geo_locations` (its guide shows `regions` only), and the lookup's postal code fields.
 
 ## Instant Form list (`lead_forms.go`, #550 gap 8 picker read)
 
@@ -1490,7 +1501,8 @@ may need a Page access token (`pages_manage_ads`, `leads_retrieval`) rather than
 filtered by name with `FilterTargetingOptions`; `SearchTargetingAll` returns it unfiltered for a
 caching caller), `locale` → `GET /search?type=adlocale&q=&limit=50` (the keys `locales` takes) and
 `location` → `GET /search?type=adgeolocation&q=&location_types=["region","city"]&limit=50` (the keys
-`regions` and `cities` take). Locale and location rows carry their identifier in `key`, not `id`, and
+`regions` and `cities` take); `postal_code` is the same with `location_types=["zip"]` (the keys `zips`
+takes, `zipKeyRE`), the main city as its `Description`. Locale and location rows carry their identifier in `key`, not `id`, and
 are kept only when that key is canonical (`canonicalCampaignIDRe`: no 0, no leading zero, as create
 requires; a locale key must also fit an int64) and, for a location, only when its `type` is `region`
 or `city`, de-duplicated by type and key; a location option also

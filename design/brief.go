@@ -3574,16 +3574,19 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"\"true\" on the deployment, is a synchronous 400 \"invalid campaign config: " +
 			"metaConfig.targeting...\"; a block that sets only targeting.locales, targeting.devicePlatforms, " +
 			"targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, " +
-			"targeting.workPositions or targeting.userOs needs META_LOCALE_TARGETING_ENABLED, " +
+			"targeting.workPositions, targeting.userOs, targeting.zips, targeting.excludedRegions or " +
+			"targeting.excludedCities needs META_LOCALE_TARGETING_ENABLED, " +
 			"META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, " +
-			"META_BEHAVIOR_TARGETING_ENABLED or META_OS_TARGETING_ENABLED instead, and any of those lists while " +
+			"META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or META_LOCATION_OPTIONS_ENABLED (the last " +
+			"three lists, #1039) instead, and any of those lists while " +
 			"its flag is not \"true\", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs " +
 			"value outside Meta's documented user_os formats, a version of one OS family with the other family, " +
 			"userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous " +
 			"400 too. " +
-			"Every targeting.regions and targeting.cities key is looked up before anything is created; one whose " +
+			"Every targeting.regions, targeting.cities and targeting.zips key is looked up before anything is created; one whose " +
 			"country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA " +
-			"disclosures fails the job with nothing created. " +
+			"disclosures fails the job with nothing created, and so does an excludedRegions or excludedCities key " +
+			"outside every targeted place. " +
 			"An invalid per-platform `bidding` object (see the config attribute) is also refused synchronously, " +
 			"with 400 \"invalid campaign config: <configKey>.bidding: ...\". " +
 			"Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks " +

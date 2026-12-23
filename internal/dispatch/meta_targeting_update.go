@@ -159,7 +159,7 @@ func metaTargetingFailure(err error) error {
 	case errors.Is(err, meta.ErrTargetingNarrowed):
 		return metaTargetingUnwritable("the ad set's interests, behaviors or work positions were narrowed in Meta Ads Manager, so replacing them here could change who it reaches; change them in Meta Ads Manager", err)
 	case errors.Is(err, meta.ErrTargetingOtherLocations):
-		return metaTargetingUnwritable("the ad set targets postal codes, a radius or another kind of location this service does not send; change its locations in Meta Ads Manager", err)
+		return metaTargetingUnwritable("the ad set targets postal codes, a radius or another kind of location this endpoint does not change; change its locations in Meta Ads Manager", err)
 	case errors.Is(err, meta.ErrTargetingUnreadable):
 		return metaTargetingUnwritable("Meta reports the ad set's targeting in a form this service cannot replace safely; change it in Meta Ads Manager", err)
 	}

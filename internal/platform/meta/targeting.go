@@ -66,6 +66,15 @@ type AudienceTargeting struct {
 	// Gated by its own deployment flag.
 	Regions []string `json:"regions"`
 	Cities  []string `json:"cities"`
+	// Zips are Meta postal code keys such as "US:94304" (the Targeting Search `adgeolocation` type
+	// with location_types zip lists them), at most MaxZips distinct, added to `geo_locations` as
+	// `zips`. ExcludedRegions and ExcludedCities are geo-location keys left out of the targeting, sent
+	// as `excluded_geo_locations`, at most MaxGeoKeys distinct each (#1039). Each is looked up with the
+	// regions and cities, and an excluded place must lie inside a targeted one (checkGeoExclusions).
+	// Gated together by their own deployment flag.
+	Zips            []string `json:"zips"`
+	ExcludedRegions []string `json:"excludedRegions"`
+	ExcludedCities  []string `json:"excludedCities"`
 	// Behaviors and WorkPositions are numeric Meta detailed-targeting ids (the Targeting Search
 	// `adTargetingCategory` class `behaviors` and the `adworkposition` type list them), at most
 	// MaxBehaviors / MaxWorkPositions distinct (#550, gap 7). They join the interests in the SAME
@@ -122,13 +131,13 @@ func (t *AudienceTargeting) IsZero() bool {
 		len(t.CustomAudiences) == 0 && len(t.ExcludedCustomAudiences) == 0 && t.AdvantageAudience == nil &&
 		len(t.Locales) == 0 && len(t.DevicePlatforms) == 0 && len(t.Interests) == 0 &&
 		len(t.Regions) == 0 && len(t.Cities) == 0 && len(t.Behaviors) == 0 && len(t.WorkPositions) == 0 &&
-		len(t.UserOS) == 0)
+		len(t.UserOS) == 0 && len(t.Zips) == 0 && len(t.ExcludedRegions) == 0 && len(t.ExcludedCities) == 0)
 }
 
 // HasAudienceFields reports whether t sets any of the six fields META_AUDIENCE_TARGETING_ENABLED
 // gates — age, gender, the two custom audience lists, advantageAudience — as opposed to only the
 // later fields (locales, devicePlatforms, interests, regions, cities, behaviors, workPositions,
-// userOs) that have their own deployment flags.
+// userOs, zips, excludedRegions, excludedCities) that have their own deployment flags.
 func (t *AudienceTargeting) HasAudienceFields() bool {
 	return t != nil && (t.AgeMin != nil || t.AgeMax != nil || len(t.Genders) > 0 ||
 		len(t.CustomAudiences) > 0 || len(t.ExcludedCustomAudiences) > 0 || t.AdvantageAudience != nil)
@@ -200,6 +209,15 @@ func NormalizeAudienceTargeting(t *AudienceTargeting) (*AudienceTargeting, error
 		return nil, err
 	}
 	if out.Cities, err = normalizeNumericIDs("cities", "Meta city key", t.Cities, MaxGeoKeys); err != nil {
+		return nil, err
+	}
+	if out.Zips, err = normalizeZips(t.Zips); err != nil {
+		return nil, err
+	}
+	if out.ExcludedRegions, err = normalizeNumericIDs("excludedRegions", "Meta region key", t.ExcludedRegions, MaxGeoKeys); err != nil {
+		return nil, err
+	}
+	if out.ExcludedCities, err = normalizeNumericIDs("excludedCities", "Meta city key", t.ExcludedCities, MaxGeoKeys); err != nil {
 		return nil, err
 	}
 	seenDevice := map[string]bool{}

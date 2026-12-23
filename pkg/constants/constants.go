@@ -1171,6 +1171,11 @@ const (
 	// an account resource, so it needs no global_marketing_ops.
 	EnvMetaRegionTargetingEnabled = "META_REGION_TARGETING_ENABLED"
 
+	// EnvMetaLocationOptionsEnabled opts a deployment IN to metaConfig.targeting.zips (Meta postal
+	// code keys added to the targeting), excludedRegions and excludedCities (places left out of it),
+	// all looked up before anything is created (#1039). Same rules as EnvMetaRegionTargetingEnabled.
+	EnvMetaLocationOptionsEnabled = "META_LOCATION_OPTIONS_ENABLED"
+
 	// EnvMetaAdScheduleEnabled opts a deployment IN to metaConfig.adSchedule (#550, gap 16): days
 	// and hours, in the ad account's time zone, sent as the ad set's adset_schedule with pacing_type
 	// day_parting; lifetime budgets only. Only the exact value "true" enables it; anything else
