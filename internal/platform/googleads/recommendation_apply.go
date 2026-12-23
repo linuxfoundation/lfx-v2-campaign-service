@@ -44,6 +44,22 @@ var ErrRecommendationRefused = errors.New("google ads refused the recommendation
 // another campaign's, or the account's with no campaign: a caller error, not a fault to retry.
 var ErrRecommendationOutOfScope = errors.New("the recommendation is not this campaign's")
 
+// KeywordBidIsInert reports whether a keyword's own CPC bid goes unused under this
+// campaign.bidding_strategy_type: true only for the automated strategies this client names, under
+// which Google stores a criterion's cpc_bid_micros and never bids it (bidding.go). Under MANUAL_CPC,
+// or a type this client does not know, a bid the recommendation carries could be the keyword's
+// bid, so a KEYWORD recommendation is not applied there until a probe shows what an apply without
+// cpcBidMicros sets (#1098).
+func KeywordBidIsInert(biddingStrategyType string) bool {
+	switch biddingStrategyType {
+	case googleBiddingTargetSpend, googleBiddingMaximizeConversions, googleBiddingTargetCPA,
+		googleBiddingMaximizeConversionValue, googleBiddingTargetROAS:
+		return true
+	default:
+		return false
+	}
+}
+
 // RecommendationDetail is one recommendation read by its resource name, with what applying a
 // KEYWORD recommendation needs. AdGroupID is "" when the recommendation names no ad group.
 type RecommendationDetail struct {

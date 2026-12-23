@@ -37,6 +37,7 @@ type gRecFake struct {
 	dismissed   bool
 	gone        bool
 	keywords    []string // "TEXT\x00MATCH"
+	bidding     string   // campaign.bidding_strategy_type; MAXIMIZE_CONVERSIONS when empty
 	calls       []string // apply/dismiss paths and bodies
 	callCode    int
 	applyWrites bool
@@ -46,6 +47,13 @@ type gRecFake struct {
 func newGRecFake(recType string) *gRecFake {
 	return &gRecFake{channel: "SEARCH", status: "PAUSED", recType: recType, recAdGroup: "customers/1234567890/adGroups/11",
 		recCampaign: "customers/1234567890/campaigns/777", recText: "ebpf tracing", recMatch: "PHRASE", applyWrites: true}
+}
+
+func (f *gRecFake) biddingType() string {
+	if f.bidding == "" {
+		return "MAXIMIZE_CONVERSIONS"
+	}
+	return f.bidding
 }
 
 func (f *gRecFake) serve(t *testing.T) *GoogleAdsDispatcher {
@@ -115,7 +123,7 @@ func (f *gRecFake) serve(t *testing.T) *GoogleAdsDispatcher {
 			_, _ = io.WriteString(w, `{"results":[`+strings.Join(rows, ",")+`]}`)
 		default:
 			out, _ := json.Marshal(map[string]any{"campaign": map[string]any{"resourceName": "customers/1234567890/campaigns/777", "id": "777",
-				"status": f.status, "advertisingChannelType": f.channel, "biddingStrategyType": "MANUAL_CPC"}})
+				"status": f.status, "advertisingChannelType": f.channel, "biddingStrategyType": f.biddingType()}})
 			_, _ = io.WriteString(w, `{"results":[`+string(out)+`]}`)
 		}
 	}))
@@ -228,6 +236,8 @@ func TestWriteGoogleRecommendation_Refusals(t *testing.T) {
 		{"gone", func() *gRecFake { f := newGRecFake("KEYWORD"); f.gone = true; return f }, nil, gRecChange("dismiss"), domain.ErrGoogleRecommendationGone},
 		{"dismissed apply", func() *gRecFake { f := newGRecFake("KEYWORD"); f.dismissed = true; return f }, nil, gRecChange("apply"), domain.ErrGoogleRecommendationUnwritable},
 		{"not search", func() *gRecFake { f := newGRecFake("KEYWORD"); f.channel = "DISPLAY"; return f }, nil, gRecChange("apply"), domain.ErrGoogleRecommendationUnwritable},
+		{"manual cpc", func() *gRecFake { f := newGRecFake("KEYWORD"); f.bidding = "MANUAL_CPC"; return f }, nil, gRecChange("apply"), domain.ErrGoogleRecommendationUnwritable},
+		{"unknown bidding", func() *gRecFake { f := newGRecFake("KEYWORD"); f.bidding = "MANUAL_CPM"; return f }, nil, gRecChange("apply"), domain.ErrGoogleRecommendationUnwritable},
 		{"foreign ad group", func() *gRecFake {
 			f := newGRecFake("KEYWORD")
 			f.recAdGroup = "customers/1234567890/adGroups/99"

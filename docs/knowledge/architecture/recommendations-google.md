@@ -48,7 +48,10 @@ while off, before Google is contacted). Dispatcher in
   REMOVED, then the recommendation read by its resource name, which must name this campaign.
 - **Allowlist:** apply is for `KEYWORD` only, the change the keyword add (G28) already makes: Search,
   an ad group the row records, a keyword `ValidateKeywordAdditions` accepts, not already in the ad
-  group, and `GOOGLE_ADS_KEYWORD_ADD_ENABLED` on. It is sent with the ad group and match type and NO
+  group, and `GOOGLE_ADS_KEYWORD_ADD_ENABLED` on. The campaign must bid automatically
+  (`KeywordBidIsInert`: maximize clicks or conversions, target CPA, conversion value or target ROAS):
+  Google may give an apply without `cpcBidMicros` the recommendation's keyword bid, which only
+  automated bidding ignores, so a MANUAL_CPC campaign is refused (409) until the probe settles it. It is sent with the ad group and match type and NO
   `cpcBidMicros`, so the ad group's bidding applies. Every other type is refused (400), including the
   budget types and every bidding opt-in or target change. Dismiss works for any type; an already
   dismissed one is answered with no call.

@@ -209,6 +209,13 @@ func (d *GoogleAdsDispatcher) applyGoogleRecommendation(ctx context.Context, cli
 		return nil, googleAdsRecommendationRefused("this service adds keywords to Search campaigns only",
 			fmt.Errorf("campaign %s is %q", campaignID, camp.ChannelType), domain.ErrGoogleRecommendationUnwritable)
 	}
+	// The apply sends no cpcBidMicros, but Google may then give the keyword the recommendation's
+	// bid rather than the ad group's (not probed). That bid is inert only under automated bidding,
+	// so a manual-CPC campaign, or one bidding in a way this client does not know, is refused.
+	if !googleads.KeywordBidIsInert(camp.GoogleType) {
+		return nil, googleAdsRecommendationRefused("this service applies keyword recommendations only to campaigns that bid automatically, since the recommendation may carry its own keyword bid; add the keyword with the keyword add instead",
+			fmt.Errorf("campaign %s bids %q", campaignID, camp.GoogleType), domain.ErrGoogleRecommendationUnwritable)
+	}
 	if rec.AdGroupID == "" || !googleAdsCampaignAdGroupIDs(campaign)[rec.AdGroupID] {
 		return nil, googleAdsRecommendationRefused("the recommendation names an ad group this service did not create for the campaign, so it is not applied",
 			fmt.Errorf("ad group %q is not one campaign %s records", rec.AdGroupID, campaignID), domain.ErrGoogleRecommendationUnwritable)

@@ -6824,7 +6824,8 @@ not exactly `"true"` or for an action other than apply or dismiss; refuses (409)
 creation evidence, REMOVED or with no reported status; reads the recommendation by resource name
 (`GetRecommendation`, 404 when gone). Dismiss works for any type (already dismissed sends nothing).
 Apply is allowed only for types in `googleAdsApplicableRecommendationTypes` (KEYWORD), and only with
-`GOOGLE_ADS_KEYWORD_ADD_ENABLED`, on Search, into an ad group the row records, for a keyword
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED`, on a Search campaign that bids automatically
+(`googleads.KeywordBidIsInert`; MANUAL_CPC is 409), into an ad group the row records, for a keyword
 `ValidateKeywordAdditions` accepts and the ad group does not hold; it is sent with no bid. One call,
 then a re-read (the keyword ENABLED in the ad group, or the recommendation dismissed or gone), else
 unconfirmed (503). The service holds the write claim across it, and for `unconfirmedLockCooldown`

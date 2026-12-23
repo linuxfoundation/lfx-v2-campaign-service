@@ -157,3 +157,16 @@ func TestRecommendationChange_RefusesBeforeSending(t *testing.T) {
 		t.Errorf("calls = %d, want 0", n)
 	}
 }
+
+// A keyword's own bid is inert only under the automated strategies; MANUAL_CPC and anything this
+// client does not name are not (#1098).
+func TestKeywordBidIsInert(t *testing.T) {
+	for typ, want := range map[string]bool{
+		"TARGET_SPEND": true, "MAXIMIZE_CONVERSIONS": true, "TARGET_CPA": true, "MAXIMIZE_CONVERSION_VALUE": true, "TARGET_ROAS": true,
+		"MANUAL_CPC": false, "MANUAL_CPM": false, "TARGET_IMPRESSION_SHARE": false, "": false,
+	} {
+		if got := KeywordBidIsInert(typ); got != want {
+			t.Errorf("KeywordBidIsInert(%q) = %v, want %v", typ, got, want)
+		}
+	}
+}
