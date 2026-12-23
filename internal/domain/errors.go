@@ -762,6 +762,12 @@ var (
 	// deliberately paused: it would be enabled with nothing to serve. Nothing is written; 409.
 	ErrGoogleAllAdsHeld = errors.New("every ad of the campaign is deliberately paused")
 
+	// ErrGoogleHeldAdsLeaveNoKeywords refuses a Google Ads Search campaign ACTIVATE whose only ad
+	// groups with keywords have every ad held as deliberately paused: the ads left to enable sit in
+	// groups with no keyword, so the campaign would be enabled with nothing able to serve. Decided
+	// by reads before any write; 409.
+	ErrGoogleHeldAdsLeaveNoKeywords = errors.New("the deliberately paused ads leave no ad group with both an ad and a keyword")
+
 	// ErrConversionsByActionUnsupported indicates the campaign's platform has no conversions by
 	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")

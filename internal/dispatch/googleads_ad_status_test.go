@@ -17,6 +17,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // gAdAPI fakes the Google Ads API for the per-ad lever and the campaign toggle: the campaign row,
@@ -27,6 +28,7 @@ type gAdAPI struct {
 	channel        string
 	campaignStatus string
 	ads            []googleads.CampaignAd
+	keywordGroups  map[string]bool // ad groups whose live keyword read returns one ENABLED keyword
 	adMutateStatus int
 	paths          []string
 	bodies         []string
@@ -90,6 +92,16 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 		_ = json.Unmarshal(raw, &q)
 		var rows []any
 		switch {
+		case strings.Contains(q.Query, "FROM ad_group_criterion"):
+			for g := range api.keywordGroups {
+				if strings.Contains(q.Query, "ad_group.id = "+g+" ") {
+					rows = append(rows, map[string]any{
+						"campaign": map[string]any{"id": "777"}, "adGroup": map[string]any{"id": g},
+						"adGroupCriterion": map[string]any{"criterionId": "9", "negative": false, "type": "KEYWORD", "status": "ENABLED",
+							"keyword": map[string]any{"text": "kubecon", "matchType": "PHRASE"}},
+					})
+				}
+			}
 		case strings.Contains(q.Query, "FROM ad_group_ad"):
 			for _, ad := range api.ads {
 				rows = append(rows, map[string]any{
@@ -331,6 +343,43 @@ func TestToggleStatus_ResumeEnablesAnAllHeldGroupAlone(t *testing.T) {
 	if !strings.Contains(adMutate, "444~31") || strings.Contains(adMutate, "333~") {
 		t.Fatalf("ad mutate = %q, want only 444~31 and neither held 333 ad", adMutate)
 	}
+}
+
+// TestToggleStatus_ResumeRefusesWhenHeldAdsLeaveNoKeywordedGroup: on Search, group 333 is the only
+// group with keywords and every ad in it is held, while group 444 has an unheld ad but no keyword.
+// Enabling the campaign would serve nothing, so the resume is refused before any write, whether
+// the keywords are recorded on the row or found by the live read (#930).
+func TestToggleStatus_ResumeRefusesWhenHeldAdsLeaveNoKeywordedGroup(t *testing.T) {
+	api := func() *gAdAPI {
+		return &gAdAPI{channel: "SEARCH", campaignStatus: "PAUSED", ads: []googleads.CampaignAd{
+			{AdGroupID: "333", AdGroupStatus: "PAUSED", AdID: "21", Status: "PAUSED"},
+			{AdGroupID: "333", AdGroupStatus: "PAUSED", AdID: "22", Status: "PAUSED"},
+			{AdGroupID: "444", AdGroupStatus: "PAUSED", AdID: "31", Status: "PAUSED"},
+		}}
+	}
+	row := func(kw333 string) *model.Campaign {
+		c := gAdCampaign("")
+		c.Result = []byte(`{"customerId":"1234567890","campaignId":"777","campaignBudgetId":"555",` +
+			`"adGroups":[{"name":"G","id":"333","adIds":["21","22"]` + kw333 + `},` +
+			`{"name":"H","id":"444","adIds":["31"]}],"userPausedAdGroupAdIds":["333~21","333~22"]}`)
+		return c
+	}
+	t.Run("recorded keywords", func(t *testing.T) {
+		a := api()
+		err := gAdDispatcher(t, a).ToggleStatus(context.Background(), "p1", model.ProviderGoogleAds, row(`,"keywordCriteriaIds":["9"]`), model.CampaignRunActive)
+		if !errors.Is(err, domain.ErrGoogleHeldAdsLeaveNoKeywords) || len(a.mutates()) != 0 {
+			t.Fatalf("err = %v, mutates %v; want ErrGoogleHeldAdsLeaveNoKeywords and nothing written", err, a.mutates())
+		}
+	})
+	t.Run("live keywords", func(t *testing.T) {
+		t.Setenv(constants.EnvGoogleAdsKeywordAddEnabled, "true")
+		a := api()
+		a.keywordGroups = map[string]bool{"333": true}
+		err := gAdDispatcher(t, a).ToggleStatus(context.Background(), "p1", model.ProviderGoogleAds, row(""), model.CampaignRunActive)
+		if !errors.Is(err, domain.ErrCampaignNotProvisioned) || len(a.mutates()) != 0 {
+			t.Fatalf("err = %v, mutates %v; want ErrCampaignNotProvisioned and nothing written", err, a.mutates())
+		}
+	})
 }
 
 func TestToggleStatus_ResumeHeldAdRefusals(t *testing.T) {

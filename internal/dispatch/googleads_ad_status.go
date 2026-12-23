@@ -5,6 +5,7 @@ package dispatch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"strings"
@@ -286,4 +287,45 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 		return nil, fmt.Errorf("%s: every recorded ad of campaign %s is held: %w", op, campaign.PlatformCampaignID, domain.ErrGoogleAllAdsHeld)
 	}
 	return out, nil
+}
+
+// googleAdsServableTargets is targets without the ad groups left with no ad to enable (NoAds):
+// the groups whose keywords decide whether a resumed Search campaign can serve.
+func googleAdsServableTargets(targets []googleads.AdGroupStatusTarget) []googleads.AdGroupStatusTarget {
+	out := make([]googleads.AdGroupStatusTarget, 0, len(targets))
+	for _, t := range targets {
+		if !t.NoAds && len(t.AdIDs) > 0 {
+			out = append(out, t)
+		}
+	}
+	return out
+}
+
+// googleAdsServableGroupRecordsKeywords reports whether one of the ad groups left with an ad to
+// enable records a keyword criterion on the row. A row written before per-group records holds a
+// single group, whose campaign-level keywords count once that group still has an ad.
+func googleAdsServableGroupRecordsKeywords(campaign *model.Campaign, targets []googleads.AdGroupStatusTarget) bool {
+	servable := googleAdsServableTargets(targets)
+	if len(servable) == 0 {
+		return false
+	}
+	var result googleads.CampaignResult
+	if err := json.Unmarshal(campaign.Result, &result); err != nil {
+		return false
+	}
+	if len(result.AdGroups) == 0 {
+		return len(result.KeywordCriteriaIDs) > 0
+	}
+	withKeywords := make(map[string]bool, len(result.AdGroups))
+	for _, g := range result.AdGroups {
+		if len(g.KeywordCriteriaIDs) > 0 {
+			withKeywords[strings.TrimSpace(g.ID)] = true
+		}
+	}
+	for _, t := range servable {
+		if withKeywords[t.AdGroupID] {
+			return true
+		}
+	}
+	return false
 }

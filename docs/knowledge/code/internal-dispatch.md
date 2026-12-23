@@ -6840,5 +6840,9 @@ none a campaign resume would enable).
 (`googleAdsHeldAds`), `googleAdsHoldTargets` reads the campaign's ads after the account check and
 before any mutate. A held ad ENABLED on Google is `ErrGoogleHeldAdActive`, every recorded ad held is
 `ErrGoogleAllAdsHeld` (409); a held ad no longer listed or REMOVED is left alone. Held ads are dropped
-from the cascade, and a group left with none is enabled alone (`AdGroupStatusTarget.NoAds`). PAUSE
-cascades to every ad as before. `googleads_ad_status_test.go` pins both.
+from the cascade, and a group left with none is enabled alone (`AdGroupStatusTarget.NoAds`). On
+Search the ads left must sit in an ad group with a keyword: with recorded keyword ids, no such group is
+`ErrGoogleHeldAdsLeaveNoKeywords` (409); the #930 live keyword read runs after the hold filter and reads
+only the groups left with an ad (`googleAdsServableTargets`), so it refuses with
+`ErrCampaignNotProvisioned`. PAUSE cascades to every ad as before. `googleads_ad_status_test.go` pins
+each case.

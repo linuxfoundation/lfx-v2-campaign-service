@@ -3670,12 +3670,6 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 		return fmt.Errorf("toggle google ads campaign status: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
 			campaign.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
 	}
-	// The deferred keyword arm of the activation gate (#930): reads only, before any mutate.
-	if liveKeywords {
-		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, targets); kErr != nil {
-			return kErr
-		}
-	}
 	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021) survive a campaign
 	// resume, as LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad to prove it is
 	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The record is
@@ -3689,6 +3683,20 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 				return hErr
 			}
 			targets = kept
+			// On Search the ads left to enable must sit in an ad group with a keyword, or the
+			// campaign is enabled with nothing able to serve (the keyword gate above passed on
+			// every group, held ones included). The live arm below checks the same on a read.
+			if keywordsProvisioned && googleAdsSearchArm(campaign) && !googleAdsServableGroupRecordsKeywords(campaign, targets) {
+				return fmt.Errorf("toggle google ads campaign status: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrGoogleHeldAdsLeaveNoKeywords)
+			}
+		}
+	}
+	// The deferred keyword arm of the activation gate (#930): reads only, before any mutate. It
+	// reads only the ad groups left with an ad to enable, so a keyword in a group whose every ad
+	// is held (#1021) does not let the campaign through.
+	if liveKeywords {
+		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, googleAdsServableTargets(targets)); kErr != nil {
+			return kErr
 		}
 	}
 
