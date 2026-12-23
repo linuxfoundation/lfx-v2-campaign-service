@@ -165,7 +165,8 @@ func (f trackingFields) set() bool {
 //   - at most MaxCustomParameters custom parameters, each with a unique alphanumeric key of 1 to
 //     MaxCustomParameterKeyLen characters that is not one of reservedCustomParameterKeys, and a
 //     value of 1 to MaxCustomParameterValueLen bytes of valid UTF-8 without whitespace,
-//     customParameterValueForbidden or unescapedLPURLTag.
+//     customParameterValueForbidden or unescapedLPURLTag, and, when the template's authority uses
+//     its {_key} tag, without customParameterAuthorityForbidden (#962).
 //
 // Caller text is not echoed in the errors, only which rule it broke.
 func validateURLTracking(t URLTracking) (trackingFields, error) {
@@ -246,9 +247,25 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 		if strings.Contains(strings.ToLower(p.Value), unescapedLPURLTag) {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must not use {unescapedlpurl}; the unescaped final URL repeats the LFX utm_ keys", i)
 		}
+		if inAuthority(t.TrackingURLTemplate, p.Key) && strings.ContainsAny(p.Value, customParameterAuthorityForbidden) {
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must not hold @, / or \\; trackingUrlTemplate puts it before the host's end", i)
+		}
 		f.URLCustomParameters = append(f.URLCustomParameters, customParameter(p))
 	}
 	return f, nil
+}
+
+// customParameterAuthorityForbidden is what a custom parameter value substituted into an https://
+// template's authority may not hold (#962): `@` would turn the text before it into userinfo, a
+// credential riding in every click URL that hasUserinfo cannot see in the unexpanded template, and
+// `/` or `\` would end the host early so the rest of the value moves the redirect elsewhere.
+const customParameterAuthorityForbidden = "@/\\"
+
+// inAuthority reports whether an https:// template uses the custom parameter key's tag ({_key},
+// compared without case) in its authority, where Google substitutes the value before the click.
+func inAuthority(template, key string) bool {
+	authority, ok := httpsAuthority(strings.ToLower(template))
+	return ok && strings.Contains(authority, "{_"+strings.ToLower(key)+"}")
 }
 
 // checkTrackingText refuses a template or suffix that is not valid UTF-8, is too long or holds

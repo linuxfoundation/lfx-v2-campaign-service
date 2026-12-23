@@ -30,6 +30,12 @@ func TestValidateURLTracking_Accepts(t *testing.T) {
 		{"value 200 two-byte characters", URLTracking{CustomParameters: []CustomParameter{{"city", strings.Repeat("é", 100)}}}},
 		// A ValueTrack or custom-parameter tag may stand in for the redirect host.
 		{"redirect host tag", URLTracking{TrackingURLTemplate: "https://{_host}/r?url={escapedlpurl}"}},
+		{"redirect host tag with a plain host value", URLTracking{TrackingURLTemplate: "https://{_host}/r?url={escapedlpurl}",
+			CustomParameters: []CustomParameter{{"host", "t.example.com:8443"}}}},
+		// A value with @ or / is fine where the template puts it after the authority (#962).
+		{"path tag value with slash and @", URLTracking{TrackingURLTemplate: "https://t.example.com/{_p}?url={escapedlpurl}",
+			CustomParameters: []CustomParameter{{"p", "a/b@c"}}}},
+		{"lpurl template value with slash", URLTracking{TrackingURLTemplate: "{lpurl}?src={_src}", CustomParameters: []CustomParameter{{"src", "a/b"}}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			if _, err := validateURLTracking(tc.in); err != nil {
@@ -87,6 +93,16 @@ func TestValidateURLTracking_Refuses(t *testing.T) {
 		// A credential in the redirect's authority would ride in every click URL.
 		// Assembled at runtime so no user:pass@ literal sits in the source for secret scanners.
 		{"template userinfo", "username or password", URLTracking{TrackingURLTemplate: "https://" + strings.Join([]string{"user", "pass"}, ":") + "@t.example.com/r?url={lpurl}"}},
+		// A custom parameter substituted into the authority carries the userinfo or moves the
+		// host, which the unexpanded template does not show (#962).
+		{"host tag value userinfo", "must not hold @", URLTracking{TrackingURLTemplate: "https://{_host}/r?url={escapedlpurl}",
+			CustomParameters: []CustomParameter{{"host", strings.Join([]string{"user", "pass"}, ":") + "@t.example.com"}}}},
+		{"host tag value case-insensitive", "must not hold @", URLTracking{TrackingURLTemplate: "https://{_Host}.example.com/r?url={lpurl}",
+			CustomParameters: []CustomParameter{{"HOST", "u@t"}}}},
+		{"host tag value slash", "must not hold @", URLTracking{TrackingURLTemplate: "https://{_host}?url={lpurl}",
+			CustomParameters: []CustomParameter{{"host", "evil.example/x"}}}},
+		{"host tag value backslash", "must not hold @", URLTracking{TrackingURLTemplate: "https://{_host}?url={lpurl}",
+			CustomParameters: []CustomParameter{{"host", `evil.example\x`}}}},
 		{"template user only", "username or password", URLTracking{TrackingURLTemplate: "https://user@t.example.com?url={lpurl}"}},
 		// A redirect with no host sends every click nowhere.
 		{"template no host before query", "must name a redirect host", URLTracking{TrackingURLTemplate: "https://?url={lpurl}"}},
