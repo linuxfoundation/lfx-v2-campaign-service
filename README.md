@@ -939,6 +939,14 @@ openssl rand -base64 32
   `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and
+  `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opt
+  a deployment IN to `googleAdsConfig.excludedIpAddresses` (Search, Display,
+  Performance Max) and `googleAdsConfig.excludedMobileAppCategories` (Display)
+  respectively (C14, #1100), sent as negative campaign criteria. Only the
+  exact value `true` enables each; anything else refuses its field before the
+  budget. The chart sets both to `"false"`; enable each per-environment in the
+  ArgoCD overlay once its probe on #1100 passes.
 - `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (default unset, i.e. OFF) — opts
   a deployment IN to `googleAdsConfig.excludedContentLabels` (G15, #966):
   Google content labels (`SEXUALLY_SUGGESTIVE`, `TRAGEDY`, `SOCIAL_ISSUES`,

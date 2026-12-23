@@ -667,6 +667,12 @@ type googleAdsConfig struct {
 	// the channel and vocabulary refusals are the client's preflight's
 	// (googleads.validateContentLabelExclusions). Left empty, nothing is excluded.
 	ExcludedContentLabels []string `json:"excludedContentLabels"`
+	// ExcludedIPAddresses (Search, Display, Performance Max) and ExcludedMobileAppCategories
+	// (Display) are the C14 exclusions (#1100), negative IP_BLOCK and MOBILE_APP_CATEGORY campaign
+	// criteria. Each is refused unless its own flag is "true"; the value refusals are the
+	// client's (googleads.validateIPExclusions, validateAppCategoryExclusions).
+	ExcludedIPAddresses         []string `json:"excludedIpAddresses"`
+	ExcludedMobileAppCategories []string `json:"excludedMobileAppCategories"`
 	// ExcludedIncomeRanges ("INCOME_RANGE_0_50", …) and ExcludedParentalStatuses
 	// ("PARENT", "NOT_A_PARENT", "UNDETERMINED") are demographic EXCLUSIONS attached to every
 	// ad group the campaign gets, not to the campaign (#473). Income ranges are taken on
@@ -1294,6 +1300,20 @@ func googleAdsContentSuitabilityEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsContentSuitabilityEnabled) == "true"
 }
 
+// googleAdsIPExclusionsEnabled reports whether this deployment opted in to
+// googleAdsConfig.excludedIpAddresses (C14). Read per call. See
+// constants.EnvGoogleAdsIPExclusionsEnabled.
+func googleAdsIPExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsIPExclusionsEnabled) == "true"
+}
+
+// googleAdsAppCategoryExclusionsEnabled reports whether this deployment opted in to
+// googleAdsConfig.excludedMobileAppCategories (C14). Read per call. See
+// constants.EnvGoogleAdsAppCategoryExclusionsEnabled.
+func googleAdsAppCategoryExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsAppCategoryExclusionsEnabled) == "true"
+}
+
 // googleAdsFrequencyCapConfig is googleAdsConfig.frequencyCap on the wire (G13).
 type googleAdsFrequencyCapConfig struct {
 	Impressions int    `json:"impressions"`
@@ -1637,6 +1657,15 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("excludedContentLabels is",
 			constants.EnvGoogleAdsContentSuitabilityEnabled, "excludedContentLabels")
 	}
+	// The C14 exclusions, on the same terms: any non-empty list, on any channel.
+	if len(cfg.ExcludedIPAddresses) > 0 && !googleAdsIPExclusionsEnabled() {
+		return nil, googleAdsInputDisabled("excludedIpAddresses is",
+			constants.EnvGoogleAdsIPExclusionsEnabled, "excludedIpAddresses")
+	}
+	if len(cfg.ExcludedMobileAppCategories) > 0 && !googleAdsAppCategoryExclusionsEnabled() {
+		return nil, googleAdsInputDisabled("excludedMobileAppCategories is",
+			constants.EnvGoogleAdsAppCategoryExclusionsEnabled, "excludedMobileAppCategories")
+	}
 	// The Demand Gen channel controls (G14), on the same terms: any demandGenChannels list at
 	// all, `[]` included and on any channel, so the refusal never depends on the client's
 	// validation.
@@ -1767,28 +1796,30 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DeviceBidModifiers: deviceBidModifiers,
 		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
 		// The client refuses age exclusions on Performance Max unless this is on (C10).
-		PMaxAgeExclusions:        googleAdsPMaxAgeExclusionsEnabled(),
-		ExcludedGenders:          cfg.ExcludedGenders,
-		ExcludedContentLabels:    cfg.ExcludedContentLabels,
-		ExcludedIncomeRanges:     cfg.ExcludedIncomeRanges,
-		ExcludedParentalStatuses: cfg.ExcludedParentalStatuses,
-		ObservedDemographics:     cfg.ObservedDemographics,
-		Sitelinks:                googleAdsSitelinks(cfg.Sitelinks),
-		Callouts:                 cfg.Callouts,
-		StructuredSnippets:       googleAdsStructuredSnippets(cfg.StructuredSnippets),
-		CallExtensions:           googleAdsCallExtensions(cfg.CallExtensions),
-		Promotions:               googleAdsPromotions(cfg.Promotions),
-		Prices:                   googleAdsPrices(cfg.Prices),
-		LeadForms:                googleAdsLeadForms(cfg.LeadForms),
-		AdGroups:                 googleAdsAdGroups(cfg.AdGroups),
-		DemandGenCreative:        googleAdsDemandGenCreative(cfg.DemandGenCreative),
-		DemandGenVideoCreative:   googleAdsDemandGenVideoCreative(cfg.DemandGenVideoCreative),
-		DemandGenAds:             googleAdsDemandGenAds(cfg.DemandGenAds),
-		DemandGenAdGroups:        googleAdsDemandGenAdGroups(cfg.DemandGenAdGroups),
-		PerformanceMaxCreative:   googleAdsPerformanceMaxCreative(cfg.PerformanceMaxCreative),
-		VideoCreative:            googleAdsVideoCreative(cfg.VideoCreative),
-		DisplayCreative:          googleAdsDisplayCreative(cfg.DisplayCreative),
-		DisplayAdGroups:          googleAdsDisplayAdGroups(cfg.DisplayAdGroups),
+		PMaxAgeExclusions:           googleAdsPMaxAgeExclusionsEnabled(),
+		ExcludedGenders:             cfg.ExcludedGenders,
+		ExcludedContentLabels:       cfg.ExcludedContentLabels,
+		ExcludedIPAddresses:         cfg.ExcludedIPAddresses,
+		ExcludedMobileAppCategories: cfg.ExcludedMobileAppCategories,
+		ExcludedIncomeRanges:        cfg.ExcludedIncomeRanges,
+		ExcludedParentalStatuses:    cfg.ExcludedParentalStatuses,
+		ObservedDemographics:        cfg.ObservedDemographics,
+		Sitelinks:                   googleAdsSitelinks(cfg.Sitelinks),
+		Callouts:                    cfg.Callouts,
+		StructuredSnippets:          googleAdsStructuredSnippets(cfg.StructuredSnippets),
+		CallExtensions:              googleAdsCallExtensions(cfg.CallExtensions),
+		Promotions:                  googleAdsPromotions(cfg.Promotions),
+		Prices:                      googleAdsPrices(cfg.Prices),
+		LeadForms:                   googleAdsLeadForms(cfg.LeadForms),
+		AdGroups:                    googleAdsAdGroups(cfg.AdGroups),
+		DemandGenCreative:           googleAdsDemandGenCreative(cfg.DemandGenCreative),
+		DemandGenVideoCreative:      googleAdsDemandGenVideoCreative(cfg.DemandGenVideoCreative),
+		DemandGenAds:                googleAdsDemandGenAds(cfg.DemandGenAds),
+		DemandGenAdGroups:           googleAdsDemandGenAdGroups(cfg.DemandGenAdGroups),
+		PerformanceMaxCreative:      googleAdsPerformanceMaxCreative(cfg.PerformanceMaxCreative),
+		VideoCreative:               googleAdsVideoCreative(cfg.VideoCreative),
+		DisplayCreative:             googleAdsDisplayCreative(cfg.DisplayCreative),
+		DisplayAdGroups:             googleAdsDisplayAdGroups(cfg.DisplayAdGroups),
 		// Mapped verbatim; the channel fence, blank and length refusals are the client's
 		// preflight's (displaySingleGroupName).
 		DisplayAdGroupName:  cfg.DisplayAdGroupName,

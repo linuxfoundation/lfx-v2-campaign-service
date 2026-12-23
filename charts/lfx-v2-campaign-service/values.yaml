@@ -1045,6 +1045,20 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.excludedIpAddresses (C14, #1100):
+    # negative IP_BLOCK campaign criteria on Search, Display and Performance Max.
+    # Off until a validateOnly probe accepts it; while off, a create carrying the
+    # field is refused before anything is sent. Any value but "true" is off.
+    GOOGLE_ADS_IP_EXCLUSIONS_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.excludedMobileAppCategories (C14,
+    # #1100): negative MOBILE_APP_CATEGORY campaign criteria on Display. Off until a
+    # validateOnly probe accepts it; while off, a create carrying the field is
+    # refused before anything is sent. Any value but "true" is off.
+    GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.excludedContentLabels (G15,
     # #966): Google content labels sent as negative CONTENT_LABEL campaign
     # criteria on Display and Demand Gen. Off until a paused live create has

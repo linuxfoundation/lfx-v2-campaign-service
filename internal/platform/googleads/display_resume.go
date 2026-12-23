@@ -274,6 +274,8 @@ func displayResumeCampaignCriteria(pf *campaignPreflight) criterionCounts {
 	m.addValues("AGE_RANGE", true, typeValues(pf.criteria.ageRanges, ageValue))
 	m.addValues("GENDER", true, typeValues(pf.criteria.genders, genderValue))
 	m.addValues("CONTENT_LABEL", true, typeValues(pf.criteria.contentLabels, contentLabelValue))
+	m.addValues("IP_BLOCK", true, typeValues(pf.criteria.ipExclusions, func(b ipBlockInfo) string { return b.IPAddress }))
+	m.addValues("MOBILE_APP_CATEGORY", true, typeValues(pf.criteria.appCategories, func(a mobileAppCategoryInfo) string { return a.MobileAppCategoryConstant }))
 	m.addValues("PLACEMENT", true, pf.displayTargeting.excludedPlacements)
 	m.addValues("USER_LIST", true, pf.displayTargeting.excludedUserLists)
 	return m
@@ -360,26 +362,29 @@ type resumeAdRow struct {
 }
 
 type resumeCriterion struct {
-	CriterionID    string             `json:"criterionId"`
-	Type           string             `json:"type"`
-	Status         string             `json:"status"`
-	Negative       bool               `json:"negative"`
-	BidModifier    *float64           `json:"bidModifier"`
-	Location       locationInfo       `json:"location"`
-	Proximity      proximityInfo      `json:"proximity"`
-	Language       languageInfo       `json:"language"`
-	AdSchedule     adScheduleInfo     `json:"adSchedule"`
-	Device         deviceInfo         `json:"device"`
-	AgeRange       ageRangeInfo       `json:"ageRange"`
-	Gender         genderInfo         `json:"gender"`
-	ContentLabel   contentLabelInfo   `json:"contentLabel"`
-	IncomeRange    incomeRangeInfo    `json:"incomeRange"`
-	ParentalStatus parentalStatusInfo `json:"parentalStatus"`
-	Placement      placementInfo      `json:"placement"`
-	UserList       userListInfo       `json:"userList"`
-	CustomAudience customAudienceInfo `json:"customAudience"`
-	CustomAffinity customAffinityInfo `json:"customAffinity"`
-	UserInterest   userInterestInfo   `json:"userInterest"`
+	CriterionID  string           `json:"criterionId"`
+	Type         string           `json:"type"`
+	Status       string           `json:"status"`
+	Negative     bool             `json:"negative"`
+	BidModifier  *float64         `json:"bidModifier"`
+	Location     locationInfo     `json:"location"`
+	Proximity    proximityInfo    `json:"proximity"`
+	Language     languageInfo     `json:"language"`
+	AdSchedule   adScheduleInfo   `json:"adSchedule"`
+	Device       deviceInfo       `json:"device"`
+	AgeRange     ageRangeInfo     `json:"ageRange"`
+	Gender       genderInfo       `json:"gender"`
+	ContentLabel contentLabelInfo `json:"contentLabel"`
+	// IPBlock and MobileAppCategory are read for the C14 exclusions.
+	IPBlock           ipBlockInfo           `json:"ipBlock"`
+	MobileAppCategory mobileAppCategoryInfo `json:"mobileAppCategory"`
+	IncomeRange       incomeRangeInfo       `json:"incomeRange"`
+	ParentalStatus    parentalStatusInfo    `json:"parentalStatus"`
+	Placement         placementInfo         `json:"placement"`
+	UserList          userListInfo          `json:"userList"`
+	CustomAudience    customAudienceInfo    `json:"customAudience"`
+	CustomAffinity    customAffinityInfo    `json:"customAffinity"`
+	UserInterest      userInterestInfo      `json:"userInterest"`
 	// CombinedAudience is read for the #972 criteria.
 	CombinedAudience combinedAudienceInfo `json:"combinedAudience"`
 	// Topic and Keyword are read for the C25 content criteria (Placement above serves both
@@ -410,6 +415,10 @@ func (cr resumeCriterion) key() criterionKey {
 		k.value = genderValue(cr.Gender)
 	case "CONTENT_LABEL":
 		k.value = contentLabelValue(cr.ContentLabel)
+	case "IP_BLOCK":
+		k.value = cr.IPBlock.IPAddress
+	case "MOBILE_APP_CATEGORY":
+		k.value = cr.MobileAppCategory.MobileAppCategoryConstant
 	case "INCOME_RANGE":
 		k.value = incomeValue(cr.IncomeRange)
 	case "PARENTAL_STATUS":
@@ -703,7 +712,17 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 		return nil, fmt.Sprintf("every ad group of campaign %s already has its ad", campaignID)
 	}
 
-	// The campaign's criteria, type by type, against what the create sends.
+	// The campaign's criteria, type by type, against what the create sends. The C14 value fields
+	// are selected only when the brief sends those criteria, so a brief without them sends the read
+	// it always has; an IP or app category criterion on the account still keys on its type and so
+	// still refuses a brief that does not ask for it.
+	c14Fields := ""
+	if len(pf.criteria.ipExclusions) > 0 {
+		c14Fields += ", campaign_criterion.ip_block.ip_address"
+	}
+	if len(pf.criteria.appCategories) > 0 {
+		c14Fields += ", campaign_criterion.mobile_app_category.mobile_app_category_constant"
+	}
 	campRows, err := resumeSearch[resumeCriterionRow](ctx, c, "criteria of campaign "+campaignID,
 		"SELECT campaign.id, campaign_criterion.criterion_id, campaign_criterion.type, campaign_criterion.status, "+
 			"campaign_criterion.negative, campaign_criterion.bid_modifier, "+
@@ -714,7 +733,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"campaign_criterion.ad_schedule.start_minute, campaign_criterion.ad_schedule.end_hour, "+
 			"campaign_criterion.ad_schedule.end_minute, campaign_criterion.device.type, campaign_criterion.age_range.type, "+
 			"campaign_criterion.gender.type, campaign_criterion.content_label.type, campaign_criterion.placement.url, "+
-			"campaign_criterion.user_list.user_list "+
+			"campaign_criterion.user_list.user_list"+c14Fields+" "+
 			"FROM campaign_criterion WHERE campaign.id = "+campaignID+" AND campaign_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
