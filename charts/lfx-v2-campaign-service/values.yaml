@@ -1812,6 +1812,17 @@ app:
     LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the LinkedIn conversion rule create (#1073),
+    # POST /projects/{project_id}/linkedin-ads/conversion-rules (LinkedIn
+    # POST /rest/conversions): an Insight Tag conversion rule on the ad
+    # account a LinkedIn create uses, whose id then goes into
+    # linkedInConfig.conversions. Gated on global_marketing_ops at the gateway
+    # (marketing-ops-write-api) and in the service. Verify the token's scope
+    # (#1073) and probe before enabling. While off, the create answers 400
+    # before the body is read. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_CONVERSION_CREATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.bidding.targetAmount (#674):
     # automatic bidding with a target, sent as the campaign's unitCost beside
     # MAX_CLICK or MAX_CONVERSION with costType CPM (the shape of the KubeCon
