@@ -1695,6 +1695,21 @@ other create, a manual bid and a target cost before the campaign group. The name
 reuses a same-name campaign only when it reports `VIDEO_VIEW` and `MAX_VIDEO_VIEW`. Not yet
 live-verified (probe on #1000).
 
+## Bidding options and allowable combinations (`bid_options.go`, #1014)
+
+`withManualCostType` turns a manual Website visits or Website conversions plan into costType `CPM`
+(`CampaignInput.ManualCostType`). `withCostCap` turns an automatic plan into cost cap bidding: the
+`CAP_COST_AND_MAXIMIZE_*` target `costCapTarget` picks for its objective, costType `CPM`, unitCost =
+`CampaignInput.CostCap` at whole cents (`ValidateCostCap`). `checkBiddingCombination` then refuses
+every plan whose objectiveType and optimizationTargetType LinkedIn's "Ad Budget Type Allowable
+Combinations" does not allow (`allowedTargets`, plus the `MAX_REACH` pairings this service already
+sends), and a manual, target cost or cost cap plan without a unitCost above zero, before any POST.
+The name-reuse lookup takes the plan's costType: a cost cap create reuses only a campaign reporting
+the same `CAP_COST_AND_*` target and objectiveType, and no other create reuses a cost cap campaign;
+a manual CPM create reuses only a campaign reporting costType `CPM` and a manual target, and a
+manual CPC create never one reporting `CPM`. Not yet
+live-verified (probe on #1014).
+
 ## Extra targeting facets (`targeting_criteria.go`, #975)
 
 `ageRanges`, `genders` and `yearsOfExperienceRanges` are `createOnly` entries of `targetingFacets`,

@@ -2198,6 +2198,26 @@ Behind `LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` (off by default). Synchronous 400 befo
 objective while the flag is off; an image, carousel, text, document or boost create; a manual bid
 or `targetAmount`. Not yet sent to a live account (probe on #1000).
 
+#### LinkedInConfig bidding options (#1014)
+
+```
+manualCostType?: "CPM"            — with strategy manual + bidAmount: costType CPM, NONE, unitCost = bid.
+                                     Objective traffic or conversions (or omitted); not text or document.
+costCapUsd?: number               — USD, whole cents, > 0, automatic only: CAP_COST_AND_MAXIMIZE_CLICKS
+                                     (traffic, image/video/carousel engagement), _IMPRESSIONS (brand
+                                     awareness, goal impressions), _VIDEO_VIEWS (video views); costType
+                                     CPM, unitCost = cap.
+leadOptimization?: "qualified_leads" — always refused (MAX_QUALIFIED_LEAD setup cannot be checked).
+```
+
+Behind `LINKEDIN_ADS_BID_OPTIONS_ENABLED` (off by default). Synchronous 400 before any job: any of
+them while the flag is off; a wrong JSON type or null; `costCapUsd` with a manual bid, with
+`targetAmount`, under conversions, lead generation, a document or brand awareness goal reach;
+`manualCostType` without a manual bid or under another objective. Every create, these or not, is
+checked against LinkedIn's allowable objective and optimization-target combinations, and a manual,
+target cost or cost cap plan needs a unitCost above zero, before any request. Not yet sent to a live
+account (probe on #1014).
+
 #### LinkedInConfig targeting: age, gender and years of experience (#975)
 
 ```

@@ -1371,6 +1371,12 @@ const (
 	// and a create naming it is refused before a job exists. Off, every other create is unchanged.
 	EnvLinkedInAdsVideoViewsEnabled = "LINKEDIN_ADS_VIDEO_VIEWS_ENABLED"
 
+	// EnvLinkedInAdsBidOptionsEnabled opts a deployment IN to linkedInConfig.manualCostType,
+	// costCapUsd and leadOptimization (#1014): manual CPM and cost cap bidding at create. Off unless
+	// exactly "true"; while off each field is refused with a 400. leadOptimization
+	// "qualified_leads" is refused either way (its setup cannot be checked before the create).
+	EnvLinkedInAdsBidOptionsEnabled = "LINKEDIN_ADS_BID_OPTIONS_ENABLED"
+
 	// EnvLinkedInAdsExtraTargetingFacetsEnabled opts a deployment IN to the create-only
 	// linkedInConfig.targeting facets ageRanges, genders and yearsOfExperienceRanges (#975). Only the
 	// exact value "true" enables them; unset or any other value fails closed, and a create naming any
