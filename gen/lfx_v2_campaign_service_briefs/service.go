@@ -2689,8 +2689,22 @@ type CampaignCreateInput struct {
 	// CPV, automatic bidding, name segment Video Views. Refused with a 400 before
 	// any job exists: while the deployment has not set
 	// LINKEDIN_ADS_VIDEO_VIEWS_ENABLED to "true", an image, carousel, text,
-	// document or boost create, a manual bid and targetAmount. LINKEDIN BRAND
-	// AWARENESS (#983): linkedInConfig.objective "brand_awareness" with the
+	// document or boost create, a manual bid and targetAmount. LINKEDIN BIDDING
+	// OPTIONS (#1014): linkedInConfig.manualCostType "CPM" charges a manual bid
+	// (strategy manual with bidAmount) per 1,000 impressions (costType CPM,
+	// optimizationTargetType NONE) for objective "traffic" or "conversions" (or
+	// omitted). linkedInConfig.costCapUsd (USD, whole cents, above zero) makes
+	// automatic bidding cost cap bidding, costType CPM, unitCost the cap:
+	// CAP_COST_AND_MAXIMIZE_CLICKS for website visits and image, video or carousel
+	// engagement, _IMPRESSIONS for brand awareness with goal impressions,
+	// _VIDEO_VIEWS for video views. linkedInConfig.leadOptimization
+	// "qualified_leads" (MAX_QUALIFIED_LEAD) is always refused: qualified-lead
+	// setup cannot be confirmed before the create. Refused with a 400 before any
+	// job exists: any of them while the deployment has not set
+	// LINKEDIN_ADS_BID_OPTIONS_ENABLED to "true", a wrong type or null, costCapUsd
+	// with a manual bid or targetAmount or where LinkedIn allows no cost cap, and
+	// manualCostType without a manual bid or under another objective. LINKEDIN
+	// BRAND AWARENESS (#983): linkedInConfig.objective "brand_awareness" with the
 	// required linkedInConfig.awarenessGoal, "reach" (MAX_REACH) or "impressions"
 	// (MAX_IMPRESSION), creates a BRAND_AWARENESS campaign, costType CPM,
 	// automatic bidding, name segment Awareness. Image and video take either goal,

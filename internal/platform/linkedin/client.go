@@ -322,6 +322,13 @@ type CampaignInput struct {
 	// manual bid. The dispatcher gates it behind LINKEDIN_ADS_TARGET_COST_ENABLED. See
 	// withTargetCost.
 	TargetCost float64
+	// ManualCostType is linkedInConfig.manualCostType (#1014): "" charges a manual bid per click
+	// (costType CPC) as before; ManualCostTypeCPM per 1,000 impressions. See withManualCostType.
+	ManualCostType string
+	// CostCap is linkedInConfig.costCapUsd (#1014), in USD at whole cents: ZERO sends no cap; a
+	// positive value turns automatic bidding into cost cap bidding (CAP_COST_AND_*, costType CPM,
+	// unitCost = the cap). See withCostCap.
+	CostCap float64
 	// Images holds the stored image for every ImageAssetID a variant names, keyed by that
 	// id. Each distinct key is uploaded ONCE per CreateCampaign however many variants share it.
 	Images map[string]ImageUpload
@@ -630,6 +637,9 @@ type responseElement struct {
 	// OptimizationTargetType is a campaign search result's bidding target, checked by
 	// findCampaignByNameInGroup so a manual campaign is not reused for automatic bidding (#582).
 	OptimizationTargetType string `json:"optimizationTargetType"`
+	// CostType is a campaign search result's costType, checked by findCampaignByNameInGroup so a
+	// manual CPC campaign is not reused for a manual CPM create, nor the reverse (#1014).
+	CostType string `json:"costType"`
 	// Type is also a campaign search result's campaign type (SPONSORED_UPDATES, TEXT_AD),
 	// checked by findCampaignByNameInGroup so a same-name campaign of another type is not
 	// reused (#586). Currency, Test, ServingStatuses and Reference are only populated for
@@ -1775,15 +1785,15 @@ func (c *Client) findByName(ctx context.Context, nestedPath, name string) (strin
 // findMatch exhaust the set and report absence, and the caller would POST a
 // DUPLICATE. So this case returns an error to abort, consistent with the
 // fail-closed handling for matched-but-id-less elements inside findMatch.
-func (c *Client) findCampaignByNameInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat string) (string, error) {
-	id, _, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat)
+func (c *Client) findCampaignByNameInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat, costType string) (string, error) {
+	id, _, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat, costType)
 	return id, err
 }
 
 // findCampaignInGroup is findCampaignByNameInGroup that also returns what LinkedIn reported about
 // the campaign it found (#722): its status, budget and creation time, where the search result
 // carries them. The facts are nil exactly when the id is "".
-func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat string) (string, *ReusedCampaign, error) {
+func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, groupID, objectiveType, optimizationTarget, campaignType, campaignFormat, costType string) (string, *ReusedCampaign, error) {
 	// findMatch returns on the first element the matcher accepts, so the one recorded here is the
 	// one whose id it returns.
 	var found responseElement
@@ -1860,6 +1870,30 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 				reported += " and no objectiveType"
 			}
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this goal; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
+		}
+		// Cost cap (#1014): a cost cap create is reused only when the campaign reports exactly the
+		// same CAP_COST_AND_* target, and any other create never reuses one that reports a cost
+		// cap. Automatic and cost cap campaigns share a name segment and are both non-manual, so
+		// the manual-vs-automated check below would not tell them apart.
+		if optimizationTarget != "" && (isCostCapTarget(optimizationTarget) || isCostCapTarget(el.OptimizationTargetType)) &&
+			el.OptimizationTargetType != optimizationTarget {
+			reported := el.OptimizationTargetType
+			if reported == "" {
+				reported = "no optimizationTargetType"
+			}
+			return false, fmt.Errorf("campaign %q already exists in this campaign group with %s, not %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, reported, optimizationTarget)
+		}
+		// Manual CPM (#1014): manual CPC and CPM campaigns share a name segment and a target, so a
+		// manual CPM create is reused only when the campaign reports costType CPM, and a manual
+		// CPC create never reuses one that does. An unreported costType keeps a CPC retry reusing
+		// it, as before #1014.
+		if manualBiddingTarget(optimizationTarget) && costType != "" &&
+			((costType == costTypeCPM && el.CostType != costTypeCPM) || (costType != costTypeCPM && el.CostType == costTypeCPM)) {
+			reported := el.CostType
+			if reported == "" {
+				reported = "no costType"
+			}
+			return false, fmt.Errorf("campaign %q already exists in this campaign group with %s, not costType %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, reported, costType)
 		}
 		if optimizationTarget != "" && el.OptimizationTargetType == "" &&
 			(objectiveType == ObjectiveWebsiteVisit ||
@@ -2565,7 +2599,7 @@ func (c *Client) createSponsoredCampaign(ctx context.Context, accountID, groupID
 	// silently run the other bidding strategy.
 	// A campaign found here is reused, and what LinkedIn reported about it (#722) is returned so the
 	// result can say so: non-nil exactly when the campaign was found rather than created.
-	existing, found, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignType, format)
+	existing, found, err := c.findCampaignInGroup(ctx, campaignsPath, name, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignType, format, bidding.costType())
 	if err != nil {
 		return "", nil, false, err
 	}
@@ -3470,6 +3504,17 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if bidding, err = withTargetCost(bidding, in.TargetCost); err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
+	// More bidding (#1014): manual CPM and cost cap, then LinkedIn's allowable combinations and a
+	// non-zero unitCost on every plan, all before any POST.
+	if bidding, err = withManualCostType(bidding, in.ManualCostType, normFormat); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
+	if bidding, err = withCostCap(bidding, in.CostCap); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
+	if err := checkBiddingCombination(bidding); err != nil {
+		return nil, domain.WrapPreflightRefusal(err)
+	}
 
 	// Conversion rule ids (#552), checked before any POST like the bid.
 	conversions, err := ValidateConversions(in.Conversions)
@@ -3893,7 +3938,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// single-image campaign.
 	if groupReused && format != FormatText && format != FormatBoost && campaignFormat == "" {
 		if legacy := legacyCampaignName(eventName, bidding.nameObjective, project, in); legacy != campaignName {
-			found, err := c.findCampaignByNameInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), legacy, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+			found, err := c.findCampaignByNameInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), legacy, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat, bidding.costType())
 			if err != nil {
 				return nil, fmt.Errorf("campaign group %q: looking up a campaign under its pre-#587 name failed; nothing was created, and a retry looks again: %w", groupID, err)
 			}
@@ -3950,7 +3995,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		var earlyFound *ReusedCampaign
 		var lookupErr error
 		beforeWrite := func() error {
-			existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat)
+			existing, found, err := c.findCampaignInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), campaignName, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat, bidding.costType())
 			if err != nil {
 				lookupErr = fmt.Errorf("campaign group %q: looking up campaign %q before widening the group failed or refused reuse; nothing was changed or created: %w", groupID, campaignName, err)
 				return lookupErr
