@@ -4374,8 +4374,14 @@ a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already 
 The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
 the status toggle matches it first and answers a 409 naming the missing location targeting, so
 the operator is not sent after an ad group the campaign already has. The gate reads only the
-row: locations added later in the Google Ads UI do not lift it, and such a campaign is enabled
-there.
+row, with one exception: with `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` exactly `"true"`, a **Display**
+row that records `googleAdsGeoNone` (`googleAdsActivationNeedsLiveGeo`) defers the no-location arm
+until the client is resolved and the account checked. Then `googleAdsLiveGeoGate` reads the
+campaign's live locations (`ListCampaignLocations`) and passes on one ENABLED targeted location or one ENABLED
+radius target, whether the location change (#1062) or the Google Ads UI put it there (#1075).
+Exclusions (an excluded radius included) and paused targets alone give the same 409; a failed read refuses with an ordinary error
+(503, nothing changed), as the live keyword read below does. Demand Gen (its locations sit on the ad
+groups), the other geo states, PAUSE and a flag that is off read nothing and keep the row gate.
 
 **A Search row with no recorded keyword reads its live keywords, behind the add flag (#930).**
 The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 keyword add
@@ -4384,8 +4390,8 @@ The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 key
 (`googleAdsActivationNeedsLiveKeywords`, `googleads_activation_keywords.go`) defers that one arm:
 after the client is resolved and the account checked, `googleAdsLiveKeywordsGate` reads each
 recorded ad group's live positive keywords (`ListAdGroupKeywords`) and passes on the first ENABLED
-one, whether the add or the Google Ads UI put it there (unlike the location gate above, which
-reads only the row). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
+one, whether the add or the Google Ads UI put it there (as the location gate above now does for an
+untargeted Display row, #1075). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
 the activation with an ordinary error (503, nothing changed), its cause folded in with `%v` so a
 transport failure on a read is never reported as an unconfirmed status change. Reads only: no
 write, no lock. A row that records keywords, PAUSE, the non-Search channels and a flag that is off
@@ -6730,8 +6736,8 @@ re-read must show every location ENABLED. The read refuses Demand Gen (409) rath
 ad-group locations as none. The service holds the campaign's write claim (`ClaimCampaignVersion` at the
 row's current version) across the read, mutate and re-read, so two changes cannot plan against one read
 and together remove every location. Nothing is persisted, so the row's recorded geo criterion ids (the Display
-activation gate's evidence) go stale; an edit never leaves no location, so the gate's answer can only
-err towards refusing a campaign created untargeted.
+activation gate's evidence) go stale; an edit never leaves no location, and a Display campaign created
+untargeted is let through by the gate's live location read under the same flag (#1075).
 
 **Google Ads sitelink, callout and snippet change (C19 / G32, #1069).** `googleads_campaign_assets.go`
 makes `GoogleAdsDispatcher` a `service.GoogleCampaignAssetsReader` and `service.GoogleCampaignAssetsWriter`,

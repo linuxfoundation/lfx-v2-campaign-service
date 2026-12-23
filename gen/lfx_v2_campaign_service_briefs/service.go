@@ -560,9 +560,13 @@ type Service interface {
 	// refused, and one asked resumes if any location criterion was recorded and is
 	// refused if none was. Step 3 counts any recorded location criterion, an
 	// exclusion included, since those rows do not record which is which. Locations
-	// added later in the Google Ads UI do not lift the refusal; such a campaign is
-	// resumed there. Pausing is never refused for this. Read the pause's effect
-	// from the ad platform, not from this row. META: ACTIVE cascades to the
+	// added later do not lift the refusal, with one exception (#1075): with
+	// GOOGLE_ADS_LOCATION_UPDATE_ENABLED on, a `display` campaign whose create
+	// recorded no bounding criterion is checked against its live locations, and
+	// resumes on one ENABLED targeted location or radius target (exclusions and
+	// paused targets alone keep the 409; an unreadable read is 503 with the
+	// campaign not modified). Pausing is never refused for this. Read the pause's
+	// effect from the ad platform, not from this row. META: ACTIVE cascades to the
 	// campaign's recorded ad set and its ads, EXCEPT that a recorded ad set
 	// deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets
 	// `deliberately_paused`) is left PAUSED — its ads and the campaign are still
