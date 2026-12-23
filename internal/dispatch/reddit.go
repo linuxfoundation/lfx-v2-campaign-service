@@ -1013,7 +1013,7 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 	if err != nil {
 		return err
 	}
-	client, err := d.resolveRedditClient(ctx, projectID, platform, d.creds.existingResolver(redditCreationAccountID(campaign)))
+	client, res, err := d.resolveRedditClientWithCreds(ctx, projectID, platform, d.creds.existingResolver(redditCreationAccountID(campaign)))
 	if err != nil {
 		return err
 	}
@@ -1051,7 +1051,7 @@ func (d *RedditDispatcher) ToggleStatus(ctx context.Context, projectID string, p
 	}
 	var uerr error
 	if len(heldAdGroups) > 0 || len(heldAds) > 0 {
-		if herr := verifyRedditHeldPaused(ctx, client, campaign, heldAdGroups, heldAds); herr != nil {
+		if herr := verifyRedditHeldPaused(ctx, client, res, campaign, heldAdGroups, heldAds); herr != nil {
 			return herr
 		}
 		slog.InfoContext(ctx, "reddit campaign activate leaves its deliberately paused ad groups and ads paused",

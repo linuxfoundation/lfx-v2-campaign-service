@@ -3116,7 +3116,15 @@ reports `deliberately_paused`, and since cs#911 names `list-reddit-campaign-enti
 alternative (kept on purpose: that read is gated); Meta's wording is unchanged. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
 `ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable` 409) and the
 connection errors. The 200 carries `deliberately_paused`, the record after the call.
-`ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409.
+`ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409, and a held
+entity reported under another campaign (`ErrRedditEntityNotInCampaign`) to a 409 advising to recreate
+the campaign: its status endpoint refuses that entity for the same reason, so it cannot clear the
+record (#910). When recording a deliberate pause before the write fails with `ErrPreconditionFailed` or
+`ErrNotFound` (the row changed or was deleted concurrently), the answer is a 409 and nothing is sent to
+Reddit; any other DEFINITE recording failure is a 503, also with nothing sent. When the record write's
+own outcome is unknown (`errMetaAdSetRecordUnknown`), the pause is still sent (pausing never spends) and
+the record is settled after Reddit answers, so a 503 on that path can follow a change Reddit applied:
+read the entity before retrying. All of this is documented on the two levers' design descriptions (#910).
 
 ## Reddit ad creative lever (`reddit_ad_creative.go`, cs#945)
 
@@ -3234,3 +3242,19 @@ a denial, 503 with no checker, no username or a failed check; the shared helper
 list element included). `classifyLeadFormCreateError`: an unconfirmed outcome is a 503 saying the
 form may exist, before anything else; a definite 4xx other than 401/403/429 is a 400 with only
 LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.
+
+## LinkedIn conversion rule create (`linkedin_conversion_create.go`, #1073)
+
+`CreateLinkedinAdsConversionRule` serves `POST .../linkedin-ads/conversion-rules` through the
+`LinkedInConversionRuleCreator` dispatcher capability (`Orchestrator.CreateLinkedInConversionRule`,
+30 s, recorded as `create_linkedin_conversion_rule` only when LinkedIn was reached). Same order as
+the lead form create: the reserved LF scope, the `LINKEDIN_ADS_CONVERSION_CREATE_ENABLED` gate
+(400), `requireGlobalMarketingOps` (403/503), then `linkedin.NormalizeConversionRuleDraft` (400, a
+null URL rule included). `classifyConversionCreateError`: an invalid rule or a value in another
+currency is a 400 and an unreadable account currency a 503 that says nothing was created, both
+before the unconfirmed arm (the currency read is not the POST); an unconfirmed outcome is a 503
+saying the rule may exist; LinkedIn's 403 (a token without the scope, a VIEWER member) is a 400 naming the fix;
+a definite 4xx other than 401/429 is a 400 with only LinkedIn's status and reason; the rest goes
+through `classifyTargetingLookupError`.
+In `cmd/campaign-service`, both LinkedIn creates refuse an `account_id` the decoder would drop
+(`refuseMalformedAccountQuery`) before it can resolve to the default account.

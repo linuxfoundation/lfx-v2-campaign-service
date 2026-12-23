@@ -1927,10 +1927,13 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 		case errors.Is(terr, domain.ErrRedditEntityNotInCampaign):
 			// A Reddit ad group or ad the row holds as deliberately paused is reported under
 			// another campaign (cs#900): decided by a pure read before any write, so nothing changed.
+			// Its status endpoint refuses an entity reported under another campaign too
+			// (ErrRedditEntityNotInCampaign), so it cannot clear the record: the remedy is to
+			// recreate the campaign (#910).
 			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused Reddit ad group or ad is reported under another campaign",
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
-			return nil, &briefs.ConflictError{Code: "409", Message: "an ad group or ad this campaign holds as deliberately paused is reported by Reddit under another campaign, so its pause cannot be confirmed; nothing was changed — resume it through its status endpoint to clear the record (or recreate the campaign), then resume the campaign"}
+			return nil, &briefs.ConflictError{Code: "409", Message: "an ad group or ad this campaign holds as deliberately paused is reported by Reddit under another campaign, so its pause cannot be confirmed, and its status endpoint refuses it for the same reason, so it cannot clear the record; nothing was changed — recreate the campaign"}
 		case p.Status == model.CampaignRunActive && errors.Is(terr, domain.ErrCampaignLocationTargetingUnconfirmed):
 			// The narrower #812 refusal (r3-f1), matched before the one below: the row may well be
 			// targeted, but its config no longer records its locations and its recorded criteria

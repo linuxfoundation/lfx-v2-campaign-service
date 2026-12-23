@@ -395,14 +395,19 @@ func (c *Client) ReplaceAdGroupTargetingMembers(ctx context.Context, adGroupID s
 	if err != nil {
 		return fmt.Errorf("reddit: update ad group %s targeting: %w", adGroupID, err)
 	}
-	if resp == nil || len(resp.Data) == 0 || string(resp.Data) == "null" {
+	if resp == nil {
 		return nil
 	}
-	// The raw echo, before any decode, as GetAdGroupTargeting checks its read: a duplicated key
-	// (the id, or a member inside targeting) would resolve last-wins and could confirm a write
-	// from one of two answers, so an ambiguous echo stays unconfirmed.
+	// The raw echo, before any decode and BEFORE the absent/null-data fast path below (#910), as
+	// GetAdGroupTargeting checks its read: a duplicated key (the envelope's "data", the id, or a
+	// member inside targeting) would resolve last-wins and could confirm a write from one of two
+	// answers — {"data":{...},"data":null} would otherwise read as a bare acknowledgement — so an
+	// ambiguous echo stays unconfirmed.
 	if err := identityjson.Check(resp.raw); err != nil {
 		return &transportError{Method: http.MethodPatch, Path: "ad group targeting", Err: fmt.Errorf("targeting update response for ad group %s cannot be trusted: %w", adGroupID, err)}
+	}
+	if len(resp.Data) == 0 || string(resp.Data) == "null" {
+		return nil
 	}
 	var echo adGroupTargetingWire
 	if jerr := json.Unmarshal(resp.Data, &echo); jerr != nil {
