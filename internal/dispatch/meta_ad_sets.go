@@ -26,7 +26,7 @@ var (
 func (d *MetaDispatcher) metaAdSetScope(ctx context.Context, op, projectID string, platform model.Provider, campaign *model.Campaign) (*meta.Client, string, error) {
 	created := metaCreationAccountID(campaign)
 	if created == "" {
-		return nil, "", fmt.Errorf("%s: campaign %s does not record which ad account it was created under, so its ad sets cannot be resolved against any account: %w",
+		return nil, "", fmt.Errorf("%s: campaign %s does not record which ad account it was created under, so it cannot be resolved against any account: %w",
 			op, campaign.PlatformCampaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
 	}
 	res, creds, err := d.resolveMetaCredentials(ctx, projectID, platform, d.creds.existingResolver(created))
