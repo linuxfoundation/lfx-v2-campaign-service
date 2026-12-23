@@ -78,6 +78,10 @@ func TestReplaceAdGroupTargetingMembers_AmbiguousEchoIsUnconfirmed(t *testing.T)
 		"duplicated id":         `{"data":{"id":"t5_other","id":"t5_ag"}}`,
 		"case-folded collision": `{"data":{"ID":"t5_other","id":"t5_ag"}}`,
 		"duplicated member":     `{"data":{"id":"t5_ag","targeting":{"geolocations":["US"],"geolocations":["CA"]}}}`,
+		// #910: a duplicated envelope "data" is refused BEFORE the null-data fast path, so a
+		// trailing null cannot hide a conflicting acknowledgement, nor a leading one precede it.
+		"duplicated data, last null":  `{"data":{"id":"t5_ag","targeting":{"geolocations":["US"]}},"data":null}`,
+		"duplicated data, first null": `{"data":null,"data":{"id":"t5_ag","targeting":{"geolocations":["CA"]}}}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, _ := budgetTestClient(t, http.StatusOK, echo)
@@ -90,5 +94,12 @@ func TestReplaceAdGroupTargetingMembers_AmbiguousEchoIsUnconfirmed(t *testing.T)
 	c, _ := budgetTestClient(t, http.StatusOK, `{"data":{"id":"t5_ag","targeting":{"geolocations":["CA"]}}}`)
 	if err := c.ReplaceAdGroupTargetingMembers(context.Background(), "t5_ag", base, set); err != nil {
 		t.Fatalf("clean echo: %v", err)
+	}
+	// A single null (or absent) data is a bare acknowledgement, left to the caller's re-read.
+	for _, echo := range []string{`{"data":null}`, `{}`} {
+		c, _ := budgetTestClient(t, http.StatusOK, echo)
+		if err := c.ReplaceAdGroupTargetingMembers(context.Background(), "t5_ag", base, set); err != nil {
+			t.Fatalf("null echo %s: %v", echo, err)
+		}
 	}
 }

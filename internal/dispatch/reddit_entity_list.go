@@ -54,7 +54,9 @@ type redditListPlan struct {
 //   - A row recording none (an adopted campaign) is an empty list with a reason, and no request
 //     is made at all.
 //   - At most maxRedditListedEntities are listed and read; Truncated reports the rest.
-//   - Provenance (verifyRedditAccountMatch) refuses the whole read (ErrCampaignAccountMismatch).
+//   - Provenance (verifyRedditAccountMatch) refuses the whole read (ErrCampaignAccountMismatch),
+//     and so does a connection account id that cannot address a request
+//     (ErrConnectionNotUsable, #910): that is the connection's fault, not any one entity's.
 //   - Each entity is then read on its own: a failed read, a timeout, a response naming no ad
 //     account or an unrecognised status is an "unknown" entry; one Reddit reports under another
 //     ad account, under another or no campaign, or (for an ad) under another or no ad group is a
@@ -75,7 +77,7 @@ func (d *RedditDispatcher) ListRedditCampaignEntities(ctx context.Context, proje
 	if len(plan) > maxRedditListedEntities {
 		plan, out.Truncated = plan[:maxRedditListedEntities], true
 	}
-	client, err := d.resolveRedditClient(ctx, projectID, platform, d.creds.existingResolver(redditCreationAccountID(campaign)))
+	client, res, err := d.resolveRedditClientWithCreds(ctx, projectID, platform, d.creds.existingResolver(redditCreationAccountID(campaign)))
 	if err != nil {
 		return nil, err
 	}
@@ -83,7 +85,14 @@ func (d *RedditDispatcher) ListRedditCampaignEntities(ctx context.Context, proje
 		return nil, err
 	}
 	for _, p := range plan {
-		out.Entities = append(out.Entities, readRedditListEntry(ctx, client, campaign.PlatformCampaignID, p))
+		e := readRedditListEntry(ctx, client, campaign.PlatformCampaignID, p)
+		// The connection's own account id cannot address a request: every entity would fail the
+		// same way, and it is the connection's fault, not the entity's, so the whole read is
+		// refused as the levers refuse it (#910).
+		if uerr := redditEntityReadAccountUnusable(res, op, e.Err); uerr != nil {
+			return nil, uerr
+		}
+		out.Entities = append(out.Entities, e)
 	}
 	out.ReadAt = time.Now().UTC()
 	return out, nil

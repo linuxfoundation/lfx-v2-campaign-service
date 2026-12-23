@@ -157,6 +157,12 @@ func TestReddit_ReadTargeting_Editability(t *testing.T) {
 		{"status unreported", redditBudgetCampaign(), rtuSinglePath, rtuAdGroup("t5_ag", "t3_c", rtuTargeting(`"communities":["golang"],"geolocations":["US"]`)),
 			`{"data":{"id":"t3_c","ad_account_id":"t2_acct"}}`,
 			map[string]string{reddit.MemberCommunities: "status", reddit.MemberInterests: "status", reddit.MemberGeolocations: "status", reddit.MemberExcludedGeolocations: "status"}, false, "status"},
+		{"status blank", redditBudgetCampaign(), rtuSinglePath, rtuAdGroup("t5_ag", "t3_c", rtuTargeting(`"communities":["golang"],"geolocations":["US"]`)),
+			`{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":""}}`,
+			map[string]string{reddit.MemberCommunities: "does not recognise", reddit.MemberInterests: "does not recognise", reddit.MemberGeolocations: "does not recognise", reddit.MemberExcludedGeolocations: "does not recognise"}, false, "does not recognise"},
+		{"status unrecognised", redditBudgetCampaign(), rtuSinglePath, rtuAdGroup("t5_ag", "t3_c", rtuTargeting(`"communities":["golang"],"geolocations":["US"]`)),
+			`{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":"active"}}`,
+			map[string]string{reddit.MemberCommunities: "does not recognise", reddit.MemberInterests: "does not recognise", reddit.MemberGeolocations: "does not recognise", reddit.MemberExcludedGeolocations: "does not recognise"}, false, "does not recognise"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
