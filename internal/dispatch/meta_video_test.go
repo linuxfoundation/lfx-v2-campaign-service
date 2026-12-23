@@ -172,7 +172,6 @@ func TestMeta_DispatchVideoAssetBecomesAVideoAd(t *testing.T) {
 
 // assetsByID serves a different stored asset per id, for a variant that names two.
 type assetsByID struct {
-	fakeCreativeAssets
 	byID map[string]*model.CreativeAsset
 }
 
