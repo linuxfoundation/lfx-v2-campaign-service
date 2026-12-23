@@ -46,10 +46,11 @@ func (c *Client) GetSpendingLimit(ctx context.Context, accountID string) (*Spend
 		return fmt.Errorf("read meta account spending limit: %w", &transportError{Method: http.MethodGet, Path: path, Err: errors.New(reason)})
 	}
 	var w struct {
-		ID       string  `json:"id"`
-		Currency string  `json:"currency"`
-		Cap      *string `json:"spend_cap"`
-		Spent    *string `json:"amount_spent"`
+		ID       string `json:"id"`
+		Currency string `json:"currency"`
+		// graphID takes a decimal string or a JSON number.
+		Cap   *graphID `json:"spend_cap"`
+		Spent *graphID `json:"amount_spent"`
 	}
 	if err := json.Unmarshal(raw, &w); err != nil {
 		return nil, unusable("the account is not of the expected shape")
@@ -64,7 +65,7 @@ func (c *Client) GetSpendingLimit(ctx context.Context, accountID string) (*Spend
 	if w.Spent == nil {
 		return nil, unusable("amount_spent is missing")
 	}
-	spent, ok := accountMinorUnits(*w.Spent)
+	spent, ok := accountMinorUnits(string(*w.Spent))
 	if !ok {
 		return nil, unusable("amount_spent is not a whole number of minor units")
 	}
@@ -73,7 +74,7 @@ func (c *Client) GetSpendingLimit(ctx context.Context, accountID string) (*Spend
 	if w.Cap == nil {
 		return out, nil
 	}
-	limit, ok := accountMinorUnits(*w.Cap)
+	limit, ok := accountMinorUnits(string(*w.Cap))
 	if !ok {
 		return nil, unusable("spend_cap is not a whole number of minor units")
 	}

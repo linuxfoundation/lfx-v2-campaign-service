@@ -27,6 +27,8 @@ func TestGetSpendingLimit(t *testing.T) {
 			&SpendingLimit{Currency: "USD", Limit: f(1), Spent: 2.5, Remaining: f(0)}, ""},
 		{"no limit", `{"id":"act_777","currency":"USD","spend_cap":"0","amount_spent":"250"}`, &SpendingLimit{Currency: "USD", Spent: 2.5}, ""},
 		{"limit not reported", `{"id":"act_777","currency":"USD","amount_spent":"250"}`, &SpendingLimit{Currency: "USD", Spent: 2.5}, ""},
+		{"numbers", `{"id":"act_777","currency":"USD","spend_cap":500,"amount_spent":200}`,
+			&SpendingLimit{Currency: "USD", Limit: f(5), Spent: 2, Remaining: f(3)}, ""},
 		{"another account", `{"id":"act_778","currency":"USD","amount_spent":"250"}`, nil, "names another account"},
 		{"unknown currency", `{"id":"act_777","currency":"ZZZ","amount_spent":"250"}`, nil, "currency"},
 		{"no spend", `{"id":"act_777","currency":"USD","spend_cap":"100"}`, nil, "amount_spent is missing"},

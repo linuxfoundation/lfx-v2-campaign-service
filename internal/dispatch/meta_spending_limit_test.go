@@ -53,9 +53,12 @@ func TestMeta_ReadSpendingLimitLocalRefusals(t *testing.T) {
 	defer srv.Close()
 	noAccount := activeMetaConn(goodMetaCreds)
 	noAccount.AccountID = ""
+	badAccount := activeMetaConn(goodMetaCreds)
+	badAccount.AccountID = "act_7/7"
 	for name, repo := range map[string]connReader{
-		"no connection": fakeConnReader{err: domain.ErrNotFound},
-		"no ad account": fakeConnReader{conn: noAccount},
+		"no connection":        fakeConnReader{err: domain.ErrNotFound},
+		"no ad account":        fakeConnReader{conn: noAccount},
+		"malformed ad account": fakeConnReader{conn: badAccount},
 	} {
 		d := NewMetaDispatcher(repo, identityEncryptor{}, meta.WithBaseURL(srv.URL))
 		if res, called, err := d.ReadMetaSpendingLimit(context.Background(), "cncf", model.ProviderMetaAds); err == nil || called || res != nil {
