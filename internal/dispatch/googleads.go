@@ -381,7 +381,7 @@ type googleAdsConfig struct {
 	// AudienceSegments are optional EXISTING Google Ads audience resource names (GA-4)
 	// — Customer Match user-list resources the caller has already built elsewhere,
 	// not created by this dispatcher. "search" attaches them as observation-only
-	// criteria (see googleads.validateAudienceSegments for the accepted shapes);
+	// criteria (see googleads.validateSearchAudienceSegments for the accepted shapes);
 	// "display" attaches them as TARGETING criteria and requires each to be on the
 	// campaign's own account (#462, googleads.validateDisplayAudienceList). Refused on
 	// every other channel: on "demand-gen" because Google refuses a user list on an
@@ -808,6 +808,13 @@ type googleAdsConfig struct {
 	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
 	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
 	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
+	// PerformanceMaxURLExclusions are pages Performance Max final-URL expansion must not reach
+	// (C11, #1085): {url, match?} with match "contains" (the default) or "equals". PMAX ONLY, and
+	// only with performanceMaxFinalUrlExpansion true. Any non-empty list is refused unless
+	// GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED is "true" (googleAdsPMaxURLExclusionsEnabled); the
+	// channel, expansion and value refusals are the client's preflight's
+	// (googleads.validatePerformanceMaxURLExclusions).
+	PerformanceMaxURLExclusions []googleAdsURLExclusionConfig `json:"performanceMaxUrlExclusions"`
 	// DemandGenChannels names the channels the Demand Gen ad groups serve on (G14):
 	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY. Absent
 	// means all channels. DEMAND GEN ONLY. Any demandGenChannels list at all is refused unless
@@ -1096,6 +1103,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsSearchSegmentsEnabled reports whether this deployment opted in to affinity, in-market
+// and custom segments in a Search create's audienceSegments (C26). Read per call, like the gates
+// above. See constants.EnvGoogleAdsSearchSegmentsEnabled.
+func googleAdsSearchSegmentsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsSearchSegmentsEnabled) == "true"
+}
+
 // googleAdsDisplayContentTargetingEnabled reports whether this deployment opted in to Display
 // placement, topic and keyword targeting at create (C25). Read per call, like the gates above.
 // See constants.EnvGoogleAdsDisplayContentTargetingEnabled.
@@ -1114,6 +1128,36 @@ func googleAdsDisplayManualCPCEnabled() bool {
 // a Performance Max create (C10). Read per call. See constants.EnvGoogleAdsPMaxAgeExclusionsEnabled.
 func googleAdsPMaxAgeExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
+}
+
+// googleAdsPMaxURLExclusionsEnabled reports whether this deployment opted in to URL exclusions
+// on a Performance Max create (C11). Read per call. See constants.EnvGoogleAdsPMaxURLExclusionsEnabled.
+func googleAdsPMaxURLExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxURLExclusionsEnabled) == "true"
+}
+
+// googleAdsURLExclusionConfig is one googleAdsConfig.performanceMaxUrlExclusions entry (C11).
+type googleAdsURLExclusionConfig struct {
+	URL   string `json:"url"`
+	Match string `json:"match"`
+}
+
+// snapshotURLExclusionRedacted is what config_snapshot keeps in place of each URL exclusion's
+// url (C11). A bare path is the common form and can carry a reset or magic-link token, and no
+// reduction keeps a path while dropping a secret in it, so the snapshot keeps the entry and its
+// match but none of the url.
+const snapshotURLExclusionRedacted = "(redacted)"
+
+// googleAdsURLExclusions maps the config entries verbatim; every refusal is the client's.
+func googleAdsURLExclusions(in []googleAdsURLExclusionConfig) []googleads.URLExclusion {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]googleads.URLExclusion, len(in))
+	for i, e := range in {
+		out[i] = googleads.URLExclusion{URL: e.URL, Match: e.Match}
+	}
+	return out
 }
 
 // googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
@@ -1464,6 +1508,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("negativeKeywords on Performance Max is",
 			constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled, "negativeKeywords")
 	}
+	// URL exclusions on Performance Max (C11), on the same terms: any non-empty list, on any
+	// channel, so the refusal never depends on the client's own validation of the values.
+	if len(cfg.PerformanceMaxURLExclusions) > 0 && !googleAdsPMaxURLExclusionsEnabled() {
+		return nil, googleAdsInputDisabled("performanceMaxUrlExclusions is",
+			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
+	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
 	// validation of the values.
@@ -1597,7 +1647,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		Keywords:          googleAdsKeywords(cfg.Keywords),
 		NegativeKeywords:  googleAdsKeywords(cfg.NegativeKeywords),
 		SearchPartners:    cfg.SearchPartners,
-		AudienceSegments:  cfg.AudienceSegments,
+		// The client refuses userInterests and customAudiences in a Search create's
+		// audienceSegments unless this is on (C26).
+		SearchSegments:   googleAdsSearchSegmentsEnabled(),
+		AudienceSegments: cfg.AudienceSegments,
 		// Mapped verbatim once the deployment gate above has passed, as AudienceSegments and
 		// GeoTargets are: the channel fence and the account check are the client's preflight's.
 		DemandGenAudience: cfg.DemandGenAudience,
@@ -1684,6 +1737,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// always "" with the flag off.
 		DisplayResumeOnly:               googleAdsDisplayResumeOnly(ctx, displayResume),
 		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
+		// Mapped verbatim once the gate above has passed (C11); the channel, expansion and value
+		// refusals are the client's preflight's (validatePerformanceMaxURLExclusions).
+		PerformanceMaxURLExclusions: googleAdsURLExclusions(cfg.PerformanceMaxURLExclusions),
 		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
 		// are the client's preflight's (validateFrequencyCap).
 		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
@@ -2651,10 +2707,20 @@ func googleAdsSnapshotConfig(cfg googleAdsConfig) googleAdsConfig {
 		cfg.DemandGenVideoCreative == nil && len(cfg.DemandGenAds) == 0 && len(cfg.DemandGenAdGroups) == 0 &&
 		cfg.PerformanceMaxCreative == nil && cfg.DisplayCreative == nil &&
 		len(cfg.DisplayAdGroups) == 0 && cfg.SearchAssets == nil &&
-		cfg.TrackingURLTemplate == "" && cfg.FinalURLSuffix == "" && len(cfg.URLCustomParameters) == 0 {
+		cfg.TrackingURLTemplate == "" && cfg.FinalURLSuffix == "" && len(cfg.URLCustomParameters) == 0 &&
+		len(cfg.PerformanceMaxURLExclusions) == 0 {
 		return cfg
 	}
 	snapshot := cfg
+	// A URL exclusion (C11) is caller text whose path or query can hold a token, so the copy
+	// keeps none of its url; the full value still reaches Google from cfg.
+	if len(cfg.PerformanceMaxURLExclusions) > 0 {
+		snapshot.PerformanceMaxURLExclusions = make([]googleAdsURLExclusionConfig, len(cfg.PerformanceMaxURLExclusions))
+		copy(snapshot.PerformanceMaxURLExclusions, cfg.PerformanceMaxURLExclusions)
+		for i := range snapshot.PerformanceMaxURLExclusions {
+			snapshot.PerformanceMaxURLExclusions[i].URL = snapshotURLExclusionRedacted
+		}
+	}
 	// The campaign tracking (G34) is caller text that a redirect or a parameter value can put a
 	// token in, so the snapshot keeps its shape, not its values; the full values still reach
 	// Google from cfg.

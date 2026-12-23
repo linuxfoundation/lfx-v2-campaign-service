@@ -309,6 +309,11 @@ const metaLeadFormsPath = "/projects/:projectId/meta-ads/lead-forms"
 // only, and TestMetaPublisherBlockListsIsAMarketingOpsRead pins that.
 const metaPublisherBlockListsPath = "/projects/:projectId/meta-ads/publisher-block-lists"
 
+// metaSpendingLimitPath is the Meta ad account's spending limit (#1036). Its figures cover every
+// foundation's campaigns on the shared Meta ad account, so it is ruled by marketing-ops-api only,
+// and TestMetaSpendingLimitIsAMarketingOpsRead pins that.
+const metaSpendingLimitPath = "/projects/:projectId/meta-ads/spending-limit"
+
 // metaPixelsPath is the Meta pixel list (#834). It lists every foundation's pixels on the shared
 // Meta ad account, so it is ruled by marketing-ops-api only, and TestMetaPixelsIsAMarketingOpsRead
 // pins that.
@@ -355,7 +360,7 @@ const (
 )
 
 // marketingOpsPaths is every path the marketing-ops-api rule must hold, in order, and nothing else.
-var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInCampaignGroupsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath, metaPixelsPath, metaPublisherBlockListsPath}
+var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInCampaignGroupsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath, metaPixelsPath, metaPublisherBlockListsPath, metaSpendingLimitPath}
 
 // ruleBlock isolates one rendered Heimdall rule (from its `- id: "<id>"` line up to
 // the next `- id:` or EOF) so path/authorizer extraction is scoped to a SINGLE rule.
@@ -458,6 +463,13 @@ func TestMetaLeadFormsIsAMarketingOpsRead(t *testing.T) {
 // campaign_manager (executive_director included) must not reach it.
 func TestMetaPublisherBlockListsIsAMarketingOpsRead(t *testing.T) {
 	assertMarketingOpsRead(t, metaPublisherBlockListsPath, "/projects/p1/meta-ads/publisher-block-lists")
+}
+
+// TestMetaSpendingLimitIsAMarketingOpsRead pins the same for the Meta ad account's spending limit
+// (#1036): the figures cover every foundation, so a campaign_manager (executive_director included)
+// must not reach it.
+func TestMetaSpendingLimitIsAMarketingOpsRead(t *testing.T) {
+	assertMarketingOpsRead(t, metaSpendingLimitPath, "/projects/p1/meta-ads/spending-limit")
 }
 
 // TestMetaPixelsIsAMarketingOpsRead pins the same for the Meta pixel list (#834): the shared LF
@@ -1106,6 +1118,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// The Google Ads search theme read and change (#1076) inherit the same briefs match.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-search-themes", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-asset-groups/6543210987/search-themes", true},
+		// The Google Ads ad schedule read and change (#1079) inherit the same briefs match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-schedules", true},
 		// The LinkedIn creative add (cs#1035), the collection path of the same family.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
 		// The LinkedIn campaign archive (cs#1040).
@@ -1150,6 +1164,9 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// The Meta Publisher Block List list (#835): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/publisher-block-lists", true},
 		{"/projects/p1/meta-ads/publisher-block-lists/x", false},
+		// The Meta ad account's spending limit (#1036): a marketing-ops read at the base path only.
+		{"/projects/p1/meta-ads/spending-limit", true},
+		{"/projects/p1/meta-ads/spending-limit/x", false},
 		// The Meta pixel list (#834): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/pixels", true},
 		{"/projects/p1/meta-ads/pixels/x", false},

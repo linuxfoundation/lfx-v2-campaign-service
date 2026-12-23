@@ -1433,6 +1433,11 @@ with the three config fields (`impressionShareLocation`, `impressionSharePercent
 `maxCpcBidLimit`). The bid strategy lever does not pass it, so the live change never offers the
 strategy. `googleads_target_impression_share_test.go` pins the gate and the create payload.
 
+`GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (C26, #1091; `googleAdsSearchSegmentsEnabled`) is passed to
+the client as `CampaignInput.SearchSegments`, whose preflight refuses `userInterests` and
+`customAudiences` names in a Search `audienceSegments` (and `adGroups[].audienceSegments`) unless
+it is exactly `"true"`. No new config field: `googleads_search_segments_test.go` pins both states.
+
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (C9, #1006; `googleAdsDisplayManualCPCEnabled`) is not a
 `Dispatch` refusal: it is passed to the client as `CampaignInput.DisplayManualCPC`, whose preflight
 refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. Each
@@ -1450,6 +1455,13 @@ are not account resources, so the marketing-ops gate leaves them ungated.
 passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends
 `excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
 Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
+
+`GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (C11, #1085; `googleAdsPMaxURLExclusionsEnabled`) gates
+`performanceMaxUrlExclusions` in `Dispatch` and in `PreflightCreate` (a 400 before any job): any
+non-empty list is refused while it is off. On, the entries map verbatim to
+`CampaignInput.PerformanceMaxURLExclusions`. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The snapshot keeps each entry and its match but none of its url, since a bare path can carry a token. `PreflightCreate` also refuses a non-list value or a non-object entry.
+`googleads_pmax_url_exclusions_test.go` pins both.
 
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
@@ -6788,6 +6800,20 @@ re-read, as the location change does, and after an unconfirmed write keeps it fo
 `unconfirmedLockCooldown`, as the asset change does, so a following change cannot plan against a stale
 read. Nothing is persisted.
 
+**Google Ads ad schedule change (C18 / G30, #1079).** `googleads_ad_schedules.go` makes
+`GoogleAdsDispatcher` a `service.GoogleAdSchedulesReader` and `service.GoogleAdSchedulesWriter`, with the
+location change's guards and order. `WriteGoogleAdSchedules` refuses (400) while
+`GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` is not exactly `"true"`; refuses (409) a campaign without
+creation evidence, REMOVED, with no reported status or channel, a channel other than Search, Display,
+Performance Max or Demand Gen, holding an interval that is not ENABLED, or Demand Gen with an interval
+adjusted in Google Ads (an update there is unverified); reads the criteria
+(`ListCampaignAdSchedules`) and plans with `googleads.PlanAdScheduleChange` (400 for the create's ad
+schedule rules or a modifier on Demand Gen). No change sends nothing; otherwise one
+`UpdateCampaignAdSchedules` and a re-read, which must show exactly the planned intervals and modifiers
+or the outcome is unconfirmed (503). The service holds the campaign's write claim across the read,
+mutate and re-read, and after an unconfirmed write keeps it for `unconfirmedLockCooldown`. Nothing is
+persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
@@ -6859,8 +6885,11 @@ be under the connection's account (`ErrCampaignAccountMismatch`), this campaign 
 ad group the row records it in (`ErrRedditEntityNotInCampaign`). ARCHIVED/DELETED is
 `ErrRedditEntityUnwritable`; an unknown status is a plain error. A connection account id that cannot
 address a request (`reddit.ErrInvalidAccountID`) is mapped by `redditEntityReadAccountUnusable` to
-`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A matching status is
-`ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
+`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A non-empty `expected`
+(the caller's optional `expected_status`, #910) must then equal the read's `configured_status`
+exactly, or the call is `ErrRedditEntityStatusChanged` (409) with nothing sent and `beforeWrite`
+never run; it is checked after those refusals, so an unreadable or unrecognised entity keeps its
+answer, and an empty one skips it. A matching status is `ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
 the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`.
 
 `ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's
