@@ -1561,7 +1561,9 @@ account.
 
 Shared with `CreateCampaign`: `createForID` runs `identityjson.Check` on a creative's or an ad's 2xx body,
 so one naming two ids is unconfirmed, never the last id; and `prepareVideos` classifies a failed video
-upload with `ClassifyAdSetWrite`, so a transient 400 (code 1 or 2, `is_transient`) is unconfirmed.
+upload with `ClassifyAdSetWrite`, so a transient 400 (code 1 or 2, `is_transient`) is unconfirmed. `AddAd`
+classifies its image and thumbnail uploads the same way, and an `/adimages` 2xx body with a repeated key is
+unconfirmed.
 
 ## Ad-set end date (`schedule_update.go`, #979)
 

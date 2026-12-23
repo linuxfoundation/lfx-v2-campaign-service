@@ -919,8 +919,8 @@ func (e *APIError) copyEnvelope(g *graphError) {
 	e.ErrorSubcode = g.ErrorSubcode
 	e.blameFields = g.blameFieldSpecs()
 	e.IsTransient = g.IsTransient
-	// Only an envelope the identity check accepted counts as read (see do() and uploadVideo); the
-	// /adimages upload path never sets trusted, and nothing there consults this field.
+	// Only an envelope the identity check accepted counts as read (see do(), uploadVideo and
+	// uploadImageAttempt).
 	e.EnvelopeParsed = g.trusted
 }
 
@@ -942,7 +942,7 @@ type graphError struct {
 	// IsTransient is Graph's own "retrying may succeed" flag. Read only to CLASSIFY a write.
 	IsTransient bool `json:"is_transient"`
 	// trusted records that the raw body this envelope was decoded from passed
-	// identityjson.Check. Set by do(), never decoded.
+	// identityjson.Check. Set by do() and the two uploads, never decoded.
 	trusted bool
 }
 
@@ -4703,7 +4703,9 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 		// cannot cover it: a code-4 throttle arrives as a 400.
 		case json.Unmarshal(raw, &env) == nil && env.Error != nil:
 			// Through copyEnvelope like every do() path, so ErrorSubcode and the blamed
-			// fields survive the upload path too.
+			// fields survive the upload path too. Only a body identityjson accepts may read as a
+			// definite refusal (ClassifyAdSetWrite); the rest describes the failure as before.
+			env.Error.trusted = identityjson.Check(raw) == nil
 			apiErr.copyEnvelope(env.Error)
 			apiErr.Message = env.Error.Message
 			// What parsed is trusted to DESCRIBE the failure, but the body was still short:
@@ -4778,6 +4780,11 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBody)}
 	}
 
+	// Duplicate or case-folded keys decode last-wins, so an untrusted body could name another
+	// image's hash. It confirms nothing, as in uploadVideo.
+	if cerr := identityjson.Check(raw); cerr != nil {
+		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: cerr}
+	}
 	var out adImageUploadResponse
 	if uerr := json.Unmarshal(raw, &out); uerr != nil {
 		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("decode response: %w", uerr)}

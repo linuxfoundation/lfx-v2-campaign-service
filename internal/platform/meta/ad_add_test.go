@@ -135,3 +135,34 @@ func TestNormalizeAdAddCampaign_InstagramOnlyForInstagramPlacements(t *testing.T
 		t.Errorf("a non-numeric identity: %v", err)
 	}
 }
+
+// A video's own thumbnail is an /adimages upload, classified as the image ad's is.
+func TestAddAd_VideoThumbnailUploadOutcome(t *testing.T) {
+	for name, tc := range map[string]struct {
+		code        string
+		unconfirmed bool
+	}{"transient": {"2", true}, "refused": {"100", false}} {
+		t.Run(name, func(t *testing.T) {
+			vs := newVideoServer(t, "ready")
+			next := vs.handler()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/adimages") {
+					_, _ = io.Copy(io.Discard, r.Body)
+					w.WriteHeader(http.StatusBadRequest)
+					_, _ = io.WriteString(w, `{"error":{"message":"no","type":"OAuthException","code":`+tc.code+`}}`)
+					return
+				}
+				next.ServeHTTP(w, r)
+			}))
+			defer srv.Close()
+			v := videoVariant("Keynote")
+			v.ImageBytes, v.ImageMIME = []byte("PNG"), "image/png"
+			var sleeps int32
+			_, err := videoClient(srv.URL, &sleeps).AddAd(context.Background(), adAddInput(v))
+			var ae *AdAddError
+			if !errors.As(err, &ae) || ae.Stage != AdAddMedia || ae.VideoID == "" || ae.ImageUploaded || ae.Unconfirmed != tc.unconfirmed {
+				t.Fatalf("error = %v (%+v)", err, ae)
+			}
+		})
+	}
+}

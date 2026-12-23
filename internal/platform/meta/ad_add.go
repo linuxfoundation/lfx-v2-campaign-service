@@ -261,7 +261,7 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 			return nil, media(video.err, errors.As(video.err, &stage) && stage.ambiguous)
 		}
 		if video.imageErr != nil {
-			return nil, media(video.imageErr, createOutcomeAmbiguous(video.imageErr))
+			return nil, media(video.imageErr, ClassifyAdSetWrite(video.imageErr) == AdSetWriteUnconfirmed)
 		}
 		imageUploaded = video.imageHash != ""
 	case len(v.ImageBytes) > 0:
@@ -269,7 +269,7 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 		_, uerr := uploads.upload(upCtx, c, v.ImageBytes, v.ImageMIME)
 		cancel()
 		if uerr != nil {
-			return nil, media(uerr, createOutcomeAmbiguous(uerr))
+			return nil, media(uerr, ClassifyAdSetWrite(uerr) == AdSetWriteUnconfirmed)
 		}
 		imageUploaded = true
 	}
