@@ -981,7 +981,7 @@ func (d upstreamCapableDispatcher) ListRedditCampaignEntities(context.Context, s
 }
 
 // ToggleRedditEntityStatus implements the Reddit per-entity levers (cs#900) for the same reason.
-func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
+func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, string, MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -1582,7 +1582,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "toggle reddit ad group status",
 			op:   opToggleRedditAdGroupStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAdGroup, "ag1", model.MetaAdSetStatusPaused, nil)
+				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAdGroup, "ag1", model.MetaAdSetStatusPaused, "", nil)
 				return err
 			},
 		},
@@ -1590,7 +1590,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "toggle reddit ad status",
 			op:   opToggleRedditAdStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAd, "ad1", model.MetaAdSetStatusPaused, nil)
+				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAd, "ad1", model.MetaAdSetStatusPaused, "", nil)
 				return err
 			},
 		},

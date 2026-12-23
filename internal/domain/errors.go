@@ -1019,6 +1019,13 @@ var (
 	// pause/resume cannot address it. Nothing was changed; mapped to 409 (cs#900).
 	ErrRedditEntityUnwritable = errors.New("the ad group's or ad's status cannot be changed")
 
+	// ErrRedditEntityStatusChanged refuses a per-entity Reddit status change whose caller sent
+	// expected_status (#910) when Reddit reports another configured_status: the entity changed
+	// after the caller's read, so a call meant only to set or clear the deliberate-pause record
+	// would become a real write. Decided by the pre-write read, before the record or Reddit is
+	// written; mapped to 409.
+	ErrRedditEntityStatusChanged = errors.New("reddit reports another configured_status than the caller expected")
+
 	// ErrRedditAdCreativeUnsupported indicates a creative change of one ad (cs#945) on a campaign
 	// whose platform has no such lever. Decided before any connection work; mapped to 400.
 	ErrRedditAdCreativeUnsupported = errors.New("ad creative changes are supported for Reddit campaigns only")

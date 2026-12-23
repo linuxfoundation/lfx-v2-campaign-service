@@ -239,6 +239,12 @@ type ToggleMetaAdStatusRequestBody struct {
 type ToggleRedditAdGroupStatusRequestBody struct {
 	// Desired configured_status, in Reddit's vocabulary
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optional precondition (#910): the configured_status the caller last read for
+	// this entity (list-reddit-campaign-entities). When sent, the pre-write read
+	// must report exactly this value, or the call is 409 with NOTHING sent to
+	// Reddit and the deliberate-pause record untouched (no ETag bump). Omitted,
+	// the call is unchanged.
+	ExpectedStatus *string `form:"expected_status,omitempty" json:"expected_status,omitempty" xml:"expected_status,omitempty"`
 }
 
 // ToggleRedditAdStatusRequestBody is the type of the
@@ -247,6 +253,12 @@ type ToggleRedditAdGroupStatusRequestBody struct {
 type ToggleRedditAdStatusRequestBody struct {
 	// Desired configured_status, in Reddit's vocabulary
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Optional precondition (#910): the configured_status the caller last read for
+	// this entity (list-reddit-campaign-entities). When sent, the pre-write read
+	// must report exactly this value, or the call is 409 with NOTHING sent to
+	// Reddit and the deliberate-pause record untouched (no ETag bump). Omitted,
+	// the call is unchanged.
+	ExpectedStatus *string `form:"expected_status,omitempty" json:"expected_status,omitempty" xml:"expected_status,omitempty"`
 }
 
 // ToggleLinkedinCreativeStatusRequestBody is the type of the
@@ -23045,7 +23057,8 @@ func NewListRedditCampaignEntitiesPayload(projectID string, briefID string, camp
 // service toggle-reddit-ad-group-status endpoint payload.
 func NewToggleRedditAdGroupStatusPayload(body *ToggleRedditAdGroupStatusRequestBody, projectID string, briefID string, campaignID string, adGroupID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload {
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload{
-		Status: *body.Status,
+		Status:         *body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -23061,7 +23074,8 @@ func NewToggleRedditAdGroupStatusPayload(body *ToggleRedditAdGroupStatusRequestB
 // service toggle-reddit-ad-status endpoint payload.
 func NewToggleRedditAdStatusPayload(body *ToggleRedditAdStatusRequestBody, projectID string, briefID string, campaignID string, adID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload {
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload{
-		Status: *body.Status,
+		Status:         *body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -24197,6 +24211,11 @@ func ValidateToggleRedditAdGroupStatusRequestBody(body *ToggleRedditAdGroupStatu
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
 		}
 	}
+	if body.ExpectedStatus != nil {
+		if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
 	return
 }
 
@@ -24209,6 +24228,11 @@ func ValidateToggleRedditAdStatusRequestBody(body *ToggleRedditAdStatusRequestBo
 	if body.Status != nil {
 		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	if body.ExpectedStatus != nil {
+		if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
 		}
 	}
 	return
