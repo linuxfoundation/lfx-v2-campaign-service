@@ -23,6 +23,8 @@ These rules apply to every endpoint below and reflect platform idioms ([entity-d
 
    The rejection **message is deliberately opaque and identical for every reason** a token is refused; only the status distinguishes the credential from the payload. Naming which check failed tells an attacker what to fix next, so a client must branch on the status, never on the prose. Distinct from both: when the service cannot *perform* the check — no verifier wired, or Heimdall's JWKS unreachable — nothing was established about the token, so that answers **`503`** (retry when the dependency recovers), not `401`.
 
+7. **A repeated JSON key is logged, and refused behind a flag (cs#850).** On the briefs, audiences and audience-builder routes, a body whose object declares a key twice is logged (route, key paths, user agent and whether the caller is a system account or a user; never values or the principal); with `STRICT_JSON_DUPLICATE_KEYS_ENABLED=true` it is a `decode_payload` `400` naming the first repeated key's path, before the service runs.
+
 Resource pseudotypes declared into the global indexer namespace: `campaign_brief` and `campaign`. **Connections are not indexed** — they are singleton per project with no cross-project listing consumer, so they are read directly (not via the Query Service). See [architecture.md](architecture.md) for the full type-name and relation catalog.
 
 ### Brief Lifecycle (Planning Phase)
@@ -4032,7 +4034,11 @@ leadForms?:                     — OPTIONAL lead form (LFXV2-2665). The one ext
                                   `search` AND on `performance-max` (#461), where they are created and
                                   linked to the campaign by the same two requests and the same rules
                                   as on Search; `sitelinks` alone is accepted on `demand-gen` too
-                                  (above). The other four extension fields are SEARCH ONLY. All
+                                  (above). The other four extension fields are SEARCH ONLY, except
+                                  that each is also accepted on `performance-max`, linked the same
+                                  way, while its own flag is exactly "true" (C15, #1102):
+                                  GOOGLE_ADS_PMAX_{CALL,PROMOTION,PRICE,LEAD_FORM}_ASSETS_ENABLED.
+                                  Off, that type is refused on PMax naming its flag. All
                                   seven are REFUSED, not ignored, on every channel that does not take
                                   them. Omitted/empty, no assets are created and the ad serves with
                                   no extensions — the pre-LFXV2-2665 behaviour.
@@ -4685,14 +4691,15 @@ demandGenChannels?:             — OPTIONAL, DEMAND GEN ONLY (G14, #965). The c
                                   ad (image ads have no in-stream format). REFUSED before any
                                   request, `[]` included and on any channel, unless the deployment
                                   sets GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED to exactly `"true"`.
-frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918). At most `impressions` ads
+frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918), and DEMAND GEN while the
+                                  deployment also sets GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED
+                                  to exactly `"true"` (C16, #1106). At most `impressions` ads
   {impressions: number,           of this campaign shown to one user per `timeUnit`, sent as the
    timeUnit: "day"|"week"|        campaign's `frequencyCaps`: one entry keyed level `CAMPAIGN`,
      "month"}                     eventType `IMPRESSION`, timeLength 1. `impressions` is 1 to 1000;
                                   `timeUnit` is exactly `day`, `week` or `month`. A step names the
                                   cap. Omitted sends no field, as before. REFUSED before any request
-                                  on every other `channel` (Demand Gen waits on a validateOnly
-                                  probe: Google's API docs don't document it there), out of range,
+                                  on every other `channel` (Demand Gen without its C16 flag), out of range,
                                   or with another unit. A Display resume (#839) with a cap reads the
                                   campaign's `frequency_caps` and is refused unless they are this
                                   cap. REFUSED before any request, `{}` included and on any

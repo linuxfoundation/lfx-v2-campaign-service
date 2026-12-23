@@ -18,7 +18,7 @@ import (
 // Three more members of the asset oneof assets.go already creates and links.
 // Everything structural — the two mutates, the positional asset/fieldType
 // pairing, the resource-name verification, the channel fence (these three
-// are Search only) — is that file's and is not repeated here. What lives here
+// are Search only, and Performance Max behind their C15 flags) — is that file's and is not repeated here. What lives here
 // is each type's own shape and the validation that has to happen BEFORE the
 // budget mutate.
 //
