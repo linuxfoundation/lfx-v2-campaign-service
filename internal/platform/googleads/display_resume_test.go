@@ -363,7 +363,7 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 				s.mu.Unlock()
 				if acct.adStatus != 0 && adCalls > acct.adStatusAfter {
 					w.WriteHeader(acct.adStatus)
-					_, _ = io.WriteString(w, `{"error":{"code":400,"message":"refused","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure","errors":[{"errorCode":{"policyFindingError":"POLICY_FINDING"},"message":"refused"}]}]}}`)
+					_, _ = io.WriteString(w, `{"error":{"code":400,"message":"refused","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure","errors":[{"errorCode":{"policyFindingError":"POLICY_FINDING"},"message":"refused"}]}]}}`)
 					return
 				}
 				m := resumeRowAdGroupRe.FindSubmatch(body)

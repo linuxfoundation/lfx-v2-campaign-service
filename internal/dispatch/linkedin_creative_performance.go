@@ -19,7 +19,7 @@ import (
 var _ service.CreativePerformanceReader = (*LinkedInDispatcher)(nil)
 
 // ReadCreativePerformance implements service.CreativePerformanceReader for LinkedIn (#917): one Ad
-// Analytics pivot=CREATIVE read of the campaign over the account monitor's trailing `days` window,
+// Analytics pivot=CREATIVE read of the campaign over the account monitor's trailing `days` window (or the caller's dates, #984),
 // filtered by the campaign and its ad account (linkedin.Client.CampaignCreativePerformance), with
 // the cost currency read the way the campaign metrics and audience reads name theirs.
 //
@@ -31,7 +31,7 @@ var _ service.CreativePerformanceReader = (*LinkedInDispatcher)(nil)
 // its creation account is refused (it could name another foundation's campaign on the shared LF
 // credential), and the account the connection resolves to must be the recorded one — all before
 // LinkedIn is read.
-func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, days int) (*model.CampaignCreativePerformance, error) {
+func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, window model.ReadWindow) (*model.CampaignCreativePerformance, error) {
 	const op = "read linkedin creative performance"
 	if err := linkedin.ValidateCampaignID(campaign.PlatformCampaignID); err != nil {
 		return nil, fmt.Errorf("%s: the campaign row's platform campaign id is not a canonical LinkedIn campaign id; re-dispatch the campaign: %w: %w",
@@ -56,7 +56,12 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 	client := d.cachedLinkedInClient(projectID, platform, res, creds, accountID)
 
 	readAt := time.Now().UTC()
-	perf, err := client.CampaignCreativePerformance(ctx, accountID, campaign.PlatformCampaignID, days)
+	var perf *linkedin.CreativePerformance
+	if window.Custom() {
+		perf, err = client.CampaignCreativePerformanceRange(ctx, accountID, campaign.PlatformCampaignID, window.Start, window.End)
+	} else {
+		perf, err = client.CampaignCreativePerformance(ctx, accountID, campaign.PlatformCampaignID, window.Days)
+	}
 	if err != nil {
 		if linkedinConnectionDefect(err) {
 			return nil, res.systemScoped(linkedinExpiry(fmt.Errorf("%s: %w", op, err)))
@@ -67,7 +72,7 @@ func (d *LinkedInDispatcher) ReadCreativePerformance(ctx context.Context, projec
 		CampaignID:         campaign.ID,
 		PlatformCampaignID: campaign.PlatformCampaignID,
 		Platform:           platform,
-		Days:               days,
+		Days:               window.Days,
 		WindowStart:        perf.WindowStart,
 		WindowEnd:          perf.WindowEnd,
 		ReadAt:             readAt,

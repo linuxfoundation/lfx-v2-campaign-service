@@ -112,7 +112,7 @@ func TestListAudiences_QueryAndParsePerKind(t *testing.T) {
 				t.Fatalf("ListAudiences: %v", err)
 			}
 			paths, queries := seen()
-			if len(paths) != 1 || paths[0] != "POST /v23/customers/1234567890/googleAds:search" {
+			if len(paths) != 1 || paths[0] != "POST /v26/customers/1234567890/googleAds:search" {
 				t.Fatalf("requests = %v, want exactly one googleAds:search on the client's customer", paths)
 			}
 			for _, f := range tc.wantQuery {

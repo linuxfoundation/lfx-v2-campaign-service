@@ -49,7 +49,7 @@ func TestSuggestGeoTargetConstants_RequestAndParse(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if gotPath != "/v23/geoTargetConstants:suggest" {
+	if gotPath != "/v26/geoTargetConstants:suggest" {
 		t.Errorf("path = %q", gotPath)
 	}
 	if gotBody["countryCode"] != "US" || gotBody["locale"] != "en" {
@@ -115,7 +115,7 @@ func TestListUserLists_QueryAndParse(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if gotPath != "/v23/customers/1234567890/googleAds:search" {
+	if gotPath != "/v26/customers/1234567890/googleAds:search" {
 		t.Errorf("path = %q", gotPath)
 	}
 	for _, f := range []string{"user_list.resource_name", "user_list.size_for_search", "user_list.eligible_for_search", "user_list.membership_status", "FROM user_list", "ORDER BY user_list.id LIMIT 3"} {

@@ -14002,6 +14002,12 @@ func EncodeGetCampaignCreativePerformanceRequest(encoder func(*http.Request) goa
 		if p.Days != nil {
 			values.Add("days", strconv.Itoa(*p.Days))
 		}
+		if p.StartDate != nil {
+			values.Add("start_date", *p.StartDate)
+		}
+		if p.EndDate != nil {
+			values.Add("end_date", *p.EndDate)
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -14448,6 +14454,12 @@ func EncodeGetCampaignConversionPerformanceRequest(encoder func(*http.Request) g
 		values := req.URL.Query()
 		if p.Days != nil {
 			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		if p.StartDate != nil {
+			values.Add("start_date", *p.StartDate)
+		}
+		if p.EndDate != nil {
+			values.Add("end_date", *p.EndDate)
 		}
 		req.URL.RawQuery = values.Encode()
 		return nil

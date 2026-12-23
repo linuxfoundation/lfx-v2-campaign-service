@@ -285,7 +285,6 @@ func TestGetCampaign_RejectsInvalidAccount(t *testing.T) {
 		AccountConfig{CustomerID: "123-456-7890"}, // dashes: not digits-only
 		WithBaseURL(srv.URL),
 		WithTokenURL(srv.URL+"/token"),
-		WithAPIVersion("v23"),
 	)
 
 	if ref, err := client.GetCampaign(context.Background(), "555"); err == nil {

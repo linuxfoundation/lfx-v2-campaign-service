@@ -1283,6 +1283,15 @@ openssl rand -base64 32
   with a 400 before a job exists. Off, every create sends no
   `creativeSelection` (LinkedIn's default), as before. The chart sets it to
   `"false"` (`app.environment.LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED.value`).
+- `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.objective` `"brand_awareness"` with
+  `linkedInConfig.awarenessGoal` `"reach"` (`MAX_REACH`) or `"impressions"`
+  (`MAX_IMPRESSION`) (#983): LinkedIn's Brand awareness objective, CPM,
+  automatic bidding. Only the exact value `true` enables it; anything else fails
+  closed, and a create naming either is refused with a 400 before a job exists.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_BRAND_AWARENESS_ENABLED.value`); enable it once
+  the paused probe on #983 passes.
 - `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the `linkedInConfig.targeting` facets `ageRanges`,
   `genders` and `yearsOfExperienceRanges` (#975), at create only. Only the

@@ -22,7 +22,7 @@ import (
 // persisted row, so the adapter can enforce provenance and the account-identity invariant before
 // the platform is contacted.
 type CreativePerformanceReader interface {
-	ReadCreativePerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, days int) (*model.CampaignCreativePerformance, error)
+	ReadCreativePerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, window model.ReadWindow) (*model.CampaignCreativePerformance, error)
 }
 
 // opReadCreativePerformance labels the read's upstream latency (recordUpstream).
@@ -39,7 +39,7 @@ const defaultCreativePerformanceDays = 30
 // ReadCampaignCreativePerformance reads one campaign's per-creative delivery from its ad platform
 // (#917). ReadCampaignAdStrength's twin: the same pre-platform guard, call timeout and nil-result
 // guard. A pure read.
-func (o *Orchestrator) ReadCampaignCreativePerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, days int) (*model.CampaignCreativePerformance, error) {
+func (o *Orchestrator) ReadCampaignCreativePerformance(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, window model.ReadWindow) (*model.CampaignCreativePerformance, error) {
 	if campaign == nil || strings.TrimSpace(campaign.PlatformCampaignID) == "" {
 		return nil, ErrCampaignNotProvisioned
 	}
@@ -54,7 +54,7 @@ func (o *Orchestrator) ReadCampaignCreativePerformance(ctx context.Context, proj
 	callCtx, cancel := context.WithTimeout(ctx, metricsCallTimeout)
 	defer cancel()
 	start := time.Now()
-	perf, rerr := reader.ReadCreativePerformance(callCtx, projectID, platform, campaign, days)
+	perf, rerr := reader.ReadCreativePerformance(callCtx, projectID, platform, campaign, window)
 	o.recordUpstream(ctx, platform, opReadCreativePerformance, start, rerr)
 	if rerr != nil {
 		return nil, rerr
@@ -70,13 +70,9 @@ func (o *Orchestrator) ReadCampaignCreativePerformance(ctx context.Context, proj
 // A pure read in both directions, like GetCampaignAdStrength: the platform is never written and
 // the result is never persisted, so there is no If-Match, ETag or index event, and no feature flag.
 func (s *BriefService) GetCampaignCreativePerformance(ctx context.Context, p *briefs.GetCampaignCreativePerformancePayload) (*briefs.CampaignCreativePerformance, error) {
-	days := defaultCreativePerformanceDays
-	if p.Days != nil {
-		days = *p.Days
-	}
-	// The design bounds it; re-checked so the window arithmetic never depends on one caller.
-	if err := validateMonitorDays(days); err != nil {
-		return nil, &briefs.BadRequestError{Code: "400", Message: domain.ErrMonitorDaysInvalid.Error()}
+	window, werr := resolveLinkedInReadWindow(p.Days, p.StartDate, p.EndDate, defaultCreativePerformanceDays, s.now())
+	if werr != nil {
+		return nil, werr
 	}
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
@@ -92,7 +88,7 @@ func (s *BriefService) GetCampaignCreativePerformance(ctx context.Context, p *br
 	if existing.Platform != model.ProviderLinkedInAds {
 		return nil, &briefs.BadRequestError{Code: "400", Message: "creative performance applies to LinkedIn Ads campaigns only"}
 	}
-	perf, rerr := orch.ReadCampaignCreativePerformance(ctx, p.ProjectID, existing.Platform, existing, days)
+	perf, rerr := orch.ReadCampaignCreativePerformance(ctx, p.ProjectID, existing.Platform, existing, window)
 	if rerr != nil {
 		return nil, classifyCreativePerformanceError(ctx, p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, rerr)
 	}

@@ -1690,7 +1690,9 @@ type Service interface {
 	// clicks, CTR, spend, conversions, leads, lead form opens and engagement
 	// (video, landing page, document and total engagement counts, reach and
 	// frequency; #931), over the same trailing `days` window as the account
-	// monitor (UTC days, today included), live from LinkedIn's Ad Analytics API
+	// monitor (UTC days, today included), or the UTC days start_date..end_date
+	// when both are given (#984; at most 6 months back, and reach is then read
+	// only for a range of up to 92 days), live from LinkedIn's Ad Analytics API
 	// with one pivot=CREATIVE request filtered by this campaign and its ad
 	// account, projecting the account monitor's own metrics. A pure read: nothing
 	// is persisted and nothing but the read is sent to LinkedIn, so the read
@@ -1731,21 +1733,22 @@ type Service interface {
 	// Read a LinkedIn campaign's conversions PER CONVERSION RULE (#938):
 	// conversions, post-click and post-view conversions and conversion value for
 	// each rule, with the rule's name, over the same trailing `days` window as the
-	// account monitor (UTC days, today included), live from LinkedIn's Ad
-	// Analytics API with one pivot=CONVERSION request filtered by this campaign
-	// and its ad account. Rule names come from one best-effort read of the ad
-	// account's conversion rules and the currency from the ad account; neither
-	// failing fails the read. A pure read: nothing is persisted and nothing but
-	// the reads is sent to LinkedIn, so it has no feature flag. LinkedIn only: a
-	// campaign on any other platform is **400**. **409** when the campaign is not
-	// provisioned, does not record the ad account it was created under, belongs to
-	// another ad account than the connection, or the connection has no ad account
-	// selected or is not usable. **404** when the project has no connection for
-	// the channel. **500** when the LF system connection is missing or unusable or
-	// credentials cannot be decrypted. **503** when LinkedIn could not be read or
-	// its answer could not be trusted (a repeated key, an element naming no
-	// conversion rule, more than one, or one twice, a count that is not a whole
-	// non-negative number, a next page, or 15,000 elements).
+	// account monitor (UTC days, today included), or the UTC days
+	// start_date..end_date when both are given (#984; at most 6 months back), live
+	// from LinkedIn's Ad Analytics API with one pivot=CONVERSION request filtered
+	// by this campaign and its ad account. Rule names come from one best-effort
+	// read of the ad account's conversion rules and the currency from the ad
+	// account; neither failing fails the read. A pure read: nothing is persisted
+	// and nothing but the reads is sent to LinkedIn, so it has no feature flag.
+	// LinkedIn only: a campaign on any other platform is **400**. **409** when the
+	// campaign is not provisioned, does not record the ad account it was created
+	// under, belongs to another ad account than the connection, or the connection
+	// has no ad account selected or is not usable. **404** when the project has no
+	// connection for the channel. **500** when the LF system connection is missing
+	// or unusable or credentials cannot be decrypted. **503** when LinkedIn could
+	// not be read or its answer could not be trusted (a repeated key, an element
+	// naming no conversion rule, more than one, or one twice, a count that is not
+	// a whole non-negative number, a next page, or 15,000 elements).
 	GetCampaignConversionPerformance(context.Context, *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error)
 	// Read a Google Ads campaign's BID STRATEGY and target (G27, #954): Google's
 	// bidding_strategy_type, the create path's name for it, the target CPA or
@@ -2327,11 +2330,13 @@ type CampaignConversionPerformance struct {
 	PlatformCampaignID string
 	// The campaign's platform
 	Platform string
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days int
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart string
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd string
 	// ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when
 	// it could not be read; a failed currency read never fails the rules.
@@ -2550,42 +2555,43 @@ type CampaignCreateInput struct {
 	// so conversions also require global_marketing_ops on the project (403; 503
 	// when the check cannot be made). LINKEDIN OBJECTIVE (#582): linkedInConfig
 	// takes an optional `objective`, "traffic" or "conversions" (exact,
-	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS), or
-	// "engagement" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy
-	// decides as before (automatic: objectiveType WEBSITE_VISIT,
-	// optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a manual
-	// CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered
-	// with automatic bidding only. "conversions" is objectiveType
-	// WEBSITE_CONVERSION: with manual bidding it is the manual create unchanged
-	// (optimizationTargetType NONE, costType CPC, unitCost = bidAmount); with
-	// automatic bidding (LinkedIn's Maximum delivery) it is optimizationTargetType
-	// MAX_CONVERSION with costType CPM and no unitCost, and REQUIRES a non-empty
-	// linkedInConfig.conversions, because LinkedIn will not activate a
-	// MAX_CONVERSION campaign until a conversion is associated with it: the
-	// campaign is created PAUSED and the conversions associated right after it, so
-	// it inherits the conversions gates (LINKEDIN_ADS_CONVERSIONS_ENABLED and
-	// global_marketing_ops). If an association then fails the campaign is
-	// created_degraded with the step to associate the conversion in Campaign
-	// Manager before activating. Both conversions shapes have the Conversions name
-	// segment; a same-name campaign of the other bidding mode (manual NONE /
-	// ENHANCED_CONVERSION versus automated) is never reused. update-campaign-bid
-	// answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has
-	// no manual bid. Refused with a 400 before any job exists: an objective that
-	// is not one of the four strings above (an explicit null, "", a number,
-	// another word or casing), "traffic" with manual bidding, and "conversions"
-	// with automatic bidding and no conversions. LINKEDIN TARGET COST (#674):
-	// linkedInConfig.bidding alone also takes an optional `targetAmount` (USD,
-	// whole cents, greater than zero, at most 1,000,000), automatic bidding's
-	// target: it is sent as the campaign's unitCost beside the automated
-	// optimizationTargetType (MAX_CLICK, or MAX_CONVERSION with objective
-	// "conversions"), with costType CPM. Omitted, nothing changes. The campaign is
-	// recorded as automatic, so update-campaign-bid answers 409 for it and never
-	// rewrites the target. Refused with a 400 before any job exists: targetAmount
-	// while LINKEDIN_ADS_TARGET_COST_ENABLED is not "true", with strategy
-	// "manual", null or not a number, or an amount that is not a whole number of
-	// cents above zero. It is an unknown bidding field on every other platform.
-	// LINKEDIN DAILY CAP (#584): with lifetimeBudget true, linkedInConfig takes an
-	// optional `dailyCapUsd` (USD), sent as the campaign's dailyBudget beside its
+	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS),
+	// "engagement" (#836, see LINKEDIN ENGAGEMENT), or "brand_awareness" (#983,
+	// see LINKEDIN BRAND AWARENESS). Omitted, the bidding strategy decides as
+	// before (automatic: objectiveType WEBSITE_VISIT, optimizationTargetType
+	// MAX_CLICK; manual: WEBSITE_CONVERSION with a manual CPC). "traffic" is
+	// WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered with automatic
+	// bidding only. "conversions" is objectiveType WEBSITE_CONVERSION: with manual
+	// bidding it is the manual create unchanged (optimizationTargetType NONE,
+	// costType CPC, unitCost = bidAmount); with automatic bidding (LinkedIn's
+	// Maximum delivery) it is optimizationTargetType MAX_CONVERSION with costType
+	// CPM and no unitCost, and REQUIRES a non-empty linkedInConfig.conversions,
+	// because LinkedIn will not activate a MAX_CONVERSION campaign until a
+	// conversion is associated with it: the campaign is created PAUSED and the
+	// conversions associated right after it, so it inherits the conversions gates
+	// (LINKEDIN_ADS_CONVERSIONS_ENABLED and global_marketing_ops). If an
+	// association then fails the campaign is created_degraded with the step to
+	// associate the conversion in Campaign Manager before activating. Both
+	// conversions shapes have the Conversions name segment; a same-name campaign
+	// of the other bidding mode (manual NONE / ENHANCED_CONVERSION versus
+	// automated) is never reused. update-campaign-bid answers 409 for an automatic
+	// conversions campaign, as for MAX_CLICK: it has no manual bid. Refused with a
+	// 400 before any job exists: an objective that is not one of the five strings
+	// above (an explicit null, "", a number, another word or casing), "traffic"
+	// with manual bidding, and "conversions" with automatic bidding and no
+	// conversions. LINKEDIN TARGET COST (#674): linkedInConfig.bidding alone also
+	// takes an optional `targetAmount` (USD, whole cents, greater than zero, at
+	// most 1,000,000), automatic bidding's target: it is sent as the campaign's
+	// unitCost beside the automated optimizationTargetType (MAX_CLICK, or
+	// MAX_CONVERSION with objective "conversions"), with costType CPM. Omitted,
+	// nothing changes. The campaign is recorded as automatic, so
+	// update-campaign-bid answers 409 for it and never rewrites the target.
+	// Refused with a 400 before any job exists: targetAmount while
+	// LINKEDIN_ADS_TARGET_COST_ENABLED is not "true", with strategy "manual", null
+	// or not a number, or an amount that is not a whole number of cents above
+	// zero. It is an unknown bidding field on every other platform. LINKEDIN DAILY
+	// CAP (#584): with lifetimeBudget true, linkedInConfig takes an optional
+	// `dailyCapUsd` (USD), sent as the campaign's dailyBudget beside its
 	// totalBudget, on LinkedIn's continuous schedule (no campaign end; the event's
 	// campaign group carries it, and a create that cannot keep the shared group
 	// ending at the campaign's end is refused). Refused with a 400 before any job
@@ -2653,7 +2659,15 @@ type CampaignCreateInput struct {
 	// and LinkedIn applies its default (OPTIMIZED), as every create always has.
 	// Refused with a 400 before any job exists: a value that is not a string, any
 	// other value (spelled exactly as above), and any value while the deployment
-	// has not set LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to "true". REDDIT
+	// has not set LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to "true". LINKEDIN BRAND
+	// AWARENESS (#983): linkedInConfig.objective "brand_awareness" with the
+	// required linkedInConfig.awarenessGoal, "reach" (MAX_REACH) or "impressions"
+	// (MAX_IMPRESSION), creates a BRAND_AWARENESS campaign, costType CPM,
+	// automatic bidding, name segment Awareness. Image and video take either goal,
+	// carousel impressions only. Refused with a 400 before any job exists: either
+	// field while the deployment has not set LINKEDIN_ADS_BRAND_AWARENESS_ENABLED
+	// to "true", a missing, misspelled or non-string goal, a goal with another
+	// objective, text, document or boost, a manual bid and targetAmount. REDDIT
 	// CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event
 	// a conversions campaign optimizes toward, sent as the campaign's and the ad
 	// group's optimization_goal: PURCHASE, SIGN_UP, LEAD, PAGE_VISIT,
@@ -3297,11 +3311,13 @@ type CampaignCreativePerformance struct {
 	PlatformCampaignID string
 	// The campaign's platform
 	Platform string
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days int
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart string
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd string
 	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
 	// account. ABSENT when it could not be read; a failed currency read never
@@ -4491,8 +4507,22 @@ type GetCampaignConversionPerformancePayload struct {
 	// Campaign UUID
 	CampaignID string
 	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
-	// when omitted.
+	// when omitted. With start_date/end_date, leave it out; days, which stays
+	// 7-90, is accepted there only when it equals the range's length (400
+	// otherwise).
 	Days *int
+	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// end_date and without days (or with days equal to the range's length, for a
+	// range of 7-90 days), for a custom range instead of the trailing days. 400
+	// when it is not before end_date (LinkedIn needs the end after the start, so a
+	// range covers at least 2 days), or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
+	StartDate *string
+	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
+	EndDate *string
 }
 
 // GetCampaignConversionsByActionPayload is the payload type of the
@@ -4525,8 +4555,22 @@ type GetCampaignCreativePerformancePayload struct {
 	// Campaign UUID
 	CampaignID string
 	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
-	// when omitted.
+	// when omitted. With start_date/end_date, leave it out; days, which stays
+	// 7-90, is accepted there only when it equals the range's length (400
+	// otherwise).
 	Days *int
+	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// end_date and without days (or with days equal to the range's length, for a
+	// range of 7-90 days), for a custom range instead of the trailing days. 400
+	// when it is not before end_date (LinkedIn needs the end after the start, so a
+	// range covers at least 2 days), or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
+	StartDate *string
+	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
+	EndDate *string
 }
 
 // GetCampaignMetricsPayload is the payload type of the

@@ -108,7 +108,6 @@ func reachClient(t *testing.T, srv *httptest.Server, loginCustomerID string) *Cl
 		AccountConfig{CustomerID: "1234567890", LoginCustomerID: loginCustomerID, Label: "Test"},
 		WithBaseURL(srv.URL),
 		WithTokenURL(srv.URL+"/token"),
-		WithAPIVersion("v23"),
 		WithClock(func() time.Time { return time.Unix(0, 0) }),
 	)
 }

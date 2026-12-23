@@ -26,7 +26,7 @@ import (
 // an operator reads, and Truncated says when the campaign had more.
 const maxSearchTermRows = 200
 
-// Search term targeting statuses: Google's SearchTermTargetingStatusEnum (v23). A value outside
+// Search term targeting statuses: Google's SearchTermTargetingStatusEnum (v23; unchanged at v26). A value outside
 // it, UNSPECIFIED, or an omitted one is reported as UNKNOWN, so the API can declare a closed
 // enum without a new upstream value failing the whole response.
 const (

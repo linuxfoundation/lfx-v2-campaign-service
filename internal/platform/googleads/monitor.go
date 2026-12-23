@@ -111,7 +111,7 @@ type monitorGaqlRow struct {
 	} `json:"metrics"`
 }
 
-// campaignPrimaryStatusValues is Google's CampaignPrimaryStatusEnum (v23). A value outside it is
+// campaignPrimaryStatusValues is Google's CampaignPrimaryStatusEnum (v23; unchanged at v26). A value outside it is
 // reported as UNKNOWN rather than passed through, so the API can declare a closed enum without a
 // new upstream value failing the whole response.
 var campaignPrimaryStatusValues = map[string]struct{}{

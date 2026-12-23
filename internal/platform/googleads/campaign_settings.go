@@ -142,16 +142,18 @@ type gaqlSettingsRow struct {
 // settingsQueryFields is the SELECT list for the settings readback, kept as one
 // constant so the query and the tests that assert on it cannot drift apart.
 //
-// EVERY field name here is VERSION-SCOPED to v23 (googleAdsAPIVersion, client.go). That
-// is not a formality: campaign.start_date_time / end_date_time are v23 spellings of
-// fields that were start_date / end_date through v22, and Google has continued moving
-// this surface — target_cpa.* left the selectable set in v25. Bumping the client's API
-// version requires re-checking this list against that version's field reference rather
-// than assuming it carries over.
+// EVERY field name here is VERSION-SCOPED to googleAdsAPIVersion (client.go). That is
+// not a formality: campaign.start_date_time / end_date_time are v23 spellings of fields
+// that were start_date / end_date through v22. Bumping the client's API version requires
+// re-checking this list against that version's field reference rather than assuming it
+// carries over. Re-checked at v26 (#996, 2026-12-22): every field below is Selectable in
+// the v26 campaign field reference, campaign.target_cpa.target_cpa_micros included (an
+// earlier note here said target_cpa.* left the selectable set in v25; no release note says
+// so and the v25 and v26 references still list it).
 //
 // campaign_budget is an ATTRIBUTED RESOURCE of campaign (verified against Google's v23
-// field reference), which is what lets its fields be selected in a `FROM campaign`
-// query at all. Attribution is not segmentation: unlike a segments.* field it does not
+// field reference, and still listed as one at v26), which is what lets its fields be
+// selected in a `FROM campaign` query at all. Attribution is not segmentation: unlike a segments.* field it does not
 // multiply rows, so the at-most-one-row expectation below still holds.
 //
 // Deliberately selects NO metrics.* and NO segments.* field. Adding one would segment
@@ -178,7 +180,7 @@ const settingsQueryFields = "campaign.id, campaign.name, campaign.status, campai
 	"campaign_budget.explicitly_shared"
 
 // budgetPeriodDaily and budgetPeriodCustom are the two REAL values of Google's v23
-// BudgetPeriodEnum. The enum also has UNKNOWN/UNSPECIFIED, which are deliberately not named
+// BudgetPeriodEnum (unchanged at v26). The enum also has UNKNOWN/UNSPECIFIED, which are deliberately not named
 // here: only a period that names one of these two can contradict a budget amount field.
 const (
 	budgetPeriodDaily  = "DAILY"

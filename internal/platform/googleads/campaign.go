@@ -1087,7 +1087,10 @@ type campaignBudgetCreate struct {
 // with FieldError.REQUIRED, and since 2026-04-01 an account with any undeclared
 // campaign has ALL mutate calls rejected with
 // MutateError.EU_POLITICAL_ADVERTISING_DECLARATION_REQUIRED. These are non-political
-// ad campaigns, so we declare DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING.
+// ad campaigns, so we declare DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING. v26 makes the
+// field optional for some campaigns that do not target the EU; it is still sent on
+// every create, because it remains required for the ones that do and sending it is
+// always accepted.
 //
 // networkSettings must be set for a SEARCH create: a Campaign that targets NO network
 // (which is what an omitted networkSettings resolves to — proto3 bools default false)
