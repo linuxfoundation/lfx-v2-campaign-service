@@ -100,6 +100,20 @@ func (a *metaAddAPI) writes() []string {
 	return out
 }
 
+// requests is every request so far, in order.
+func (a *metaAddAPI) requests() []string {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return slices.Clone(a.log)
+}
+
+// body is the last JSON body sent to a "METHOD path" entry.
+func (a *metaAddAPI) body(key string) map[string]any {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+	return a.bodies[key]
+}
+
 const metaAddSnapshotJSON = `{"objective":"traffic","callToAction":"SIGN_UP","instagramUserId":"17840000000000001","variants":[{"Headline":"H"}]}`
 
 func metaAddRow() *model.Campaign {
@@ -154,10 +168,10 @@ func TestMeta_AddMetaAd_ImageAdIsBuiltAsTheCreateBuildsOne(t *testing.T) {
 		t.Errorf("result = %+v, want %+v", *got, want)
 	}
 	wantLog := []string{"GET /555", "GET /888", "GET /888/ads", "POST /act_777/adimages", "POST /act_777/adcreatives", "POST /act_777/ads"}
-	if !slices.Equal(api.log, wantLog) {
-		t.Errorf("requests = %v, want %v", api.log, wantLog)
+	if !slices.Equal(api.requests(), wantLog) {
+		t.Errorf("requests = %v, want %v", api.requests(), wantLog)
 	}
-	creative := api.bodies["POST /act_777/adcreatives"]
+	creative := api.body("POST /act_777/adcreatives")
 	spec, _ := creative["object_story_spec"].(map[string]any)
 	link, _ := spec["link_data"].(map[string]any)
 	cta, _ := link["call_to_action"].(map[string]any)
@@ -169,7 +183,7 @@ func TestMeta_AddMetaAd_ImageAdIsBuiltAsTheCreateBuildsOne(t *testing.T) {
 	if u, _ := link["link"].(string); !strings.Contains(u, "utm_content=variant-3") || !strings.Contains(u, "a=1") || !strings.HasPrefix(u, "https://events.example.org/register?") {
 		t.Errorf("link = %v", link["link"])
 	}
-	ad := api.bodies["POST /act_777/ads"]
+	ad := api.body("POST /act_777/ads")
 	if ad["name"] != "KubeCon EU - Ad 3" || ad["adset_id"] != "888" || ad["status"] != "PAUSED" || fmt.Sprint(ad["creative"]) != "map[creative_id:7001]" {
 		t.Errorf("ad = %v", ad)
 	}
@@ -184,10 +198,10 @@ func TestMeta_AddMetaAd_ActivateAndReplaceReadFirst(t *testing.T) {
 	}
 	// The old ad is only read here: the service pauses it through the per-ad lever.
 	wantLog := []string{"GET /555", "GET /888", "GET /901", "GET /888/ads", "POST /act_777/adcreatives", "POST /act_777/ads", "POST /903"}
-	if !slices.Equal(api.log, wantLog) {
-		t.Errorf("requests = %v, want %v", api.log, wantLog)
+	if !slices.Equal(api.requests(), wantLog) {
+		t.Errorf("requests = %v, want %v", api.requests(), wantLog)
 	}
-	if b := api.bodies["POST /903"]; len(b) != 1 || b["status"] != "ACTIVE" {
+	if b := api.body("POST /903"); len(b) != 1 || b["status"] != "ACTIVE" {
 		t.Errorf("activate body = %v", b)
 	}
 }
@@ -200,7 +214,7 @@ func TestMeta_AddMetaAd_Video(t *testing.T) {
 	if err != nil || got.VideoID != "9100" {
 		t.Fatalf("AddMetaAd = %+v, %v", got, err)
 	}
-	spec, _ := api.bodies["POST /act_777/adcreatives"]["object_story_spec"].(map[string]any)
+	spec, _ := api.body("POST /act_777/adcreatives")["object_story_spec"].(map[string]any)
 	data, _ := spec["video_data"].(map[string]any)
 	if data["video_id"] != "9100" || data["image_url"] != "https://scontent.example/t.jpg?sig=SECRET" || spec["link_data"] != nil {
 		t.Errorf("object_story_spec = %v", spec)
@@ -222,10 +236,10 @@ func TestMeta_AddMetaAd_LeadFormCampaign(t *testing.T) {
 	if _, err := runMetaAdd(t, api, leadFormRow(), metaAddBrief(), metaAdd(), nil); err != nil {
 		t.Fatalf("AddMetaAd: %v", err)
 	}
-	if !slices.Contains(api.log, "GET /4242") {
-		t.Errorf("the lead form was not read: %v", api.log)
+	if !slices.Contains(api.requests(), "GET /4242") {
+		t.Errorf("the lead form was not read: %v", api.requests())
 	}
-	if raw, _ := json.Marshal(api.bodies["POST /act_777/adcreatives"]); !strings.Contains(string(raw), `"value":{"lead_gen_form_id":"4242"}`) {
+	if raw, _ := json.Marshal(api.body("POST /act_777/adcreatives")); !strings.Contains(string(raw), `"value":{"lead_gen_form_id":"4242"}`) {
 		t.Errorf("creative = %s", raw)
 	}
 }
@@ -333,8 +347,8 @@ func TestMeta_AddMetaAd_RefusalsWriteNothing(t *testing.T) {
 			if w := api.writes(); len(w) != 0 || errors.As(err, &we) {
 				t.Errorf("a refusal wrote %v (%v)", w, err)
 			}
-			if tc.reads == 0 && len(api.log) != 0 {
-				t.Errorf("Meta was contacted: %v", api.log)
+			if tc.reads == 0 && len(api.requests()) != 0 {
+				t.Errorf("Meta was contacted: %v", api.requests())
 			}
 		})
 	}
@@ -394,5 +408,32 @@ func TestMeta_AddMetaAd_ThumbnailURLIsScrubbed(t *testing.T) {
 	var we *model.MetaAdAddWriteError
 	if !errors.As(err, &we) || we.VideoID != "9100" || we.Stage != model.MetaAdAddCreative || strings.Contains(err.Error(), "SECRET") {
 		t.Fatalf("error = %v (%+v)", err, we)
+	}
+}
+
+// An unparsed answer to the ACTIVE write does not reach the error text, which is logged.
+func TestMeta_AddMetaAd_ActivateErrorCarriesNoRawBody(t *testing.T) {
+	metaAddFlags(t)
+	api := &metaAddAPI{answers: map[string]metaAddAnswer{"POST /903": {502, `<html>proxy page RAWBODY</html>`}}}
+	_, err := runMetaAdd(t, api, metaAddRow(), metaAddBrief(), metaAdd(func(a *model.MetaAdAdd) { a.Activate = true }), nil)
+	var we *model.MetaAdAddWriteError
+	if !errors.As(err, &we) || we.Stage != model.MetaAdAddActivate || !we.Unconfirmed || strings.Contains(err.Error(), "RAWBODY") || !strings.Contains(err.Error(), "502") {
+		t.Fatalf("error = %v (%+v)", err, we)
+	}
+}
+
+// No room in the shared asset memory is this service's state, not an invalid ad.
+func TestMeta_AddMetaAd_NoAssetMemoryIsBusy(t *testing.T) {
+	metaAddFlags(t)
+	api := &metaAddAPI{}
+	d := NewMetaDispatcher(fakeConnReader{conn: activeMetaConn(goodMetaCreds)}, identityEncryptor{}, meta.WithBaseURL(api.start(t)))
+	d.SetCreativeAssetRepo(&fakeCreativeAssets{asset: metaAddImage})
+	budget := NewAssetReserver(MaxConcurrentVariantAssetBytes, testAssetContentionWait)
+	holdWholeAssetBudget(t, budget)
+	d.SetAssetReserver(budget)
+	_, err := d.AddMetaAd(context.Background(), "cncf", model.ProviderMetaAds, metaAddRow(), metaAddBrief(),
+		metaAdd(func(a *model.MetaAdAdd) { a.ImageAssetID = metaVideoAssetID }))
+	if !errors.Is(err, domain.ErrMetaAdAddBusy) || errors.Is(err, domain.ErrMetaAdAddInvalid) || len(api.requests()) != 0 {
+		t.Fatalf("error = %v after %v; want ErrMetaAdAddBusy and no request", err, api.requests())
 	}
 }

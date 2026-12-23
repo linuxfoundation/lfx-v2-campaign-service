@@ -40,7 +40,7 @@ func metaAddService(d *metaAddDispatcher) (*BriefService, *adSetRepo) {
 	jobs := newFakeJobRepo()
 	orch := NewOrchestrator(repo, jobs, map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: d})
 	br := newFakeBriefRepo()
-	br.briefs[briefKey("cncf", "b1")] = &model.CampaignBrief{ID: "b1", ProjectID: "cncf", URL: "https://events.example.org"}
+	br.briefs[briefKey("cncf", "b1")] = &model.CampaignBrief{ID: "b1", ProjectID: "cncf", URL: "https://events.example.org", Status: model.BriefApproved, Version: 1}
 	return NewBriefService(br, repo, jobs, orch), repo
 }
 
@@ -220,6 +220,7 @@ func TestAddMetaAd_RefusalsAreTheRequestsOrTheCampaigns(t *testing.T) {
 		"replaced ad":      {domain.ErrMetaAdNotInAdSet, 409, "the ad to replace"},
 		"replaced deleted": {domain.ErrMetaAdUnwritable, 409, "deleted or archived"},
 		"no time":          {domain.ErrMetaAdAddNoTime, 503, "nothing was created"},
+		"no asset memory":  {errors.Join(domain.ErrMetaAdAddBusy, domain.PreflightRefusalf("x")), 503, "nothing was created; retry"},
 		"other account":    {domain.ErrCampaignAccountMismatch, 409, "nothing was added"},
 		"no connection":    {domain.ErrConnectionAbsent, 404, "connection"},
 		"upstream":         {errors.New("upstream-secret"), 503, "nothing was created on Meta"},
@@ -233,6 +234,33 @@ func TestAddMetaAd_RefusalsAreTheRequestsOrTheCampaigns(t *testing.T) {
 			}
 			if repo.cooldowns != 0 {
 				t.Fatal("a refusal held the claim for a cooldown")
+			}
+		})
+	}
+}
+
+// The brief supplies the landing page, so an unapproved one adds nothing: read before the claim, and
+// confirmed again under it.
+func TestAddMetaAd_BriefMustBeApproved(t *testing.T) {
+	t.Setenv(constants.EnvMetaAdAddEnabled, "true")
+	for name, tc := range map[string]struct {
+		withdraw func(br *fakeBriefRepo, b *model.CampaignBrief)
+		code     int
+		claims   int
+	}{
+		"draft": {func(_ *fakeBriefRepo, b *model.CampaignBrief) { b.Status = model.BriefDraft }, 400, 0},
+		"withdrawn during the call": {func(br *fakeBriefRepo, b *model.CampaignBrief) {
+			br.onGet = func() { b.Status, b.Version = model.BriefDraft, 2 }
+		}, 409, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &metaAddDispatcher{add: metaAdded("PAUSED")}
+			s, repo := metaAddService(d)
+			br := s.briefs.(*fakeBriefRepo)
+			tc.withdraw(br, br.briefs[briefKey("cncf", "b1")])
+			_, err := s.AddMetaAd(context.Background(), metaAddPayload())
+			if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), "approved") || d.added != 0 || repo.claims != tc.claims {
+				t.Fatalf("%T %q with %d adds and %d claims", err, errMessage(err), d.added, repo.claims)
 			}
 		})
 	}

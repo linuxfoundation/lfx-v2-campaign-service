@@ -303,7 +303,8 @@ Gateway: the path nests under `/briefs/**`, so it inherits the HTTPRoute briefs 
 
 `POST …/campaigns/{id}/meta-ads` (`add-meta-ad`, behind `META_AD_ADD_ENABLED`, default off) adds one ad to
 the campaign's recorded ad set, built as the create builds a variant. New copy or media on a live
-campaign is a new ad; an existing creative is not edited. Adopted and carousel campaigns are refused.
+campaign is a new ad; an existing creative is not edited. Adopted and carousel campaigns are refused, and
+so is a brief that is not approved, because the brief supplies the landing page.
 
 - The ad is created PAUSED; `activate` sends one ACTIVE. Adding records nothing on the row, so an ad left
   PAUSED is activated by the next campaign resume like the campaign's other ads.

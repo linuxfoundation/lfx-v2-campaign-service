@@ -10,6 +10,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -89,8 +90,11 @@ func TestAddAd_VideoFailures(t *testing.T) {
 			if !errors.As(err, &ae) || ae.Stage != AdAddMedia || ae.VideoID != tc.videoID || ae.Unconfirmed != tc.unconfirmed {
 				t.Fatalf("error = %v (%+v)", err, ae)
 			}
-			if len(vs.creatives) != 0 || vs.ads != 0 || vs.uploads != 1 {
-				t.Errorf("%d creatives, %d ads, %d uploads; want 0, 0, 1", len(vs.creatives), vs.ads, vs.uploads)
+			vs.mu.Lock()
+			defer vs.mu.Unlock()
+			ads, uploads := atomic.LoadInt32(&vs.ads), atomic.LoadInt32(&vs.uploads)
+			if len(vs.creatives) != 0 || ads != 0 || uploads != 1 {
+				t.Errorf("%d creatives, %d ads, %d uploads; want 0, 0, 1", len(vs.creatives), ads, uploads)
 			}
 		})
 	}

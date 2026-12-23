@@ -2855,7 +2855,8 @@ Before any write, in this order:
   ad (`GetAdState`), the ad count (`CountAdSetAds`, the new variant number less one), the Instant Form.
 
 A campaign that cannot take the ad is `ErrMetaAdAddUnfit` (409), a bad request `ErrMetaAdAddInvalid`
-(400), too little time `ErrMetaAdAddNoTime` (503). The client is built here, not cached, because the
+(400), too little time `ErrMetaAdAddNoTime` and no free asset memory `ErrMetaAdAddBusy` (both 503).
+The client is built here, not cached, because the
 creative needs the connection's `page_id`. `metaAdAddWording` turns the create's refusals into this
 endpoint's member names. A failure from the first upload on is a `*model.MetaAdAddWriteError`: its
 stage, whether the outcome is unconfirmed, and the ids known to exist.

@@ -847,7 +847,7 @@ func (d *MetaDispatcher) resolveVariantAssets(ctx context.Context, brief *model.
 		// rather than once at the end for exactly the ordering reason above.
 		relOne, ok := d.assets.reserve(ctx, size)
 		if !ok {
-			return domain.PreflightRefusalf("meta variants reference %d bytes of creative assets, which exceeds the memory concurrently available for dispatch; retry when other dispatches finish", totalBytes)
+			return domain.WrapPreflightRefusal(&assetCapacityError{totalBytes: totalBytes})
 		}
 		releases = append(releases, relOne)
 

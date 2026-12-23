@@ -41,7 +41,8 @@ const metaAddVideoWait = 35 * time.Second
 //     A carousel, or a snapshot that cannot be read, is ErrMetaAdAddUnfit.
 //  3. The new ad's shape by the create's rules (checkMetaVideoVariants, meta.ValidateAdAddVariant)
 //     and the brief's event name and registration URL: ErrMetaAdAddInvalid (400).
-//  4. The stored image or video is resolved for THIS brief (resolveVariantAssets).
+//  4. The stored image or video is resolved for THIS brief (resolveVariantAssets). No room for it in
+//     the shared asset memory is ErrMetaAdAddBusy (503).
 //  5. openMetaAdSet: provenance, credentials, the connection's account, and the campaign and the
 //     recorded ad set as Meta reports them. Neither may be DELETED or ARCHIVED, and the campaign's
 //     objective must be the one the snapshot was created with.
@@ -113,6 +114,10 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	resolvedVariants, release, err := d.resolveVariantAssets(ctx, brief, []meta.AdVariant{variant})
 	defer release()
 	if err != nil {
+		var busy *assetCapacityError
+		if errors.As(err, &busy) {
+			return nil, fmt.Errorf("%s: %w", op, errors.Join(domain.ErrMetaAdAddBusy, err))
+		}
 		var refusal *domain.PreflightRefusal
 		if errors.As(err, &refusal) {
 			return nil, metaAdAddInvalid(err)
@@ -178,7 +183,7 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 			Stage:       model.MetaAdAddActivate,
 			Unconfirmed: meta.ClassifyAdSetWrite(werr) == meta.AdSetWriteUnconfirmed,
 			VideoID:     out.VideoID, CreativeID: out.CreativeID, AdID: out.AdID,
-		}, werr)
+		}, meta.AdAddSafeError(werr))
 	}
 	result.Status = meta.StatusActive
 	return result, nil

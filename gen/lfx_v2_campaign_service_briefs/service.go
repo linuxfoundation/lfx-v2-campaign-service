@@ -1451,12 +1451,13 @@ type Service interface {
 	// EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy
 	// over the create's limits, a stored asset that is missing or of the wrong
 	// kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a
-	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief with no
-	// event name or usable registration URL. 409: an ADOPTED or carousel campaign,
-	// one whose recorded configuration cannot be used (or needs a feature this
-	// deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED,
-	// under another ad account than the connection's, or with another objective
-	// than recorded, and an Instant Form that is not ACTIVE or not the
+	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief that is
+	// not approved, or has no event name or usable registration URL. 409: a brief
+	// whose approval was withdrawn during the call, an ADOPTED or carousel
+	// campaign, one whose recorded configuration cannot be used (or needs a
+	// feature this deployment has off), a campaign or ad set Meta reports DELETED
+	// or ARCHIVED, under another ad account than the connection's, or with another
+	// objective than recorded, and an Instant Form that is not ACTIVE or not the
 	// connection's Page's. The new ad is created PAUSED. `activate` true then
 	// sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a
 	// later toggle-campaign-status ACTIVE activates it with the campaign's other
@@ -1470,14 +1471,17 @@ type Service interface {
 	// row; a failure of that pause is answered with toggle-meta-ad-status's status
 	// code (409 for a stale row) and a message that says the new ad WAS added and
 	// is ACTIVE. Every write is sent once and never retried. Too little time left
-	// before the first write is 503 saying nothing was created. After it, every
-	// failure is 503 naming what exists (the uploaded video, the creative, the ad)
-	// and saying when an outcome is UNCONFIRMED; then the write lock is held for a
-	// cooldown, and Meta Ads Manager must be checked before retrying, because a
-	// retry adds another ad. No Meta connection is 404; an unusable connection or
-	// one with no ad account or Page is 409; a problem with the LF system
-	// connection, stored-credential decryption or this service itself is 500. Any
-	// platform but Meta is 400.
+	// before the first write, or no memory free for the image or video, is 503
+	// saying nothing was created. After it, a failure on Meta is 503 naming what
+	// exists (the uploaded video, the creative, the ad) and saying when an outcome
+	// is UNCONFIRMED. A 409 CAN ALSO COME AFTER THE AD EXISTS, when another
+	// request modified or deleted the campaign row meanwhile: its message says the
+	// new ad WAS added; do not repeat the call. When an outcome is UNCONFIRMED the
+	// write lock is held for a cooldown, and Meta Ads Manager must be checked
+	// before retrying, because a retry adds another ad. No Meta connection is 404;
+	// an unusable connection or one with no ad account or Page is 409; a problem
+	// with the LF system connection, stored-credential decryption or this service
+	// itself is 500. Any platform but Meta is 400.
 	AddMetaAd(context.Context, *AddMetaAdPayload) (res *MetaAdAdd, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status

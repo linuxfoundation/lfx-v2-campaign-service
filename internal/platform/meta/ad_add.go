@@ -308,6 +308,12 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 	return &AdAddResult{AdID: adID, CreativeID: creativeID, VideoID: video.videoID}, nil
 }
 
+// AdAddSafeError is err as text only, without an unparsed response body, as an AdAddError's cause is.
+// Classify err first: the returned error matches nothing.
+func AdAddSafeError(err error) error {
+	return errors.New(stepSafeErrText(err, 300))
+}
+
 // timeLeft reports whether ctx is live and has at least need before its deadline (always, without
 // one).
 func timeLeft(ctx context.Context, need time.Duration) bool {

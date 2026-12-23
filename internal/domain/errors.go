@@ -1065,6 +1065,10 @@ var (
 	// request's deadline was left for it. Mapped to 503.
 	ErrMetaAdAddNoTime = errors.New("too little of the request's time was left to add the ad; nothing was created")
 
+	// ErrMetaAdAddBusy indicates an add refused before anything was sent because the memory this
+	// service shares between dispatches had no room for the new ad's image or video. Mapped to 503.
+	ErrMetaAdAddBusy = errors.New("no memory was available for the new ad's image or video; nothing was created")
+
 	// ErrRedditEntityStatusUnsupported indicates a per-entity Reddit status change (cs#900) on a
 	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.
 	ErrRedditEntityStatusUnsupported = errors.New("ad group and ad status changes are supported for Reddit campaigns only")

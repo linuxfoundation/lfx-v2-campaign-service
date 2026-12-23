@@ -119,6 +119,10 @@ func (s *BriefService) AddMetaAd(ctx context.Context, p *briefs.AddMetaAdPayload
 	if berr != nil {
 		return nil, mapBriefErr(berr)
 	}
+	// Same gate as create: the brief supplies the new ad's landing page, and an edit withdraws its approval.
+	if brief.Status != model.BriefApproved {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "brief must be approved before adding an ad"}
+	}
 
 	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version)
 	if cerr != nil {
@@ -130,6 +134,10 @@ func (s *BriefService) AddMetaAd(ctx context.Context, p *briefs.AddMetaAdPayload
 			_ = campaignRepo.ReleaseCampaignLock(ctx, lockToken)
 		}
 	}()
+	// Again under the claim, at the version read above (409 when an edit withdrew it meanwhile).
+	if cerr := briefRepo.ConfirmBriefApproved(ctx, p.ProjectID, p.BriefID, brief.Version); cerr != nil {
+		return nil, mapBriefErr(cerr)
+	}
 	logFields := []any{"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform, "activate", p.Activate, "replaces_ad_id", replaces,
 		"image_asset", derefString(p.ImageAssetID) != "", "video_asset", derefString(p.VideoAssetID) != ""}
@@ -284,6 +292,9 @@ func (s *BriefService) classifyMetaAdAddError(ctx context.Context, projectID, br
 	case errors.Is(aerr, domain.ErrMetaAdAddNoTime):
 		slog.WarnContext(ctx, "meta ad add refused: too little time was left", append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "reading the campaign and loading the new ad's media took too long, so nothing was created; retry in a few minutes"}
+	case errors.Is(aerr, domain.ErrMetaAdAddBusy):
+		slog.WarnContext(ctx, "meta ad add refused: no asset memory was available", append(logFields, "error", safeErrSummary(aerr))...)
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "this service is busy with other images and videos, so nothing was created; retry in a few minutes"}
 	case errors.Is(aerr, domain.ErrMetaAdNotInAdSet):
 		slog.WarnContext(ctx, "meta ad add refused: the ad to replace is not this campaign's", append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.ConflictError{Code: "409", Message: "Meta does not report the ad to replace under this campaign's ad set and the connected ad account" + nothing}
