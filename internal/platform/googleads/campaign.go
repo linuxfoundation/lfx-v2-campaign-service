@@ -1019,6 +1019,9 @@ type mutateOperation struct {
 	// on a create so the payload stays exactly as the create path sends it today.
 	Update     any    `json:"update,omitempty"`
 	UpdateMask string `json:"updateMask,omitempty"`
+	// Remove carries a REMOVE operation by resource name (the live asset change, #1069, removes
+	// campaignAsset links in its googleAds:mutate). Omitted on every create and update.
+	Remove string `json:"remove,omitempty"`
 }
 
 // mutateRequest is the POST body for a *:mutate endpoint. partialFailure is left

@@ -4820,6 +4820,185 @@ func BuildUpdateGoogleLocationsPayload(lfxV2CampaignServiceBriefsUpdateGoogleLoc
 	return v, nil
 }
 
+// BuildGetGoogleCampaignAssetsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-google-campaign-assets endpoint from CLI
+// flags.
+func BuildGetGoogleCampaignAssetsPayload(lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsProjectID *string, lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsBriefID *string, lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleCampaignAssetsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetGoogleCampaignAssetsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetGoogleCampaignAssetsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildUpdateGoogleCampaignAssetsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs update-google-campaign-assets endpoint from
+// CLI flags.
+func BuildUpdateGoogleCampaignAssetsPayload(lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBody *string, lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsProjectID *string, lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBriefID *string, lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsCampaignID *string, lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBearerToken *string) (*lfxv2campaignservicebriefs.UpdateGoogleCampaignAssetsPayload, error) {
+	var err error
+	var body UpdateGoogleCampaignAssetsRequestBody
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"callouts\": [\n         \"Free Wi-Fi\",\n         \"Hands-on labs\"\n      ],\n      \"clear\": [\n         \"callouts\"\n      ],\n      \"sitelinks\": [\n         {\n            \"description1\": \"See every session\",\n            \"description2\": \"Plan your days\",\n            \"final_url\": \"https://events.linuxfoundation.org/kubecon/program/schedule/\",\n            \"text\": \"Agenda\"\n         },\n         {\n            \"description1\": \"See every session\",\n            \"description2\": \"Plan your days\",\n            \"final_url\": \"https://events.linuxfoundation.org/kubecon/program/schedule/\",\n            \"text\": \"Agenda\"\n         },\n         {\n            \"description1\": \"See every session\",\n            \"description2\": \"Plan your days\",\n            \"final_url\": \"https://events.linuxfoundation.org/kubecon/program/schedule/\",\n            \"text\": \"Agenda\"\n         }\n      ],\n      \"structured_snippets\": [\n         {\n            \"header\": \"Topics\",\n            \"values\": [\n               \"Kubernetes\",\n               \"Observability\",\n               \"Security\"\n            ]\n         },\n         {\n            \"header\": \"Topics\",\n            \"values\": [\n               \"Kubernetes\",\n               \"Observability\",\n               \"Security\"\n            ]\n         },\n         {\n            \"header\": \"Topics\",\n            \"values\": [\n               \"Kubernetes\",\n               \"Observability\",\n               \"Security\"\n            ]\n         }\n      ]\n   }'")
+		}
+		if len(body.Sitelinks) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.sitelinks", body.Sitelinks, len(body.Sitelinks), 20, false))
+		}
+		for _, e := range body.Sitelinks {
+			if e != nil {
+				if err2 := validateGoogleSitelinkInputRequestBody(e, "body.sitelinks[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if len(body.Callouts) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.callouts", body.Callouts, len(body.Callouts), 20, false))
+		}
+		for _, e := range body.Callouts {
+			if utf8.RuneCountInString(e) > 100 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.callouts[*]", e, utf8.RuneCountInString(e), 100, false))
+			}
+		}
+		if len(body.StructuredSnippets) > 10 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.structured_snippets", body.StructuredSnippets, len(body.StructuredSnippets), 10, false))
+		}
+		for _, e := range body.StructuredSnippets {
+			if e != nil {
+				if err2 := validateGoogleStructuredSnippetInputRequestBody(e, "body.structured_snippets[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if len(body.Clear) > 3 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.clear", body.Clear, len(body.Clear), 3, false))
+		}
+		for _, e := range body.Clear {
+			if !(e == "sitelinks" || e == "callouts" || e == "structured_snippets") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.clear[*]", e, []any{"sitelinks", "callouts", "structured_snippets"}))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsUpdateGoogleCampaignAssetsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.UpdateGoogleCampaignAssetsPayload{}
+	if body.Sitelinks != nil {
+		v.Sitelinks = make([]*lfxv2campaignservicebriefs.GoogleSitelinkInput, len(body.Sitelinks))
+		for i, val := range body.Sitelinks {
+			if val == nil {
+				v.Sitelinks[i] = nil
+				continue
+			}
+			v.Sitelinks[i] = marshalGoogleSitelinkInputRequestBodyToLfxv2campaignservicebriefsGoogleSitelinkInput(val)
+		}
+	}
+	if body.Callouts != nil {
+		v.Callouts = make([]string, len(body.Callouts))
+		for i, val := range body.Callouts {
+			v.Callouts[i] = val
+		}
+	}
+	if body.StructuredSnippets != nil {
+		v.StructuredSnippets = make([]*lfxv2campaignservicebriefs.GoogleStructuredSnippetInput, len(body.StructuredSnippets))
+		for i, val := range body.StructuredSnippets {
+			if val == nil {
+				v.StructuredSnippets[i] = nil
+				continue
+			}
+			v.StructuredSnippets[i] = marshalGoogleStructuredSnippetInputRequestBodyToLfxv2campaignservicebriefsGoogleStructuredSnippetInput(val)
+		}
+	}
+	if body.Clear != nil {
+		v.Clear = make([]string, len(body.Clear))
+		for i, val := range body.Clear {
+			v.Clear[i] = val
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetCampaignConversionsByActionPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-conversions-by-action endpoint
 // from CLI flags.
