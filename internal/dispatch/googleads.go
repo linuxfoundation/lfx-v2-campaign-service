@@ -451,6 +451,13 @@ type googleAdsConfig struct {
 	// (#462). DISPLAY ONLY, refused on every other channel; a scheme, path or port is
 	// refused rather than stripped. See googleads.validateExcludedPlacements.
 	ExcludedPlacements []string `json:"excludedPlacements"`
+	// DisplayPlacements, DisplayTopics and DisplayKeywords are the Display ad group's positive
+	// content targeting (C25, #1088): bare domains, topicConstants/{id} names and contextual
+	// keyword texts. Refused by the client unless GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED
+	// is on. See googleads.CampaignInput.DisplayPlacements.
+	DisplayPlacements []string `json:"displayPlacements"`
+	DisplayTopics     []string `json:"displayTopics"`
+	DisplayKeywords   []string `json:"displayKeywords"`
 	// ExcludedAudienceSegments are EXISTING user lists, customers/{id}/userLists/{id} on the
 	// campaign's own account, excluded from the whole campaign as campaign-level negative
 	// user-list criteria (#475), so they cover every ad group. DISPLAY AND SEARCH (#762),
@@ -1080,6 +1087,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsDisplayContentTargetingEnabled reports whether this deployment opted in to Display
+// placement, topic and keyword targeting at create (C25). Read per call, like the gates above.
+// See constants.EnvGoogleAdsDisplayContentTargetingEnabled.
+func googleAdsDisplayContentTargetingEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayContentTargetingEnabled) == "true"
+}
+
 // googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
 // Display create (C9). Read per call, like the gates above. See
 // constants.EnvGoogleAdsDisplayManualCPCEnabled.
@@ -1665,11 +1679,16 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// #475), passed through verbatim like the inputs above: the client's preflight
 		// refuses them off Display and checks every resource name against the account,
 		// before its first mutate.
-		CustomAudiences:          cfg.CustomAudiences,
-		CustomAffinities:         cfg.CustomAffinities,
-		UserInterests:            cfg.UserInterests,
-		CombinedAudiences:        cfg.CombinedAudiences,
-		ExcludedPlacements:       cfg.ExcludedPlacements,
+		CustomAudiences:    cfg.CustomAudiences,
+		CustomAffinities:   cfg.CustomAffinities,
+		UserInterests:      cfg.UserInterests,
+		CombinedAudiences:  cfg.CombinedAudiences,
+		ExcludedPlacements: cfg.ExcludedPlacements,
+		DisplayPlacements:  cfg.DisplayPlacements,
+		DisplayTopics:      cfg.DisplayTopics,
+		DisplayKeywords:    cfg.DisplayKeywords,
+		// The client refuses the three lists above unless this is on (C25).
+		DisplayContentTargeting:  googleAdsDisplayContentTargetingEnabled(),
 		ExcludedAudienceSegments: cfg.ExcludedAudienceSegments,
 		// Passed through verbatim: the client's preflight refuses them off Search and checks
 		// each against the account (#513).

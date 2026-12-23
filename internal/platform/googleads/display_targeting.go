@@ -138,6 +138,12 @@ type displayTargetingPlan struct {
 	// campaign's on the campaign-level plan, a named ad group's on that group's plan. See
 	// display_adgroups.go.
 	excludedUserLists []string
+	// placements, topics and contentKeywords are the positive content criteria on the ad
+	// group (C25, #1088): bare domains, topicConstants/{id} names and BROAD keyword texts.
+	// See display_content_targeting.go.
+	placements      []string
+	topics          []string
+	contentKeywords []string
 }
 
 // audienceCount is how many ad-group audience criteria the plan creates.
@@ -183,6 +189,9 @@ func validateDisplayTargeting(kind, customerID string, in CampaignInput) (displa
 		if len(in.ExcludedAudienceSegments) > 0 && kind != campaignKindSearch {
 			return displayTargetingPlan{}, fmt.Errorf("google-ads: audience exclusions are not supported on %s (this client attaches negative user lists only on the Display and Search cascades); omit ExcludedAudienceSegments, or create a Display or Search campaign to exclude a user list", kind)
 		}
+		if err := validateDisplayContentTargeting(kind, in, nil); err != nil {
+			return displayTargetingPlan{}, err
+		}
 		return displayTargetingPlan{}, nil
 	}
 
@@ -204,6 +213,11 @@ func validateDisplayTargeting(kind, customerID string, in CampaignInput) (displa
 		return displayTargetingPlan{}, err
 	}
 	if plan.excludedPlacements, err = validateExcludedPlacements(in.ExcludedPlacements); err != nil {
+		return displayTargetingPlan{}, err
+	}
+	// The positive placements, topics and keywords (C25), after the exclusions so a domain in
+	// both lists is refused.
+	if err := validateDisplayContentTargeting(kind, in, &plan); err != nil {
 		return displayTargetingPlan{}, err
 	}
 	// The campaign-level user-list exclusions (#475), under the same account rule. A list
@@ -315,36 +329,43 @@ func validateDisplayAudienceList(field, collection, customerID string, names []s
 // The two shape refusals render the entry through redactURLForError: an entry carrying
 // a query or credentials may carry a secret, and the error text reaches logs.
 func validateExcludedPlacements(placements []string) ([]string, error) {
+	return validatePlacementDomains("excluded placement", placements, maxExcludedPlacements)
+}
+
+// validatePlacementDomains is validateExcludedPlacements' rule set for any bare-domain
+// placement list, naming the list as noun in every refusal: the exclusions above, and the
+// positive Display placements (C25, validateDisplayContentTargeting).
+func validatePlacementDomains(noun string, placements []string, maxEntries int) ([]string, error) {
 	if len(placements) == 0 {
 		return nil, nil
 	}
-	if len(placements) > maxExcludedPlacements {
-		return nil, fmt.Errorf("google-ads: at most %d excluded placements are supported, got %d", maxExcludedPlacements, len(placements))
+	if len(placements) > maxEntries {
+		return nil, fmt.Errorf("google-ads: at most %d %ss are supported, got %d", maxEntries, noun, len(placements))
 	}
 	seen := make(map[string]struct{}, len(placements))
 	out := make([]string, 0, len(placements))
 	for _, raw := range placements {
 		entry := strings.TrimSpace(raw)
 		if entry == "" {
-			return nil, fmt.Errorf("google-ads: excluded placement must not be empty")
+			return nil, fmt.Errorf("google-ads: %s must not be empty", noun)
 		}
 		if strings.Contains(entry, "://") {
-			return nil, fmt.Errorf("google-ads: excluded placement %q carries a scheme; send the bare domain (example.com) — it is not stripped for you", redactURLForError(entry))
+			return nil, fmt.Errorf("google-ads: %s %q carries a scheme; send the bare domain (example.com) — it is not stripped for you", noun, redactURLForError(entry))
 		}
 		if strings.ContainsAny(entry, "/?#:@") {
-			return nil, fmt.Errorf("google-ads: excluded placement %q must be a bare domain such as example.com, with no path, query, fragment, port or credentials", redactURLForError(entry))
+			return nil, fmt.Errorf("google-ads: %s %q must be a bare domain such as example.com, with no path, query, fragment, port or credentials", noun, redactURLForError(entry))
 		}
 		// ASCII is checked on the entry as sent, before case is folded: strings.ToLower maps
 		// some non-ASCII runes to ASCII (KELVIN SIGN U+212A becomes "k"), which would turn the
 		// caller's entry into a different domain instead of refusing it.
 		for i := 0; i < len(entry); i++ {
 			if entry[i] >= utf8.RuneSelf {
-				return nil, fmt.Errorf("google-ads: excluded placement %q is not ASCII; write an internationalised domain in its xn-- form", entry)
+				return nil, fmt.Errorf("google-ads: %s %q is not ASCII; write an internationalised domain in its xn-- form", noun, entry)
 			}
 		}
 		domain := strings.ToLower(entry)
 		if !placementDomain(domain) {
-			return nil, fmt.Errorf("google-ads: excluded placement %q is not a domain name (letters, digits and hyphens in dot-separated labels, at least two labels, a non-numeric last label, no trailing dot; write an internationalised domain in its xn-- form)", entry)
+			return nil, fmt.Errorf("google-ads: %s %q is not a domain name (letters, digits and hyphens in dot-separated labels, at least two labels, a non-numeric last label, no trailing dot; write an internationalised domain in its xn-- form)", noun, entry)
 		}
 		if _, dup := seen[domain]; dup {
 			continue
@@ -405,8 +426,8 @@ func displayAudienceStep(plan displayTargetingPlan) string {
 }
 
 // displayAdGroupTargetingSetting is the Display ad group's targetingSetting when it carries
-// audience criteria, or nil when it does not, so an ad group without them is the pre-#462
-// payload exactly. See createDisplayAudienceCriteria for why it is sent.
+// audience or content criteria, or nil when the plan has neither, so an ad group without them is
+// the pre-#462 payload exactly. See createDisplayAudienceCriteria for why it is sent.
 //
 // The four demographic dimensions exactly as Google sets them by default, then AUDIENCE with
 // bidOnly false, so the audience criteria target rather than observe. All five entries, in this
@@ -420,17 +441,27 @@ func displayAudienceStep(plan displayTargetingPlan) string {
 // Google refuses that (TARGETING_SETTING_DEMOGRAPHIC_CRITERION_TYPE_GROUPS_MUST_BE_SET_TO_TARGET_ALL,
 // validateOnly probe 2026-11-05). Demographic targeting narrows through negative criteria
 // instead; see adGroupDemographicTargetingPlan.
-func displayAdGroupTargetingSetting(audiences bool) *targetingSetting {
-	if !audiences {
+//
+// Content criteria (C25, #1088) add PLACEMENT, TOPIC and KEYWORD bidOnly false for each kind
+// present (contentRestrictions), so they restrict too; with content criteria and no audiences
+// the setting is the four demographic defaults plus those, with no AUDIENCE entry, as an ad
+// group without audiences has today. Not probed; see display_content_targeting.go. A plan with
+// neither is nil, the pre-#462 payload exactly.
+func displayAdGroupTargetingSetting(plan displayTargetingPlan) *targetingSetting {
+	audiences, content := plan.audienceCount() > 0, plan.contentCount() > 0
+	if !audiences && !content {
 		return nil
 	}
-	return &targetingSetting{TargetRestrictions: []targetRestriction{
+	restrictions := []targetRestriction{
 		{TargetingDimension: targetingDimensionAgeRange, BidOnly: true},
 		{TargetingDimension: targetingDimensionGender, BidOnly: true},
 		{TargetingDimension: targetingDimensionParentalStatus, BidOnly: true},
 		{TargetingDimension: targetingDimensionIncomeRange, BidOnly: true},
-		{TargetingDimension: "AUDIENCE", BidOnly: false},
-	}}
+	}
+	if audiences {
+		restrictions = append(restrictions, targetRestriction{TargetingDimension: "AUDIENCE", BidOnly: false})
+	}
+	return &targetingSetting{TargetRestrictions: append(restrictions, contentRestrictions(plan)...)}
 }
 
 // createDisplayAudienceCriteria attaches the plan's audience segments to a
