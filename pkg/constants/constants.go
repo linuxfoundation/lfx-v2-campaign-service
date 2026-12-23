@@ -1221,6 +1221,13 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsDisplayContentTargetingEnabled opts a deployment IN to Display placement,
+	// topic and keyword targeting at create (C25, #1088): googleAdsConfig.displayPlacements,
+	// displayTopics and displayKeywords, sent as positive criteria on the Display ad group. Only
+	// the exact value "true" enables it; unset or any other value keeps the three refused before
+	// anything upstream exists. Off until a validateOnly probe accepts it (#1088).
+	EnvGoogleAdsDisplayContentTargetingEnabled = "GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED"
+
 	// EnvGoogleAdsDisplayManualCPCEnabled opts a deployment IN to manual CPC on a Display create
 	// (C9, #1006): googleAdsConfig.biddingStrategy "manual-cpc" with a required cpcBid (and
 	// displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Only the exact

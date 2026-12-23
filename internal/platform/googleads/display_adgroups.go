@@ -155,6 +155,11 @@ func validateDisplayAdGroups(kind, customerID string, in CampaignInput, base dis
 		len(in.CustomAffinities) > 0 || len(in.UserInterests) > 0 || len(in.CombinedAudiences) > 0 {
 		return nil, fmt.Errorf("google-ads: DisplayAdGroups replaces the single ad group, so DisplayCreative, AudienceSegments, CustomAudiences, CustomAffinities, UserInterests and CombinedAudiences must be empty; set the creative and audiences on each ad group instead (ExcludedAudienceSegments and ExcludedPlacements stay campaign-level and cover every group)")
 	}
+	// Content targeting (C25) is single-group only for now: refused rather than put on every
+	// group, which the caller did not ask for.
+	if len(in.DisplayPlacements) > 0 || len(in.DisplayTopics) > 0 || len(in.DisplayKeywords) > 0 {
+		return nil, fmt.Errorf("google-ads: DisplayPlacements, DisplayTopics and DisplayKeywords target the single Display ad group and are not supported beside DisplayAdGroups yet; omit them, or create the campaign with one ad group")
+	}
 	if len(in.DisplayAdGroups) > maxDisplayAdGroups {
 		return nil, fmt.Errorf("google-ads: %d Display ad groups requested, limit %d", len(in.DisplayAdGroups), maxDisplayAdGroups)
 	}
