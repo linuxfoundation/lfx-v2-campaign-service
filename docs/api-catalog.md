@@ -5155,7 +5155,7 @@ specialAdCategories?: string[]  — OPTIONAL special ad category (#1029) → the
                                   supported) and any other value are a synchronous 400. Meta
                                   restricts a category's targeting, so these are a 400 beside
                                   it: an ageMin other than 18 or ageMax other than 65, one
-                                  gender, interests, behaviors, workPositions, cities without a
+                                  gender, interests, behaviors, workPositions, narrow, cities without a
                                   cityRadius of at least 15 miles or 25 kilometers, zips,
                                   excludedRegions, excludedCities, or advantageAudience true.
                                   The rules apply in every country. A
@@ -5252,7 +5252,7 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   live-verified); a block that sets only keys with their own
                                   flag (locales, devicePlatforms, interests, regions, cities,
                                   behaviors, workPositions, userOs, zips, excludedRegions,
-                                  excludedCities, cityRadius) needs only those keys' flags.
+                                  excludedCities, cityRadius, narrow) needs only those keys' flags.
                                   null/absent → targeting
                                   unchanged. Keys:
   ageMin?, ageMax?: integer      — 18–65 each, ageMin ≤ ageMax → `age_min` / `age_max`. null or
@@ -5358,6 +5358,19 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   fails the job with nothing created. Refused with a 400 unless
                                   META_BEHAVIOR_TARGETING_ENABLED is exactly "true"; not gated by
                                   global_marketing_ops.
+  narrow?: {interests?, behaviors?, workPositions?: string[]}[] — groups a person must ALSO match
+                                  (#1052, "narrow further" in Ads Manager), 1 to 3 → each is one
+                                  more `flexible_spec` entry, which Meta ANDs with the first; inside
+                                  a group any one listed item matches. The lists follow the rules
+                                  of the top-level ones, and their ids join the same validation
+                                  reads. An empty group, or narrow without a top-level interest,
+                                  behavior or work position, is a 400. Refused with a 400 unless
+                                  META_NARROW_TARGETING_ENABLED is exactly "true", and each list
+                                  also needs the flag of the top-level list of that name; not
+                                  gated by global_marketing_ops. null/absent/empty → no narrowing.
+                                  Not changeable after the create: update-campaign-targeting
+                                  refuses new interests, behaviors or work positions on a narrowed
+                                  ad set.
   userOs?: string[]              — Meta `user_os` values (Advanced Targeting, Mobile): iOS,
                                   Android, <OS>_ver_<x.x>_and_above or <OS>_ver_<x.x>_to_<y.y>
                                   (x.x below y.y; iOS 2.0 3.0 4.0 4.3 5.0 6.0 7.0 8.0 9.0, Android

@@ -87,7 +87,7 @@ type metaConfig struct {
 	// Targeting is the optional audience targeting (#550): age, gender, custom audiences to include
 	// and exclude, and the Advantage+ audience flag. Refused while META_AUDIENCE_TARGETING_ENABLED is
 	// not "true" (metaTargetingEnabled); the later fields (locales, devicePlatforms, interests, regions,
-	// cities, behaviors, workPositions, userOs, zips, excludedRegions, excludedCities, cityRadius) have their own flags
+	// cities, behaviors, workPositions, userOs, zips, excludedRegions, excludedCities, cityRadius, narrow) have their own flags
 	// (checkMetaTargeting). Validated by meta.NormalizeAudienceTargeting. Null or absent targets as
 	// before.
 	Targeting *meta.AudienceTargeting `json:"targeting,omitempty"`
@@ -392,7 +392,7 @@ func metaTargetingEnabled() bool {
 
 // checkMetaTargeting refuses a metaConfig.targeting the create cannot send: a field whose
 // deployment flag is off, and otherwise a block meta.NormalizeAudienceTargeting refuses. Each later
-// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, and zips with the excluded locations and cityRadius) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
+// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, zips with the excluded locations and cityRadius, and narrow, whose lists also need the flags of the lists they are named after) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
 // and any block that sets none of the later ones, an empty block included, as it did before. A
 // desktop-only device list is also checked against the placements (meta.CheckDevicePlacements), and
 // a userOs list against the devices and the objective (meta.CheckUserOS).
@@ -415,7 +415,17 @@ func checkMetaTargeting(t *meta.AudienceTargeting, placements meta.Placement, ob
 		}
 		ownFlag = true
 	}
-	if len(t.Interests) > 0 {
+	interests, behaviors, workPositions := len(t.Interests), len(t.Behaviors), len(t.WorkPositions)
+	if len(t.Narrow) > 0 {
+		if os.Getenv(constants.EnvMetaNarrowTargetingEnabled) != "true" {
+			return metaCreativeOptionDisabled("targeting.narrow", constants.EnvMetaNarrowTargetingEnabled)
+		}
+		ownFlag = true
+		for _, g := range t.Narrow {
+			interests, behaviors, workPositions = interests+len(g.Interests), behaviors+len(g.Behaviors), workPositions+len(g.WorkPositions)
+		}
+	}
+	if interests > 0 {
 		if os.Getenv(constants.EnvMetaInterestTargetingEnabled) != "true" {
 			return metaCreativeOptionDisabled("targeting.interests", constants.EnvMetaInterestTargetingEnabled)
 		}
@@ -430,7 +440,7 @@ func checkMetaTargeting(t *meta.AudienceTargeting, placements meta.Placement, ob
 	for _, detailed := range []struct {
 		field string
 		n     int
-	}{{"targeting.behaviors", len(t.Behaviors)}, {"targeting.workPositions", len(t.WorkPositions)}} {
+	}{{"targeting.behaviors", behaviors}, {"targeting.workPositions", workPositions}} {
 		if detailed.n == 0 {
 			continue
 		}
@@ -2358,7 +2368,7 @@ func checkMetaBoolFieldShape(config json.RawMessage) error {
 // best-effort decode skips a field it cannot decode. See decodeMetaConfigObject.
 func decodeMetaTargeting(config json.RawMessage) (*meta.AudienceTargeting, error) {
 	return decodeMetaConfigObject[meta.AudienceTargeting](config, "targeting",
-		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, excludedRegions and excludedCities (string lists), cityRadius (an object of distance, an integer, and unit, a string)")
+		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, excludedRegions and excludedCities (string lists), cityRadius (an object of distance, an integer, and unit, a string), narrow (a list of objects of interests, behaviors and workPositions, string lists)")
 }
 
 // decodeMetaFrequencyCap decodes metaConfig.frequencyCap on its own, for the same reason as

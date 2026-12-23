@@ -87,6 +87,7 @@ func CheckSpecialAdCategoryTargeting(t *AudienceTargeting) error {
 		{len(t.Interests) > 0, "interests are not supported"},
 		{len(t.Behaviors) > 0, "behaviors are not allowed"},
 		{len(t.WorkPositions) > 0, "workPositions are not allowed"},
+		{len(t.Narrow) > 0, "narrow is not supported"},
 		{len(t.Cities) > 0 && !t.CityRadius.wideEnoughForSpecialAds(), "cities need a cityRadius of at least 15 miles or 25 kilometers"},
 		{len(t.Zips) > 0, "zips are not allowed"},
 		{t.excludesGeo(), "excluded locations are not supported"},

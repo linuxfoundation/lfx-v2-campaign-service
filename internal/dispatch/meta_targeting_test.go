@@ -161,7 +161,7 @@ func TestMeta_DispatchCarriesTargetingToTheAdSet(t *testing.T) {
 func TestEveryMetaTargetingFieldIsClassifiedForTheMarketingOpsGate(t *testing.T) {
 	gated := map[string]string{"customAudiences": `["1"]`, "excludedCustomAudiences": `["1"]`}
 	notGated := map[string]string{"ageMin": `30`, "ageMax": `40`, "genders": `["male"]`, "advantageAudience": `false`, "locales": `[6]`, "devicePlatforms": `["mobile"]`, "interests": `["6003"]`, "regions": `["3847"]`, "cities": `["2420605"]`, "behaviors": `["6002714895372"]`, "workPositions": `["105763692790962"]`, "userOs": `["iOS"]`,
-		"zips": `["US:94304"]`, "excludedRegions": `["3847"]`, "excludedCities": `["2420605"]`, "cityRadius": `{"distance":25,"unit":"mile"}`}
+		"zips": `["US:94304"]`, "excludedRegions": `["3847"]`, "excludedCities": `["2420605"]`, "cityRadius": `{"distance":25,"unit":"mile"}`, "narrow": `[{"interests":["6003"]}]`}
 	typ := reflect.TypeOf(meta.AudienceTargeting{})
 	for i := 0; i < typ.NumField(); i++ {
 		name := strings.Split(typ.Field(i).Tag.Get("json"), ",")[0]

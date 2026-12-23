@@ -60,22 +60,23 @@ type detailedTargetingRef struct {
 }
 
 // checkDetailedTargeting proves, before the first mutating call, that every behavior and work
-// position t names is one Meta currently offers to accountID, in ONE read:
+// position t names, in a narrowing group too, is one Meta currently offers to accountID, in ONE read:
 // GET /act_<id>/targetingvalidation?targeting_list=[{"type":"behaviors","id":…},
 // {"type":"work_positions","id":…}]. Like checkInterests: a read that fails, an answer without
 // `data`, an id left unanswered or a row without a `valid` field is an error; a row with valid false
 // is a refusal. Either way nothing is created, so a retired id cannot orphan a campaign at the ad
 // set.
 func (c *Client) checkDetailedTargeting(ctx context.Context, accountID string, t *AudienceTargeting) error {
-	if t == nil || (len(t.Behaviors) == 0 && len(t.WorkPositions) == 0) {
+	all := t.allDetailed()
+	if len(all.Behaviors) == 0 && len(all.WorkPositions) == 0 {
 		return nil
 	}
-	refs := make([]detailedTargetingRef, 0, len(t.Behaviors)+len(t.WorkPositions))
+	refs := make([]detailedTargetingRef, 0, len(all.Behaviors)+len(all.WorkPositions))
 	kind := map[string]string{}
 	for _, list := range []struct {
 		typ, field string
 		ids        []string
-	}{{"behaviors", "behavior", t.Behaviors}, {"work_positions", "work position", t.WorkPositions}} {
+	}{{"behaviors", "behavior", all.Behaviors}, {"work_positions", "work position", all.WorkPositions}} {
 		for _, id := range list.ids {
 			refs = append(refs, detailedTargetingRef{Type: list.typ, ID: json.Number(id)})
 			kind[list.typ+"/"+id] = list.field
