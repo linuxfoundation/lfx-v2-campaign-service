@@ -3663,7 +3663,9 @@ func (d *GoogleAdsDispatcher) ListAccounts(ctx context.Context, projectID string
 // refuses, with ErrCampaignNoLocationTargeting beside ErrCampaignNotProvisioned, a campaign
 // whose row shows nothing bounding where it serves. The Result's record of bounding criteria
 // decides first; only a row without it falls back to its config snapshot, its age and its
-// recorded location criteria — googleAdsRecordedGeo states the order.
+// recorded location criteria — googleAdsRecordedGeo states the order. One exception (#1075):
+// with GOOGLE_ADS_LOCATION_UPDATE_ENABLED on, a Display row that records no location is decided
+// after a read-only check of the campaign's live locations (googleAdsLiveGeoGate).
 func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, status string) error {
 	gaStatus, err := googleAdsRunStatus(status)
 	if err != nil {
@@ -3684,6 +3686,10 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 	// below, once the client is resolved and the account checked; everything else it checks
 	// still runs here, before anything is contacted.
 	liveKeywords := gaStatus == googleads.StatusEnabled && googleAdsActivationNeedsLiveKeywords(campaign, targets, keywordsProvisioned)
+	// A Display row that records no location may hold locations added after create (#1075). With
+	// the location change flag on, the geo gate's no-location arm is deferred to a live read
+	// below, like the keyword arm.
+	liveGeo := gaStatus == googleads.StatusEnabled && googleAdsActivationNeedsLiveGeo(campaign)
 	if gaStatus == googleads.StatusEnabled {
 		if gErr := googleAdsActivationGate(campaign, targets, keywordsProvisioned || liveKeywords, assetGroupID, assetGroupLinks); gErr != nil {
 			return gErr
@@ -3691,8 +3697,10 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 		// Display and Demand Gen with no location targeting would spend worldwide (#812).
 		// After the serving gate, so an unprovisioned or adopted row keeps the message that
 		// names its real problem.
-		if gErr := googleAdsGeoActivationGate(campaign); gErr != nil {
-			return gErr
+		if !liveGeo {
+			if gErr := googleAdsGeoActivationGate(campaign); gErr != nil {
+				return gErr
+			}
 		}
 	}
 	// A group recorded but not toggleable — or, on Demand Gen (#474), toggleable for only
@@ -3752,6 +3760,12 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 	if liveKeywords {
 		if kErr := googleAdsLiveKeywordsGate(ctx, client, campaign, googleAdsServableTargets(targets)); kErr != nil {
 			return kErr
+		}
+	}
+	// The deferred no-location arm of the geo gate (#1075): a read only, before any mutate.
+	if liveGeo {
+		if gErr := googleAdsLiveGeoGate(ctx, client, campaign); gErr != nil {
+			return gErr
 		}
 	}
 
