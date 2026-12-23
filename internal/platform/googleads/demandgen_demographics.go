@@ -601,7 +601,7 @@ func validateDemographicCustomAudiences(owner demographicOwner, customerID strin
 			case "customInterests":
 				return nil, fmt.Errorf("google-ads: %s entry %q is a legacy custom interest, which Google refuses inside an Audience; name a customers/<id>/customAudiences/<id> custom audience instead", field, capForError(name))
 			case "userInterests":
-				return nil, fmt.Errorf("google-ads: %s entry %q is a user interest, not a custom audience; name a customers/<id>/customAudiences/<id> custom audience", field, capForError(name))
+				return nil, fmt.Errorf("google-ads: %s entry %q is a user interest, not a custom audience; move it to %s (needs GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED)", field, capForError(name), owner.list("UserInterests"))
 			}
 		}
 		if len(parts) != 4 || parts[0] != "customers" || parts[2] != "customAudiences" || !numericID(parts[1]) || !numericID(parts[3]) {
@@ -640,6 +640,13 @@ var demographicGoogleSegmentKinds = []struct {
 	}, func(d *DemandGenDemographics) []string { return d.DetailedDemographics }},
 }
 
+// demographicSegmentFieldFor names the demographics list each segment collection belongs in, so
+// an entry in the wrong list is pointed at the right one.
+var demographicSegmentFieldFor = map[string]string{
+	"userLists": "AudienceSegments", "customAudiences": "CustomAudiences", "userInterests": "UserInterests",
+	"lifeEvents": "LifeEvents", "detailedDemographics": "DetailedDemographics",
+}
+
 // validateDemographicGoogleSegments validates the C28 lists (#974): refused while the flag is
 // off; otherwise each entry is a canonical customers/<this account>/<collection>/<id> name,
 // deduplicated and sorted within its kind.
@@ -651,6 +658,9 @@ func validateDemographicGoogleSegments(owner demographicOwner, customerID string
 			continue
 		}
 		field := owner.list(k.field)
+		if len(names) > maxAudienceSegments {
+			return nil, fmt.Errorf("google-ads: at most %d %s entries are supported, got %d", maxAudienceSegments, field, len(names))
+		}
 		if !segmentsOn {
 			return nil, fmt.Errorf("google-ads: %s is not supported on this deployment (GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED is off); omit it, or build the Audience in Google Ads and set it as the ad group's Audience", field)
 		}
@@ -658,7 +668,15 @@ func validateDemographicGoogleSegments(owner demographicOwner, customerID string
 		kept := make([]string, 0, len(names))
 		for _, raw := range names {
 			name := strings.TrimSpace(raw)
+			if name == "" {
+				return nil, fmt.Errorf("google-ads: %s entry must not be empty", field)
+			}
 			parts := strings.Split(name, "/")
+			if len(parts) == 4 && parts[0] == "customers" && parts[2] != k.collection {
+				if other, ok := demographicSegmentFieldFor[parts[2]]; ok {
+					return nil, fmt.Errorf("google-ads: %s entry %q belongs in %s; move it there", field, capForError(name), owner.list(other))
+				}
+			}
 			if len(parts) != 4 || parts[0] != "customers" || parts[2] != k.collection || !numericID(parts[1]) || !numericID(parts[3]) {
 				return nil, fmt.Errorf("google-ads: %s entry %q is not a customers/<id>/%s/<id> resource name", field, capForError(name), k.collection)
 			}
@@ -800,8 +818,9 @@ func (c *Client) demographicAudienceNamed(ctx context.Context, plan *demandGenDe
 // sets, because how Google orders a persisted Audience on read-back has not been verified
 // live (only validateOnly creates were probed). A false includeUndetermined that Google omits
 // decodes as false. Every planned dimension carries exactly one arm, so a returned dimension
-// or segment of a kind this client never sends (a combined audience, say; user interests, life events and detailed demographics are sent since C28) differs: it decodes
-// with no arm set, which no planned segment matches.
+// or segment of a kind this client never sends (a combined audience, say) differs: it decodes
+// with no arm set, which no planned segment matches. User interests, life events and detailed
+// demographics have been sent since C28.
 func sameAudienceDimensions(got []json.RawMessage, want []audienceDimension) bool {
 	if len(got) != len(want) {
 		return false

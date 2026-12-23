@@ -97,7 +97,8 @@ func TestValidateDemandGenDemographics_GoogleSegmentRefusals(t *testing.T) {
 		d    DemandGenDemographics
 		want string
 	}{
-		"wrong collection": {DemandGenDemographics{LifeEvents: []string{c28Interest}}, "not a customers/<id>/lifeEvents/<id>"},
+		"wrong collection": {DemandGenDemographics{LifeEvents: []string{c28Interest}}, "belongs in DemandGenDemographics.UserInterests"},
+		"bad shape":        {DemandGenDemographics{LifeEvents: []string{"lifeEvents/22"}}, "not a customers/<id>/lifeEvents/<id>"},
 		"foreign account":  {DemandGenDemographics{UserInterests: []string{"customers/999/userInterests/1"}}, `is on customer "999"`},
 		"leading zero":     {DemandGenDemographics{DetailedDemographics: []string{"customers/1234567890/detailedDemographics/031"}}, "canonical"},
 		"over the cap":     {DemandGenDemographics{AudienceSegments: many, LifeEvents: []string{c28Life}}, "more than the 20"},
@@ -165,6 +166,31 @@ func TestSameAudienceDimensions_GoogleSegmentsOfOneKindReordered(t *testing.T) {
 		body, _ := json.Marshal(audienceDimension{AudienceSegments: &audienceSegmentsDimension{Segments: reversed}})
 		if !sameAudienceDimensions([]json.RawMessage{body}, p.create.Dimensions) {
 			t.Errorf("%+v read back reordered must match", d)
+		}
+	}
+}
+
+// A per-kind list over the cap and a blank entry are refused with their own reasons, and a user
+// interest put in CustomAudiences is pointed at UserInterests.
+func TestValidateDemandGenDemographics_GoogleSegmentListRules(t *testing.T) {
+	over := make([]string, maxAudienceSegments+1)
+	for i := range over {
+		over[i] = "customers/1234567890/lifeEvents/" + strconv.Itoa(i+1)
+	}
+	for name, tc := range map[string]struct {
+		d    DemandGenDemographics
+		want string
+	}{
+		"list over the cap":  {DemandGenDemographics{LifeEvents: over}, "at most 20 DemandGenDemographics.LifeEvents entries"},
+		"blank entry":        {DemandGenDemographics{UserInterests: []string{"  "}}, "entry must not be empty"},
+		"interest in custom": {DemandGenDemographics{CustomAudiences: []string{c28Interest}}, "move it to DemandGenDemographics.UserInterests"},
+	} {
+		in := demandGenInput()
+		in.DemandGenAudienceSegments = true
+		d := tc.d
+		in.DemandGenDemographics = &d
+		if _, err := validateDemandGenDemographics(campaignKindDemandGen, "1234567890", "C", in); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want %q", name, err, tc.want)
 		}
 	}
 }
