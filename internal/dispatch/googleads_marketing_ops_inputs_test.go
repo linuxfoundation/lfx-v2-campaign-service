@@ -208,6 +208,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"excludedContentLabels": true,
 	// G14: fixed channel names, naming no account resource.
 	"demandGenChannels": true,
+	// C11 (#1085): the caller's own URLs and paths, naming no account resource.
+	"performanceMaxUrlExclusions": true,
 	// G34: tracking text and custom parameters, naming no account resource.
 	"trackingUrlTemplate": true, "finalUrlSuffix": true, "urlCustomParameters": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are

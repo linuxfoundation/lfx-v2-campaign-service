@@ -91,3 +91,31 @@ func TestGoogleAds_PMaxURLExclusionsEmptyListIsAbsent(t *testing.T) {
 		t.Fatalf("PreflightCreate = %v, want ErrPreflightNotApplicable", err)
 	}
 }
+
+// The snapshot keeps no query or path of an exclusion URL, and the config sent to Google keeps
+// the full value; a value that is not a list is refused for its shape before any job.
+func TestGoogleAds_PMaxURLExclusionsSnapshotAndShape(t *testing.T) {
+	cfg := googleAdsConfig{PerformanceMaxURLExclusions: []googleAdsURLExclusionConfig{
+		{URL: "https://events.example.org/private?token=s3cret", Match: "equals"},
+		{URL: "/careers?token=s3cret"},
+	}}
+	snap := googleAdsSnapshotConfig(cfg)
+	raw, err := json.Marshal(snap)
+	if err != nil {
+		t.Fatalf("marshal snapshot: %v", err)
+	}
+	if strings.Contains(string(raw), "s3cret") || strings.Contains(string(raw), "/private") {
+		t.Errorf("snapshot = %s, want the URLs reduced", raw)
+	}
+	if cfg.PerformanceMaxURLExclusions[0].URL != "https://events.example.org/private?token=s3cret" {
+		t.Errorf("the config sent to Google was changed: %q", cfg.PerformanceMaxURLExclusions[0].URL)
+	}
+
+	setGateEnv(t, constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "true")
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{})
+	bad := json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"performance-max","performanceMaxUrlExclusions":"/careers"}}`)
+	if err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, bad); !errors.Is(err, domain.ErrCreateConfigInvalid) ||
+		!strings.Contains(err.Error(), "performanceMaxUrlExclusions must be a list") {
+		t.Errorf("PreflightCreate = %v, want the shape refusal", err)
+	}
+}

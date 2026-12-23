@@ -103,7 +103,8 @@ func validatePerformanceMaxURLExclusions(kind string, in CampaignInput) ([]webpa
 	return out, nil
 }
 
-// urlExclusionCondition checks entry i and returns its Google condition.
+// urlExclusionCondition checks entry i and returns its Google condition. An error names the entry
+// through redactURLForError, never raw: a caller's URL can carry a token in its query.
 func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) {
 	raw := strings.TrimSpace(e.URL)
 	if raw == "" {
@@ -113,7 +114,7 @@ func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) 
 		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d is %d characters long, more than %d", i, len(raw), maxURLExclusionLength)
 	}
 	if strings.IndexFunc(raw, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
-		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%q) contains whitespace or a control character; a URL cannot", i, raw)
+		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%s) contains whitespace or a control character; a URL cannot", i, redactURLForError(raw))
 	}
 	match := strings.ToLower(strings.TrimSpace(e.Match))
 	switch match {
@@ -122,7 +123,7 @@ func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) 
 	case urlExclusionMatchEquals:
 		u, err := url.Parse(raw)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%q) uses match \"equals\", which needs a full http:// or https:// URL; give the full URL, or use match \"contains\" for a path", i, raw)
+			return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%s) uses match \"equals\", which needs a full http:// or https:// URL; give the full URL, or use match \"contains\" for a path", i, redactURLForError(raw))
 		}
 		return webpageConditionInfo{Operand: webpageOperandURL, Operator: webpageOperatorEquals, Argument: raw}, nil
 	default:

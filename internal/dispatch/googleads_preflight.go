@@ -80,8 +80,12 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 				constants.EnvGoogleAdsCombinedAudiencesEnabled, fields)
 		}
 	}
-	// C11 (#1085): any non-empty performanceMaxUrlExclusions list, whatever its entries hold and
-	// on any channel. A value of the wrong type is left to Dispatch's decode.
+	// C11 (#1085): a performanceMaxUrlExclusions value that is not a list is refused for its
+	// shape (#971), and any non-empty list while the gate is off, whatever its entries hold and
+	// on any channel.
+	if err := googleAdsPreflightListShape("performanceMaxUrlExclusions", gated.PMaxURLExclusions); err != nil {
+		return err
+	}
 	var urlExclusions []json.RawMessage
 	if json.Unmarshal(gated.PMaxURLExclusions, &urlExclusions) == nil && len(urlExclusions) > 0 &&
 		!googleAdsPMaxURLExclusionsEnabled() {

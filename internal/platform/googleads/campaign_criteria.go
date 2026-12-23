@@ -1477,7 +1477,8 @@ type campaignCriterionBidModifierUpdate struct {
 }
 
 // createCampaignTargetingCriteria attaches the campaign-level criteria in plan —
-// language, ad schedule, device, demographic and content label (G15) — to a just-created campaign as a single
+// language, ad schedule, device, demographic, content label (G15) and Performance Max URL
+// exclusion (C11) — to a just-created campaign as a single
 // campaignCriteria:mutate. Search, Display, Video and Performance Max send what their
 // preflight admitted; Demand Gen sends its ad schedules, devices (#474) and content label exclusions (G15), its
 // languages going on the ad group. On Performance Max the devices are UPDATES of the rows

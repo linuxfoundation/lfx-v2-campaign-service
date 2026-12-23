@@ -107,6 +107,22 @@ func TestPreflight_PMaxURLExclusionRefusals(t *testing.T) {
 	}
 }
 
+// A refusal never echoes the query of the caller's URL, which can hold a token.
+func TestPreflight_URLExclusionErrorsRedactTheURL(t *testing.T) {
+	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
+	for _, e := range []URLExclusion{
+		{URL: "https://e.example.org/a b?token=s3cret"},
+		{URL: "/path?token=s3cret", Match: "equals"},
+	} {
+		in := pmaxURLExclusionInput("https://img.example.org")
+		in.PerformanceMaxURLExclusions = []URLExclusion{e}
+		_, err := c.preflightCampaignKind(campaignKindPerformanceMax, in)
+		if err == nil || strings.Contains(err.Error(), "s3cret") {
+			t.Errorf("err = %v, want a refusal that does not carry the query", err)
+		}
+	}
+}
+
 // Every other channel refuses the list by name, expansion or not.
 func TestPreflight_URLExclusionsStayOnPMax(t *testing.T) {
 	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}

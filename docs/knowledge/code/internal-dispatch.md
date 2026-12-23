@@ -1442,7 +1442,9 @@ Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusion
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (C11, #1085; `googleAdsPMaxURLExclusionsEnabled`) gates
 `performanceMaxUrlExclusions` in `Dispatch` and in `PreflightCreate` (a 400 before any job): any
 non-empty list is refused while it is off. On, the entries map verbatim to
-`CampaignInput.PerformanceMaxURLExclusions`. `googleads_pmax_url_exclusions_test.go` pins both.
+`CampaignInput.PerformanceMaxURLExclusions`. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The snapshot keeps each URL reduced by `sanitizeSnapshotURL`.
+`googleads_pmax_url_exclusions_test.go` pins both.
 
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an

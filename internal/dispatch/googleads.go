@@ -2651,10 +2651,20 @@ func googleAdsSnapshotConfig(cfg googleAdsConfig) googleAdsConfig {
 		cfg.DemandGenVideoCreative == nil && len(cfg.DemandGenAds) == 0 && len(cfg.DemandGenAdGroups) == 0 &&
 		cfg.PerformanceMaxCreative == nil && cfg.DisplayCreative == nil &&
 		len(cfg.DisplayAdGroups) == 0 && cfg.SearchAssets == nil &&
-		cfg.TrackingURLTemplate == "" && cfg.FinalURLSuffix == "" && len(cfg.URLCustomParameters) == 0 {
+		cfg.TrackingURLTemplate == "" && cfg.FinalURLSuffix == "" && len(cfg.URLCustomParameters) == 0 &&
+		len(cfg.PerformanceMaxURLExclusions) == 0 {
 		return cfg
 	}
 	snapshot := cfg
+	// A URL exclusion (C11) is caller text whose query can hold a token, so it is copied and
+	// reduced like a sitelink's URL; the full value still reaches Google from cfg.
+	if len(cfg.PerformanceMaxURLExclusions) > 0 {
+		snapshot.PerformanceMaxURLExclusions = make([]googleAdsURLExclusionConfig, len(cfg.PerformanceMaxURLExclusions))
+		copy(snapshot.PerformanceMaxURLExclusions, cfg.PerformanceMaxURLExclusions)
+		for i := range snapshot.PerformanceMaxURLExclusions {
+			snapshot.PerformanceMaxURLExclusions[i].URL = sanitizeSnapshotURL(snapshot.PerformanceMaxURLExclusions[i].URL)
+		}
+	}
 	// The campaign tracking (G34) is caller text that a redirect or a parameter value can put a
 	// token in, so the snapshot keeps its shape, not its values; the full values still reach
 	// Google from cfg.
