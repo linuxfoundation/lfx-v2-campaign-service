@@ -205,12 +205,13 @@ func togglePayload(ifMatch, adSet, status string) *briefs.ToggleMetaAdSetStatusP
 
 func TestListMetaAdSets_RendersTheWireBody(t *testing.T) {
 	daily := model.BudgetDaily
-	name := "Leads US"
+	name, conversions := "Leads US", int64(12)
 	d := &adSetDispatcher{read: &model.MetaAdSets{
 		PlatformCampaignID: "555", Window: model.MetricsWindowLast7Days, Currency: "USD",
 		ReadAt: time.Date(2026, 10, 8, 9, 30, 0, 0, time.UTC),
 		AdSets: []model.MetaAdSet{
-			{ID: "888", Listed: true, Name: &name, BudgetType: &daily, BudgetAmount: strp("50.00"), Impressions: 1000, Clicks: 20, CostMicros: 7250000, Ctr: 0.02, Recorded: true, DeliberatelyPaused: true},
+			{ID: "888", Listed: true, Name: &name, BudgetType: &daily, BudgetAmount: strp("50.00"), Impressions: 1000, Clicks: 20, CostMicros: 7250000, Ctr: 0.02, Recorded: true, DeliberatelyPaused: true,
+				Learning: &model.MetaLearningPhase{Status: "LEARNING", Conversions: &conversions}},
 			{ID: "890", Impressions: 10, Clicks: 1, CostMicros: 500000, Ctr: 0.1},
 		},
 	}}
@@ -224,7 +225,7 @@ func TestListMetaAdSets_RendersTheWireBody(t *testing.T) {
 	}
 	body, _ := json.Marshal(briefsserver.NewListMetaAdSetsResponseBody(res))
 	want := `{"campaign_id":"c1","platform_campaign_id":"555","window":"last_7_days","currency":"USD","read_at":"2026-10-08T09:30:00Z","ad_sets":[` +
-		`{"id":"888","listed":true,"name":"Leads US","budget_type":"daily","budget_amount":"50.00","impressions":1000,"clicks":20,"cost_micros":7250000,"ctr":0.02,"recorded":true,"deliberately_paused":true},` +
+		`{"id":"888","listed":true,"name":"Leads US","budget_type":"daily","budget_amount":"50.00","impressions":1000,"clicks":20,"cost_micros":7250000,"ctr":0.02,"recorded":true,"deliberately_paused":true,"learning_phase":{"status":"LEARNING","conversions":12}},` +
 		`{"id":"890","listed":false,"impressions":10,"clicks":1,"cost_micros":500000,"ctr":0.1,"recorded":false,"deliberately_paused":false}],"ad_set_count":2}`
 	if string(body) != want {
 		t.Errorf("wire body = %s\nwant        %s", body, want)
