@@ -451,6 +451,12 @@ per-creative read, after the main read succeeds. A failed or untrusted answer le
 frequency absent and never fails the read. Only exactly `"true"` enables it; off, no reach call is
 made. The engagement counts (video, landing page, document, total engagements) are not gated.
 
+`LINKEDIN_ADS_MEMBER_METRICS_ENABLED` defaults to `"false"` (#1008) and gates LinkedIn new follows
+and profile clicks: one more read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`)
+on the account monitor and the per-creative read, after the main read succeeds. A rejected field,
+a failed or an untrusted answer leaves both counts absent and never fails the read. Only exactly
+`"true"` enables it; off, no call is made.
+
 `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` defaults to `"false"` (#887) and gates naming the
 LinkedIn audience read's industry and country values: after the read succeeds, one read-only
 `adTargetingEntities?q=urns` call per 50 uncached URNs fills each bucket's `value_name` (names

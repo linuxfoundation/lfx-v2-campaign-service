@@ -318,7 +318,10 @@ own best-effort call, over the rows' exact window, only where `LINKEDIN_ADS_REAC
 `"true"`; `frequency` is impressions / reach. LinkedIn documents reach only for date ranges of at
 most 92 days, so a longer window is not asked for. A failed or untrusted reach answer (a repeated
 key, a next page, the 15,000-element ceiling, an element naming no single campaign or one twice)
-leaves reach and frequency absent and never fails the read.
+leaves reach and frequency absent and never fails the read. Member-profile follows and clicks
+(`memberFollows`, `memberProfileClicks`, #1008) are read the same way by `FillAccountMemberCounts`,
+in their own call, only where `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` is `"true"`, so a field
+LinkedIn rejects costs only those two counts; each is absent, never 0, when not reported.
 
 **LinkedIn ad review (#874).** The finder elements `FillCreativeCounts` already reads also carry
 each creative's `review` (`status` PENDING / APPROVED / REJECTED / NEEDS_REVIEW, `rejectionReasons`),
