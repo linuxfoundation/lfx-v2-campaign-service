@@ -83,7 +83,7 @@ func newMetaTargetingStub(t *testing.T, a metaTargetingAnswers) *metaTargetingSt
 			_, _ = io.WriteString(w, a.adSet)
 		case r.URL.Path == "/search" && a.search != "":
 			_, _ = io.WriteString(w, a.search)
-		case r.URL.Path == "/901" && a.audience != "":
+		case (r.URL.Path == "/901" || r.URL.Path == "/902") && a.audience != "":
 			_, _ = io.WriteString(w, a.audience)
 		default:
 			w.WriteHeader(http.StatusInternalServerError)
