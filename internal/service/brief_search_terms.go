@@ -111,21 +111,27 @@ func searchTermsToAPI(st *model.CampaignSearchTerms) *briefs.CampaignSearchTerms
 		WindowEnd:          st.WindowEnd.UTC().Format(time.DateOnly),
 		Currency:           optionalString(st.Currency),
 		ReadAt:             st.ReadAt.UTC().Format(time.RFC3339),
+		Source:             st.Source,
+		MissingFields:      append([]string{}, st.MissingFields...),
 		Terms:              make([]*briefs.SearchTermRow, 0, len(st.Terms)),
 		Truncated:          st.Truncated,
 	}
 	for _, t := range st.Terms {
-		out.Terms = append(out.Terms, &briefs.SearchTermRow{
+		row := &briefs.SearchTermRow{
 			SearchTerm:  t.SearchTerm,
-			AdGroupID:   t.AdGroupID,
-			Status:      t.Status,
-			Added:       t.Added,
-			Excluded:    t.Excluded,
+			AdGroupID:   optionalString(t.AdGroupID),
 			Impressions: t.Impressions,
 			Clicks:      t.Clicks,
 			CostMicros:  t.CostMicros,
 			Conversions: t.Conversions,
-		})
+		}
+		// No status means the view does not report one (Performance Max, #1022): the status and
+		// the flags derived from it are absent, never UNKNOWN or false.
+		if t.Status != "" {
+			status, added, excluded := t.Status, t.Added, t.Excluded
+			row.Status, row.Added, row.Excluded = &status, &added, &excluded
+		}
+		out.Terms = append(out.Terms, row)
 	}
 	return out
 }

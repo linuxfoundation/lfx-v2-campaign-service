@@ -19,7 +19,7 @@ var _ service.SearchTermsReader = (*GoogleAdsDispatcher)(nil)
 
 // ReadSearchTerms implements service.SearchTermsReader for Google Ads (#935, row G21): the search
 // terms of ONE campaign over the account monitor's trailing `days` window, read live from
-// search_term_view and never persisted.
+// search_term_view (campaign_search_term_view for Performance Max, #1022) and never persisted.
 //
 // STRICTLY READ-ONLY, so no deployment gate, like ReadAdStrength. The guard order is
 // ReadAdStrength's, for its reasons: the stored PlatformCampaignID is unique only within the
@@ -60,6 +60,8 @@ func (d *GoogleAdsDispatcher) ReadSearchTerms(ctx context.Context, projectID str
 		WindowEnd:          st.Window.End,
 		Currency:           st.Currency,
 		ReadAt:             readAt,
+		Source:             st.Source,
+		MissingFields:      append([]string{}, st.MissingFields...),
 		Terms:              make([]model.SearchTerm, 0, len(st.Rows)),
 		Truncated:          st.Truncated,
 	}
