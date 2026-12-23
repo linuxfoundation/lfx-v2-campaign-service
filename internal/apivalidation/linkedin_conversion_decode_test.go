@@ -85,6 +85,8 @@ func TestLinkedInConversionDecoder_RefusesWhatThePlatformWould(t *testing.T) {
 		"unknown type":      {"type": "REGISTRATION"},
 		"14-day window":     {"post_click_window_days": 14},
 		"no value_type":     {"value_type": nil},
+		"empty url group":   {"url_match_rules": [][]map[string]any{{}}},
+		"eleven url rules":  {"url_match_rules": [][]map[string]any{elevenRules()}},
 		"unknown matchType": {"url_match_rules": [][]map[string]any{{{"match_type": "REGEX", "match_value": "x"}}}},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -101,4 +103,12 @@ func TestLinkedInConversionDecoder_RefusesWhatThePlatformWould(t *testing.T) {
 			}
 		})
 	}
+}
+
+func elevenRules() []map[string]any {
+	out := make([]map[string]any, 11)
+	for i := range out {
+		out[i] = map[string]any{"match_type": "CONTAINS", "match_value": "x"}
+	}
+	return out
 }

@@ -24630,19 +24630,13 @@ paths:
                                     match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                                   - match_type: STARTS_WITH
                                     match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                                  - match_type: STARTS_WITH
-                                    match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                                 - - match_type: STARTS_WITH
                                     match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                                   - match_type: STARTS_WITH
                                     match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                                   - match_type: STARTS_WITH
                                     match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                                  - match_type: STARTS_WITH
-                                    match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                                 - - match_type: STARTS_WITH
-                                    match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                                  - match_type: STARTS_WITH
                                     match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                                   - match_type: STARTS_WITH
                                     match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
@@ -34087,27 +34081,21 @@ components:
                               match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                             - match_type: STARTS_WITH
                               match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                            - match_type: STARTS_WITH
-                              match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                        minItems: 1
+                        maxItems: 10
                     description: 'Page URL rules: any group matches (OR), all rules in a group must match (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty list is refused by the service (Goa would apply a minimum to an absent list too)'
                     example:
                         - - match_type: STARTS_WITH
                             match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                           - match_type: STARTS_WITH
                             match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                          - match_type: STARTS_WITH
-                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                         - - match_type: STARTS_WITH
                             match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                           - match_type: STARTS_WITH
                             match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                           - match_type: STARTS_WITH
                             match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                          - match_type: STARTS_WITH
-                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                         - - match_type: STARTS_WITH
-                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                          - match_type: STARTS_WITH
                             match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                           - match_type: STARTS_WITH
                             match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
@@ -34145,19 +34133,13 @@ components:
                         match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                       - match_type: STARTS_WITH
                         match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                      - match_type: STARTS_WITH
-                        match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                     - - match_type: STARTS_WITH
                         match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                       - match_type: STARTS_WITH
                         match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                       - match_type: STARTS_WITH
                         match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                      - match_type: STARTS_WITH
-                        match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                     - - match_type: STARTS_WITH
-                        match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
-                      - match_type: STARTS_WITH
                         match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
                       - match_type: STARTS_WITH
                         match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register

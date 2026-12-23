@@ -12,6 +12,8 @@ import (
 	"strings"
 	"unicode"
 	"unicode/utf8"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 )
 
 // Conversion rule create (#1073, LinkedIn brief item LC13): create an Insight Tag conversion rule
@@ -250,7 +252,9 @@ func conversionCreateBody(accountID string, d ConversionRuleDraft) map[string]an
 // The draft is checked again here (NormalizeConversionRuleDraft). A valued rule first reads the
 // account's currency (one GET) and is refused unless the value's currency is the account's: a
 // mismatch is ErrConversionRuleInvalid, an unreadable currency ErrConversionCurrencyUnknown, and
-// nothing is created either way.
+// nothing is created either way. A currency read that fails on the connection (an expired or
+// rejected credential) or on a definite 4xx (a 403 for a token without the scope) is returned as
+// it is, so the caller is told to fix the connection, not to retry.
 //
 // SENT ONCE. A plain POST is never retried, because POST /rest/conversions has no idempotency key.
 // Errors are returned for the caller to classify with IsOutcomeUnconfirmed: a transport failure,
@@ -271,6 +275,9 @@ func (c *Client) CreateConversionRule(ctx context.Context, draft ConversionRuleD
 	if d.Value != nil {
 		code, cerr := c.CachedAccountCurrency(ctx, accountID)
 		if cerr != nil {
+			if !currencyReadRetryable(cerr) {
+				return nil, cerr
+			}
 			return nil, fmt.Errorf("%w: %w", ErrConversionCurrencyUnknown, cerr)
 		}
 		if code == "" {
@@ -289,4 +296,16 @@ func (c *Client) CreateConversionRule(ctx context.Context, draft ConversionRuleD
 		return nil, &transportError{Method: http.MethodPost, Path: "conversions", Err: fmt.Errorf("conversion rule create returned no usable rule id")}
 	}
 	return &CreatedConversionRule{ID: id, Name: d.Name, Type: d.Type, Enabled: d.Enabled == nil || *d.Enabled}, nil
+}
+
+// currencyReadRetryable reports whether a failed account currency read may succeed on a retry: not
+// a credential defect, and not a definite 4xx other than 429.
+func currencyReadRetryable(err error) bool {
+	if errors.Is(err, ErrCredentialsExpired) || errors.Is(err, ErrApplicationCredentialsInvalid) || errors.Is(err, ErrTokenRequestRejected) {
+		return false
+	}
+	if status, ok := domain.UpstreamStatus(err); ok && status >= 400 && status < 500 && status != http.StatusTooManyRequests {
+		return false
+	}
+	return true
 }

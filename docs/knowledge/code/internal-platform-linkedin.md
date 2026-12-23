@@ -1791,7 +1791,8 @@ rules as OR-of-AND groups of `ConversionMatchTypes` with no protocol. The name, 
 match value length carry this service's own caps. Anything else is refused, never dropped.
 `CreateConversionRule` normalises again; a valued rule reads `CachedAccountCurrency` first and is
 refused (`ErrConversionRuleInvalid`) unless the value's currency is the account's, or
-(`ErrConversionCurrencyUnknown`) when the currency cannot be read, with no POST either way. It
+(`ErrConversionCurrencyUnknown`) when the currency read fails in a way a retry may fix, with no POST
+either way; a read refused on the credential or with a definite 4xx is returned as it is. It
 then POSTs `/rest/conversions` once and reads the id from `x-restli-id`; a 2xx without a positive
 integer id is a `transportError`, so `IsOutcomeUnconfirmed` reports it. Not sent to a live account.
 ## Variant name, call to action and description (`variants.go`, #588, #589)

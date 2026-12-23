@@ -20990,6 +20990,12 @@ func ValidateCreateLinkedinAdsConversionRuleRequestBody(body *CreateLinkedinAdsC
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules", body.URLMatchRules, len(body.URLMatchRules), 10, false))
 	}
 	for _, e := range body.URLMatchRules {
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules[*]", e, len(e), 1, true))
+		}
+		if len(e) > 10 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules[*]", e, len(e), 10, false))
+		}
 		for _, e := range e {
 			if e != nil {
 				if err2 := validateLinkedinAdsConversionURLRuleRequestBody(e, "body.url_match_rules[*][*]"); err2 != nil {

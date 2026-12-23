@@ -8,8 +8,8 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// The LinkedIn conversion rule create (#1073, brief item LC13). Goa checks the enums and list
-// sizes; the rest (the windows, the value against value_type and the account's currency, the
+// The LinkedIn conversion rule create (#1073, brief item LC13). Goa checks the enums and the list
+// sizes (an absent url_match_rules is allowed, so its outer minimum is the service's); the rest (the windows, the value against value_type and the account's currency, the
 // match values) is checked by linkedin.NormalizeConversionRuleDraft, which the service, the
 // dispatcher and the client all run. The enums mirror the platform's lists; a service test pins
 // them.
@@ -88,7 +88,10 @@ func linkedInAdsConversionCreateMethod() {
 				Example("NO_VALUE")
 			})
 			Attribute("value", LinkedInAdsConversionValue, "The value counted per conversion; see value_type")
-			Attribute("url_match_rules", ArrayOf(ArrayOf(LinkedInAdsConversionURLRule)),
+			Attribute("url_match_rules", ArrayOf(ArrayOf(LinkedInAdsConversionURLRule), func() {
+				MinLength(1)
+				MaxLength(10)
+			}),
 				"Page URL rules: any group matches (OR), all rules in a group must match (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty list is refused by the service (Goa would apply a minimum to an absent list too)", func() {
 					MaxLength(10)
 				})

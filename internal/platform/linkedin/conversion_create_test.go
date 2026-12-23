@@ -10,6 +10,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -90,8 +91,9 @@ func TestNormalizeConversionRuleDraft_Defaults(t *testing.T) {
 	}
 }
 
-// conversionCreateServer answers the account read with currency and the POST with status and id,
-// handing each POST body to the test on a channel.
+// conversionCreateServer answers the account read with currency ("" is a 500, and a three-digit
+// status such as "401" is that status) and the POST with status and id, handing each POST body to
+// the test on a channel.
 func conversionCreateServer(t *testing.T, currency string, status int, id string) (*httptest.Server, *int32, *int32, chan []byte) {
 	t.Helper()
 	var gets, posts int32
@@ -102,6 +104,10 @@ func conversionCreateServer(t *testing.T, currency string, status int, id string
 			atomic.AddInt32(&gets, 1)
 			if currency == "" {
 				w.WriteHeader(http.StatusInternalServerError)
+				return
+			}
+			if n, err := strconv.Atoi(currency); err == nil {
+				w.WriteHeader(n)
 				return
 			}
 			_, _ = io.WriteString(w, `{"id":123456789,"currency":"`+currency+`"}`)
@@ -219,6 +225,36 @@ func TestCreateConversionRule_Outcomes(t *testing.T) {
 			}
 			if g, p := atomic.LoadInt32(gets), atomic.LoadInt32(posts); p != tc.wantPosts || (tc.wantGets == 0 && g != 0) || (tc.wantGets > 0 && g < 1) {
 				t.Errorf("gets, posts = %d, %d, want %d, %d", g, p, tc.wantGets, tc.wantPosts)
+			}
+		})
+	}
+}
+
+// TestCreateConversionRule_CurrencyReadConnectionFailure pins that a currency read refused on the
+// connection (a 401) or definitely (a 403, a token without the scope) is returned as it is, not as
+// the retryable ErrConversionCurrencyUnknown, and that no POST is sent.
+func TestCreateConversionRule_CurrencyReadConnectionFailure(t *testing.T) {
+	for _, tc := range []struct {
+		status string
+		want   error
+	}{
+		{"401", ErrCredentialsExpired},
+		{"403", nil},
+	} {
+		t.Run(tc.status, func(t *testing.T) {
+			srv, _, posts, _ := conversionCreateServer(t, tc.status, http.StatusCreated, "1")
+			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()), withRetryBaseDelay(0))
+			d := validConversionDraft()
+			d.ValueType, d.Value = "FIXED", &ConversionValue{Amount: "10", CurrencyCode: "USD"}
+			_, err := c.CreateConversionRule(context.Background(), d)
+			if err == nil || errors.Is(err, ErrConversionCurrencyUnknown) || IsOutcomeUnconfirmed(err) {
+				t.Fatalf("err = %v, want the read's own error, neither currency-unknown nor unconfirmed", err)
+			}
+			if tc.want != nil && !errors.Is(err, tc.want) {
+				t.Errorf("err = %v, want %v", err, tc.want)
+			}
+			if p := atomic.LoadInt32(posts); p != 0 {
+				t.Errorf("posts = %d, want 0", p)
 			}
 		})
 	}
