@@ -1906,6 +1906,13 @@ func linkedinReachEnabled() bool {
 	return os.Getenv(constants.EnvLinkedInAdsReachEnabled) == "true"
 }
 
+// linkedinMemberMetricsEnabled reports whether this deployment reads LinkedIn member-profile
+// follows and clicks (#1008): one more best-effort Ad Analytics call on the account monitor and the
+// per-creative read. Off unless set to exactly "true".
+func linkedinMemberMetricsEnabled() bool {
+	return os.Getenv(constants.EnvLinkedInAdsMemberMetricsEnabled) == "true"
+}
+
 // ReadAccountMonitor implements service.AccountMonitorReader: ListAccountCampaignMetrics' read
 // (the body of both, with every guard described above), plus the currency the amounts are in,
 // from the budgets' currencyCode in the same campaign list — no extra call. Spend is
@@ -1944,6 +1951,9 @@ func (d *LinkedInDispatcher) ReadAccountMonitor(ctx context.Context, projectID s
 	}
 	if linkedinReachEnabled() {
 		client.FillAccountReach(ctx, scopedAccountID, rows)
+	}
+	if linkedinMemberMetricsEnabled() {
+		client.FillAccountMemberCounts(ctx, scopedAccountID, rows)
 	}
 	out := make([]model.AccountCampaignMetrics, 0, len(rows))
 	for _, r := range rows {

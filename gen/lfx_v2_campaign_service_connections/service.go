@@ -3068,12 +3068,13 @@ type LinkedinCreativeStatus struct {
 }
 
 // LinkedIn Ads only (#931): engagement over the window, from the same Ad
-// Analytics read as the row's other metrics, except reach, which is read in
-// its own call where the deployment enables it. Every field is ABSENT when
-// LinkedIn did not report it (or reported a negative count): not measured,
-// never 0. Which fields mean anything depends on the ad's format — the video
-// counts on a video ad, the document counts on a document ad — and LinkedIn
-// may report 0 for the others, so pick the columns by format.
+// Analytics read as the row's other metrics, except reach and the member
+// counts, each read in its own call where the deployment enables it. Every
+// field is ABSENT when LinkedIn did not report it (or reported a negative
+// count): not measured, never 0. Which fields mean anything depends on the
+// ad's format — the video counts on a video ad, the document counts on a
+// document ad — and LinkedIn may report 0 for the others, so pick the columns
+// by format.
 type LinkedinEngagement struct {
 	// Ad Analytics videoViews.
 	VideoViews *int64
@@ -3096,6 +3097,19 @@ type LinkedinEngagement struct {
 	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
 	// reach read never fails the row. Unique members do not add up across rows.
 	Reach *int64
+	// Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER's
+	// profile (not a company page) from the ad. LinkedIn reports it only for
+	// Sponsored Updates such as Thought Leader Ads, and member follower ads. Read
+	// in a separate best-effort call made only where the deployment enables it
+	// (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made,
+	// failed or could not be trusted, or LinkedIn reported no count. Never 0 for
+	// missing.
+	MemberFollows *int64
+	// Ad Analytics memberProfileClicks (#1008): clicks on the profile of the
+	// member whose post the ad sponsors (not a company page). LinkedIn reports it
+	// only for Sponsored Updates such as Thought Leader Ads. Otherwise on
+	// member_follows' terms.
+	MemberProfileClicks *int64
 	// Average impressions per member reached: the row's impressions / reach over
 	// the same window. ABSENT whenever reach is absent or 0.
 	Frequency *float64

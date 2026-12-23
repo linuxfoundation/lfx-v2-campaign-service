@@ -174,3 +174,48 @@ func TestLinkedIn_PerformanceReads_CustomWindow(t *testing.T) {
 		t.Errorf("conversion window = %d days %v..%v, want 14 days %v..%v", conv.Days, conv.WindowStart, conv.WindowEnd, window.Start, window.End)
 	}
 }
+
+// #1008: with LINKEDIN_ADS_MEMBER_METRICS_ENABLED exactly "true" the read makes one more analytics
+// call, for new follows and profile clicks, and carries them onto the creatives; off, it makes none
+// and leaves them absent, even though the main answer here carries the fields.
+func TestLinkedIn_ReadCreativePerformance_MemberCountsBehindFlag(t *testing.T) {
+	const body = `{"elements":[` +
+		`{"pivotValues":["urn:li:sponsoredCreative:501"],"impressions":400,"clicks":8,"costInLocalCurrency":"9.50","videoViews":40,"memberFollows":3,"memberProfileClicks":6}]}`
+	for _, tc := range []struct {
+		flag string
+		on   bool
+	}{{"true", true}, {"", false}, {"yes", false}} {
+		t.Run("flag="+tc.flag, func(t *testing.T) {
+			t.Setenv(constants.EnvLinkedInAdsMemberMetricsEnabled, tc.flag)
+			d, api := liLeverDispatcher(t, map[string]settingsRoute{
+				"/adAnalytics": {status: 200, body: body},
+				liAccountPath:  {status: 200, body: `{"id":123456789,"currency":"EUR"}`},
+			})
+			perf, err := d.ReadCreativePerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
+			if err != nil {
+				t.Fatalf("ReadCreativePerformance: %v", err)
+			}
+			analytics := 0
+			for _, r := range api.requests() {
+				if r.Path == "/adAnalytics" {
+					analytics++
+				}
+			}
+			want := 1
+			if tc.on {
+				want = 2
+			}
+			if analytics != want {
+				t.Errorf("analytics requests = %d, want %d", analytics, want)
+			}
+			e := perf.Creatives[0].Engagement
+			if e == nil || e.VideoViews == nil || *e.VideoViews != 40 {
+				t.Fatalf("engagement = %+v, want video views 40", e)
+			}
+			has := e.MemberFollows != nil && *e.MemberFollows == 3 && e.MemberProfileClicks != nil && *e.MemberProfileClicks == 6
+			if has != tc.on || (!tc.on && (e.MemberFollows != nil || e.MemberProfileClicks != nil)) {
+				t.Errorf("member follows/profile clicks = %v/%v, want 3/6 only when on (on=%v)", e.MemberFollows, e.MemberProfileClicks, tc.on)
+			}
+		})
+	}
+}

@@ -32,6 +32,19 @@ Two read-only GAQL searches under the customer the campaign recorded:
    metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM
    campaign_search_term_view WHERE ...` with the same filter, order and limit.
 
+- **Window:** the account monitor's: the trailing `days` UTC days ending today
+  (`Client.MonitorWindow`), `days` 7..90, default 30.
+- **Aggregation:** `segments.date` is filtered but not selected, so Google returns one row per
+  (ad group, term) for the whole window (per term for Performance Max). A term that triggered ads in
+  two ad groups is two rows.
+- **Cap:** 200 rows, by impressions, with one probe row; `truncated` reports more. Google pages
+  search results at 10,000 rows and documents no lower cap; the 200 is ours.
+- **Status:** `search_term_view.status` (`SearchTermTargetingStatus`, v23): ADDED, EXCLUDED,
+  ADDED_EXCLUDED, NONE; anything else or absent is UNKNOWN. `added` and `excluded` are derived
+  from it, so a client can hide "Add as negative" on a term that is already excluded.
+- **Currency:** `customer.currency_code` from the rows, absent when any row disagrees or
+  there are no rows.
+
 ## Performance Max (#1022)
 
 `search_term_view` aggregates by ad group and holds no Performance Max data, so a PMax campaign
@@ -42,18 +55,6 @@ row omits `ad_group_id`, `status`, `added` and `excluded`, and the envelope name
 keyword segment: Google documents that any keyword segment on this view drops every PMax row. One
 row per term, so a repeated term is 503. Search, Display and Demand Gen keep the
 `search_term_view` query unchanged. The live read on v26 is still to be probed (see #1022).
-
-- **Window:** the account monitor's: the trailing `days` UTC days ending today
-  (`Client.MonitorWindow`), `days` 7..90, default 30.
-- **Aggregation:** `segments.date` is filtered but not selected, so Google returns one row per
-  (ad group, term) for the whole window. A term that triggered ads in two ad groups is two rows.
-- **Cap:** 200 rows, by impressions, with one probe row; `truncated` reports more. Google pages
-  search results at 10,000 rows and documents no lower cap; the 200 is ours.
-- **Status:** `search_term_view.status` (`SearchTermTargetingStatus`, v23): ADDED, EXCLUDED,
-  ADDED_EXCLUDED, NONE; anything else or absent is UNKNOWN. `added` and `excluded` are derived
-  from it, so a client can hide "Add as negative" on a term that is already excluded.
-- **Currency:** `customer.currency_code` from the rows, absent when any row disagrees or
-  there are no rows.
 
 ## Trust rules
 

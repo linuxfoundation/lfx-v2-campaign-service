@@ -145,6 +145,8 @@ func engagementToAPI(e *model.LinkedInEngagement) *briefs.LinkedinEngagement {
 		DocumentCompletions:              copyInt64(e.DocumentCompletions),
 		Reach:                            copyInt64(e.Reach),
 		Frequency:                        copyFloat64(e.Frequency),
+		MemberFollows:                    copyInt64(e.MemberFollows),
+		MemberProfileClicks:              copyInt64(e.MemberProfileClicks),
 	}
 }
 

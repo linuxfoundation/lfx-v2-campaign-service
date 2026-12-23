@@ -49,3 +49,21 @@ func TestLinkedInEngagement_ToWire(t *testing.T) {
 		t.Errorf("unmeasured creatives carry engagement %+v / %+v, want absent", perf.Creatives[1].Engagement, perf.Creatives[2].Engagement)
 	}
 }
+
+// #1008: new follows and profile clicks reach both wires, a measured 0 included; a block with only
+// a member count is still published, and an absent count stays absent.
+func TestLinkedInEngagement_MemberCountsToWire(t *testing.T) {
+	follows, zero := int64(7), int64(0)
+	eng := &model.LinkedInEngagement{MemberFollows: &follows}
+	row := toConnAccountMonitorCampaign(model.AccountMonitorRow{Metrics: model.AccountCampaignMetrics{PlatformCampaignID: "1", Engagement: eng}})
+	if e := row.Engagement; e == nil || e.MemberFollows == nil || *e.MemberFollows != 7 || e.MemberProfileClicks != nil {
+		t.Errorf("monitor engagement = %+v, want follows 7 and profile clicks absent", e)
+	}
+	perf := creativePerformanceToAPI(&model.CampaignCreativePerformance{
+		WindowStart: time.Now(), WindowEnd: time.Now(), ReadAt: time.Now(),
+		Creatives: []model.CreativePerformance{{CreativeID: "30", Engagement: &model.LinkedInEngagement{MemberProfileClicks: &zero}}},
+	})
+	if c := perf.Creatives[0].Engagement; c == nil || c.MemberProfileClicks == nil || *c.MemberProfileClicks != 0 || c.MemberFollows != nil {
+		t.Errorf("creative engagement = %+v, want a measured 0 profile clicks and follows absent", c)
+	}
+}

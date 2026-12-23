@@ -143,8 +143,8 @@ func TestDecodeReach(t *testing.T) {
 		"not_json":       `<html>`,
 	} {
 		t.Run(name, func(t *testing.T) {
-			if _, err := decodeReach([]byte(body), p); !errors.Is(err, errReachUntrusted) {
-				t.Errorf("err = %v, want errReachUntrusted", err)
+			if _, err := decodeReach([]byte(body), p); !errors.Is(err, errSideReadUntrusted) {
+				t.Errorf("err = %v, want errSideReadUntrusted", err)
 			}
 		})
 	}
@@ -158,8 +158,8 @@ func TestDecodeReach(t *testing.T) {
 			b.WriteString(`{"pivotValues":["urn:li:sponsoredCampaign:` + strconv.Itoa(i+1) + `"]}`)
 		}
 		b.WriteString(`]}`)
-		if _, err := decodeReach([]byte(b.String()), p); !errors.Is(err, errReachUntrusted) {
-			t.Errorf("err = %v, want errReachUntrusted at the ceiling", err)
+		if _, err := decodeReach([]byte(b.String()), p); !errors.Is(err, errSideReadUntrusted) {
+			t.Errorf("err = %v, want errSideReadUntrusted at the ceiling", err)
 		}
 	})
 }
@@ -254,14 +254,14 @@ func TestReadReach_WindowOverTheLimitMakesNoRequest(t *testing.T) {
 	srv, urls := creativePerfServer(t, http.StatusOK, `{"elements":[]}`)
 	c := creativePerfClient(srv.URL)
 	end := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
-	if got := c.readReach(context.Background(), reachQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
+	if got := c.readReach(context.Background(), sideReadQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
 		start: end.AddDate(0, 0, -92), end: end}); got != nil {
 		t.Errorf("93-day window read %v, want nil", got)
 	}
 	if n := len(urls()); n != 0 {
 		t.Errorf("made %d requests for a 93-day window, want 0", n)
 	}
-	if got := c.readReach(context.Background(), reachQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
+	if got := c.readReach(context.Background(), sideReadQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
 		start: end.AddDate(0, 0, -91), end: end}); got == nil {
 		t.Error("92-day window read nothing, want the (empty) answer")
 	}
@@ -322,9 +322,9 @@ func TestListAccountCampaigns_OddEngagementValueCostsOnlyThatCount(t *testing.T)
 // A slow reach answer costs only reach: the fill returns at its own timeout, well before the
 // caller's deadline, and leaves reach absent.
 func TestFillCreativeReach_SlowAnswerIsBounded(t *testing.T) {
-	old := reachTimeout
-	reachTimeout = 50 * time.Millisecond
-	t.Cleanup(func() { reachTimeout = old })
+	old := sideReadTimeout
+	sideReadTimeout = 50 * time.Millisecond
+	t.Cleanup(func() { sideReadTimeout = old })
 	release := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		select {

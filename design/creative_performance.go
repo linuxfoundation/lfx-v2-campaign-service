@@ -82,7 +82,8 @@ func creativePerformanceMethod() {
 			"filtered by this campaign and its ad account, projecting the account monitor's own metrics. A pure " +
 			"read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; " +
 			"engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment " +
-			"sets LINKEDIN_ADS_REACH_ENABLED to \"true\", and are absent otherwise. " +
+			"sets LINKEDIN_ADS_REACH_ENABLED to \"true\", and are absent otherwise; engagement.member_follows and " +
+			"engagement.member_profile_clicks (#1008) likewise, behind LINKEDIN_ADS_MEMBER_METRICS_ENABLED. " +
 			"LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not " +
 			"provisioned, does not record the ad account it was created under, belongs to another ad account than " +
 			"the connection, or the connection has no ad account selected or is not usable. **404** when the " +
