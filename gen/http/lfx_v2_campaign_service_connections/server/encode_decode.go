@@ -10806,7 +10806,7 @@ func DecodeSearchLinkedinAdsTargetingEntitiesRequest(mux goahttp.Muxer, decoder 
 		var (
 			projectID   string
 			facet       string
-			query       string
+			query       *string
 			bearerToken *string
 			err         error
 
@@ -10818,19 +10818,25 @@ func DecodeSearchLinkedinAdsTargetingEntitiesRequest(mux goahttp.Muxer, decoder 
 		if facet == "" {
 			err = goa.MergeErrors(err, goa.MissingFieldError("facet", "query string"))
 		}
-		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast"}))
+		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast" || facet == "buyerGroups" || facet == "companyCategory" || facet == "growthRate" || facet == "memberBehaviors") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast", "buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}))
 		}
-		query = qp.Get("query")
-		if query == "" {
-			err = goa.MergeErrors(err, goa.MissingFieldError("query", "query string"))
+		queryRaw := qp.Get("query")
+		if queryRaw != "" {
+			query = &queryRaw
 		}
-		err = goa.MergeErrors(err, goa.ValidatePattern("query", query, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
-		if utf8.RuneCountInString(query) < 2 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 2, true))
+		if query != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("query", *query, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
 		}
-		if utf8.RuneCountInString(query) > 100 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 100, false))
+		if query != nil {
+			if utf8.RuneCountInString(*query) < 2 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 2, true))
+			}
+		}
+		if query != nil {
+			if utf8.RuneCountInString(*query) > 100 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *query, utf8.RuneCountInString(*query), 100, false))
+			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {

@@ -1328,8 +1328,8 @@ type GetLinkedinAdsCreateAccountResponseBody struct {
 type SearchLinkedinAdsTargetingEntitiesResponseBody struct {
 	// The facet searched, as requested
 	Facet string `form:"facet" json:"facet" xml:"facet"`
-	// The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when
-	// nothing matches.
+	// The matches, in LinkedIn's order (relevance for a typeahead facet),
+	// de-duplicated by urn. Empty when nothing matches.
 	Entities []*LinkedinAdsTargetingEntityResponseBody `form:"entities" json:"entities" xml:"entities"`
 	// How many entities are in `entities`
 	EntityCount int `form:"entity_count" json:"entity_count" xml:"entity_count"`
@@ -9968,7 +9968,8 @@ type LinkedinTargetingUpdateRequestBody struct {
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
 	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
 	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
-	// followedCompanies.
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string `form:"include,omitempty" json:"include,omitempty" xml:"include,omitempty"`
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
@@ -19495,7 +19496,7 @@ func NewGetLinkedinAdsCreateAccountPayload(projectID string, bearerToken *string
 // NewSearchLinkedinAdsTargetingEntitiesPayload builds a
 // lfx-v2-campaign-service-connections service
 // search-linkedin-ads-targeting-entities endpoint payload.
-func NewSearchLinkedinAdsTargetingEntitiesPayload(projectID string, facet string, query string, bearerToken *string) *lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload {
+func NewSearchLinkedinAdsTargetingEntitiesPayload(projectID string, facet string, query *string, bearerToken *string) *lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload {
 	v := &lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload{}
 	v.ProjectID = projectID
 	v.Facet = facet

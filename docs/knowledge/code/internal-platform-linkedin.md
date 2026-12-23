@@ -1735,6 +1735,17 @@ of scope, a gated facet is an unknown facet and the accepted list does not offer
 `SearchTargetingFacetsUsed` / `SearchTargetingFacetKeys` name them for the gate. Included
 `titlesPast` and `employersPast` follow the `titles` and `employers` combination rules.
 
+## List-based targeting facets (`targeting_criteria.go`, `targeting_entity_lists.go`, #1047)
+
+`memberBehaviors` (`urn:li:memberBehavior:<id>`), `buyerGroups`
+(`urn:li:standardizedProductCategory:<id>`), `companyCategory` (`urn:li:organizationRankingList:<id>`)
+and `growthRate` (LinkedIn's five ranges, an enum) are `listGated` entries of `targetingFacets`, none
+include-only, gated exactly like the search-gated ones: `facetScope` gains `list`,
+`ValidateCreateTargeting` and `PrepareGatedTargetingUpdate` take a `listFacets` gate, and
+`TargetingUpdate.ListFacets` records it. `ListTargetingEntities` runs LinkedIn's
+`q=adTargetingFacet` finder (sent once) for one of them and keeps only entries a create accepts,
+dropping `isTargetable: false`. `revenue` is not added: its value shape is undocumented.
+
 ## Lead Gen Form campaigns (`lead_gen.go`, #664)
 
 `CampaignInput.LeadGen` (a form id and a button label) with `Objective` `ObjectiveLeadGeneration`
