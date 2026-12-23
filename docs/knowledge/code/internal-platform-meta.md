@@ -1109,7 +1109,7 @@ an empty `special_ad_categories` and no country. `NormalizeSpecialAdCategories` 
 Meta judges a category's targeting at the ad set POST, after the campaign exists, so
 `CheckSpecialAdCategoryTargeting` applies its rules before any request: default ages only, no single
 gender, no interests (Meta allows only an approved list, which this service does not read), behaviors
-or work positions, and no cities (Meta requires a radius, which this service does not send).
+or work positions, and no cities without a `CityRadius` of at least 15 miles or 25 kilometers.
 Advantage+ audience is refused as untested. `checkCustomAudiences` refuses a `LOOKALIKE` audience, included
 or excluded. `checkAudiencesForSpecialAdCategory` then asks Meta about each named audience
 (`is_eligible_for_sac_campaigns`, with the ad account, categories and countries), because some customer
@@ -1475,7 +1475,7 @@ country target (Meta refuses overlapping locations) or a DSA territory without b
 refusal, and so is a city whose `region_id` (decoded through `graphID`) is one of the request's
 regions, the same overlap one level down. A city whose country also holds a listed region but whose
 `region_id` is missing or null is an error: the overlap cannot be checked, so nothing is created. Its own flag, `META_REGION_TARGETING_ENABLED` (default off), gates it like the locale flag;
-not behind `global_marketing_ops`. Not built: a city radius (Meta's default radius applies). Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
+not behind `global_marketing_ops`. Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
 overlap. The settings readback reports the regions and cities as `regions` / `cities` while
 `META_TARGETING_READBACK_ENABLED` is on (see the settings readback section).
 
@@ -1492,6 +1492,15 @@ locations on an ad set that holds postal codes or excludes places (`ErrTargeting
 the new ones could contradict them), and otherwise keeps both as Meta reports them. The settings
 readback does not report them. Not verified live: that Meta takes `cities` in
 `excluded_geo_locations` (its guide shows `regions` only), and the lookup's postal code fields.
+
+**City radius (#1048, `geo_targeting.go`).** `AudienceTargeting.CityRadius` (`distance`, `unit`) is sent
+as `radius` / `distance_unit` on every listed city; without it Meta's default applies.
+`normalizeCityRadius` holds Meta's range per unit (10 to 50 miles, 17 to 80 kilometers) and refuses a
+radius with no city. Also behind `META_LOCATION_OPTIONS_ENABLED`. The targeting update keeps the radius
+of a city that stays and sends an added one without, and the settings readback does not report it. The
+overlap checks compare the city itself, not the area its radius covers. Not built: a radius around a
+point or an address (`custom_locations`), because the lookup that proves a place's country does not
+cover them.
 
 ## Instant Form list (`lead_forms.go`, #550 gap 8 picker read)
 

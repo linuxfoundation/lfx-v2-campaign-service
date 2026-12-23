@@ -75,6 +75,9 @@ type AudienceTargeting struct {
 	Zips            []string `json:"zips"`
 	ExcludedRegions []string `json:"excludedRegions"`
 	ExcludedCities  []string `json:"excludedCities"`
+	// CityRadius is the distance around every one of Cities (#1048); nil leaves Meta's default. Refused
+	// without a city. Gated with the location options above.
+	CityRadius *CityRadius `json:"cityRadius"`
 	// Behaviors and WorkPositions are numeric Meta detailed-targeting ids (the Targeting Search
 	// `adTargetingCategory` class `behaviors` and the `adworkposition` type list them), at most
 	// MaxBehaviors / MaxWorkPositions distinct (#550, gap 7). They join the interests in the SAME
@@ -131,13 +134,14 @@ func (t *AudienceTargeting) IsZero() bool {
 		len(t.CustomAudiences) == 0 && len(t.ExcludedCustomAudiences) == 0 && t.AdvantageAudience == nil &&
 		len(t.Locales) == 0 && len(t.DevicePlatforms) == 0 && len(t.Interests) == 0 &&
 		len(t.Regions) == 0 && len(t.Cities) == 0 && len(t.Behaviors) == 0 && len(t.WorkPositions) == 0 &&
-		len(t.UserOS) == 0 && len(t.Zips) == 0 && len(t.ExcludedRegions) == 0 && len(t.ExcludedCities) == 0)
+		len(t.UserOS) == 0 && len(t.Zips) == 0 && len(t.ExcludedRegions) == 0 && len(t.ExcludedCities) == 0 &&
+		t.CityRadius == nil)
 }
 
 // HasAudienceFields reports whether t sets any of the six fields META_AUDIENCE_TARGETING_ENABLED
 // gates — age, gender, the two custom audience lists, advantageAudience — as opposed to only the
 // later fields (locales, devicePlatforms, interests, regions, cities, behaviors, workPositions,
-// userOs, zips, excludedRegions, excludedCities) that have their own deployment flags.
+// userOs, zips, excludedRegions, excludedCities, cityRadius) that have their own deployment flags.
 func (t *AudienceTargeting) HasAudienceFields() bool {
 	return t != nil && (t.AgeMin != nil || t.AgeMax != nil || len(t.Genders) > 0 ||
 		len(t.CustomAudiences) > 0 || len(t.ExcludedCustomAudiences) > 0 || t.AdvantageAudience != nil)
@@ -209,6 +213,9 @@ func NormalizeAudienceTargeting(t *AudienceTargeting) (*AudienceTargeting, error
 		return nil, err
 	}
 	if out.Cities, err = normalizeNumericIDs("cities", "Meta city key", t.Cities, MaxGeoKeys); err != nil {
+		return nil, err
+	}
+	if out.CityRadius, err = normalizeCityRadius(t.CityRadius, out.Cities); err != nil {
 		return nil, err
 	}
 	if out.Zips, err = normalizeZips(t.Zips); err != nil {

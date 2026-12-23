@@ -22,15 +22,20 @@ func TestMeta_PreflightCreate_LocationOptionsFlag(t *testing.T) {
 			{name: "zips", config: `{"metaConfig":{"targeting":{"zips":["US:94304"]}}}`, want: "metaConfig.targeting.zips" + disabled},
 			{name: "excluded regions", config: `{"metaConfig":{"targeting":{"excludedRegions":["3847"]}}}`, want: "metaConfig.targeting.excludedRegions" + disabled},
 			{name: "excluded cities", config: `{"metaConfig":{"targeting":{"excludedCities":["2420605"]}}}`, want: "metaConfig.targeting.excludedCities" + disabled},
+			{name: "city radius", config: `{"metaConfig":{"targeting":{"cities":["2420605"],"cityRadius":{"distance":25,"unit":"mile"}}}}`, want: "metaConfig.targeting.cityRadius" + disabled},
 		})
 	})
 	t.Run("on, audience flag off", func(t *testing.T) {
 		t.Setenv(constants.EnvMetaLocationOptionsEnabled, "true")
+		t.Setenv(constants.EnvMetaRegionTargetingEnabled, "true")
 		t.Setenv(constants.EnvMetaAudienceTargetingEnabled, "false")
 		runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
 			{name: "all three", config: `{"metaConfig":{"targeting":{"zips":["US:94304"],"excludedRegions":["3847"],"excludedCities":["2420605"]}}}`},
 			{name: "a bare postal code", config: `{"metaConfig":{"targeting":{"zips":["94304"]}}}`,
 				want: `invalid campaign config: metaConfig.targeting: zips entry "94304" is not a Meta postal code key`},
+			{name: "city radius", config: `{"metaConfig":{"targeting":{"cities":["2420605"],"cityRadius":{"distance":25,"unit":"mile"}}}}`},
+			{name: "a radius with no city", config: `{"metaConfig":{"targeting":{"cityRadius":{"distance":25,"unit":"mile"}}}}`, want: "cityRadius needs at least one entry in cities"},
+			{name: "a fractional radius", config: `{"metaConfig":{"targeting":{"cities":["2420605"],"cityRadius":{"distance":12.5,"unit":"mile"}}}}`, want: "cityRadius (an object of distance, an integer, and unit, a string)"},
 			{name: "a region name", config: `{"metaConfig":{"targeting":{"excludedRegions":["California"]}}}`,
 				want: `excludedRegions entry "California" is not a Meta region key`},
 		})

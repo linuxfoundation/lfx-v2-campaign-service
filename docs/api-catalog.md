@@ -5148,7 +5148,8 @@ specialAdCategories?: string[]  — OPTIONAL special ad category (#1029) → the
                                   supported) and any other value are a synchronous 400. Meta
                                   restricts a category's targeting, so these are a 400 beside
                                   it: an ageMin other than 18 or ageMax other than 65, one
-                                  gender, interests, behaviors, workPositions, cities, zips,
+                                  gender, interests, behaviors, workPositions, cities without a
+                                  cityRadius of at least 15 miles or 25 kilometers, zips,
                                   excludedRegions, excludedCities, or advantageAudience true.
                                   The rules apply in every country. A
                                   lookalike, or another audience Meta reports as not eligible
@@ -5323,6 +5324,14 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   the create: update-campaign-targeting refuses new locations
                                   on an ad set that targets postal codes or excludes places, and
                                   otherwise leaves these lists as they are.
+  cityRadius?: {distance: integer, unit: "mile" | "kilometer"} — how far around EVERY city in
+                                  `cities` the ad set reaches (#1048) → each
+                                  `geo_locations.cities` entry's `radius` / `distance_unit`. 10 to
+                                  50 miles or 17 to 80 kilometers; a 400 outside that, without a
+                                  city, or unless META_LOCATION_OPTIONS_ENABLED is exactly
+                                  "true". Absent → Meta's own default radius.
+                                  update-campaign-targeting keeps the radius of a city that
+                                  stays; a city it adds gets Meta's default.
   behaviors?, workPositions?: string[] — numeric Meta detailed-targeting ids (the Targeting
                                   Search `adTargetingCategory` class `behaviors` and the
                                   `adworkposition` type), each list

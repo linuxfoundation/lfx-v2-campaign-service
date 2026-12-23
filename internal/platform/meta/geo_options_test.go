@@ -202,3 +202,70 @@ func TestPlanTargetingUpdate_KeepsExcludedPlaces(t *testing.T) {
 		t.Errorf("empty exclusion: %v, want no refusal", err)
 	}
 }
+
+// TestCreateCampaign_CityRadiusReachesEveryCity: the radius is sent on each city (#1048); without it
+// a city is its key alone, as before.
+func TestCreateCampaign_CityRadiusReachesEveryCity(t *testing.T) {
+	for _, tc := range []struct {
+		name   string
+		radius *CityRadius
+		want   []any
+	}{
+		{"radius", &CityRadius{Distance: 40, Unit: " Kilometer "}, []any{
+			map[string]any{"key": "2420605", "radius": float64(40), "distance_unit": "kilometer"},
+			map[string]any{"key": "2430536", "radius": float64(40), "distance_unit": "kilometer"}}},
+		{"none", nil, []any{map[string]any{"key": "2420605"}, map[string]any{"key": "2430536"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			gs := newGeoServer(t, `{"data":{"cities":{
+				"2420605":{"key":"2420605","type":"city","country_code":"US","region_id":3886},
+				"2430536":{"key":"2430536","type":"city","country_code":"US","region_id":3847}}}}`)
+			defer gs.Close()
+			in := metaFieldInput()
+			in.GeoTargets = nil
+			in.Targeting = &AudienceTargeting{Cities: []string{"2420605", "2430536"}, CityRadius: tc.radius}
+			if _, err := biddingClient(gs.URL, 100).CreateCampaign(context.Background(), in); err != nil {
+				t.Fatalf("CreateCampaign: %v", err)
+			}
+			_, _, bodies := gs.snapshot()
+			targeting, _ := bodies["adsets"]["targeting"].(map[string]any)
+			if want := (map[string]any{"cities": tc.want}); !reflect.DeepEqual(targeting["geo_locations"], want) {
+				t.Errorf("geo_locations = %#v, want %#v", targeting["geo_locations"], want)
+			}
+		})
+	}
+}
+
+// TestNormalizeCityRadius: Meta's limits per unit, and a radius with no city to apply to.
+func TestNormalizeCityRadius(t *testing.T) {
+	city := []string{"2420605"}
+	for _, tc := range []struct {
+		radius CityRadius
+		cities []string
+		want   string // "" accepted
+	}{
+		{CityRadius{10, "mile"}, city, ""},
+		{CityRadius{50, "mile"}, city, ""},
+		{CityRadius{17, "kilometer"}, city, ""},
+		{CityRadius{80, "kilometer"}, city, ""},
+		{CityRadius{9, "mile"}, city, "cityRadius.distance 9 is out of range; Meta accepts 10 to 50 with unit mile"},
+		{CityRadius{51, "mile"}, city, "out of range"},
+		{CityRadius{16, "kilometer"}, city, "Meta accepts 17 to 80 with unit kilometer"},
+		{CityRadius{81, "kilometer"}, city, "out of range"},
+		{CityRadius{25, ""}, city, "is not one of mile, kilometer"},
+		{CityRadius{25, "km"}, city, "is not one of mile, kilometer"},
+		{CityRadius{25, "mile"}, nil, "needs at least one entry in cities"},
+	} {
+		_, err := NormalizeAudienceTargeting(&AudienceTargeting{Cities: tc.cities, CityRadius: &tc.radius})
+		if tc.want == "" {
+			if err != nil {
+				t.Errorf("%+v refused: %v", tc.radius, err)
+			}
+			continue
+		}
+		var refusal *domain.PreflightRefusal
+		if err == nil || !strings.Contains(err.Error(), tc.want) || !errors.As(err, &refusal) {
+			t.Errorf("%+v with %d cities: %v, want a refusal containing %q", tc.radius, len(tc.cities), err, tc.want)
+		}
+	}
+}
