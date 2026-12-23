@@ -45,7 +45,14 @@ func adStatusServer(t *testing.T, campaign string, adRows []string, mutateStatus
 		rows := []string{}
 		switch {
 		case strings.Contains(req.Query, "FROM ad_group_ad"):
-			rows = adRows
+			// Like GAQL, a REMOVED ad (or ad group) is returned only when the query opts it in.
+			optIn := strings.Contains(req.Query, "ad_group.status IN ('ENABLED', 'PAUSED', 'REMOVED')") &&
+				strings.Contains(req.Query, "ad_group_ad.status IN ('ENABLED', 'PAUSED', 'REMOVED')")
+			for _, row := range adRows {
+				if optIn || !strings.Contains(row, `"REMOVED"`) {
+					rows = append(rows, row)
+				}
+			}
 		case campaign != "":
 			rows = []string{campaign}
 		}

@@ -299,6 +299,40 @@ func TestToggleStatus_ResumeLeavesAHeldAdPaused(t *testing.T) {
 	}
 }
 
+// TestToggleStatus_ResumeEnablesAnAllHeldGroupAlone: with every ad of group 333 held and group 444
+// holding one unheld ad, a resume enables both ad groups but sends only 444's ad, leaving 333's
+// held ads PAUSED.
+func TestToggleStatus_ResumeEnablesAnAllHeldGroupAlone(t *testing.T) {
+	api := &gAdAPI{channel: "SEARCH", campaignStatus: "PAUSED", ads: []googleads.CampaignAd{
+		{AdGroupID: "333", AdGroupStatus: "PAUSED", AdID: "21", Status: "PAUSED"},
+		{AdGroupID: "333", AdGroupStatus: "PAUSED", AdID: "22", Status: "PAUSED"},
+		{AdGroupID: "444", AdGroupStatus: "PAUSED", AdID: "31", Status: "PAUSED"},
+	}}
+	campaign := gAdCampaign("")
+	campaign.Result = []byte(`{"customerId":"1234567890","campaignId":"777","campaignBudgetId":"555",` +
+		`"adGroups":[{"name":"G","id":"333","adIds":["21","22"],"keywordCriteriaIds":["9"]},` +
+		`{"name":"H","id":"444","adIds":["31"],"keywordCriteriaIds":["8"]}],` +
+		`"userPausedAdGroupAdIds":["333~21","333~22"]}`)
+	if err := gAdDispatcher(t, api).ToggleStatus(context.Background(), "p1", model.ProviderGoogleAds, campaign, model.CampaignRunActive); err != nil {
+		t.Fatalf("ToggleStatus: %v", err)
+	}
+	var groupMutate, adMutate string
+	for _, m := range api.mutates() {
+		switch {
+		case strings.Contains(m, "adGroupAds:mutate"):
+			adMutate = m
+		case strings.Contains(m, "adGroups:mutate"):
+			groupMutate = m
+		}
+	}
+	if !strings.Contains(groupMutate, "adGroups/333") || !strings.Contains(groupMutate, "adGroups/444") {
+		t.Fatalf("ad group mutate = %q, want both 333 and 444 enabled", groupMutate)
+	}
+	if !strings.Contains(adMutate, "444~31") || strings.Contains(adMutate, "333~") {
+		t.Fatalf("ad mutate = %q, want only 444~31 and neither held 333 ad", adMutate)
+	}
+}
+
 func TestToggleStatus_ResumeHeldAdRefusals(t *testing.T) {
 	t.Run("held ad ENABLED on Google", func(t *testing.T) {
 		api := twoAdSearchAPI()

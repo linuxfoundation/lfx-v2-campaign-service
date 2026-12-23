@@ -110,6 +110,10 @@ func (c *Client) ListCampaignAds(ctx context.Context, campaignID string) (*Campa
 	}
 	adRows, err := c.gaqlSearch(ctx, fmt.Sprintf("SELECT campaign.id, ad_group.id, ad_group.name, ad_group.status, "+
 		"ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.status FROM ad_group_ad WHERE campaign.id = %s "+
+		// Opt REMOVED ads and ad groups in explicitly, as the campaign read does, so a removed ad is
+		// listed with its status rather than silently missing.
+		"AND ad_group.status IN ('ENABLED', 'PAUSED', 'REMOVED') "+
+		"AND ad_group_ad.status IN ('ENABLED', 'PAUSED', 'REMOVED') "+
 		"ORDER BY ad_group.id, ad_group_ad.ad.id LIMIT %d", campaignID, maxCampaignAds+1))
 	if err != nil {
 		return nil, fmt.Errorf("google-ads %s: %w", op, err)
