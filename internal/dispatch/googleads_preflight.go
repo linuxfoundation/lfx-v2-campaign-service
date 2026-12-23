@@ -42,9 +42,12 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
-	// G14: any demandGenChannels list at all, `[]` included and on any channel; null is absent,
-	// as Dispatch reads it.
-	if len(gated.DemandGenChannels) > 0 && !isJSONNull(gated.DemandGenChannels) && !googleAdsDemandGenChannelsEnabled() {
+	// G14: any demandGenChannels list at all, `[]` included, whatever its entries hold and on
+	// any channel; null is absent, as Dispatch reads it. A value that is not a list is left to
+	// Dispatch's decode, so the caller is told the shape is wrong, not that the gate is off (#971).
+	var channels []json.RawMessage
+	if json.Unmarshal(gated.DemandGenChannels, &channels) == nil && channels != nil &&
+		!googleAdsDemandGenChannelsEnabled() {
 		return googleAdsCreateConfigDisabled("demandGenChannels is",
 			constants.EnvGoogleAdsDemandGenChannelsEnabled, "demandGenChannels")
 	}

@@ -31,6 +31,16 @@ func TestGoogleAds_PreflightCreate(t *testing.T) {
 			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen"}}`, ""},
 		{"demandGenChannels null", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
 			`{"googleAdsConfig":{"budget":50,"demandGenChannels":null}}`, ""},
+		// A value that is not a list is not a list: it reaches Dispatch's decode error, not the
+		// gate's "disabled" message (#971).
+		{"demandGenChannels string, gate off", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":"GMAIL"}}`, ""},
+		{"demandGenChannels object, gate off", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":{"GMAIL":true}}}`, ""},
+		{"demandGenChannels number, gate off", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":7}}`, ""},
+		{"demandGenChannels wrong-typed entries, gate off", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":[7]}}`, "demandGenChannels is disabled"},
 		// An unrelated wrong-typed field before the gated list must not skip the gate (#967 review).
 		{"demandGenChannels after a wrong-typed creative", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","demandGenAdGroups":[{"name":"G","creative":{"marketingImages":[42]}}],"demandGenChannels":["GMAIL"]}}`,
@@ -41,6 +51,10 @@ func TestGoogleAds_PreflightCreate(t *testing.T) {
 		{"excludedContentLabels after a wrong-typed creative", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","demandGenAdGroups":[{"name":"G","creative":{"marketingImages":[42]}}],"excludedContentLabels":["TRAGEDY"]}}`,
 			"excludedContentLabels is disabled"},
+		{"excludedContentLabels string", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":"TRAGEDY"}}`, ""},
+		{"excludedContentLabels object", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":{"TRAGEDY":true}}}`, ""},
 		{"excludedContentLabels empty list", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":[]}}`, ""},
 		{"excludedContentLabels gate on", "true", constants.EnvGoogleAdsContentSuitabilityEnabled,
