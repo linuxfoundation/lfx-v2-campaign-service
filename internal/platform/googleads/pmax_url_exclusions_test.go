@@ -89,6 +89,12 @@ func TestPreflight_PMaxURLExclusionRefusals(t *testing.T) {
 		"contains with credentials": {func(in *CampaignInput) {
 			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "//u:p@e.example.org/x"}}
 		}, "carries credentials"},
+		"scheme-less credentials": {func(in *CampaignInput) {
+			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "u:p@e.example.org/x"}}
+		}, "carries credentials"},
+		"credentials with a bad escape": {func(in *CampaignInput) {
+			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "https://u:p@e.example.org/%zz"}}
+		}, "carries credentials"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -100,6 +106,12 @@ func TestPreflight_PMaxURLExclusionRefusals(t *testing.T) {
 				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
 			}
 		})
+	}
+	// A '@' in a path is not user info.
+	in0 := pmaxURLExclusionInput("https://img.example.org")
+	in0.PerformanceMaxURLExclusions = []URLExclusion{{URL: "/@team/page"}}
+	if _, err := c.preflightCampaignKind(campaignKindPerformanceMax, in0); err != nil {
+		t.Errorf("path with @: %v", err)
 	}
 	// Exact repeats collapse; a different match on the same URL is a different exclusion.
 	in := pmaxURLExclusionInput("https://img.example.org")
@@ -122,6 +134,7 @@ func TestPreflight_URLExclusionErrorsRedactTheURL(t *testing.T) {
 	for _, e := range []URLExclusion{
 		{URL: "https://e.example.org/a b?token=s3cret"},
 		{URL: "/path?token=s3cret", Match: "equals"},
+		{URL: "https://e.example.org/reset/s3cret/x y"},
 	} {
 		in := pmaxURLExclusionInput("https://img.example.org")
 		in.PerformanceMaxURLExclusions = []URLExclusion{e}

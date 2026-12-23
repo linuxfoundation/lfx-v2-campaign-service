@@ -99,17 +99,18 @@ func TestGoogleAds_PMaxURLExclusionsSnapshotAndShape(t *testing.T) {
 		{URL: "https://events.example.org/private?token=s3cret", Match: "equals"},
 		{URL: "/careers?token=s3cret"},
 		{URL: "//events.example.org/s3cret/page"},
+		{URL: "/reset/s3cret"},
 	}}
 	snap := googleAdsSnapshotConfig(cfg)
 	raw, err := json.Marshal(snap)
 	if err != nil {
 		t.Fatalf("marshal snapshot: %v", err)
 	}
-	if strings.Contains(string(raw), "s3cret") || strings.Contains(string(raw), "/private") {
-		t.Errorf("snapshot = %s, want the URLs reduced", raw)
+	if strings.Contains(string(raw), "s3cret") || strings.Contains(string(raw), "example.org") {
+		t.Errorf("snapshot = %s, want no exclusion url kept", raw)
 	}
-	if got := snap.PerformanceMaxURLExclusions[2].URL; got != "//events.example.org" {
-		t.Errorf("scheme-relative snapshot = %q, want the host only", got)
+	if got := len(snap.PerformanceMaxURLExclusions); got != 4 || snap.PerformanceMaxURLExclusions[0].Match != "equals" {
+		t.Errorf("snapshot exclusions = %+v, want all four entries with their match", snap.PerformanceMaxURLExclusions)
 	}
 	if cfg.PerformanceMaxURLExclusions[0].URL != "https://events.example.org/private?token=s3cret" {
 		t.Errorf("the config sent to Google was changed: %q", cfg.PerformanceMaxURLExclusions[0].URL)
@@ -121,5 +122,11 @@ func TestGoogleAds_PMaxURLExclusionsSnapshotAndShape(t *testing.T) {
 	if err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, bad); !errors.Is(err, domain.ErrCreateConfigInvalid) ||
 		!strings.Contains(err.Error(), "performanceMaxUrlExclusions must be a list") {
 		t.Errorf("PreflightCreate = %v, want the shape refusal", err)
+	}
+	// A list of strings is refused too, naming what an entry is, before any job exists.
+	strs := json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"performance-max","performanceMaxUrlExclusions":["/careers"]}}`)
+	if err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, strs); !errors.Is(err, domain.ErrCreateConfigInvalid) ||
+		!strings.Contains(err.Error(), "must be a list of objects with a url and an optional match") {
+		t.Errorf("PreflightCreate = %v, want the entry shape refusal", err)
 	}
 }

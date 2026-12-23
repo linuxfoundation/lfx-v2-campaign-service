@@ -104,7 +104,7 @@ func validatePerformanceMaxURLExclusions(kind string, in CampaignInput) ([]webpa
 }
 
 // urlExclusionCondition checks entry i and returns its Google condition. An error names the entry
-// through redactURLForError, never raw: a caller's URL can carry a token in its query.
+// by its index alone, never its text: a caller's URL can carry a token in its path or query.
 func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) {
 	raw := strings.TrimSpace(e.URL)
 	if raw == "" {
@@ -114,11 +114,10 @@ func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) 
 		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d is %d characters long, more than %d", i, len(raw), maxURLExclusionLength)
 	}
 	if strings.IndexFunc(raw, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
-		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%s) contains whitespace or a control character; a URL cannot", i, redactURLForError(raw))
+		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d contains whitespace or a control character; a URL cannot", i)
 	}
-	// Credentials never go onward: an entry that parses with userinfo, absolute or
-	// scheme-relative ("//user:pass@host/…"), is refused whatever its match.
-	if u, err := url.Parse(raw); err == nil && u.User != nil {
+	// Credentials never go onward, whatever the match: see urlExclusionHasUserinfo.
+	if urlExclusionHasUserinfo(raw) {
 		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d carries credentials (user info before the host); remove them", i)
 	}
 	match := strings.ToLower(strings.TrimSpace(e.Match))
@@ -128,10 +127,28 @@ func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) 
 	case urlExclusionMatchEquals:
 		u, err := url.Parse(raw)
 		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
-			return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%s) uses match \"equals\", which needs a full http:// or https:// URL; give the full URL, or use match \"contains\" for a path", i, redactURLForError(raw))
+			return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d uses match \"equals\", which needs a full http:// or https:// URL; give the full URL, or use match \"contains\" for a path", i)
 		}
 		return webpageConditionInfo{Operand: webpageOperandURL, Operator: webpageOperatorEquals, Argument: raw}, nil
 	default:
 		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d has match %q; it must be \"contains\" or \"equals\" (or omitted, for \"contains\")", i, capForError(e.Match))
 	}
+}
+
+// urlExclusionHasUserinfo reports whether raw names user info before its host. It reads the text
+// rather than trusting url.Parse, which sets no User for a scheme-less "user:pass@host/x" and
+// fails outright on a bad escape: the authority is what follows a leading "scheme://" or "//"
+// (or the start, when there is neither) up to the first '/', '?' or '#', and any '@' in it is
+// user info. A '@' later in a path ("/@team") is not.
+func urlExclusionHasUserinfo(raw string) bool {
+	s := raw
+	if i := strings.Index(s, "://"); i >= 0 {
+		s = s[i+3:]
+	} else {
+		s = strings.TrimPrefix(s, "//")
+	}
+	if j := strings.IndexAny(s, "/?#"); j >= 0 {
+		s = s[:j]
+	}
+	return strings.Contains(s, "@")
 }

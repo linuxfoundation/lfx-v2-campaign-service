@@ -1112,19 +1112,11 @@ type googleAdsURLExclusionConfig struct {
 	Match string `json:"match"`
 }
 
-// snapshotURLExclusion reduces one URL exclusion for config_snapshot (C11). A scheme-relative
-// value ("//host/path") is reduced to its host, as an absolute one is by sanitizeSnapshotURL,
-// so its path cannot persist; anything else goes through sanitizeSnapshotURL.
-func snapshotURLExclusion(raw string) string {
-	trimmed := strings.TrimSpace(raw)
-	if !strings.HasPrefix(trimmed, "//") {
-		return sanitizeSnapshotURL(trimmed)
-	}
-	if u, err := url.Parse("https:" + trimmed); err == nil && u.User == nil && u.Host != "" {
-		return "//" + u.Host
-	}
-	return ""
-}
+// snapshotURLExclusionRedacted is what config_snapshot keeps in place of each URL exclusion's
+// url (C11). A bare path is the common form and can carry a reset or magic-link token, and no
+// reduction keeps a path while dropping a secret in it, so the snapshot keeps the entry and its
+// match but none of the url.
+const snapshotURLExclusionRedacted = "(redacted)"
 
 // googleAdsURLExclusions maps the config entries verbatim; every refusal is the client's.
 func googleAdsURLExclusions(in []googleAdsURLExclusionConfig) []googleads.URLExclusion {
@@ -2670,13 +2662,13 @@ func googleAdsSnapshotConfig(cfg googleAdsConfig) googleAdsConfig {
 		return cfg
 	}
 	snapshot := cfg
-	// A URL exclusion (C11) is caller text whose query can hold a token, so it is copied and
-	// reduced like a sitelink's URL; the full value still reaches Google from cfg.
+	// A URL exclusion (C11) is caller text whose path or query can hold a token, so the copy
+	// keeps none of its url; the full value still reaches Google from cfg.
 	if len(cfg.PerformanceMaxURLExclusions) > 0 {
 		snapshot.PerformanceMaxURLExclusions = make([]googleAdsURLExclusionConfig, len(cfg.PerformanceMaxURLExclusions))
 		copy(snapshot.PerformanceMaxURLExclusions, cfg.PerformanceMaxURLExclusions)
 		for i := range snapshot.PerformanceMaxURLExclusions {
-			snapshot.PerformanceMaxURLExclusions[i].URL = snapshotURLExclusion(snapshot.PerformanceMaxURLExclusions[i].URL)
+			snapshot.PerformanceMaxURLExclusions[i].URL = snapshotURLExclusionRedacted
 		}
 	}
 	// The campaign tracking (G34) is caller text that a redirect or a parameter value can put a
