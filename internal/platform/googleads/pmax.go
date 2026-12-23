@@ -16,7 +16,7 @@ const (
 	advertisingChannelPerformanceMax = "PERFORMANCE_MAX"
 
 	// assetAutomationFinalURLExpansion is the AssetAutomationType that carries final-URL
-	// expansion at v23, and assetAutomationOptedOut the status that turns it off. v23
+	// expansion at v23 (still a member of AssetAutomationTypeEnum at v26), and assetAutomationOptedOut the status that turns it off. v23
 	// removed `url_expansion_opt_out` from the campaign and the asset group alike, but it
 	// did NOT remove the control: it moved into `campaign.asset_automation_settings`,
 	// which is settable at CREATE and supported on this channel.

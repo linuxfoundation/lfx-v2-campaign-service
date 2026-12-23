@@ -96,7 +96,7 @@ func gaqlError(status int, category, code string) http.HandlerFunc {
 	return func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(status)
 		_, _ = io.WriteString(w, `{"error":{"code":3,"status":"INVALID_ARGUMENT","details":[`+
-			`{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure",`+
+			`{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure",`+
 			`"errors":[{"errorCode":{"`+category+`":"`+code+`"},"message":"boom"}]}]}}`)
 	}
 }
@@ -695,7 +695,7 @@ func TestDoRequest_LogsGooglesErrorOnRefusal(t *testing.T) {
 	refuse := func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"error":{"code":3,"details":[`+
-			`{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure",`+
+			`{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure",`+
 			`"errors":[{"errorCode":{"campaignError":"OPERATION_NOT_PERMITTED_FOR_CONTEXT"},`+
 			`"message":"The operation is not allowed for the given context."}]}]}}`)
 	}
@@ -729,7 +729,7 @@ func TestCreateCampaign_DuplicateCodeAfterTruncationBoundStillDetected(t *testin
 	dupAfterBound := func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusBadRequest)
 		_, _ = io.WriteString(w, `{"error":{"code":3,"status":"INVALID_ARGUMENT","message":"`+pad+`","details":[`+
-			`{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure",`+
+			`{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure",`+
 			`"errors":[{"errorCode":{"campaignBudgetError":"DUPLICATE_NAME"},"message":"dup"}]}]}}`)
 	}
 	c := newCampaignClient(t, dupAfterBound,

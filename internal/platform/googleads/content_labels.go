@@ -18,7 +18,8 @@ import "fmt"
 // lists and placement lists for brand safety are not part of this (decision #548).
 
 // contentLabelTypes is the vocabulary ExcludedContentLabels accepts: Google's
-// ContentLabelTypeEnum (google/ads/googleads/v23/enums/content_label_type.proto) minus
+// ContentLabelTypeEnum (google/ads/googleads/v23/enums/content_label_type.proto; the same
+// values at v26) minus
 // UNSPECIFIED and UNKNOWN, which name no content, and minus the BRAND_SUITABILITY_* values,
 // which Google's brand-suitability controls describe for YouTube content rather than as
 // campaign exclusions; they stay out until a validateOnly probe shows a Display or Demand Gen
