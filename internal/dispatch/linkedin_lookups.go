@@ -132,6 +132,9 @@ func (d *LinkedInDispatcher) ListConversionActions(ctx context.Context, projectI
 // asks for, and the client sending the request once, so a 429 is not retried into more spend
 // but fails fast (503). called is false for a cache hit and for every local refusal.
 func (d *LinkedInDispatcher) SearchTargetingEntities(ctx context.Context, projectID string, platform model.Provider, q model.TargetingEntityQuery) (_ []model.TargetingEntity, called bool, _ error) {
+	if linkedin.IsListFinderFacet(q.Facet) {
+		return d.listTargetingEntities(ctx, projectID, platform, q)
+	}
 	query, err := linkedin.NormalizeTypeaheadQuery(q.Query)
 	if err != nil {
 		return nil, false, fmt.Errorf("%w: %w", domain.ErrTargetingQueryInvalid, err)
@@ -166,6 +169,55 @@ func (d *LinkedInDispatcher) SearchTargetingEntities(ctx context.Context, projec
 	}
 	d.entities.put(key, out)
 	return out, true, nil
+}
+
+// listTargetingEntities serves a list facet (#1047) from LinkedIn's adTargetingFacet finder, the
+// finder LinkedIn recommends for it. The whole list is cached per facet (one key each, so at most
+// four entries), and an optional query filters the cached list by name locally, case-insensitive,
+// so a picker's keystrokes never reach LinkedIn. Credentials resolve as for the typeahead, BEFORE
+// the cache, so a project that can reach no credential still gets its refusal.
+func (d *LinkedInDispatcher) listTargetingEntities(ctx context.Context, projectID string, platform model.Provider, q model.TargetingEntityQuery) (_ []model.TargetingEntity, called bool, _ error) {
+	filter := ""
+	if q.Query != "" {
+		query, err := linkedin.NormalizeTypeaheadQuery(q.Query)
+		if err != nil {
+			return nil, false, fmt.Errorf("%w: %w", domain.ErrTargetingQueryInvalid, err)
+		}
+		filter = strings.ToLower(query)
+	}
+	res, creds, err := d.resolveLinkedInDiscoveryCredentials(ctx, projectID, platform)
+	if err != nil {
+		return nil, false, err
+	}
+	key := "list\x00" + q.Facet
+	rows, ok := d.entities.get(key)
+	if !ok {
+		client := d.cachedLinkedInClient(projectID, platform, res, creds, strings.TrimSpace(res.accountID))
+		listed, dropped, lerr := client.ListTargetingEntities(ctx, q.Facet)
+		if lerr != nil {
+			return nil, true, linkedInLookupError("list linkedin targeting entities", res, lerr)
+		}
+		if dropped > 0 {
+			slog.WarnContext(ctx, "linkedin targeting list dropped entries a create would not accept",
+				"facet", q.Facet, "dropped", dropped, "kept", len(listed))
+		}
+		rows = make([]model.TargetingEntity, 0, len(listed))
+		for _, r := range listed {
+			rows = append(rows, model.TargetingEntity{URN: r.URN, Name: r.Name})
+		}
+		d.entities.put(key, rows)
+		called = true
+	}
+	if filter == "" {
+		return rows, called, nil
+	}
+	out := make([]model.TargetingEntity, 0, len(rows))
+	for _, r := range rows {
+		if strings.Contains(strings.ToLower(r.Name), filter) {
+			out = append(out, r)
+		}
+	}
+	return out, called, nil
 }
 
 // targetingEntityTTL and targetingEntityMaxEntries bound the typeahead cache. LinkedIn's

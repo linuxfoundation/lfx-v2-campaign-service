@@ -6509,6 +6509,14 @@ Validation takes the gate too, so an unknown-facet refusal lists them only while
 `linkedinTargetingNotEditable` reports a campaign carrying any of them as not editable while the
 gate is off.
 
+**LinkedIn list-based targeting facets (#1047).** Same file. `memberBehaviors`, `buyerGroups`,
+`companyCategory` and `growthRate` (`linkedin.ListTargetingFacetsUsed`) are refused by name while
+`LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED` is off, at the same three points as the #1015 facets
+(`linkedinListTargetingFacetsGate`, `WriteTargeting`, `linkedinTargetingNotEditable`).
+`SearchTargetingEntities` serves them through `listTargetingEntities`: one `ListTargetingEntities`
+read per facet, cached whole in the typeahead cache, with an optional query filtering the cached
+list locally.
+
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused
 with a manual bid. `checkLeadGenShape` refuses a `leadGenForm` or `leadGenCallToAction` that is not a

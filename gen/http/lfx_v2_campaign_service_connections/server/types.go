@@ -19480,7 +19480,7 @@ func NewGetLinkedinAdsCreateAccountPayload(projectID string, bearerToken *string
 // NewSearchLinkedinAdsTargetingEntitiesPayload builds a
 // lfx-v2-campaign-service-connections service
 // search-linkedin-ads-targeting-entities endpoint payload.
-func NewSearchLinkedinAdsTargetingEntitiesPayload(projectID string, facet string, query string, bearerToken *string) *lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload {
+func NewSearchLinkedinAdsTargetingEntitiesPayload(projectID string, facet string, query *string, bearerToken *string) *lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload {
 	v := &lfxv2campaignserviceconnections.SearchLinkedinAdsTargetingEntitiesPayload{}
 	v.ProjectID = projectID
 	v.Facet = facet

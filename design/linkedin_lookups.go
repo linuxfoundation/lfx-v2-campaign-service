@@ -87,9 +87,12 @@ var LinkedInAdsLeadForms = Type("linkedin-ads-lead-forms", func() {
 
 // linkedInTypeaheadFacets are the facets search-linkedin-ads-targeting-entities serves: the
 // linkedInConfig.targeting facets LinkedIn's typeahead finder supports, plus locations for
-// linkedInConfig.geoTargets. Mirrors linkedin.TypeaheadFacetKeys, which a service test pins.
+// linkedInConfig.geoTargets, then (#1047) the list facets served by LinkedIn's adTargetingFacet
+// finder. Mirrors linkedin.TypeaheadFacetKeys and linkedin.ListTargetingFacetKeys, which a service
+// test pins.
 var linkedInTypeaheadFacets = []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries",
-	"interests", "locations", "schools", "skills", "titles", "titlesPast"}
+	"interests", "locations", "schools", "skills", "titles", "titlesPast",
+	"buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}
 
 // linkedInTypeaheadQueryMax mirrors linkedin.MaxTypeaheadQueryLen, and linkedInTypeaheadQueryMin
 // linkedin.MinTypeaheadQueryLen. Goa applies both to the raw parameter; the service applies them
@@ -351,7 +354,10 @@ func linkedInAdsLookupMethods() {
 			"values (skills, groups, titles, interests, industries, employers, and with #1015 schools, degrees, " +
 			"fieldsOfStudy, titlesPast, employersPast and followedCompanies, whatever their deployment gate) " +
 			"and linkedInConfig.geoTargets " +
-			"(locations) by name instead of by URN (#585). Only URNs of the shape a create accepts for the facet " +
+			"(locations) by name instead of by URN (#585). The list facets memberBehaviors, buyerGroups, " +
+			"companyCategory and growthRate (#1047) are read whole from the adTargetingFacet finder " +
+			"(q=adTargetingFacet), which LinkedIn recommends for them: query is optional for them and, when " +
+			"given, filters the cached list by name locally; every other facet requires query. Only URNs of the shape a create accepts for the facet " +
 			"are returned. The answer is LinkedIn's own taxonomy, the same for every token, and names nothing any " +
 			"ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, " +
 			"and a project with no LinkedIn connection of its own reads through the shared LF system credential, " +
@@ -366,7 +372,9 @@ func linkedInAdsLookupMethods() {
 				Example("skills")
 			})
 			Attribute("query", String, "Text to match against entity names: 2 to 100 characters, no control "+
-				"characters. The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
+				"characters. Required for every facet but the list facets (memberBehaviors, buyerGroups, "+
+				"companyCategory, growthRate), where it is optional and filters the whole list by name. "+
+				"The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
 				"trimmed text must still be at least 2 characters. Every distinct query is a LinkedIn call on a "+
 				"shared rate limit (only a repeated identical search is served from cache), so callers should "+
 				"debounce keystrokes rather than search on each one.", func() {
@@ -375,7 +383,7 @@ func linkedInAdsLookupMethods() {
 				Pattern(linkedInTypeaheadQueryPattern)
 				Example("kubernetes")
 			})
-			Required("project_id", "facet", "query")
+			Required("project_id", "facet")
 		})
 		Result(LinkedInAdsTargetingEntities)
 		Error("NotFound", NotFoundError, "Resource not found")

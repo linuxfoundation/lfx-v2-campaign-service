@@ -631,16 +631,20 @@ type Service interface {
 	// values (skills, groups, titles, interests, industries, employers, and with
 	// #1015 schools, degrees, fieldsOfStudy, titlesPast, employersPast and
 	// followedCompanies, whatever their deployment gate) and
-	// linkedInConfig.geoTargets (locations) by name instead of by URN (#585). Only
-	// URNs of the shape a create accepts for the facet are returned. The answer is
-	// LinkedIn's own taxonomy, the same for every token, and names nothing any ad
-	// account holds, so it is gated on campaign_manager of {project_id} like every
-	// other project read, and a project with no LinkedIn connection of its own
-	// reads through the shared LF system credential, as a create would. No ad
-	// account need be selected. Answers are cached for up to six hours by facet
-	// and query, which serves a repeated identical search, not a new prefix. A 429
-	// from LinkedIn is not retried and answers 503. A pure read: nothing is
-	// persisted.
+	// linkedInConfig.geoTargets (locations) by name instead of by URN (#585). The
+	// list facets memberBehaviors, buyerGroups, companyCategory and growthRate
+	// (#1047) are read whole from the adTargetingFacet finder
+	// (q=adTargetingFacet), which LinkedIn recommends for them: query is optional
+	// for them and, when given, filters the cached list by name locally; every
+	// other facet requires query. Only URNs of the shape a create accepts for the
+	// facet are returned. The answer is LinkedIn's own taxonomy, the same for
+	// every token, and names nothing any ad account holds, so it is gated on
+	// campaign_manager of {project_id} like every other project read, and a
+	// project with no LinkedIn connection of its own reads through the shared LF
+	// system credential, as a create would. No ad account need be selected.
+	// Answers are cached for up to six hours by facet and query, which serves a
+	// repeated identical search, not a new prefix. A 429 from LinkedIn is not
+	// retried and answers 503. A pure read: nothing is persisted.
 	SearchLinkedinAdsTargetingEntities(context.Context, *SearchLinkedinAdsTargetingEntitiesPayload) (res *LinkedinAdsTargetingEntities, err error)
 	// Forecast the audience size of a LinkedIn create's targeting before anything
 	// is created (#985): LinkedIn's Audience Counts finder (GET
@@ -4504,12 +4508,14 @@ type SearchLinkedinAdsTargetingEntitiesPayload struct {
 	// the rest are linkedInConfig.targeting keys.
 	Facet string
 	// Text to match against entity names: 2 to 100 characters, no control
-	// characters. The limits apply to the value as sent, and surrounding space is
-	// then trimmed, so the trimmed text must still be at least 2 characters. Every
-	// distinct query is a LinkedIn call on a shared rate limit (only a repeated
-	// identical search is served from cache), so callers should debounce
-	// keystrokes rather than search on each one.
-	Query string
+	// characters. Required for every facet but the list facets (memberBehaviors,
+	// buyerGroups, companyCategory, growthRate), where it is optional and filters
+	// the whole list by name. The limits apply to the value as sent, and
+	// surrounding space is then trimmed, so the trimmed text must still be at
+	// least 2 characters. Every distinct query is a LinkedIn call on a shared rate
+	// limit (only a repeated identical search is served from cache), so callers
+	// should debounce keystrokes rather than search on each one.
+	Query *string
 }
 
 // SearchMetaTargetingOptionsPayload is the payload type of the

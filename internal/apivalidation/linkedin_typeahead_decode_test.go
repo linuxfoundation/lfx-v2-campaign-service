@@ -32,7 +32,10 @@ func decodeLinkedInTypeahead(t *testing.T, query url.Values) (facet, q string, e
 	if derr != nil {
 		return "", "", derr
 	}
-	return p.Facet, p.Query, nil
+	if p.Query == nil {
+		return p.Facet, "", nil
+	}
+	return p.Facet, *p.Query, nil
 }
 
 // The design's facet enum is exactly the facets the linkedin package serves, and its query
@@ -41,6 +44,15 @@ func TestLinkedInTypeaheadDecoder_MirrorsThePlatform(t *testing.T) {
 	for _, f := range linkedin.TypeaheadFacetKeys() {
 		if _, _, err := decodeLinkedInTypeahead(t, url.Values{"facet": {f}, "query": {"go"}}); err != nil {
 			t.Errorf("decoder refuses facet %s, which the platform serves: %v", f, err)
+		}
+	}
+	// The list facets (#1047) decode with or without a query.
+	for _, f := range linkedin.ListTargetingFacetKeys() {
+		if _, _, err := decodeLinkedInTypeahead(t, url.Values{"facet": {f}}); err != nil {
+			t.Errorf("decoder refuses list facet %s without a query: %v", f, err)
+		}
+		if _, _, err := decodeLinkedInTypeahead(t, url.Values{"facet": {f}, "query": {"go"}}); err != nil {
+			t.Errorf("decoder refuses list facet %s with a query: %v", f, err)
 		}
 	}
 	facet, q, err := decodeLinkedInTypeahead(t, url.Values{"facet": {"locations"}, "query": {strings.Repeat("é", linkedin.MaxTypeaheadQueryLen)}})
@@ -61,8 +73,9 @@ func TestLinkedInTypeaheadDecoder_MirrorsThePlatform(t *testing.T) {
 
 func TestLinkedInTypeaheadDecoder_RefusesWhatTheServiceWouldRefuse(t *testing.T) {
 	cases := map[string]url.Values{
-		"no facet":            {"query": {"go"}},
-		"no query":            {"facet": {"skills"}},
+		"no facet": {"query": {"go"}},
+		// "no query" for a typeahead facet is the service's refusal since #1047: the list facets
+		// take no query, so the decoder no longer requires one (TestSearchLinkedinAdsTargetingEntities_ListFacets).
 		"segment facet":       {"facet": {"dynamicSegments"}, "query": {"go"}},
 		"non-typeahead facet": {"facet": {"seniorities"}, "query": {"go"}},
 		"blank query":         {"facet": {"skills"}, "query": {"   "}},

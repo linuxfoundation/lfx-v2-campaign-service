@@ -2749,28 +2749,27 @@ func BuildSearchLinkedinAdsTargetingEntitiesPayload(lfxV2CampaignServiceConnecti
 			return nil, fmt.Errorf("missing required flag --facet")
 		}
 		facet = *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesFacet
-		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast"}))
+		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast" || facet == "buyerGroups" || facet == "companyCategory" || facet == "growthRate" || facet == "memberBehaviors") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast", "buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}))
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
-	var query string
+	var query *string
 	{
-		if lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery == nil {
-			return nil, fmt.Errorf("missing required flag --query")
-		}
-		query = *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery
-		err = goa.MergeErrors(err, goa.ValidatePattern("query", query, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
-		if utf8.RuneCountInString(query) < 2 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 2, true))
-		}
-		if utf8.RuneCountInString(query) > 100 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 100, false))
-		}
-		if err != nil {
-			return nil, err
+		if lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery != nil {
+			query = lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery
+			err = goa.MergeErrors(err, goa.ValidatePattern("query", *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery) < 2 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery), 2, true))
+			}
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery) > 100 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery), 100, false))
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	var bearerToken *string

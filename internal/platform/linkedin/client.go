@@ -672,6 +672,9 @@ type responseElement struct {
 	Account                string `json:"account"`
 	ApproximateMemberCount *int64 `json:"approximateMemberCount"`
 	Enabled                *bool  `json:"enabled"`
+	// IsTargetable is a buyer group's (#1047): the adTargetingFacet finder marks an entity that
+	// cannot be targeted with false. Absent reads as targetable.
+	IsTargetable *bool `json:"isTargetable"`
 	// State and Owner are a Lead Gen Form's (#664): DRAFT, PUBLISHED or ARCHIVED, and the
 	// sponsored account that owns it. See ListLeadForms.
 	State string `json:"state"`

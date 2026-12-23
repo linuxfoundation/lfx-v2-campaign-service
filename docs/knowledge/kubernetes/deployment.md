@@ -423,6 +423,10 @@ them is refused with a 400 before a job exists.
 `employersPast` and `followedCompanies`, at create and on the targeting update: off, either naming
 one is refused with a 400 before anything is sent to LinkedIn.
 
+`LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED` defaults to `"false"` (#1047) and gates the
+`linkedInConfig.targeting` facets `memberBehaviors`, `buyerGroups`, `companyCategory` and
+`growthRate` the same way.
+
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and
 `linkedInConfig.leadGenCallToAction`, and the `linkedin-ads/lead-forms` picker. Off, a create
