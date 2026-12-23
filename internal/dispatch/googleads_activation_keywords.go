@@ -31,9 +31,9 @@ import (
 // activation. A row that records keywords takes exactly the old path, with no read.
 //
 // Any live ENABLED positive keyword in a recorded ad group counts, whether the G28 add or the
-// Google Ads UI put it there: either one serves. That differs from the location gate, which reads
-// only the row (googleAdsGeoActivationGate). Behind GOOGLE_ADS_KEYWORD_ADD_ENABLED, because the add
-// behind that flag is what creates this case through the service; with the flag off the gate is
+// Google Ads UI put it there: either one serves. The location gate reads the row, except for an
+// untargeted Display row behind GOOGLE_ADS_LOCATION_UPDATE_ENABLED (#1075, googleAdsLiveGeoGate).
+// Behind GOOGLE_ADS_KEYWORD_ADD_ENABLED, because the add behind that flag is what creates this case through the service; with the flag off the gate is
 // the recorded-ids gate it always was, byte for byte.
 // ---------------------------------------------------------------------------
 

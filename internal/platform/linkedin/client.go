@@ -266,6 +266,11 @@ type CreativeVariant struct {
 	// is refused without VideoAssetID, and variants sharing a video must name the same one: the
 	// thumbnail belongs to the video upload. Empty uploads the video as before.
 	ThumbnailAssetID string
+	// CaptionsAssetID optionally names a stored SRT caption file (#1068) uploaded as the English
+	// captions of this variant's video (video_captions.go). It is a key into
+	// CampaignInput.VideoCaptions, is refused without VideoAssetID, and variants sharing a video
+	// must name the same one or none. Empty uploads the video without captions, as before.
+	CaptionsAssetID string
 	// Name optionally names this variant's creative (#589); empty keeps "<event> | variant-N".
 	// See creativeName. No two variants of one campaign may share a name (ValidateVariantFields).
 	Name string
@@ -343,6 +348,16 @@ type CampaignInput struct {
 	// VideoThumbnails holds the stored image for every ThumbnailAssetID a variant names, keyed by
 	// that id (#1044). Each is sent with the video it belongs to.
 	VideoThumbnails map[string]ImageUpload
+	// VideoCaptions holds the stored SRT file for every CaptionsAssetID a variant names, keyed by
+	// that id (#1068). Each is sent with the video it belongs to.
+	VideoCaptions map[string]CaptionsUpload
+	// CampaignGroupID optionally names an existing campaign group of the ad account (#1066), its
+	// id or urn:li:sponsoredCampaignGroup:<id>, that the campaign is created in instead of the
+	// event's own group. It is read and refused before anything is created unless it belongs to
+	// the account, is ACTIVE, PAUSED or DRAFT, and starts no later than the campaign; its end is
+	// then checked and widened like a reused group's (campaign_groups.go). Empty finds or creates
+	// the event's group as before.
+	CampaignGroupID string
 	// StageToken, Tactic and SlotToken name a LABELLED or later-slot campaign (multi-campaign
 	// cs-4). The dispatcher reads all three from the CLAIMED campaign row (its stored labels and
 	// slot version), never from a request. All empty is an unlabelled slot-1 campaign
@@ -2915,13 +2930,24 @@ func isValidPostURN(raw string) bool {
 // found on a retry: CreateCampaign falls back to legacyCampaignName.
 //
 // Since #721 the Event segment carries the edition year when the event name names none
-// (editionEventName), so two editions of one event never share a campaign name.
+// (editionEventName), so two editions of one event never share a campaign name. In a chosen
+// campaign group (#1066) the name ends with " | <brief short id>".
 func buildCampaignName(eventName, nameObjective, project string, in CampaignInput) string {
 	funnel := "MoFU"
 	if st := nameToken(in.StageToken); st != "" {
 		funnel = st
 	}
-	return fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", editionEventName(eventName, in.EditionYear), linkedinRegion(in.GeoTargets), nameObjective, targetingSegment(in.Tactic, in.SlotToken), adFormatNameSegment(in), project, funnel)
+	name := fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", editionEventName(eventName, in.EditionYear), linkedinRegion(in.GeoTargets), nameObjective, targetingSegment(in.Tactic, in.SlotToken), adFormatNameSegment(in), project, funnel)
+	// A chosen campaign group (#1066) carries no brief id, unlike the event's own group, so the
+	// campaign name ends with it: another brief's campaign there is never found by name, and every
+	// URL tagged from this name (carousel cards included) carries it too. CreateCampaign refuses a
+	// chosen group without a brief id.
+	if strings.TrimSpace(in.CampaignGroupID) != "" {
+		if short := briefShortID(in.BriefID); short != "" {
+			name += " | " + short
+		}
+	}
+	return name
 }
 
 // legacyCampaignName is the name buildCampaignName composed before #587, byte for byte: Region
@@ -3635,7 +3661,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// collapses away — is caught here rather than upstream. Both the article
 	// headline (title) and the primary/commentary text (introText) are required
 	// for the article dark post, so both are validated.
-	videoThumb := map[string]string{} // video asset -> the thumbnail asset its variants name (#1044)
+	videoThumb := map[string]string{}    // video asset -> the thumbnail asset its variants name (#1044)
+	videoCaptions := map[string]string{} // video asset -> the captions asset its variants name (#1068)
 	for i, variant := range in.Variants {
 		if err := validateVariantContent(i, variant, in); err != nil {
 			return nil, err
@@ -3659,6 +3686,25 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				return nil, domain.PreflightRefusalf("variant-%d names video asset %s with a different thumbnail from an earlier variant; a video has one thumbnail, so variants sharing it must name the same one or none", i+1, domain.CallerValue(variant.VideoAssetID))
 			}
 			videoThumb[variant.VideoAssetID] = variant.ThumbnailAssetID
+		}
+		// Stored captions (#1068) belong to the video upload exactly as the thumbnail does.
+		if variant.CaptionsAssetID != "" {
+			if variant.VideoAssetID == "" {
+				return nil, domain.PreflightRefusalf("variant-%d names video captions without a video; captions are only for a video variant", i+1)
+			}
+			capt, ok := in.VideoCaptions[variant.CaptionsAssetID]
+			if !ok {
+				return nil, domain.PreflightRefusalf("variant-%d names stored captions asset %s, which was not supplied", i+1, domain.CallerValue(variant.CaptionsAssetID))
+			}
+			if err := ValidateCaptionsSRT(capt.Data); err != nil {
+				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d captions asset %s: %w", i+1, domain.CallerValue(variant.CaptionsAssetID), err))
+			}
+		}
+		if variant.VideoAssetID != "" {
+			if prev, ok := videoCaptions[variant.VideoAssetID]; ok && prev != variant.CaptionsAssetID {
+				return nil, domain.PreflightRefusalf("variant-%d names video asset %s with different captions from an earlier variant; a video has one caption file, so variants sharing it must name the same one or none", i+1, domain.CallerValue(variant.VideoAssetID))
+			}
+			videoCaptions[variant.VideoAssetID] = variant.CaptionsAssetID
 		}
 		if (variant.VideoAssetID != "") != isVideoInput(in) {
 			return nil, domain.PreflightRefusalf("variant-%d mixes video and non-video variants; a LinkedIn video campaign (format SINGLE_VIDEO) takes only video creatives, so give every variant a videoAssetId or none", i+1)
@@ -3803,6 +3849,34 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
+	// A chosen campaign group (#1066) is read and checked before anything is created: one of another
+	// account, archived or removed, or starting after the campaign is refused with nothing created.
+	// The lock below is then taken on the group's own name, the key every other create of that group
+	// (and the end-date update, #873) takes, so a create choosing an event's group serializes with
+	// that event's creates.
+	chosenGroupID := ""
+	if in.CampaignGroupID != "" {
+		id, err := NormalizeCampaignGroupID(in.CampaignGroupID)
+		if err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		// The event's own group carries the brief's short id, which keeps one brief's campaigns
+		// from meeting another's by name (#721). A chosen group may hold any brief's campaigns, so
+		// the campaign name carries that id instead (buildCampaignName); without a brief id nothing
+		// would keep them apart, so the create is refused.
+		if briefShortID(in.BriefID) == "" {
+			return nil, domain.PreflightRefusalf("linkedInConfig.campaignGroupId needs the brief's id, which keeps this brief's campaigns apart from others in the chosen group; none was supplied, and nothing was created")
+		}
+		name, err := c.checkChosenCampaignGroup(ctx, accountID, id, startMs)
+		if err != nil {
+			if errors.Is(err, ErrCampaignGroupUnusable) {
+				return nil, domain.WrapPreflightRefusal(err)
+			}
+			return nil, fmt.Errorf("%w; nothing was created", err)
+		}
+		chosenGroupID, groupName = id, name
+	}
+
 	// Hold the event's group from its find-or-create through the campaign POST (#584). Between a
 	// create's group check and its campaign existing, another create of the same event could
 	// otherwise widen the group: a daily-capped campaign has no end of its own, so a widening that
@@ -3867,7 +3941,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	groupID, groupReused, err := c.findOrCreateCampaignGroup(ctx, accountID, groupName, in.StartDate, endMs)
+	// A chosen group (#1066) is used as it is, never created: it is a reused group from here on, so
+	// its end goes through ensureCampaignGroupCoversEnd below like any other.
+	groupID, groupReused, err := chosenGroupID, true, error(nil)
+	if chosenGroupID == "" {
+		groupID, groupReused, err = c.findOrCreateCampaignGroup(ctx, accountID, groupName, in.StartDate, endMs)
+	}
 	if err != nil {
 		// An AMBIGUOUS failure (transport/timeout after send, a 5xx, or an
 		// undecodable 2xx) can occur AFTER LinkedIn committed the group create: the
@@ -3894,7 +3973,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		return nil, err
 	}
-	steps = append(steps, fmt.Sprintf("Campaign group: %s (ID: %s)", groupName, groupID))
+	if chosenGroupID != "" {
+		steps = append(steps, fmt.Sprintf("Campaign group: %s (ID: %s), chosen by the caller", groupName, groupID))
+	} else {
+		steps = append(steps, fmt.Sprintf("Campaign group: %s (ID: %s)", groupName, groupID))
+	}
 
 	// A campaign created before #587 carries the legacy name (Region "LinkedIn", tactic appended
 	// to "Prospecting"). In a reused group, look that name up first: when it exists, keep using
@@ -3904,7 +3987,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// A text or video campaign (#586), or a boost (#673), postdates #587, so none can carry the
 	// legacy name (always Static): skip the lookup, which could otherwise bind it to a
 	// single-image campaign.
-	if groupReused && format != FormatText && format != FormatBoost && campaignFormat == "" {
+	// A chosen group (#1066) was never named by an event, so it holds no legacy-named campaign of it.
+	if groupReused && chosenGroupID == "" && format != FormatText && format != FormatBoost && campaignFormat == "" {
 		if legacy := legacyCampaignName(eventName, bidding.nameObjective, project, in); legacy != campaignName {
 			found, err := c.findCampaignByNameInGroup(ctx, fmt.Sprintf("adAccounts/%s/adCampaigns", accountID), legacy, groupID, bidding.objectiveType, bidding.optimizationTarget, campaignTypeFor(format), campaignFormat, bidding.costType())
 			if err != nil {

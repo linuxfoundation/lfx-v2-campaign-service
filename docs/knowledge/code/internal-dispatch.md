@@ -4374,8 +4374,14 @@ a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already 
 The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
 the status toggle matches it first and answers a 409 naming the missing location targeting, so
 the operator is not sent after an ad group the campaign already has. The gate reads only the
-row: locations added later in the Google Ads UI do not lift it, and such a campaign is enabled
-there.
+row, with one exception: with `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` exactly `"true"`, a **Display**
+row that records `googleAdsGeoNone` (`googleAdsActivationNeedsLiveGeo`) defers the no-location arm
+until the client is resolved and the account checked. Then `googleAdsLiveGeoGate` reads the
+campaign's live locations (`ListCampaignLocations`) and passes on one ENABLED targeted location or one ENABLED
+radius target, whether the location change (#1062) or the Google Ads UI put it there (#1075).
+Exclusions (an excluded radius included) and paused targets alone give the same 409; a failed read refuses with an ordinary error
+(503, nothing changed), as the live keyword read below does. Demand Gen (its locations sit on the ad
+groups), the other geo states, PAUSE and a flag that is off read nothing and keep the row gate.
 
 **A Search row with no recorded keyword reads its live keywords, behind the add flag (#930).**
 The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 keyword add
@@ -4384,8 +4390,8 @@ The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 key
 (`googleAdsActivationNeedsLiveKeywords`, `googleads_activation_keywords.go`) defers that one arm:
 after the client is resolved and the account checked, `googleAdsLiveKeywordsGate` reads each
 recorded ad group's live positive keywords (`ListAdGroupKeywords`) and passes on the first ENABLED
-one, whether the add or the Google Ads UI put it there (unlike the location gate above, which
-reads only the row). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
+one, whether the add or the Google Ads UI put it there (as the location gate above now does for an
+untargeted Display row, #1075). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
 the activation with an ordinary error (503, nothing changed), its cause folded in with `%v` so a
 transport failure on a read is never reported as an unconfirmed status change. Reads only: no
 write, no lock. A row that records keywords, PAUSE, the non-Search channels and a flag that is off
@@ -6429,6 +6435,14 @@ result `boostedPostUrn`.
 reservation as a third map (PNG/JPEG, `linkedin.ValidateVideoThumbnail`), passed as
 `CampaignInput.VideoThumbnails`.
 
+**LinkedIn video captions (#1068).** `checkLinkedInVideoVariants` gates `variants[].captionsAssetId`
+on `LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED` the same way (uuid, only beside a `videoAssetId`, not the
+video or thumbnail, one file per shared video; `variantStringFields` type-checks it).
+`resolveLinkedInImages` now returns a `linkedInStoredMedia` struct whose fourth map holds the SRT
+files (`model.MimeTypeSRT`, at most `linkedin.MaxVideoCaptionsBytes`, `linkedin.ValidateCaptionsSRT`),
+passed as `CampaignInput.VideoCaptions` and, for add-creative's `captions_asset_id`,
+`CreativeAddInput.VideoCaptions`.
+
 **LinkedIn video variants (#586).** `checkLinkedInVideoVariants` (gate `LINKEDIN_ADS_VIDEO_ENABLED`,
 uuid shape, no image alongside, all-or-none) runs in `PreflightCreate` and `Dispatch`.
 `resolveLinkedInImages` now resolves images AND videos under one `AssetReserver` reservation and
@@ -6588,10 +6602,13 @@ ad group (`redditAdGroups`; none → 409, adopted), addressable ids. Communities
 subreddit ad group of a split create (#804) or an untyped single ad group (`redditAudienceAdGroups`;
 none → 409); geolocations and exclusions to every recorded ad group. Campaign-state refusals are
 `unwritableTargetingError` (409 with a service-authored reason, so the service never answers with
-LinkedIn's wording). It reads the campaign (`GetCampaignSettings`: absent → 404, status unreported or
-ARCHIVED/DELETED → 409), resolves communities and interests behind `REDDIT_TARGETING_RESOLUTION_ENABLED`
+LinkedIn's wording). It reads the campaign (`GetCampaignSettings`: absent → 404; the status switch is closed, as the
+campaign lookup's and the end-date lever's are, #910: only exactly ACTIVE or PAUSED goes through, and
+ARCHIVED/DELETED, unreported, blank or unrecognised → 409), resolves communities and interests behind `REDDIT_TARGETING_RESOLUTION_ENABLED`
 and validates sub-country ids (`ValidateGeolocations`) as at create (a value Reddit does not offer →
-400), then takes the per-ad-group targeting locks the keyword levers use (`lockRedditTargeting`, in id
+400; `redditTargetingFieldNames` renames the refusal's create-path field — `redditConfig.subreddits`,
+`interests`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets` — to the PATCH body's
+`reddit_targeting.*` member, #910), then takes the per-ad-group targeting locks the keyword levers use (`lockRedditTargeting`, in id
 order; in progress → 409) and reads every touched ad group (`GetAdGroupTargeting`: present, under this
 campaign, legible). Communities on a single ad group that targets none, or a community in its
 `excluded_communities`, are refused; the final geography passes `reddit.CheckGeoPair`. Members an ad
@@ -6601,7 +6618,9 @@ proved, written members as sent, every other member's fingerprint unchanged). Th
 4xx → 400, else 503 not modified); any failure after a write applied is `unconfirmedTargetingWriteError`
 ("partially applied"), and an unconfirmed outcome keeps the locks for the cooldown. On success the
 snapshot's `subreddits`, `interests`, `geoTargets`/`subCountryGeoTargets` and
-`excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent. The readback is #912's
+`excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent; a snapshot that is missing or
+not an object starts from an empty object (as `linkedinTargetingSnapshot` does, #910), so a confirmed
+update is never left unrecorded. The readback is #912's
 `ReadTargeting`, below.
 
 **Reddit targeting readback (#912).** `reddit_targeting_read.go` makes `RedditDispatcher` a
@@ -6619,7 +6638,8 @@ group, with `GeolocationsDiffer`/`ExcludedGeolocationsDiffer` when the ad groups
 unchanged to its reason (`redditTargetingNotEditable`): no audience ad group, an audience ad group
 with no community, a community also in `excluded_communities`, `NormalizeTargetingUpdate` or the
 create gates (`redditTargetingUpdateGates`), or `reddit.CheckGeoPair` against each ad group's other
-geography member; an ARCHIVED/DELETED or status-less campaign makes every member not editable.
+geography member; any campaign status but exactly ACTIVE or PAUSED (ARCHIVED, DELETED, omitted,
+blank or unrecognised, #910) makes every member not editable, with the update's reason.
 `Editable` is true when any member is.
 
 **LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes
@@ -6642,7 +6662,8 @@ an adopted row records none → 409), addressable ids, and a calendar `end_date`
 (`reddit.ScheduleEndTime`, 00:00 UTC of the day as at create). It reads the campaign
 (`GetCampaignSettings`) and EVERY recorded ad group (`GetAdGroupSchedule`, each reported under this
 campaign). An end every entity already has is recorded with no write (retry reconciles). Otherwise
-`redditScheduleGuards`: status reported and not ARCHIVED/DELETED, not ended, the end in the future and
+`redditScheduleGuards`: status reported and ACTIVE or PAUSED (a closed switch since #910: ARCHIVED,
+DELETED, blank or unrecognised → 409, as the campaign lookup's switch is), not ended, the end in the future and
 after the start (400), CBO on, and for a longer flight a recognized `goal_type` (unreported or other
 than LIFETIME_SPEND/DAILY_SPEND → 409) and, for LIFETIME_SPEND, a reported positive `goal_value` (else
 409) held to `ValidateBudgetFloor`'s $5 a day (400); a shorter flight skips the budget checks. A later end PATCHes the campaign then each ad group, an earlier end the ad groups
@@ -6723,8 +6744,8 @@ re-read must show every location ENABLED. The read refuses Demand Gen (409) rath
 ad-group locations as none. The service holds the campaign's write claim (`ClaimCampaignVersion` at the
 row's current version) across the read, mutate and re-read, so two changes cannot plan against one read
 and together remove every location. Nothing is persisted, so the row's recorded geo criterion ids (the Display
-activation gate's evidence) go stale; an edit never leaves no location, so the gate's answer can only
-err towards refusing a campaign created untargeted.
+activation gate's evidence) go stale; an edit never leaves no location, and a Display campaign created
+untargeted is let through by the gate's live location read under the same flag (#1075).
 
 **Google Ads sitelink, callout and snippet change (C19 / G32, #1069).** `googleads_campaign_assets.go`
 makes `GoogleAdsDispatcher` a `service.GoogleCampaignAssetsReader` and `service.GoogleCampaignAssetsWriter`,
@@ -6739,6 +6760,21 @@ the planned links or the outcome is unconfirmed (503). The brief's event details
 sitelinks are sent, and a sitelink that already names its `utm_campaign` keeps it as written. The service
 passes the brief and holds the write claim across the read, mutate and re-read, and for
 `unconfirmedLockCooldown` after an unconfirmed write. Nothing is persisted.
+
+**Google Ads search theme change (C20 / G33, #1076).** `googleads_search_themes.go` makes
+`GoogleAdsDispatcher` a `service.GoogleSearchThemesReader` and `service.GoogleSearchThemesWriter`, with
+the location change's guards and order. `WriteGoogleSearchThemes` refuses (400) while
+`GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` is not exactly `"true"` or the asset group id is not
+numeric; refuses (409) a campaign without creation evidence, REMOVED, with no reported status, or not
+PERFORMANCE_MAX; reads the asset groups (`ListSearchThemeAssetGroups`) and refuses (404,
+`ErrGoogleAssetGroupAbsent`) a group that is not a live group of the campaign; plans with
+`googleads.PlanSearchThemeChange` (400 for the create's theme rules). No change sends nothing; otherwise
+one `UpdateSearchThemes` and a re-read, which must show exactly the planned themes on that group or the
+outcome is unconfirmed (503). The asset group id is a request field so a campaign with several groups
+(C31) needs no new contract. The service holds the campaign's write claim across the read, mutate and
+re-read, as the location change does, and after an unconfirmed write keeps it for
+`unconfirmedLockCooldown`, as the asset change does, so a following change cannot plan against a stale
+read. Nothing is persisted.
 
 **Google Ads ad schedule change (C18 / G30, #1079).** `googleads_ad_schedules.go` makes
 `GoogleAdsDispatcher` a `service.GoogleAdSchedulesReader` and `service.GoogleAdSchedulesWriter`, with the
@@ -6823,15 +6859,19 @@ status are checked (`ErrRedditEntityInvalid`); the id must be one the row RECORD
 (`verifyRedditAccountMatch`); then the entity is read (`GetAdGroupStatus` / `GetAdStatus`) and must
 be under the connection's account (`ErrCampaignAccountMismatch`), this campaign and, for an ad, the
 ad group the row records it in (`ErrRedditEntityNotInCampaign`). ARCHIVED/DELETED is
-`ErrRedditEntityUnwritable`; an unknown status is a plain error. A matching status is
+`ErrRedditEntityUnwritable`; an unknown status is a plain error. A connection account id that cannot
+address a request (`reddit.ErrInvalidAccountID`) is mapped by `redditEntityReadAccountUnusable` to
+`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A matching status is
 `ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
 the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`.
 
 `ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's
 `userPausedAdGroupIds` / `userPausedAdIds` that are still recorded children, `verifyRedditHeldPaused`
 reads each (PAUSED, ARCHIVED or DELETED may be held; ACTIVE is `ErrRedditHeldAdGroupActive` /
-`ErrRedditHeldAdActive`, 409; under another campaign `ErrRedditEntityNotInCampaign`, 409;
-anything else a plain error, 503; nothing written), and
+`ErrRedditHeldAdActive`, 409; under another campaign `ErrRedditEntityNotInCampaign`, 409 — the
+service advises recreating the campaign, since the entity lever refuses it too; an unaddressable
+connection account id `ErrConnectionNotUsable` via `redditEntityReadAccountUnusable`; anything else a
+plain error wrapping the read's (`%w`), 503; nothing written), and
 `ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.
 
 ## Reddit ad creative change (`reddit_ad_creative.go`, cs#945)
@@ -6860,7 +6900,9 @@ under, and an ad on a row recording no ad group is left out. The row is decoded 
 recorded-ad, parent and deliberate-pause lookups (no per-entity re-decode), and planning stops at
 `maxRedditListedEntities` + 1 entries. An empty plan (an adopted row) returns an empty list with a
 reason and makes no request. At most `maxRedditListedEntities` (24) are listed and read
-(`Truncated`). Then provenance (`verifyRedditAccountMatch`) refuses the whole read, and
+(`Truncated`). Then provenance (`verifyRedditAccountMatch`) refuses the whole read, as does an entity
+read failing on an unaddressable connection account id (`redditEntityReadAccountUnusable`,
+`ErrConnectionNotUsable`, #910), and
 `readRedditListEntry` reads each entity with the levers' `readRedditEntityStatus` and never fails.
 Each verdict matches the lever's: an invalid recorded id, an expired deadline, a failed read, a
 response naming NO ad account (the lever's 503) or an unrecognised status is `unknown`; another ad

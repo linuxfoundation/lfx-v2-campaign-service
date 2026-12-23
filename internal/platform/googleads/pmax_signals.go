@@ -97,27 +97,11 @@ func validatePerformanceMaxSignals(kind, customerID string, in CampaignInput, as
 	if !assetGroup {
 		return performanceMaxSignalPlan{}, fmt.Errorf("google-ads: Performance Max search themes and audience signals attach to an asset group, and this request creates none (no PerformanceMaxCreative); supply PerformanceMaxCreative, or omit PerformanceMaxSearchThemes and PerformanceMaxAudienceSignal")
 	}
-	if n := len(in.PerformanceMaxSearchThemes); n > maxSearchThemes {
-		return performanceMaxSignalPlan{}, fmt.Errorf("google-ads: a Performance Max asset group accepts at most %d search themes, got %d", maxSearchThemes, n)
+	themes, err := validateSearchThemes(in.PerformanceMaxSearchThemes)
+	if err != nil {
+		return performanceMaxSignalPlan{}, err
 	}
-
-	var plan performanceMaxSignalPlan
-	seen := make(map[string]struct{}, len(in.PerformanceMaxSearchThemes))
-	for i, raw := range in.PerformanceMaxSearchThemes {
-		theme := strings.TrimSpace(raw)
-		if theme == "" {
-			return performanceMaxSignalPlan{}, fmt.Errorf("google-ads: Performance Max search theme %d is empty", i)
-		}
-		if n := utf8.RuneCountInString(theme); n > maxSearchThemeRunes {
-			return performanceMaxSignalPlan{}, fmt.Errorf("google-ads: Performance Max search theme %d is %d characters, exceeding the %d limit", i, n, maxSearchThemeRunes)
-		}
-		key := strings.ToLower(theme)
-		if _, dup := seen[key]; dup {
-			return performanceMaxSignalPlan{}, fmt.Errorf("google-ads: Performance Max search theme %q is listed more than once", capForError(theme))
-		}
-		seen[key] = struct{}{}
-		plan.searchThemes = append(plan.searchThemes, theme)
-	}
+	plan := performanceMaxSignalPlan{searchThemes: themes}
 
 	if in.PerformanceMaxAudienceSignal != "" {
 		audience, err := resolvePerformanceMaxAudience(customerID, in.PerformanceMaxAudienceSignal)
@@ -127,6 +111,34 @@ func validatePerformanceMaxSignals(kind, customerID string, in CampaignInput, as
 		plan.audience = audience
 	}
 	return plan, nil
+}
+
+// validateSearchThemes applies the search theme rules the create and the live change
+// (search_theme_update.go) share: at most maxSearchThemes, each trimmed, not empty, at most
+// maxSearchThemeRunes characters, and no theme listed twice (compared case-insensitively). It
+// returns the trimmed themes in input order. The error text is service-authored.
+func validateSearchThemes(in []string) ([]string, error) {
+	if n := len(in); n > maxSearchThemes {
+		return nil, fmt.Errorf("google-ads: a Performance Max asset group accepts at most %d search themes, got %d", maxSearchThemes, n)
+	}
+	out := make([]string, 0, len(in))
+	seen := make(map[string]struct{}, len(in))
+	for i, raw := range in {
+		theme := strings.TrimSpace(raw)
+		if theme == "" {
+			return nil, fmt.Errorf("google-ads: Performance Max search theme %d is empty", i)
+		}
+		if n := utf8.RuneCountInString(theme); n > maxSearchThemeRunes {
+			return nil, fmt.Errorf("google-ads: Performance Max search theme %d is %d characters, exceeding the %d limit", i, n, maxSearchThemeRunes)
+		}
+		key := strings.ToLower(theme)
+		if _, dup := seen[key]; dup {
+			return nil, fmt.Errorf("google-ads: Performance Max search theme %q is listed more than once", capForError(theme))
+		}
+		seen[key] = struct{}{}
+		out = append(out, theme)
+	}
+	return out, nil
 }
 
 // resolvePerformanceMaxAudience turns a non-empty audience signal into a full Audience

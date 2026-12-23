@@ -4,6 +4,7 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"log/slog"
@@ -447,7 +448,8 @@ func metaMarketingOpsForbiddenMessage(fields []string) string {
 // (#552): audienceMatchingSegments and dynamicSegments (matched and retargeting audiences) in any
 // targeting.include clause ("linkedInConfig.targeting.include[1].dynamicSegments") or in
 // targeting.exclude, conversions, the conversion rules associated with the campaign, and
-// leadGenForm (#664), the Lead Gen Form its creatives open. Ad
+// leadGenForm (#664), the Lead Gen Form its creatives open, and campaignGroupId (#1066), the
+// existing campaign group the campaign is created in. Ad
 // segments and conversion rules belong to the ad account, and the LF system account is the
 // fallback connection of every project without its own, so one foundation's executive director
 // could otherwise target, exclude or attach resources built for another — the same decision as
@@ -499,6 +501,12 @@ func LinkedInMarketingOpsInputs(config json.RawMessage) []string {
 	if strings.TrimSpace(cfg.LeadGenForm) != "" {
 		set = append(set, "linkedInConfig.leadGenForm")
 	}
+	// campaignGroupId (#1066) names a campaign group of the ad account, which on the shared LF
+	// account may be another foundation's; a create in it can also widen its end, lengthening that
+	// group's other open-ended campaigns. Ops-only, like leadGenForm. null and "" are absent.
+	if anyKeyOccurrenceSet(raw, linkedin.FieldCampaignGroupID) {
+		set = append(set, "linkedInConfig.campaignGroupId")
+	}
 	if cfg.Targeting == nil {
 		return set
 	}
@@ -516,6 +524,35 @@ func LinkedInMarketingOpsInputs(config json.RawMessage) []string {
 		}
 	}
 	return set
+}
+
+// anyKeyOccurrenceSet reports whether ANY member of the JSON object obj whose key matches key,
+// ignoring case, holds a value other than null or "". Every occurrence is read, not the one a
+// decoder keeps: encoding/json matches keys case-insensitively and a later null leaves a string
+// field unchanged, so {"campaignGroupId":"555","campaigngroupid":null} reaches the dispatcher as
+// "555" while a single-value read sees null (#1066 review). A mistyped value (a number, an object)
+// counts as set. A member after a syntax error is not read; such a config fails the dispatcher's
+// strict decode anyway.
+func anyKeyOccurrenceSet(obj json.RawMessage, key string) bool {
+	dec := json.NewDecoder(bytes.NewReader(obj))
+	if t, err := dec.Token(); err != nil || t != json.Delim('{') {
+		return false
+	}
+	for dec.More() {
+		t, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		k, _ := t.(string)
+		var v json.RawMessage
+		if err := dec.Decode(&v); err != nil {
+			return false
+		}
+		if s := strings.TrimSpace(string(v)); strings.EqualFold(k, key) && s != "null" && s != `""` {
+			return true
+		}
+	}
+	return false
 }
 
 // linkedInMarketingOpsForbiddenMessage is the 403 sentence for the gated LinkedIn inputs.

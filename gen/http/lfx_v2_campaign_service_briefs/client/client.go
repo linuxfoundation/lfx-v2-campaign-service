@@ -305,6 +305,14 @@ type Client struct {
 	// the update-google-campaign-assets endpoint.
 	UpdateGoogleCampaignAssetsDoer goahttp.Doer
 
+	// GetGoogleSearchThemes Doer is the HTTP client used to make requests to the
+	// get-google-search-themes endpoint.
+	GetGoogleSearchThemesDoer goahttp.Doer
+
+	// UpdateGoogleSearchThemes Doer is the HTTP client used to make requests to
+	// the update-google-search-themes endpoint.
+	UpdateGoogleSearchThemesDoer goahttp.Doer
+
 	// GetGoogleAdSchedules Doer is the HTTP client used to make requests to the
 	// get-google-ad-schedules endpoint.
 	GetGoogleAdSchedulesDoer goahttp.Doer
@@ -434,6 +442,8 @@ func NewClient(
 		UpdateGoogleLocationsDoer:            doer,
 		GetGoogleCampaignAssetsDoer:          doer,
 		UpdateGoogleCampaignAssetsDoer:       doer,
+		GetGoogleSearchThemesDoer:            doer,
+		UpdateGoogleSearchThemesDoer:         doer,
 		GetGoogleAdSchedulesDoer:             doer,
 		UpdateGoogleAdSchedulesDoer:          doer,
 		GetCampaignConversionsByActionDoer:   doer,
@@ -2184,6 +2194,54 @@ func (c *Client) UpdateGoogleCampaignAssets() goa.Endpoint {
 		resp, err := c.UpdateGoogleCampaignAssetsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleSearchThemes returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-search-themes server.
+func (c *Client) GetGoogleSearchThemes() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleSearchThemesRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleSearchThemesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleSearchThemesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleSearchThemesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleSearchThemes returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-search-themes server.
+func (c *Client) UpdateGoogleSearchThemes() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleSearchThemesRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleSearchThemesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleSearchThemesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleSearchThemesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
 		}
 		return decodeResponse(resp)
 	}

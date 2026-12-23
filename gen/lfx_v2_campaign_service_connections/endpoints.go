@@ -84,11 +84,13 @@ type Endpoints struct {
 	ListLinkedinAdsAudiences                goa.Endpoint
 	ListLinkedinAdsConversions              goa.Endpoint
 	ListLinkedinAdsLeadForms                goa.Endpoint
+	ListLinkedinAdsCampaignGroups           goa.Endpoint
 	ListLinkedinAdsAdoptableCampaigns       goa.Endpoint
 	GetLinkedinAdsCreateAccount             goa.Endpoint
 	SearchLinkedinAdsTargetingEntities      goa.Endpoint
 	ForecastLinkedinAdsAudience             goa.Endpoint
 	CreateLinkedinAdsLeadForm               goa.Endpoint
+	CreateLinkedinAdsConversionRule         goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
 	GetMicrosoftAdsAudience                 goa.Endpoint
 	GetRedditAdsAudience                    goa.Endpoint
@@ -191,11 +193,13 @@ func NewEndpoints(s Service) *Endpoints {
 		ListLinkedinAdsAudiences:                NewListLinkedinAdsAudiencesEndpoint(s, a.JWTAuth),
 		ListLinkedinAdsConversions:              NewListLinkedinAdsConversionsEndpoint(s, a.JWTAuth),
 		ListLinkedinAdsLeadForms:                NewListLinkedinAdsLeadFormsEndpoint(s, a.JWTAuth),
+		ListLinkedinAdsCampaignGroups:           NewListLinkedinAdsCampaignGroupsEndpoint(s, a.JWTAuth),
 		ListLinkedinAdsAdoptableCampaigns:       NewListLinkedinAdsAdoptableCampaignsEndpoint(s, a.JWTAuth),
 		GetLinkedinAdsCreateAccount:             NewGetLinkedinAdsCreateAccountEndpoint(s, a.JWTAuth),
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesEndpoint(s, a.JWTAuth),
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormEndpoint(s, a.JWTAuth),
+		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsAudience:                 NewGetMicrosoftAdsAudienceEndpoint(s, a.JWTAuth),
 		GetRedditAdsAudience:                    NewGetRedditAdsAudienceEndpoint(s, a.JWTAuth),
@@ -296,11 +300,13 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListLinkedinAdsAudiences = m(e.ListLinkedinAdsAudiences)
 	e.ListLinkedinAdsConversions = m(e.ListLinkedinAdsConversions)
 	e.ListLinkedinAdsLeadForms = m(e.ListLinkedinAdsLeadForms)
+	e.ListLinkedinAdsCampaignGroups = m(e.ListLinkedinAdsCampaignGroups)
 	e.ListLinkedinAdsAdoptableCampaigns = m(e.ListLinkedinAdsAdoptableCampaigns)
 	e.GetLinkedinAdsCreateAccount = m(e.GetLinkedinAdsCreateAccount)
 	e.SearchLinkedinAdsTargetingEntities = m(e.SearchLinkedinAdsTargetingEntities)
 	e.ForecastLinkedinAdsAudience = m(e.ForecastLinkedinAdsAudience)
 	e.CreateLinkedinAdsLeadForm = m(e.CreateLinkedinAdsLeadForm)
+	e.CreateLinkedinAdsConversionRule = m(e.CreateLinkedinAdsConversionRule)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
 	e.GetMicrosoftAdsAudience = m(e.GetMicrosoftAdsAudience)
 	e.GetRedditAdsAudience = m(e.GetRedditAdsAudience)
@@ -1932,6 +1938,30 @@ func NewListLinkedinAdsLeadFormsEndpoint(s Service, authJWTFn security.AuthJWTFu
 	}
 }
 
+// NewListLinkedinAdsCampaignGroupsEndpoint returns an endpoint function that
+// calls the method "list-linkedin-ads-campaign-groups" of service
+// "lfx-v2-campaign-service-connections".
+func NewListLinkedinAdsCampaignGroupsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListLinkedinAdsCampaignGroupsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListLinkedinAdsCampaignGroups(ctx, p)
+	}
+}
+
 // NewListLinkedinAdsAdoptableCampaignsEndpoint returns an endpoint function
 // that calls the method "list-linkedin-ads-adoptable-campaigns" of service
 // "lfx-v2-campaign-service-connections".
@@ -2049,6 +2079,30 @@ func NewCreateLinkedinAdsLeadFormEndpoint(s Service, authJWTFn security.AuthJWTF
 			return nil, err
 		}
 		return s.CreateLinkedinAdsLeadForm(ctx, p)
+	}
+}
+
+// NewCreateLinkedinAdsConversionRuleEndpoint returns an endpoint function that
+// calls the method "create-linkedin-ads-conversion-rule" of service
+// "lfx-v2-campaign-service-connections".
+func NewCreateLinkedinAdsConversionRuleEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateLinkedinAdsConversionRulePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateLinkedinAdsConversionRule(ctx, p)
 	}
 }
 

@@ -290,6 +290,10 @@ type Client struct {
 	// the list-linkedin-ads-lead-forms endpoint.
 	ListLinkedinAdsLeadFormsDoer goahttp.Doer
 
+	// ListLinkedinAdsCampaignGroups Doer is the HTTP client used to make requests
+	// to the list-linkedin-ads-campaign-groups endpoint.
+	ListLinkedinAdsCampaignGroupsDoer goahttp.Doer
+
 	// ListLinkedinAdsAdoptableCampaigns Doer is the HTTP client used to make
 	// requests to the list-linkedin-ads-adoptable-campaigns endpoint.
 	ListLinkedinAdsAdoptableCampaignsDoer goahttp.Doer
@@ -309,6 +313,10 @@ type Client struct {
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
+
+	// CreateLinkedinAdsConversionRule Doer is the HTTP client used to make
+	// requests to the create-linkedin-ads-conversion-rule endpoint.
+	CreateLinkedinAdsConversionRuleDoer goahttp.Doer
 
 	// GetMicrosoftAdsKeywords Doer is the HTTP client used to make requests to the
 	// get-microsoft-ads-keywords endpoint.
@@ -503,11 +511,13 @@ func NewClient(
 		ListLinkedinAdsAudiencesDoer:                doer,
 		ListLinkedinAdsConversionsDoer:              doer,
 		ListLinkedinAdsLeadFormsDoer:                doer,
+		ListLinkedinAdsCampaignGroupsDoer:           doer,
 		ListLinkedinAdsAdoptableCampaignsDoer:       doer,
 		GetLinkedinAdsCreateAccountDoer:             doer,
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
 		ForecastLinkedinAdsAudienceDoer:             doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
+		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
 		GetMicrosoftAdsAudienceDoer:                 doer,
 		GetRedditAdsAudienceDoer:                    doer,
@@ -2193,6 +2203,31 @@ func (c *Client) ListLinkedinAdsLeadForms() goa.Endpoint {
 	}
 }
 
+// ListLinkedinAdsCampaignGroups returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// list-linkedin-ads-campaign-groups server.
+func (c *Client) ListLinkedinAdsCampaignGroups() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListLinkedinAdsCampaignGroupsRequest(c.encoder)
+		decodeResponse = DecodeListLinkedinAdsCampaignGroupsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListLinkedinAdsCampaignGroupsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListLinkedinAdsCampaignGroupsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-linkedin-ads-campaign-groups", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // ListLinkedinAdsAdoptableCampaigns returns an endpoint that makes HTTP
 // requests to the lfx-v2-campaign-service-connections service
 // list-linkedin-ads-adoptable-campaigns server.
@@ -2313,6 +2348,31 @@ func (c *Client) CreateLinkedinAdsLeadForm() goa.Endpoint {
 		resp, err := c.CreateLinkedinAdsLeadFormDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateLinkedinAdsConversionRule returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// create-linkedin-ads-conversion-rule server.
+func (c *Client) CreateLinkedinAdsConversionRule() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateLinkedinAdsConversionRuleRequest(c.encoder)
+		decodeResponse = DecodeCreateLinkedinAdsConversionRuleResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateLinkedinAdsConversionRuleRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateLinkedinAdsConversionRuleDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
 		}
 		return decodeResponse(resp)
 	}

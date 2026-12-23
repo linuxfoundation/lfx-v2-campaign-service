@@ -141,6 +141,26 @@ func TestPublishedStageEnumMatchesEmailStageNames(t *testing.T) {
 	}
 }
 
+// stringEnum is a published enum read for its string values. The document also holds integer
+// enums (the LinkedIn conversion rule windows, #1073), which no stage enum can be; their values
+// are skipped rather than failing the parse.
+type stringEnum []string
+
+func (e *stringEnum) UnmarshalJSON(b []byte) error {
+	var vals []any
+	if err := json.Unmarshal(b, &vals); err != nil {
+		return err
+	}
+	out := make(stringEnum, 0, len(vals))
+	for _, v := range vals {
+		if s, ok := v.(string); ok {
+			out = append(out, s)
+		}
+	}
+	*e = out
+	return nil
+}
+
 func equalStrings(a, b []string) bool {
 	if len(a) != len(b) {
 		return false

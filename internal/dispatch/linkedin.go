@@ -282,6 +282,10 @@ type linkedinConfig struct {
 	// LINKEDIN_ADS_LEAD_GEN_ENABLED. See linkedinLeadGen.
 	LeadGenForm         string `json:"leadGenForm,omitempty"`
 	LeadGenCallToAction string `json:"leadGenCallToAction,omitempty"`
+	// CampaignGroupID names an existing campaign group of the ad account the campaign is created in
+	// (#1066), instead of the event's own, behind LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED.
+	// Dispatch stores the bare id. See linkedinCampaignGroupID.
+	CampaignGroupID string `json:"campaignGroupId,omitempty"`
 }
 
 // checkJobFunctionsShape refuses a linkedInConfig.jobFunctions that is not a JSON array of
@@ -535,8 +539,8 @@ func linkedinCallToActionEnabled() bool {
 // variantStringFields are the optional per-variant strings checkVariantsShape type-checks.
 // videoAssetId (#586) is one too: a wrong-typed one would decode to "" in the best-effort
 // pre-flight decode, skip the video gate and its 400, and fail the job in Dispatch's strict decode.
-// thumbnailAssetId (#1044) likewise.
-var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId", "thumbnailAssetId"}
+// thumbnailAssetId (#1044) and captionsAssetId (#1068) likewise.
+var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId", "thumbnailAssetId", "captionsAssetId"}
 
 // checkVariantsShape refuses a linkedInConfig.variants entry whose name, callToAction or description
 // (#588, #589) is not a JSON string, explicit null included. encoding/json skips a wrong-typed field
@@ -891,7 +895,10 @@ func derefFloat(p *float64) float64 {
 //     create);
 //   - creative rotation (#963): a `creativeSelection` that is not a JSON string
 //     (checkCreativeSelectionShape; null reads as omitted), or one linkedinCreativeSelection
-//     refuses (the deployment gate off, or a value other than OPTIMIZED or ROUND_ROBIN).
+//     refuses (the deployment gate off, or a value other than OPTIMIZED or ROUND_ROBIN);
+//   - a chosen campaign group (#1066): a `campaignGroupId` that is not a JSON string, or one
+//     linkedinCampaignGroupID refuses (the deployment gate off, or not an id or group URN). The
+//     group itself is read only in Dispatch.
 //
 // It never calls LinkedIn (adAccountId needs only the database read a create's resolution makes),
 // so every other outcome is ErrPreflightNotApplicable; a config that does not decode is otherwise
@@ -1048,6 +1055,14 @@ func (d *LinkedInDispatcher) PreflightCreate(ctx context.Context, projectID stri
 	if _, err := linkedinLeadGen(cfg, delivery); err != nil {
 		return err
 	}
+	// A chosen campaign group (#1066) likewise, a wrong JSON type included. The group itself is read
+	// in Dispatch, before anything is created.
+	if err := checkCampaignGroupIDShape(config); err != nil {
+		return err
+	}
+	if _, err := linkedinCampaignGroupID(cfg); err != nil {
+		return err
+	}
 	return domain.ErrPreflightNotApplicable
 }
 
@@ -1144,6 +1159,10 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	}
 	// And a wrong-typed creativeSelection (#963).
 	if err := checkCreativeSelectionShape(config); err != nil {
+		return nil, notCreated(err)
+	}
+	// And a wrong-typed campaignGroupId (#1066).
+	if err := checkCampaignGroupIDShape(config); err != nil {
 		return nil, notCreated(err)
 	}
 	// And a wrong-typed awarenessGoal (#983).
@@ -1292,6 +1311,12 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	if err != nil {
 		return nil, notCreated(err)
 	}
+	// A chosen campaign group (#1066), gated and validated before any upstream call; the bare id
+	// replaces the request's, for the client and the stored snapshot. Its JSON type is checked
+	// before the strict decode, above.
+	if cfg.CampaignGroupID, err = linkedinCampaignGroupID(cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	// Lead Gen Form campaigns (#664), gated and validated before any upstream call. Their JSON
 	// type is checked before the strict decode, above.
 	leadGen, err := linkedinLeadGen(cfg, delivery)
@@ -1324,7 +1349,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	}
 	// Stored variant images are resolved and validated BEFORE anything is created; the
 	// reservation is held until the upload inside CreateCampaign is done.
-	images, videos, thumbnails, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
+	media, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
 	if err != nil {
 		return nil, notCreated(err)
 	}
@@ -1386,9 +1411,10 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		TargetingProfile: cfg.TargetingProfile,
 		Variants:         cfg.Variants,
 		AdAccountID:      adAccountID,
-		Images:           images,
-		Videos:           videos,
-		VideoThumbnails:  thumbnails,
+		Images:           media.images,
+		Videos:           media.videos,
+		VideoThumbnails:  media.thumbnails,
+		VideoCaptions:    media.captions,
 		ManualCPCBid:     plan.amount,
 		TargetCost:       plan.targetCost,
 		Objective:        objective,
@@ -1414,6 +1440,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		DeliveryOptions:   delivery,
 		CreativeSelection: creativeSelection,
 		LeadGen:           leadGen,
+		CampaignGroupID:   cfg.CampaignGroupID,
 
 		// The name labels of the CLAIMED row (multi-campaign cs-4): its stored funnel stage and
 		// tactic (model.DispatchLabels) and its slot version, never the request's. Slot 2 on gets

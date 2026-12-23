@@ -53,15 +53,23 @@ type Service interface {
 	// only a LinkedIn document ad (linkedInConfig.documentAssetId, format
 	// "document", 400 unless LINKEDIN_ADS_DOCUMENT_ENABLED is "true") consumes it
 	// — every image and video slot refuses a PDF at dispatch, and a signed asset
-	// URL never serves one. Re-uploading identical bytes to the same brief returns
-	// the existing asset (idempotent). This does not touch any ad platform; the
-	// account-scoped Meta image_hash is resolved later, at campaign dispatch. Meta
-	// and Microsoft Advertising consume stored assets: a Microsoft Advertising
-	// campaign names one by microsoftConfig.imageAssetId, and at dispatch it is
-	// uploaded to the ad account's media library (an account-scoped MediaId) and
-	// attached to the campaign as an image ad extension; Microsoft accepts at most
-	// 76,800 bytes and 40x20 to 2592x2048 pixels. A Reddit campaign can also
-	// reference the asset (redditConfig.imageAssetId, or a carousel card's
+	// URL never serves one. An SRT caption file (content_type
+	// application/x-subrip, #1068) is checked structurally (UTF-8, at most
+	// 1,000,000 bytes, cues of an index, an HH:MM:SS,mmm --> HH:MM:SS,mmm timing
+	// line ending after it starts, and text) and stored with no width or height;
+	// only a LinkedIn video variant's captions
+	// (linkedInConfig.variants[].captionsAssetId, or add-creative
+	// captions_asset_id, 400 unless LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is "true")
+	// consume it, and every other slot refuses it. Re-uploading identical bytes to
+	// the same brief returns the existing asset (idempotent). This does not touch
+	// any ad platform; the account-scoped Meta image_hash is resolved later, at
+	// campaign dispatch. Meta and Microsoft Advertising consume stored assets: a
+	// Microsoft Advertising campaign names one by microsoftConfig.imageAssetId,
+	// and at dispatch it is uploaded to the ad account's media library (an
+	// account-scoped MediaId) and attached to the campaign as an image ad
+	// extension; Microsoft accepts at most 76,800 bytes and 40x20 to 2592x2048
+	// pixels. A Reddit campaign can also reference the asset
+	// (redditConfig.imageAssetId, or a carousel card's
 	// carouselCards[].imageAssetId behind REDDIT_CAROUSEL_ENABLED, #661), served
 	// to Reddit at a short-lived signed URL when that feature is configured. An X
 	// (Twitter) campaign may also reference the asset as the image of its authored
@@ -560,9 +568,13 @@ type Service interface {
 	// refused, and one asked resumes if any location criterion was recorded and is
 	// refused if none was. Step 3 counts any recorded location criterion, an
 	// exclusion included, since those rows do not record which is which. Locations
-	// added later in the Google Ads UI do not lift the refusal; such a campaign is
-	// resumed there. Pausing is never refused for this. Read the pause's effect
-	// from the ad platform, not from this row. META: ACTIVE cascades to the
+	// added later do not lift the refusal, with one exception (#1075): with
+	// GOOGLE_ADS_LOCATION_UPDATE_ENABLED on, a `display` campaign whose create
+	// recorded no bounding criterion is checked against its live locations, and
+	// resumes on one ENABLED targeted location or radius target (exclusions and
+	// paused targets alone keep the 409; an unreadable read is 503 with the
+	// campaign not modified). Pausing is never refused for this. Read the pause's
+	// effect from the ad platform, not from this row. META: ACTIVE cascades to the
 	// campaign's recorded ad set and its ads, EXCEPT that a recorded ad set
 	// deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets
 	// `deliberately_paused`) is left PAUSED — its ads and the campaign are still
@@ -586,9 +598,10 @@ type Service interface {
 	// Reddit reports it PAUSED (or ARCHIVED/DELETED): one Reddit reports ACTIVE is
 	// 409 (pause it, or resume it to clear the record, through that lever first),
 	// one Reddit reports under another campaign is 409 (its pause cannot be
-	// confirmed; resume it through that lever to clear the record), and an
-	// unreadable one is 503 with the campaign not modified. LINKEDIN (cs#982):
-	// ACTIVE lifts every creative EXCEPT those deliberately paused through
+	// confirmed, and that lever refuses it for the same reason, so the record
+	// cannot be cleared there; recreate the campaign), and an unreadable one is
+	// 503 with the campaign not modified. LINKEDIN (cs#982): ACTIVE lifts every
+	// creative EXCEPT those deliberately paused through
 	// toggle-linkedin-creative-status, which are left as they are while the rest
 	// and the campaign are activated. Each held one is READ first and nothing is
 	// written unless LinkedIn reports it not serving (PAUSED, DRAFT, or
@@ -823,52 +836,54 @@ type Service interface {
 	// refuse, a value Reddit does not offer (with
 	// REDDIT_TARGETING_RESOLUTION_ENABLED or a sub-country id), a community also
 	// in the ad group's excluded_communities, or Reddit's definite refusal of the
-	// first write. 409: the row does not record the ad account it was created
+	// first write. 409: the campaign is still provisioning or needs
+	// reconciliation, or has no platform campaign id yet (the guards both
+	// platforms share); the row does not record the ad account it was created
 	// under (re-dispatch first), records no ad group (adopted), or records a
 	// campaign or ad group id that cannot address a Reddit request; the campaign
 	// was created under, or Reddit reports it under, another ad account than the
 	// project's connection; the connection has no ad account selected or is not
-	// usable; ARCHIVED/DELETED or status unreported; an ad group gone, under
-	// another campaign or account, or with a targeting that cannot be read;
-	// communities or interests with no subreddit ad group, or communities for a
-	// single ad group that targets none; another targeting write on the ad group
-	// in progress. An empty interests or excluded_geolocations clears it; the
-	// generated Go client sends it as [] and an omitted (nil) one as null, which
-	// is read as absent. 503: a write unconfirmed, or any failure after a write
-	// was applied (partially applied; verify in Reddit Ads Manager before
-	// retrying). Values every ad group already holds are recorded without a write.
-	// On success the row's config snapshot records them in redditConfig's keys
-	// (subreddits, interests, geoTargets and subCountryGeoTargets,
-	// excludedGeoTargets and excludedSubCountryGeoTargets). META (#981): send
-	// meta_targeting INSTEAD of the other platforms' members (mixing them is 400).
-	// It changes the one ad set the create recorded. Each named member REPLACES
-	// that member; an absent one is left as Meta holds it; an empty list clears
-	// it. Meta replaces an ad set's whole targeting on every update, so the ad set
-	// is read first and every other member (placements, devices, operating
-	// systems, brand safety, anything set in Ads Manager) is sent back as read, in
-	// one POST /{ad_set_id} of targeting only, never retried in-call. Meta may
-	// restart the ad set's learning phase after an audience change.
-	// custom_audiences and excluded_custom_audiences require global_marketing_ops
-	// (403). Behind META_TARGETING_UPDATE_ENABLED, off by default (400 while off);
-	// each non-empty member also needs the flag create gates it behind. When the
-	// result restricts who is reached and the ad set has no Advantage+ audience
-	// setting, it is set to off, as at create. 400: a gate off, a member the rules
-	// refuse, a country Meta does not allow, no location left, overlapping
-	// locations, an EU location on an ad set without both DSA disclosures, an
-	// audience of another ad account, an id Meta no longer offers, on a campaign
-	// in a special ad category (#1029) any location change or targeting the
-	// category does not allow, or Meta's definite refusal. 409: the row does not
-	// record its ad account or an ad set (adopted), or records an ad set id that
-	// cannot address a Meta request; another ad account; the connection has no ad
-	// account selected or is not usable; the ad set gone or under another
-	// campaign; the campaign or ad set DELETED or ARCHIVED, or a status not
-	// reported; when interests, behaviors or work_positions are named, detailed
-	// targeting narrowed in Ads Manager; when countries, regions or cities are
-	// named, locations of a kind this service does not send; a targeting that
-	// cannot be read, or changed on Meta during the checks. 503: a read failed
-	// (nothing changed) or the write is unconfirmed (verify in Meta Ads Manager
-	// before retrying). A targeting the ad set already has is recorded without a
-	// write. On success the row's config snapshot records the members in
+	// usable; a campaign status other than exactly ACTIVE or PAUSED (ARCHIVED,
+	// DELETED, unreported, blank or unrecognised); an ad group gone, under another
+	// campaign or account, or with a targeting that cannot be read; communities or
+	// interests with no subreddit ad group, or communities for a single ad group
+	// that targets none; another targeting write on the ad group in progress. An
+	// empty interests or excluded_geolocations clears it; the generated Go client
+	// sends it as [] and an omitted (nil) one as null, which is read as absent.
+	// 503: a write unconfirmed, or any failure after a write was applied
+	// (partially applied; verify in Reddit Ads Manager before retrying). Values
+	// every ad group already holds are recorded without a write. On success the
+	// row's config snapshot records them in redditConfig's keys (subreddits,
+	// interests, geoTargets and subCountryGeoTargets, excludedGeoTargets and
+	// excludedSubCountryGeoTargets). META (#981): send meta_targeting INSTEAD of
+	// the other platforms' members (mixing them is 400). It changes the one ad set
+	// the create recorded. Each named member REPLACES that member; an absent one
+	// is left as Meta holds it; an empty list clears it. Meta replaces an ad set's
+	// whole targeting on every update, so the ad set is read first and every other
+	// member (placements, devices, operating systems, brand safety, anything set
+	// in Ads Manager) is sent back as read, in one POST /{ad_set_id} of targeting
+	// only, never retried in-call. Meta may restart the ad set's learning phase
+	// after an audience change. custom_audiences and excluded_custom_audiences
+	// require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED,
+	// off by default (400 while off); each non-empty member also needs the flag
+	// create gates it behind. When the result restricts who is reached and the ad
+	// set has no Advantage+ audience setting, it is set to off, as at create. 400:
+	// a gate off, a member the rules refuse, a country Meta does not allow, no
+	// location left, overlapping locations, an EU location on an ad set without
+	// both DSA disclosures, an audience of another ad account, an id Meta no
+	// longer offers, on a campaign in a special ad category (#1029) any location
+	// change or targeting the category does not allow, or Meta's definite refusal.
+	// 409: the row does not record its ad account or an ad set (adopted), or
+	// records an ad set id that cannot address a Meta request; another ad account;
+	// the connection has no ad account selected or is not usable; the ad set gone
+	// or under another campaign; the campaign or ad set DELETED or ARCHIVED, or a
+	// status not reported; when interests, behaviors or work_positions are named,
+	// detailed targeting narrowed in Ads Manager; when countries, regions or
+	// cities are named, locations of a kind this service does not send; a
+	// targeting that cannot be read, or changed on Meta during the checks. 503: a
+	// read failed (nothing changed) or the write is unconfirmed (verify in Meta
+	// Ads Manager before retrying). A targeting the ad set already has is recorded
+	// without a write. On success the row's config snapshot records the members in
 	// metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
@@ -913,16 +928,18 @@ type Service interface {
 	// when at least one is. Nothing is written. No global_marketing_ops check:
 	// update-campaign-targeting applies none to reddit_targeting. Behind
 	// REDDIT_TARGETING_UPDATE_ENABLED, the update's gate: 400 while it is off,
-	// before Reddit is read. 409: the row does not record the ad account it was
-	// created under, records no ad group (adopted) or a campaign or ad group id
-	// that cannot address a Reddit request; another ad account than the
-	// connection's; an ad group gone, reported under another campaign or account,
-	// or with a targeting that cannot be read; the connection has no ad account
-	// selected or is not usable. 404 when Reddit holds no such campaign, or the
-	// project has no Reddit connection. 500 when the LF system connection is
-	// missing or unusable or credentials cannot be decrypted. 503 when Reddit
-	// could not be read. An ARCHIVED or DELETED campaign, or one whose status
-	// Reddit omits, is answered with every member not editable.
+	// before Reddit is read. 409: the campaign has no platform campaign id yet
+	// (not provisioned); the row does not record the ad account it was created
+	// under, records no ad group (adopted) or a campaign or ad group id that
+	// cannot address a Reddit request; another ad account than the connection's;
+	// an ad group gone, reported under another campaign or account, or with a
+	// targeting that cannot be read; the connection has no ad account selected or
+	// is not usable. 404 when Reddit holds no such campaign, or the project has no
+	// Reddit connection. 500 when the LF system connection is missing or unusable
+	// or credentials cannot be decrypted. 503 when Reddit could not be read. A
+	// campaign whose status is anything but exactly ACTIVE or PAUSED (ARCHIVED,
+	// DELETED, omitted, blank or unrecognised) is answered with every member not
+	// editable.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
 	// brief row L20; #903, Reddit; #925, Google Ads; #979, Meta), then record it
@@ -1418,16 +1435,18 @@ type Service interface {
 	// Otherwise the campaign must not be recorded as created under another ad
 	// account than the connection's (409), and each entity is read with the
 	// top-level GET /ad_groups/{id} or /ads/{id}, at most 24 (`truncated` reports
-	// a malformed row recording more). One entity never fails the read: one Reddit
-	// cannot answer for is listed with `read_state` unknown and a `reason`, and
-	// one Reddit reports under another ad account, another campaign or (for an ad)
-	// another ad group than the row records is listed with `read_state` conflict
-	// and nothing Reddit reported about it. The ETag header is the campaign row's
-	// version that `deliberately_paused` was read from: pass it as If-Match to the
-	// levers. No Reddit connection is 404; an unusable connection or one with no
-	// ad account is 409; a problem with the LF system connection,
-	// stored-credential decryption or this service itself is 500. **404 also when
-	// the campaign row does not exist.**
+	// a malformed row recording more). One entity never fails the read (only a
+	// connection whose stored ad account id cannot address a Reddit request
+	// refuses the whole list: 409 for a project connection, 500 for the LF system
+	// connection): one Reddit cannot answer for is listed with `read_state`
+	// unknown and a `reason`, and one Reddit reports under another ad account,
+	// another campaign or (for an ad) another ad group than the row records is
+	// listed with `read_state` conflict and nothing Reddit reported about it. The
+	// ETag header is the campaign row's version that `deliberately_paused` was
+	// read from: pass it as If-Match to the levers. No Reddit connection is 404;
+	// an unusable connection or one with no ad account is 409; a problem with the
+	// LF system connection, stored-credential decryption or this service itself is
+	// 500. **404 also when the campaign row does not exist.**
 	ListRedditCampaignEntities(context.Context, *ListRedditCampaignEntitiesPayload) (res *RedditCampaignEntities, err error)
 	// Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit
 	// counterpart of toggle-meta-ad-set-status. Refused with 400 before anything
@@ -1455,19 +1474,27 @@ type Service interface {
 	// whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle)
 	// is 503 saying the change is UNCONFIRMED — read before retrying — and the
 	// campaign's write lock is held for a cooldown. No Reddit connection is 404;
-	// an unusable connection or one with no ad account is 409; a problem with the
-	// LF system connection, stored-credential decryption or this service itself is
+	// an unusable connection (including a stored ad account id that cannot address
+	// a Reddit request) or one with no ad account is 409; a problem with the LF
+	// system connection, stored-credential decryption or this service itself is
 	// 500. If the write was APPLIED but the campaign row changed or was deleted
 	// concurrently, the answer is 409 stating that the status WAS changed on
 	// Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is
-	// recorded on the campaign row BEFORE it is sent (withdrawn if Reddit
-	// definitely refused it; kept after an UNCONFIRMED outcome, which is treated
-	// as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads
-	// and the campaign are still activated) PAUSED while activating the rest, and
-	// only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record
-	// — the Meta ad-set lever's record rules. After any 503 or 409 do not assume
-	// the record: read list-reddit-campaign-entities (its `deliberately_paused`
-	// and its ETag; an ERROR response here carries no ETag, yet some 503 paths can
+	// recorded on the campaign row BEFORE it is sent (if recording it fails
+	// because the campaign row was modified or deleted by another request, the
+	// answer is 409 and NOTHING is sent to Reddit — read the campaign for a fresh
+	// ETag before retrying; any other DEFINITE recording failure is 503, also with
+	// nothing sent; when the record write's own outcome is unknown, the pause is
+	// still sent (pausing never spends) and the record is settled after Reddit
+	// answers, so a 503 on that path can follow a change Reddit applied — read the
+	// entity before retrying; withdrawn if Reddit definitely refused it; kept
+	// after an UNCONFIRMED outcome, which is treated as paused),
+	// toggle-campaign-status ACTIVE then leaves the ad group (its ads and the
+	// campaign are still activated) PAUSED while activating the rest, and only a
+	// CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the
+	// Meta ad-set lever's record rules. After any 503 or 409 do not assume the
+	// record: read list-reddit-campaign-entities (its `deliberately_paused` and
+	// its ETag; an ERROR response here carries no ETag, yet some 503 paths can
 	// have bumped the version), or re-read the campaign for a fresh ETag and
 	// repeat this call — its 200 reports `deliberately_paused`, and a call that
 	// finds the entity already in the requested state sends nothing to Reddit
@@ -1500,25 +1527,32 @@ type Service interface {
 	// was changed; a write whose outcome is unknown (a transport failure, a 5xx,
 	// an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before
 	// retrying — and the campaign's write lock is held for a cooldown. No Reddit
-	// connection is 404; an unusable connection or one with no ad account is 409;
-	// a problem with the LF system connection, stored-credential decryption or
-	// this service itself is 500. If the write was APPLIED but the campaign row
-	// changed or was deleted concurrently, the answer is 409 stating that the
-	// status WAS changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN
-	// PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent
-	// (withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED
-	// outcome, which is treated as paused), toggle-campaign-status ACTIVE then
-	// leaves the ad (its siblings, its ad group and the campaign are still
-	// activated) PAUSED while activating the rest, and only a CONFIRMED resume
-	// here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set
-	// lever's record rules. After any 503 or 409 do not assume the record: read
-	// list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an
-	// ERROR response here carries no ETag, yet some 503 paths can have bumped the
-	// version), or re-read the campaign for a fresh ETag and repeat this call —
-	// its 200 reports `deliberately_paused`, and a call that finds the entity
-	// already in the requested state sends nothing to Reddit while still setting
-	// (pause) or clearing (resume) the record. The 200 reports the record as
-	// `deliberately_paused`. Any platform but Reddit is 400.
+	// connection is 404; an unusable connection (including a stored ad account id
+	// that cannot address a Reddit request) or one with no ad account is 409; a
+	// problem with the LF system connection, stored-credential decryption or this
+	// service itself is 500. If the write was APPLIED but the campaign row changed
+	// or was deleted concurrently, the answer is 409 stating that the status WAS
+	// changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a
+	// pause is recorded on the campaign row BEFORE it is sent (if recording it
+	// fails because the campaign row was modified or deleted by another request,
+	// the answer is 409 and NOTHING is sent to Reddit — read the campaign for a
+	// fresh ETag before retrying; any other DEFINITE recording failure is 503,
+	// also with nothing sent; when the record write's own outcome is unknown, the
+	// pause is still sent (pausing never spends) and the record is settled after
+	// Reddit answers, so a 503 on that path can follow a change Reddit applied —
+	// read the entity before retrying; withdrawn if Reddit definitely refused it;
+	// kept after an UNCONFIRMED outcome, which is treated as paused),
+	// toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group
+	// and the campaign are still activated) PAUSED while activating the rest, and
+	// only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record
+	// — the Meta ad-set lever's record rules. After any 503 or 409 do not assume
+	// the record: read list-reddit-campaign-entities (its `deliberately_paused`
+	// and its ETag; an ERROR response here carries no ETag, yet some 503 paths can
+	// have bumped the version), or re-read the campaign for a fresh ETag and
+	// repeat this call — its 200 reports `deliberately_paused`, and a call that
+	// finds the entity already in the requested state sends nothing to Reddit
+	// while still setting (pause) or clearing (resume) the record. The 200 reports
+	// the record as `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Pause or resume ONE creative of a LinkedIn campaign (cs#982), the LinkedIn
 	// counterpart of toggle-reddit-ad-status. Refused with 400 before anything
@@ -2083,6 +2117,50 @@ type Service interface {
 	// or credentials cannot be decrypted. **503** when Google could not be read or
 	// its answer could not be trusted.
 	UpdateGoogleCampaignAssets(context.Context, *UpdateGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error)
+	// Read a Google Ads Performance Max campaign's SEARCH THEMES (C20 / G33,
+	// #1076): every asset group that is not REMOVED, with its search themes and
+	// how many audience signals it holds, and whether update-google-search-themes
+	// accepts the campaign. Three GAQL reads; nothing is persisted and nothing is
+	// written, so there is no feature flag. Google Ads only: a campaign on any
+	// other platform is **400**. **409** when the campaign is not provisioned, is
+	// not Performance Max, its recorded Google id cannot address a request, it
+	// does not record the customer it was created under (re-dispatch), it belongs
+	// to a different customer than the project's connection, or the connection has
+	// no ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleSearchThemes(context.Context, *GetGoogleSearchThemesPayload) (res *GoogleSearchThemes, err error)
+	// Set ONE asset group's SEARCH THEMES on a live Google Ads Performance Max
+	// campaign (C20 / G33, #1076). search_themes is the full new list; [] over raw
+	// HTTP, or clear_search_themes true, removes every theme. Themes follow the
+	// create path (googleAdsConfig.performanceMaxSearchThemes): trimmed, not
+	// empty, at most 80 characters, no theme twice (ignoring case), at most 50 per
+	// asset group. A theme is kept only when its text is unchanged. The group's
+	// current themes are read, and what to remove and what to create are sent in
+	// ONE atomic assetGroupSignals:mutate (removes first). The audience signal and
+	// every asset are left as they are. A group already holding exactly the themes
+	// asked for is answered with no write; otherwise the group is read again after
+	// the write and that read is returned. Nothing is persisted on the campaign
+	// row. **400** for a request fault: a theme that breaks the rules, a
+	// non-numeric asset group id, Google's definite refusal, or while
+	// GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **404** also when the campaign has no asset group with this id
+	// that is not REMOVED. **409** also when the campaign was not created by this
+	// service, is REMOVED in Google Ads, or Google did not report its status or
+	// channel; nothing was changed. Also **409** while another write to the
+	// campaign is in progress (retry). **503** when the change is unconfirmed,
+	// including when the read after the write does not show it: read the search
+	// themes again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, is not
+	// Performance Max, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	UpdateGoogleSearchThemes(context.Context, *UpdateGoogleSearchThemesPayload) (res *GoogleSearchThemesChange, err error)
 	// Read a Google Ads campaign's AD SCHEDULE (C18 / G30, #1079): its intervals
 	// and whether update-google-ad-schedules accepts it. Two GAQL reads; nothing
 	// is persisted and nothing is written, so there is no feature flag. Google Ads
@@ -2288,7 +2366,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [81]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-ad-schedules", "update-google-ad-schedules", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [83]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2414,6 +2492,13 @@ type AddLinkedinCreativePayload struct {
 	// 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is
 	// off. Absent, LinkedIn picks the thumbnail.
 	ThumbnailAssetID *string
+	// Optional SRT caption file stored for THIS brief (content_type
+	// application/x-subrip), uploaded as the new video's English captions (#1068),
+	// checked as variants[].captionsAssetId is at create: only with
+	// video_asset_id, and refused with a 400 before anything is created while
+	// LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is off. Absent, the video has no
+	// captions.
+	CaptionsAssetID *string
 	// Send intendedStatus ACTIVE on the new creative once it exists. Default
 	// false: it stays DRAFT (a later campaign resume activates it).
 	Activate bool
@@ -3212,6 +3297,20 @@ type CampaignCreateInput struct {
 	// included, while the deployment has not set
 	// LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED to "true". The settings readback
 	// reports both as audience_expansion_enabled and offsite_delivery_enabled.
+	// LINKEDIN CHOSEN CAMPAIGN GROUP (#1066): linkedInConfig.campaignGroupId is
+	// optional, an existing campaign group of the ad account (its id, or
+	// urn:li:sponsoredCampaignGroup:<id>) the campaign is created in instead of
+	// the event's own group; its campaign name ends with the brief's short id.
+	// Requires global_marketing_ops of the project (403; 503 when the check cannot
+	// be made). Refused with a 400 before any job exists: a value that is not a
+	// string or not an id or group URN, and any value while the deployment has not
+	// set LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED to "true". Before anything
+	// is created the group is read and the create refused unless it is in the ad
+	// account, ACTIVE, PAUSED or DRAFT, and starts no later than the campaign. A
+	// campaign ending after the group widens the group's end, which also lets the
+	// group's other campaigns without an end of their own run longer; a
+	// daily-capped lifetime campaign is refused in a group it cannot bound, as in
+	// the event's group. Omitted, the event's group is found or created as before.
 	// LINKEDIN CREATIVE ROTATION (#963): linkedInConfig.creativeSelection is
 	// optional, "OPTIMIZED" (LinkedIn shows the best-performing creatives more) or
 	// "ROUND_ROBIN" (rotates them evenly), sent as the campaign's
@@ -4559,7 +4658,8 @@ type CreativeAsset struct {
 	// Parent brief
 	BriefID string
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType string
 	// Size of the stored image in bytes
 	ByteSize int64
@@ -5548,6 +5648,19 @@ type GetGoogleLocationsPayload struct {
 	CampaignID string
 }
 
+// GetGoogleSearchThemesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-search-themes method.
+type GetGoogleSearchThemesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service get-job method.
 type GetJobPayload struct {
@@ -5871,6 +5984,53 @@ type GoogleNegativeKeywordRemovals struct {
 	Results []*GoogleNegativeKeywordRemovalResult
 	// How many results are APPLIED
 	RemovedCount int
+}
+
+type GoogleSearchThemeAssetGroup struct {
+	// Google's asset group id
+	AssetGroupID string
+	// The asset group's name
+	AssetGroupName string
+	// The asset group's status: ENABLED or PAUSED (REMOVED groups are not listed).
+	Status string
+	// The search themes, sorted. After a change it is the group read again.
+	SearchThemes []string
+	// How many audience signals the group holds. Never changed here.
+	AudienceSignals int
+}
+
+// GoogleSearchThemes is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-search-themes method.
+type GoogleSearchThemes struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type: PERFORMANCE_MAX.
+	ChannelType string
+	// Whether update-google-search-themes accepts this campaign: false when it was
+	// not created by this service or is removed.
+	Editable bool
+	// The most search themes one asset group may hold.
+	MaxSearchThemes int
+	// The campaign's asset groups that are not REMOVED, sorted by id.
+	AssetGroups []*GoogleSearchThemeAssetGroup
+}
+
+// GoogleSearchThemesChange is the result type of the
+// lfx-v2-campaign-service-briefs service update-google-search-themes method.
+type GoogleSearchThemesChange struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// The asset group as read again after the change (or as read, when nothing
+	// changed).
+	AssetGroup *GoogleSearchThemeAssetGroup
+	// How many search themes were created. 0 when nothing changed.
+	Added int
+	// How many search themes were removed. 0 when nothing changed.
+	Removed int
 }
 
 type GoogleSharedNegativeListChangeResult struct {
@@ -7781,6 +7941,27 @@ type UpdateGoogleLocationsPayload struct {
 	// excluded_geo_targets from a generated client, which drops an empty list.
 	// Refused (400) together with a non-empty excluded_geo_targets.
 	ClearExcludedGeoTargets bool
+}
+
+// UpdateGoogleSearchThemesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-search-themes method.
+type UpdateGoogleSearchThemesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Google's asset group id, from get-google-search-themes
+	AssetGroupID string
+	// The full list of search themes for the asset group, each 1 to 80 characters.
+	SearchThemes []string
+	// True to remove every search theme. Use it rather than an empty search_themes
+	// from a generated client, which drops an empty list. Refused (400) together
+	// with a non-empty search_themes.
+	ClearSearchThemes bool
 }
 
 // UpdateWizardSectionsPayload is the payload type of the

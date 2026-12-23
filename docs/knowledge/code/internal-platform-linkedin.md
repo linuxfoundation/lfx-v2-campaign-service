@@ -493,6 +493,19 @@ in Campaign Manager. Pinned by `group_capped_test.go` (including
 `TestCreateCampaign_InterleavedCreatesCannotWidenUnderACappedCampaign`) and
 `TestCreateCampaign_LifetimeBudgetWithDailyCap` (no `end`; an uncapped lifetime keeps it).
 
+**A create may choose an existing campaign group (#1066).** `CampaignInput.CampaignGroupID`
+(`campaign_groups.go`) replaces `findOrCreateCampaignGroup`: `checkChosenCampaignGroup` reads the
+group before anything is created and refuses (`ErrCampaignGroupUnusable`, a PreflightRefusal) one
+LinkedIn reports missing, one whose `account` is absent or another account's, one not ACTIVE,
+PAUSED or DRAFT, and one starting after the campaign. `eventGroupLocks` is then keyed on the
+group's own name, and the group is a reused one: `ensureCampaignGroupCoversEnd` and the
+`group_capped.go` guards apply unchanged. A chosen group carries no brief id, so the campaign name
+gets `" | " + briefShortID` instead (no brief id: refused before any request), and another brief's
+campaign there is never found by name. `ListCampaignGroups` is the picker read; a page with no
+`metadata` block fails it. The role gate counts every `campaignGroupId` spelling
+(`anyKeyOccurrenceSet`), so a second key holding null cannot hide one. Pinned by
+`campaign_groups_test.go` and `create_marketing_ops_linkedin_test.go`.
+
 **An uncapped lifetime budget on a fixed schedule has a per-day floor (#633).** LinkedIn spreads
 the total over the flight and needs $10 a day, so `ValidateFixedScheduleLifetime(total, startMs,
 endMs)` (`budget_flight.go`) refuses a total under max($100, $10 × days) at wire precision. Days
@@ -1778,6 +1791,22 @@ trimmed. `CreateLeadForm` normalises again, POSTs `/rest/leadForms` once (owner,
 `state: DRAFT`, localized content keyed by the locale; questions named by their predefined field
 or `customQuestion<n>`), and reads the id from `x-restli-id`; a 2xx without a positive integer id
 is a `transportError`, so `IsOutcomeUnconfirmed` reports it. Not sent to a live account.
+
+## Conversion rule create (`conversion_create.go`, #1073)
+
+`NormalizeConversionRuleDraft` checks a `ConversionRuleDraft` against LinkedIn's documented values
+(li-lms-2026-11 Conversion Tracking): `type` from `ConversionRuleTypes`, `attributionType` from
+`ConversionAttributionTypes` (default LAST_TOUCH_BY_CAMPAIGN), both windows 1, 7 or 30 (defaults
+30 and 7), `valueType` required from `ConversionValueTypes` (a value required with FIXED, refused
+with NO_VALUE, optional with DYNAMIC; a positive decimal amount and an ISO 4217 code), and URL
+rules as OR-of-AND groups of `ConversionMatchTypes` with no protocol. The name, group counts and
+match value length carry this service's own caps. Anything else is refused, never dropped.
+`CreateConversionRule` normalises again; a valued rule reads `CachedAccountCurrency` first and is
+refused (`ErrConversionRuleInvalid`) unless the value's currency is the account's, or
+(`ErrConversionCurrencyUnknown`) when the currency read fails in a way a retry may fix, with no POST
+either way; a read refused on the credential or with a definite 4xx is returned as it is. It
+then POSTs `/rest/conversions` once and reads the id from `x-restli-id`; a 2xx without a positive
+integer id is a `transportError`, so `IsOutcomeUnconfirmed` reports it. Not sent to a live account.
 
 ## Variant name, call to action and description (`variants.go`, #588, #589)
 

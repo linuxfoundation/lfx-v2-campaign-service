@@ -436,6 +436,13 @@ and link removes on a live Google Ads campaign. Not yet probed. Only exactly `"t
 read per call (`googleAdsAssetUpdateEnabled` in `internal/dispatch/googleads_campaign_assets.go`); off,
 the PUT answers 400 before Google is contacted. The read, `get-google-campaign-assets`, is not gated.
 
+`GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` defaults to `"false"` (C20, #1076) and gates
+`update-google-search-themes`, one `assetGroupSignals:mutate` of search theme removes and creates
+on a live Performance Max asset group. Not yet probed. Only exactly `"true"` enables it, read per
+call (`googleAdsPMaxSearchThemesUpdateEnabled` in `internal/dispatch/googleads_search_themes.go`);
+off, the PUT answers 400 before Google is contacted. The read, `get-google-search-themes`, is not
+gated.
+
 `GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (C18, #1079) and gates
 `update-google-ad-schedules`, one `campaignCriteria:mutate` of ad schedule removes, bid modifier updates
 and creates on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per
@@ -483,6 +490,10 @@ campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadG
 `linkedInConfig.leadGenCallToAction`, and the `linkedin-ads/lead-forms` picker. Off, a create
 naming any of them is refused with a 400 before a job exists and the picker answers 400; nothing
 else changes.
+
+`LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` defaults to `"false"` (#1066) and gates
+`linkedInConfig.campaignGroupId` and the `linkedin-ads/campaign-groups` picker. Off, a create
+naming a group is refused with a 400 before a job exists and the picker answers 400.
 
 `LINKEDIN_ADS_CAROUSEL_ENABLED` defaults to `"false"` (#665) and gates `linkedInConfig.format`
 `"carousel"` with `linkedInConfig.carouselCards` and `carouselIntroText`: a CAROUSEL campaign whose

@@ -31,7 +31,8 @@ var _ service.RedditEntityStatusToggler = (*RedditDispatcher)(nil)
 //  4. The entity is READ (GET /ad_groups/{id} or /ads/{id}) and must be reported under the
 //     connection's ad account (ErrCampaignAccountMismatch, 409), under THIS campaign and — for an
 //     ad — under the ad group the row records it in (ErrRedditEntityNotInCampaign, 409). ARCHIVED
-//     or DELETED is ErrRedditEntityUnwritable (409); any other status that is not ACTIVE/PAUSED,
+//     or DELETED is ErrRedditEntityUnwritable (409); a connection account id that cannot address
+//     a request is ErrConnectionNotUsable (#910); any other status that is not ACTIVE/PAUSED,
 //     or a failed read, is an ordinary error (503). Nothing written.
 //  5. Already at the requested status: ALREADY_IN_STATE, and NOTHING is sent.
 //  6. beforeWrite, when non-nil, runs ONCE, here; if it fails nothing is sent.
@@ -55,7 +56,7 @@ func (d *RedditDispatcher) ToggleRedditEntityStatus(ctx context.Context, project
 	if !recorded {
 		return nil, fmt.Errorf("%s: %s %s is not recorded on campaign %s: %w", op, kind, id, campaign.PlatformCampaignID, domain.ErrRedditEntityNotRecorded)
 	}
-	client, err := d.resolveRedditClient(ctx, projectID, platform, d.creds.existingResolver(redditCreationAccountID(campaign)))
+	client, res, err := d.resolveRedditClientWithCreds(ctx, projectID, platform, d.creds.existingResolver(redditCreationAccountID(campaign)))
 	if err != nil {
 		return nil, err
 	}
@@ -65,6 +66,9 @@ func (d *RedditDispatcher) ToggleRedditEntityStatus(ctx context.Context, project
 
 	state, err := readRedditEntityStatus(ctx, client, kind, id)
 	if err != nil {
+		if uerr := redditEntityReadAccountUnusable(res, op, err); uerr != nil {
+			return nil, uerr
+		}
 		if mismatch := redditForeignAccount(err); mismatch != nil {
 			return nil, fmt.Errorf("%s: %s %s is reported under ad account %s, not the connection's account %s: %w",
 				op, mismatch.Entity, mismatch.ID, mismatch.Reported, mismatch.Expected, domain.ErrCampaignAccountMismatch)
@@ -134,6 +138,19 @@ func redditRecordedParents(campaign *model.Campaign, kind, id string) (adGroups 
 	return adGroups, len(adGroups) > 0
 }
 
+// redditEntityReadAccountUnusable maps an entity read refused because the connection's stored ad
+// account id cannot address a Reddit request (reddit.ErrInvalidAccountID) to
+// domain.ErrConnectionNotUsable + ErrProviderConfigInvalid (#910), as every other Reddit lever
+// does, tagged for the LF system row when the connection is that row's. Nil for any other error,
+// so the caller's own classification runs.
+func redditEntityReadAccountUnusable(res *resolved, op string, err error) error {
+	if !errors.Is(err, reddit.ErrInvalidAccountID) {
+		return nil
+	}
+	return res.systemScoped(fmt.Errorf("%w: %w: %s: the connection's ad account id cannot address a reddit request: %w",
+		domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, op, err))
+}
+
 func readRedditEntityStatus(ctx context.Context, client *reddit.Client, kind, id string) (*reddit.EntityStatus, error) {
 	if kind == model.RedditEntityAdGroup {
 		return client.GetAdGroupStatus(ctx, id)
@@ -167,14 +184,19 @@ func redditHeldEntities(campaign *model.Campaign, adGroupIDs, adIDs []string) (h
 //   - PAUSED, ARCHIVED or DELETED → it may be held;
 //   - ACTIVE → domain.ErrRedditHeldAdGroupActive / ErrRedditHeldAdActive (409), nothing written;
 //   - another campaign → domain.ErrRedditEntityNotInCampaign (409), nothing written;
+//   - a connection account id that cannot address a request → domain.ErrConnectionNotUsable
+//     (redditEntityReadAccountUnusable), nothing written;
 //   - a failed read, another account, or an unrecognised status → an ordinary error (503, the
-//     campaign not modified).
-func verifyRedditHeldPaused(ctx context.Context, client *reddit.Client, campaign *model.Campaign, heldAdGroups, heldAds []string) error {
+//     campaign not modified). The read error is wrapped (%w), so its classification survives.
+func verifyRedditHeldPaused(ctx context.Context, client *reddit.Client, res *resolved, campaign *model.Campaign, heldAdGroups, heldAds []string) error {
 	const op = "verify the held reddit ad groups and ads before activating their campaign"
 	check := func(kind, id string, active error) error {
 		state, err := readRedditEntityStatus(ctx, client, kind, id)
 		if err != nil {
-			return fmt.Errorf("%s: %v (nothing was changed)", op, err)
+			if uerr := redditEntityReadAccountUnusable(res, op, err); uerr != nil {
+				return uerr
+			}
+			return fmt.Errorf("%s: %w (nothing was changed)", op, err)
 		}
 		if state.CampaignID != campaign.PlatformCampaignID {
 			return fmt.Errorf("%s: %s %s is reported under campaign %q, not %s; nothing was changed: %w", op, kind, id, state.CampaignID, campaign.PlatformCampaignID, domain.ErrRedditEntityNotInCampaign)

@@ -286,6 +286,13 @@ type AddLinkedinCreativeRequestBody struct {
 	// 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is
 	// off. Absent, LinkedIn picks the thumbnail.
 	ThumbnailAssetID *string `form:"thumbnail_asset_id,omitempty" json:"thumbnail_asset_id,omitempty" xml:"thumbnail_asset_id,omitempty"`
+	// Optional SRT caption file stored for THIS brief (content_type
+	// application/x-subrip), uploaded as the new video's English captions (#1068),
+	// checked as variants[].captionsAssetId is at create: only with
+	// video_asset_id, and refused with a 400 before anything is created while
+	// LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is off. Absent, the video has no
+	// captions.
+	CaptionsAssetID *string `form:"captions_asset_id,omitempty" json:"captions_asset_id,omitempty" xml:"captions_asset_id,omitempty"`
 	// Send intendedStatus ACTIVE on the new creative once it exists. Default
 	// false: it stays DRAFT (a later campaign resume activates it).
 	Activate bool `form:"activate" json:"activate" xml:"activate"`
@@ -503,6 +510,18 @@ type UpdateGoogleCampaignAssetsRequestBody struct {
 	// Types to remove every link of. Refused (400) for a type also sent with
 	// entries.
 	Clear []string `form:"clear,omitempty" json:"clear,omitempty" xml:"clear,omitempty"`
+}
+
+// UpdateGoogleSearchThemesRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP request body.
+type UpdateGoogleSearchThemesRequestBody struct {
+	// The full list of search themes for the asset group, each 1 to 80 characters.
+	SearchThemes []string `form:"search_themes,omitempty" json:"search_themes,omitempty" xml:"search_themes,omitempty"`
+	// True to remove every search theme. Use it rather than an empty search_themes
+	// from a generated client, which drops an empty list. Refused (400) together
+	// with a non-empty search_themes.
+	ClearSearchThemes bool `form:"clear_search_themes" json:"clear_search_themes" xml:"clear_search_themes"`
 }
 
 // UpdateGoogleAdSchedulesRequestBody is the type of the
@@ -767,7 +786,8 @@ type UploadCreativeAssetOKResponseBody struct {
 	// Parent brief
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType *string `form:"mime_type,omitempty" json:"mime_type,omitempty" xml:"mime_type,omitempty"`
 	// Size of the stored image in bytes
 	ByteSize *int64 `form:"byte_size,omitempty" json:"byte_size,omitempty" xml:"byte_size,omitempty"`
@@ -826,7 +846,8 @@ type GetCreativeAssetResponseBody struct {
 	// Parent brief
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType *string `form:"mime_type,omitempty" json:"mime_type,omitempty" xml:"mime_type,omitempty"`
 	// Size of the stored image in bytes
 	ByteSize *int64 `form:"byte_size,omitempty" json:"byte_size,omitempty" xml:"byte_size,omitempty"`
@@ -2923,6 +2944,42 @@ type UpdateGoogleCampaignAssetsResponseBody struct {
 	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
 	// On a change, how many links were removed. 0 on a read and when nothing
 	// changed.
+	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
+}
+
+// GetGoogleSearchThemesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body.
+type GetGoogleSearchThemesResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's advertising_channel_type: PERFORMANCE_MAX.
+	ChannelType *string `form:"channel_type,omitempty" json:"channel_type,omitempty" xml:"channel_type,omitempty"`
+	// Whether update-google-search-themes accepts this campaign: false when it was
+	// not created by this service or is removed.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// The most search themes one asset group may hold.
+	MaxSearchThemes *int `form:"max_search_themes,omitempty" json:"max_search_themes,omitempty" xml:"max_search_themes,omitempty"`
+	// The campaign's asset groups that are not REMOVED, sorted by id.
+	AssetGroups []*GoogleSearchThemeAssetGroupResponseBody `form:"asset_groups,omitempty" json:"asset_groups,omitempty" xml:"asset_groups,omitempty"`
+}
+
+// UpdateGoogleSearchThemesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body.
+type UpdateGoogleSearchThemesResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The asset group as read again after the change (or as read, when nothing
+	// changed).
+	AssetGroup *GoogleSearchThemeAssetGroupResponseBody `form:"asset_group,omitempty" json:"asset_group,omitempty" xml:"asset_group,omitempty"`
+	// How many search themes were created. 0 when nothing changed.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// How many search themes were removed. 0 when nothing changed.
 	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
 }
 
@@ -9268,6 +9325,152 @@ type UpdateGoogleCampaignAssetsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetGoogleSearchThemesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetGoogleSearchThemesBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleSearchThemesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "Conflict" error.
+type GetGoogleSearchThemesConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetGoogleSearchThemesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetGoogleSearchThemesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleSearchThemesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetGoogleSearchThemesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleSearchThemesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "NotFound" error.
+type GetGoogleSearchThemesNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleSearchThemesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetGoogleSearchThemesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleSearchThemesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetGoogleSearchThemesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleSearchThemesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "BadRequest" error.
+type UpdateGoogleSearchThemesBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleSearchThemesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "Conflict" error.
+type UpdateGoogleSearchThemesConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateGoogleSearchThemesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type UpdateGoogleSearchThemesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleSearchThemesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "InternalServerError" error.
+type UpdateGoogleSearchThemesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleSearchThemesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "NotFound" error.
+type UpdateGoogleSearchThemesNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleSearchThemesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type UpdateGoogleSearchThemesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleSearchThemesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "Unauthorized" error.
+type UpdateGoogleSearchThemesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetGoogleAdSchedulesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -9962,7 +10165,8 @@ type CreativeAssetResponseBody struct {
 	// Parent brief
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType *string `form:"mime_type,omitempty" json:"mime_type,omitempty" xml:"mime_type,omitempty"`
 	// Size of the stored image in bytes
 	ByteSize *int64 `form:"byte_size,omitempty" json:"byte_size,omitempty" xml:"byte_size,omitempty"`
@@ -11325,6 +11529,21 @@ type GoogleStructuredSnippetResponseBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// GoogleSearchThemeAssetGroupResponseBody is used to define fields on response
+// body types.
+type GoogleSearchThemeAssetGroupResponseBody struct {
+	// Google's asset group id
+	AssetGroupID *string `form:"asset_group_id,omitempty" json:"asset_group_id,omitempty" xml:"asset_group_id,omitempty"`
+	// The asset group's name
+	AssetGroupName *string `form:"asset_group_name,omitempty" json:"asset_group_name,omitempty" xml:"asset_group_name,omitempty"`
+	// The asset group's status: ENABLED or PAUSED (REMOVED groups are not listed).
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// The search themes, sorted. After a change it is the group read again.
+	SearchThemes []string `form:"search_themes,omitempty" json:"search_themes,omitempty" xml:"search_themes,omitempty"`
+	// How many audience signals the group holds. Never changed here.
+	AudienceSignals *int `form:"audience_signals,omitempty" json:"audience_signals,omitempty" xml:"audience_signals,omitempty"`
+}
+
 // GoogleAdScheduleIntervalResponseBody is used to define fields on response
 // body types.
 type GoogleAdScheduleIntervalResponseBody struct {
@@ -11828,6 +12047,20 @@ type CampaignCreateInputRequestBody struct {
 	// included, while the deployment has not set
 	// LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED to "true". The settings readback
 	// reports both as audience_expansion_enabled and offsite_delivery_enabled.
+	// LINKEDIN CHOSEN CAMPAIGN GROUP (#1066): linkedInConfig.campaignGroupId is
+	// optional, an existing campaign group of the ad account (its id, or
+	// urn:li:sponsoredCampaignGroup:<id>) the campaign is created in instead of
+	// the event's own group; its campaign name ends with the brief's short id.
+	// Requires global_marketing_ops of the project (403; 503 when the check cannot
+	// be made). Refused with a 400 before any job exists: a value that is not a
+	// string or not an id or group URN, and any value while the deployment has not
+	// set LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED to "true". Before anything
+	// is created the group is read and the create refused unless it is in the ad
+	// account, ACTIVE, PAUSED or DRAFT, and starts no later than the campaign. A
+	// campaign ending after the group widens the group's end, which also lets the
+	// group's other campaigns without an end of their own run longer; a
+	// daily-capped lifetime campaign is refused in a group it cannot bound, as in
+	// the event's group. Omitted, the event's group is found or created as before.
 	// LINKEDIN CREATIVE ROTATION (#963): linkedInConfig.creativeSelection is
 	// optional, "OPTIMIZED" (LinkedIn shows the best-performing creatives more) or
 	// "ROUND_ROBIN" (rotates them evenly), sent as the campaign's
@@ -13084,6 +13317,7 @@ func NewAddLinkedinCreativeRequestBody(p *lfxv2campaignservicebriefs.AddLinkedin
 		ImageAssetID:       p.ImageAssetID,
 		VideoAssetID:       p.VideoAssetID,
 		ThumbnailAssetID:   p.ThumbnailAssetID,
+		CaptionsAssetID:    p.CaptionsAssetID,
 		Activate:           p.Activate,
 		ReplacesCreativeID: p.ReplacesCreativeID,
 	}
@@ -13357,6 +13591,28 @@ func NewUpdateGoogleCampaignAssetsRequestBody(p *lfxv2campaignservicebriefs.Upda
 		body.Clear = make([]string, len(p.Clear))
 		for i, val := range p.Clear {
 			body.Clear[i] = val
+		}
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesRequestBody builds the HTTP request body from the
+// payload of the "update-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesRequestBody(p *lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload) *UpdateGoogleSearchThemesRequestBody {
+	body := &UpdateGoogleSearchThemesRequestBody{
+		ClearSearchThemes: p.ClearSearchThemes,
+	}
+	if p.SearchThemes != nil {
+		body.SearchThemes = make([]string, len(p.SearchThemes))
+		for i, val := range p.SearchThemes {
+			body.SearchThemes[i] = val
+		}
+	}
+	{
+		var zero bool
+		if body.ClearSearchThemes == zero {
+			body.ClearSearchThemes = false
 		}
 	}
 	return body
@@ -21838,6 +22094,210 @@ func NewUpdateGoogleCampaignAssetsUnauthorized(body *UpdateGoogleCampaignAssetsU
 	return v
 }
 
+// NewGetGoogleSearchThemesGoogleSearchThemesOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// result from a HTTP "OK" response.
+func NewGetGoogleSearchThemesGoogleSearchThemesOK(body *GetGoogleSearchThemesResponseBody) *lfxv2campaignservicebriefs.GoogleSearchThemes {
+	v := &lfxv2campaignservicebriefs.GoogleSearchThemes{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ChannelType:        *body.ChannelType,
+		Editable:           *body.Editable,
+		MaxSearchThemes:    *body.MaxSearchThemes,
+	}
+	v.AssetGroups = make([]*lfxv2campaignservicebriefs.GoogleSearchThemeAssetGroup, len(body.AssetGroups))
+	for i, val := range body.AssetGroups {
+		if val == nil {
+			v.AssetGroups[i] = nil
+			continue
+		}
+		v.AssetGroups[i] = unmarshalGoogleSearchThemeAssetGroupResponseBodyToLfxv2campaignservicebriefsGoogleSearchThemeAssetGroup(val)
+	}
+
+	return v
+}
+
+// NewGetGoogleSearchThemesBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-google-search-themes endpoint BadRequest error.
+func NewGetGoogleSearchThemesBadRequest(body *GetGoogleSearchThemesBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleSearchThemesConflict builds a lfx-v2-campaign-service-briefs
+// service get-google-search-themes endpoint Conflict error.
+func NewGetGoogleSearchThemesConflict(body *GetGoogleSearchThemesConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetGoogleSearchThemesServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-google-search-themes endpoint
+// ServiceUnavailable error.
+func NewGetGoogleSearchThemesServiceUnavailable(body *GetGoogleSearchThemesServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleSearchThemesInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-google-search-themes endpoint
+// InternalServerError error.
+func NewGetGoogleSearchThemesInternalServerError(body *GetGoogleSearchThemesInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleSearchThemesNotFound builds a lfx-v2-campaign-service-briefs
+// service get-google-search-themes endpoint NotFound error.
+func NewGetGoogleSearchThemesNotFound(body *GetGoogleSearchThemesNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleSearchThemesPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-google-search-themes endpoint
+// PayloadTooLarge error.
+func NewGetGoogleSearchThemesPayloadTooLarge(body *GetGoogleSearchThemesPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleSearchThemesUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-google-search-themes endpoint Unauthorized error.
+func NewGetGoogleSearchThemesUnauthorized(body *GetGoogleSearchThemesUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesGoogleSearchThemesChangeOK builds a
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint result from a HTTP "OK" response.
+func NewUpdateGoogleSearchThemesGoogleSearchThemesChangeOK(body *UpdateGoogleSearchThemesResponseBody) *lfxv2campaignservicebriefs.GoogleSearchThemesChange {
+	v := &lfxv2campaignservicebriefs.GoogleSearchThemesChange{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Added:              *body.Added,
+		Removed:            *body.Removed,
+	}
+	v.AssetGroup = unmarshalGoogleSearchThemeAssetGroupResponseBodyToLfxv2campaignservicebriefsGoogleSearchThemeAssetGroup(body.AssetGroup)
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesBadRequest builds a
+// lfx-v2-campaign-service-briefs service update-google-search-themes endpoint
+// BadRequest error.
+func NewUpdateGoogleSearchThemesBadRequest(body *UpdateGoogleSearchThemesBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesConflict builds a lfx-v2-campaign-service-briefs
+// service update-google-search-themes endpoint Conflict error.
+func NewUpdateGoogleSearchThemesConflict(body *UpdateGoogleSearchThemesConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service update-google-search-themes endpoint
+// ServiceUnavailable error.
+func NewUpdateGoogleSearchThemesServiceUnavailable(body *UpdateGoogleSearchThemesServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesInternalServerError builds a
+// lfx-v2-campaign-service-briefs service update-google-search-themes endpoint
+// InternalServerError error.
+func NewUpdateGoogleSearchThemesInternalServerError(body *UpdateGoogleSearchThemesInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesNotFound builds a lfx-v2-campaign-service-briefs
+// service update-google-search-themes endpoint NotFound error.
+func NewUpdateGoogleSearchThemesNotFound(body *UpdateGoogleSearchThemesNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service update-google-search-themes endpoint
+// PayloadTooLarge error.
+func NewUpdateGoogleSearchThemesPayloadTooLarge(body *UpdateGoogleSearchThemesPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesUnauthorized builds a
+// lfx-v2-campaign-service-briefs service update-google-search-themes endpoint
+// Unauthorized error.
+func NewUpdateGoogleSearchThemesUnauthorized(body *UpdateGoogleSearchThemesUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetGoogleAdSchedulesGoogleAdSchedulesOK builds a
 // "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
 // result from a HTTP "OK" response.
@@ -23142,8 +23602,8 @@ func ValidateUploadCreativeAssetCreatedResponseBody(body *UploadCreativeAssetCre
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -23194,8 +23654,8 @@ func ValidateUploadCreativeAssetOKResponseBody(body *UploadCreativeAssetOKRespon
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -23274,8 +23734,8 @@ func ValidateGetCreativeAssetResponseBody(body *GetCreativeAssetResponseBody) (e
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -25620,6 +26080,63 @@ func ValidateUpdateGoogleCampaignAssetsResponseBody(body *UpdateGoogleCampaignAs
 			if err2 := validateGoogleStructuredSnippetResponseBody(e, "body.structured_snippets[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleSearchThemesResponseBody runs the validations defined on
+// GetGoogleSearchThemesResponseBody
+func ValidateGetGoogleSearchThemesResponseBody(body *GetGoogleSearchThemesResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ChannelType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel_type", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.MaxSearchThemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("max_search_themes", "body"))
+	}
+	if body.AssetGroups == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_groups", "body"))
+	}
+	for _, e := range body.AssetGroups {
+		if e != nil {
+			if err2 := validateGoogleSearchThemeAssetGroupResponseBody(e, "body.asset_groups[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesResponseBody runs the validations defined on
+// UpdateGoogleSearchThemesResponseBody
+func ValidateUpdateGoogleSearchThemesResponseBody(body *UpdateGoogleSearchThemesResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.AssetGroup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Removed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
+	}
+	if body.AssetGroup != nil {
+		if err2 := validateGoogleSearchThemeAssetGroupResponseBody(body.AssetGroup, "body.asset_group"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
 		}
 	}
 	return
@@ -33399,6 +33916,185 @@ func ValidateUpdateGoogleCampaignAssetsUnauthorizedResponseBody(body *UpdateGoog
 	return
 }
 
+// ValidateGetGoogleSearchThemesBadRequestResponseBody runs the validations
+// defined on GetGoogleSearchThemesBadRequestResponseBody
+func ValidateGetGoogleSearchThemesBadRequestResponseBody(body *GetGoogleSearchThemesBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleSearchThemesConflictResponseBody runs the validations
+// defined on GetGoogleSearchThemesConflictResponseBody
+func ValidateGetGoogleSearchThemesConflictResponseBody(body *GetGoogleSearchThemesConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleSearchThemesServiceUnavailableResponseBody runs the
+// validations defined on GetGoogleSearchThemesServiceUnavailableResponseBody
+func ValidateGetGoogleSearchThemesServiceUnavailableResponseBody(body *GetGoogleSearchThemesServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleSearchThemesInternalServerErrorResponseBody runs the
+// validations defined on GetGoogleSearchThemesInternalServerErrorResponseBody
+func ValidateGetGoogleSearchThemesInternalServerErrorResponseBody(body *GetGoogleSearchThemesInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleSearchThemesNotFoundResponseBody runs the validations
+// defined on GetGoogleSearchThemesNotFoundResponseBody
+func ValidateGetGoogleSearchThemesNotFoundResponseBody(body *GetGoogleSearchThemesNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleSearchThemesPayloadTooLargeResponseBody runs the
+// validations defined on GetGoogleSearchThemesPayloadTooLargeResponseBody
+func ValidateGetGoogleSearchThemesPayloadTooLargeResponseBody(body *GetGoogleSearchThemesPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleSearchThemesUnauthorizedResponseBody runs the validations
+// defined on GetGoogleSearchThemesUnauthorizedResponseBody
+func ValidateGetGoogleSearchThemesUnauthorizedResponseBody(body *GetGoogleSearchThemesUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesBadRequestResponseBody runs the validations
+// defined on UpdateGoogleSearchThemesBadRequestResponseBody
+func ValidateUpdateGoogleSearchThemesBadRequestResponseBody(body *UpdateGoogleSearchThemesBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesConflictResponseBody runs the validations
+// defined on UpdateGoogleSearchThemesConflictResponseBody
+func ValidateUpdateGoogleSearchThemesConflictResponseBody(body *UpdateGoogleSearchThemesConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesServiceUnavailableResponseBody runs the
+// validations defined on UpdateGoogleSearchThemesServiceUnavailableResponseBody
+func ValidateUpdateGoogleSearchThemesServiceUnavailableResponseBody(body *UpdateGoogleSearchThemesServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesInternalServerErrorResponseBody runs the
+// validations defined on
+// UpdateGoogleSearchThemesInternalServerErrorResponseBody
+func ValidateUpdateGoogleSearchThemesInternalServerErrorResponseBody(body *UpdateGoogleSearchThemesInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesNotFoundResponseBody runs the validations
+// defined on UpdateGoogleSearchThemesNotFoundResponseBody
+func ValidateUpdateGoogleSearchThemesNotFoundResponseBody(body *UpdateGoogleSearchThemesNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesPayloadTooLargeResponseBody runs the
+// validations defined on UpdateGoogleSearchThemesPayloadTooLargeResponseBody
+func ValidateUpdateGoogleSearchThemesPayloadTooLargeResponseBody(body *UpdateGoogleSearchThemesPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesUnauthorizedResponseBody runs the
+// validations defined on UpdateGoogleSearchThemesUnauthorizedResponseBody
+func ValidateUpdateGoogleSearchThemesUnauthorizedResponseBody(body *UpdateGoogleSearchThemesUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetGoogleAdSchedulesBadRequestResponseBody runs the validations
 // defined on GetGoogleAdSchedulesBadRequestResponseBody
 func ValidateGetGoogleAdSchedulesBadRequestResponseBody(body *GetGoogleAdSchedulesBadRequestResponseBody) (err error) {
@@ -34251,8 +34947,8 @@ func ValidateCreativeAssetResponseBody(body *CreativeAssetResponseBody) (err err
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -34303,8 +34999,8 @@ func validateCreativeAssetResponseBody(body *CreativeAssetResponseBody, path str
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -36725,6 +37421,49 @@ func validateGoogleStructuredSnippetResponseBody(body *GoogleStructuredSnippetRe
 	}
 	if body.Status == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	return
+}
+
+// ValidateGoogleSearchThemeAssetGroupResponseBody runs the validations defined
+// on google-search-theme-asset-group
+func ValidateGoogleSearchThemeAssetGroupResponseBody(body *GoogleSearchThemeAssetGroupResponseBody) (err error) {
+	if body.AssetGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_id", "body"))
+	}
+	if body.AssetGroupName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_name", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.SearchThemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("search_themes", "body"))
+	}
+	if body.AudienceSignals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("audience_signals", "body"))
+	}
+	return
+}
+
+// validateGoogleSearchThemeAssetGroupResponseBody checks
+// google-search-theme-asset-group and reports errors using the path supplied
+// by its caller
+func validateGoogleSearchThemeAssetGroupResponseBody(body *GoogleSearchThemeAssetGroupResponseBody, path string) (err error) {
+	if body.AssetGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_id", path))
+	}
+	if body.AssetGroupName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_group_name", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.SearchThemes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("search_themes", path))
+	}
+	if body.AudienceSignals == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("audience_signals", path))
 	}
 	return
 }

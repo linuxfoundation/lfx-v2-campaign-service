@@ -454,11 +454,25 @@ func (d upstreamCapableDispatcher) SearchMetaTargeting(context.Context, string, 
 	return []model.MetaTargetingOption{}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListLinkedInCampaignGroups(context.Context, string, model.Provider) (*model.LinkedInCampaignGroups, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInCampaignGroups{Groups: []model.LinkedInCampaignGroup{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string, model.Provider) (*model.LinkedInLeadForms, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
 	}
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) CreateLinkedInConversionRule(context.Context, string, model.Provider, linkedin.ConversionRuleDraft) (*model.LinkedInConversionRuleCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInConversionRuleCreated{ID: "1"}, true, nil
 }
 
 func (d upstreamCapableDispatcher) CreateLinkedInLeadForm(context.Context, string, model.Provider, linkedin.LeadFormDraft) (*model.LinkedInLeadFormCreated, bool, error) {
@@ -796,6 +810,22 @@ func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, st
 		return nil, d.err
 	}
 	return &model.GoogleCampaignAssets{}, nil
+}
+
+// ReadGoogleSearchThemes (C20, #1076).
+func (d upstreamCapableDispatcher) ReadGoogleSearchThemes(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleSearchThemes, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleSearchThemes{}, nil
+}
+
+// WriteGoogleSearchThemes (C20, #1076).
+func (d upstreamCapableDispatcher) WriteGoogleSearchThemes(context.Context, string, model.Provider, *model.Campaign, model.GoogleSearchThemesChange) (*model.GoogleSearchThemesResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleSearchThemesResult{}, nil
 }
 
 // WriteBidStrategy (G27, #954).
@@ -1138,10 +1168,26 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "list linkedin campaign groups",
+			op:   opListLinkedInCampaignGroups,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadLinkedInCampaignGroups(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
 			name: "list linkedin lead forms",
 			op:   opListLinkedInLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadLinkedInLeadForms(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "create linkedin conversion rule",
+			op:   opCreateLinkedInConversionRule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateLinkedInConversionRule(ctx, "p1", platform, linkedin.ConversionRuleDraft{})
 				return err
 			},
 		},
@@ -1406,6 +1452,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteGoogleCampaignAssets,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.WriteCampaignGoogleAssets(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.GoogleCampaignAssetsChange{})
+				return err
+			},
+		},
+		{
+			name: "read google search themes",
+			op:   opReadGoogleSearchThemes,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleSearchThemes(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google search themes",
+			op:   opWriteGoogleSearchThemes,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleSearchThemes(ctx, "p1", platform, campaign, model.GoogleSearchThemesChange{AssetGroupID: "1", Themes: []string{"k8s"}})
 				return err
 			},
 		},

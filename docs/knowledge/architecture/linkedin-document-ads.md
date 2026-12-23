@@ -21,7 +21,7 @@ its final `%%EOF` (within the last 1024 bytes, followed only by CR, LF, space, t
 incremental update cut off after an earlier revision's marker is refused. A PDF has no width or height. Every image consumer (Meta, Microsoft, X, Google, Reddit,
 LinkedIn) refuses an asset that is not PNG or JPEG through `model.IsImageMimeType`, every video
 consumer one that is not MP4, and the signed asset route never serves a PDF. The upload body cap's
-worst case is now the `application/pdf` envelope (41,943,085 bytes), still under 42 MiB.
+worst case is the longest `content_type` envelope (see the middleware concept), still under 42 MiB.
 
 ## Request shape (opt-in)
 

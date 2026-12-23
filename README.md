@@ -1322,6 +1322,14 @@ openssl rand -base64 32
   fails closed, and a create naming one is refused with a 400 before a job
   exists. Without one, a video is uploaded exactly as before. The chart sets
   it to `"false"` (`app.environment.LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED.value`).
+- `LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.variants[].captionsAssetId` and the
+  add-creative `captions_asset_id` (#1068), a stored SRT file (at most
+  1,000,000 bytes) uploaded as the English captions of the variant's video.
+  Only the exact value `true` enables it; anything else fails closed, and a
+  request naming one is refused with a 400 before anything is sent to
+  LinkedIn. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED.value`).
 - `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.variants[].callToAction` (#588), the
   dark post's call-to-action button. Only the exact value `true` enables it;
@@ -1509,7 +1517,9 @@ openssl rand -base64 32
   Video; Demand Gen is refused (its locations sit on the ad group). A change
   that would leave no location is refused. Only the exact value `true` enables
   it; otherwise the PUT answers 400 before Google is contacted. The GET is not
-  gated. The chart sets it to `"false"`
+  gated. With it on, activating a Display campaign created with no location
+  reads its live locations and passes on an ENABLED target or radius (#1075).
+  The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
 - `GOOGLE_ADS_ASSET_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's sitelinks, callouts
@@ -1521,6 +1531,16 @@ openssl rand -base64 32
   otherwise the PUT answers 400 before Google is contacted. The GET is not
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_ASSET_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to changing a live Performance Max asset group's search
+  themes (C20, #1076): `PUT .../campaigns/{campaign_id}/google-asset-groups/{asset_group_id}/search-themes`
+  (`update-google-search-themes`) reads the group's current themes and sends
+  what to remove and what to create in one `assetGroupSignals:mutate`. The
+  create's theme rules apply, including at most 50 per asset group. Only the
+  exact value `true` enables it; otherwise the PUT answers 400 before Google is
+  contacted. The GET (`get-google-search-themes`) is not gated. The chart sets
+  it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED.value`).
 - `GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's ad schedule (C18,
   #1079): `PUT .../campaigns/{campaign_id}/google-ad-schedules`
@@ -1541,6 +1561,18 @@ openssl rand -base64 32
   at the gateway (`marketing-ops-write-api`) and in the service. Only the exact
   value `true` enables it; anything else answers 400 before the body is read.
   Not yet exercised live. The chart sets it to `"false"`.
+- `LINKEDIN_ADS_CONVERSION_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn conversion rule create
+  `POST /projects/{project_id}/linkedin-ads/conversion-rules` (#1073; LinkedIn
+  `POST /rest/conversions`): an Insight Tag conversion rule on the ad account a
+  LinkedIn create uses, whose id then goes into `linkedInConfig.conversions`.
+  The type, attribution type, windows (1, 7 or 30 days), value (against
+  `value_type` and the account's currency) and URL rules are checked before
+  anything is sent. Gated on `global_marketing_ops` at the gateway
+  (`marketing-ops-write-api`) and in the service. Only the exact value `true`
+  enables it; anything else answers 400 before the body is read. Verify the
+  token's scope first (#1073); not yet exercised live. The chart sets it to
+  `"false"`.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional
@@ -1551,6 +1583,15 @@ openssl rand -base64 32
   chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_LEAD_GEN_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the paused probe passes.
+- `LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `linkedInConfig.campaignGroupId` (#1066), an
+  existing campaign group of the ad account the campaign is created in instead
+  of the event's own, and the picker
+  `GET /projects/{project_id}/linkedin-ads/campaign-groups`. Only the exact
+  value `true` enables them; anything else fails closed: a create naming a
+  group is refused with a 400 before a job exists, and the picker answers 400.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED.value`).
 - `LINKEDIN_ADS_CAROUSEL_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.format: "carousel"` (#665), a LinkedIn
   CAROUSEL campaign whose one creative is a carousel dark post built from

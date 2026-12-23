@@ -1568,6 +1568,16 @@ app:
     GOOGLE_ADS_ASSET_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Google Ads Performance Max search theme
+    # change (C20, #1076): PUT .../campaigns/{campaign_id}/google-asset-groups/
+    # {asset_group_id}/search-themes sets one asset group's search themes in one
+    # assetGroupSignals:mutate of removes and creates. Not yet probed. Set
+    # exactly "true" in lfx-v2-argocd once a validateOnly probe on a paused
+    # campaign passes. While off, the PUT answers 400 before Google is
+    # contacted; the GET is not gated. Any value other than "true" is off.
+    GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads ad schedule change (C18,
     # #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live
     # Search, Display, Performance Max or Demand Gen campaign's ad schedule in
@@ -1669,6 +1679,15 @@ app:
     # before a job exists. Set it to exactly "true" in lfx-v2-argocd once the
     # paused probe on #1044 passes. Any value other than "true" is treated as off.
     LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to linkedInConfig.variants[].captionsAssetId and
+    # the add-creative captions_asset_id (#1068): a stored SRT file uploaded as
+    # the English captions of the variant's video through the Videos API. While
+    # off, a request naming one is refused before anything is sent to LinkedIn.
+    # Set it to exactly "true" in lfx-v2-argocd once the paused probe on #1068
+    # passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.format "carousel" (#665): a
@@ -1792,6 +1811,16 @@ app:
     LINKEDIN_ADS_LEAD_GEN_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.campaignGroupId (#1066): a
+    # create puts its campaign in an existing campaign group of the ad account
+    # instead of the event's own, and the campaign group picker
+    # (/projects/{project_id}/linkedin-ads/campaign-groups). Set it to exactly
+    # "true" in lfx-v2-argocd once the probe on #1066 passes. While off, a
+    # create naming a group is refused before a job exists and the picker
+    # answers 400. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the LinkedIn Lead Gen Form create (#1067),
     # POST /projects/{project_id}/linkedin-ads/lead-form-drafts (LinkedIn
     # POST /rest/leadForms, rw_ads): a DRAFT form on the ad account a LinkedIn
@@ -1801,6 +1830,17 @@ app:
     # account. While off, the create answers 400 before the body is read. Any
     # value other than "true" is treated as off.
     LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the LinkedIn conversion rule create (#1073),
+    # POST /projects/{project_id}/linkedin-ads/conversion-rules (LinkedIn
+    # POST /rest/conversions): an Insight Tag conversion rule on the ad
+    # account a LinkedIn create uses, whose id then goes into
+    # linkedInConfig.conversions. Gated on global_marketing_ops at the gateway
+    # (marketing-ops-write-api) and in the service. Verify the token's scope
+    # (#1073) and probe before enabling. While off, the create answers 400
+    # before the body is read. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_CONVERSION_CREATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.bidding.targetAmount (#674):

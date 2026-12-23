@@ -88,11 +88,13 @@ type Server struct {
 	ListLinkedinAdsAudiences                http.Handler
 	ListLinkedinAdsConversions              http.Handler
 	ListLinkedinAdsLeadForms                http.Handler
+	ListLinkedinAdsCampaignGroups           http.Handler
 	ListLinkedinAdsAdoptableCampaigns       http.Handler
 	GetLinkedinAdsCreateAccount             http.Handler
 	SearchLinkedinAdsTargetingEntities      http.Handler
 	ForecastLinkedinAdsAudience             http.Handler
 	CreateLinkedinAdsLeadForm               http.Handler
+	CreateLinkedinAdsConversionRule         http.Handler
 	GetMicrosoftAdsKeywords                 http.Handler
 	GetMicrosoftAdsAudience                 http.Handler
 	GetRedditAdsAudience                    http.Handler
@@ -217,11 +219,13 @@ func New(
 			{"ListLinkedinAdsAudiences", "GET", "/projects/{project_id}/linkedin-ads/audiences"},
 			{"ListLinkedinAdsConversions", "GET", "/projects/{project_id}/linkedin-ads/conversions"},
 			{"ListLinkedinAdsLeadForms", "GET", "/projects/{project_id}/linkedin-ads/lead-forms"},
+			{"ListLinkedinAdsCampaignGroups", "GET", "/projects/{project_id}/linkedin-ads/campaign-groups"},
 			{"ListLinkedinAdsAdoptableCampaigns", "GET", "/projects/{project_id}/linkedin-ads/adoptable-campaigns"},
 			{"GetLinkedinAdsCreateAccount", "GET", "/projects/{project_id}/linkedin-ads/create-account"},
 			{"SearchLinkedinAdsTargetingEntities", "GET", "/projects/{project_id}/linkedin-ads/targeting-entities"},
 			{"ForecastLinkedinAdsAudience", "POST", "/projects/{project_id}/linkedin-ads/audience-forecast"},
 			{"CreateLinkedinAdsLeadForm", "POST", "/projects/{project_id}/linkedin-ads/lead-form-drafts"},
+			{"CreateLinkedinAdsConversionRule", "POST", "/projects/{project_id}/linkedin-ads/conversion-rules"},
 			{"GetMicrosoftAdsKeywords", "GET", "/projects/{project_id}/microsoft-ads/keywords"},
 			{"GetMicrosoftAdsAudience", "GET", "/projects/{project_id}/microsoft-ads/audience"},
 			{"GetRedditAdsAudience", "GET", "/projects/{project_id}/reddit-ads/audience"},
@@ -317,11 +321,13 @@ func New(
 		ListLinkedinAdsAudiences:                NewListLinkedinAdsAudiencesHandler(e.ListLinkedinAdsAudiences, mux, decoder, encoder, errhandler, formatter),
 		ListLinkedinAdsConversions:              NewListLinkedinAdsConversionsHandler(e.ListLinkedinAdsConversions, mux, decoder, encoder, errhandler, formatter),
 		ListLinkedinAdsLeadForms:                NewListLinkedinAdsLeadFormsHandler(e.ListLinkedinAdsLeadForms, mux, decoder, encoder, errhandler, formatter),
+		ListLinkedinAdsCampaignGroups:           NewListLinkedinAdsCampaignGroupsHandler(e.ListLinkedinAdsCampaignGroups, mux, decoder, encoder, errhandler, formatter),
 		ListLinkedinAdsAdoptableCampaigns:       NewListLinkedinAdsAdoptableCampaignsHandler(e.ListLinkedinAdsAdoptableCampaigns, mux, decoder, encoder, errhandler, formatter),
 		GetLinkedinAdsCreateAccount:             NewGetLinkedinAdsCreateAccountHandler(e.GetLinkedinAdsCreateAccount, mux, decoder, encoder, errhandler, formatter),
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesHandler(e.SearchLinkedinAdsTargetingEntities, mux, decoder, encoder, errhandler, formatter),
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceHandler(e.ForecastLinkedinAdsAudience, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormHandler(e.CreateLinkedinAdsLeadForm, mux, decoder, encoder, errhandler, formatter),
+		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleHandler(e.CreateLinkedinAdsConversionRule, mux, decoder, encoder, errhandler, formatter),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsHandler(e.GetMicrosoftAdsKeywords, mux, decoder, encoder, errhandler, formatter),
 		GetMicrosoftAdsAudience:                 NewGetMicrosoftAdsAudienceHandler(e.GetMicrosoftAdsAudience, mux, decoder, encoder, errhandler, formatter),
 		GetRedditAdsAudience:                    NewGetRedditAdsAudienceHandler(e.GetRedditAdsAudience, mux, decoder, encoder, errhandler, formatter),
@@ -424,11 +430,13 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListLinkedinAdsAudiences = m(s.ListLinkedinAdsAudiences)
 	s.ListLinkedinAdsConversions = m(s.ListLinkedinAdsConversions)
 	s.ListLinkedinAdsLeadForms = m(s.ListLinkedinAdsLeadForms)
+	s.ListLinkedinAdsCampaignGroups = m(s.ListLinkedinAdsCampaignGroups)
 	s.ListLinkedinAdsAdoptableCampaigns = m(s.ListLinkedinAdsAdoptableCampaigns)
 	s.GetLinkedinAdsCreateAccount = m(s.GetLinkedinAdsCreateAccount)
 	s.SearchLinkedinAdsTargetingEntities = m(s.SearchLinkedinAdsTargetingEntities)
 	s.ForecastLinkedinAdsAudience = m(s.ForecastLinkedinAdsAudience)
 	s.CreateLinkedinAdsLeadForm = m(s.CreateLinkedinAdsLeadForm)
+	s.CreateLinkedinAdsConversionRule = m(s.CreateLinkedinAdsConversionRule)
 	s.GetMicrosoftAdsKeywords = m(s.GetMicrosoftAdsKeywords)
 	s.GetMicrosoftAdsAudience = m(s.GetMicrosoftAdsAudience)
 	s.GetRedditAdsAudience = m(s.GetRedditAdsAudience)
@@ -531,11 +539,13 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListLinkedinAdsAudiencesHandler(mux, h.ListLinkedinAdsAudiences)
 	MountListLinkedinAdsConversionsHandler(mux, h.ListLinkedinAdsConversions)
 	MountListLinkedinAdsLeadFormsHandler(mux, h.ListLinkedinAdsLeadForms)
+	MountListLinkedinAdsCampaignGroupsHandler(mux, h.ListLinkedinAdsCampaignGroups)
 	MountListLinkedinAdsAdoptableCampaignsHandler(mux, h.ListLinkedinAdsAdoptableCampaigns)
 	MountGetLinkedinAdsCreateAccountHandler(mux, h.GetLinkedinAdsCreateAccount)
 	MountSearchLinkedinAdsTargetingEntitiesHandler(mux, h.SearchLinkedinAdsTargetingEntities)
 	MountForecastLinkedinAdsAudienceHandler(mux, h.ForecastLinkedinAdsAudience)
 	MountCreateLinkedinAdsLeadFormHandler(mux, h.CreateLinkedinAdsLeadForm)
+	MountCreateLinkedinAdsConversionRuleHandler(mux, h.CreateLinkedinAdsConversionRule)
 	MountGetMicrosoftAdsKeywordsHandler(mux, h.GetMicrosoftAdsKeywords)
 	MountGetMicrosoftAdsAudienceHandler(mux, h.GetMicrosoftAdsAudience)
 	MountGetRedditAdsAudienceHandler(mux, h.GetRedditAdsAudience)
@@ -4278,6 +4288,61 @@ func NewListLinkedinAdsLeadFormsHandler(
 	})
 }
 
+// MountListLinkedinAdsCampaignGroupsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint.
+func MountListLinkedinAdsCampaignGroupsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/linkedin-ads/campaign-groups", f)
+}
+
+// NewListLinkedinAdsCampaignGroupsHandler creates a HTTP handler which loads
+// the HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "list-linkedin-ads-campaign-groups" endpoint.
+func NewListLinkedinAdsCampaignGroupsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeListLinkedinAdsCampaignGroupsRequest(mux, decoder)
+		encodeResponse = EncodeListLinkedinAdsCampaignGroupsResponse(encoder)
+		encodeError    = EncodeListLinkedinAdsCampaignGroupsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "list-linkedin-ads-campaign-groups")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountListLinkedinAdsAdoptableCampaignsHandler configures the mux to serve
 // the "lfx-v2-campaign-service-connections" service
 // "list-linkedin-ads-adoptable-campaigns" endpoint.
@@ -4530,6 +4595,61 @@ func NewCreateLinkedinAdsLeadFormHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "create-linkedin-ads-lead-form")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCreateLinkedinAdsConversionRuleHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint.
+func MountCreateLinkedinAdsConversionRuleHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/linkedin-ads/conversion-rules", f)
+}
+
+// NewCreateLinkedinAdsConversionRuleHandler creates a HTTP handler which loads
+// the HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint.
+func NewCreateLinkedinAdsConversionRuleHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeCreateLinkedinAdsConversionRuleRequest(mux, decoder)
+		encodeResponse = EncodeCreateLinkedinAdsConversionRuleResponse(encoder)
+		encodeError    = EncodeCreateLinkedinAdsConversionRuleError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "create-linkedin-ads-conversion-rule")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
 		payload, err := decodeRequest(r)
 		if err != nil {

@@ -1927,10 +1927,13 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 		case errors.Is(terr, domain.ErrRedditEntityNotInCampaign):
 			// A Reddit ad group or ad the row holds as deliberately paused is reported under
 			// another campaign (cs#900): decided by a pure read before any write, so nothing changed.
+			// Its status endpoint refuses an entity reported under another campaign too
+			// (ErrRedditEntityNotInCampaign), so it cannot clear the record: the remedy is to
+			// recreate the campaign (#910).
 			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused Reddit ad group or ad is reported under another campaign",
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
-			return nil, &briefs.ConflictError{Code: "409", Message: "an ad group or ad this campaign holds as deliberately paused is reported by Reddit under another campaign, so its pause cannot be confirmed; nothing was changed — resume it through its status endpoint to clear the record (or recreate the campaign), then resume the campaign"}
+			return nil, &briefs.ConflictError{Code: "409", Message: "an ad group or ad this campaign holds as deliberately paused is reported by Reddit under another campaign, so its pause cannot be confirmed, and its status endpoint refuses it for the same reason, so it cannot clear the record; nothing was changed — recreate the campaign"}
 		case p.Status == model.CampaignRunActive && errors.Is(terr, domain.ErrCampaignLocationTargetingUnconfirmed):
 			// The narrower #812 refusal (r3-f1), matched before the one below: the row may well be
 			// targeted, but its config no longer records its locations and its recorded criteria
@@ -1940,7 +1943,7 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 			// Wrapped alongside ErrCampaignNotProvisioned (#812), and matched first: the campaign
 			// HAS its serving entities, so the general "not fully provisioned" remedy below would
 			// send the operator after an ad group it already has. Fixed text, nothing upstream.
-			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has no location targeting recorded, so it would serve wherever the ad account allows (usually worldwide); nothing was changed — add locations to it in the ad platform's own UI and enable it there, or recreate it with geo targets"}
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has no location targeting recorded, so it would serve wherever the ad account allows (usually worldwide); nothing was changed — add an enabled location to it (from LFX where its location change is enabled, then retry; otherwise in the ad platform's own UI, and enable it there), or recreate it with geo targets"}
 		case errors.Is(terr, ErrCampaignNotProvisioned):
 			// The campaign is not fully provisioned for this toggle — either it has no upstream
 			// platform id yet (still creating / ambiguous create), or it lacks the child entities
