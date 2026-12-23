@@ -2035,6 +2035,54 @@ type Service interface {
 	// cannot be decrypted. **503** when Google could not be read or its answer
 	// could not be trusted.
 	UpdateGoogleLocations(context.Context, *UpdateGoogleLocationsPayload) (res *GoogleLocations, err error)
+	// Read a Google Ads campaign's campaign-level SITELINKS, CALLOUTS and
+	// STRUCTURED SNIPPETS (C19 / G32, #1069), and which of them
+	// update-google-campaign-assets accepts. Two GAQL reads; nothing is persisted
+	// and nothing is written, so there is no feature flag. Google Ads only: a
+	// campaign on any other platform is **400**. **409** when the campaign is not
+	// provisioned, its recorded Google id cannot address a request, it does not
+	// record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleCampaignAssets(context.Context, *GetGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error)
+	// Set a live Google Ads campaign's campaign-level SITELINKS, CALLOUTS and/or
+	// STRUCTURED SNIPPETS (C19 / G32, #1069). Each of sitelinks, callouts and
+	// structured_snippets, when sent, is the full new list of that type; a type
+	// left out (or null) is kept as it is; a type named in clear has every link
+	// removed (use it rather than an empty list from a generated client, which
+	// drops one). At least one type must be named. The full new list of each type
+	// follows the create path (googleAdsConfig.sitelinks, callouts,
+	// structuredSnippets): at most 20 sitelinks and 20 callouts and 10 snippets,
+	// the text limits, no duplicates, and the channel's types (Search and
+	// Performance Max all three, Demand Gen sitelinks only). Google treats this
+	// content as fixed, so a changed entry is a new asset and link and the old
+	// link's removal, all in ONE atomic googleAds:mutate with the new links first.
+	// Unchanged entries are kept; links Google created itself are never removed. A
+	// campaign already holding exactly what was asked is answered with no write;
+	// otherwise the links are read again after the write and that read is
+	// returned. Nothing is persisted on the campaign row. **400** for a request
+	// fault: a type this channel does not take, a list or entry the create path
+	// refuses, a type both sent and cleared, nothing named, Google's definite
+	// refusal, or while GOOGLE_ADS_ASSET_UPDATE_ENABLED is not "true" (before
+	// Google is contacted). **409** also when the campaign was not created by this
+	// service, is REMOVED in Google Ads, is a channel that takes none of these
+	// types, holds a paused link of a type being changed, or Google did not report
+	// its status or channel; nothing was changed. Also **409** while another write
+	// to the campaign is in progress (retry). **503** when the change is
+	// unconfirmed, including when the read after the write does not show it: read
+	// the assets again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, its
+	// recorded Google id cannot address a request, it does not record the customer
+	// it was created under (re-dispatch), it belongs to a different customer than
+	// the project's connection, or the connection has no ad account selected or is
+	// not usable. **404** with no connection, or when Google holds no campaign
+	// with this id. **500** when the LF system connection is missing or unusable
+	// or credentials cannot be decrypted. **503** when Google could not be read or
+	// its answer could not be trusted.
+	UpdateGoogleCampaignAssets(context.Context, *UpdateGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error)
 	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
 	// row G20): per conversion action its id and name, conversions, all
 	// conversions and conversion value, plus the campaign's view-through
@@ -2195,7 +2243,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [77]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [79]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5403,6 +5451,19 @@ type GetGoogleBidStrategyPayload struct {
 	CampaignID string
 }
 
+// GetGoogleCampaignAssetsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets method.
+type GetGoogleCampaignAssetsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetGoogleCampaignNegativesPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-google-campaign-negatives method.
 type GetGoogleCampaignNegativesPayload struct {
@@ -5540,6 +5601,15 @@ type GoogleBidStrategy struct {
 	AllowedStrategies []string
 }
 
+type GoogleCallout struct {
+	// Google's asset id
+	AssetID string
+	// Callout text
+	Text string
+	// The link's status (ENABLED, PAUSED)
+	Status string
+}
+
 type GoogleCampaignAd struct {
 	// Google's ad group id
 	AdGroupID string
@@ -5572,6 +5642,41 @@ type GoogleCampaignAds struct {
 	// ETag header value: the campaign row's version, for toggle-google-ad-status's
 	// If-Match.
 	Etag *string
+}
+
+// GoogleCampaignAssets is the result type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets method.
+type GoogleCampaignAssets struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DEMAND_GEN, PERFORMANCE_MAX, ...).
+	ChannelType string
+	// The advertiser's campaign-level sitelinks. After a change, the campaign read
+	// again.
+	Sitelinks []*GoogleSitelink
+	// The advertiser's campaign-level callouts.
+	Callouts []*GoogleCallout
+	// The advertiser's campaign-level structured snippets.
+	StructuredSnippets []*GoogleStructuredSnippet
+	// How many links of these types Google created itself. They are listed nowhere
+	// here and never changed.
+	AutomaticLinks int
+	// Whether update-google-campaign-assets accepts this campaign for at least one
+	// type.
+	Editable bool
+	// The types the change accepts on this campaign: Search and Performance Max
+	// take sitelinks, callouts and structured_snippets, Demand Gen sitelinks only.
+	// A type holding a paused link is left out. Empty when not editable (adopted,
+	// removed, or another channel).
+	EditableTypes []string
+	// On a change, how many links were created. 0 on a read and when nothing
+	// changed.
+	Added int
+	// On a change, how many links were removed. 0 on a read and when nothing
+	// changed.
+	Removed int
 }
 
 type GoogleCampaignNegativeKeyword struct {
@@ -5687,6 +5792,54 @@ type GoogleSharedNegativeListChanges struct {
 	Results []*GoogleSharedNegativeListChangeResult
 	// How many results are APPLIED or ALREADY_PRESENT
 	AppliedCount int
+}
+
+type GoogleSitelink struct {
+	// Google's asset id
+	AssetID string
+	// Link text
+	Text string
+	// First description line; empty when none
+	Description1 string
+	// Second description line; empty when none
+	Description2 string
+	// Destination URL, as tagged
+	FinalURL string
+	// The link's status (ENABLED, PAUSED)
+	Status string
+}
+
+type GoogleSitelinkInput struct {
+	// Link text, at most 25 characters, unique on the campaign (case ignored).
+	Text string
+	// First description line, at most 35 characters. Both lines or neither.
+	Description1 *string
+	// Second description line, at most 35 characters.
+	Description2 *string
+	// Destination URL, at most 2084 bytes once tagged (the create path's limit, so
+	// a URL read back fits). Tagged with the campaign's UTM parameters as at
+	// create; a utm_campaign, utm_term or utm_content already on it is kept as
+	// written.
+	FinalURL string
+}
+
+type GoogleStructuredSnippet struct {
+	// Google's asset id
+	AssetID string
+	// Snippet header
+	Header string
+	// Snippet values
+	Values []string
+	// The link's status (ENABLED, PAUSED)
+	Status string
+}
+
+type GoogleStructuredSnippetInput struct {
+	// One of Google's predefined headers for the campaign's language (Brands,
+	// Topics, ...). One snippet per header.
+	Header string
+	// 3 to 10 distinct values, each at most 25 characters.
+	Values []string
 }
 
 type IndexPendingError struct {
@@ -7456,6 +7609,29 @@ type UpdateGoogleBidStrategyPayload struct {
 	// Target ROAS as a ratio (4.0 means 400%), for target-roas (required) or
 	// maximize-conversion-value (optional).
 	TargetRoas *float64
+}
+
+// UpdateGoogleCampaignAssetsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets method.
+type UpdateGoogleCampaignAssetsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The full new list of sitelinks. Leave it out to keep them.
+	Sitelinks []*GoogleSitelinkInput
+	// The full new list of callouts, each at most 25 characters. Leave it out to
+	// keep them.
+	Callouts []string
+	// The full new list of structured snippets. Leave it out to keep them.
+	StructuredSnippets []*GoogleStructuredSnippetInput
+	// Types to remove every link of. Refused (400) for a type also sent with
+	// entries.
+	Clear []string
 }
 
 // UpdateGoogleLocationsPayload is the payload type of the

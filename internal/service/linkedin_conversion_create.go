@@ -179,6 +179,11 @@ const conversionRuleMayExist = "the linkedin conversion rule create could not be
 // nothing was created, and a retry is safe.
 const conversionCurrencyUnknown = "could not read the linkedin ad account's currency to check the rule's value; nothing was created, retry"
 
+// conversionCreateForbidden is the answer to LinkedIn's 403, on the currency read or the POST: the
+// connection's token or its member's ad account role does not allow it, which no retry fixes.
+const conversionCreateForbidden = "linkedin refused the conversion rule create (HTTP 403): the connection's token needs " +
+	"rw_ads and its member an ad account role other than VIEWER; fix the connection before trying again"
+
 // classifyConversionCreateError maps a create failure. Order matters:
 //
 //   - refusals that created nothing: an invalid rule or a value in another currency (400), and an
@@ -186,11 +191,12 @@ const conversionCurrencyUnknown = "could not read the linkedin ad account's curr
 //     currency read is not the POST;
 //   - an UNCONFIRMED outcome (a transport error, a 3xx, 429 or 5xx, a 401 answering the POST, a
 //     2xx without a usable id): 503 saying the rule may exist;
-//   - a definite refusal by LinkedIn (any other 4xx but 401 and 403): 400 with LinkedIn's status
-//     and, when it gave one, the identifier-shaped reason, never LinkedIn's body;
-//   - anything else, a 403 included (a token without the scope, or a member whose ad account role
-//     is VIEWER): the connection-state arms, as for the conversion picker; a dispatcher without
-//     the capability is "not supported" there.
+//   - LinkedIn's 403 (a token without the scope, or a member whose ad account role is VIEWER): a
+//     400 naming the fix, since a retry cannot succeed;
+//   - a definite refusal by LinkedIn (any other 4xx but 401): 400 with LinkedIn's status and, when
+//     it gave one, the identifier-shaped reason, never LinkedIn's body;
+//   - anything else (a 401 or an expired credential included): the connection-state arms, as for
+//     the conversion picker; a dispatcher without the capability is "not supported" there.
 func (s *ConnectionService) classifyConversionCreateError(ctx context.Context, projectID string, err error) error {
 	switch {
 	case errors.Is(err, linkedin.ErrConversionRuleInvalid):
@@ -203,6 +209,10 @@ func (s *ConnectionService) classifyConversionCreateError(ctx context.Context, p
 		slog.WarnContext(ctx, "a linkedin conversion rule create could not be confirmed; the rule may exist",
 			"project_id", projectID, "error", err)
 		return &conn.ConnServiceUnavailableError{Code: "503", Message: conversionRuleMayExist}
+	}
+	if status, ok := domain.UpstreamStatus(err); ok && status == http.StatusForbidden {
+		slog.WarnContext(ctx, "linkedin forbade a conversion rule create", "project_id", projectID)
+		return &conn.BadRequestError{Code: "400", Message: conversionCreateForbidden}
 	}
 	if status, ok := domain.UpstreamStatus(err); ok && status >= 400 && status < 500 &&
 		status != http.StatusTooManyRequests && status != http.StatusUnauthorized && status != http.StatusForbidden {

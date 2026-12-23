@@ -4957,6 +4957,21 @@ Languages, proximity and the geo target type setting are never touched. Not prob
 must confirm a remove and a create in one request, the criterion id of a created location, and a
 polarity flip (remove then create of the same place) in one request.
 
+## Sitelink, callout and snippet read and change (`asset_update.go`, C19 / G32, #1069)
+
+`ListCampaignExtensionAssets` reads the campaign-level SITELINK, CALLOUT and STRUCTURED_SNIPPET
+`campaign_asset` links (not REMOVED) with their asset content and re-checks every row: this campaign, a
+link name naming this campaign, the row's asset and field type, the content the field type needs, no
+link twice. A link whose `source` is reported and is not ADVERTISER is Google's own: counted, never
+removed. `PlanAssetChange` refuses a channel outside `AssetEditableTypes` (Search and Performance Max all
+three, Demand Gen sitelinks only), a type the channel does not take and a type holding a paused link,
+runs `validateAssetPlan` on the full new list of each type sent, and diffs by content (text,
+descriptions, final URLs, header, values). `UpdateCampaignExtensionAssets` sends the new assets by
+temporary id, then their links, then the old links' removes, in ONE atomic `googleAds:mutate` (sent once;
+a definite 400 that is not only CONCURRENT_MODIFICATION wraps `ErrAssetsRefused`). Not probed live: the
+probe must confirm the read's fields on v26, a link remove beside the creates, and that a 20-sitelink
+campaign can replace one in one request.
+
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 
 `ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED

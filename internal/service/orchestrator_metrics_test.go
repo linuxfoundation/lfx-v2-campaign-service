@@ -773,6 +773,22 @@ func (d upstreamCapableDispatcher) WriteGoogleLocations(context.Context, string,
 	return &model.GoogleLocations{}, nil
 }
 
+// ReadGoogleCampaignAssets (C19, #1069).
+func (d upstreamCapableDispatcher) ReadGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAssets, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAssets{}, nil
+}
+
+// WriteGoogleCampaignAssets (C19, #1069).
+func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.GoogleCampaignAssetsChange) (*model.GoogleCampaignAssets, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAssets{}, nil
+}
+
 // WriteBidStrategy (G27, #954).
 func (d upstreamCapableDispatcher) WriteBidStrategy(context.Context, string, model.Provider, *model.Campaign, model.BidStrategyChange) (*model.GoogleBidStrategy, error) {
 	if d.err != nil {
@@ -1373,6 +1389,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteGoogleLocations,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.WriteCampaignGoogleLocations(ctx, "p1", platform, campaign, model.GoogleLocationsChange{Targeted: []string{"US"}})
+				return err
+			},
+		},
+		{
+			name: "read google campaign assets",
+			op:   opReadGoogleCampaignAssets,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleAssets(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google campaign assets",
+			op:   opWriteGoogleCampaignAssets,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleAssets(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.GoogleCampaignAssetsChange{})
 				return err
 			},
 		},

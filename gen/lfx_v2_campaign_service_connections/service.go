@@ -1741,8 +1741,9 @@ type CreateLinkedinAdsConversionRulePayload struct {
 	Value *LinkedinAdsConversionValue
 	// Page URL rules: any group matches (OR), all rules in a group must match
 	// (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty
-	// list is refused by the service (Goa would apply a minimum to an absent list
-	// too)
+	// list sent over HTTP is refused by the service (Goa would apply a minimum to
+	// an absent list too); the generated Go client omits an empty list, which then
+	// reads as absent
 	URLMatchRules [][]*LinkedinAdsConversionURLRule
 	// Omitted, true (LinkedIn's default)
 	Enabled *bool

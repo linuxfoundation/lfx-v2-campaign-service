@@ -1098,6 +1098,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ads", true},
 		// The Google Ads location read and change (#1060) inherit the same briefs match.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-locations", true},
+		// The Google Ads sitelink, callout and snippet read and change (#1069), the same match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-campaign-assets", true},
 		// The LinkedIn creative add (cs#1035), the collection path of the same family.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
 		// The LinkedIn campaign archive (cs#1040).

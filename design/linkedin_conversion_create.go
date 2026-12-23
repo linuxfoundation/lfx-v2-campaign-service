@@ -92,11 +92,28 @@ func linkedInAdsConversionCreateMethod() {
 				MinLength(1)
 				MaxLength(10)
 			}),
-				"Page URL rules: any group matches (OR), all rules in a group must match (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty list is refused by the service (Goa would apply a minimum to an absent list too)", func() {
+				"Page URL rules: any group matches (OR), all rules in a group must match (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty list sent over HTTP is refused by the service (Goa would apply a minimum to an absent list too); the generated Go client omits an empty list, which then reads as absent", func() {
 					MaxLength(10)
 				})
 			Attribute("enabled", Boolean, "Omitted, true (LinkedIn's default)", func() { Example(true) })
 			Required("project_id", "name", "type", "value_type")
+			// A complete example the checks accept: the attribute examples alone would pair
+			// NO_VALUE with a value.
+			Example("A key page view rule with no value", func() {
+				Value(map[string]any{
+					"project_id":               "cncf",
+					"name":                     "KubeCon NA registration page",
+					"type":                     "KEY_PAGE_VIEW",
+					"attribution_type":         "LAST_TOUCH_BY_CAMPAIGN",
+					"post_click_window_days":   30,
+					"view_through_window_days": 7,
+					"value_type":               "NO_VALUE",
+					"url_match_rules": []any{[]any{map[string]any{
+						"match_type": "STARTS_WITH", "match_value": "events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register",
+					}}},
+					"enabled": true,
+				})
+			})
 		})
 		Result(LinkedInAdsConversionRuleCreated)
 		Error("NotFound", NotFoundError, "Resource not found")

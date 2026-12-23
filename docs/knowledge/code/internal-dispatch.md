@@ -6726,6 +6726,20 @@ and together remove every location. Nothing is persisted, so the row's recorded 
 activation gate's evidence) go stale; an edit never leaves no location, so the gate's answer can only
 err towards refusing a campaign created untargeted.
 
+**Google Ads sitelink, callout and snippet change (C19 / G32, #1069).** `googleads_campaign_assets.go`
+makes `GoogleAdsDispatcher` a `service.GoogleCampaignAssetsReader` and `service.GoogleCampaignAssetsWriter`,
+with the location change's guards and order. `WriteGoogleCampaignAssets` refuses (400) while
+`GOOGLE_ADS_ASSET_UPDATE_ENABLED` is not exactly `"true"`; refuses (409) a campaign without creation
+evidence, REMOVED, with no reported status or channel, or a channel that takes none of the three types;
+reads the links (`ListCampaignExtensionAssets`), refuses (409) a paused link of a type being changed, and
+plans with `googleads.PlanAssetChange` (400 for the create path's asset rules). New sitelinks are
+tagged from the brief (event slug or name, `hsToken`, project, brief id) and the row's campaign name. No
+change sends nothing; otherwise one `UpdateCampaignExtensionAssets` and a re-read that must show exactly
+the planned links or the outcome is unconfirmed (503). The brief's event details are read only when
+sitelinks are sent, and a sitelink that already names its `utm_campaign` keeps it as written. The service
+passes the brief and holds the write claim across the read, mutate and re-read, and for
+`unconfirmedLockCooldown` after an unconfirmed write. Nothing is persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has

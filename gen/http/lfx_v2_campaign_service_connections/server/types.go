@@ -265,8 +265,9 @@ type CreateLinkedinAdsConversionRuleRequestBody struct {
 	Value *LinkedinAdsConversionValueRequestBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// Page URL rules: any group matches (OR), all rules in a group must match
 	// (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty
-	// list is refused by the service (Goa would apply a minimum to an absent list
-	// too)
+	// list sent over HTTP is refused by the service (Goa would apply a minimum to
+	// an absent list too); the generated Go client omits an empty list, which then
+	// reads as absent
 	URLMatchRules [][]*LinkedinAdsConversionURLRuleRequestBody `form:"url_match_rules,omitempty" json:"url_match_rules,omitempty" xml:"url_match_rules,omitempty"`
 	// Omitted, true (LinkedIn's default)
 	Enabled *bool `form:"enabled,omitempty" json:"enabled,omitempty" xml:"enabled,omitempty"`

@@ -3245,5 +3245,6 @@ the lead form create: the reserved LF scope, the `LINKEDIN_ADS_CONVERSION_CREATE
 null URL rule included). `classifyConversionCreateError`: an invalid rule or a value in another
 currency is a 400 and an unreadable account currency a 503 that says nothing was created, both
 before the unconfirmed arm (the currency read is not the POST); an unconfirmed outcome is a 503
-saying the rule may exist; a definite 4xx other than 401/403/429 is a 400 with only LinkedIn's
-status and reason; the rest goes through `classifyTargetingLookupError`.
+saying the rule may exist; LinkedIn's 403 (a token without the scope, a VIEWER member) is a 400 naming the fix;
+a definite 4xx other than 401/429 is a 400 with only LinkedIn's status and reason; the rest goes
+through `classifyTargetingLookupError`.

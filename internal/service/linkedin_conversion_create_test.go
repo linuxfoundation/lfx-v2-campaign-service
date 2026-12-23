@@ -127,6 +127,8 @@ func TestCreateLinkedinAdsConversionRule_ErrorMapping(t *testing.T) {
 		{"currency unknown", fmt.Errorf("%w: %w", linkedin.ErrConversionCurrencyUnknown, leadFormUnconfirmedErr{}), "503", "nothing was created"},
 		{"currency mismatch", fmt.Errorf("%w: value.currency_code must be the ad account's currency, EUR", linkedin.ErrConversionRuleInvalid), "400",
 			"the conversion rule is not valid: value.currency_code must be the ad account's currency, EUR"},
+		{"forbidden", upstreamRefusal{status: 403, reason: "ACCESS_DENIED"}, "400", "needs rw_ads"},
+		{"forbidden, wrapped by the dispatcher", fmt.Errorf("create linkedin conversion rule: %w", upstreamRefusal{status: 403}), "400", "other than VIEWER"},
 		{"refused", upstreamRefusal{status: 422, reason: "INVALID_VALUE"}, "400", "linkedin refused the conversion rule (HTTP 422): INVALID_VALUE"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
