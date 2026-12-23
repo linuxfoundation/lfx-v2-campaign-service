@@ -110,7 +110,7 @@ func linkedInForecastSegmentInputs(t *conn.LinkedinTargetingUpdate) []string {
 func (s *ConnectionService) requireMarketingOpsForSegments(ctx context.Context, projectSlug string, fields []string) error {
 	named := strings.Join(fields, ", ")
 	unavailable := &conn.ConnServiceUnavailableError{Code: "503",
-		Message: "could not verify the global_marketing_ops role that ad segment targeting requires (" + named + "); retry, or omit them"}
+		Message: "could not verify the global_marketing_ops role that " + named + " requires; retry, or omit them"}
 	s.mu.RLock()
 	checker := s.marketingOps
 	s.mu.RUnlock()
@@ -134,8 +134,8 @@ func (s *ConnectionService) requireMarketingOpsForSegments(ctx context.Context, 
 	if !ok {
 		slog.WarnContext(ctx, "refused forecast segment targeting from a caller without global_marketing_ops",
 			"project_id", projectSlug, "fields", named)
-		return &conn.ForbiddenError{Code: "403", Message: "ad segment targeting (audienceMatchingSegments, dynamicSegments) names a resource on the LinkedIn ad account and requires " +
-			"the global_marketing_ops role on this project: " + named}
+		return &conn.ForbiddenError{Code: "403", Message: "ad segment targeting (audienceMatchingSegments, dynamicSegments) and a selected ad account (bid_pricing.ad_account_id) name " +
+			"resources on the shared LinkedIn ad account and require the global_marketing_ops role on this project: " + named}
 	}
 	return nil
 }
@@ -158,11 +158,25 @@ func (s *ConnectionService) ForecastLinkedinAdsAudience(ctx context.Context, p *
 		return nil, &conn.BadRequestError{Code: "400", Message: "the linkedin audience forecast is disabled on this deployment (" +
 			constants.EnvLinkedInAdsAudienceForecastEnabled + " is not \"true\"); ask an operator to enable it"}
 	}
+	// The suggested bid (#1005) has its own gate, checked before any credential is resolved: a
+	// bid_pricing the deployment does not serve is refused, never dropped.
+	if p.BidPricing != nil && os.Getenv(constants.EnvLinkedInAdsSuggestedBidEnabled) != "true" {
+		return nil, &conn.BadRequestError{Code: "400", Message: "the linkedin suggested bid (bid_pricing) is disabled on this deployment (" +
+			constants.EnvLinkedInAdsSuggestedBidEnabled + " is not \"true\"); omit bid_pricing, or ask an operator to enable it"}
+	}
 	// Re-applies the design's required targeting for a caller that bypasses the generated decoder.
 	if p.Targeting == nil {
 		return nil, &conn.BadRequestError{Code: "400", Message: "targeting is required"}
 	}
-	if fields := linkedInForecastSegmentInputs(p.Targeting); len(fields) > 0 {
+	fields := linkedInForecastSegmentInputs(p.Targeting)
+	// bid_pricing.ad_account_id (#1005) is the create's linkedInConfig.adAccountId: while account
+	// selection is on it can name another foundation's granted account on the shared LF token, so
+	// any non-empty value is ops-only, as LinkedInMarketingOpsInputs gates it on the create.
+	if bp := p.BidPricing; bp != nil && bp.AdAccountID != nil && strings.TrimSpace(*bp.AdAccountID) != "" &&
+		os.Getenv(constants.EnvLinkedInAdsAccountSelectionEnabled) == "true" {
+		fields = append(fields, "bid_pricing.ad_account_id")
+	}
+	if len(fields) > 0 {
 		if err := s.requireMarketingOpsForSegments(ctx, p.ProjectID, fields); err != nil {
 			return nil, err
 		}
@@ -175,6 +189,9 @@ func (s *ConnectionService) ForecastLinkedinAdsAudience(ctx context.Context, p *
 	}
 	if p.LocationFacet != nil {
 		q.LocationFacet = *p.LocationFacet
+	}
+	if bp := p.BidPricing; bp != nil {
+		q.BidPricing = linkedInBidPricingQuery(bp)
 	}
 	_, _, orch, err := s.resolveBackendWithOrch(linkedInAdsAudienceForecastLookup.label())
 	if err != nil {
@@ -192,5 +209,49 @@ func (s *ConnectionService) ForecastLinkedinAdsAudience(ctx context.Context, p *
 		count := res.AudienceCount
 		out.AudienceCount = &count
 	}
+	if bp := res.BidPricing; bp != nil {
+		out.BidPricing = &conn.LinkedinAdsBidPricing{
+			AdAccountID:            bp.AccountID,
+			CampaignType:           bp.CampaignType,
+			BidType:                bp.BidType,
+			ObjectiveType:          bp.ObjectiveType,
+			OptimizationTargetType: bp.OptimizationTargetType,
+			SuggestedBid:           linkedInAdsMoney(bp.SuggestedBidDefault),
+			SuggestedBidMin:        linkedInAdsMoney(bp.SuggestedBidMin),
+			SuggestedBidMax:        linkedInAdsMoney(bp.SuggestedBidMax),
+			BidLimitMin:            linkedInAdsMoney(bp.BidLimitMin),
+			BidLimitMax:            linkedInAdsMoney(bp.BidLimitMax),
+			DailyBudgetDefault:     linkedInAdsMoney(bp.DailyBudgetDefault),
+			DailyBudgetMin:         linkedInAdsMoney(bp.DailyBudgetMin),
+			DailyBudgetMax:         linkedInAdsMoney(bp.DailyBudgetMax),
+		}
+	}
 	return out, nil
+}
+
+// linkedInBidPricingQuery is the forecast's bid_pricing in linkedInConfig's words (#1005).
+func linkedInBidPricingQuery(bp *conn.LinkedinAdsBidPricingRequest) *model.LinkedInBidPricingQuery {
+	q := &model.LinkedInBidPricingQuery{Manual: bp.BiddingStrategy == "manual"}
+	if bp.AdAccountID != nil {
+		q.AdAccountID = *bp.AdAccountID
+	}
+	if bp.Format != nil {
+		q.Format = *bp.Format
+	}
+	if bp.Objective != nil {
+		q.Objective = *bp.Objective
+	}
+	if bp.AwarenessGoal != nil {
+		q.AwarenessGoal = *bp.AwarenessGoal
+	}
+	q.DailyBudgetUSD = bp.DailyBudget
+	return q
+}
+
+// linkedInAdsMoney copies one LinkedIn amount; nil (LinkedIn left it out) stays absent.
+func linkedInAdsMoney(m *model.Money) *conn.LinkedinAdsMoney {
+	if m == nil {
+		return nil
+	}
+	return &conn.LinkedinAdsMoney{Amount: m.Amount, CurrencyCode: m.CurrencyCode}
 }

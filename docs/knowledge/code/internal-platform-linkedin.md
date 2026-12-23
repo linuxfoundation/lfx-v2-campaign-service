@@ -1531,6 +1531,24 @@ LinkedIn's documented query tunnel, a POST with `X-HTTP-Method-Override: GET`, c
 `application/x-www-form-urlencoded` and the unchanged query string as its body. It is still a GET
 for retries (send-once callers stay send-once) and error messages.
 
+## Suggested bid (`bid_pricing.go`, #1005)
+
+`BidPricing` runs LinkedIn's Ad Budget Pricing finder, `GET adBudgetPricing?q=criteriaV2`, for the
+audience forecast's `bid_pricing`, on the create's ad account and with the forecast's own criteria
+(`ForecastTargetingCriteria`). `PrepareBidPricing` decides the rest with the create's code:
+`NormalizeFormat`, the text format's manual-only rule (`errTextNeedsManualBid`, shared with
+`CreateCampaign`), `campaignTypeFor` and `createBidding`, the create's bidding decision extracted
+from `CreateCampaign` (document objective, engagement, brand awareness, `campaignBiddingFor`,
+`withTargetCost`), whose plan gives `bidType` (the costType), `objectiveType` and
+`optimizationTargetType`. A manual price uses `pricingManualBid` as a stand-in bid: only the plan's
+enums are read. A lead generation price refuses the formats `ValidateLeadGen` refuses
+(`leadGenFormatError`, shared), without requiring the form. `matchType` is `EXACT` and `currency` `USD`. A daily budget follows
+`ValidateBudgetAmount`'s daily rules and is sent as `dailyBudget=(amount:…,currencyCode:USD)`
+(`dailyBudget` joins `preEncodedParams`). `parseBidPricing` needs exactly one element and reads its
+`suggestedBid`, `bidLimits` and `dailyBudgetLimits`: an amount LinkedIn leaves out stays nil, a
+present one must be a decimal string with a known ISO-4217 code (`golang.org/x/text/currency`), and a body with no elements, no
+amounts or a repeated key is an error. Sent with `withSendOnce`.
+
 ## Targeting entity names (`targeting_entity_names.go`, #887)
 
 `ResolveTargetingEntityNames` names industry and geo URNs through LinkedIn's URN finder,

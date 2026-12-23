@@ -16016,6 +16016,74 @@ func unmarshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignserviceconnection
 	return res
 }
 
+// unmarshalLinkedinAdsBidPricingRequestRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsBidPricingRequest
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsBidPricingRequest from a value
+// of type *LinkedinAdsBidPricingRequestRequestBody.
+func unmarshalLinkedinAdsBidPricingRequestRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsBidPricingRequest(v *LinkedinAdsBidPricingRequestRequestBody) *lfxv2campaignserviceconnections.LinkedinAdsBidPricingRequest {
+	res := &lfxv2campaignserviceconnections.LinkedinAdsBidPricingRequest{
+		AdAccountID:     v.AdAccountID,
+		Format:          v.Format,
+		Objective:       v.Objective,
+		AwarenessGoal:   v.AwarenessGoal,
+		BiddingStrategy: *v.BiddingStrategy,
+		DailyBudget:     v.DailyBudget,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsBidPricingToLinkedinAdsBidPricingResponseBody
+// builds a value of type *LinkedinAdsBidPricingResponseBody from a value of
+// type *lfxv2campaignserviceconnections.LinkedinAdsBidPricing.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsBidPricingToLinkedinAdsBidPricingResponseBody(v *lfxv2campaignserviceconnections.LinkedinAdsBidPricing) *LinkedinAdsBidPricingResponseBody {
+	res := &LinkedinAdsBidPricingResponseBody{
+		AdAccountID:            v.AdAccountID,
+		CampaignType:           v.CampaignType,
+		BidType:                v.BidType,
+		ObjectiveType:          v.ObjectiveType,
+		OptimizationTargetType: v.OptimizationTargetType,
+	}
+	if v.SuggestedBid != nil {
+		res.SuggestedBid = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.SuggestedBid)
+	}
+	if v.SuggestedBidMin != nil {
+		res.SuggestedBidMin = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.SuggestedBidMin)
+	}
+	if v.SuggestedBidMax != nil {
+		res.SuggestedBidMax = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.SuggestedBidMax)
+	}
+	if v.BidLimitMin != nil {
+		res.BidLimitMin = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.BidLimitMin)
+	}
+	if v.BidLimitMax != nil {
+		res.BidLimitMax = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.BidLimitMax)
+	}
+	if v.DailyBudgetDefault != nil {
+		res.DailyBudgetDefault = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.DailyBudgetDefault)
+	}
+	if v.DailyBudgetMin != nil {
+		res.DailyBudgetMin = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.DailyBudgetMin)
+	}
+	if v.DailyBudgetMax != nil {
+		res.DailyBudgetMax = marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v.DailyBudgetMax)
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody
+// builds a value of type *LinkedinAdsMoneyResponseBody from a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsMoney.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsMoneyToLinkedinAdsMoneyResponseBody(v *lfxv2campaignserviceconnections.LinkedinAdsMoney) *LinkedinAdsMoneyResponseBody {
+	res := &LinkedinAdsMoneyResponseBody{
+		Amount:       v.Amount,
+		CurrencyCode: v.CurrencyCode,
+	}
+
+	return res
+}
+
 // marshalLfxv2campaignserviceconnectionsMicrosoftAdsAudienceBucketToMicrosoftAdsAudienceBucketResponseBody
 // builds a value of type *MicrosoftAdsAudienceBucketResponseBody from a value
 // of type *lfxv2campaignserviceconnections.MicrosoftAdsAudienceBucket.

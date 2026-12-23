@@ -603,8 +603,9 @@ type googleAdsConfig struct {
 	// a device only with bidModifier 0 — and refuses the two demographic exclusions,
 	// which belong inside the Audience demandGenAudience references; "performance-max"
 	// takes languages, ad schedules (Google documents them as PMax campaign criteria) and
-	// DeviceBidModifiers with bidModifier 0 only (#500), and refuses the two demographic
-	// exclusions. Refused, never silently dropped. The one exception is Languages on "search":
+	// DeviceBidModifiers with bidModifier 0 only (#500), refuses ExcludedGenders, and takes
+	// ExcludedAgeRanges only under GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED (C10). Refused, never
+	// silently dropped. The one exception is Languages on "search":
 	// validated, not sent, and reported in the create's steps (#977), because Google ends
 	// language targeting on Search in January 2027 and self-serve sends EN by default.
 	//
@@ -1084,6 +1085,12 @@ func googleAdsCountdownEnabled() bool {
 // constants.EnvGoogleAdsDisplayManualCPCEnabled.
 func googleAdsDisplayManualCPCEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayManualCPCEnabled) == "true"
+}
+
+// googleAdsPMaxAgeExclusionsEnabled reports whether this deployment opted in to age exclusions on
+// a Performance Max create (C10). Read per call. See constants.EnvGoogleAdsPMaxAgeExclusionsEnabled.
+func googleAdsPMaxAgeExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
 }
 
 // googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
@@ -1595,13 +1602,15 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// by the client's preflight, BEFORE its first mutate, so they are refused in one
 		// place for both the create path and the ValidateCampaignInput call below rather
 		// than re-stated here where the two could drift.
-		ExcludedGeoTargets:       cfg.ExcludedGeoTargets,
-		GeoTargetType:            cfg.GeoTargetType,
-		ProximityTargets:         googleAdsProximityTargets(cfg.ProximityTargets),
-		Languages:                cfg.Languages,
-		AdSchedules:              googleAdsAdSchedules(cfg.AdSchedules),
-		DeviceBidModifiers:       deviceBidModifiers,
-		ExcludedAgeRanges:        cfg.ExcludedAgeRanges,
+		ExcludedGeoTargets: cfg.ExcludedGeoTargets,
+		GeoTargetType:      cfg.GeoTargetType,
+		ProximityTargets:   googleAdsProximityTargets(cfg.ProximityTargets),
+		Languages:          cfg.Languages,
+		AdSchedules:        googleAdsAdSchedules(cfg.AdSchedules),
+		DeviceBidModifiers: deviceBidModifiers,
+		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
+		// The client refuses age exclusions on Performance Max unless this is on (C10).
+		PMaxAgeExclusions:        googleAdsPMaxAgeExclusionsEnabled(),
 		ExcludedGenders:          cfg.ExcludedGenders,
 		ExcludedContentLabels:    cfg.ExcludedContentLabels,
 		ExcludedIncomeRanges:     cfg.ExcludedIncomeRanges,

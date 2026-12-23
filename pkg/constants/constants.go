@@ -1174,6 +1174,12 @@ const (
 	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
 	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
 
+	// EnvGoogleAdsPMaxAgeExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedAgeRanges
+	// on a Performance Max create (C10, #1010), sent as negative ageRange campaign criteria. Only the
+	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
+	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact
@@ -1429,6 +1435,13 @@ const (
 	// value answers 400 before any credential is resolved. It stays off until one live read shows
 	// LinkedIn answering the criteria a create sends.
 	EnvLinkedInAdsAudienceForecastEnabled = "LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED"
+
+	// EnvLinkedInAdsSuggestedBidEnabled opts a deployment IN to the audience forecast's bid_pricing
+	// (#1005): one read-only adBudgetPricing call on the create's ad account for the suggested bid,
+	// bid limits and daily budget limits. Only the exact value "true" enables it; otherwise a
+	// forecast naming bid_pricing answers 400 before any credential is resolved. It stays off until
+	// one live read shows LinkedIn pricing the bidding a create sends.
+	EnvLinkedInAdsSuggestedBidEnabled = "LINKEDIN_ADS_SUGGESTED_BID_ENABLED"
 
 	// EnvForceSystemAdsAccount, when exactly "true", makes the LF-owned system account
 	// (model.SystemProjectID) the PRIMARY credential source for every paid-ads dispatch,

@@ -30,7 +30,12 @@ import (
 // locations audience, while the create refuses a null locationFacet (dispatch
 // checkLocationFacetShape) and only an omitted one takes the default.
 var strictBodyRouteSuffixes = []strictBodyRoute{
-	{suffix: "/linkedin-ads/audience-forecast", nonNullKeys: []string{"location_facet"}},
+	// bid_pricing (#1005) and each of its keys: a null objective would price the strategy's default
+	// where the create refuses a null objective (checkObjectiveShape), and a null bid_pricing would
+	// answer the count without the price asked for. A dotted key names a key of that object.
+	{suffix: "/linkedin-ads/audience-forecast", nonNullKeys: []string{"location_facet", "bid_pricing",
+		"bid_pricing.ad_account_id", "bid_pricing.format", "bid_pricing.objective", "bid_pricing.awareness_goal",
+		"bid_pricing.bidding_strategy", "bid_pricing.daily_budget"}},
 }
 
 type strictBodyRoute struct {
@@ -96,7 +101,8 @@ func (d strictJSONDecoder) Decode(v any) error {
 }
 
 // hasNullKey reports whether raw is a JSON object that sets any of keys, matched as encoding/json
-// matches a field (case-insensitively), to null. A body that is not an object is left to the decode.
+// matches a field (case-insensitively), to null. A dotted key "parent.child" names child inside the
+// object parent. A body that is not an object is left to the decode.
 func hasNullKey(raw []byte, keys []string) bool {
 	if len(keys) == 0 {
 		return false
@@ -106,11 +112,16 @@ func hasNullKey(raw []byte, keys []string) bool {
 		return false
 	}
 	for k, v := range obj {
-		if !bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
-			continue
-		}
+		isNull := bytes.Equal(bytes.TrimSpace(v), []byte("null"))
 		for _, want := range keys {
-			if strings.EqualFold(k, want) {
+			parent, child, nested := strings.Cut(want, ".")
+			if !strings.EqualFold(k, parent) {
+				continue
+			}
+			if !nested && isNull {
+				return true
+			}
+			if nested && !isNull && hasNullKey(v, []string{child}) {
 				return true
 			}
 		}
