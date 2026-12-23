@@ -5100,10 +5100,11 @@ specialAdCategoryCountries?:    — OPTIONAL ISO alpha-2 codes → `special_ad_c
 costCap?: number                — OPTIONAL average cost per result to aim for (#1038), in whole
                                   units of the AD ACCOUNT's currency like `budget` → the AD
                                   SET's `bid_strategy: "COST_CAP"` and `bid_amount` in minor
-                                  units, billed on impressions. A result is what the objective
-                                  optimizes for (a link click for traffic). It is an average
-                                  Meta aims for, not a maximum bid, so update-campaign-bid
-                                  refuses the campaign. Not a number, not positive, above
+                                  units, billed on impressions. A result is what the ad set
+                                  optimizes for: for traffic a link click, or a landing page
+                                  view with `optimizationGoal: "LANDING_PAGE_VIEWS"`. It is an
+                                  average Meta aims for, not a maximum bid, so
+                                  update-campaign-bid refuses the campaign. Not a number, not positive, above
                                   1,000,000 or above `budget`, or sent with manual `bidding`, an
                                   `adSchedule` (Meta requires standard pacing) or the awareness
                                   objective is a synchronous 400. Finer than the currency's
