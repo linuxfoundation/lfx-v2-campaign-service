@@ -1565,13 +1565,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled(strings.Join(set, " and ")+verb,
 			constants.EnvGoogleAdsDemandGenAudienceEnabled, strings.Join(set, " and "))
 	}
-	// The frequency cap (G13), on the same terms: any frequencyCap object at all, `{}` included
-	// and on any channel, so the refusal never depends on the client's validation.
 	// Demand Gen optimized targeting (C16, #1106): only true asks for anything.
 	if cfg.DemandGenOptimizedTargeting && !googleAdsDemandGenOptimizedTargetingEnabled() {
 		return nil, googleAdsInputDisabled("demandGenOptimizedTargeting is",
 			constants.EnvGoogleAdsDemandGenOptimizedTargetingEnabled, "demandGenOptimizedTargeting")
 	}
+	// The frequency cap (G13), on the same terms: any frequencyCap object at all, `{}` included
+	// and on any channel, so the refusal never depends on the client's validation.
 	if cfg.FrequencyCap != nil && !googleAdsFrequencyCapEnabled() {
 		return nil, googleAdsInputDisabled("frequencyCap is",
 			constants.EnvGoogleAdsFrequencyCapEnabled, "frequencyCap")

@@ -5,3 +5,5 @@
 per ad group. It is gated by `GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED`, off by default,
 and refused on every other channel. This is C16's second setting; the validateOnly probe on #1106
 is still needed.
+
+**Update** — The gate and step-line doc comments now sit on their own declarations.
