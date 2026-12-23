@@ -79,6 +79,22 @@ func TestCreateCampaign_VideoViewsRefusalsSendNothing(t *testing.T) {
 	}
 }
 
+// TestCreateCampaign_VideoViewsRefusesAnAwarenessGoal: an awarenessGoal on a VIDEO_VIEW create is
+// refused before any POST, not dropped (PR #1004 review).
+func TestCreateCampaign_VideoViewsRefusesAnAwarenessGoal(t *testing.T) {
+	srv, _, posts := biddingCreateServer(t)
+	c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
+	in := biddingCreateInput(0)
+	in.Objective, in.AwarenessGoal = ObjectiveVideoView, AwarenessGoalReach
+	res, err := c.CreateCampaign(context.Background(), in)
+	if !errors.Is(err, ErrBrandAwarenessInvalid) || !strings.Contains(err.Error(), "used only with objective BRAND_AWARENESS") {
+		t.Fatalf("err = %v, want the awarenessGoal refusal", err)
+	}
+	if res != nil || posts() != 0 {
+		t.Fatalf("result %+v, %d mutating requests; want nil and none", res, posts())
+	}
+}
+
 // TestFindCampaignByNameInGroup_VideoViewsReusesOnlyMaxVideoView: a same-name VIDEO_VIEW campaign
 // is reused only when it reports VIDEO_VIEW and MAX_VIDEO_VIEW; a target cost, a cost cap, manual
 // bidding, or nothing reported, aborts.

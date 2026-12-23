@@ -3417,7 +3417,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 	// Brand awareness (#983): the goal, format and automatic bidding, before any POST. A goal named
-	// with any other objective is refused rather than dropped.
+	// with any other objective is refused rather than dropped, whichever objective that is.
+	if in.AwarenessGoal != "" && in.Objective != ObjectiveBrandAwareness {
+		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
+	}
 	var bidding campaignBiddingPlan
 	switch {
 	case in.Objective == ObjectiveBrandAwareness:
@@ -3431,8 +3434,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 		bidding = videoViewsBidding()
-	case in.AwarenessGoal != "":
-		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
 	default:
 		bidding, err = campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
 		if err != nil {
