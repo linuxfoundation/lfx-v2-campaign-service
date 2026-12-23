@@ -1463,6 +1463,13 @@ passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Ma
 `excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
 Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` (C13, #1096; `googleAdsDisplayCreativeOptionsEnabled`)
+gates the Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor`
+and `formatSetting`, on `displayCreative` and each `displayAdGroups[].creative`. Off, Dispatch
+refuses any of them before the budget and `PreflightCreate` returns the same refusal as a 400
+(`googleAdsPreflightDisplayOptionsSet` counts any value but null, "" or []).
+`googleads_display_creative_options_test.go` pins it.
+
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (C11, #1085; `googleAdsPMaxURLExclusionsEnabled`) gates
 `performanceMaxUrlExclusions` in `Dispatch` and in `PreflightCreate` (a 400 before any job): any
 non-empty list is refused while it is off. On, the entries map verbatim to
@@ -7021,6 +7028,23 @@ finds an ENABLED keyword in a group left with an ad (`googleAdsHeldKeywordsFallb
 only the groups left with an ad (`googleAdsServableTargets`), so it refuses with
 `ErrCampaignNotProvisioned`. PAUSE cascades to every ad as before. `googleads_ad_status_test.go` pins
 each case.
+
+## Google Ads per-ad-group pause/resume (`googleads_adgroup_status.go`, C17 #1111)
+
+`GoogleAdsDispatcher.ToggleGoogleAdGroupStatus` implements `service.GoogleAdGroupStatusToggler` with the
+per-ad lever's guards in its order (numeric id, `googleAdsCampaignCreatedHere`, `googleAdsAdClient`),
+then reads the campaign's ads and `ListCampaignAdGroups`: the group must be listed under the campaign,
+and a REMOVED group or campaign, or Performance Max, is `ErrGoogleAdUnwritable`. A RESUME first passes
+`googleAdGroupResumeGate`, the campaign resume's gates for one group: `googleAdsActivationGate`, the
+geo gate (live when `googleAdsActivationNeedsLiveGeo`), and on Search an ENABLED keyword in that
+group (`ListAdGroupKeywords`); a refusal is `ErrGoogleAdGroupNotServable` with a reason
+(`AdGroupRefusalReason`). One `UpdateAdGroupStatus`, then a re-read of the groups: a re-read that
+fails or disagrees is unconfirmed. `googleAdsCampaignActiveAfter` says whether a pause leaves the
+campaign with no active group. `ToggleStatus` ACTIVE also honours `userPausedAdGroupIds`
+(`googleAdsHeldAdGroups`): `googleAdsHoldTargets` reads the groups, a held group ENABLED on Google is
+`ErrGoogleHeldAdGroupActive`, every group held is `ErrGoogleAllAdGroupsHeld` (409). A held group
+Google reports PAUSED stays PAUSED while its unheld ads are enabled beneath it
+(`AdGroupStatusTarget.AdsOnly`), so resuming the group later serves them. `googleads_adgroup_status_test.go` pins each case.
 
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 

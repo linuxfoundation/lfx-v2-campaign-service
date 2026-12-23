@@ -1899,7 +1899,8 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 			}
 			return nil, &briefs.ConflictError{Code: "409", Message: msg}
 		case errors.Is(terr, domain.ErrGoogleHeldAdActive), errors.Is(terr, domain.ErrGoogleAllAdsHeld),
-			errors.Is(terr, domain.ErrGoogleHeldAdsLeaveNoKeywords):
+			errors.Is(terr, domain.ErrGoogleHeldAdsLeaveNoKeywords), errors.Is(terr, domain.ErrGoogleHeldAdGroupActive),
+			errors.Is(terr, domain.ErrGoogleAllAdGroupsHeld):
 			// The Google Ads sibling (#1021): an ad held as deliberately paused through
 			// toggle-google-ad-status. Decided by a read before any write, so nothing changed.
 			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused Google ad blocks it",
@@ -1910,7 +1911,14 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				msg = "every ad of this campaign is deliberately paused, so resuming it would serve nothing; nothing was changed — resume at least one ad through the ad status endpoint, then resume the campaign"
 			}
 			if errors.Is(terr, domain.ErrGoogleHeldAdsLeaveNoKeywords) {
-				msg = "every ad in this campaign's ad groups with keywords is deliberately paused, so resuming it would serve nothing; nothing was changed — resume an ad in an ad group with keywords through the ad status endpoint, then resume the campaign"
+				msg = "every ad in this campaign's ad groups with keywords is deliberately paused, or its ad group is, so resuming it would serve nothing; nothing was changed — resume an ad, or an ad group, with keywords through its status endpoint, then resume the campaign"
+			}
+			// The ad group siblings (#1111): a group held through toggle-google-ad-group-status.
+			if errors.Is(terr, domain.ErrGoogleHeldAdGroupActive) {
+				msg = "an ad group of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED, so resuming the campaign would let it serve; nothing was changed — pause the ad group (or resume it to clear the record) through the ad group status endpoint, then resume the campaign"
+			}
+			if errors.Is(terr, domain.ErrGoogleAllAdGroupsHeld) {
+				msg = "every ad group of this campaign is deliberately paused, so resuming it would serve nothing; nothing was changed — resume at least one ad group through the ad group status endpoint, then resume the campaign"
 			}
 			return nil, &briefs.ConflictError{Code: "409", Message: msg}
 		case errors.Is(terr, domain.ErrRedditHeldAdGroupActive), errors.Is(terr, domain.ErrRedditHeldAdActive):

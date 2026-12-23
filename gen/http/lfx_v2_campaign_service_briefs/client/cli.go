@@ -4685,6 +4685,95 @@ func BuildToggleGoogleAdStatusPayload(lfxV2CampaignServiceBriefsToggleGoogleAdSt
 	return v, nil
 }
 
+// BuildToggleGoogleAdGroupStatusPayload builds the payload for the
+// lfx-v2-campaign-service-briefs toggle-google-ad-group-status endpoint from
+// CLI flags.
+func BuildToggleGoogleAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBody *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusProjectID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBriefID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusAdGroupID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusIfMatch *string) (*lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload, error) {
+	var err error
+	var body ToggleGoogleAdGroupStatusRequestBody
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+		}
+		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adGroupID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusAdGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-group-id")
+		}
+		adGroupID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusAdGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_group_id", adGroupID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adGroupID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_group_id", adGroupID, utf8.RuneCountInString(adGroupID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload{
+		Status: body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildGetGoogleLocationsPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-google-locations endpoint from CLI flags.
 func BuildGetGoogleLocationsPayload(lfxV2CampaignServiceBriefsGetGoogleLocationsProjectID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBriefID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleLocationsPayload, error) {
@@ -5818,6 +5907,55 @@ func BuildGetCampaignPlacementsPayload(lfxV2CampaignServiceBriefsGetCampaignPlac
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildGetCampaignRecommendationsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-recommendations endpoint from
+// CLI flags.
+func BuildGetCampaignRecommendationsPayload(lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 
 	return v, nil

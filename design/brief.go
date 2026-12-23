@@ -5340,6 +5340,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	// The Google Ads bid strategy read and change (G27, #954). Same reason.
 	googleBidStrategyMethods()
 	googleAdStatusMethods()
+	googleAdGroupStatusMethods()
 	googleLocationsMethods()
 	googleCampaignAssetsMethods()
 	googleSearchThemesMethods()
@@ -5354,6 +5355,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	assetResultsMethod()
 	// The Google placements read (#1028). Same reason.
 	placementsMethod()
+	// The Google recommendations read (#1098). Same reason.
+	recommendationsMethod()
 
 	// The Google negative keyword edits (G29, #955). Same reason.
 	googleNegativesMethods()

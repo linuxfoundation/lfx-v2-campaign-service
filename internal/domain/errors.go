@@ -768,6 +768,22 @@ var (
 	// by reads before any write; 409.
 	ErrGoogleHeldAdsLeaveNoKeywords = errors.New("the deliberately paused ads leave no ad group with both an ad and a keyword")
 
+	// ErrGoogleHeldAdGroupActive refuses a Google Ads campaign ACTIVATE when an ad group the row
+	// holds as deliberately paused (toggle-google-ad-group-status, #1111) is ENABLED on Google:
+	// activating the campaign would let it serve, so nothing is written; mapped to 409.
+	ErrGoogleHeldAdGroupActive = errors.New("a deliberately paused ad group of the campaign is ENABLED on Google Ads")
+
+	// ErrGoogleAllAdGroupsHeld refuses a Google Ads campaign ACTIVATE whose every recorded ad group
+	// is held as deliberately paused: it would be enabled with nothing to serve. Nothing is
+	// written; 409 (#1111).
+	ErrGoogleAllAdGroupsHeld = errors.New("every ad group of the campaign is deliberately paused")
+
+	// ErrGoogleAdGroupNotServable refuses an ad group RESUME (toggle-google-ad-group-status, #1111)
+	// that the campaign resume's activation gates would refuse: the campaign is not provisioned,
+	// a Search group holds no ENABLED keyword, or a Display or Demand Gen campaign has no location
+	// targeting. Decided before any write, so nothing was changed; mapped to 409.
+	ErrGoogleAdGroupNotServable = errors.New("the ad group cannot be resumed: it could not serve safely")
+
 	// ErrGoogleLocationsUnsupported indicates the campaign's platform has no location read or
 	// change (C18, #1060: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrGoogleLocationsUnsupported = errors.New("location changes are supported for Google Ads campaigns only")
@@ -872,6 +888,10 @@ var (
 	// campaign: another platform (never contacted), or a Google Ads campaign that Google holds as
 	// a type other than Display, Demand Gen or Performance Max. Mapped to 400.
 	ErrPlacementsUnsupported = errors.New("placements are not supported for this campaign")
+
+	// ErrRecommendationsUnsupported indicates the recommendations read (#1098) does not serve this
+	// campaign: another platform, never contacted. Mapped to 400.
+	ErrRecommendationsUnsupported = errors.New("recommendations are not supported for this campaign")
 
 	// ErrGoogleNegativesUnsupported indicates the Google negative keyword edits (G29, #955) do not
 	// serve this campaign: another platform, or GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is not

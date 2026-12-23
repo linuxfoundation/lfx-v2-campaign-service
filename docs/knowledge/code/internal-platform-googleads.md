@@ -3391,6 +3391,19 @@ through on Performance Max, and they ride the same Step 4 batch as negative `age
 refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
 listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
 
+**Display creative options (C13, #1096).** `DisplayCreative` takes `YouTubeVideoIDs` (bare ids,
+at most 5, checked by `validateYouTubeVideoIDs`), `MainColor` and `AccentColor` (`#RRGGBB`, both
+or neither, as Google requires), `AllowFlexibleColor` (false only with both colours) and
+`FormatSetting` (ALL_FORMATS, NON_NATIVE or NATIVE), validated in
+`display_creative_options.go`. The videos are created in the images' `assets:mutate`, after them,
+and referenced as `youtubeVideos`; with no option set the payload is unchanged. The Display resume
+reads and compares the colours and format only when the brief sets them. With colours,
+`allowFlexibleColor` is always sent, true when the caller left it out. A resumed ad that reads
+back colours without it is refused, because an absent boolean cannot be told from false. The
+preflight decodes each option value, so `[ ]` and `""` read as unset as they do in Dispatch.
+The dispatcher gates
+them behind GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED. Not yet probed.
+
 **Performance Max URL exclusions (C11, #1085).** `CampaignInput.PerformanceMaxURLExclusions`
 (`pmax_url_exclusions.go`) are sent in the same Step 4 batch as negative `webpage` criteria, each
 with a generated `criterionName` and one `URL` condition: `CONTAINS` (default) or `EQUALS` (a full
@@ -4923,6 +4936,14 @@ the rest, which stay nil). A repeated placement, a foreign campaign, a negative 
 placement fails the read; more than `maxPlacementRows` (200) sets `Truncated`. See
 [Google Ads Placements Read](../architecture/placements-google.md).
 
+**Recommendations (#1098, `recommendations.go`).** `GetRecommendations(ctx, campaignID)` reads the
+live campaign row with `optimization_score`, its weight and the currency, then one search on
+`recommendation` filtered on `recommendation.campaign`. A foreign campaign or customer, a repeated
+resource name, a score outside 0..1 or an unusable figure fails the read; more than
+`maxRecommendationRows` (100) sets `Truncated`. `ValidateRecommendationResourceName` checks a
+`customers/{this customer}/recommendations/{id}` name. See
+[Google Ads Recommendations Read](../architecture/recommendations-google.md).
+
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
 search segmented by `segments.conversion_action` over the window, ordered by conversions then all
@@ -5072,3 +5093,13 @@ operation the campaign cascade already sends per ad: a definite 400 wraps `ErrAd
 retried 429, transport failure, 5xx or a 2xx that does not name the ad is unconfirmed. An
 `AdGroupStatusTarget` with `NoAds` toggles the group alone, and `UpdateAdGroupsAndAdsStatus` sends no
 ad mutate when no ad remains. Not probed live; the probe is on #1021.
+
+## One ad group's status, and a campaign's ad groups (`adgroup_status.go`, C17 #1111)
+
+`ListCampaignAdGroups` reads every `ad_group` of a campaign (REMOVED included, by id, at most 1000;
+more is refused), including groups with no ad, under the same row guards as `ListCampaignAds`.
+`UpdateAdGroupStatus` sends one `adGroups:mutate` with mask `status` for one group, the first stage
+of the campaign cascade: a definite 400 wraps `ErrAdGroupStatusRefused`; a retried 429, transport
+failure, 5xx or a 2xx that does not name the group is unconfirmed. An `AdGroupStatusTarget` with
+`AdsOnly` toggles the group's ads without the group, and `UpdateAdGroupsAndAdsStatus` sends no group
+mutate when every target is `AdsOnly`. Not probed live; the probe is on #1111.
