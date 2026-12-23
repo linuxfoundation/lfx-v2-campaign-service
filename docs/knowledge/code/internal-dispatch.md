@@ -1426,11 +1426,24 @@ create is refused unless it is exactly `"true"`. Search attached them before the
 outside it; other channels are refused by the client's preflight whatever the flag says.
 `googleads_pmax_negative_keywords_test.go` pins the gate, Search left alone, and the API payload.
 
+`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` (C28, #974; `googleAdsDGAudienceSegmentsEnabled`) is
+not a dispatch-time refusal: `Dispatch` passes it as `CampaignInput.DemandGenAudienceSegments`,
+and `googleAdsDemandGenDemographics` maps `userInterests`, `lifeEvents` and `detailedDemographics`
+for the campaign and each group. They are Google reference data, so they stay out of
+`googleAdsDemandGenDemographicSegmentsSet` and the marketing-ops gate.
+`googleads_dg_audience_segments_test.go` pins the gate and the Audience payload.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (C8, #1002; `googleAdsDGTargetROASEnabled`) is not a
 dispatch-time refusal: `Dispatch` passes it to the client as `CampaignInput.DemandGenTargetROAS`,
 and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrategyChange`. On, Demand
 Gen takes a target ROAS (sent as the standalone `targetRoas`); off, the client refuses it as before.
 `googleads_dg_target_roas_test.go` pins create and live change with the flag on and off.
+
+`GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` (C27, #1093; `googleAdsTargetImpressionShareEnabled`)
+is not a dispatch-time refusal either: `Dispatch` passes it as `CampaignInput.TargetImpressionShare`
+with the three config fields (`impressionShareLocation`, `impressionSharePercent`,
+`maxCpcBidLimit`). The bid strategy lever does not pass it, so the live change never offers the
+strategy. `googleads_target_impression_share_test.go` pins the gate and the create payload.
 
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (C26, #1091; `googleAdsSearchSegmentsEnabled`) is passed to
 the client as `CampaignInput.SearchSegments`, whose preflight refuses `userInterests` and

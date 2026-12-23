@@ -21,7 +21,7 @@ var GoogleBidStrategy = Type("google-bid-strategy", func() {
 	Attribute("platform_campaign_id", String, "Google's campaign id", func() { Example("21345678901") })
 	Attribute("channel_type", String, "Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN, PERFORMANCE_MAX, VIDEO, ...).", func() { Example("SEARCH") })
 	Attribute("google_type", String, "Google's bidding_strategy_type, verbatim. Absent when Google did not report one. After a change it is the campaign read again.", func() { Example("MAXIMIZE_CONVERSIONS") })
-	Attribute("strategy", String, "The create path's name for the strategy: target-cpa for maximize conversions with a target CPA, target-roas for maximize conversion value with a target ROAS. Absent for a strategy the create path does not offer, or a portfolio strategy.", func() {
+	Attribute("strategy", String, "The create path's name for the strategy: target-cpa for maximize conversions with a target CPA, target-roas for maximize conversion value with a target ROAS. Absent for a strategy update-google-bid-strategy does not offer (target impression share is create-only), or a portfolio strategy.", func() {
 		Enum(googleBidStrategyNames...)
 		Example("target-cpa")
 	})

@@ -5830,8 +5830,8 @@ type GoogleBidStrategy struct {
 	GoogleType *string
 	// The create path's name for the strategy: target-cpa for maximize conversions
 	// with a target CPA, target-roas for maximize conversion value with a target
-	// ROAS. Absent for a strategy the create path does not offer, or a portfolio
-	// strategy.
+	// ROAS. Absent for a strategy update-google-bid-strategy does not offer
+	// (target impression share is create-only), or a portfolio strategy.
 	Strategy *string
 	// True when a portfolio (shared) bid strategy governs the campaign; it cannot
 	// be changed here.
