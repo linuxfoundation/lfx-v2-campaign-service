@@ -439,6 +439,11 @@ LinkedIn audience read's industry and country values: after the read succeeds, o
 cached 6 hours per process). A lookup that fails leaves `value_name` absent and never fails the
 read. Only exactly `"true"` enables it; off, the read makes no extra call.
 
+`LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED` defaults to `"false"` (#985) and gates the LinkedIn
+audience forecast (`POST .../linkedin-ads/audience-forecast`): the create's targeting pre-flight,
+then one read-only `audienceCounts` call. Off, the endpoint answers 400 before any credential is
+resolved. Only exactly `"true"` enables it.
+
 `SURVEY_SEQUENCE_WORKFLOW_ID` is a plain value defaulting to `""`, which selects the in-code
 default `1841232183`: the LF Research survey-promo workflow a survey send series
 (`send-workflows`) is copied from when a request names none. That id exists only in the LF

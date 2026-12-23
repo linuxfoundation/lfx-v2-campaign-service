@@ -1660,6 +1660,17 @@ app:
     LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the LinkedIn audience forecast (#985):
+    # POST /projects/{id}/linkedin-ads/audience-forecast checks the targeting a
+    # create would send by the create's own rules and makes one read-only
+    # audienceCounts call. Under 300 members is answered below_minimum, never
+    # 0. Off, the endpoint answers 400 before any credential is resolved. Set it
+    # to exactly "true" in lfx-v2-argocd once one live forecast shows LinkedIn
+    # answering the criteria a create sends. Any value other than "true" is
+    # treated as off.
+    LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Reddit account monitor's ad review read
     # (#858): one read-only GET /ad_accounts/{id}/ads?effective_status=
     # REJECTED,PENDING_APPROVAL per monitor read, reported per campaign as

@@ -1378,6 +1378,13 @@ const (
 	// call. A lookup that fails leaves value_name absent and never fails the read.
 	EnvLinkedInAdsAudienceValueNamesEnabled = "LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED"
 
+	// EnvLinkedInAdsAudienceForecastEnabled opts a deployment IN to the LinkedIn audience forecast
+	// (#985): forecast-linkedin-ads-audience validates the targeting a create would send and makes
+	// one read-only audienceCounts call. Only the exact value "true" enables it; unset or any other
+	// value answers 400 before any credential is resolved. It stays off until one live read shows
+	// LinkedIn answering the criteria a create sends.
+	EnvLinkedInAdsAudienceForecastEnabled = "LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED"
+
 	// EnvForceSystemAdsAccount, when exactly "true", makes the LF-owned system account
 	// (model.SystemProjectID) the PRIMARY credential source for every paid-ads dispatch,
 	// so every campaign authenticates as the marketing-ops account regardless of any

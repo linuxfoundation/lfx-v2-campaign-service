@@ -1446,6 +1446,15 @@ openssl rand -base64 32
   (`app.environment.LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live audience read shows
   the names.
+- `LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn audience forecast (#985):
+  `POST /projects/{id}/linkedin-ads/audience-forecast` checks the targeting a
+  create would send by the create's own pre-flight, then makes one read-only
+  `audienceCounts` call (with the create's en_US interface locale). Under 300 members is answered `below_minimum`, never
+  0. Off, the endpoint answers 400 before any credential is resolved. Only the
+  exact value `true` enables it. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live forecast passes.
 - `REDDIT_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit account monitor's ad review read (#858): one
   read-only `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`
