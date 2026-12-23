@@ -5769,11 +5769,11 @@ paths:
             parameters:
                 - name: days
                   in: query
-                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out or send the number of days in that range (400 otherwise).
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out; days, which stays 7-90, is accepted there only when it equals the range's length (400 otherwise).
                   allowEmptyValue: true
                   schema:
                     type: integer
-                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out or send the number of days in that range (400 otherwise).
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out; days, which stays 7-90, is accepted there only when it equals the range's length (400 otherwise).
                     example: 30
                     format: int64
                     minimum: 7
@@ -5781,11 +5781,11 @@ paths:
                   example: 30
                 - name: start_date
                   in: query
-                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date (and no days, or days equal to the range''s length), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days (or with days equal to the range''s length, for a range of 7-90 days), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date (and no days, or days equal to the range''s length), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days (or with days equal to the range''s length, for a range of 7-90 days), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                     example: "2026-11-01"
                     format: date
                   example: "2026-11-01"
@@ -6082,11 +6082,11 @@ paths:
             parameters:
                 - name: days
                   in: query
-                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out or send the number of days in that range (400 otherwise).
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out; days, which stays 7-90, is accepted there only when it equals the range's length (400 otherwise).
                   allowEmptyValue: true
                   schema:
                     type: integer
-                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out or send the number of days in that range (400 otherwise).
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out; days, which stays 7-90, is accepted there only when it equals the range's length (400 otherwise).
                     example: 30
                     format: int64
                     minimum: 7
@@ -6094,11 +6094,11 @@ paths:
                   example: 30
                 - name: start_date
                   in: query
-                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date (and no days, or days equal to the range''s length), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days (or with days equal to the range''s length, for a range of 7-90 days), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date (and no days, or days equal to the range''s length), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days (or with days equal to the range''s length, for a range of 7-90 days), for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                     example: "2026-11-01"
                     format: date
                   example: "2026-11-01"

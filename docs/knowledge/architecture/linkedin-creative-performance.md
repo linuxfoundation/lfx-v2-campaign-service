@@ -30,6 +30,8 @@ One Analytics-finder call, no pagination (the finder documents none):
   `timeGranularity=ALL` LinkedIn rounds a date outside its 6-month daily retention to the month,
   so it would answer for other days (`resolveLinkedInReadWindow`). Reach is still read only for a
   window of up to 92 days. The conversion-performance read takes the same range.
+  The routes refuse a blank `start_date=` or `end_date=` and an invalid escape with the typed 400
+  (`refuseBlankReadRange` in `cmd/campaign-service`), since Goa decodes a blank value as omitted.
 - **Fields:** `monitorAnalyticsFields`, the constant the account monitor's pivot=CAMPAIGN read
   projects (impressions, clicks, costInLocalCurrency, externalWebsiteConversions, oneClickLeads,
   oneClickLeadFormOpens, the engagement counts of #931, pivotValues), decoded by the same

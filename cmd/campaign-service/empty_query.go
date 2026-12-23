@@ -7,6 +7,8 @@ import (
 	"context"
 	"net/http"
 	"net/url"
+
+	briefsvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 )
 
 // refuseEmptyQueryParam makes an explicitly empty optional query parameter (`?q=`) reach the
@@ -85,4 +87,15 @@ func refuseEmptyQueryParamsTyped(names []string, badRequest func(name string) er
 		}
 		next.ServeHTTP(w, r)
 	})
+}
+
+// refuseBlankReadRange refuses, as the route's typed 400, an explicitly empty start_date or
+// end_date and a query string with an invalid escape on a per-campaign LinkedIn read (#984), either
+// of which would otherwise decode as an omitted date and read the trailing days instead.
+func refuseBlankReadRange(encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
+	h := refuseEmptyQueryParamsTyped([]string{"start_date", "end_date"},
+		func(name string) error {
+			return &briefsvc.BadRequestError{Code: "400", Message: emptyQueryParamMessage(name)}
+		}, encodeErr, next)
+	return refuseMalformedQuery(&briefsvc.BadRequestError{Code: "400", Message: malformedQueryMessage}, encodeErr, h)
 }

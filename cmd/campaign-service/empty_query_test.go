@@ -12,6 +12,7 @@ import (
 	"strings"
 	"testing"
 
+	briefclient "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_briefs/client"
 	connclient "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_connections/client"
 	exploresvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_audience_builder"
 	audiencesvc "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_audiences"
@@ -157,6 +158,55 @@ func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 	for _, raw := range []string{"type=interest", "type=interest&query=go&limit=5", "type=location&country=US", "type=location&country=us&query=boston", "type=interest&query=go%20lang"} {
 		if rec := do(raw); rec.Code == http.StatusBadRequest {
 			t.Errorf("?%s: status 400, want the request past the decoder; body %s", raw, rec.Body.String())
+		}
+	}
+}
+
+// #984: the LinkedIn creative and conversion reads refuse an explicitly empty start_date or
+// end_date, and an invalid escape, with the route's typed 400, instead of reading the trailing days;
+// omitting both dates still gets past the decoder.
+func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	for _, tc := range []struct {
+		path   string
+		decode func(*http.Response) (any, error)
+	}{
+		{"creative-performance", briefclient.DecodeGetCampaignCreativePerformanceResponse(goahttp.ResponseDecoder, false)},
+		{"conversion-performance", briefclient.DecodeGetCampaignConversionPerformanceResponse(goahttp.ResponseDecoder, false)},
+	} {
+		do := func(rawQuery string) *httptest.ResponseRecorder {
+			req := httptest.NewRequest(http.MethodGet, "/projects/cncf/briefs/6f9619ff-8b86-d011-b42d-00c04fc964ff/campaigns/6f9619ff-8b86-d011-b42d-00c04fc964fe/"+tc.path+"?"+rawQuery, nil)
+			req.Header.Set("Authorization", "Bearer test-token")
+			rec := httptest.NewRecorder()
+			mux.ServeHTTP(rec, req)
+			return rec
+		}
+		for raw, want := range map[string]string{
+			"start_date=&end_date=":           emptyQueryParamMessage("start_date"),
+			"start_date=2026-11-01&end_date=": emptyQueryParamMessage("end_date"),
+			"end_date":                        emptyQueryParamMessage("end_date"),
+			"start_date=2026-11-01%zz":        malformedQueryMessage,
+		} {
+			rec := do(raw)
+			_, err := tc.decode(rec.Result())
+			var bad *briefsvc.BadRequestError
+			if rec.Code != http.StatusBadRequest || !errors.As(err, &bad) || bad.Code != "400" || bad.Message != want {
+				t.Errorf("%s ?%s: status %d, decoded %T %v; want BadRequestError{400, %q}", tc.path, raw, rec.Code, err, err, want)
+			}
+		}
+		for _, raw := range []string{"", "days=30", "start_date=2026-11-01&end_date=2026-11-30"} {
+			if rec := do(raw); rec.Code == http.StatusBadRequest {
+				t.Errorf("%s ?%s: status 400, want the request past the decoder; body %s", tc.path, raw, rec.Body.String())
+			}
 		}
 	}
 }
