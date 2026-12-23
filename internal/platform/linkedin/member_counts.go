@@ -5,15 +5,16 @@ package linkedin
 
 import "context"
 
-// memberFollowsField and memberProfileClicksField are the Ad Analytics counts LinkedIn added in
-// version 202610 for some ad types only (#1008): members who followed the page from the ad, and
-// clicks through to the company page.
+// memberFollowsField and memberProfileClicksField are the Ad Analytics counts LinkedIn 202610,
+// version 202610 (#1008): follows of the sponsored member's profile, and clicks on the profile of
+// the member whose post the ad sponsors. Member profiles, not a company page; LinkedIn reports them
+// only for Sponsored Updates such as Thought Leader Ads (memberFollows also for member follower ads).
 const (
 	memberFollowsField       = "memberFollows"
 	memberProfileClicksField = "memberProfileClicks"
 )
 
-// FillAccountMemberCounts sets new follows and profile clicks on the account monitor's rows
+// FillAccountMemberCounts sets member-profile follows and clicks on the account monitor's rows
 // (#1008) with ONE more Ad Analytics call: pivot=CAMPAIGN, filtered by the account, over the window
 // the rows were read for. Only rows the analytics read reported (Engagement set) are filled.
 //
@@ -44,7 +45,7 @@ func (c *Client) FillAccountMemberCounts(ctx context.Context, accountID string, 
 	}
 }
 
-// FillCreativeMemberCounts sets new follows and profile clicks on a per-creative read's rows
+// FillCreativeMemberCounts sets member-profile follows and clicks on a per-creative read's rows
 // (#1008) with ONE more Ad Analytics call: pivot=CREATIVE, filtered by the campaign and the
 // account, over perf's window. Best-effort on FillAccountMemberCounts' terms, and gated by the
 // dispatcher the same way.

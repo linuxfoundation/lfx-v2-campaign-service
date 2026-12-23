@@ -1,8 +1,10 @@
-# 2026-12-23 — LinkedIn new follows and profile clicks on the monitor reads (#1008)
+# 2026-12-23 — LinkedIn member-profile follows and clicks on the monitor reads (#1008)
 
 **Update** — The LinkedIn account monitor read and the per-creative read can now carry
 `member_follows` and `member_profile_clicks` on their `engagement` object: Ad Analytics
-`memberFollows` and `memberProfileClicks`, added in 202610 for some ad types only. They are read in
+`memberFollows` and `memberProfileClicks` (202610): follows of, and clicks on, the profile of the
+member whose post the ad sponsors, reported for Sponsored Updates such as Thought Leader Ads only.
+They are read in
 one more best-effort call per read (`FillAccountMemberCounts`, `FillCreativeMemberCounts`), made only
 where `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` is `"true"` (chart default `"false"`), so a field
 LinkedIn rejects cannot fail the monitor; a failed or untrusted answer leaves both absent, never 0.

@@ -1901,8 +1901,8 @@ func linkedinReachEnabled() bool {
 	return os.Getenv(constants.EnvLinkedInAdsReachEnabled) == "true"
 }
 
-// linkedinMemberMetricsEnabled reports whether this deployment reads LinkedIn new follows and
-// profile clicks (#1008): one more best-effort Ad Analytics call on the account monitor and the
+// linkedinMemberMetricsEnabled reports whether this deployment reads LinkedIn member-profile
+// follows and clicks (#1008): one more best-effort Ad Analytics call on the account monitor and the
 // per-creative read. Off unless set to exactly "true".
 func linkedinMemberMetricsEnabled() bool {
 	return os.Getenv(constants.EnvLinkedInAdsMemberMetricsEnabled) == "true"

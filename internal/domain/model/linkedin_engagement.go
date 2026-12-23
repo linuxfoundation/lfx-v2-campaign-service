@@ -28,9 +28,10 @@ type LinkedInEngagement struct {
 	// reached. nil whenever Reach is nil or 0.
 	Frequency *float64
 	// MemberFollows and MemberProfileClicks are memberFollows and memberProfileClicks (#1008):
-	// members who followed the page from the ad, and clicks through to the company page. LinkedIn
-	// reports them for some ad types only, and they are read in their own call; nil when that call
-	// was not made, failed or could not be trusted, or LinkedIn reported no count.
+	// follows of the sponsored member's profile, and clicks on the profile of the member whose post
+	// the ad sponsors (member profiles, not a company page). LinkedIn reports them only for
+	// Sponsored Updates such as Thought Leader Ads, and they are read in their own call; nil when
+	// that call was not made, failed or could not be trusted, or LinkedIn reported no count.
 	MemberFollows       *int64
 	MemberProfileClicks *int64
 }

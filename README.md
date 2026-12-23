@@ -1444,9 +1444,9 @@ openssl rand -base64 32
   `"false"` (`app.environment.LINKEDIN_ADS_REACH_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once one live read passes.
 - `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
-  deployment IN to LinkedIn new follows and profile clicks (#1008): one more
-  read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`, added in
-  202610 for some ad types only) on the account monitor and on the
+  deployment IN to LinkedIn member-profile follows and clicks (#1008): one more
+  read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`;
+  202610, Thought Leader Ads only) on the account monitor and on the
   per-creative read, after the main read succeeds. Its own call, so a field
   LinkedIn rejects cannot fail the monitor read; a failed or untrusted answer
   leaves both counts absent, never 0. Each enabled side read (this one, reach)

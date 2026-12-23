@@ -1658,9 +1658,9 @@ app:
     LINKEDIN_ADS_REACH_ENABLED:
       value: "false"
 
-    # Opts this deployment IN to LinkedIn new follows and profile clicks
+    # Opts this deployment IN to LinkedIn member-profile follows and clicks
     # (#1008): one more read-only Ad Analytics call (memberFollows,
-    # memberProfileClicks; 202610, some ad types only) on the account monitor
+    # memberProfileClicks; 202610, Thought Leader Ads) on the account monitor
     # and on the per-creative read, after the main read succeeds. Its own call,
     # so a rejected field never fails the read; a failed or untrusted answer
     # leaves both counts absent. Each enabled side read (this one, reach) can

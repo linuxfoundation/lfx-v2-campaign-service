@@ -38540,13 +38540,13 @@ components:
                     minimum: 0
                 member_follows:
                     type: integer
-                    description: 'Ad Analytics memberFollows (#1008): members who followed the page from the ad. LinkedIn reports it for some ad types only. Read in a separate best-effort call made only where the deployment enables it (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made, failed or could not be trusted, or LinkedIn reported no count. Never 0 for missing.'
+                    description: 'Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER''s profile (not a company page) from the ad. LinkedIn reports it only for Sponsored Updates such as Thought Leader Ads, and member follower ads. Read in a separate best-effort call made only where the deployment enables it (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made, failed or could not be trusted, or LinkedIn reported no count. Never 0 for missing.'
                     example: 14
                     format: int64
                     minimum: 0
                 member_profile_clicks:
                     type: integer
-                    description: 'Ad Analytics memberProfileClicks (#1008): clicks through to the company page from the ad. Same terms as member_follows.'
+                    description: 'Ad Analytics memberProfileClicks (#1008): clicks on the profile of the member whose post the ad sponsors (not a company page). LinkedIn reports it only for Sponsored Updates such as Thought Leader Ads. Otherwise on member_follows'' terms.'
                     example: 37
                     format: int64
                     minimum: 0
