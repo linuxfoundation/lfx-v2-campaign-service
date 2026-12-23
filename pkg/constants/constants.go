@@ -1443,6 +1443,14 @@ const (
 	// creatives off the live ad account until the paused probe in the PR passes.
 	EnvLinkedInAdsLeadGenEnabled = "LINKEDIN_ADS_LEAD_GEN_ENABLED"
 
+	// EnvLinkedInAdsCampaignGroupSelectionEnabled opts a deployment IN to
+	// linkedInConfig.campaignGroupId (#1066): a create puts its campaign in an existing campaign
+	// group of the ad account instead of the event's own, and the campaign group picker read.
+	// Only the exact value "true" enables them; unset or any other value fails closed, and a
+	// create naming a group is refused before a job exists. Off, every create finds or creates
+	// the event's group, as it always has.
+	EnvLinkedInAdsCampaignGroupSelectionEnabled = "LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED"
+
 	// EnvLinkedInAdsTargetCostEnabled opts a deployment IN to linkedInConfig.bidding.targetAmount
 	// (#674): automatic bidding with a target, sent as the campaign's unitCost beside the automated
 	// optimizationTargetType (MAX_CLICK or MAX_CONVERSION) and costType CPM — the shape the

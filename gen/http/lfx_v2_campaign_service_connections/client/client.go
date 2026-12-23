@@ -290,6 +290,10 @@ type Client struct {
 	// the list-linkedin-ads-lead-forms endpoint.
 	ListLinkedinAdsLeadFormsDoer goahttp.Doer
 
+	// ListLinkedinAdsCampaignGroups Doer is the HTTP client used to make requests
+	// to the list-linkedin-ads-campaign-groups endpoint.
+	ListLinkedinAdsCampaignGroupsDoer goahttp.Doer
+
 	// ListLinkedinAdsAdoptableCampaigns Doer is the HTTP client used to make
 	// requests to the list-linkedin-ads-adoptable-campaigns endpoint.
 	ListLinkedinAdsAdoptableCampaignsDoer goahttp.Doer
@@ -499,6 +503,7 @@ func NewClient(
 		ListLinkedinAdsAudiencesDoer:                doer,
 		ListLinkedinAdsConversionsDoer:              doer,
 		ListLinkedinAdsLeadFormsDoer:                doer,
+		ListLinkedinAdsCampaignGroupsDoer:           doer,
 		ListLinkedinAdsAdoptableCampaignsDoer:       doer,
 		GetLinkedinAdsCreateAccountDoer:             doer,
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
@@ -2183,6 +2188,31 @@ func (c *Client) ListLinkedinAdsLeadForms() goa.Endpoint {
 		resp, err := c.ListLinkedinAdsLeadFormsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-linkedin-ads-lead-forms", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListLinkedinAdsCampaignGroups returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// list-linkedin-ads-campaign-groups server.
+func (c *Client) ListLinkedinAdsCampaignGroups() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListLinkedinAdsCampaignGroupsRequest(c.encoder)
+		decodeResponse = DecodeListLinkedinAdsCampaignGroupsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListLinkedinAdsCampaignGroupsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListLinkedinAdsCampaignGroupsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-linkedin-ads-campaign-groups", err)
 		}
 		return decodeResponse(resp)
 	}

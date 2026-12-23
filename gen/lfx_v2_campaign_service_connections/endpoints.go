@@ -84,6 +84,7 @@ type Endpoints struct {
 	ListLinkedinAdsAudiences                goa.Endpoint
 	ListLinkedinAdsConversions              goa.Endpoint
 	ListLinkedinAdsLeadForms                goa.Endpoint
+	ListLinkedinAdsCampaignGroups           goa.Endpoint
 	ListLinkedinAdsAdoptableCampaigns       goa.Endpoint
 	GetLinkedinAdsCreateAccount             goa.Endpoint
 	SearchLinkedinAdsTargetingEntities      goa.Endpoint
@@ -190,6 +191,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListLinkedinAdsAudiences:                NewListLinkedinAdsAudiencesEndpoint(s, a.JWTAuth),
 		ListLinkedinAdsConversions:              NewListLinkedinAdsConversionsEndpoint(s, a.JWTAuth),
 		ListLinkedinAdsLeadForms:                NewListLinkedinAdsLeadFormsEndpoint(s, a.JWTAuth),
+		ListLinkedinAdsCampaignGroups:           NewListLinkedinAdsCampaignGroupsEndpoint(s, a.JWTAuth),
 		ListLinkedinAdsAdoptableCampaigns:       NewListLinkedinAdsAdoptableCampaignsEndpoint(s, a.JWTAuth),
 		GetLinkedinAdsCreateAccount:             NewGetLinkedinAdsCreateAccountEndpoint(s, a.JWTAuth),
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesEndpoint(s, a.JWTAuth),
@@ -294,6 +296,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListLinkedinAdsAudiences = m(e.ListLinkedinAdsAudiences)
 	e.ListLinkedinAdsConversions = m(e.ListLinkedinAdsConversions)
 	e.ListLinkedinAdsLeadForms = m(e.ListLinkedinAdsLeadForms)
+	e.ListLinkedinAdsCampaignGroups = m(e.ListLinkedinAdsCampaignGroups)
 	e.ListLinkedinAdsAdoptableCampaigns = m(e.ListLinkedinAdsAdoptableCampaigns)
 	e.GetLinkedinAdsCreateAccount = m(e.GetLinkedinAdsCreateAccount)
 	e.SearchLinkedinAdsTargetingEntities = m(e.SearchLinkedinAdsTargetingEntities)
@@ -1926,6 +1929,30 @@ func NewListLinkedinAdsLeadFormsEndpoint(s Service, authJWTFn security.AuthJWTFu
 			return nil, err
 		}
 		return s.ListLinkedinAdsLeadForms(ctx, p)
+	}
+}
+
+// NewListLinkedinAdsCampaignGroupsEndpoint returns an endpoint function that
+// calls the method "list-linkedin-ads-campaign-groups" of service
+// "lfx-v2-campaign-service-connections".
+func NewListLinkedinAdsCampaignGroupsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListLinkedinAdsCampaignGroupsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListLinkedinAdsCampaignGroups(ctx, p)
 	}
 }
 

@@ -15753,6 +15753,85 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/linkedin-ads/campaign-groups:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: list-linkedin-ads-campaign-groups lfx-v2-campaign-service-connections
+            description: 'List the campaign groups on the LinkedIn ad account a create for this project uses, live from LinkedIn''s campaign group search finder, for picking linkedInConfig.campaignGroupId (#1066). Only ACTIVE, PAUSED and DRAFT groups are listed. Off (400) unless the deployment sets LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED to "true", the flag that gates linkedInConfig.campaignGroupId. Credentials resolve as for a LinkedIn create: the project''s own connection, or the shared LF system account when it has none (or when the deployment forces the LF account), so the ids are on the account the create sends them to. The LF system account is the fallback of every project without its own connection, so the read can list resources built for other foundations; it is therefore gated on global_marketing_ops of {project_id} (the LF marketing team), not campaign_manager, which also admits a foundation''s executive director. The read pages LinkedIn''s finder 100 at a time and never truncates: more than 1000 entries, a page that repeats an earlier one, or an entry of another ad account fails it with 503. account_id (optional, #581) names the account to list instead: the resolved account itself, or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s operator-installed grants (the accounts linkedInConfig.adAccountId may name); any other account is a 400. A pure read: nothing is persisted.'
+            operationId: lfx-v2-campaign-service-connections#list-linkedin-ads-campaign-groups
+            parameters:
+                - name: account_id
+                  in: query
+                  description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                  required: false
+                  type: string
+                  maxLength: 64
+                  pattern: ^[0-9]+$
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/LinkedinAdsCampaignGroups'
+                        required:
+                            - account_id
+                            - campaign_groups
+                            - campaign_group_count
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/linkedin-ads/campaign-ref:
         get:
             tags:
@@ -31877,6 +31956,111 @@ definitions:
             objective: traffic
         required:
             - bidding_strategy
+    LinkedinAdsCampaignGroup:
+        title: LinkedinAdsCampaignGroup
+        type: object
+        properties:
+            end:
+                type: string
+                description: The group's run schedule end, RFC 3339 UTC. Absent for a group with no end. A create ending later widens it, which also lets the group's other campaigns without their own end run longer.
+                example: "2027-03-31T00:00:00Z"
+                format: date-time
+            id:
+                type: string
+                description: The group's numeric id, in exactly the form linkedInConfig.campaignGroupId takes
+                example: "635427866"
+            name:
+                type: string
+                description: The group's name in Campaign Manager. Not an identifier.
+                example: KubeCon NA 2026 | Always on
+            start:
+                type: string
+                description: The group's run schedule start, RFC 3339 UTC. A create refuses a group starting after the campaign. Absent when LinkedIn sent none.
+                example: "2026-11-01T00:00:00Z"
+                format: date-time
+            status:
+                type: string
+                description: 'LinkedIn''s group status, verbatim: ACTIVE, PAUSED or DRAFT (no other is listed, and a create refuses any other)'
+                example: ACTIVE
+            urn:
+                type: string
+                description: urn:li:sponsoredCampaignGroup:{id}; linkedInConfig.campaignGroupId also accepts it
+                example: urn:li:sponsoredCampaignGroup:635427866
+        example:
+            end: "2027-03-31T00:00:00Z"
+            id: "635427866"
+            name: KubeCon NA 2026 | Always on
+            start: "2026-11-01T00:00:00Z"
+            status: ACTIVE
+            urn: urn:li:sponsoredCampaignGroup:635427866
+        required:
+            - id
+            - urn
+            - name
+            - status
+    LinkedinAdsCampaignGroups:
+        title: LinkedinAdsCampaignGroups
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The LinkedIn ad account the groups were read from: the account a LinkedIn create for this project uses'
+                example: "512345678"
+            campaign_group_count:
+                type: integer
+                description: How many groups are in `campaign_groups`
+                example: 1
+                format: int64
+            campaign_groups:
+                type: array
+                items:
+                    $ref: '#/definitions/LinkedinAdsCampaignGroup'
+                description: The account's ACTIVE, PAUSED and DRAFT campaign groups, sorted by name (ignoring case), then id
+                example:
+                    - end: "2027-03-31T00:00:00Z"
+                      id: "635427866"
+                      name: KubeCon NA 2026 | Always on
+                      start: "2026-11-01T00:00:00Z"
+                      status: ACTIVE
+                      urn: urn:li:sponsoredCampaignGroup:635427866
+                    - end: "2027-03-31T00:00:00Z"
+                      id: "635427866"
+                      name: KubeCon NA 2026 | Always on
+                      start: "2026-11-01T00:00:00Z"
+                      status: ACTIVE
+                      urn: urn:li:sponsoredCampaignGroup:635427866
+                    - end: "2027-03-31T00:00:00Z"
+                      id: "635427866"
+                      name: KubeCon NA 2026 | Always on
+                      start: "2026-11-01T00:00:00Z"
+                      status: ACTIVE
+                      urn: urn:li:sponsoredCampaignGroup:635427866
+        example:
+            account_id: "512345678"
+            campaign_group_count: 1
+            campaign_groups:
+                - end: "2027-03-31T00:00:00Z"
+                  id: "635427866"
+                  name: KubeCon NA 2026 | Always on
+                  start: "2026-11-01T00:00:00Z"
+                  status: ACTIVE
+                  urn: urn:li:sponsoredCampaignGroup:635427866
+                - end: "2027-03-31T00:00:00Z"
+                  id: "635427866"
+                  name: KubeCon NA 2026 | Always on
+                  start: "2026-11-01T00:00:00Z"
+                  status: ACTIVE
+                  urn: urn:li:sponsoredCampaignGroup:635427866
+                - end: "2027-03-31T00:00:00Z"
+                  id: "635427866"
+                  name: KubeCon NA 2026 | Always on
+                  start: "2026-11-01T00:00:00Z"
+                  status: ACTIVE
+                  urn: urn:li:sponsoredCampaignGroup:635427866
+        required:
+            - account_id
+            - campaign_groups
+            - campaign_group_count
     LinkedinAdsConnection:
         title: LinkedinAdsConnection
         type: object
