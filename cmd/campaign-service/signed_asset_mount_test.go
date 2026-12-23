@@ -433,3 +433,23 @@ func TestSignedAssetNeverServesAPDF(t *testing.T) {
 	}
 	waitReleased(t, f.budget)
 }
+
+const saSRTAsset = "99999999-7777-4888-9999-cccccccccccc"
+
+// TestSignedAssetNeverServesAnSRT (#1068): a stored SRT is uploaded to LinkedIn from the bytes at
+// dispatch with its video and is never fetched by a platform, so neither URL kind serves it.
+func TestSignedAssetNeverServesAnSRT(t *testing.T) {
+	f := newSignedAssetFixture(t, true, func(s *fakeAssetStore, _ *countingBudget) {
+		s.assets[[3]string{saProject, saBrief, saSRTAsset}] = &model.CreativeAsset{ID: saSRTAsset, ProjectID: saProject, BriefID: saBrief, MimeType: model.MimeTypeSRT, Bytes: []byte("1\n00:00:00,000 --> 00:00:01,000\nHi\n")}
+	})
+	for name, target := range map[string]string{
+		"image URL for a stored SRT": f.mint(t, saProject, saBrief, saSRTAsset),
+		"video URL for a stored SRT": f.mintKind(t, assetsign.KindVideo, saProject, saBrief, saSRTAsset),
+	} {
+		resp, body := do(t, http.MethodGet, target)
+		if resp.StatusCode != http.StatusNotFound || len(body) != 0 {
+			t.Errorf("%s: status %d body %q, want bare 404", name, resp.StatusCode, body)
+		}
+	}
+	waitReleased(t, f.budget)
+}

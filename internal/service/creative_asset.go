@@ -134,6 +134,13 @@ func (s *BriefService) UploadCreativeAsset(ctx context.Context, p *briefs.Upload
 			return nil, err
 		}
 		sniffed = model.MimeTypePDF
+	case model.MimeTypeSRT:
+		// An SRT caption file (#1068) is checked structurally too (validateSRTUpload); image, MP4
+		// and PDF bytes are not SRT cues, and SRT text is not a decodable image.
+		if err := validateSRTUpload(decoded); err != nil {
+			return nil, err
+		}
+		sniffed = model.MimeTypeSRT
 	default:
 		var verr error
 		if sniffed, width, height, verr = s.validateImageUpload(ctx, p, decoded); verr != nil {

@@ -91,6 +91,13 @@ func TestSnapshotAssetIDs_FindsLinkedInDocumentKey(t *testing.T) {
 	wantIDs(t, `{"linkedInConfig":{"DOCUMENTASSETID":"`+assetB+`"}}`, assetB)
 }
 
+// TestSnapshotAssetIDs_FindsLinkedInCaptionsKey pins a LinkedIn video variant's captions (#1068):
+// its SRT under captionsAssetId is guarded beside the video, in the stored PascalCase spelling too.
+func TestSnapshotAssetIDs_FindsLinkedInCaptionsKey(t *testing.T) {
+	wantIDs(t, `{"linkedInConfig":{"variants":[{"videoAssetId":"`+assetA+`","captionsAssetId":"`+assetB+`"}]}}`, assetA, assetB)
+	wantIDs(t, `{"variants":[{"CaptionsAssetID":"`+assetB+`"}]}`, assetB)
+}
+
 // TestSnapshotAssetIDs_WalksNestedShapes pins that the walk reaches the place the two biggest
 // platforms actually put the id: inside `variants`, an ARRAY of objects. A top-level-only scan
 // would find nothing at all for Meta and LinkedIn.
