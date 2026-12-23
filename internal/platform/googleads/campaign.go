@@ -456,9 +456,15 @@ type CampaignInput struct {
 	// on every ad group, beside the income and parental-status exclusions (#829). Optional.
 	// Exclusion-only is Google's own shape, not a narrowing — see campaign_criteria.go. Refused on
 	// Demand Gen: Google refuses demographics on its audience-grouped ad group, so they
-	// belong inside the Audience DemandGenAudience references.
+	// belong inside the Audience DemandGenAudience references. On Performance Max only the age
+	// ranges are taken, as campaign criteria, and only while PMaxAgeExclusions is set (C10);
+	// genders stay refused there.
 	ExcludedAgeRanges []string
 	ExcludedGenders   []string
+	// PMaxAgeExclusions is GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED, set by the dispatcher, not the
+	// caller (C10, #1010): it lets a Performance Max create send ExcludedAgeRanges as negative
+	// ageRange campaign criteria. Off, PMax refuses them as before. Ignored on other channels.
+	PMaxAgeExclusions bool
 	// ExcludedContentLabels are Google content labels to keep the campaign's ads away from
 	// (G15): ContentLabelType names such as SEXUALLY_SUGGESTIVE, TRAGEDY or SOCIAL_ISSUES, sent
 	// as negative CONTENT_LABEL campaign criteria. Optional; empty sends nothing, as before G15.

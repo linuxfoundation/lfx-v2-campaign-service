@@ -3683,8 +3683,13 @@ excludedGenders?: string[]        campaign criteria on `search` and `video`, and
                                   is eligible for every bucket.
 
                                   REFUSED rather than ignored on `demand-gen` (the message says to
-                                  put them inside the Audience; see `languages`) AND on
-                                  `performance-max`; ACCEPTED on `video` and `display`.
+                                  put them inside the Audience; see `languages`); ACCEPTED on `video`
+                                  and `display`. On `performance-max` `excludedGenders` is REFUSED, and
+                                  `excludedAgeRanges` is accepted as negative campaign criteria (ids in
+                                  `targetingCriterionIds`) only where the deployment sets
+                                  GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED to exactly "true" (C10,
+                                  #1010; not yet probed), and refused otherwise. Excluding every age
+                                  range, UNDETERMINED included, is refused there.
 excludedContentLabels?:         — OPTIONAL content suitability (G15, #966): Google content labels the
   string[]                        campaign's ads stay away from, each sent as a negative
                                   `CONTENT_LABEL` campaign criterion in the campaign's targeting

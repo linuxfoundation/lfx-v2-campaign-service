@@ -1425,6 +1425,11 @@ refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. 
 (`WriteBid`) needs no flag: it keys on MANUAL_CPC and one recorded ad group, so it works on a
 one-group Display campaign and refuses several. `googleads_display_manual_cpc_test.go` pins both.
 
+`GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (C10, #1010; `googleAdsPMaxAgeExclusionsEnabled`) is also
+passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends
+`excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
+Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
+
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the

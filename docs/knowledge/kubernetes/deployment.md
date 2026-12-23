@@ -271,6 +271,11 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
 
+`GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
+`googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
+campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
+is refused before anything upstream exists. Gender exclusions stay refused on PMax.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and

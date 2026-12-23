@@ -1167,6 +1167,12 @@ const (
 	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
 	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
 
+	// EnvGoogleAdsPMaxAgeExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedAgeRanges
+	// on a Performance Max create (C10, #1010), sent as negative ageRange campaign criteria. Only the
+	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
+	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact

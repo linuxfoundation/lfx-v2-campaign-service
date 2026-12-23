@@ -1,0 +1,94 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package googleads
+
+import (
+	"context"
+	"strings"
+	"testing"
+)
+
+// C10 (#1010): Performance Max age exclusions behind GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED
+// (CampaignInput.PMaxAgeExclusions).
+
+// With the flag on, the age ranges ride in the Step 4 campaignCriteria:mutate as negative
+// ageRange creates, before the asset group.
+func TestCreatePerformanceMaxCampaign_AttachesAgeExclusions(t *testing.T) {
+	criteriaH, readCriteria := capturedMutate(2, campaignCriterionName)
+	h, order := pmaxNegativesCascade(t, criteriaH)
+	srv := demandGenTLSServer(t, h)
+	c := demandGenClient(t, srv)
+
+	in := demandGenInput()
+	in.PerformanceMaxCreative = pmaxCreativeAt(srv.URL)
+	in.PMaxAgeExclusions = true
+	in.ExcludedAgeRanges = []string{"18-24", "AGE_RANGE_65_UP"}
+
+	res, err := c.CreatePerformanceMaxCampaign(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreatePerformanceMaxCampaign: %v", err)
+	}
+	body := string(readCriteria())
+	for _, want := range []string{`"ageRange":{"type":"AGE_RANGE_18_24"}`, `"ageRange":{"type":"AGE_RANGE_65_UP"}`, `"negative":true`} {
+		if !strings.Contains(body, want) {
+			t.Errorf("campaignCriteria body = %s, want %s", body, want)
+		}
+	}
+	seq := strings.Join(order(), " ")
+	if ci, gi := strings.Index(seq, "campaignCriteria:mutate"), strings.Index(seq, "googleAds:mutate"); ci < 0 || gi < 0 || ci > gi {
+		t.Errorf("mutate order = %q, want the age exclusions before the asset group", seq)
+	}
+	if res.AssetGroupID == "" {
+		t.Error("no asset group recorded")
+	}
+}
+
+func TestPreflight_PMaxAgeExclusionRefusals(t *testing.T) {
+	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
+	base := func() CampaignInput {
+		in := demandGenInput()
+		in.PerformanceMaxCreative = pmaxCreativeAt("https://img.example.org")
+		return in
+	}
+	every := []string{"18-24", "25-34", "35-44", "45-54", "55-64", "65+", "UNDETERMINED"}
+	cases := map[string]struct {
+		mutate func(*CampaignInput)
+		want   string
+	}{
+		"flag off": {func(in *CampaignInput) { in.ExcludedAgeRanges = []string{"18-24"} },
+			"GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is off"},
+		"every age range": {func(in *CampaignInput) { in.PMaxAgeExclusions, in.ExcludedAgeRanges = true, every },
+			"excludes every age range"},
+		"gender with the flag on": {func(in *CampaignInput) { in.PMaxAgeExclusions, in.ExcludedGenders = true, []string{"MALE"} },
+			"gender exclusions are not supported on"},
+		"unknown age range": {func(in *CampaignInput) { in.PMaxAgeExclusions, in.ExcludedAgeRanges = true, []string{"13-17"} },
+			"must be one of"},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			in := base()
+			tc.mutate(&in)
+			_, err := c.preflightCampaignKind(campaignKindPerformanceMax, in)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+		})
+	}
+	// Six of seven (only UNDETERMINED left) is accepted: the campaign can still serve.
+	in := base()
+	in.PMaxAgeExclusions, in.ExcludedAgeRanges = true, every[:6]
+	pf, err := c.preflightCampaignKind(campaignKindPerformanceMax, in)
+	if err != nil {
+		t.Fatalf("six age ranges: %v", err)
+	}
+	if len(pf.criteria.ageRanges) != 6 {
+		t.Errorf("planned age ranges = %d, want 6", len(pf.criteria.ageRanges))
+	}
+	// Duplicates collapse, so naming one range twice among all seven is still every range.
+	in = base()
+	in.PMaxAgeExclusions, in.ExcludedAgeRanges = true, append([]string{"AGE_RANGE_18_24"}, every...)
+	if _, err := c.preflightCampaignKind(campaignKindPerformanceMax, in); err == nil || !strings.Contains(err.Error(), "excludes every age range") {
+		t.Errorf("err = %v, want every-age refusal after dedupe", err)
+	}
+}
