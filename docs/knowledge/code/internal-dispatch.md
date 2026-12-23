@@ -6456,7 +6456,9 @@ wrong-typed or null `manualCostType`, `costCapUsd` or `leadOptimization` before 
 them while `LINKEDIN_ADS_BID_OPTIONS_ENABLED` is off, always refuses `leadOptimization`
 `"qualified_leads"` (no documented way to confirm qualified-lead setup), and checks manual CPM and
 cost cap against the resolved bidding, objective and format. Accepted values reach the client as
-`CampaignInput.ManualCostType` and `CampaignInput.CostCap`.
+`CampaignInput.ManualCostType` and `CampaignInput.CostCap`. A manual CPM create sets
+`bidPlan.nonCPC`, so the row records strategy manual but no `max_cpc_bid`; the result blob records
+`costType` and, for cost cap, `costCap`.
 
 **LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
 `linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or

@@ -472,6 +472,11 @@ type CampaignResult struct {
 	// TargetCost is the automatic target (#674) this run created the campaign with, as the USD
 	// unitCost amount string it sent; set beside BidApplied, omitted when the create named none.
 	TargetCost string `json:"targetCost,omitempty"`
+	// CostType and CostCap are the costType this run created the campaign with and, for cost cap
+	// bidding (#1014), the cap as the USD unitCost amount string it sent; set beside BidApplied, so
+	// a manual CPM or cost cap row is told apart by what this service recorded, not the snapshot.
+	CostType string `json:"costType,omitempty"`
+	CostCap  string `json:"costCap,omitempty"`
 	// LocationFacet is the location facet this run created the campaign with when it is not the
 	// default (#837): FacetProfileLocations, recorded so the targeting update lever keeps the
 	// permanent-only choice from service-owned data. Omitted for FacetLocations (every row created
@@ -4184,6 +4189,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			result.ObjectiveType = bidding.objectiveType
 			result.OptimizationTarget = bidding.optimizationTarget
 			result.TargetCost = bidding.targetCost
+			result.CostType = bidding.costType()
+			result.CostCap = bidding.costCap
 		}
 		return result
 	}

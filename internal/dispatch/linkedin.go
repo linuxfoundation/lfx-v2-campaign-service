@@ -1210,6 +1210,11 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	if err != nil {
 		return nil, notCreated(err)
 	}
+	// A manual CPM bid is not a cost per click: the row records the strategy but no max_cpc_bid,
+	// which the bid lever and the indexer read as CPC (as Reddit's CPM bid, #943).
+	if bidOptions.manualCostType == linkedin.ManualCostTypeCPM {
+		plan.nonCPC = true
+	}
 	// Caller targeting (#552), gated and validated before any upstream call. The normalised copy
 	// replaces the request's, so the client and the stored snapshot both see it.
 	if err := checkTargetingShape(config); err != nil {

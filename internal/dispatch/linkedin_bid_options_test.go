@@ -146,8 +146,18 @@ func TestLinkedIn_BidOptionsReachTheWire(t *testing.T) {
 			clock := func() time.Time { return time.Date(2098, 1, 1, 0, 0, 0, 0, time.UTC) }
 			d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{},
 				linkedin.WithBaseURL(srv.URL), linkedin.WithClock(clock))
-			if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderLinkedInAds, linkedInObjectiveConfig(tc.extra)); err != nil {
+			camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderLinkedInAds, linkedInObjectiveConfig(tc.extra))
+			if err != nil {
 				t.Fatalf("Dispatch: %v", err)
+			}
+			// The row: a manual CPC bid is recorded as max_cpc_bid; a manual CPM bid is not one, and a
+			// cost cap create is automatic.
+			wantStrategy, wantMaxCPC := model.BiddingAutomatic, false
+			if tc.target == "NONE" {
+				wantStrategy, wantMaxCPC = model.BiddingManual, tc.costType == "CPC"
+			}
+			if camp.BiddingStrategy == nil || *camp.BiddingStrategy != wantStrategy || (camp.MaxCPCBid != nil) != wantMaxCPC {
+				t.Fatalf("recorded strategy = %v, max CPC bid = %v; want %s and max CPC recorded = %v", camp.BiddingStrategy, camp.MaxCPCBid, wantStrategy, wantMaxCPC)
 			}
 			mu.Lock()
 			b := campaignBody

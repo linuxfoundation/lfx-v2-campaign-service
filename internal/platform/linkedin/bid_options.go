@@ -26,7 +26,7 @@ import (
 //     objective this service creates, so it is not offered.
 //
 // DECISIONS (#1014). Manual CPM is offered where this service already creates a manual campaign
-// (Website visits and Website conversions, single image, video or carousel); cost cap where the
+// (Website visits and Website conversions, every format but text and document); cost cap where the
 // combinations table allows it (Website visits and image, video or carousel Engagement for clicks,
 // Brand awareness for impressions, Video views for video views). Everything else is refused before
 // any POST. NOT live-probed: the paused probe on #1014 checks each body before the dispatcher's
@@ -153,6 +153,7 @@ func withCostCap(plan campaignBiddingPlan, capUsd float64) (campaignBiddingPlan,
 	fields["unitCost"] = map[string]any{"amount": wire, "currencyCode": "USD"}
 	plan.fields = fields
 	plan.optimizationTarget = target
+	plan.costCap = wire
 	return plan, nil
 }
 

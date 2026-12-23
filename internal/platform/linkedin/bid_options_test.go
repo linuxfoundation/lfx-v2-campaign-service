@@ -134,7 +134,18 @@ func TestCheckBiddingCombination(t *testing.T) {
 			}
 		}
 	}
-	for _, plan := range []campaignBiddingPlan{brandAwarenessBidding(AwarenessGoalReach), brandAwarenessBidding(AwarenessGoalImpressions), videoViewsBidding()} {
+	built := []campaignBiddingPlan{brandAwarenessBidding(AwarenessGoalReach), brandAwarenessBidding(AwarenessGoalImpressions), videoViewsBidding()}
+	for _, format := range []string{FormatSingleImage, FormatCarousel, FormatDocument} {
+		for _, objective := range []string{"", ObjectiveWebsiteVisit, ObjectiveWebsiteConversion, ObjectiveLeadGeneration, ObjectiveEngagement} {
+			if plan, err := campaignBiddingFor(0, objective, format); err == nil {
+				built = append(built, plan)
+				if targeted, terr := withTargetCost(plan, 10); terr == nil {
+					built = append(built, targeted)
+				}
+			}
+		}
+	}
+	for _, plan := range built {
 		if err := checkBiddingCombination(plan); err != nil {
 			t.Errorf("%s/%s: %v", plan.objectiveType, plan.optimizationTarget, err)
 		}
@@ -149,8 +160,12 @@ func TestCreateCampaign_BidOptionsReachTheWire(t *testing.T) {
 		c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
 		in := biddingCreateInput(0)
 		in.Objective, in.CostCap = ObjectiveWebsiteVisit, 9.99
-		if _, err := c.CreateCampaign(context.Background(), in); err != nil {
+		res, err := c.CreateCampaign(context.Background(), in)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if res.CostType != "CPM" || res.CostCap != "9.99" || res.TargetCost != "" || res.OptimizationTarget != OptimizationTargetCapCostClicks {
+			t.Fatalf("result costType=%q costCap=%q targetCost=%q target=%q, want CPM / 9.99 / none / cap", res.CostType, res.CostCap, res.TargetCost, res.OptimizationTarget)
 		}
 		b := body()
 		cost, _ := b["unitCost"].(map[string]any)
@@ -163,8 +178,12 @@ func TestCreateCampaign_BidOptionsReachTheWire(t *testing.T) {
 		c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
 		in := biddingCreateInput(4)
 		in.Objective, in.ManualCostType = ObjectiveWebsiteVisit, ManualCostTypeCPM
-		if _, err := c.CreateCampaign(context.Background(), in); err != nil {
+		res, err := c.CreateCampaign(context.Background(), in)
+		if err != nil {
 			t.Fatal(err)
+		}
+		if res.CostType != "CPM" || res.CostCap != "" {
+			t.Fatalf("result costType=%q costCap=%q, want CPM and no cap", res.CostType, res.CostCap)
 		}
 		b := body()
 		cost, _ := b["unitCost"].(map[string]any)
