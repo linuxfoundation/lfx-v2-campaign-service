@@ -219,11 +219,11 @@ func TestMeta_ReadMetaAds_ReviewIssuesAndRankings(t *testing.T) {
 	}
 }
 
-// The ad-set read carries each ad set's issues (Meta brief E4) into the domain model.
+// The ad-set read carries each ad set's issues (Meta brief E4) and learning phase (#993) into the domain model.
 func TestMeta_ReadMetaAdSets_Issues(t *testing.T) {
 	routes := adSetReadRoutes()
 	routes["GET /555/adsets"] = settingsRoute{status: 200, body: `{"data":[` +
-		`{"id":"888","name":"Leads US","status":"ACTIVE","effective_status":"WITH_ISSUES","issues_info":[{"error_summary":"Budget too low","error_type":"SOFT_ERROR","level":"AD_SET"}],"daily_budget":"5000","campaign_id":"555","account_id":"777"}` +
+		`{"id":"888","name":"Leads US","status":"ACTIVE","effective_status":"WITH_ISSUES","issues_info":[{"error_summary":"Budget too low","error_type":"SOFT_ERROR","level":"AD_SET"}],"learning_stage_info":{"status":"FAIL","conversions":7},"daily_budget":"5000","campaign_id":"555","account_id":"777"}` +
 		`],"paging":{}}`}
 	d, _ := adSetDispatcher(t, routes)
 	got, err := d.ReadMetaAdSets(context.Background(), "proj", model.ProviderMetaAds, adSetRow(), model.MetricsWindowLast7Days)
@@ -232,5 +232,8 @@ func TestMeta_ReadMetaAdSets_Issues(t *testing.T) {
 	}
 	if is := got.AdSets[0].Issues; len(is) != 1 || is[0].Summary != "Budget too low" || is[0].Type != "SOFT_ERROR" || is[0].Level != "AD_SET" {
 		t.Fatalf("issues = %+v", is)
+	}
+	if lp := got.AdSets[0].Learning; lp == nil || lp.Status != "FAIL" || lp.Conversions == nil || *lp.Conversions != 7 {
+		t.Fatalf("learning phase = %+v", lp)
 	}
 }

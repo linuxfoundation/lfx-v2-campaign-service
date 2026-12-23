@@ -2370,6 +2370,7 @@ var MetaAdSet = Type("meta-ad-set", func() {
 	Attribute("recorded", Boolean, "true for the ONE ad set this service created for the campaign (the id the campaign row recorded at dispatch). Always false on an adopted campaign, which records no ad set.", func() { Example(true) })
 	Attribute("deliberately_paused", Boolean, "true when this is the `recorded` ad set and the campaign row holds a DELIBERATE pause of it made through toggle-meta-ad-set-status: resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad set PAUSED, and only resuming it through toggle-meta-ad-set-status clears this. It is this service's record, not Meta's — `status` is what Meta reports. After a pause whose outcome was UNCONFIRMED it is normally true (unknown is treated as paused), but this is NOT guaranteed: when that 503 said the pause's record could not be confirmed, or that the write lock was lost, it may be false — re-read it, and if it is false pause the ad set again before resuming the campaign; never assume it from the 503 alone. Always false on an adopted campaign.", func() { Example(false) })
 	Attribute("issues", ArrayOf(MetaDeliveryIssue), "Meta brief E4: the ad set's issues_info, what Meta says keeps it from delivering, in Meta's order, at most 10. Absent when Meta reported none.")
+	Attribute("learning_phase", MetaLearningPhase, "The ad set's learning phase (#993, Meta's learning_stage_info). Absent when Meta reported none: it does so only for ACTIVE ad sets, not for Dynamic Creative ones, and not for every ad account.")
 	Required("id", "listed", "impressions", "clicks", "cost_micros", "ctr", "recorded", "deliberately_paused")
 })
 
@@ -2400,6 +2401,13 @@ var MetaAdSets = Type("meta-ad-sets", func() {
 		},
 		"ad_set_count": 1,
 	})
+})
+
+// MetaLearningPhase is a Meta ad set's learning_stage_info (#993).
+var MetaLearningPhase = Type("meta-learning-phase", func() {
+	Attribute("status", String, "LEARNING (delivery is still being optimized, so results are less stable), SUCCESS (the ad set left the learning phase) or FAIL (it is not getting enough results to leave it). Reported verbatim.", func() { Example("LEARNING") })
+	Attribute("conversions", Int64, "Conversions since the ad set's last significant edit, which restarts the phase. Absent when Meta sent none, and on SUCCESS, where Meta always sends 0.", func() { Example(12) })
+	Required("status")
 })
 
 // MetaDeliveryIssue is one issues_info entry of a Meta ad or ad set (Meta brief E4).

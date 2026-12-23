@@ -1036,14 +1036,16 @@ returns the existing `ErrInvalidAdSetID`. Tests: `ad_sets_test.go`.
 ## Ad review, delivery issues and rankings (`ad_review.go`, Meta brief E4/E5)
 
 Read-only additions to reads that already exist. The ad-set listing also asks for `issues_info`
-(`AdSetSummary.Issues`); the ad listing under one ad set (`ListAdSetAds`, `ads.go`) also asks for
+(`AdSetSummary.Issues`) and `learning_stage_info` (`AdSetSummary.Learning`, #993: `status`, and `conversions` since the last
+significant edit, left nil on SUCCESS because Meta documents a constant 0 there; `last_sig_edit_ts` is not read, its
+unit is undocumented; Meta sends the object only for active, non-Dynamic-Creative ad sets on eligible accounts); the ad listing under one ad set (`ListAdSetAds`, `ads.go`) also asks for
 `ad_review_feedback` and `issues_info` (`AdSummary.ReviewReasons`, `Issues`), and its level=ad
 Insights read for `quality_ranking`, `engagement_rate_ranking` and `conversion_rate_ranking`. The
 account monitor's campaign list also asks for `effective_status` (`AccountCampaignRow.EffectiveStatus`;
 `Status` stays the configured status, which reads ACTIVE for a campaign Meta will not deliver).
 Review reason keys, descriptions and issue texts are Meta's free text: `cleanText` strips control
 characters and bounds them (200 bytes for a key, 1000 for a text), at most 10 per ad or ad set. A
-malformed `ad_review_feedback`, `issues_info` or ranking value is dropped, never failing the read it
+malformed `ad_review_feedback`, `issues_info`, `learning_stage_info` or ranking value is dropped, never failing the read it
 rides on; a ranking or effective_status is kept only when it is an enum-shaped token.
 Both reads that carry `ad_review_feedback` (`ListAdSetAds`'s listing and `ReadAdReview`) use
 `getCheckedFeedback`, not `getChecked`: reason keys are map keys that Go keys exactly, so two that

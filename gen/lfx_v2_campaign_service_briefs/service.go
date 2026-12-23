@@ -5546,6 +5546,10 @@ type MetaAdSet struct {
 	// Meta brief E4: the ad set's issues_info, what Meta says keeps it from
 	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
 	Issues []*MetaDeliveryIssue
+	// The ad set's learning phase (#993, Meta's learning_stage_info). Absent when
+	// Meta reported none: it does so only for ACTIVE ad sets, not for Dynamic
+	// Creative ones, and not for every ad account.
+	LearningPhase *MetaLearningPhase
 }
 
 // MetaAdSetStatusChange is the result type of the
@@ -5659,6 +5663,16 @@ type MetaDeliveryIssue struct {
 	// issues_info level: where the issue sits (ad, ad set or campaign), as Meta
 	// sent it. Absent when not reported.
 	Level *string
+}
+
+type MetaLearningPhase struct {
+	// LEARNING (delivery is still being optimized, so results are less stable),
+	// SUCCESS (the ad set left the learning phase) or FAIL (it is not getting
+	// enough results to leave it). Reported verbatim.
+	Status string
+	// Conversions since the ad set's last significant edit, which restarts the
+	// phase. Absent when Meta sent none, and on SUCCESS, where Meta always sends 0.
+	Conversions *int64
 }
 
 type MetaTargetingUpdate struct {
