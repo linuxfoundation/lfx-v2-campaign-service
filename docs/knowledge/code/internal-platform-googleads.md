@@ -401,7 +401,8 @@ this client does not perform; mirrors the meta client's `Budget`.) The
 campaign create also sets `containsEuPoliticalAdvertising:
 DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING` — v23 REQUIRES this on every create
 (omitting it fails with `FieldError.REQUIRED`, and since 2026-04-01 an account with
-any undeclared campaign has ALL mutate calls rejected). It also sets
+any undeclared campaign has ALL mutate calls rejected). v26 makes it optional for some
+campaigns that do not target the EU; it is still sent on every create (#996). It also sets
 `networkSettings` with `targetGoogleSearch: true` (search/content networks
 explicitly false): a SEARCH campaign that targets NO network — which is what an
 omitted `networkSettings` resolves to (proto3 bools default false) — is rejected with
@@ -1344,7 +1345,9 @@ and the two mean opposite things to an operator. The readback is partial in a wa
 metrics read is not — `campaign_budget` is a separate resource joined onto the campaign,
 so its fields can be missing while the campaign's own fields are present.
 
-**The field names are version-scoped to v23, and two are not the request-side spellings:**
+**The field names are version-scoped to the client's API version (`googleAdsAPIVersion`; v26
+since #996, every field re-checked as Selectable in the v26 reference), and two are not the
+request-side spellings:**
 
 * `campaign.start_date_time` / `campaign.end_date_time` — in v23 these REPLACED
   `campaign.start_date` / `campaign.end_date`, which are rejected as unrecognized. Format
