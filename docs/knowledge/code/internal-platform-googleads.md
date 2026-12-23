@@ -4857,6 +4857,15 @@ and passes an unknown one through. A repeated network, a foreign campaign, a neg
 more than `maxResultsByChannelRows` (50) rows fails the read. See
 [Google Ads Results by Channel Read](../architecture/results-by-channel-google.md).
 
+**Results per asset (#1034, `asset_results.go`).** `GetAssetResults(ctx, campaignID, window)` runs
+`readLiveCampaign` with the channel type, refuses Display with `ErrAssetResultsDisplay` (joined with
+`ErrAssetResultsCampaignType`) and any other type but Search, Demand Gen and Performance Max with
+`ErrAssetResultsCampaignType`, then one search on `ad_group_ad_asset_view` (per ad) or
+`asset_group_asset` (per asset group). The view's unreported fields stay empty and are named in
+`MissingFields`. A repeated slot, a foreign campaign, a non-canonical id or a negative metric fails
+the read; more than `maxAssetResultRows` (200) sets `Truncated`. See
+[Google Ads Results per Asset Read](../architecture/asset-results-google.md).
+
 **Placements (#1028, `placements.go`).** `GetPlacements(ctx, campaignID, window)` runs
 `readLiveCampaign` with the channel type, refuses any type but Display, Demand Gen and Performance
 Max with `ErrPlacementsCampaignType`, then one search on `detail_placement_view` (per ad group, four
