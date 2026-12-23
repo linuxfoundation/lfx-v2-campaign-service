@@ -3207,7 +3207,7 @@ searchPartners?: boolean        — OPTIONAL. true also serves a Search campaign
                                   Google Search (#457). Omitted or false keeps Google Search only,
                                   exactly as every create before this field. SEARCH ONLY, and
                                   REFUSED on every other `channel` before any request.
-negativeKeywords?:              — OPTIONAL Search keyword EXCLUSIONS, attached at CAMPAIGN level (not
+negativeKeywords?:              — OPTIONAL keyword EXCLUSIONS (Search, PMax), at CAMPAIGN level (not
   {text, matchType}[]             ad group), so they keep applying to any ad group a human adds later.
                                   Same `text`/`matchType` rules as `keywords` above (≤80 runes; EXACT,
                                   PHRASE or BROAD, case-insensitive), at most 60 entries, deduped
@@ -3215,7 +3215,10 @@ negativeKeywords?:              — OPTIONAL Search keyword EXCLUSIONS, attached
                                   in both. An empty text or unsupported matchType fails the job BEFORE
                                   any Google Ads request is made.
 
-                                  SEARCH ONLY, and REFUSED rather than ignored on every other
+                                  SEARCH, and `performance-max` while the deployment sets
+                                  GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED to exactly "true" (C7,
+                                  #999; otherwise a PMax create naming them is refused before any
+                                  request). REFUSED rather than ignored on every other
                                   `channel`, as `keywords` now is (and `audienceSegments` everywhere
                                   but `display`). An
                                   exclusion exists to STOP spend, so dropping it quietly would leave

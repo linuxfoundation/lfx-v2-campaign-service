@@ -1160,6 +1160,14 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
+	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
+	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a PMax create naming
+	// negative keywords is refused before anything upstream exists. Search is not gated. Off until
+	// a validateOnly probe on a PMax campaign has accepted the shape.
+	EnvGoogleAdsPMaxNegativeKeywordsEnabled = "GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED"
+
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
 	// (#497), displayDemographics (#499) and googleAdsConfig.demandGenDemographics (#498, whose

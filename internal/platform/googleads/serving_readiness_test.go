@@ -758,13 +758,13 @@ func TestValidateCPCBid_CeilingClearsLowUnitCurrencies(t *testing.T) {
 // fences that refuse rather than drop: negative keywords, the CPC bid, and the
 // positive keyword/audience criteria. All three are attached only on the Search
 // cascade, so every other channel would have validated them and thrown them away —
-// except audience segments on Display, which that cascade attaches since #462 and
-// which the table therefore skips there (display_targeting_test.go covers it).
+// except audience segments on Display, which that cascade attaches since #462, and
+// negative keywords on Performance Max, attached since C7; the table skips both.
 //
-// Written as one table over every non-Search kind on purpose: the fences are
-// spelled `!= campaignKindSearch` precisely so the next channel added inherits
-// them, and a test naming only Demand Gen would not have noticed a fence that
-// silently admitted Performance Max. EVERY non-Search kind means every one: the
+// Written as one table over every non-Search kind on purpose: the fences name
+// the channels that attach each field (Search, plus PMax for negative keywords)
+// precisely so the next channel added inherits them, and a test naming only
+// Demand Gen would not have noticed a fence that silently admitted a new one. EVERY non-Search kind means every one: the
 // loop below must list Demand Gen, Performance Max, Video and Display, and a kind
 // added to `campaign.go` without being added here is a channel whose fences nobody
 // is checking.
@@ -796,6 +796,11 @@ func TestPreflightRefusesSearchOnlyTargetingOffSearch(t *testing.T) {
 	for _, kind := range []string{campaignKindDemandGen, campaignKindPerformanceMax, campaignKindVideo, campaignKindDisplay} {
 		for name, tc := range cases {
 			if kind == campaignKindDisplay && name == "audience segments" {
+				continue
+			}
+			// Performance Max attaches campaign negative keywords since C7
+			// (pmax_negative_keywords_test.go covers it).
+			if kind == campaignKindPerformanceMax && name == "negative keywords" {
 				continue
 			}
 			t.Run(kind+"/"+name, func(t *testing.T) {

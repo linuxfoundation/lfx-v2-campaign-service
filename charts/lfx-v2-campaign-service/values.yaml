@@ -1329,6 +1329,15 @@ app:
     GOOGLE_ADS_COUNTDOWN_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to googleAdsConfig.negativeKeywords on a Performance
+    # Max create (C7, #999): campaign-level negative keywords, the same criteria
+    # Search already sends. Search is not gated. Off until a validateOnly probe on
+    # a PMax campaign accepts them; while off, a PMax create naming them is refused
+    # before anything upstream exists. Any value other than "true" is treated as
+    # off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads demographic inputs not yet
     # exercised by a live (persisted) create: googleAdsConfig.observedDemographics
     # (#497), displayDemographics (#499) and demandGenDemographics (#498: its create

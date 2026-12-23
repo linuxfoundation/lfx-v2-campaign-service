@@ -1149,6 +1149,14 @@ openssl rand -base64 32
   resource; it keeps an unprobed shape off the shared account. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_COUNTDOWN_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `googleAdsConfig.negativeKeywords` on a Performance
+  Max create (C7, #999), sent as campaign-level negative keyword criteria as on
+  Search. Search is not gated. Only the exact value `true` enables it; anything
+  else fails closed, and a PMax create naming them is refused before the
+  budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:
