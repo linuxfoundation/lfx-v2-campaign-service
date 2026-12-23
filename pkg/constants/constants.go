@@ -1160,6 +1160,14 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsDGTargetROASEnabled opts a deployment IN to target ROAS on Demand Gen (C8,
+	// #1002): googleAdsConfig.biddingStrategy "target-roas", or a targetRoas under
+	// "maximize-conversion-value", at create and through the live bid strategy change, sent as
+	// the standalone targetRoas strategy. Only the exact value "true" enables it; unset or any
+	// other value keeps Demand Gen refusing a target ROAS before anything upstream exists. Off
+	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
+	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
+
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
 	// (#497), displayDemographics (#499) and googleAdsConfig.demandGenDemographics (#498, whose

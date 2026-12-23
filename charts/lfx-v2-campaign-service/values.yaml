@@ -1329,6 +1329,16 @@ app:
     GOOGLE_ADS_COUNTDOWN_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to target ROAS on Demand Gen (C8, #1002):
+    # googleAdsConfig "target-roas", or a targetRoas under
+    # "maximize-conversion-value", at create and on the live bid strategy
+    # change, sent as the standalone targetRoas strategy. Off until a
+    # validateOnly probe on Demand Gen accepts it; while off, Demand Gen
+    # refuses a target ROAS before anything upstream exists. Any value other
+    # than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads demographic inputs not yet
     # exercised by a live (persisted) create: googleAdsConfig.observedDemographics
     # (#497), displayDemographics (#499) and demandGenDemographics (#498: its create

@@ -246,8 +246,13 @@ type CampaignInput struct {
 	// TargetROAS is the target return on ad spend as a RATIO, not a percentage —
 	// 4.0 means four units of conversion value per unit spent. Same unset/required/
 	// refused rules as TargetCPA, against `maximize-conversion-value` and
-	// `target-roas`. Refused on Demand Gen, where it is not verified (#474).
+	// `target-roas`. Refused on Demand Gen, where it is not verified (#474), unless
+	// DemandGenTargetROAS is set (C8), when it is sent as the standalone `targetRoas`.
 	TargetROAS float64
+	// DemandGenTargetROAS is GOOGLE_ADS_DG_TARGET_ROAS_ENABLED, set by the dispatcher, not the
+	// caller (C8, #1002): it adds `target-roas`, and a TargetROAS under
+	// `maximize-conversion-value`, to what Demand Gen accepts. Ignored on every other channel.
+	DemandGenTargetROAS bool
 	// ConversionActions are the conversion actions this campaign optimizes toward,
 	// as bare numeric ids or full `customers/<id>/conversionActions/<id>` resource
 	// names. Empty means the campaign inherits the ACCOUNT's conversion goals, which

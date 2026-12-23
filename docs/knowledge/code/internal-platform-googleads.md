@@ -4834,6 +4834,14 @@ client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DAT
 
 ## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
 
+**Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
+as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and
+`AllowedBidStrategies`, adds `target-roas` (and a target under `maximize-conversion-value`) to
+Demand Gen's set (`demandGenStrategies`). Both the create and the live change send it as the
+standalone `targetRoas: {targetRoas}` (`biddingPlan.standaloneTargetROAS`), the form Demand Gen
+accepted for target CPA, and the live change masks `target_roas.target_roas`. Off, Demand Gen
+refuses a target ROAS as before. Not probed; the probe is on #1002.
+
 `GetCampaignBidStrategy` reads `bidding_strategy_type`, `bidding_strategy` (portfolio), the channel,
 the status and the four target fields in one GAQL query (REMOVED included; identity, duplicate-key and
 UTF-8 guards). It names the strategy in the create path's vocabulary: MAXIMIZE_CONVERSIONS with a
