@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"net/http"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -166,7 +167,22 @@ const (
 	DimensionAge    = "age"
 	DimensionGender = "gender"
 	DimensionDevice = "device"
+	// The location and time breakdowns (#1043, C23), read only when a caller names them.
+	DimensionCountry   = "country"
+	DimensionHour      = "hour"
+	DimensionDayOfWeek = "day_of_week"
 )
+
+// DefaultAudienceDimensions is what GetAudienceInsights reads when no dimension is named: the
+// three breakdowns it has always read, in that order, so an existing caller's queries and
+// response do not change.
+func DefaultAudienceDimensions() []string {
+	return []string{DimensionAge, DimensionGender, DimensionDevice}
+}
+
+// ErrAudienceDimensionUnknown reports a dimension this client does not read. Refused before
+// Google is contacted.
+var ErrAudienceDimensionUnknown = errors.New("unknown google ads audience dimension")
 
 // gaqlKeywordRow is one googleAds:search row for the keyword-performance query.
 //
@@ -668,6 +684,9 @@ type audienceQuery struct {
 	from string
 	// jsonPath walks the decoded row to the bucket's value.
 	jsonPath []string
+	// numericZero marks an INT32 segment (segments.hour): REST JSON sends it as a bare number and
+	// proto3 omits its zero, so an absent value is the bucket "0" rather than a malformed row.
+	numericZero bool
 }
 
 // audienceQueries is the fixed set of breakdowns this client reads. Adding one is a
@@ -695,6 +714,98 @@ var audienceQueries = []audienceQuery{
 		from:        "campaign",
 		jsonPath:    []string{"segments", "device"},
 	},
+	{
+		// geographic_view (v26) is one row per country per location_type per campaign; the rows
+		// are summed per country, as device rows are summed per device. segments.hour is not
+		// selectable with it, so hour is its own query on campaign.
+		dimension:   DimensionCountry,
+		selectField: "geographic_view.country_criterion_id",
+		from:        "geographic_view",
+		// INT64: REST JSON string-encodes it, e.g. "2840" (geoTargetConstants/2840).
+		jsonPath: []string{"geographicView", "countryCriterionId"},
+	},
+	{
+		dimension:   DimensionHour,
+		selectField: "segments.hour",
+		from:        "campaign",
+		jsonPath:    []string{"segments", "hour"},
+		numericZero: true,
+	},
+	{
+		dimension:   DimensionDayOfWeek,
+		selectField: "segments.day_of_week",
+		from:        "campaign",
+		jsonPath:    []string{"segments", "dayOfWeek"},
+	},
+}
+
+// ValidateAudienceDimensions refuses a dimension list GetAudienceInsights would refuse: an
+// unknown or repeated name. Empty is the default set and passes. Exported so the dispatcher can
+// refuse before credentials are resolved.
+func ValidateAudienceDimensions(dimensions []string) error {
+	named := make(map[string]bool, len(dimensions))
+	for _, d := range dimensions {
+		if _, ok := audienceQueryFor(d); !ok || named[d] {
+			return fmt.Errorf("get audience insights: dimension %q: %w", d, ErrAudienceDimensionUnknown)
+		}
+		named[d] = true
+	}
+	return nil
+}
+
+// audienceQueryFor returns the breakdown named dimension.
+func audienceQueryFor(dimension string) (audienceQuery, bool) {
+	for _, aq := range audienceQueries {
+		if aq.dimension == dimension {
+			return aq, true
+		}
+	}
+	return audienceQuery{}, false
+}
+
+// audienceBucketValue reads a row's bucket value for aq. A numericZero segment is read as a
+// whole number (absent is 0) and published as its decimal text; every other one through
+// extractStringPath.
+func audienceBucketValue(row map[string]json.RawMessage, aq audienceQuery) (string, error) {
+	if !aq.numericZero {
+		return extractStringPath(row, aq.jsonPath)
+	}
+	field := strings.Join(aq.jsonPath, ".")
+	parent, err := extractObjectPath(row, aq.jsonPath[:len(aq.jsonPath)-1])
+	if err != nil {
+		return "", err
+	}
+	raw, ok := parent[aq.jsonPath[len(aq.jsonPath)-1]]
+	if !ok {
+		return "0", nil
+	}
+	var n json.Number
+	if err := json.Unmarshal(raw, &n); err != nil {
+		return "", fmt.Errorf("field %q is not a number", field)
+	}
+	v, err := strconv.ParseInt(n.String(), 10, 32)
+	if err != nil || v < 0 || v > 23 {
+		return "", fmt.Errorf("field %q is not an hour of the day", field)
+	}
+	return strconv.FormatInt(v, 10), nil
+}
+
+// extractObjectPath walks a decoded row to a nested object; an absent object is empty (proto3
+// omits a message whose fields are all zero).
+func extractObjectPath(row map[string]json.RawMessage, path []string) (map[string]json.RawMessage, error) {
+	cur := row
+	for i, key := range path {
+		raw, ok := cur[key]
+		if !ok {
+			return map[string]json.RawMessage{}, nil
+		}
+		var next map[string]json.RawMessage
+		if err := json.Unmarshal(raw, &next); err != nil {
+			return nil, fmt.Errorf("field %q is not an object", strings.Join(path[:i+1], "."))
+		}
+		cur = next
+	}
+	return cur, nil
 }
 
 // GetAudienceInsights reads age, gender and device breakdowns over window, across the
@@ -714,7 +825,23 @@ var audienceQueries = []audienceQuery{
 // Google's UNDETERMINED/UNKNOWN buckets are returned as-is. They are real unattributed
 // traffic, often a large share of it, and dropping them would make the buckets sum to less
 // than the campaign's impressions with nothing indicating why.
-func (c *Client) GetAudienceInsights(ctx context.Context, window MetricsWindow, campaignIDs []string) (*AudienceInsights, error) {
+//
+// dimensions names the breakdowns to read, in order (#1043): none means
+// DefaultAudienceDimensions, so an existing caller sends the same three queries. Country, hour
+// and day of week are read only when named. An unknown or repeated name is refused with
+// ErrAudienceDimensionUnknown before Google is contacted.
+func (c *Client) GetAudienceInsights(ctx context.Context, window MetricsWindow, campaignIDs []string, dimensions ...string) (*AudienceInsights, error) {
+	if err := ValidateAudienceDimensions(dimensions); err != nil {
+		return nil, err
+	}
+	if len(dimensions) == 0 {
+		dimensions = DefaultAudienceDimensions()
+	}
+	queries := make([]audienceQuery, 0, len(dimensions))
+	for _, d := range dimensions {
+		aq, _ := audienceQueryFor(d)
+		queries = append(queries, aq)
+	}
 	w, err := resolveWindow(window, "get audience insights")
 	if err != nil {
 		return nil, err
@@ -725,7 +852,7 @@ func (c *Client) GetAudienceInsights(ctx context.Context, window MetricsWindow, 
 	}
 
 	var buckets []AudienceBucket
-	for _, aq := range audienceQueries {
+	for _, aq := range queries {
 		// Every interpolated value is either a constant from audienceQueries or the
 		// allow-listed window — no caller input reaches the query string.
 		// campaign.id is selected even though no bucket reports it: it is what makes the
@@ -768,7 +895,7 @@ func (c *Client) GetAudienceInsights(ctx context.Context, window MetricsWindow, 
 			if sErr := assertCampaignInScope(rowCampaign, inScope, fmt.Sprintf("get audience insights (%s): row %d", aq.dimension, i)); sErr != nil {
 				return nil, sErr
 			}
-			value, vErr := extractStringPath(generic, aq.jsonPath)
+			value, vErr := audienceBucketValue(generic, aq)
 			if vErr != nil {
 				return nil, fmt.Errorf("get audience insights (%s): row %d: %w", aq.dimension, i, vErr)
 			}

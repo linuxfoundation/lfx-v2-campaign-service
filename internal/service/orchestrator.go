@@ -4939,6 +4939,13 @@ type KeywordInsightsReader interface {
 	ReadAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error)
 }
 
+// GoogleAudienceDimensionsReader is an OPTIONAL dispatcher capability (#1043, Google Ads only):
+// ReadAudienceInsights with the breakdowns named in dimensions, in order. Type-asserted, so a
+// dispatcher without it is ErrKeywordInsightsUnsupported → 400 when dimensions are named.
+type GoogleAudienceDimensionsReader interface {
+	ReadGoogleAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.AudienceInsights, error)
+}
+
 // MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's age+gender and placement
 // audience breakdowns for the campaigns a project OWNS, live from the platform. Type-asserted
 // like KeywordInsightsReader, so a dispatcher without it — every platform but Meta — yields
@@ -5226,6 +5233,32 @@ func (o *Orchestrator) ReadAudienceInsights(ctx context.Context, projectID strin
 	return readScopedAudience(ctx, o, projectID, platform,
 		func(callCtx context.Context, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error) {
 			return reader.ReadAudienceInsights(callCtx, projectID, platform, window, scope)
+		},
+		func() *model.AudienceInsights {
+			return &model.AudienceInsights{Window: window, Buckets: []model.AudienceBucket{}}
+		},
+		func(ai *model.AudienceInsights) {
+			if ai.Buckets == nil {
+				ai.Buckets = []model.AudienceBucket{}
+			}
+		})
+}
+
+// ReadGoogleAudienceInsights is ReadAudienceInsights with the breakdowns named in dimensions
+// (#1043): the same readScopedAudience sequence (empty scope answers empty WITHOUT contacting
+// Google), only the capability differs.
+func (o *Orchestrator) ReadGoogleAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, dimensions []string) (*model.AudienceInsights, error) {
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordInsightsUnsupported, platform)
+	}
+	reader, ok := d.(GoogleAudienceDimensionsReader)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", domain.ErrKeywordInsightsUnsupported, platform)
+	}
+	return readScopedAudience(ctx, o, projectID, platform,
+		func(callCtx context.Context, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error) {
+			return reader.ReadGoogleAudienceInsights(callCtx, projectID, platform, window, scope, dimensions)
 		},
 		func() *model.AudienceInsights {
 			return &model.AudienceInsights{Window: window, Buckets: []model.AudienceBucket{}}

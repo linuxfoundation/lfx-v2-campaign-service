@@ -150,16 +150,17 @@ type Service interface {
 	// more. The returned criterion_id/ad_group_id pairs are the handles the
 	// keyword-actions endpoint takes.
 	GetGoogleAdsKeywords(context.Context, *GetGoogleAdsKeywordsPayload) (res *GoogleAdsKeywords, err error)
-	// Read Google Ads audience demographics — age, gender and device — for this
-	// project's own campaigns, live from the platform. Scoped to the campaigns
-	// this service holds for the project, NOT to the connected ad account, which
-	// is a Google Ads customer shared across foundations. A pure read-through;
-	// nothing is persisted. The three breakdowns are returned in one array
-	// discriminated by `dimension`. Each breakdown covers the SAME traffic
-	// independently, so impressions must be totalled within a dimension, never
-	// across them. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather
-	// than dropped: they are real unattributed traffic, and hiding them would make
-	// the buckets silently under-sum.
+	// Read Google Ads audience demographics — age, gender and device, or the
+	// breakdowns named in `dimensions`, which adds country, hour of day and day of
+	// week (#1043) — for this project's own campaigns, live from the platform.
+	// Scoped to the campaigns this service holds for the project, NOT to the
+	// connected ad account, which is a Google Ads customer shared across
+	// foundations. A pure read-through; nothing is persisted. The three breakdowns
+	// are returned in one array discriminated by `dimension`. Each breakdown
+	// covers the SAME traffic independently, so impressions must be totalled
+	// within a dimension, never across them. Google's UNDETERMINED/UNKNOWN buckets
+	// are returned as-is rather than dropped: they are real unattributed traffic,
+	// and hiding them would make the buckets silently under-sum.
 	GetGoogleAdsAudience(context.Context, *GetGoogleAdsAudiencePayload) (res *GoogleAdsAudience, err error)
 	// Search Google Ads geo target constants by place name or postal code, live
 	// from Google's GeoTargetConstantService.SuggestGeoTargetConstants, for
@@ -1851,6 +1852,13 @@ type GetGoogleAdsAudiencePayload struct {
 	ProjectID string
 	// Platform-agnostic reporting window; defaults to last_30_days when omitted
 	Window *string
+	// The breakdowns to read, 1 to 6 distinct values; repeat the parameter for
+	// several. The buckets come back grouped by dimension in this order. Omitted
+	// means age, gender, device, exactly as before. country is
+	// geographic_view.country_criterion_id (a geo target constant id, e.g. 2840);
+	// hour is segments.hour (0-23, the account's time zone); day_of_week is
+	// segments.day_of_week (e.g. MONDAY).
+	Dimensions []string
 }
 
 // GetGoogleAdsKeywordsPayload is the payload type of the
@@ -2035,8 +2043,9 @@ type GetTwitterAdsPayload struct {
 type GoogleAdsAudience struct {
 	// The reporting window these counters cover
 	Window string
-	// Every bucket across all three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension then impressions descending.
+	// Every bucket across the breakdowns read (age, gender, device by default; the
+	// requested `dimensions` otherwise, #1043), discriminated by `dimension`.
+	// Ordered by dimension (in that order) then impressions descending.
 	Buckets []*GoogleAdsAudienceBucket
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
@@ -2045,13 +2054,15 @@ type GoogleAdsAudience struct {
 }
 
 type GoogleAdsAudienceBucket struct {
-	// Which breakdown this bucket belongs to
+	// Which breakdown this bucket belongs to. country, hour and day_of_week only
+	// when the request names them (#1043).
 	Dimension string
-	// The bucket within that breakdown, as Google's own enum literal.
-	// UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable
-	// share of impressions genuinely cannot be attributed to a demographic, and
-	// folding them away would make the buckets sum to less than the campaign's
-	// traffic with no indication why.
+	// The bucket within that breakdown, as Google's own enum literal (country: the
+	// geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are
+	// real Google values, not read failures — a sizeable share of impressions
+	// genuinely cannot be attributed to a demographic, and folding them away would
+	// make the buckets sum to less than the campaign's traffic with no indication
+	// why.
 	Value string
 	// Impressions over the window
 	Impressions int64

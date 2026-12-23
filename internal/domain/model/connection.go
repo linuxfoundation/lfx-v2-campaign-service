@@ -495,6 +495,10 @@ const (
 	AudienceDimensionAge    = "age"
 	AudienceDimensionGender = "gender"
 	AudienceDimensionDevice = "device"
+	// The Google location and time breakdowns (#1043), read only when the request names them.
+	AudienceDimensionCountry   = "country"
+	AudienceDimensionHour      = "hour"
+	AudienceDimensionDayOfWeek = "day_of_week"
 )
 
 // AudienceBucket is one demographic slice's counters over a window.

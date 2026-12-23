@@ -4986,6 +4986,20 @@ func (d *GoogleAdsDispatcher) ReadKeywordPerformance(ctx context.Context, projec
 // queries aggregate the whole customer without it, which on a shared account means every other
 // project's targeting distribution.
 func (d *GoogleAdsDispatcher) ReadAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error) {
+	return d.ReadGoogleAudienceInsights(ctx, projectID, platform, window, scope, nil)
+}
+
+var _ service.GoogleAudienceDimensionsReader = (*GoogleAdsDispatcher)(nil)
+
+// ReadGoogleAudienceInsights implements service.GoogleAudienceDimensionsReader (#1043): the
+// same read with the breakdowns named in dimensions, in order (country, hour and day_of_week
+// besides age, gender and device). nil or empty is the default three, so ReadAudienceInsights is
+// this with no dimensions. An unknown or repeated dimension is refused before credentials are
+// resolved or Google is contacted (domain.ErrAudienceDimensionInvalid).
+func (d *GoogleAdsDispatcher) ReadGoogleAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.AudienceInsights, error) {
+	if err := googleads.ValidateAudienceDimensions(dimensions); err != nil {
+		return nil, fmt.Errorf("read google ads audience insights: %w", errors.Join(domain.ErrAudienceDimensionInvalid, err))
+	}
 	gaWindow, err := googleads.WindowFor(window)
 	if err != nil {
 		return nil, fmt.Errorf("read google ads audience insights: %w", errors.Join(domain.ErrMetricsWindowUnsupported, err))
@@ -5004,7 +5018,7 @@ func (d *GoogleAdsDispatcher) ReadAudienceInsights(ctx context.Context, projectI
 	if err != nil {
 		return nil, err
 	}
-	ai, err := client.GetAudienceInsights(ctx, gaWindow, campaignIDs)
+	ai, err := client.GetAudienceInsights(ctx, gaWindow, campaignIDs, dimensions...)
 	if err != nil {
 		return nil, err
 	}

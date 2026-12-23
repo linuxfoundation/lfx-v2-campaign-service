@@ -880,8 +880,9 @@ type GetGoogleAdsKeywordsResponseBody struct {
 type GetGoogleAdsAudienceResponseBody struct {
 	// The reporting window these counters cover
 	Window string `form:"window" json:"window" xml:"window"`
-	// Every bucket across all three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension then impressions descending.
+	// Every bucket across the breakdowns read (age, gender, device by default; the
+	// requested `dimensions` otherwise, #1043), discriminated by `dimension`.
+	// Ordered by dimension (in that order) then impressions descending.
 	Buckets []*GoogleAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
@@ -8168,13 +8169,15 @@ type GoogleAdsKeywordResponseBody struct {
 // GoogleAdsAudienceBucketResponseBody is used to define fields on response
 // body types.
 type GoogleAdsAudienceBucketResponseBody struct {
-	// Which breakdown this bucket belongs to
+	// Which breakdown this bucket belongs to. country, hour and day_of_week only
+	// when the request names them (#1043).
 	Dimension string `form:"dimension" json:"dimension" xml:"dimension"`
-	// The bucket within that breakdown, as Google's own enum literal.
-	// UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable
-	// share of impressions genuinely cannot be attributed to a demographic, and
-	// folding them away would make the buckets sum to less than the campaign's
-	// traffic with no indication why.
+	// The bucket within that breakdown, as Google's own enum literal (country: the
+	// geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are
+	// real Google values, not read failures — a sizeable share of impressions
+	// genuinely cannot be attributed to a demographic, and folding them away would
+	// make the buckets sum to less than the campaign's traffic with no indication
+	// why.
 	Value string `form:"value" json:"value" xml:"value"`
 	// Impressions over the window
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
@@ -19155,10 +19158,11 @@ func NewGetGoogleAdsKeywordsPayload(projectID string, window *string, bearerToke
 
 // NewGetGoogleAdsAudiencePayload builds a lfx-v2-campaign-service-connections
 // service get-google-ads-audience endpoint payload.
-func NewGetGoogleAdsAudiencePayload(projectID string, window *string, bearerToken *string) *lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload {
+func NewGetGoogleAdsAudiencePayload(projectID string, window *string, dimensions []string, bearerToken *string) *lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload {
 	v := &lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v

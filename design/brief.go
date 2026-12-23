@@ -1608,8 +1608,8 @@ var GoogleAdsKeywords = Type("google-ads-keywords", func() {
 // shapes, and a fourth breakdown (Google exposes several more) would be a breaking change
 // rather than a new enum value.
 var GoogleAdsAudienceBucket = Type("google-ads-audience-bucket", func() {
-	Attribute("dimension", String, "Which breakdown this bucket belongs to", func() { Enum("age", "gender", "device") })
-	Attribute("value", String, "The bucket within that breakdown, as Google's own enum literal. UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable share of impressions genuinely cannot be attributed to a demographic, and folding them away would make the buckets sum to less than the campaign's traffic with no indication why.", func() { Example("AGE_RANGE_25_34") })
+	Attribute("dimension", String, "Which breakdown this bucket belongs to. country, hour and day_of_week only when the request names them (#1043).", func() { Enum("age", "gender", "device", "country", "hour", "day_of_week") })
+	Attribute("value", String, "The bucket within that breakdown, as Google's own enum literal (country: the geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable share of impressions genuinely cannot be attributed to a demographic, and folding them away would make the buckets sum to less than the campaign's traffic with no indication why.", func() { Example("AGE_RANGE_25_34") })
 	Attribute("impressions", Int64, "Impressions over the window", func() { Example(12840) })
 	Attribute("clicks", Int64, "Clicks over the window", func() { Example(742) })
 	Attribute("cost_micros", Int64, "Cost over the window in micro-units of the account's native currency", func() { Example(3120000) })
@@ -1626,7 +1626,7 @@ var GoogleAdsAudienceBucket = Type("google-ads-audience-bucket", func() {
 // whole one is how a campaign gets re-targeted on the half of the data that happened to load.
 var GoogleAdsAudience = Type("google-ads-audience", func() {
 	Attribute("window", String, "The reporting window these counters cover", metricsWindowEnum)
-	Attribute("buckets", ArrayOf(GoogleAdsAudienceBucket), "Every bucket across all three breakdowns, discriminated by `dimension`. Ordered by dimension then impressions descending.")
+	Attribute("buckets", ArrayOf(GoogleAdsAudienceBucket), "Every bucket across the breakdowns read (age, gender, device by default; the requested `dimensions` otherwise, #1043), discriminated by `dimension`. Ordered by dimension (in that order) then impressions descending.")
 	// Impressions are unitless and summable WITHIN one dimension, and each dimension covers the
 	// same traffic — so age, gender and device each total to (approximately) the same figure.
 	// Summing ACROSS dimensions triple-counts. Said here because the flat array makes that

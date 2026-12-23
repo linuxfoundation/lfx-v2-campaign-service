@@ -880,8 +880,9 @@ type GetGoogleAdsKeywordsResponseBody struct {
 type GetGoogleAdsAudienceResponseBody struct {
 	// The reporting window these counters cover
 	Window *string `form:"window,omitempty" json:"window,omitempty" xml:"window,omitempty"`
-	// Every bucket across all three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension then impressions descending.
+	// Every bucket across the breakdowns read (age, gender, device by default; the
+	// requested `dimensions` otherwise, #1043), discriminated by `dimension`.
+	// Ordered by dimension (in that order) then impressions descending.
 	Buckets []*GoogleAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
@@ -8168,13 +8169,15 @@ type GoogleAdsKeywordResponseBody struct {
 // GoogleAdsAudienceBucketResponseBody is used to define fields on response
 // body types.
 type GoogleAdsAudienceBucketResponseBody struct {
-	// Which breakdown this bucket belongs to
+	// Which breakdown this bucket belongs to. country, hour and day_of_week only
+	// when the request names them (#1043).
 	Dimension *string `form:"dimension,omitempty" json:"dimension,omitempty" xml:"dimension,omitempty"`
-	// The bucket within that breakdown, as Google's own enum literal.
-	// UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable
-	// share of impressions genuinely cannot be attributed to a demographic, and
-	// folding them away would make the buckets sum to less than the campaign's
-	// traffic with no indication why.
+	// The bucket within that breakdown, as Google's own enum literal (country: the
+	// geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are
+	// real Google values, not read failures — a sizeable share of impressions
+	// genuinely cannot be attributed to a demographic, and folding them away would
+	// make the buckets sum to less than the campaign's traffic with no indication
+	// why.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// Impressions over the window
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
@@ -29397,8 +29400,8 @@ func ValidateGoogleAdsAudienceBucketResponseBody(body *GoogleAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", "body"))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"age", "gender", "device"}))
+		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device" || *body.Dimension == "country" || *body.Dimension == "hour" || *body.Dimension == "day_of_week") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"age", "gender", "device", "country", "hour", "day_of_week"}))
 		}
 	}
 	return
@@ -29430,8 +29433,8 @@ func validateGoogleAdsAudienceBucketResponseBody(body *GoogleAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", path))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"age", "gender", "device"}))
+		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device" || *body.Dimension == "country" || *body.Dimension == "hour" || *body.Dimension == "day_of_week") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"age", "gender", "device", "country", "hour", "day_of_week"}))
 		}
 	}
 	return

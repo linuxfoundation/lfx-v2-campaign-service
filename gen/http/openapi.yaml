@@ -14170,7 +14170,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: get-google-ads-audience lfx-v2-campaign-service-connections
-            description: 'Read Google Ads audience demographics — age, gender and device — for this project''s own campaigns, live from the platform. Scoped to the campaigns this service holds for the project, NOT to the connected ad account, which is a Google Ads customer shared across foundations. A pure read-through; nothing is persisted. The three breakdowns are returned in one array discriminated by `dimension`. Each breakdown covers the SAME traffic independently, so impressions must be totalled within a dimension, never across them. Google''s UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are real unattributed traffic, and hiding them would make the buckets silently under-sum.'
+            description: 'Read Google Ads audience demographics — age, gender and device, or the breakdowns named in `dimensions`, which adds country, hour of day and day of week (#1043) — for this project''s own campaigns, live from the platform. Scoped to the campaigns this service holds for the project, NOT to the connected ad account, which is a Google Ads customer shared across foundations. A pure read-through; nothing is persisted. The three breakdowns are returned in one array discriminated by `dimension`. Each breakdown covers the SAME traffic independently, so impressions must be totalled within a dimension, never across them. Google''s UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are real unattributed traffic, and hiding them would make the buckets silently under-sum.'
             operationId: lfx-v2-campaign-service-connections#get-google-ads-audience
             parameters:
                 - name: window
@@ -14186,6 +14186,22 @@ paths:
                     - last_30_days
                     - this_month
                     - last_month
+                - name: dimensions
+                  in: query
+                  description: The breakdowns to read, 1 to 6 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age, gender, device, exactly as before. country is geographic_view.country_criterion_id (a geo target constant id, e.g. 2840); hour is segments.hour (0-23, the account's time zone); day_of_week is segments.day_of_week (e.g. MONDAY).
+                  required: false
+                  type: array
+                  items:
+                    type: string
+                    enum:
+                        - age
+                        - gender
+                        - device
+                        - country
+                        - hour
+                        - day_of_week
+                  collectionFormat: multi
+                  maxItems: 6
                 - name: project_id
                   in: path
                   description: Project UUID or slug that scopes the connection
@@ -24871,7 +24887,7 @@ definitions:
                 type: array
                 items:
                     $ref: '#/definitions/GoogleAdsAudienceBucket'
-                description: Every bucket across all three breakdowns, discriminated by `dimension`. Ordered by dimension then impressions descending.
+                description: 'Every bucket across the breakdowns read (age, gender, device by default; the requested `dimensions` otherwise, #1043), discriminated by `dimension`. Ordered by dimension (in that order) then impressions descending.'
                 example:
                     - clicks: 742
                       conversions: 31.25
@@ -24975,12 +24991,15 @@ definitions:
                 format: double
             dimension:
                 type: string
-                description: Which breakdown this bucket belongs to
+                description: Which breakdown this bucket belongs to. country, hour and day_of_week only when the request names them (#1043).
                 example: device
                 enum:
                     - age
                     - gender
                     - device
+                    - country
+                    - hour
+                    - day_of_week
             impressions:
                 type: integer
                 description: Impressions over the window
@@ -24988,7 +25007,7 @@ definitions:
                 format: int64
             value:
                 type: string
-                description: The bucket within that breakdown, as Google's own enum literal. UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable share of impressions genuinely cannot be attributed to a demographic, and folding them away would make the buckets sum to less than the campaign's traffic with no indication why.
+                description: 'The bucket within that breakdown, as Google''s own enum literal (country: the geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable share of impressions genuinely cannot be attributed to a demographic, and folding them away would make the buckets sum to less than the campaign''s traffic with no indication why.'
                 example: AGE_RANGE_25_34
         example:
             clicks: 742
