@@ -120,6 +120,13 @@ type metaConfig struct {
 	// Refused when not positive, and while META_SPEND_CAP_ENABLED is not "true" (checkMetaSpendCap);
 	// the client refuses one under 100 USD on a USD account before its first write.
 	SpendCap *float64 `json:"spendCap,omitempty"`
+	// SpecialAdCategories declares a housing, employment or financial campaign (#1029),
+	// meta.NormalizeSpecialAdCategories' rules, and SpecialAdCategoryCountries the countries it is
+	// declared for (empty declares the targeted ones). A category restricts Targeting. Refused while
+	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true" (checkMetaSpecialAdCategories). Null, empty
+	// or absent sends no category.
+	SpecialAdCategories        []string `json:"specialAdCategories,omitempty"`
+	SpecialAdCategoryCountries []string `json:"specialAdCategoryCountries,omitempty"`
 	// BrandSafety is the ad set's brand-safety content filter levels and excluded Publisher Block
 	// Lists (#835), sent in its targeting spec; meta.NormalizeBrandSafety's rules. Refused while
 	// META_BRAND_SAFETY_ENABLED is not "true" (checkMetaBrandSafety). The block list ids name
@@ -1118,6 +1125,11 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaBrandSafety(cfg.BrandSafety); err != nil {
 		return nil, notCreated(err)
 	}
+	// The special ad category gate, its values and the targeting it allows (#1029), before any Meta
+	// request.
+	if err := checkMetaSpecialAdCategories(cfg.SpecialAdCategories, cfg.SpecialAdCategoryCountries, cfg.Targeting); err != nil {
+		return nil, notCreated(err)
+	}
 	// The Advantage+ creative opt-in gate (#831), before any Meta request.
 	if err := checkMetaAdvantageCreative(cfg); err != nil {
 		return nil, notCreated(err)
@@ -1223,6 +1235,9 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		// (#835). Gated above.
 		SpendCap:    cfg.SpendCap,
 		BrandSafety: cfg.BrandSafety,
+		// The special ad category; the client checks it again (#1029). Gated above.
+		SpecialAdCategories:        cfg.SpecialAdCategories,
+		SpecialAdCategoryCountries: cfg.SpecialAdCategoryCountries,
 		// The Advantage+ creative and multi-advertiser settings (#831): none while the flag is off.
 		CreativeEnrollment: metaCreativeEnrollment(cfg),
 		// The creative format as the caller sent it (#550 gap 10); gated above.
@@ -1756,6 +1771,8 @@ func metaRunStatus(status string) (string, error) {
 func metaSnapshotConfig(cfg metaConfig) metaConfig {
 	snapshot := cfg
 	snapshot.GeoTargets = sanitizeSnapshotTexts(cfg.GeoTargets)
+	snapshot.SpecialAdCategories = sanitizeSnapshotTexts(cfg.SpecialAdCategories)
+	snapshot.SpecialAdCategoryCountries = sanitizeSnapshotTexts(cfg.SpecialAdCategoryCountries)
 	snapshot.PixelID = sanitizeSnapshotText(cfg.PixelID)
 	snapshot.DSABeneficiary = sanitizeSnapshotText(cfg.DSABeneficiary)
 	snapshot.DSAPayor = sanitizeSnapshotText(cfg.DSAPayor)
@@ -2198,6 +2215,18 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	if err := checkMetaBrandSafety(bs); err != nil {
+		return err
+	}
+	// The special ad category (#1029): both lists decoded on their own for the same reason.
+	categories, err := decodeMetaStringList(config, "specialAdCategories")
+	if err != nil {
+		return err
+	}
+	categoryCountries, err := decodeMetaStringList(config, "specialAdCategoryCountries")
+	if err != nil {
+		return err
+	}
+	if err := checkMetaSpecialAdCategories(categories, categoryCountries, t); err != nil {
 		return err
 	}
 	// The Advantage+ creative opt-in (#831). A wrong-typed one is refused on its type by
