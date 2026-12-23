@@ -209,6 +209,11 @@ func ToggleRedditAdStatusLfxV2CampaignServiceBriefsPath(projectID string, briefI
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ads/%v/status", projectID, briefID, campaignID, adID)
 }
 
+// ToggleLinkedinCreativeStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status HTTP endpoint.
+func ToggleLinkedinCreativeStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, creativeID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/linkedin-creatives/%v/status", projectID, briefID, campaignID, creativeID)
+}
+
 // ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-reddit-ad-creative HTTP endpoint.
 func ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ads/%v/creative", projectID, briefID, campaignID, adID)

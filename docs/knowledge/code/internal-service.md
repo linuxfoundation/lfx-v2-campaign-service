@@ -3151,3 +3151,13 @@ on a `conflict` one, and reports `targeting` only as `communities` or `keywords`
 `safeErrSummary` of the entry's `Err`; never Reddit's name), and any `unknown` entry records the
 `list_reddit_entities` upstream call as an error, so a Reddit outage that still answers 200 is
 visible; a `conflict` is logged but recorded ok, since Reddit answered.
+
+## LinkedIn per-creative pause/resume (`linkedin_creative_status.go`, cs#982)
+
+`ToggleLinkedinCreativeStatus` serves `toggle-linkedin-creative-status` behind
+`LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`, with the Reddit per-entity lever's If-Match, claim, cooldown
+and record contract and the same record machinery (`writeMetaAdSetRecord`, driven by
+`linkedInCreativePauseRecord`; the noun `linkedInCreativeLeverNoun`, `noListRead`). The record is the
+row's `userPausedCreativeIds` (`model.WithLinkedInUserPausedCreative`). `classifyLinkedInCreativeError`
+maps the dispatcher's sentinels, the in-review refusal to a 409. `toggleCampaignStatus` maps the
+held-creative refusals of a LinkedIn ACTIVATE to 409.

@@ -249,6 +249,14 @@ type ToggleRedditAdStatusRequestBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// ToggleLinkedinCreativeStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP request body.
+type ToggleLinkedinCreativeStatusRequestBody struct {
+	// Desired intendedStatus, in LinkedIn's vocabulary
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
 // ChangeRedditAdCreativeRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
 // endpoint HTTP request body.
@@ -2067,6 +2075,32 @@ type ToggleRedditAdStatusResponseBody struct {
 	// DELIBERATE pause of this ad group or ad, so toggle-campaign-status ACTIVE
 	// leaves it PAUSED; false after a confirmed resume. It is this service's
 	// record, not Reddit's.
+	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
+}
+
+// ToggleLinkedinCreativeStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body.
+type ToggleLinkedinCreativeStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The LinkedIn creative id whose status was addressed (the tail of
+	// urn:li:sponsoredCreative:{id}, as the creative performance read reports it)
+	CreativeID string `form:"creative_id" json:"creative_id" xml:"creative_id"`
+	// The status requested
+	RequestedStatus string `form:"requested_status" json:"requested_status" xml:"requested_status"`
+	// The creative's intendedStatus the pre-write read observed (ACTIVE, PAUSED or
+	// DRAFT).
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// APPLIED — LinkedIn confirmed the change. ALREADY_IN_STATE — the pre-write
+	// read showed the creative already at the requested status, so NOTHING WAS
+	// SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying
+	// the change is unconfirmed.)
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves
+	// it PAUSED; false after a confirmed resume. It is this service's record, not
+	// LinkedIn's.
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 }
 
@@ -6126,6 +6160,103 @@ type ToggleRedditAdStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-reddit-ad-status" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ToggleRedditAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "BadRequest" error.
+type ToggleLinkedinCreativeStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "Conflict" error.
+type ToggleLinkedinCreativeStatusConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ToggleLinkedinCreativeStatusServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ToggleLinkedinCreativeStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ToggleLinkedinCreativeStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "NotFound" error.
+type ToggleLinkedinCreativeStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusPreconditionFailedResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "PreconditionFailed" error.
+type ToggleLinkedinCreativeStatusPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint HTTP response body for the
+// "PreconditionRequired" error.
+type ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleLinkedinCreativeStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ToggleLinkedinCreativeStatusUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -11705,6 +11836,21 @@ func NewToggleRedditAdStatusResponseBody(res *lfxv2campaignservicebriefs.RedditE
 	return body
 }
 
+// NewToggleLinkedinCreativeStatusResponseBody builds the HTTP response body
+// from the result of the "toggle-linkedin-creative-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusResponseBody(res *lfxv2campaignservicebriefs.LinkedinCreativeStatusChange) *ToggleLinkedinCreativeStatusResponseBody {
+	body := &ToggleLinkedinCreativeStatusResponseBody{
+		CampaignID:         res.CampaignID,
+		CreativeID:         res.CreativeID,
+		RequestedStatus:    res.RequestedStatus,
+		PreviousStatus:     res.PreviousStatus,
+		Outcome:            res.Outcome,
+		DeliberatelyPaused: res.DeliberatelyPaused,
+	}
+	return body
+}
+
 // NewChangeRedditAdCreativeResponseBody builds the HTTP response body from the
 // result of the "change-reddit-ad-creative" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -16044,6 +16190,106 @@ func NewToggleRedditAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebr
 	return body
 }
 
+// NewToggleLinkedinCreativeStatusBadRequestResponseBody builds the HTTP
+// response body from the result of the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ToggleLinkedinCreativeStatusBadRequestResponseBody {
+	body := &ToggleLinkedinCreativeStatusBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusConflictResponseBody builds the HTTP response
+// body from the result of the "toggle-linkedin-creative-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ToggleLinkedinCreativeStatusConflictResponseBody {
+	body := &ToggleLinkedinCreativeStatusConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusServiceUnavailableResponseBody builds the
+// HTTP response body from the result of the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ToggleLinkedinCreativeStatusServiceUnavailableResponseBody {
+	body := &ToggleLinkedinCreativeStatusServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ToggleLinkedinCreativeStatusInternalServerErrorResponseBody {
+	body := &ToggleLinkedinCreativeStatusInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusNotFoundResponseBody builds the HTTP response
+// body from the result of the "toggle-linkedin-creative-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ToggleLinkedinCreativeStatusNotFoundResponseBody {
+	body := &ToggleLinkedinCreativeStatusNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody {
+	body := &ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusPreconditionFailedResponseBody builds the
+// HTTP response body from the result of the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *ToggleLinkedinCreativeStatusPreconditionFailedResponseBody {
+	body := &ToggleLinkedinCreativeStatusPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusPreconditionRequiredResponseBody builds the
+// HTTP response body from the result of the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody {
+	body := &ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleLinkedinCreativeStatusUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleLinkedinCreativeStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ToggleLinkedinCreativeStatusUnauthorizedResponseBody {
+	body := &ToggleLinkedinCreativeStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewChangeRedditAdCreativeBadRequestResponseBody builds the HTTP response
 // body from the result of the "change-reddit-ad-creative" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -18816,6 +19062,23 @@ func NewToggleRedditAdStatusPayload(body *ToggleRedditAdStatusRequestBody, proje
 	return v
 }
 
+// NewToggleLinkedinCreativeStatusPayload builds a
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// endpoint payload.
+func NewToggleLinkedinCreativeStatusPayload(body *ToggleLinkedinCreativeStatusRequestBody, projectID string, briefID string, campaignID string, creativeID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload {
+	v := &lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload{
+		Status: *body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.CreativeID = creativeID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
 // NewChangeRedditAdCreativePayload builds a lfx-v2-campaign-service-briefs
 // service change-reddit-ad-creative endpoint payload.
 func NewChangeRedditAdCreativePayload(body *ChangeRedditAdCreativeRequestBody, projectID string, briefID string, campaignID string, adID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload {
@@ -19624,6 +19887,20 @@ func ValidateToggleRedditAdGroupStatusRequestBody(body *ToggleRedditAdGroupStatu
 // ValidateToggleRedditAdStatusRequestBody runs the validations defined on
 // ToggleRedditAdStatusRequestBody
 func ValidateToggleRedditAdStatusRequestBody(body *ToggleRedditAdStatusRequestBody) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	return
+}
+
+// ValidateToggleLinkedinCreativeStatusRequestBody runs the validations defined
+// on ToggleLinkedinCreativeStatusRequestBody
+func ValidateToggleLinkedinCreativeStatusRequestBody(body *ToggleLinkedinCreativeStatusRequestBody) (err error) {
 	if body.Status == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
 	}

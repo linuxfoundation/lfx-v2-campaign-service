@@ -1210,6 +1210,14 @@ const (
 	// UNVERIFIED request shape off the live ad account until a paused probe campaign confirms it.
 	EnvLinkedInAdsScheduleUpdateEnabled = "LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED"
 
+	// EnvLinkedInAdsCreativeStatusEnabled opts a deployment IN to the per-creative pause/resume
+	// lever (cs#982, LinkedIn brief item LC1): toggle-linkedin-creative-status, one PARTIAL_UPDATE of
+	// ONE creative's intendedStatus. Only the exact value "true" enables it; otherwise it answers 400
+	// before anything is read or written. A campaign resume honours a deliberate-pause record
+	// whatever this says, so turning it off never re-activates a creative an operator paused. It
+	// keeps an UNVERIFIED request shape off the live ad account until a paused probe confirms it.
+	EnvLinkedInAdsCreativeStatusEnabled = "LINKEDIN_ADS_CREATIVE_STATUS_ENABLED"
+
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.
 	// Only the exact value "true" enables it; unset or any other value fails closed, and a create
