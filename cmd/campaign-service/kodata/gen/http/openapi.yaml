@@ -2680,7 +2680,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: create-campaigns lfx-v2-campaign-service-briefs
-            description: 'Create campaigns across the selected platforms (async -> job). Besides the request-shape 400s (an unknown or duplicate platform, new_version on a platform that does not support it, and the like), two dispatch-time rules are refused synchronously, before any job exists. (1) An email campaign that asks for an A/B test (hubspotConfig.abTestEnabled) from a source email set to send based on recipients'' time zones, which HubSpot does not allow together: 409 with reason=ab_test_unsupported_send_type; the remedy is to pick a different source email or turn the A/B test off. (2) A Reddit config that names a stored creative asset it cannot use, decided from the config alone: redditConfig.imageAssetId together with imageUrl or postUrl, an imageAssetId that is not a UUID, or imageAssetId while signed creative-asset URLs are not configured (''stored creative assets are not enabled for Reddit; supply imageUrl''): 400 with that message. A redditConfig.excludedSubreddits or excludedGeoTargets that breaks its rules, or is sent while REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see the config attribute). So is a redditConfig.excludedSubCountryGeoTargets that breaks its rules, or is sent while REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is off (#865). So is a redditConfig.negativeKeywords that breaks its rules, comes without keywords or with subreddits, or is sent while REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is off (#901). So is a redditConfig.placements, platforms or expandTargeting that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a redditConfig.allowComments that is not a boolean, is sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a redditConfig.bidding with strategy targetCost or costCap that has no bidAmount, has objective video_views, or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off (#854). So is a redditConfig.trafficGoal that is not CLICKS or LANDING_PAGE_VISIT, is sent with an objective other than traffic, or is sent while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off (#856). So is a redditConfig.eventTrackers that is not a non-empty array of CLICK or VIEW trackers with https URLs, or is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with more than 5 variants or a blank or over-long variant headline (#549). So, while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a redditConfig.subreddits entry Reddit''s GET /targeting/communities does not list, or an interests entry that is neither a GET /targeting/interests id nor exactly one interest name: that check reads Reddit, fails open when the read cannot run, and is repeated at dispatch fail-closed, before anything is created; resolved creates send Reddit''s community spelling and interest ids. So is a twitterConfig.geoTargets, languages, keywords, interestIds, conversationTopics, platforms, devices, ageBucket or gender that breaks its rules, or is sent while TWITTER_CREATE_TARGETING_ENABLED is off (#564). So is a twitterConfig.audienceExpansion outside BROAD, DEFINED and EXPANDED, or sent while TWITTER_AUDIENCE_EXPANSION_ENABLED is off (#564 gap 11). So is a twitterConfig.followerLookalikeUserIds that breaks its rules, or is sent while TWITTER_FOLLOWER_LOOKALIKES_ENABLED is off (#564 gap 4c). So is a twitterConfig.variants list that breaks its rules, or is sent while TWITTER_TWEET_VARIANTS_ENABLED is off (#564 gap 10). So is a twitterConfig.card that breaks its rules, or is sent while TWITTER_WEBSITE_CARD_ENABLED is off (#564 gap 6). So is a twitterConfig.videoAssetId that breaks its rules, or is sent while TWITTER_VIDEO_ENABLED is off (#564 gap 7). So is a microsoftConfig.sitelinks or callouts list that breaks its rules, or is sent while MICROSOFT_AD_EXTENSIONS_ENABLED is off (#563). So is a microsoftConfig.negativeKeywords list that breaks its rules or is sent while MICROSOFT_CREATE_NEGATIVE_KEYWORDS_ENABLED is off (see the config attribute). So is a microsoftConfig.headlines, descriptions, path1 or path2 that breaks its rules or is sent while MICROSOFT_AD_COPY_ENABLED is off. GOOGLE ADS SHARED-ACCOUNT INPUTS: a googleAdsConfig that sets any input naming an existing audience, user list, custom segment, shared negative keyword list or conversion action on the Google Ads account (demandGenAudience or an audience on any demandGenAdGroups entry; audienceSegments, customAudiences, customAffinities, excludedAudienceSegments or combinedAudiences, on the campaign or on any displayAdGroups entry; audienceSegments on any adGroups entry; campaignAudienceSegments (Search campaign-level observed user lists); performanceMaxAudienceSignal; sharedNegativeKeywordLists; conversionActions, demandGenDemographics.audienceSegments, demandGenDemographics.customAudiences, and the same two lists in any demandGenAdGroups entry''s demographics; any non-empty value, whitespace included, on any channel, Search audienceSegments included; demandGenDemographics without audienceSegments or customAudiences is not gated, as its Audience is new and names no existing account resource) requires the caller to hold global_marketing_ops on this project, checked once per request before any job exists: 403 naming the gated fields when they do not, 503 when the check cannot be made (project lookup or authorization service unavailable). The gateway admits every campaign_manager, which includes foundation executive directors, and those resources belong to the Google Ads account every foundation shares. The same check, made once with the Google one, covers linkedInConfig.targeting audienceMatchingSegments and dynamicSegments, included or excluded, and linkedInConfig.conversions (#552): they name ad segments and conversion rules on the LinkedIn ad account, and the LF system account is the fallback connection of every project without its own. META CREATIVE OPTIONS: metaConfig.callToAction outside its allow-list, metaConfig.conversionEvent outside its allow-list or on an objective other than conversions, or either one while its deployment flag (META_CALL_TO_ACTION_ENABLED, META_CONVERSION_EVENT_ENABLED) is not "true", is a synchronous 400 "invalid campaign config: metaConfig.callToAction..." or "invalid campaign config: metaConfig.conversionEvent...". Likewise metaConfig.optimizationGoal outside LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic, LANDING_PAGE_VIEWS with manual bidding, or the field while META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not "true". So is a metaConfig.attributionSetting (#964: the conversions ad set''s attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1, engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective other than conversions, with another combination, or while META_ATTRIBUTION_SETTING_ENABLED is not "true". So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account''s time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a metaConfig.spendCap (#835: the campaign''s spend_cap, in whole units of the ad account''s currency like budget) that is not a positive number, or sent while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under Meta''s 100 USD minimum, or one finer than the currency''s minor unit, or one at or above Meta''s remove-the-cap value 922337203685478 minor units, fails the job before anything is created. So is a metaConfig.specialAdCategories (#1029: HOUSING, EMPLOYMENT or FINANCIAL_PRODUCTS_SERVICES, sent as the campaign''s special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as special_ad_category_country; omitted, the targeted countries) with another value, countries without a category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, behaviors, workPositions, cities or advantageAudience true), or either sent while META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a targeted one, or a lookalike or other audience Meta does not allow for the category, fail the job before anything is created. So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta''s FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, at most 200), sent in the ad set''s targeting, that breaks those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an excluded list id that is not a block list of the ad account fails the job before anything is created. So is a metaConfig.advantageCreative that is not a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on every Meta creative sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser ads OPT_OUT, at create only. So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read before anything is created (another Page''s or an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects reddit-ads requires global_marketing_ops on this project in the same single check, with the same 403 and 503; the custom audiences belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects twitter-ads requires global_marketing_ops on this project in the same single check; those audiences belong to the LF X ad account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups entry (any non-empty list), on a create that selects microsoft-ads requires global_marketing_ops on this project in the same single check; those remarketing lists, negative keyword lists and conversion goals belong to the LF Microsoft Advertising account. A remarketing list input that breaks its rules, or is sent while MICROSOFT_AUDIENCES_ENABLED is not "true", is a synchronous 400 too (see the config attribute). So is a microsoftConfig.excludedGeoTargets, proximityTargets or languages that breaks its rules or is sent while MICROSOFT_CREATE_TARGETING_ENABLED is not "true". So is a microsoftConfig.searchPartners that is not a boolean or is sent while MICROSOFT_SEARCH_NETWORK_ENABLED is not "true". So is a microsoftConfig.adSchedules that breaks its rules or is sent while MICROSOFT_AD_SCHEDULE_ENABLED is not "true". So is a microsoftConfig.deviceBidAdjustments, ageBidAdjustments or genderBidAdjustments that breaks its rules or is sent while MICROSOFT_BID_ADJUSTMENTS_ENABLED is not "true". So is a microsoftConfig.sharedNegativeKeywordListIds that breaks its rules or is sent while MICROSOFT_SHARED_NEGATIVE_LISTS_ENABLED is not "true". So is a microsoftConfig.structuredSnippets that breaks its rules or is sent while MICROSOFT_STRUCTURED_SNIPPETS_ENABLED is not "true". So is a microsoftConfig.logoAssetId or logoBusinessName that breaks its rules or is sent while MICROSOFT_LOGO_EXTENSION_ENABLED is not "true". So is a microsoftConfig.conversionGoalIds, or a microsoftConfig.bidding strategy "maxConversions" or "targetCpa", that breaks its rules or is sent while MICROSOFT_CONVERSION_GOALS_ENABLED is not "true". So is a microsoftConfig.adGroups that breaks its rules (a group''s display URL is checked against the brief) or is sent while MICROSOFT_AD_GROUPS_ENABLED is not "true". An X custom audience list is also refused synchronously with 400 "invalid campaign config: twitterConfig.<field>: ..." when it is not an array of strings, when an id is not 1-32 letters or digits, repeats, or is in both lists, when a list holds more than 60 ids or the X targeting lists together name more than 60 criteria, and when TWITTER_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. When both platforms'' inputs are refused, the 403 names each platform''s fields in its own sentence. A Reddit custom audience list is also refused synchronously with 400 "invalid campaign config: redditConfig.<field>: ..." when it is not an array of strings, when an id is not 1-64 letters, digits, underscores or single dots between them, repeats, or is in both lists, when a list holds more than 100 ids, and when REDDIT_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every foundation shares, and a metaConfig.leadFormId (any value but null or "") names an Instant Form of the connection''s Page, the shared LF Page for every project without its own connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared ad account (#835); each requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); age, gender and advantageAudience are not gated. An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block that sets only targeting.locales, targeting.devicePlatforms, targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, targeting.workPositions or targeting.userOs needs META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, META_BEHAVIOR_TARGETING_ENABLED or META_OS_TARGETING_ENABLED instead, and any of those lists while its flag is not "true", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs value outside Meta''s documented user_os formats, a version of one OS family with the other family, userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous 400 too. Every targeting.regions and targeting.cities key is looked up before anything is created; one whose country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA disclosures fails the job with nothing created. An invalid per-platform `bidding` object (see the config attribute) is also refused synchronously, with 400 "invalid campaign config: <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc) and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are immediately eligible for the bid lever, and eligibility follows the platform''s current strategy. Every other dispatch failure, including an imageAssetId that does not exist for this brief, still arrives later, as the job''s own result. That includes a Search googleAdsConfig.sharedNegativeKeywordLists entry that is not an ENABLED NEGATIVE_KEYWORDS shared set of the connected Google Ads account (#548). One read-only GAQL query reads every named list''s shared_set.type and status before anything is created. A NEGATIVE_PLACEMENTS, BRANDS or other set, a REMOVED set or a set not in the account is refused in the job''s Google Ads error, which names the set id and, for a set of another known type, that type. A read that fails stops the create too, with nothing created.'
+            description: 'Create campaigns across the selected platforms (async -> job). Besides the request-shape 400s (an unknown or duplicate platform, new_version on a platform that does not support it, and the like), two dispatch-time rules are refused synchronously, before any job exists. (1) An email campaign that asks for an A/B test (hubspotConfig.abTestEnabled) from a source email set to send based on recipients'' time zones, which HubSpot does not allow together: 409 with reason=ab_test_unsupported_send_type; the remedy is to pick a different source email or turn the A/B test off. (2) A Reddit config that names a stored creative asset it cannot use, decided from the config alone: redditConfig.imageAssetId together with imageUrl or postUrl, an imageAssetId that is not a UUID, or imageAssetId while signed creative-asset URLs are not configured (''stored creative assets are not enabled for Reddit; supply imageUrl''): 400 with that message. A redditConfig.excludedSubreddits or excludedGeoTargets that breaks its rules, or is sent while REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see the config attribute). So is a redditConfig.excludedSubCountryGeoTargets that breaks its rules, or is sent while REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is off (#865). So is a redditConfig.negativeKeywords that breaks its rules, comes without keywords or with subreddits, or is sent while REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is off (#901). So is a redditConfig.placements, platforms or expandTargeting that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a redditConfig.allowComments that is not a boolean, is sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a redditConfig.bidding with strategy targetCost or costCap that has no bidAmount, has objective video_views, or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off (#854). So is a redditConfig.trafficGoal that is not CLICKS or LANDING_PAGE_VISIT, is sent with an objective other than traffic, or is sent while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off (#856). So is a redditConfig.eventTrackers that is not a non-empty array of CLICK or VIEW trackers with https URLs, or is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with more than 5 variants or a blank or over-long variant headline (#549). So, while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a redditConfig.subreddits entry Reddit''s GET /targeting/communities does not list, or an interests entry that is neither a GET /targeting/interests id nor exactly one interest name: that check reads Reddit, fails open when the read cannot run, and is repeated at dispatch fail-closed, before anything is created; resolved creates send Reddit''s community spelling and interest ids. So is a twitterConfig.geoTargets, languages, keywords, interestIds, conversationTopics, platforms, devices, ageBucket or gender that breaks its rules, or is sent while TWITTER_CREATE_TARGETING_ENABLED is off (#564). So is a twitterConfig.audienceExpansion outside BROAD, DEFINED and EXPANDED, or sent while TWITTER_AUDIENCE_EXPANSION_ENABLED is off (#564 gap 11). So is a twitterConfig.followerLookalikeUserIds that breaks its rules, or is sent while TWITTER_FOLLOWER_LOOKALIKES_ENABLED is off (#564 gap 4c). So is a twitterConfig.variants list that breaks its rules, or is sent while TWITTER_TWEET_VARIANTS_ENABLED is off (#564 gap 10). So is a twitterConfig.card that breaks its rules, or is sent while TWITTER_WEBSITE_CARD_ENABLED is off (#564 gap 6). So is a twitterConfig.videoAssetId that breaks its rules, or is sent while TWITTER_VIDEO_ENABLED is off (#564 gap 7). So is a microsoftConfig.sitelinks or callouts list that breaks its rules, or is sent while MICROSOFT_AD_EXTENSIONS_ENABLED is off (#563). So is a microsoftConfig.negativeKeywords list that breaks its rules or is sent while MICROSOFT_CREATE_NEGATIVE_KEYWORDS_ENABLED is off (see the config attribute). So is a microsoftConfig.headlines, descriptions, path1 or path2 that breaks its rules or is sent while MICROSOFT_AD_COPY_ENABLED is off. GOOGLE ADS SHARED-ACCOUNT INPUTS: a googleAdsConfig that sets any input naming an existing audience, user list, custom segment, shared negative keyword list or conversion action on the Google Ads account (demandGenAudience or an audience on any demandGenAdGroups entry; audienceSegments, customAudiences, customAffinities, excludedAudienceSegments or combinedAudiences, on the campaign or on any displayAdGroups entry; audienceSegments on any adGroups entry; campaignAudienceSegments (Search campaign-level observed user lists); performanceMaxAudienceSignal; sharedNegativeKeywordLists; conversionActions, demandGenDemographics.audienceSegments, demandGenDemographics.customAudiences, and the same two lists in any demandGenAdGroups entry''s demographics; any non-empty value, whitespace included, on any channel, Search audienceSegments included; demandGenDemographics without audienceSegments or customAudiences is not gated, as its Audience is new and names no existing account resource) requires the caller to hold global_marketing_ops on this project, checked once per request before any job exists: 403 naming the gated fields when they do not, 503 when the check cannot be made (project lookup or authorization service unavailable). The gateway admits every campaign_manager, which includes foundation executive directors, and those resources belong to the Google Ads account every foundation shares. The same check, made once with the Google one, covers linkedInConfig.targeting audienceMatchingSegments and dynamicSegments, included or excluded, and linkedInConfig.conversions (#552): they name ad segments and conversion rules on the LinkedIn ad account, and the LF system account is the fallback connection of every project without its own. META CREATIVE OPTIONS: metaConfig.callToAction outside its allow-list, metaConfig.conversionEvent outside its allow-list or on an objective other than conversions, or either one while its deployment flag (META_CALL_TO_ACTION_ENABLED, META_CONVERSION_EVENT_ENABLED) is not "true", is a synchronous 400 "invalid campaign config: metaConfig.callToAction..." or "invalid campaign config: metaConfig.conversionEvent...". Likewise metaConfig.optimizationGoal outside LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic, LANDING_PAGE_VIEWS with manual bidding, or the field while META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not "true". So is a metaConfig.attributionSetting (#964: the conversions ad set''s attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1, engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective other than conversions, with another combination, or while META_ATTRIBUTION_SETTING_ENABLED is not "true". So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account''s time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a metaConfig.spendCap (#835: the campaign''s spend_cap, in whole units of the ad account''s currency like budget) that is not a positive number, or sent while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under Meta''s 100 USD minimum, or one finer than the currency''s minor unit, or one at or above Meta''s remove-the-cap value 922337203685478 minor units, fails the job before anything is created. So is a metaConfig.specialAdCategories (#1029: HOUSING, EMPLOYMENT or FINANCIAL_PRODUCTS_SERVICES, sent as the campaign''s special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as special_ad_category_country; omitted, the targeted countries) with another value, countries without a category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, behaviors, workPositions, cities or advantageAudience true), or either sent while META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a targeted one, or a lookalike or other audience Meta does not allow for the category, fail the job before anything is created. So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta''s FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, at most 200), sent in the ad set''s targeting, that breaks those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an excluded list id that is not a block list of the ad account fails the job before anything is created. So is a metaConfig.advantageCreative that is not a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on every Meta creative sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser ads OPT_OUT, at create only. So is a metaConfig.advantagePlacements (#1037: Meta chooses among all placements) that is not a boolean, or true beside a placements entry or while META_ADVANTAGE_PLACEMENTS_ENABLED is not "true". So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read before anything is created (another Page''s or an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects reddit-ads requires global_marketing_ops on this project in the same single check, with the same 403 and 503; the custom audiences belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects twitter-ads requires global_marketing_ops on this project in the same single check; those audiences belong to the LF X ad account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups entry (any non-empty list), on a create that selects microsoft-ads requires global_marketing_ops on this project in the same single check; those remarketing lists, negative keyword lists and conversion goals belong to the LF Microsoft Advertising account. A remarketing list input that breaks its rules, or is sent while MICROSOFT_AUDIENCES_ENABLED is not "true", is a synchronous 400 too (see the config attribute). So is a microsoftConfig.excludedGeoTargets, proximityTargets or languages that breaks its rules or is sent while MICROSOFT_CREATE_TARGETING_ENABLED is not "true". So is a microsoftConfig.searchPartners that is not a boolean or is sent while MICROSOFT_SEARCH_NETWORK_ENABLED is not "true". So is a microsoftConfig.adSchedules that breaks its rules or is sent while MICROSOFT_AD_SCHEDULE_ENABLED is not "true". So is a microsoftConfig.deviceBidAdjustments, ageBidAdjustments or genderBidAdjustments that breaks its rules or is sent while MICROSOFT_BID_ADJUSTMENTS_ENABLED is not "true". So is a microsoftConfig.sharedNegativeKeywordListIds that breaks its rules or is sent while MICROSOFT_SHARED_NEGATIVE_LISTS_ENABLED is not "true". So is a microsoftConfig.structuredSnippets that breaks its rules or is sent while MICROSOFT_STRUCTURED_SNIPPETS_ENABLED is not "true". So is a microsoftConfig.logoAssetId or logoBusinessName that breaks its rules or is sent while MICROSOFT_LOGO_EXTENSION_ENABLED is not "true". So is a microsoftConfig.conversionGoalIds, or a microsoftConfig.bidding strategy "maxConversions" or "targetCpa", that breaks its rules or is sent while MICROSOFT_CONVERSION_GOALS_ENABLED is not "true". So is a microsoftConfig.adGroups that breaks its rules (a group''s display URL is checked against the brief) or is sent while MICROSOFT_AD_GROUPS_ENABLED is not "true". An X custom audience list is also refused synchronously with 400 "invalid campaign config: twitterConfig.<field>: ..." when it is not an array of strings, when an id is not 1-32 letters or digits, repeats, or is in both lists, when a list holds more than 60 ids or the X targeting lists together name more than 60 criteria, and when TWITTER_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. When both platforms'' inputs are refused, the 403 names each platform''s fields in its own sentence. A Reddit custom audience list is also refused synchronously with 400 "invalid campaign config: redditConfig.<field>: ..." when it is not an array of strings, when an id is not 1-64 letters, digits, underscores or single dots between them, repeats, or is in both lists, when a list holds more than 100 ids, and when REDDIT_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every foundation shares, and a metaConfig.leadFormId (any value but null or "") names an Instant Form of the connection''s Page, the shared LF Page for every project without its own connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared ad account (#835); each requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); age, gender and advantageAudience are not gated. An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block that sets only targeting.locales, targeting.devicePlatforms, targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, targeting.workPositions or targeting.userOs needs META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, META_BEHAVIOR_TARGETING_ENABLED or META_OS_TARGETING_ENABLED instead, and any of those lists while its flag is not "true", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs value outside Meta''s documented user_os formats, a version of one OS family with the other family, userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous 400 too. Every targeting.regions and targeting.cities key is looked up before anything is created; one whose country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA disclosures fails the job with nothing created. An invalid per-platform `bidding` object (see the config attribute) is also refused synchronously, with 400 "invalid campaign config: <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc) and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are immediately eligible for the bid lever, and eligibility follows the platform''s current strategy. Every other dispatch failure, including an imageAssetId that does not exist for this brief, still arrives later, as the job''s own result. That includes a Search googleAdsConfig.sharedNegativeKeywordLists entry that is not an ENABLED NEGATIVE_KEYWORDS shared set of the connected Google Ads account (#548). One read-only GAQL query reads every named list''s shared_set.type and status before anything is created. A NEGATIVE_PLACEMENTS, BRANDS or other set, a REMOVED set or a set not in the account is refused in the job''s Google Ads error, which names the set id and, for a set of another known type, that type. A read that fails stops the create too, with nothing created.'
             operationId: lfx-v2-campaign-service-briefs#create-campaigns
             parameters:
                 - name: project_id
@@ -4349,6 +4349,204 @@ paths:
                     description: 'PreconditionRequired: If-Match header required'
                     schema:
                         $ref: '#/definitions/PreconditionRequiredError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-schedules:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-ad-schedules lfx-v2-campaign-service-briefs
+            description: 'Read a Google Ads campaign''s AD SCHEDULE (C18 / G30, #1079): its intervals and whether update-google-ad-schedules accepts it. Two GAQL reads; nothing is persisted and nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-ad-schedules
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleAdSchedules'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - channel_type
+                            - ad_schedules
+                            - editable
+                            - bid_modifier_allowed
+                            - added
+                            - removed
+                            - updated
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
+        put:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-ad-schedules lfx-v2-campaign-service-briefs
+            description: 'Set a live Google Ads campaign''s AD SCHEDULE (C18 / G30, #1079). Days and times are in the ad account''s time zone and are sent unchanged. ad_schedules is the full new list; [] over raw HTTP, or clear_ad_schedules true, removes every interval so the campaign serves around the clock. Intervals follow the create path (googleAdsConfig.adSchedules): no overlaps on a day, at most 6 per day and 42 in all, an end after the start, and a bid_modifier of 0.1..10.0 (none on Demand Gen). The list is the full new schedule: a kept interval sent without bid_modifier has its adjustment cleared. The current criteria are read, and what to remove, which kept intervals change only their bid modifier, and what to create are sent in ONE atomic campaignCriteria:mutate (removes first). Search, Display, Performance Max and Demand Gen. Every other criterion is left as it is. A campaign already serving exactly as asked is answered with no write; otherwise the schedule is read again after the write and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: an interval that breaks the rules, a bid modifier on Demand Gen, Google''s definite refusal, or while GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED is not "true" (before Google is contacted). **409** also when the campaign was not created by this service, is REMOVED in Google Ads, is a channel this service does not create, holds an interval that is not ENABLED, is Demand Gen with an interval adjusted in Google Ads, or Google did not report its status or channel; nothing was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read after the write does not show it: read the ad schedule again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-ad-schedules
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: Update-Google-Ad-SchedulesRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesRequestBody'
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleAdSchedules'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - channel_type
+                            - ad_schedules
+                            - editable
+                            - bid_modifier_allowed
+                            - added
+                            - removed
+                            - updated
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
                         required:
                             - code
                             - message
@@ -26603,6 +26801,159 @@ definitions:
         required:
             - code
             - message
+    GoogleAdScheduleInterval:
+        title: GoogleAdScheduleInterval
+        type: object
+        properties:
+            bid_modifier:
+                type: number
+                description: Optional bid adjustment for the interval, 0.1..10.0. Absent means none. Not accepted on Demand Gen.
+                example: 1.2
+                format: double
+                minimum: 0.1
+                maximum: 10
+            day_of_week:
+                type: string
+                description: MONDAY..SUNDAY (case-insensitive on input).
+                example: MONDAY
+                maxLength: 9
+            end_hour:
+                type: integer
+                description: 1..24; 24 is midnight at the end of the day, with end_minute 0.
+                example: 17
+                format: int64
+                minimum: 1
+                maximum: 24
+            end_minute:
+                type: integer
+                description: 0, 15, 30 or 45
+                example: 0
+                enum:
+                    - 0
+                    - 15
+                    - 30
+                    - 45
+                format: int64
+            start_hour:
+                type: integer
+                description: 0..23
+                example: 9
+                format: int64
+                minimum: 0
+                maximum: 23
+            start_minute:
+                type: integer
+                description: 0, 15, 30 or 45
+                example: 0
+                enum:
+                    - 0
+                    - 15
+                    - 30
+                    - 45
+                format: int64
+        description: One ad schedule interval. Days and times are in the Google Ads account's time zone, as Google applies them; they are sent unchanged, not converted from the caller's time zone.
+        example:
+            bid_modifier: 1.2
+            day_of_week: MONDAY
+            end_hour: 17
+            end_minute: 0
+            start_hour: 9
+            start_minute: 0
+        required:
+            - day_of_week
+            - start_hour
+            - start_minute
+            - end_hour
+            - end_minute
+    GoogleAdSchedules:
+        title: GoogleAdSchedules
+        type: object
+        properties:
+            ad_schedules:
+                type: array
+                items:
+                    $ref: '#/definitions/GoogleAdScheduleInterval'
+                description: The intervals, sorted by day (MONDAY first) then start. Empty means the campaign serves around the clock. After a change it is the campaign read again.
+                example:
+                    - bid_modifier: 1.2
+                      day_of_week: MONDAY
+                      end_hour: 17
+                      end_minute: 0
+                      start_hour: 9
+                      start_minute: 0
+                    - bid_modifier: 1.2
+                      day_of_week: MONDAY
+                      end_hour: 17
+                      end_minute: 0
+                      start_hour: 9
+                      start_minute: 0
+            added:
+                type: integer
+                description: On a change, how many intervals were created. 0 on a read and when nothing changed.
+                example: 1
+                format: int64
+            bid_modifier_allowed:
+                type: boolean
+                description: 'Whether intervals may carry a bid_modifier: false on Demand Gen.'
+                example: true
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            channel_type:
+                type: string
+                description: Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN, PERFORMANCE_MAX, ...).
+                example: SEARCH
+            editable:
+                type: boolean
+                description: 'Whether update-google-ad-schedules accepts this campaign: false when it was not created by this service, is removed, is a channel this service does not create, or holds an interval that is not ENABLED, or is Demand Gen with an interval adjusted in Google Ads.'
+                example: true
+            platform_campaign_id:
+                type: string
+                description: Google's campaign id
+                example: "21345678901"
+            removed:
+                type: integer
+                description: On a change, how many intervals were removed. 0 on a read and when nothing changed.
+                example: 1
+                format: int64
+            updated:
+                type: integer
+                description: On a change, how many kept intervals had their bid modifier changed. 0 on a read and when nothing changed.
+                example: 0
+                format: int64
+        example:
+            ad_schedules:
+                - bid_modifier: 1.2
+                  day_of_week: MONDAY
+                  end_hour: 17
+                  end_minute: 0
+                  start_hour: 9
+                  start_minute: 0
+                - bid_modifier: 1.2
+                  day_of_week: MONDAY
+                  end_hour: 17
+                  end_minute: 0
+                  start_hour: 9
+                  start_minute: 0
+            added: 1
+            bid_modifier_allowed: true
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            channel_type: SEARCH
+            editable: true
+            platform_campaign_id: "21345678901"
+            removed: 1
+            updated: 0
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - channel_type
+            - ad_schedules
+            - editable
+            - bid_modifier_allowed
+            - added
+            - removed
+            - updated
     GoogleAdStatusChange:
         title: GoogleAdStatusChange
         type: object
@@ -27890,7 +28241,7 @@ definitions:
                 example: false
             strategy:
                 type: string
-                description: 'The create path''s name for the strategy: target-cpa for maximize conversions with a target CPA, target-roas for maximize conversion value with a target ROAS. Absent for a strategy the create path does not offer, or a portfolio strategy.'
+                description: 'The create path''s name for the strategy: target-cpa for maximize conversions with a target CPA, target-roas for maximize conversion value with a target ROAS. Absent for a strategy update-google-bid-strategy does not offer (target impression share is create-only), or a portfolio strategy.'
                 example: target-cpa
                 enum:
                     - manual-cpc
@@ -32188,6 +32539,61 @@ definitions:
                 geolocations:
                     - US
                     - CA
+    LfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesRequestBody:
+        title: LfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesRequestBody
+        type: object
+        properties:
+            ad_schedules:
+                type: array
+                items:
+                    $ref: '#/definitions/GoogleAdScheduleInterval'
+                description: The full list of intervals.
+                example:
+                    - bid_modifier: 1.2
+                      day_of_week: MONDAY
+                      end_hour: 17
+                      end_minute: 0
+                      start_hour: 9
+                      start_minute: 0
+                    - bid_modifier: 1.2
+                      day_of_week: MONDAY
+                      end_hour: 17
+                      end_minute: 0
+                      start_hour: 9
+                      start_minute: 0
+                    - bid_modifier: 1.2
+                      day_of_week: MONDAY
+                      end_hour: 17
+                      end_minute: 0
+                      start_hour: 9
+                      start_minute: 0
+                maxItems: 42
+            clear_ad_schedules:
+                type: boolean
+                description: True to remove every interval so the campaign serves around the clock. Use it rather than an empty ad_schedules from a generated client, which drops an empty list. Refused (400) together with a non-empty ad_schedules.
+                default: false
+                example: false
+        example:
+            ad_schedules:
+                - bid_modifier: 1.2
+                  day_of_week: MONDAY
+                  end_hour: 17
+                  end_minute: 0
+                  start_hour: 9
+                  start_minute: 0
+                - bid_modifier: 1.2
+                  day_of_week: MONDAY
+                  end_hour: 17
+                  end_minute: 0
+                  start_hour: 9
+                  start_minute: 0
+                - bid_modifier: 1.2
+                  day_of_week: MONDAY
+                  end_hour: 17
+                  end_minute: 0
+                  start_hour: 9
+                  start_minute: 0
+            clear_ad_schedules: false
     LfxV2CampaignServiceBriefsUpdateGoogleBidStrategyRequestBody:
         title: LfxV2CampaignServiceBriefsUpdateGoogleBidStrategyRequestBody
         type: object

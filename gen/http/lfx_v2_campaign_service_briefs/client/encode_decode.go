@@ -17640,6 +17640,446 @@ func DecodeUpdateGoogleSearchThemesResponse(decoder func(*http.Response) goahttp
 	}
 }
 
+// BuildGetGoogleAdSchedulesRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-google-ad-schedules" endpoint
+func (c *Client) BuildGetGoogleAdSchedulesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleAdSchedulesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", "*lfxv2campaignservicebriefs.GetGoogleAdSchedulesPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleAdSchedulesLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleAdSchedulesRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-google-ad-schedules server.
+func EncodeGetGoogleAdSchedulesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleAdSchedulesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", "*lfxv2campaignservicebriefs.GetGoogleAdSchedulesPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleAdSchedulesResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs get-google-ad-schedules endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetGoogleAdSchedulesResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleAdSchedulesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleAdSchedulesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			res := NewGetGoogleAdSchedulesGoogleAdSchedulesOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleAdSchedulesBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, NewGetGoogleAdSchedulesBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleAdSchedulesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, NewGetGoogleAdSchedulesConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleAdSchedulesServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, NewGetGoogleAdSchedulesServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleAdSchedulesInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, NewGetGoogleAdSchedulesInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleAdSchedulesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, NewGetGoogleAdSchedulesNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleAdSchedulesPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, NewGetGoogleAdSchedulesPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleAdSchedulesUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			err = ValidateGetGoogleAdSchedulesUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, NewGetGoogleAdSchedulesUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateGoogleAdSchedulesRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "update-google-ad-schedules" endpoint
+func (c *Client) BuildUpdateGoogleAdSchedulesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleAdSchedulesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", "*lfxv2campaignservicebriefs.UpdateGoogleAdSchedulesPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateGoogleAdSchedulesLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateGoogleAdSchedulesRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs update-google-ad-schedules server.
+func EncodeUpdateGoogleAdSchedulesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleAdSchedulesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", "*lfxv2campaignservicebriefs.UpdateGoogleAdSchedulesPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUpdateGoogleAdSchedulesRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateGoogleAdSchedulesResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs update-google-ad-schedules
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeUpdateGoogleAdSchedulesResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUpdateGoogleAdSchedulesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateGoogleAdSchedulesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			res := NewUpdateGoogleAdSchedulesGoogleAdSchedulesOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateGoogleAdSchedulesBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, NewUpdateGoogleAdSchedulesBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateGoogleAdSchedulesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, NewUpdateGoogleAdSchedulesConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateGoogleAdSchedulesServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, NewUpdateGoogleAdSchedulesServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateGoogleAdSchedulesInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, NewUpdateGoogleAdSchedulesInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateGoogleAdSchedulesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, NewUpdateGoogleAdSchedulesNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UpdateGoogleAdSchedulesPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, NewUpdateGoogleAdSchedulesPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UpdateGoogleAdSchedulesUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			err = ValidateUpdateGoogleAdSchedulesUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, NewUpdateGoogleAdSchedulesUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetCampaignConversionsByActionRequest instantiates a HTTP request
 // object with method and path set to call the "lfx-v2-campaign-service-briefs"
 // service "get-campaign-conversions-by-action" endpoint
@@ -21113,6 +21553,54 @@ func unmarshalGoogleSearchThemeAssetGroupResponseBodyToLfxv2campaignservicebrief
 	res.SearchThemes = make([]string, len(v.SearchThemes))
 	for i, val := range v.SearchThemes {
 		res.SearchThemes[i] = val
+	}
+
+	return res
+}
+
+// unmarshalGoogleAdScheduleIntervalResponseBodyToLfxv2campaignservicebriefsGoogleAdScheduleInterval
+// builds a value of type *lfxv2campaignservicebriefs.GoogleAdScheduleInterval
+// from a value of type *GoogleAdScheduleIntervalResponseBody.
+func unmarshalGoogleAdScheduleIntervalResponseBodyToLfxv2campaignservicebriefsGoogleAdScheduleInterval(v *GoogleAdScheduleIntervalResponseBody) *lfxv2campaignservicebriefs.GoogleAdScheduleInterval {
+	res := &lfxv2campaignservicebriefs.GoogleAdScheduleInterval{
+		DayOfWeek:   *v.DayOfWeek,
+		StartHour:   *v.StartHour,
+		StartMinute: *v.StartMinute,
+		EndHour:     *v.EndHour,
+		EndMinute:   *v.EndMinute,
+		BidModifier: v.BidModifier,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsGoogleAdScheduleIntervalToGoogleAdScheduleIntervalRequestBody
+// builds a value of type *GoogleAdScheduleIntervalRequestBody from a value of
+// type *lfxv2campaignservicebriefs.GoogleAdScheduleInterval.
+func marshalLfxv2campaignservicebriefsGoogleAdScheduleIntervalToGoogleAdScheduleIntervalRequestBody(v *lfxv2campaignservicebriefs.GoogleAdScheduleInterval) *GoogleAdScheduleIntervalRequestBody {
+	res := &GoogleAdScheduleIntervalRequestBody{
+		DayOfWeek:   v.DayOfWeek,
+		StartHour:   v.StartHour,
+		StartMinute: v.StartMinute,
+		EndHour:     v.EndHour,
+		EndMinute:   v.EndMinute,
+		BidModifier: v.BidModifier,
+	}
+
+	return res
+}
+
+// marshalGoogleAdScheduleIntervalRequestBodyToLfxv2campaignservicebriefsGoogleAdScheduleInterval
+// builds a value of type *lfxv2campaignservicebriefs.GoogleAdScheduleInterval
+// from a value of type *GoogleAdScheduleIntervalRequestBody.
+func marshalGoogleAdScheduleIntervalRequestBodyToLfxv2campaignservicebriefsGoogleAdScheduleInterval(v *GoogleAdScheduleIntervalRequestBody) *lfxv2campaignservicebriefs.GoogleAdScheduleInterval {
+	res := &lfxv2campaignservicebriefs.GoogleAdScheduleInterval{
+		DayOfWeek:   v.DayOfWeek,
+		StartHour:   v.StartHour,
+		StartMinute: v.StartMinute,
+		EndHour:     v.EndHour,
+		EndMinute:   v.EndMinute,
+		BidModifier: v.BidModifier,
 	}
 
 	return res

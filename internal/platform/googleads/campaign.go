@@ -218,6 +218,11 @@ type CampaignInput struct {
 	// the other channels either reject networkSettings or, on Display, pin
 	// targetSearchNetwork false, so it is refused there.
 	SearchPartners bool
+	// SearchSegments is GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED, set by the dispatcher, not the caller
+	// (C26, #1091): it lets a Search ad group's AudienceSegments (and each AdGroups entry's) also
+	// name userInterests (affinity, in-market) and customAudiences (custom segments), observed
+	// like user lists. Off, they are refused as before. See validateSearchAudienceSegments.
+	SearchSegments bool
 	// CPCBid is the ad group's manual CPC bid in whole units of the ad ACCOUNT's
 	// currency — the same no-FX-conversion caveat Budget carries applies here.
 	//
@@ -262,6 +267,17 @@ type CampaignInput struct {
 	// caller (C8, #1002): it adds `target-roas`, and a TargetROAS under
 	// `maximize-conversion-value`, to what Demand Gen accepts. Ignored on every other channel.
 	DemandGenTargetROAS bool
+	// TargetImpressionShare is GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED, set by the
+	// dispatcher, not the caller (C27, #1093): it adds `target-impression-share` to what a
+	// Search create accepts. Ignored on every other channel and on the live bid strategy change.
+	TargetImpressionShare bool
+	// ImpressionShareLocation (anywhere-on-page, top-of-page, absolute-top-of-page),
+	// ImpressionSharePercent (1..100) and MaxCPCBidLimit (the CPC ceiling, in the account
+	// currency) are REQUIRED under `target-impression-share` and refused under any other
+	// strategy (validateImpressionShare).
+	ImpressionShareLocation string
+	ImpressionSharePercent  float64
+	MaxCPCBidLimit          float64
 	// ConversionActions are the conversion actions this campaign optimizes toward,
 	// as bare numeric ids or full `customers/<id>/conversionActions/<id>` resource
 	// names. Empty means the campaign inherits the ACCOUNT's conversion goals, which
@@ -291,11 +307,12 @@ type CampaignInput struct {
 	LifetimeBudget bool
 	// AudienceSegments are EXISTING Google Ads audience resource names (Customer
 	// Match "user list" resources the caller has already built elsewhere — this
-	// client does not create audiences) attached to the ad group. SEARCH and DISPLAY,
+	// client does not create audiences — or, on Search with SearchSegments (C26), user
+	// interests and custom audiences) attached to the ad group. SEARCH and DISPLAY,
 	// and the two use them differently:
 	//
 	//   - on Search they are observation-only criteria (GA-4): see
-	//     validateAudienceSegments for the accepted shapes and createAdGroupTargeting
+	//     validateSearchAudienceSegments for the accepted shapes (user interests and custom audiences too behind SearchSegments, C26) and createAdGroupTargeting
 	//     for why they observe rather than restrict;
 	//   - on Display they are attached as TARGETING criteria — the ad group is created
 	//     with AUDIENCE bidOnly false, accepted by a validateOnly probe — and each must
@@ -2270,6 +2287,14 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	})
 	if err != nil {
 		return nil, err
+	}
+	// The C26 segments (#1091) must be on this campaign's own account, as Display's are: a
+	// foreign custom audience would be refused only at the adGroupCriteria:mutate, after the
+	// budget, campaign and ad group exist. Every group's list, the inherited one included.
+	for _, g := range adGroups {
+		if err := refuseForeignSearchSegments(c.account.CustomerID, g.name, g.audienceSegments); err != nil {
+			return nil, err
+		}
 	}
 	// The income/parental exclusions apply to every ad group, so each plan carries them
 	// into its own criteria mutate.

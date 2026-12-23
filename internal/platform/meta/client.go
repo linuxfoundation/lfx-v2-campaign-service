@@ -197,6 +197,10 @@ type Placement struct {
 	Reels           *bool
 	AudienceNetwork *bool
 	MessengerInbox  *bool
+	// Automatic is Advantage+ placements (#1037): Meta chooses among all of them, so no placement may
+	// be set beside it (CheckAutomaticPlacements). The dispatcher sets it from
+	// metaConfig.advantagePlacements; it is not a key of metaConfig.placements.
+	Automatic bool `json:"-"`
 }
 
 // defaultPlacements mirrors META_DEFAULT_PLACEMENTS: feed placements on,
@@ -2282,7 +2286,15 @@ func buildPromotedObject(objective, pageID, pixelID string) (map[string]any, err
 	}
 }
 
+// buildPlacementTargeting is the placement part of the ad set's targeting. It is empty for automatic
+// placements: Meta reads an absent publisher_platforms as all of them.
 func buildPlacementTargeting(over Placement) (map[string]any, error) {
+	if err := CheckAutomaticPlacements(over); err != nil {
+		return nil, err
+	}
+	if over.Automatic {
+		return map[string]any{}, nil
+	}
 	pl := mergePlacements(over)
 
 	var publisherPlatforms, facebookPositions, instagramPositions []string

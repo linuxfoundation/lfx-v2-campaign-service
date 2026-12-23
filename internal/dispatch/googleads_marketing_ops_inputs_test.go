@@ -188,6 +188,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"displayPlacements": true, "displayTopics": true, "displayKeywords": true,
 	"negativeKeywords": true, "searchPartners": true, "cpcBid": true, "biddingStrategy": true,
 	"targetCpa": true, "targetRoas": true, "startDate": true,
+	// C27: a bid location, a percent and a CPC ceiling, not account resources.
+	"impressionShareLocation": true, "impressionSharePercent": true, "maxCpcBidLimit": true,
 	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
 	// G16: a boolean that names no account resource.
 	"lifetimeBudget": true,

@@ -1118,6 +1118,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// The Google Ads search theme read and change (#1076) inherit the same briefs match.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-search-themes", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-asset-groups/6543210987/search-themes", true},
+		// The Google Ads ad schedule read and change (#1079) inherit the same briefs match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-schedules", true},
 		// The LinkedIn creative add (cs#1035), the collection path of the same family.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
 		// The LinkedIn campaign archive (cs#1040).

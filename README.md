@@ -1047,6 +1047,12 @@ openssl rand -base64 32
   OPT_OUT. Off, creatives send neither and `advantageCreative: true` is
   refused with a 400. Only the exact value `true` enables it. The chart sets
   it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_ADVANTAGE_PLACEMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.advantagePlacements` (#1037): the ad set is
+  sent without placement fields, so Meta chooses among all its placements.
+  Off, `advantagePlacements: true` is refused with a 400. Only the exact
+  value `true` enables it. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
 - `META_LEAD_FORMS_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.leadFormId` (#550): an existing Instant Form (created in
   Ads Manager, with the Page's lead terms accepted) that turns the `leads`
@@ -1198,6 +1204,23 @@ openssl rand -base64 32
   Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `biddingStrategy: "target-impression-share"` on a Search
+  create (C27, #1093), with its required `impressionShareLocation`,
+  `impressionSharePercent` and `maxCpcBidLimit`, sent as
+  `targetImpressionShare`. Only the exact value `true` enables it; anything else
+  refuses the strategy before the budget. The live bid strategy change does not
+  offer it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)
+  and custom (`customers/{id}/customAudiences/{id}`) segments in a Search
+  create's `audienceSegments` and `adGroups[].audienceSegments` (C26, #1091),
+  observed on the ad group like user lists. Only the exact value `true`
+  enables it; anything else refuses them before the budget. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay once the probe on #1091 passes.
 - `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `biddingStrategy: "manual-cpc"` on a Display create (C9,
   #1006), with a required `cpcBid` (or `displayAdGroups[].cpcBid` per group)
@@ -1563,6 +1586,16 @@ openssl rand -base64 32
   contacted. The GET (`get-google-search-themes`) is not gated. The chart sets
   it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's ad schedule (C18,
+  #1079): `PUT .../campaigns/{campaign_id}/google-ad-schedules`
+  (`update-google-ad-schedules`) reads the current AD_SCHEDULE criteria and
+  sends the removes, bid modifier updates and creates in one
+  `campaignCriteria:mutate`, under the create path's ad schedule rules. Search,
+  Display, Performance Max and Demand Gen (no bid modifier). Only the exact
+  value `true` enables it; otherwise the PUT answers 400 before Google is
+  contacted. The GET is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn
