@@ -687,6 +687,8 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		// The LinkedIn sibling (cs#982), mapped by the same toggle.
 		"linkedin held creative active": {fmt.Errorf("verify: %w", domain.ErrLinkedInHeldCreativeActive), 409, "a creative of this campaign is recorded as deliberately paused, but LinkedIn reports it ACTIVE"},
 		"linkedin every creative held":  {fmt.Errorf("verify: %w", domain.ErrLinkedInAllCreativesHeld), 409, "every creative of this campaign is deliberately paused"},
+		"google held ad enabled":        {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED"},
+		"google every ad held":          {fmt.Errorf("verify: %w", domain.ErrGoogleAllAdsHeld), 409, "every ad of this campaign is deliberately paused"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			row := heldRow(t)

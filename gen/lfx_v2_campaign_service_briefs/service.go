@@ -585,8 +585,15 @@ type Service interface {
 	// archived/cancelled/removed): one LinkedIn reports ACTIVE is 409, one whose
 	// own read reports another campaign is left as it is (not lifted), a campaign
 	// whose every creative is held is 409 (resume one first), and an unreadable
-	// one is 503 with the campaign not modified. PAUSE cascades to every entity as
-	// before.
+	// one is 503 with the campaign not modified. GOOGLE ADS (#1021): ACTIVE
+	// enables every recorded ad EXCEPT those deliberately paused through
+	// toggle-google-ad-status, which are left PAUSED while the rest, their ad
+	// groups and the campaign are enabled. The held ads are READ first (one
+	// ad_group_ad read) and nothing is written unless Google reports each one not
+	// serving (PAUSED, REMOVED, or no longer listed): one Google reports ENABLED
+	// is 409, a campaign whose every recorded ad is held is 409 (resume one
+	// first), and an unreadable read is 503 with the campaign not modified. PAUSE
+	// cascades to every entity as before.
 	ToggleCampaignStatus(context.Context, *ToggleCampaignStatusPayload) (res *Campaign, err error)
 	// Change how much a campaign may spend, on its ad platform, then persist the
 	// new amount. A MUTATION on a live paid campaign, dispatched to the platform
@@ -1821,6 +1828,55 @@ type Service interface {
 	// is missing or unusable or credentials cannot be decrypted. **503** when
 	// Google could not be read or its answer could not be trusted.
 	UpdateGoogleBidStrategy(context.Context, *UpdateGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error)
+	// List a Google Ads campaign's ADS (C17, #1021): each ad's id, type and
+	// status, its ad group's id, name and status, and whether this service holds a
+	// deliberate pause of it. One campaign read and one ad_group_ad read; nothing
+	// is written, so there is no feature flag. The ETag is the campaign row's, for
+	// toggle-google-ad-status. Google Ads only: any other platform is **400**.
+	// **409** when the campaign is not provisioned, its recorded Google id cannot
+	// address a request, it does not record the customer it was created under
+	// (re-dispatch), or it belongs to a different customer than the project's
+	// connection; an unusable connection or one with no ad account is 409. **404**
+	// with no connection, or when Google holds no campaign with this id. **500**
+	// when the LF system connection is missing or unusable or credentials cannot
+	// be decrypted. **503** when Google could not be read.
+	ListGoogleAds(context.Context, *ListGoogleAdsPayload) (res *GoogleCampaignAds, err error)
+	// Pause or resume ONE ad of a Google Ads campaign (C17 step 1, G31, #1021),
+	// the Google counterpart of toggle-linkedin-creative-status. Refused with 400
+	// before anything else unless the deployment sets GOOGLE_ADS_AD_STATUS_ENABLED
+	// to exactly "true". A MUTATION on a live paid campaign, guarded like
+	// toggle-campaign-status: If-Match carries the campaign row's ETag (428 when
+	// missing, 412 when stale) and the campaign's write lock is held for the call.
+	// The campaign must be in a toggleable state (409 while provisioning or
+	// needing reconciliation; a 'created_degraded' campaign may still be PAUSED
+	// here, never ACTIVATED) and must have been created by this service (409 for
+	// an adopted campaign or one with no recorded budget: its ads are changed in
+	// Google Ads). The campaign and its ads are then READ: a REMOVED or
+	// Performance Max campaign (which has no ads) is 409, the ad must be listed
+	// under the named ad group of this campaign (409 otherwise), and a REMOVED ad
+	// or ad group is 409 — all before anything is written. When the read shows the
+	// requested status already, NOTHING is sent and the outcome is
+	// ALREADY_IN_STATE. Otherwise ONE adGroupAds:mutate of the ad's status is
+	// sent: 200 APPLIED when Google confirms it; Google's definite refusal or a
+	// failed read is 503 saying nothing was changed; a write whose outcome is
+	// unknown is 503 saying the change is UNCONFIRMED and the campaign's write
+	// lock is held for a cooldown. The 200 says whether the ad group is left with
+	// no active ad (ad_group_left_without_active_ad, with a warning sentence);
+	// pausing the last active ad is allowed, not refused. A DELIBERATE PAUSE
+	// SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row
+	// BEFORE it is sent (withdrawn if Google definitely refused it; kept after an
+	// UNCONFIRMED outcome), toggle-campaign-status ACTIVE then leaves the ad
+	// PAUSED, and only a CONFIRMED resume here clears the record. After any 503 or
+	// 409 re-read list-google-ads (deliberately_paused, fresh ETag) and repeat
+	// this call. Google Ads only: any other platform is **400**. **409** when the
+	// campaign is not provisioned, its recorded Google id cannot address a
+	// request, it does not record the customer it was created under (re-dispatch),
+	// or it belongs to a different customer than the project's connection; an
+	// unusable connection or one with no ad account is 409. **404** with no
+	// connection, or when Google holds no campaign with this id. **500** when the
+	// LF system connection is missing or unusable or credentials cannot be
+	// decrypted. **503** when Google could not be read.
+	ToggleGoogleAdStatus(context.Context, *ToggleGoogleAdStatusPayload) (res *GoogleAdStatusChange, err error)
 	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
 	// row G20): per conversion action its id and name, conversions, all
 	// conversions and conversion value, plus the campaign's view-through
@@ -1913,7 +1969,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [68]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [70]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-campaign-conversions-by-action", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -4840,6 +4896,48 @@ type GetWizardSessionPayload struct {
 	SessionID string
 }
 
+// GoogleAdStatusChange is the result type of the
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status method.
+type GoogleAdStatusChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The ad's ad group id
+	AdGroupID string
+	// The ad id whose status was addressed
+	AdID string
+	// The status requested
+	RequestedStatus string
+	// The ad's status the pre-write read observed, in Google's vocabulary (ENABLED
+	// or PAUSED).
+	PreviousStatus *string
+	// The ad group's status the pre-write read observed (ENABLED or PAUSED). A
+	// PAUSED ad group serves no ad, whatever the ad's own status.
+	AdGroupStatus *string
+	// APPLIED — Google confirmed the change. ALREADY_IN_STATE — the pre-write read
+	// showed the ad already at the requested status, so NOTHING WAS SENT. (A write
+	// whose outcome is unknown is never a 200: it is a 503 saying the change is
+	// unconfirmed.)
+	Outcome string
+	// How many OTHER ads of the same ad group Google reported ENABLED before the
+	// change.
+	OtherEnabledAdsInAdGroup int
+	// True when, after this change, the ad group has no ad that is ENABLED on
+	// Google or that a campaign resume would enable: it serves nothing. Always
+	// false on a resume.
+	AdGroupLeftWithoutActiveAd bool
+	// A sentence for the operator when ad_group_left_without_active_ad is true;
+	// absent otherwise.
+	Warning *string
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad, so toggle-campaign-status ACTIVE leaves it
+	// PAUSED; false after a confirmed resume.
+	DeliberatelyPaused bool
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// when the call records or clears the deliberate pause; otherwise it is
+	// UNCHANGED.
+	Etag *string
+}
+
 // GoogleBidStrategy is the result type of the lfx-v2-campaign-service-briefs
 // service get-google-bid-strategy method.
 type GoogleBidStrategy struct {
@@ -4870,6 +4968,40 @@ type GoogleBidStrategy struct {
 	// changed here (not created by this service, removed, portfolio, or a channel
 	// this service does not create).
 	AllowedStrategies []string
+}
+
+type GoogleCampaignAd struct {
+	// Google's ad group id
+	AdGroupID string
+	// The ad group's name as Google reports it
+	AdGroupName *string
+	// The ad group's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	AdGroupStatus string
+	// Google's ad id (unique together with its ad group)
+	AdID string
+	// Google's ad type, verbatim (RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, ...)
+	AdType *string
+	// The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	Status string
+	// True when this service holds a DELIBERATE pause of the ad
+	// (toggle-google-ad-status), so toggle-campaign-status ACTIVE leaves it
+	// PAUSED. This service's record, not Google's.
+	DeliberatelyPaused bool
+}
+
+// GoogleCampaignAds is the result type of the lfx-v2-campaign-service-briefs
+// service list-google-ads method.
+type GoogleCampaignAds struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty
+	// on Performance Max, which has no ads.
+	Ads []*GoogleCampaignAd
+	// ETag header value: the campaign row's version, for toggle-google-ad-status's
+	// If-Match.
+	Etag *string
 }
 
 type GoogleCampaignNegativeKeyword struct {
@@ -5340,6 +5472,19 @@ type ListCreativeAssetsPayload struct {
 	ProjectID string
 	// Brief UUID
 	BriefID string
+}
+
+// ListGoogleAdsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service list-google-ads method.
+type ListGoogleAdsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
 }
 
 // ListMetaAdSetsPayload is the payload type of the
@@ -6286,6 +6431,27 @@ type ToggleCampaignStatusPayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
 	// Desired run state
+	Status string
+}
+
+// ToggleGoogleAdStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status method.
+type ToggleGoogleAdStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The ad's Google ad group id: digits, at most 19.
+	AdGroupID string
+	// The Google ad id: digits, at most 19.
+	AdID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// Desired status: ACTIVE (Google ENABLED) or PAUSED
 	Status string
 }
 

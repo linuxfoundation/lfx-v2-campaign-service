@@ -427,6 +427,14 @@ type UpdateGoogleBidStrategyRequestBody struct {
 	TargetRoas *float64 `form:"target_roas,omitempty" json:"target_roas,omitempty" xml:"target_roas,omitempty"`
 }
 
+// ToggleGoogleAdStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP request body.
+type ToggleGoogleAdStatusRequestBody struct {
+	// Desired status: ACTIVE (Google ENABLED) or PAUSED
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -2592,6 +2600,58 @@ type UpdateGoogleBidStrategyResponseBody struct {
 	// changed here (not created by this service, removed, portfolio, or a channel
 	// this service does not create).
 	AllowedStrategies []string `form:"allowed_strategies" json:"allowed_strategies" xml:"allowed_strategies"`
+}
+
+// ListGoogleAdsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body.
+type ListGoogleAdsResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty
+	// on Performance Max, which has no ads.
+	Ads []*GoogleCampaignAdResponseBody `form:"ads" json:"ads" xml:"ads"`
+}
+
+// ToggleGoogleAdStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body.
+type ToggleGoogleAdStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The ad's ad group id
+	AdGroupID string `form:"ad_group_id" json:"ad_group_id" xml:"ad_group_id"`
+	// The ad id whose status was addressed
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// The status requested
+	RequestedStatus string `form:"requested_status" json:"requested_status" xml:"requested_status"`
+	// The ad's status the pre-write read observed, in Google's vocabulary (ENABLED
+	// or PAUSED).
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// The ad group's status the pre-write read observed (ENABLED or PAUSED). A
+	// PAUSED ad group serves no ad, whatever the ad's own status.
+	AdGroupStatus *string `form:"ad_group_status,omitempty" json:"ad_group_status,omitempty" xml:"ad_group_status,omitempty"`
+	// APPLIED — Google confirmed the change. ALREADY_IN_STATE — the pre-write read
+	// showed the ad already at the requested status, so NOTHING WAS SENT. (A write
+	// whose outcome is unknown is never a 200: it is a 503 saying the change is
+	// unconfirmed.)
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// How many OTHER ads of the same ad group Google reported ENABLED before the
+	// change.
+	OtherEnabledAdsInAdGroup int `form:"other_enabled_ads_in_ad_group" json:"other_enabled_ads_in_ad_group" xml:"other_enabled_ads_in_ad_group"`
+	// True when, after this change, the ad group has no ad that is ENABLED on
+	// Google or that a campaign resume would enable: it serves nothing. Always
+	// false on a resume.
+	AdGroupLeftWithoutActiveAd bool `form:"ad_group_left_without_active_ad" json:"ad_group_left_without_active_ad" xml:"ad_group_left_without_active_ad"`
+	// A sentence for the operator when ad_group_left_without_active_ad is true;
+	// absent otherwise.
+	Warning *string `form:"warning,omitempty" json:"warning,omitempty" xml:"warning,omitempty"`
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad, so toggle-campaign-status ACTIVE leaves it
+	// PAUSED; false after a confirmed resume.
+	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 }
 
 // GetCampaignConversionsByActionResponseBody is the type of the
@@ -8115,6 +8175,172 @@ type UpdateGoogleBidStrategyUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListGoogleAdsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "BadRequest" error.
+type ListGoogleAdsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "Conflict" error.
+type ListGoogleAdsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListGoogleAdsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type ListGoogleAdsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "InternalServerError" error.
+type ListGoogleAdsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "NotFound" error.
+type ListGoogleAdsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type ListGoogleAdsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListGoogleAdsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "Unauthorized" error.
+type ListGoogleAdsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "BadRequest" error.
+type ToggleGoogleAdStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "Conflict" error.
+type ToggleGoogleAdStatusConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ToggleGoogleAdStatusServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ToggleGoogleAdStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ToggleGoogleAdStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "NotFound" error.
+type ToggleGoogleAdStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ToggleGoogleAdStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "PreconditionFailed" error.
+type ToggleGoogleAdStatusPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "PreconditionRequired" error.
+type ToggleGoogleAdStatusPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ToggleGoogleAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetCampaignConversionsByActionBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint HTTP response body for the
@@ -9705,6 +9931,26 @@ type DailyPerformanceRowResponseBody struct {
 	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
 	// oneClickLeadFormOpens. ABSENT when LinkedIn did not report it.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+}
+
+// GoogleCampaignAdResponseBody is used to define fields on response body types.
+type GoogleCampaignAdResponseBody struct {
+	// Google's ad group id
+	AdGroupID string `form:"ad_group_id" json:"ad_group_id" xml:"ad_group_id"`
+	// The ad group's name as Google reports it
+	AdGroupName *string `form:"ad_group_name,omitempty" json:"ad_group_name,omitempty" xml:"ad_group_name,omitempty"`
+	// The ad group's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	AdGroupStatus string `form:"ad_group_status" json:"ad_group_status" xml:"ad_group_status"`
+	// Google's ad id (unique together with its ad group)
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// Google's ad type, verbatim (RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, ...)
+	AdType *string `form:"ad_type,omitempty" json:"ad_type,omitempty" xml:"ad_type,omitempty"`
+	// The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	Status string `form:"status" json:"status" xml:"status"`
+	// True when this service holds a DELIBERATE pause of the ad
+	// (toggle-google-ad-status), so toggle-campaign-status ACTIVE leaves it
+	// PAUSED. This service's record, not Google's.
+	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 }
 
 // ConversionActionRowResponseBody is used to define fields on response body
@@ -12536,6 +12782,49 @@ func NewUpdateGoogleBidStrategyResponseBody(res *lfxv2campaignservicebriefs.Goog
 		}
 	} else {
 		body.AllowedStrategies = []string{}
+	}
+	return body
+}
+
+// NewListGoogleAdsResponseBody builds the HTTP response body from the result
+// of the "list-google-ads" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewListGoogleAdsResponseBody(res *lfxv2campaignservicebriefs.GoogleCampaignAds) *ListGoogleAdsResponseBody {
+	body := &ListGoogleAdsResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+	}
+	if res.Ads != nil {
+		body.Ads = make([]*GoogleCampaignAdResponseBody, len(res.Ads))
+		for i, val := range res.Ads {
+			if val == nil {
+				body.Ads[i] = nil
+				continue
+			}
+			body.Ads[i] = marshalLfxv2campaignservicebriefsGoogleCampaignAdToGoogleCampaignAdResponseBody(val)
+		}
+	} else {
+		body.Ads = []*GoogleCampaignAdResponseBody{}
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusResponseBody builds the HTTP response body from the
+// result of the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusResponseBody(res *lfxv2campaignservicebriefs.GoogleAdStatusChange) *ToggleGoogleAdStatusResponseBody {
+	body := &ToggleGoogleAdStatusResponseBody{
+		CampaignID:                 res.CampaignID,
+		AdGroupID:                  res.AdGroupID,
+		AdID:                       res.AdID,
+		RequestedStatus:            res.RequestedStatus,
+		PreviousStatus:             res.PreviousStatus,
+		AdGroupStatus:              res.AdGroupStatus,
+		Outcome:                    res.Outcome,
+		OtherEnabledAdsInAdGroup:   res.OtherEnabledAdsInAdGroup,
+		AdGroupLeftWithoutActiveAd: res.AdGroupLeftWithoutActiveAd,
+		Warning:                    res.Warning,
+		DeliberatelyPaused:         res.DeliberatelyPaused,
 	}
 	return body
 }
@@ -18392,6 +18681,184 @@ func NewUpdateGoogleBidStrategyUnauthorizedResponseBody(res *lfxv2campaignservic
 	return body
 }
 
+// NewListGoogleAdsBadRequestResponseBody builds the HTTP response body from
+// the result of the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListGoogleAdsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ListGoogleAdsBadRequestResponseBody {
+	body := &ListGoogleAdsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsConflictResponseBody builds the HTTP response body from the
+// result of the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListGoogleAdsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ListGoogleAdsConflictResponseBody {
+	body := &ListGoogleAdsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewListGoogleAdsServiceUnavailableResponseBody builds the HTTP response body
+// from the result of the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListGoogleAdsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ListGoogleAdsServiceUnavailableResponseBody {
+	body := &ListGoogleAdsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListGoogleAdsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ListGoogleAdsInternalServerErrorResponseBody {
+	body := &ListGoogleAdsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsNotFoundResponseBody builds the HTTP response body from the
+// result of the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListGoogleAdsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ListGoogleAdsNotFoundResponseBody {
+	body := &ListGoogleAdsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListGoogleAdsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ListGoogleAdsPayloadTooLargeResponseBody {
+	body := &ListGoogleAdsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListGoogleAdsUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewListGoogleAdsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ListGoogleAdsUnauthorizedResponseBody {
+	body := &ListGoogleAdsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusBadRequestResponseBody builds the HTTP response body
+// from the result of the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ToggleGoogleAdStatusBadRequestResponseBody {
+	body := &ToggleGoogleAdStatusBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusConflictResponseBody builds the HTTP response body
+// from the result of the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ToggleGoogleAdStatusConflictResponseBody {
+	body := &ToggleGoogleAdStatusConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ToggleGoogleAdStatusServiceUnavailableResponseBody {
+	body := &ToggleGoogleAdStatusServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ToggleGoogleAdStatusInternalServerErrorResponseBody {
+	body := &ToggleGoogleAdStatusInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusNotFoundResponseBody builds the HTTP response body
+// from the result of the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ToggleGoogleAdStatusNotFoundResponseBody {
+	body := &ToggleGoogleAdStatusNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ToggleGoogleAdStatusPayloadTooLargeResponseBody {
+	body := &ToggleGoogleAdStatusPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusPreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *ToggleGoogleAdStatusPreconditionFailedResponseBody {
+	body := &ToggleGoogleAdStatusPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusPreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-status" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *ToggleGoogleAdStatusPreconditionRequiredResponseBody {
+	body := &ToggleGoogleAdStatusPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ToggleGoogleAdStatusUnauthorizedResponseBody {
+	body := &ToggleGoogleAdStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetCampaignConversionsByActionBadRequestResponseBody builds the HTTP
 // response body from the result of the "get-campaign-conversions-by-action"
 // endpoint of the "lfx-v2-campaign-service-briefs" service.
@@ -19704,6 +20171,35 @@ func NewUpdateGoogleBidStrategyPayload(body *UpdateGoogleBidStrategyRequestBody,
 	return v
 }
 
+// NewListGoogleAdsPayload builds a lfx-v2-campaign-service-briefs service
+// list-google-ads endpoint payload.
+func NewListGoogleAdsPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ListGoogleAdsPayload {
+	v := &lfxv2campaignservicebriefs.ListGoogleAdsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewToggleGoogleAdStatusPayload builds a lfx-v2-campaign-service-briefs
+// service toggle-google-ad-status endpoint payload.
+func NewToggleGoogleAdStatusPayload(body *ToggleGoogleAdStatusRequestBody, projectID string, briefID string, campaignID string, adGroupID string, adID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload {
+	v := &lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload{
+		Status: *body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
 // NewGetCampaignConversionsByActionPayload builds a
 // lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action
 // endpoint payload.
@@ -20401,6 +20897,20 @@ func ValidateUpdateGoogleBidStrategyRequestBody(body *UpdateGoogleBidStrategyReq
 		}
 		if *body.TargetRoas > 1000 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.target_roas", *body.TargetRoas, 1000, false))
+		}
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusRequestBody runs the validations defined on
+// ToggleGoogleAdStatusRequestBody
+func ValidateToggleGoogleAdStatusRequestBody(body *ToggleGoogleAdStatusRequestBody) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
 		}
 	}
 	return

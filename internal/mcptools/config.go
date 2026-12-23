@@ -166,6 +166,8 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.ToggleRedditAdGroupStatus(),
 			brHTTP.ToggleRedditAdStatus(),
 			brHTTP.ToggleLinkedinCreativeStatus(),
+			brHTTP.ListGoogleAds(),
+			brHTTP.ToggleGoogleAdStatus(),
 			brHTTP.ChangeRedditAdCreative(),
 			brHTTP.DeleteCampaign(),
 			brHTTP.AbandonCampaign(),

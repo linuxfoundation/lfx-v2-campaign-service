@@ -3676,6 +3676,21 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 			return kErr
 		}
 	}
+	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021) survive a campaign
+	// resume, as LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad to prove it is
+	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The record is
+	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED says. A PAUSE cascades to every ad as always.
+	if gaStatus == googleads.StatusEnabled {
+		if held := googleAdsHeldAds(campaign); len(held) > 0 && len(targets) > 0 {
+			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held))
+			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held)
+			if hErr != nil {
+				return hErr
+			}
+			targets = kept
+		}
+	}
 
 	wrapUnconfirmed := func(uerr error) error {
 		if googleads.IsOutcomeUnconfirmed(uerr) {

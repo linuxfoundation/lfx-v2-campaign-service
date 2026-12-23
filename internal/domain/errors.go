@@ -732,6 +732,36 @@ var (
 	// or Google did not report what the change needs. Mapped to 409.
 	ErrBidStrategyUnwritable = errors.New("the campaign's bid strategy could not be changed")
 
+	// ErrGoogleAdStatusUnsupported indicates a per-ad status change or ad list (C17, #1021) on a
+	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrGoogleAdStatusUnsupported = errors.New("ad status changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleAdInvalid indicates an ad group or ad id that cannot name a Google Ads resource.
+	// Refused before any connection work; mapped to 400 (#1021).
+	ErrGoogleAdInvalid = errors.New("not a valid google ads ad group or ad id")
+
+	// ErrGoogleAdNotInCampaign indicates Google does not report the ad under the campaign (or under
+	// the named ad group). Decided by a read BEFORE any write, so nothing was changed; mapped to 409.
+	ErrGoogleAdNotInCampaign = errors.New("google ads does not report the ad under this campaign")
+
+	// ErrGoogleAdUnwritable indicates the ad, its ad group or its campaign is REMOVED, the campaign
+	// has no ads (Performance Max), or Google did not report what the change needs. Nothing was
+	// changed; mapped to 409 (#1021).
+	ErrGoogleAdUnwritable = errors.New("the ad's status cannot be changed")
+
+	// ErrGoogleAdNotCreatedHere refuses a per-ad change on a campaign this service did not create
+	// (adopted, or no recorded budget): its ads are changed in Google Ads. Mapped to 409 (#1021).
+	ErrGoogleAdNotCreatedHere = errors.New("the campaign was not created by this service; its ads are changed in Google Ads")
+
+	// ErrGoogleHeldAdActive refuses a Google Ads campaign ACTIVATE when an ad the row holds as
+	// deliberately paused is ENABLED on Google: activating the campaign would let it serve, so
+	// nothing is written; mapped to 409 (#1021).
+	ErrGoogleHeldAdActive = errors.New("a deliberately paused ad of the campaign is ENABLED on Google Ads")
+
+	// ErrGoogleAllAdsHeld refuses a Google Ads campaign ACTIVATE whose every recorded ad is held as
+	// deliberately paused: it would be enabled with nothing to serve. Nothing is written; 409.
+	ErrGoogleAllAdsHeld = errors.New("every ad of the campaign is deliberately paused")
+
 	// ErrConversionsByActionUnsupported indicates the campaign's platform has no conversions by
 	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")

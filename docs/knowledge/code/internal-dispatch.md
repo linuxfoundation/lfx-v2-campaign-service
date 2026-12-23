@@ -6806,3 +6806,23 @@ an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
 `linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
 `ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
 creative as before.
+
+## Google Ads per-ad pause/resume (`googleads_ad_status.go`, C17 #1021)
+
+`GoogleAdsDispatcher.ToggleGoogleAdStatus` implements `service.GoogleAdStatusToggler`, and
+`ListGoogleAds` `service.GoogleAdLister`. Before any write: numeric ad group and ad ids
+(`ErrGoogleAdInvalid`); creation evidence (`googleAdsCampaignCreatedHere`, else
+`ErrGoogleAdNotCreatedHere`); provenance, an addressable id and the creating customer
+(`googleAdsAdClient`, the bid strategy lever's order); then `ListCampaignAds` must list the ad under
+the named ad group (`ErrGoogleAdNotInCampaign`). A REMOVED or Performance Max campaign, or a REMOVED ad
+or ad group, is `ErrGoogleAdUnwritable`. A matching status is `ALREADY_IN_STATE` with nothing sent;
+otherwise `beforeWrite` runs once and `UpdateAdStatus` sends one `adGroupAds:mutate`. The result says
+whether the ad group is left with no active ad (`googleAdsGroupActiveAfter`: no other ad ENABLED, and
+none a campaign resume would enable).
+
+`ToggleStatus` ACTIVE honours the record: when the row's `userPausedAdGroupAdIds` is not empty
+(`googleAdsHeldAds`), `googleAdsHoldTargets` reads the campaign's ads after the account check and
+before any mutate. A held ad ENABLED on Google is `ErrGoogleHeldAdActive`, every recorded ad held is
+`ErrGoogleAllAdsHeld` (409); a held ad no longer listed or REMOVED is left alone. Held ads are dropped
+from the cascade, and a group left with none is enabled alone (`AdGroupStatusTarget.NoAds`). PAUSE
+cascades to every ad as before. `googleads_ad_status_test.go` pins both.
