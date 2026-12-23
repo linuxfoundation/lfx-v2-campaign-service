@@ -5,13 +5,14 @@ package model
 
 import "time"
 
-// CampaignDailyPerformance is one campaign's delivery per UTC day over a window (#984), read live
-// and never persisted: the daily trend.
+// CampaignDailyPerformance is one campaign's delivery per day over a window (#984, #1009), read
+// live and never persisted: the daily trend. A day is a UTC day on LinkedIn and the ad account's own
+// day (its time zone) on Meta; either is held as that date's UTC midnight.
 type CampaignDailyPerformance struct {
 	CampaignID         string
 	PlatformCampaignID string
 	Platform           Provider
-	// Days is the number of days in the window; WindowStart and WindowEnd are its UTC calendar
+	// Days is the number of days in the window; WindowStart and WindowEnd are its calendar
 	// days, inclusive.
 	Days        int
 	WindowStart time.Time
