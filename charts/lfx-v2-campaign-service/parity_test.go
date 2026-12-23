@@ -1088,6 +1088,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ads", true},
 		// The Google Ads location read and change (#1060) inherit the same briefs match.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-locations", true},
+		// The Google Ads sitelink, callout and snippet read and change (#1069), the same match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-campaign-assets", true},
 		// The Google Ads search theme read and change (#1076) inherit the same briefs match.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-search-themes", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-asset-groups/6543210987/search-themes", true},

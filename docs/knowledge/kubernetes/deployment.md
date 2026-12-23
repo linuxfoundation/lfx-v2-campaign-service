@@ -430,6 +430,12 @@ Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per 
 (`googleAdsLocationUpdateEnabled` in `internal/dispatch/googleads_locations.go`); off, the PUT
 answers 400 before Google is contacted. The read, `get-google-locations`, is not gated.
 
+`GOOGLE_ADS_ASSET_UPDATE_ENABLED` defaults to `"false"` (C19, #1069) and gates
+`update-google-campaign-assets`, one `googleAds:mutate` of asset creates, campaign asset link creates
+and link removes on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it,
+read per call (`googleAdsAssetUpdateEnabled` in `internal/dispatch/googleads_campaign_assets.go`); off,
+the PUT answers 400 before Google is contacted. The read, `get-google-campaign-assets`, is not gated.
+
 `GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` defaults to `"false"` (C20, #1076) and gates
 `update-google-search-themes`, one `assetGroupSignals:mutate` of search theme removes and creates
 on a live Performance Max asset group. Not yet probed. Only exactly `"true"` enables it, read per

@@ -297,6 +297,14 @@ type Client struct {
 	// update-google-locations endpoint.
 	UpdateGoogleLocationsDoer goahttp.Doer
 
+	// GetGoogleCampaignAssets Doer is the HTTP client used to make requests to the
+	// get-google-campaign-assets endpoint.
+	GetGoogleCampaignAssetsDoer goahttp.Doer
+
+	// UpdateGoogleCampaignAssets Doer is the HTTP client used to make requests to
+	// the update-google-campaign-assets endpoint.
+	UpdateGoogleCampaignAssetsDoer goahttp.Doer
+
 	// GetGoogleSearchThemes Doer is the HTTP client used to make requests to the
 	// get-google-search-themes endpoint.
 	GetGoogleSearchThemesDoer goahttp.Doer
@@ -424,6 +432,8 @@ func NewClient(
 		ToggleGoogleAdStatusDoer:             doer,
 		GetGoogleLocationsDoer:               doer,
 		UpdateGoogleLocationsDoer:            doer,
+		GetGoogleCampaignAssetsDoer:          doer,
+		UpdateGoogleCampaignAssetsDoer:       doer,
 		GetGoogleSearchThemesDoer:            doer,
 		UpdateGoogleSearchThemesDoer:         doer,
 		GetCampaignConversionsByActionDoer:   doer,
@@ -2125,6 +2135,55 @@ func (c *Client) UpdateGoogleLocations() goa.Endpoint {
 		resp, err := c.UpdateGoogleLocationsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleCampaignAssets returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets server.
+func (c *Client) GetGoogleCampaignAssets() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleCampaignAssetsRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleCampaignAssetsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleCampaignAssetsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleCampaignAssetsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleCampaignAssets returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// server.
+func (c *Client) UpdateGoogleCampaignAssets() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleCampaignAssetsRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleCampaignAssetsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleCampaignAssetsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleCampaignAssetsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
 		}
 		return decodeResponse(resp)
 	}

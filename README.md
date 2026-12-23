@@ -1511,6 +1511,16 @@ openssl rand -base64 32
   it; otherwise the PUT answers 400 before Google is contacted. The GET is not
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_ASSET_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's sitelinks, callouts
+  and structured snippets (C19, #1069): `PUT .../campaigns/{campaign_id}/google-campaign-assets`
+  (`update-google-campaign-assets`) sets each type sent to its full new list in
+  one `googleAds:mutate` (new assets and links first, then the old links'
+  removes), under the create path's asset rules. Search and Performance Max take
+  all three, Demand Gen sitelinks only. Only the exact value `true` enables it;
+  otherwise the PUT answers 400 before Google is contacted. The GET is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_ASSET_UPDATE_ENABLED.value`).
 - `GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to changing a live Performance Max asset group's search
   themes (C20, #1076): `PUT .../campaigns/{campaign_id}/google-asset-groups/{asset_group_id}/search-themes`

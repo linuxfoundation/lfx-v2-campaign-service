@@ -86,6 +86,8 @@ type Endpoints struct {
 	ToggleGoogleAdStatus             goa.Endpoint
 	GetGoogleLocations               goa.Endpoint
 	UpdateGoogleLocations            goa.Endpoint
+	GetGoogleCampaignAssets          goa.Endpoint
+	UpdateGoogleCampaignAssets       goa.Endpoint
 	GetGoogleSearchThemes            goa.Endpoint
 	UpdateGoogleSearchThemes         goa.Endpoint
 	GetCampaignConversionsByAction   goa.Endpoint
@@ -173,6 +175,8 @@ func NewEndpoints(s Service) *Endpoints {
 		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusEndpoint(s, a.JWTAuth),
 		GetGoogleLocations:               NewGetGoogleLocationsEndpoint(s, a.JWTAuth),
 		UpdateGoogleLocations:            NewUpdateGoogleLocationsEndpoint(s, a.JWTAuth),
+		GetGoogleCampaignAssets:          NewGetGoogleCampaignAssetsEndpoint(s, a.JWTAuth),
+		UpdateGoogleCampaignAssets:       NewUpdateGoogleCampaignAssetsEndpoint(s, a.JWTAuth),
 		GetGoogleSearchThemes:            NewGetGoogleSearchThemesEndpoint(s, a.JWTAuth),
 		UpdateGoogleSearchThemes:         NewUpdateGoogleSearchThemesEndpoint(s, a.JWTAuth),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
@@ -258,6 +262,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ToggleGoogleAdStatus = m(e.ToggleGoogleAdStatus)
 	e.GetGoogleLocations = m(e.GetGoogleLocations)
 	e.UpdateGoogleLocations = m(e.UpdateGoogleLocations)
+	e.GetGoogleCampaignAssets = m(e.GetGoogleCampaignAssets)
+	e.UpdateGoogleCampaignAssets = m(e.UpdateGoogleCampaignAssets)
 	e.GetGoogleSearchThemes = m(e.GetGoogleSearchThemes)
 	e.UpdateGoogleSearchThemes = m(e.UpdateGoogleSearchThemes)
 	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
@@ -1895,6 +1901,54 @@ func NewUpdateGoogleLocationsEndpoint(s Service, authJWTFn security.AuthJWTFunc)
 			return nil, err
 		}
 		return s.UpdateGoogleLocations(ctx, p)
+	}
+}
+
+// NewGetGoogleCampaignAssetsEndpoint returns an endpoint function that calls
+// the method "get-google-campaign-assets" of service
+// "lfx-v2-campaign-service-briefs".
+func NewGetGoogleCampaignAssetsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetGoogleCampaignAssetsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetGoogleCampaignAssets(ctx, p)
+	}
+}
+
+// NewUpdateGoogleCampaignAssetsEndpoint returns an endpoint function that
+// calls the method "update-google-campaign-assets" of service
+// "lfx-v2-campaign-service-briefs".
+func NewUpdateGoogleCampaignAssetsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*UpdateGoogleCampaignAssetsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.UpdateGoogleCampaignAssets(ctx, p)
 	}
 }
 

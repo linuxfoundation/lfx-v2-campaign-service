@@ -783,6 +783,21 @@ var (
 	// the change needs. Mapped to 409.
 	ErrGoogleLocationsUnwritable = errors.New("the campaign's locations could not be changed")
 
+	// ErrGoogleAssetsUnsupported indicates the campaign's platform has no sitelink, callout or
+	// snippet read or change (C19, #1069: Google Ads only). The platform is never contacted; 400.
+	ErrGoogleAssetsUnsupported = errors.New("asset changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleAssetsRejected indicates a requested sitelink, callout or snippet change was
+	// refused and the campaign was NOT changed: by the deployment gate, by the create path's
+	// asset rules, or by Google's definite refusal. Mapped to 400.
+	ErrGoogleAssetsRejected = errors.New("the requested assets were rejected")
+
+	// ErrGoogleAssetsUnwritable indicates the campaign's sitelinks, callouts and snippets cannot
+	// be changed through this service and were NOT changed: it was adopted, is removed, is a
+	// channel that takes none of them, holds a paused link of a type being changed, or Google did
+	// not report what the change needs. Mapped to 409.
+	ErrGoogleAssetsUnwritable = errors.New("the campaign's assets could not be changed")
+
 	// ErrGoogleSearchThemesUnsupported indicates the campaign's platform has no search theme read
 	// or change (C20, #1076: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrGoogleSearchThemesUnsupported = errors.New("search themes are supported for Google Ads campaigns only")
