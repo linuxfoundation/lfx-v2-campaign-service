@@ -4164,8 +4164,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 
 	Method("update-campaign-schedule", func() {
 		Description("Change a campaign's END DATE on its ad platform after create (#873, LinkedIn brief row L20; #903, " +
-			"Reddit; #925, Google Ads), then record it on the row (end_date and the config snapshot's endDate). LinkedIn, " +
-			"Reddit and Google Ads only: a campaign on any other platform is refused with 400. `start_date` is Google " +
+			"Reddit; #925, Google Ads; #979, Meta), then record it on the row (end_date and the config snapshot's endDate). LinkedIn, " +
+			"Reddit, Google Ads and Meta only: a campaign on any other platform is refused with 400. `start_date` is Google " +
 			"Ads only (400 on any other platform). " +
 			"GOOGLE ADS (#925): one campaigns:mutate of end_date_time, 23:59:59 of end_date in the ad account's time " +
 			"zone (customer.time_zone), as at create; with start_date, also start_date_time (00:00:00 of it), allowed " +
@@ -4193,7 +4193,15 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"unreported or not positive. 503: a write unconfirmed, a 2xx response that declares a key twice or " +
 			"echoes an explicitly null end_time, or any " +
 			"failure after a write was applied (partially applied; verify before retrying). An end every entity " +
-			"already has is recorded without a write. The rest of this description is LinkedIn's. A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY " +
+			"already has is recorded without a write. " +
+			"META (#979): end_time is moved on the ad set the create recorded, where the create puts the flight, as " +
+			"23:59:59 UTC of end_date exactly as at create. One update carrying end_time only, never retried. Behind " +
+			"META_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate off, not a calendar date, " +
+			"past, not after the start, or Meta's definite refusal (for example a lifetime budget too small for the " +
+			"longer flight). 409: no recorded ad set (adopted), the ad set gone or not reported under this campaign, " +
+			"the campaign or the ad set DELETED or ARCHIVED, ended, or Meta omits a status or a readable start. 503: Meta could not be reached " +
+			"or the write is unconfirmed (verify before retrying). An end the ad set already has is recorded without " +
+			"a write. The rest of this description is LinkedIn's. A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY " +
 			"invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with " +
 			"LinkedIn holding the new end, and re-sending the same request reconciles it (a campaign already ending " +
 			"there is recorded without a write). " +
@@ -4233,7 +4241,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			briefIDAttr()
 			campaignIDAttr()
 			ifMatchAttr()
-			Attribute("end_date", String, "The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)", func() {
+			Attribute("end_date", String, "The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of that day, UTC, a Reddit campaign until 00:00 UTC of it, a Meta campaign through 23:59:59 UTC of it (as at create)", func() {
 				Pattern(`^[0-9]{4}-[0-9]{2}-[0-9]{2}$`)
 				Example("2027-03-31")
 			})
