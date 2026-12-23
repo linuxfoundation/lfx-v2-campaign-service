@@ -1427,6 +1427,14 @@ openssl rand -base64 32
   flag must be on too). Only the exact value `true` enables it; otherwise it
   answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_CREATIVE_ADD_ENABLED.value`).
+- `LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to archiving a LinkedIn campaign (cs#1040),
+  `POST .../campaigns/{campaign_id}/linkedin-archive`
+  (`archive-linkedin-campaign`): one status `ARCHIVED` write on a campaign
+  LinkedIn does not report ACTIVE (pause it first), recorded on the row as
+  `linkedInArchivedAt`. Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED.value`).
 - `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of the same end-date lever (#903),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,
@@ -1484,6 +1492,16 @@ openssl rand -base64 32
   before Google is contacted. The list read (`list-google-ads`) and a campaign
   resume's honouring of an existing record are not gated. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_AD_STATUS_ENABLED.value`).
+- `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's locations (C18, #1060):
+  `PUT .../campaigns/{campaign_id}/google-locations` (`update-google-locations`)
+  reads the current location criteria and sends what to remove and what to
+  create in one `campaignCriteria:mutate`. Search, Display, Performance Max and
+  Video; Demand Gen is refused (its locations sit on the ad group). A change
+  that would leave no location is refused. Only the exact value `true` enables
+  it; otherwise the PUT answers 400 before Google is contacted. The GET is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

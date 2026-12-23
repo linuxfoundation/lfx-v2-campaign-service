@@ -725,6 +725,14 @@ const (
 	// list read (GET .../google-ads) is not gated. Off by default until a paused probe confirms it.
 	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
 
+	// EnvGoogleAdsLocationUpdateEnabled opts a deployment IN to the Google Ads location change
+	// (C18 / G30, #1060): PUT .../campaigns/{campaign_id}/google-locations sets a live campaign's
+	// targeted (and optionally excluded) locations in one campaignCriteria:mutate of removes and
+	// creates. Only the exact value "true" enables it; otherwise it answers 400 before Google is
+	// contacted. The read (GET of the same path) is not gated. Off by default until a validateOnly
+	// probe on a paused campaign passes.
+	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
 	// records a conversion event (the conversions objective, #559), the Insights read also requests
@@ -1277,6 +1285,13 @@ const (
 	// before anything is read or written. It keeps an UNVERIFIED request shape off the live ad
 	// account until a paused probe confirms it.
 	EnvLinkedInAdsCreativeAddEnabled = "LINKEDIN_ADS_CREATIVE_ADD_ENABLED"
+
+	// EnvLinkedInAdsCampaignArchiveEnabled opts a deployment IN to archiving a LinkedIn campaign
+	// (cs#1040, LinkedIn brief item LC4): archive-linkedin-campaign, one status ARCHIVED
+	// PARTIAL_UPDATE on a campaign that is not ACTIVE. Only the exact value "true" enables it;
+	// otherwise it answers 400 before anything is read or written. It keeps an UNVERIFIED request
+	// shape off the live ad account until a paused probe confirms it.
+	EnvLinkedInAdsCampaignArchiveEnabled = "LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED"
 
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.

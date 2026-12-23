@@ -58,6 +58,8 @@ type metaLeverNoun struct {
 	one, many, platform string
 	noListRead          bool
 	altListRead         string
+	// op names the operation in the LinkedIn classifier's log lines; "" is the creative toggle's.
+	op string
 }
 
 var (

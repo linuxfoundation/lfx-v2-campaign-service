@@ -376,6 +376,11 @@ whatever the flag says.
 400. Read per call (`linkedInCreativeAddEnabled` in `internal/service/linkedin_creative_add.go`). A
 replace also needs `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`.
 
+`LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` defaults to `"false"` (cs#1040) and opts a cluster in to
+`archive-linkedin-campaign`, which sets a LinkedIn campaign that is not ACTIVE to ARCHIVED; off, the
+endpoint is a 400. Read per call (`linkedInCampaignArchiveEnabled` in
+`internal/service/linkedin_campaign_archive.go`).
+
 `REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
 cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
 every recorded ad group. No such PATCH has been sent to a live Reddit account. Only exactly `"true"`
@@ -413,6 +418,12 @@ The read, `get-google-bid-strategy`, is not gated.
 `"true"` enables it (`googleAdStatusEnabled` in `internal/service/google_ad_status.go`); off, it
 answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
 resume honours an existing deliberate-pause record whatever the flag says.
+
+`GOOGLE_ADS_LOCATION_UPDATE_ENABLED` defaults to `"false"` (C18, #1060) and gates
+`update-google-locations`, one `campaignCriteria:mutate` of location removes and creates on a live
+Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call
+(`googleAdsLocationUpdateEnabled` in `internal/dispatch/googleads_locations.go`); off, the PUT
+answers 400 before Google is contacted. The read, `get-google-locations`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

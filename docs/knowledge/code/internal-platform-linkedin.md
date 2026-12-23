@@ -1871,3 +1871,10 @@ the dark post may exist is a `CreativeAddError` naming it (its cause unexported,
 ready, nothing is written (`ErrCreativeAddNoTime`). `CheckCreativeAddFit` decides from the
 campaign read (now carrying `type` and `format`) whether it takes the creative;
 `CountCampaignCreatives` is the strict finder's count. Not probed live.
+
+## Archive a campaign (`campaign_archive.go`, cs#1040)
+
+`DecideArchive` reads a `CampaignSettings`: ACTIVE is `ErrArchiveActive`, PAUSED, DRAFT and COMPLETED
+are archived, ARCHIVED sends nothing, anything else is `ErrArchiveUnwritable`. `ArchiveCampaign`
+sends one `PARTIAL_UPDATE {status: ARCHIVED}` (`withSendOnce`); a 400/422 is `ErrArchiveRefused`, an
+ambiguous outcome `IsOutcomeUnconfirmed`. Not probed live.
