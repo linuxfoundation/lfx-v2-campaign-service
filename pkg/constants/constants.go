@@ -1247,6 +1247,12 @@ const (
 	// value refuses the field before anything upstream exists. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxURLExclusionsEnabled = "GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED"
 
+	// EnvGoogleAdsPMaxPageFeedsEnabled opts a deployment IN to googleAdsConfig.performanceMaxPageFeed
+	// on a Performance Max create (C11 part 2, #1092): PAGE_FEED assets in one asset set linked to
+	// the campaign. Only the exact value "true" enables it; unset or any other value refuses the
+	// field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxPageFeedsEnabled = "GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact

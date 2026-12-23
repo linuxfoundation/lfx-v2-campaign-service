@@ -42,6 +42,8 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
 		// C11 (#1085): Performance Max URL exclusions.
 		PMaxURLExclusions json.RawMessage `json:"performanceMaxUrlExclusions"`
+		// C11 part 2 (#1092): the Performance Max page feed.
+		PMaxPageFeed json.RawMessage `json:"performanceMaxPageFeed"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
 	// A gated list that is not a JSON array at all (a string, an object, a number) is the wrong
@@ -97,7 +99,42 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		return googleAdsCreateConfigDisabled("performanceMaxUrlExclusions is",
 			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
 	}
+	// C11 part 2 (#1092): a performanceMaxPageFeed whose pages are not a list of objects is
+	// refused for its shape, and any non-empty pages list while the gate is off.
+	if err := googleAdsPreflightPageFeed(gated.PMaxPageFeed); err != nil {
+		return err
+	}
 	return domain.ErrPreflightNotApplicable
+}
+
+// pageFeedEntries names what a performanceMaxPageFeed.pages entry is, for the shape refusals.
+const pageFeedEntries = "objects with a url and optional labels"
+
+// googleAdsPreflightPageFeed is PreflightCreate's check of performanceMaxPageFeed (C11): absent
+// or null passes; anything but an object with a pages list of objects is refused for its shape;
+// a non-empty pages list is refused while GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED is off.
+func googleAdsPreflightPageFeed(raw json.RawMessage) error {
+	if len(raw) == 0 || isJSONNull(raw) {
+		return nil
+	}
+	var feed map[string]json.RawMessage
+	if json.Unmarshal(raw, &feed) != nil || feed == nil {
+		return domain.WrapPreflightRefusal(fmt.Errorf(
+			"%w: google-ads: googleAdsConfig.performanceMaxPageFeed must be an object with a pages list", domain.ErrCreateConfigInvalid))
+	}
+	pages := feed["pages"]
+	if err := googleAdsPreflightListShape("performanceMaxPageFeed.pages", pageFeedEntries, pages); err != nil {
+		return err
+	}
+	if err := googleAdsPreflightObjectEntries("performanceMaxPageFeed.pages", pageFeedEntries, pages); err != nil {
+		return err
+	}
+	var list []json.RawMessage
+	if json.Unmarshal(pages, &list) == nil && len(list) > 0 && !googleAdsPMaxPageFeedsEnabled() {
+		return googleAdsCreateConfigDisabled("performanceMaxPageFeed is",
+			constants.EnvGoogleAdsPMaxPageFeedsEnabled, "performanceMaxPageFeed")
+	}
+	return nil
 }
 
 // googleAdsPreflightListShape refuses, as a 400 before any job exists, a present, non-null

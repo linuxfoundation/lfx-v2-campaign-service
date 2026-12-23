@@ -4350,6 +4350,13 @@ performanceMaxUrlExclusions?:   — OPTIONAL, PERFORMANCE MAX ONLY (C11, #1085),
                                   http(s) URL). At most 100. REFUSED unless
                                   GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED is exactly "true". Not yet
                                   probed.
+performanceMaxPageFeed?:        — OPTIONAL, PERFORMANCE MAX ONLY (C11 part 2, #1092). The pages
+  {pages: [{url: string,          Google should use: PAGE_FEED assets in one asset set linked to the
+    labels?: string[]}]}          campaign, before the asset group (ids in `pageFeedAssetIds` and
+                                  `pageFeedAssetSetId`). Each url is a full http(s) URL, named once;
+                                  at most 100 pages and 10 labels a page. REFUSED unless
+                                  GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED is exactly "true". Not yet
+                                  probed.
 videoCreative?:                 — OPTIONAL Video RESPONSIVE VIDEO AD (LFXV2-2665). VIDEO ONLY, and
   {youtubeVideoIds?: string[],    REFUSED on every other `channel`.
    headlines?: string[],

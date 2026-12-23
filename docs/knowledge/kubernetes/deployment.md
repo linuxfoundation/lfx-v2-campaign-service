@@ -303,6 +303,10 @@ is refused before anything upstream exists. Gender exclusions stay refused on PM
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
 refused before anything upstream exists.
 
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` defaults to `"false"` (C11 part 2, #1092) and gates
+`googleAdsConfig.performanceMaxPageFeed` on a Performance Max create: PAGE_FEED assets in one
+asset set linked to the campaign. Not yet probed. Only exactly `"true"` enables it.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and

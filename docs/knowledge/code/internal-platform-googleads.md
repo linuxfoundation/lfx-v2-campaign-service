@@ -3388,6 +3388,15 @@ http(s) URL). They are refused off Performance Max, while `PerformanceMaxFinalUR
 off, past 100 entries, and for an empty, spaced, credential-bearing or malformed entry. Exact repeats collapse. The
 dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
 
+**Performance Max page feeds (C11 part 2, #1092).** `CampaignInput.PerformanceMaxPageFeed`
+(`pmax_page_feed.go`) becomes, at Step 4c, one atomic `googleAds:mutate`: a `pageFeedAsset` per
+page, one `PAGE_FEED` asset set named after the campaign, an `assetSetAsset` per page and one
+`campaignAssetSet`, all by temporary ids, before the asset group. Every result is checked by
+position (UNCONFIRMED otherwise), and the ids land in `PageFeedAssetIDs` and `PageFeedAssetSetID`.
+Pages must be full http(s) URLs without credentials, named once, at most 100, with at most 10
+labels each. Refused off PMax. The create sends no TEXT_ASSET_AUTOMATION setting, which Google
+requires for the campaign link. Not yet probed; the probe is on #1092.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the
