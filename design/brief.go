@@ -5237,6 +5237,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	conversionsByActionMethod()
 	// The Google results by channel read (#1026). Same reason.
 	resultsByChannelMethod()
+	// The Google results per asset read (#1034). Same reason.
+	assetResultsMethod()
 	// The Google placements read (#1028). Same reason.
 	placementsMethod()
 
