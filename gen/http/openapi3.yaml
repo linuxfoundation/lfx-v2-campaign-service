@@ -7205,6 +7205,395 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-campaign-assets:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-campaign-assets lfx-v2-campaign-service-briefs
+            description: 'Read a Google Ads campaign''s campaign-level SITELINKS, CALLOUTS and STRUCTURED SNIPPETS (C19 / G32, #1069), and which of them update-google-campaign-assets accepts. Two GAQL reads; nothing is persisted and nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-campaign-assets
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 4c520876-b735-44b3-838a-15d721be3f53
+                    format: uuid
+                  example: 4c520876-b735-44b3-838a-15d721be3f53
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 37bc2b68-1914-463e-923f-e449cd703673
+                    format: uuid
+                  example: 37bc2b68-1914-463e-923f-e449cd703673
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleCampaignAssets'
+                            example:
+                                added: 1
+                                automatic_links: 0
+                                callouts:
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: SEARCH
+                                editable: true
+                                editable_types:
+                                    - callouts
+                                    - sitelinks
+                                    - structured_snippets
+                                platform_campaign_id: "21345678901"
+                                removed: 1
+                                sitelinks:
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                structured_snippets:
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+        put:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-campaign-assets lfx-v2-campaign-service-briefs
+            description: 'Set a live Google Ads campaign''s campaign-level SITELINKS, CALLOUTS and/or STRUCTURED SNIPPETS (C19 / G32, #1069). Each of sitelinks, callouts and structured_snippets, when sent, is the full new list of that type; a type left out (or null) is kept as it is; a type named in clear has every link removed (use it rather than an empty list from a generated client, which drops one). At least one type must be named. The full new list of each type follows the create path (googleAdsConfig.sitelinks, callouts, structuredSnippets): at most 20 sitelinks and 20 callouts and 10 snippets, the text limits, no duplicates, and the channel''s types (Search and Performance Max all three, Demand Gen sitelinks only). Google treats this content as fixed, so a changed entry is a new asset and link and the old link''s removal, all in ONE atomic googleAds:mutate with the new links first. Unchanged entries are kept; links Google created itself are never removed. A campaign already holding exactly what was asked is answered with no write; otherwise the links are read again after the write and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: a type this channel does not take, a list or entry the create path refuses, a type both sent and cleared, nothing named, Google''s definite refusal, or while GOOGLE_ADS_ASSET_UPDATE_ENABLED is not "true" (before Google is contacted). **409** also when the campaign was not created by this service, is REMOVED in Google Ads, is a channel that takes none of these types, holds a paused link of a type being changed, or Google did not report its status or channel; nothing was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read after the write does not show it: read the assets again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-campaign-assets
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: c63ebd26-30c0-47cc-9c97-f47cba8c8ad4
+                    format: uuid
+                  example: c63ebd26-30c0-47cc-9c97-f47cba8c8ad4
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 4cd481d8-8116-43af-acb3-74480cab08ca
+                    format: uuid
+                  example: 4cd481d8-8116-43af-acb3-74480cab08ca
+            requestBody:
+                description: Request body for update-google-campaign-assets.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateGoogleCampaignAssetsRequestBody'
+                        example:
+                            callouts:
+                                - Free Wi-Fi
+                                - Hands-on labs
+                            clear: []
+                            sitelinks:
+                                - description1: See every session
+                                  description2: Plan your days
+                                  final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                                  text: Agenda
+                                - final_url: https://events.linuxfoundation.org/kubecon/venue/
+                                  text: Venue
+                            structured_snippets:
+                                - header: Topics
+                                  values:
+                                    - Kubernetes
+                                    - Observability
+                                    - Security
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleCampaignAssets'
+                            example:
+                                added: 1
+                                automatic_links: 0
+                                callouts:
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: SEARCH
+                                editable: true
+                                editable_types:
+                                    - callouts
+                                    - sitelinks
+                                    - structured_snippets
+                                platform_campaign_id: "21345678901"
+                                removed: 1
+                                sitelinks:
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                structured_snippets:
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-locations:
         get:
             tags:
@@ -38004,6 +38393,29 @@ components:
                 - channel_type
                 - portfolio
                 - allowed_strategies
+        GoogleCallout:
+            type: object
+            properties:
+                asset_id:
+                    type: string
+                    description: Google's asset id
+                    example: "123456790"
+                status:
+                    type: string
+                    description: The link's status (ENABLED, PAUSED)
+                    example: ENABLED
+                text:
+                    type: string
+                    description: Callout text
+                    example: Free Wi-Fi
+            example:
+                asset_id: "123456790"
+                status: ENABLED
+                text: Free Wi-Fi
+            required:
+                - asset_id
+                - text
+                - status
         GoogleCampaignAd:
             type: object
             properties:
@@ -38130,6 +38542,205 @@ components:
                 - campaign_id
                 - platform_campaign_id
                 - ads
+        GoogleCampaignAssets:
+            type: object
+            properties:
+                added:
+                    type: integer
+                    description: On a change, how many links were created. 0 on a read and when nothing changed.
+                    example: 1
+                    format: int64
+                automatic_links:
+                    type: integer
+                    description: How many links of these types Google created itself. They are listed nowhere here and never changed.
+                    example: 0
+                    format: int64
+                callouts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleCallout'
+                    description: The advertiser's campaign-level callouts.
+                    example:
+                        - asset_id: "123456790"
+                          status: ENABLED
+                          text: Free Wi-Fi
+                        - asset_id: "123456790"
+                          status: ENABLED
+                          text: Free Wi-Fi
+                        - asset_id: "123456790"
+                          status: ENABLED
+                          text: Free Wi-Fi
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type:
+                    type: string
+                    description: Google's advertising_channel_type (SEARCH, DEMAND_GEN, PERFORMANCE_MAX, ...).
+                    example: SEARCH
+                editable:
+                    type: boolean
+                    description: Whether update-google-campaign-assets accepts this campaign for at least one type.
+                    example: true
+                editable_types:
+                    type: array
+                    items:
+                        type: string
+                        example: Nihil quaerat consequatur accusantium dignissimos eum itaque.
+                    description: 'The types the change accepts on this campaign: Search and Performance Max take sitelinks, callouts and structured_snippets, Demand Gen sitelinks only. A type holding a paused link is left out. Empty when not editable (adopted, removed, or another channel).'
+                    example:
+                        - callouts
+                        - sitelinks
+                        - structured_snippets
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id
+                    example: "21345678901"
+                removed:
+                    type: integer
+                    description: On a change, how many links were removed. 0 on a read and when nothing changed.
+                    example: 1
+                    format: int64
+                sitelinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSitelink'
+                    description: The advertiser's campaign-level sitelinks. After a change, the campaign read again.
+                    example:
+                        - asset_id: "123456789"
+                          description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                          status: ENABLED
+                          text: Agenda
+                        - asset_id: "123456789"
+                          description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                          status: ENABLED
+                          text: Agenda
+                        - asset_id: "123456789"
+                          description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                          status: ENABLED
+                          text: Agenda
+                structured_snippets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleStructuredSnippet'
+                    description: The advertiser's campaign-level structured snippets.
+                    example:
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+            example:
+                added: 1
+                automatic_links: 0
+                callouts:
+                    - asset_id: "123456790"
+                      status: ENABLED
+                      text: Free Wi-Fi
+                    - asset_id: "123456790"
+                      status: ENABLED
+                      text: Free Wi-Fi
+                    - asset_id: "123456790"
+                      status: ENABLED
+                      text: Free Wi-Fi
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type: SEARCH
+                editable: true
+                editable_types:
+                    - callouts
+                    - sitelinks
+                    - structured_snippets
+                platform_campaign_id: "21345678901"
+                removed: 1
+                sitelinks:
+                    - asset_id: "123456789"
+                      description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                      status: ENABLED
+                      text: Agenda
+                    - asset_id: "123456789"
+                      description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                      status: ENABLED
+                      text: Agenda
+                    - asset_id: "123456789"
+                      description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                      status: ENABLED
+                      text: Agenda
+                structured_snippets:
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - channel_type
+                - sitelinks
+                - callouts
+                - structured_snippets
+                - automatic_links
+                - editable
+                - editable_types
+                - added
+                - removed
         GoogleCampaignNegativeKeyword:
             type: object
             properties:
@@ -38431,6 +39042,145 @@ components:
                 - campaign_id
                 - results
                 - applied_count
+        GoogleSitelink:
+            type: object
+            properties:
+                asset_id:
+                    type: string
+                    description: Google's asset id
+                    example: "123456789"
+                description1:
+                    type: string
+                    description: First description line; empty when none
+                    example: See every session
+                description2:
+                    type: string
+                    description: Second description line; empty when none
+                    example: Plan your days
+                final_url:
+                    type: string
+                    description: Destination URL, as tagged
+                    example: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                status:
+                    type: string
+                    description: The link's status (ENABLED, PAUSED)
+                    example: ENABLED
+                text:
+                    type: string
+                    description: Link text
+                    example: Agenda
+            example:
+                asset_id: "123456789"
+                description1: See every session
+                description2: Plan your days
+                final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                status: ENABLED
+                text: Agenda
+            required:
+                - asset_id
+                - text
+                - description1
+                - description2
+                - final_url
+                - status
+        GoogleSitelinkInput:
+            type: object
+            properties:
+                description1:
+                    type: string
+                    description: First description line, at most 35 characters. Both lines or neither.
+                    example: See every session
+                    maxLength: 200
+                description2:
+                    type: string
+                    description: Second description line, at most 35 characters.
+                    example: Plan your days
+                    maxLength: 200
+                final_url:
+                    type: string
+                    description: Destination URL, at most 2084 bytes once tagged (the create path's limit, so a URL read back fits). Tagged with the campaign's UTM parameters as at create; a utm_campaign, utm_term or utm_content already on it is kept as written.
+                    example: https://events.linuxfoundation.org/kubecon/program/schedule/
+                    maxLength: 2084
+                text:
+                    type: string
+                    description: Link text, at most 25 characters, unique on the campaign (case ignored).
+                    example: Agenda
+                    maxLength: 100
+            example:
+                description1: See every session
+                description2: Plan your days
+                final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                text: Agenda
+            required:
+                - text
+                - final_url
+        GoogleStructuredSnippet:
+            type: object
+            properties:
+                asset_id:
+                    type: string
+                    description: Google's asset id
+                    example: "123456791"
+                header:
+                    type: string
+                    description: Snippet header
+                    example: Topics
+                status:
+                    type: string
+                    description: The link's status (ENABLED, PAUSED)
+                    example: ENABLED
+                values:
+                    type: array
+                    items:
+                        type: string
+                        example: Atque doloribus iure pariatur.
+                    description: Snippet values
+                    example:
+                        - Kubernetes
+                        - Observability
+                        - Security
+            example:
+                asset_id: "123456791"
+                header: Topics
+                status: ENABLED
+                values:
+                    - Kubernetes
+                    - Observability
+                    - Security
+            required:
+                - asset_id
+                - header
+                - values
+                - status
+        GoogleStructuredSnippetInput:
+            type: object
+            properties:
+                header:
+                    type: string
+                    description: One of Google's predefined headers for the campaign's language (Brands, Topics, ...). One snippet per header.
+                    example: Topics
+                    maxLength: 100
+                values:
+                    type: array
+                    items:
+                        type: string
+                        example: "522"
+                        maxLength: 100
+                    description: 3 to 10 distinct values, each at most 25 characters.
+                    example:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    maxItems: 10
+            example:
+                header: Topics
+                values:
+                    - Kubernetes
+                    - Observability
+                    - Security
+            required:
+                - header
+                - values
         HubspotCampaign:
             type: object
             properties:
@@ -47294,6 +48044,93 @@ components:
                 target_roas: 4
             required:
                 - strategy
+        UpdateGoogleCampaignAssetsRequestBody:
+            type: object
+            properties:
+                callouts:
+                    type: array
+                    items:
+                        type: string
+                        example: 1qj
+                        maxLength: 100
+                    description: The full new list of callouts, each at most 25 characters. Leave it out to keep them.
+                    example:
+                        - Free Wi-Fi
+                        - Hands-on labs
+                    maxItems: 20
+                clear:
+                    type: array
+                    items:
+                        type: string
+                        example: callouts
+                        enum:
+                            - sitelinks
+                            - callouts
+                            - structured_snippets
+                    description: Types to remove every link of. Refused (400) for a type also sent with entries.
+                    example:
+                        - callouts
+                    maxItems: 3
+                sitelinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSitelinkInput'
+                    description: The full new list of sitelinks. Leave it out to keep them.
+                    example:
+                        - description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                          text: Agenda
+                        - description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                          text: Agenda
+                        - description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                          text: Agenda
+                    maxItems: 20
+                structured_snippets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleStructuredSnippetInput'
+                    description: The full new list of structured snippets. Leave it out to keep them.
+                    example:
+                        - header: Topics
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - header: Topics
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - header: Topics
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                    maxItems: 10
+            description: Request body for update-google-campaign-assets.
+            example:
+                callouts:
+                    - Free Wi-Fi
+                    - Hands-on labs
+                clear: []
+                sitelinks:
+                    - description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                      text: Agenda
+                    - final_url: https://events.linuxfoundation.org/kubecon/venue/
+                      text: Venue
+                structured_snippets:
+                    - header: Topics
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
         UpdateGoogleLocationsRequestBody:
             type: object
             properties:
