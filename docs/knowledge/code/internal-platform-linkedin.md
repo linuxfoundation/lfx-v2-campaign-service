@@ -1624,6 +1624,16 @@ and `CreateCampaign` runs it before the campaign group. LinkedIn refuses OPTIMIZ
 SPONSORED_INMAILS and Connected TV campaigns, which this client never creates. A campaign reused
 by name keeps its rotation, and the result gets a warning step.
 
+## Brand awareness (`brand_awareness.go`, #983)
+
+`CampaignInput.Objective` `ObjectiveBrandAwareness` with `AwarenessGoal` `reach` or `impressions`
+creates `BRAND_AWARENESS` / `MAX_REACH` or `MAX_IMPRESSION` (singular, as LinkedIn's API enum tables
+spell it), costType CPM, no unitCost, name segment `Awareness`. `ValidateBrandAwareness` refuses a
+missing goal, carousel reach, text, document, boost, a manual bid and a target cost before the
+campaign group; a goal with another objective is refused too. The name-reuse lookup reuses a
+same-name campaign only when it reports `BRAND_AWARENESS` and exactly the requested goal. Not yet
+live-verified (probe on #983).
+
 ## Extra targeting facets (`targeting_criteria.go`, #975)
 
 `ageRanges`, `genders` and `yearsOfExperienceRanges` are `createOnly` entries of `targetingFacets`,

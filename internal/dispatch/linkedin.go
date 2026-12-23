@@ -255,6 +255,10 @@ type linkedinConfig struct {
 	// "lead_generation" is the only other value accepted, and a manual bid is refused (see
 	// linkedinDocumentFormat).
 	Objective string `json:"objective,omitempty"`
+	// AwarenessGoal is the Brand awareness goal (#983), "reach" or "impressions", required with
+	// objective "brand_awareness" and refused with any other, behind
+	// LINKEDIN_ADS_BRAND_AWARENESS_ENABLED. See linkedinBrandAwarenessObjective.
+	AwarenessGoal string `json:"awarenessGoal,omitempty"`
 	// JobFunctions replace the default job functions in the profile's jobFunctions clause
 	// (#585). Not read with Targeting. See linkedin.ValidateJobFunctions.
 	JobFunctions []string `json:"jobFunctions,omitempty"`
@@ -615,7 +619,7 @@ func checkObjectiveShape(config json.RawMessage) error {
 		var str string
 		// An empty string decodes like an omitted field and is refused as null is.
 		if isJSONNull(raw) || json.Unmarshal(raw, &str) != nil || str == "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\", \"lead_generation\" or \"engagement\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\", \"lead_generation\", \"engagement\" or \"brand_awareness\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
 		}
 	}
 	return nil
@@ -629,6 +633,9 @@ func checkObjectiveShape(config json.RawMessage) error {
 //   - omitted: "" — automatic is WEBSITE_VISIT / MAX_CLICK, manual WEBSITE_CONVERSION / NONE.
 //   - "engagement" (#836): ENGAGEMENT / MAX_CLICK ("Engagement clicks") for an image, video or
 //     carousel create, automatic only; see linkedinEngagementObjective.
+//   - "brand_awareness" (#983): BRAND_AWARENESS / MAX_REACH or MAX_IMPRESSION (awarenessGoal),
+//     costType CPM, automatic only, behind LINKEDIN_ADS_BRAND_AWARENESS_ENABLED; see
+//     linkedinBrandAwarenessObjective.
 //   - "traffic": WEBSITE_VISIT. Automatic is MAX_CLICK. Manual (#675) is costType CPC,
 //     optimizationTargetType NONE and unitCost = the bid — the manual CPC LinkedIn allows under
 //     Website visits ("Ad Budget Type Allowable Combinations": row WEBSITE_VISIT allows NONE), and
@@ -651,8 +658,9 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 	// nobody has checked unitCost against, so it is refused rather than sent.
 	// An engagement create (#836) is another: MAX_CLICK under ENGAGEMENT has not been checked with a
 	// target either.
-	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Objective == linkedinObjectiveEngagement || cfg.Format == linkedin.FormatDocument) {
-		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation, engagement or document ads; remove targetAmount")
+	// A brand awareness create (#983) bids MAX_REACH or MAX_IMPRESSION, automatic only.
+	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Objective == linkedinObjectiveEngagement || cfg.Objective == linkedinObjectiveBrandAwareness || cfg.Format == linkedin.FormatDocument) {
+		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation, engagement, brand awareness or document ads; remove targetAmount")
 	}
 	switch cfg.Objective {
 	case "":
@@ -673,6 +681,8 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 		return linkedin.ObjectiveLeadGeneration, nil
 	case linkedinObjectiveEngagement:
 		return linkedinEngagementObjective(cfg, plan)
+	case linkedinObjectiveBrandAwareness:
+		return linkedinBrandAwarenessObjective(cfg, plan)
 	case linkedinObjectiveConversions:
 		if !plan.manual() && len(cfg.Conversions) == 0 {
 			gate := ""
@@ -684,7 +694,7 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 		}
 		return linkedin.ObjectiveWebsiteConversion, nil
 	}
-	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\" or \"engagement\"", domain.ErrCreateConfigInvalid))
+	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\", \"engagement\" or \"brand_awareness\"", domain.ErrCreateConfigInvalid))
 }
 
 // linkedinBidPlan resolves linkedInConfig's bidding choice. Unless linkedInConfig.objective names
@@ -901,7 +911,17 @@ func (d *LinkedInDispatcher) PreflightCreate(ctx context.Context, projectID stri
 		return err
 	}
 	cfg.Conversions = conversions
+	// The Brand awareness goal's JSON type (#983) before the objective reads it: a wrong type
+	// decodes as omitted and would be refused as missing.
+	if err := checkAwarenessGoalShape(config); err != nil {
+		return err
+	}
 	if _, err := linkedinObjective(cfg, plan); err != nil {
+		return err
+	}
+	// The Brand awareness goal likewise: a goal with another objective, or while the gate is off, is
+	// refused rather than dropped.
+	if _, err := linkedinAwarenessGoal(cfg); err != nil {
 		return err
 	}
 	// linkedInConfig.targeting (#552) is promised as a synchronous 400 too. checkTargetingShape
@@ -1098,6 +1118,10 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	if err := checkCreativeSelectionShape(config); err != nil {
 		return nil, notCreated(err)
 	}
+	// And a wrong-typed awarenessGoal (#983).
+	if err := checkAwarenessGoalShape(config); err != nil {
+		return nil, notCreated(err)
+	}
 	// And a wrong-typed documentAssetId, documentTitle or documentIntroText (#665).
 	if err := checkDocumentShape(config); err != nil {
 		return nil, notCreated(err)
@@ -1152,6 +1176,11 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		return nil, notCreated(err)
 	}
 	objective, err := linkedinObjective(cfg, plan)
+	if err != nil {
+		return nil, notCreated(err)
+	}
+	// The Brand awareness goal (#983). Its JSON type is checked before the strict decode, above.
+	awarenessGoal, err := linkedinAwarenessGoal(cfg)
 	if err != nil {
 		return nil, notCreated(err)
 	}
@@ -1320,6 +1349,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		ManualCPCBid:     plan.amount,
 		TargetCost:       plan.targetCost,
 		Objective:        objective,
+		AwarenessGoal:    awarenessGoal,
 		Conversions:      cfg.Conversions,
 		Targeting:        cfg.Targeting,
 		LocationFacet:    cfg.LocationFacet,

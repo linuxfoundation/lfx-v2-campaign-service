@@ -1301,6 +1301,13 @@ const (
 	// job exists. Off, every create sends no creativeSelection (LinkedIn's default), as it always has.
 	EnvLinkedInAdsCreativeRotationEnabled = "LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED"
 
+	// EnvLinkedInAdsBrandAwarenessEnabled opts a deployment IN to linkedInConfig.objective
+	// "brand_awareness" and linkedInConfig.awarenessGoal (#983): LinkedIn's Brand awareness
+	// objective, optimising for reach (MAX_REACH) or impressions (MAX_IMPRESSION). Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a create naming either is
+	// refused before a job exists. Off, every other create is unchanged.
+	EnvLinkedInAdsBrandAwarenessEnabled = "LINKEDIN_ADS_BRAND_AWARENESS_ENABLED"
+
 	// EnvLinkedInAdsExtraTargetingFacetsEnabled opts a deployment IN to the create-only
 	// linkedInConfig.targeting facets ageRanges, genders and yearsOfExperienceRanges (#975). Only the
 	// exact value "true" enables them; unset or any other value fails closed, and a create naming any
