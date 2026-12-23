@@ -594,7 +594,7 @@ func targetingDiffers(cur, next map[string]json.RawMessage) (bool, error) {
 }
 
 func comparableTargeting(m map[string]json.RawMessage) (map[string]any, error) {
-	out := make(map[string]any, len(m)+2)
+	out := map[string]any{}
 	for k, raw := range m {
 		dec := json.NewDecoder(bytes.NewReader(raw))
 		dec.UseNumber()

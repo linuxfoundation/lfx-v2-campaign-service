@@ -830,15 +830,17 @@ type Service interface {
 	// locations, an EU location on an ad set without both DSA disclosures, an
 	// audience of another ad account, an id Meta no longer offers, or Meta's
 	// definite refusal. 409: the row does not record its ad account or an ad set
-	// (adopted); another ad account; the ad set gone or under another campaign;
-	// the campaign or ad set DELETED or ARCHIVED, or a status not reported;
-	// interests, behaviors or work positions narrowed in Ads Manager; locations of
-	// a kind this service does not send; a targeting that cannot be read, or
-	// changed on Meta during the checks. 503: a read failed (nothing changed) or
-	// the write is unconfirmed (verify in Meta Ads Manager before retrying). A
-	// targeting the ad set already has is recorded without a write. On success the
-	// row's config snapshot records the members in metaConfig's keys (targeting
-	// and geoTargets).
+	// (adopted), or records an ad set id that cannot address a Meta request;
+	// another ad account; the connection has no ad account selected or is not
+	// usable; the ad set gone or under another campaign; the campaign or ad set
+	// DELETED or ARCHIVED, or a status not reported; when interests, behaviors or
+	// work_positions are named, detailed targeting narrowed in Ads Manager; when
+	// countries, regions or cities are named, locations of a kind this service
+	// does not send; a targeting that cannot be read, or changed on Meta during
+	// the checks. 503: a read failed (nothing changed) or the write is unconfirmed
+	// (verify in Meta Ads Manager before retrying). A targeting the ad set already
+	// has is recorded without a write. On success the row's config snapshot
+	// records the members in metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
