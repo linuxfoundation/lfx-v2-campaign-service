@@ -5,6 +5,7 @@ package googleads
 
 import (
 	"context"
+	"encoding/json"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -367,5 +368,93 @@ func TestListAccountCampaigns_RepeatedRowsCurrency(t *testing.T) {
 				t.Errorf("rows = %+v, want one campaign with CurrencyCode %q", rows, tc.want)
 			}
 		})
+	}
+}
+
+// Each campaign's own flight (#932) is read by an attribute-only query of its own, by the v23+
+// names, never in the metrics query, so a refusal costs only the dates. Each row carries it as
+// account-local calendar days: an open-ended campaign has no end, and a value of any other shape
+// is absent, never a guessed day.
+func TestListAccountCampaigns_ReadsCampaignFlight(t *testing.T) {
+	const body = `{"results":[{
+			"campaign":{"id":"111","name":"Dated","status":"ENABLED","advertisingChannelType":"DEMAND_GEN",
+				"startDateTime":"2026-12-11 00:00:00","endDateTime":"2027-03-01 23:59:59"},
+			"campaignBudget":{"amountMicros":"1000000"},
+			"metrics":{"impressions":"100","clicks":"5","costMicros":"2000000"}
+		},{
+			"campaign":{"id":"222","name":"Open-ended","status":"ENABLED","advertisingChannelType":"DEMAND_GEN",
+				"startDateTime":"2026-12-01 00:00:00"},
+			"campaignBudget":{"amountMicros":"1000000"},
+			"metrics":{"impressions":"100","clicks":"5","costMicros":"2000000"}
+		},{
+			"campaign":{"id":"333","name":"Odd","status":"ENABLED","advertisingChannelType":"DEMAND_GEN",
+				"startDateTime":"2026-12-01","endDateTime":"soon"},
+			"campaignBudget":{"amountMicros":"1000000"},
+			"metrics":{"impressions":"100","clicks":"5","costMicros":"2000000"}
+		}]}`
+	read := func(t *testing.T, refuseFlight bool) ([]AccountCampaignRow, []string) {
+		var mu sync.Mutex
+		var queries []string
+		tokenSrv := httptest.NewServer(http.HandlerFunc(tokenHandler))
+		t.Cleanup(tokenSrv.Close)
+		apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			b, _ := io.ReadAll(r.Body)
+			var req struct {
+				Query string `json:"query"`
+			}
+			_ = json.Unmarshal(b, &req)
+			mu.Lock()
+			queries = append(queries, req.Query)
+			mu.Unlock()
+			if refuseFlight && strings.Contains(req.Query, "start_date_time") {
+				w.WriteHeader(http.StatusBadRequest)
+				_, _ = io.WriteString(w, `{"error":{"code":400}}`)
+				return
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, body)
+		}))
+		t.Cleanup(apiSrv.Close)
+		c := NewClient(testCreds(), testAccount(), WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL))
+		rows, err := c.ListAccountCampaigns(context.Background(), "1234567890", 7)
+		if err != nil {
+			t.Fatalf("ListAccountCampaigns: %v", err)
+		}
+		mu.Lock()
+		defer mu.Unlock()
+		return rows, append([]string(nil), queries...)
+	}
+
+	rows, queries := read(t, false)
+	var flight []string
+	for _, q := range queries {
+		if strings.Contains(q, "start_date_time") {
+			flight = append(flight, q)
+		}
+	}
+	if len(flight) != 1 || !strings.Contains(flight[0], "campaign.start_date_time, campaign.end_date_time") ||
+		strings.Contains(flight[0], "segments.date") || strings.Contains(flight[0], "metrics.") {
+		t.Errorf("flight queries = %q, want one attribute-only query of start_date_time and end_date_time", flight)
+	}
+	want := map[string][2]string{"111": {"2026-12-11", "2027-03-01"}, "222": {"2026-12-01", ""}, "333": {"", ""}}
+	if len(rows) != len(want) {
+		t.Fatalf("rows = %+v, want %d", rows, len(want))
+	}
+	for _, r := range rows {
+		if got := [2]string{r.StartDate, r.EndDate}; got != want[r.CampaignID] {
+			t.Errorf("campaign %s flight = %v, want %v", r.CampaignID, got, want[r.CampaignID])
+		}
+	}
+
+	// Refused: the read still succeeds, with every row's dates absent.
+	rows, _ = read(t, true)
+	if len(rows) != len(want) {
+		t.Fatalf("refused flight read: rows = %+v, want %d", rows, len(want))
+	}
+	for _, r := range rows {
+		if r.StartDate != "" || r.EndDate != "" || r.FetchFailed {
+			t.Errorf("refused flight read: campaign %s = %q..%q (fetch failed %v), want no dates and a trusted row",
+				r.CampaignID, r.StartDate, r.EndDate, r.FetchFailed)
+		}
 	}
 }
