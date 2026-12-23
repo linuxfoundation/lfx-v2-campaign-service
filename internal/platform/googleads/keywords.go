@@ -150,11 +150,11 @@ type AudienceBucket struct {
 	Ctr         float64 `json:"ctr"`
 	// Conversions is summed across the rows folded into this bucket, with its fraction
 	// intact — see gaqlMetricRowMetrics.Conversions. Summable WITHIN a dimension for the
-	// same reason impressions are, and triple-counted if summed across all three.
+	// same reason impressions are, and counted once per dimension if summed across them.
 	Conversions float64 `json:"conversions"`
 }
 
-// AudienceInsights is the demographic read across all three breakdowns, confined to the
+// AudienceInsights is the demographic read across the breakdowns read, confined to the
 // caller's own campaigns.
 type AudienceInsights struct {
 	Window  MetricsWindow    `json:"window"`
@@ -808,18 +808,19 @@ func extractObjectPath(row map[string]json.RawMessage, path []string) (map[strin
 	return cur, nil
 }
 
-// GetAudienceInsights reads age, gender and device breakdowns over window, across the
+// GetAudienceInsights reads the age, gender and device breakdowns (or the named dimensions,
+// below) over window, across the
 // campaigns named by campaignIDs — NOT all demographics for the connected account.
 //
 // Campaign-scoped through `campaignScopePredicate`, on the same tenant boundary
 // GetKeywordPerformance is: the shared Google Ads customer means an account-scoped read
-// would return every other foundation's demographics. Each of the three GAQL queries below
-// carries the predicate independently, so all three are scoped or the call fails.
+// would return every other foundation's demographics. Each breakdown's GAQL query carries the
+// predicate independently, so every one is scoped or the call fails.
 //
-// The three breakdowns are three separate GAQL queries. A failure in ANY of them fails the
+// Each breakdown is its own GAQL query. A failure in ANY of them fails the
 // whole call rather than returning the breakdowns that loaded: each dimension independently
-// covers the same traffic, and a caller shown two of three has no way to tell that the
-// third is missing rather than empty — which is how a campaign gets re-targeted on a
+// covers the same traffic, and a caller shown some of them has no way to tell that the
+// rest are missing rather than empty — which is how a campaign gets re-targeted on a
 // partial demographic picture.
 //
 // Google's UNDETERMINED/UNKNOWN buckets are returned as-is. They are real unattributed

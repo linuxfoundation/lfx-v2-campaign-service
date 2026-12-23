@@ -1911,10 +1911,10 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			"`dimensions`, which adds country, hour of day and day of week (#1043) — for this project's " +
 			"own campaigns, live from the platform. Scoped to the campaigns this service holds for the " +
 			"project, NOT to the connected ad account, which is a Google Ads customer shared across " +
-			"foundations. A pure read-through; nothing is persisted. The three " +
-			"breakdowns are returned in one array discriminated by `dimension`. Each breakdown covers the " +
+			"foundations. A pure read-through; nothing is persisted. The " +
+			"breakdowns read are returned in one array discriminated by `dimension`. Each breakdown covers the " +
 			"SAME traffic independently, so impressions must be totalled within a dimension, never across " +
-			"them. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are " +
+			"them; country can total less: geographic_view has no row for traffic Google could not place in a country. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are " +
 			"real unattributed traffic, and hiding them would make the buckets silently under-sum.")
 		Payload(func() {
 			bearerToken()

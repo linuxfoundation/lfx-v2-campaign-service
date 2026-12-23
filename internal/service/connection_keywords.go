@@ -417,47 +417,31 @@ func (s *ConnectionService) resolvePlatformCampaignRef(ctx context.Context, proj
 	}, nil
 }
 
-// GetGoogleAdsAudience reads Google Ads demographics across the project's OWN campaigns.
-//
-// Age, gender and device arrive in one flat array discriminated by `dimension`. Each
-// dimension independently covers the same traffic, so a consumer must total within a
-// dimension and never across them — stated on the design type as well, because the flat
-// array makes the mistake easy to reach.
-// googleAudienceDimensions is the Google audience read's dimension vocabulary (#1043), mirroring
-// the client's audienceQueries and the design's enum.
-var googleAudienceDimensions = map[string]bool{
-	googleads.DimensionAge: true, googleads.DimensionGender: true, googleads.DimensionDevice: true,
-	googleads.DimensionCountry: true, googleads.DimensionHour: true, googleads.DimensionDayOfWeek: true,
-}
-
-// maxGoogleAudienceDimensions is the size of that vocabulary: every dimension at most once.
-const maxGoogleAudienceDimensions = 6
-
 // googleAudienceDimensionsMessage is the fixed 400 text for a malformed dimension list.
 const googleAudienceDimensionsMessage = "dimensions must name 1 to 6 distinct values of age, gender, device, country, hour, day_of_week"
 
 // resolveGoogleAudienceDimensions validates the optional dimension list (#1043). nil (the
 // parameter omitted) stays nil: the default age, gender, device read, unchanged. A present list
-// must hold 1 to 6 distinct known values, kept in request order; anything else is a 400 before
-// any credential is looked up or Google is contacted.
+// must be non-empty and pass googleads.ValidateAudienceDimensions (known and distinct, which
+// bounds it at the vocabulary's size), kept in request order; anything else is a 400 before any
+// credential is looked up or Google is contacted. The client's table is the one vocabulary.
 func resolveGoogleAudienceDimensions(dimensions []string) ([]string, error) {
 	if dimensions == nil {
 		return nil, nil
 	}
-	bad := &conn.BadRequestError{Code: "400", Message: googleAudienceDimensionsMessage}
-	if len(dimensions) == 0 || len(dimensions) > maxGoogleAudienceDimensions {
-		return nil, bad
-	}
-	seen := make(map[string]bool, len(dimensions))
-	for _, d := range dimensions {
-		if !googleAudienceDimensions[d] || seen[d] {
-			return nil, bad
-		}
-		seen[d] = true
+	if len(dimensions) == 0 || googleads.ValidateAudienceDimensions(dimensions) != nil {
+		return nil, &conn.BadRequestError{Code: "400", Message: googleAudienceDimensionsMessage}
 	}
 	return append([]string(nil), dimensions...), nil
 }
 
+// GetGoogleAdsAudience reads Google Ads demographics across the project's OWN campaigns.
+//
+// Age, gender and device by default, or the breakdowns named in `dimensions` (#1043), arrive in
+// one flat array discriminated by `dimension`. Each
+// dimension independently covers the same traffic, so a consumer must total within a
+// dimension and never across them — stated on the design type as well, because the flat
+// array makes the mistake easy to reach.
 func (s *ConnectionService) GetGoogleAdsAudience(ctx context.Context, p *conn.GetGoogleAdsAudiencePayload) (*conn.GoogleAdsAudience, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
 		return nil, err

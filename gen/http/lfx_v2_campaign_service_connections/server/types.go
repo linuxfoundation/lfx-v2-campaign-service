@@ -886,7 +886,9 @@ type GetGoogleAdsAudienceResponseBody struct {
 	Buckets []*GoogleAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
-	// dimensions triple-counts it — total within one dimension only.
+	// dimensions counts them once per dimension read — total within one dimension
+	// only (country can total less: geographic_view has no row for traffic Google
+	// could not place in a country).
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
 }
 
@@ -8188,7 +8190,8 @@ type GoogleAdsAudienceBucketResponseBody struct {
 	// Clicks/Impressions, 0 when Impressions is 0
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
 	// Conversions over the window, fraction intact. Summable WITHIN a dimension
-	// for the same reason impressions are; summing across dimensions triple-counts.
+	// for the same reason impressions are; summing across dimensions counts the
+	// same conversions once per dimension read.
 	Conversions float64 `form:"conversions" json:"conversions" xml:"conversions"`
 }
 

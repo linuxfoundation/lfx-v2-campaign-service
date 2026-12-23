@@ -5,10 +5,12 @@ package service
 
 import (
 	"context"
+	"strings"
 	"testing"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 )
 
 // googleAudienceDimsDispatcher is keywordActionDispatcher plus the named-dimension capability
@@ -72,5 +74,19 @@ func TestGetGoogleAdsAudience_NamedDimensionsWithoutTheCapabilityAre400(t *testi
 	_, err := keywordInsightsService(t, d).GetGoogleAdsAudience(context.Background(), &conn.GetGoogleAdsAudiencePayload{ProjectID: "cncf", Dimensions: []string{"hour"}})
 	if _, ok := err.(*conn.BadRequestError); !ok {
 		t.Fatalf("err = %T (%v), want 400", err, err)
+	}
+}
+
+// The 400 text names the vocabulary by hand; every dimension the client reads must be accepted
+// and named in it, so a new one cannot be refused silently or left out of the message.
+func TestResolveGoogleAudienceDimensions_MessageMatchesTheClientVocabulary(t *testing.T) {
+	for _, d := range []string{googleads.DimensionAge, googleads.DimensionGender, googleads.DimensionDevice,
+		googleads.DimensionCountry, googleads.DimensionHour, googleads.DimensionDayOfWeek} {
+		if _, err := resolveGoogleAudienceDimensions([]string{d}); err != nil {
+			t.Errorf("%s refused: %v", d, err)
+		}
+		if !strings.Contains(googleAudienceDimensionsMessage, d) {
+			t.Errorf("400 message does not name %s", d)
+		}
 	}
 }

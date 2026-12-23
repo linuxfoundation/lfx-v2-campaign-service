@@ -155,12 +155,14 @@ type Service interface {
 	// week (#1043) — for this project's own campaigns, live from the platform.
 	// Scoped to the campaigns this service holds for the project, NOT to the
 	// connected ad account, which is a Google Ads customer shared across
-	// foundations. A pure read-through; nothing is persisted. The three breakdowns
+	// foundations. A pure read-through; nothing is persisted. The breakdowns read
 	// are returned in one array discriminated by `dimension`. Each breakdown
 	// covers the SAME traffic independently, so impressions must be totalled
-	// within a dimension, never across them. Google's UNDETERMINED/UNKNOWN buckets
-	// are returned as-is rather than dropped: they are real unattributed traffic,
-	// and hiding them would make the buckets silently under-sum.
+	// within a dimension, never across them; country can total less:
+	// geographic_view has no row for traffic Google could not place in a country.
+	// Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than
+	// dropped: they are real unattributed traffic, and hiding them would make the
+	// buckets silently under-sum.
 	GetGoogleAdsAudience(context.Context, *GetGoogleAdsAudiencePayload) (res *GoogleAdsAudience, err error)
 	// Search Google Ads geo target constants by place name or postal code, live
 	// from Google's GeoTargetConstantService.SuggestGeoTargetConstants, for
@@ -2049,7 +2051,9 @@ type GoogleAdsAudience struct {
 	Buckets []*GoogleAdsAudienceBucket
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
-	// dimensions triple-counts it — total within one dimension only.
+	// dimensions counts them once per dimension read — total within one dimension
+	// only (country can total less: geographic_view has no row for traffic Google
+	// could not place in a country).
 	BucketCount int
 }
 
@@ -2073,7 +2077,8 @@ type GoogleAdsAudienceBucket struct {
 	// Clicks/Impressions, 0 when Impressions is 0
 	Ctr float64
 	// Conversions over the window, fraction intact. Summable WITHIN a dimension
-	// for the same reason impressions are; summing across dimensions triple-counts.
+	// for the same reason impressions are; summing across dimensions counts the
+	// same conversions once per dimension read.
 	Conversions float64
 }
 
