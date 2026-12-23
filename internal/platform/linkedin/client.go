@@ -2151,6 +2151,7 @@ var preEncodedParams = map[string]struct{}{
 	"owner":             {}, // ListLeadForms — the lead form finder's (sponsoredAccount:urn) owner (#664)
 	"urns":              {}, // ResolveTargetingEntityNames — the URN finder's List() of restliEncode'd URNs (#887)
 	"targetingCriteria": {}, // AudienceCount — the Rest.li criteria literal restliValue renders (#985)
+	"dailyBudget":       {}, // BidPricing — the (amount:…,currencyCode:USD) literal restliValue renders (#1005)
 }
 
 // maxQueryStringBytes is the longest query string doRequest sends on the URL. LinkedIn refuses a
@@ -3480,45 +3481,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// nothing else. ENGAGEMENT for an image, video or carousel create (#836) is "Engagement
 	// clicks" (MAX_CLICK, automatic, no target cost) and refused for text and boost (engagement.go).
 	normFormat, _ := NormalizeFormat(in.Format)
-	if normFormat == FormatDocument {
-		if in.Objective, err = documentObjective(in.Objective); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
-		}
-	} else if in.Objective == ObjectiveEngagement {
-		if err := ValidateEngagement(normFormat, in.ManualCPCBid, in.TargetCost); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
-		}
-	}
-	// Brand awareness (#983): the goal, format and automatic bidding, before any POST. A goal named
-	// with any other objective is refused rather than dropped, whichever objective that is.
-	if in.AwarenessGoal != "" && in.Objective != ObjectiveBrandAwareness {
-		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
-	}
 	var bidding campaignBiddingPlan
-	switch in.Objective {
-	case ObjectiveBrandAwareness:
-		if err := ValidateBrandAwareness(normFormat, in.AwarenessGoal, in.ManualCPCBid, in.TargetCost); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
-		}
-		bidding = brandAwarenessBidding(in.AwarenessGoal)
-	case ObjectiveVideoView:
-		// Video views (#1000): a video create, automatic only, before any POST.
-		if err := ValidateVideoViews(normFormat, isVideoInput(in), in.ManualCPCBid, in.TargetCost); err != nil {
-			return nil, domain.WrapPreflightRefusal(err)
-		}
-		bidding = videoViewsBidding()
-	default:
-		bidding, err = campaignBiddingFor(in.ManualCPCBid, in.Objective, normFormat)
-		if err != nil {
-			// ValidateBidAmount's sentences are service-authored and numeric-only (issue #208), and
-			// campaignBidding's objective sentences name only this package's constants.
-			return nil, domain.WrapPreflightRefusal(err)
-		}
-	}
-	// Automatic bidding's optional target (#674), checked before any POST like the bid. Its
-	// sentences are service-authored and numeric-only, as ValidateBidAmount's are.
-	if bidding, err = withTargetCost(bidding, in.TargetCost); err != nil {
-		return nil, domain.WrapPreflightRefusal(err)
+	if in.Objective, bidding, err = createBidding(normFormat, in.Objective, in.AwarenessGoal, isVideoInput(in), in.ManualCPCBid, in.TargetCost); err != nil {
+		return nil, err
 	}
 	// More bidding (#1014): manual CPM and cost cap, then LinkedIn's allowable combinations and a
 	// non-zero unitCost on every plan, all before any POST.
@@ -3567,7 +3532,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	if format == FormatText {
 		if in.ManualCPCBid == 0 {
-			return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: a text create requires manual bidding: LinkedIn Text Ads support only a manual bid (optimizationTargetType NONE)", ErrFormatInvalid))
+			return nil, domain.WrapPreflightRefusal(errTextNeedsManualBid())
 		}
 		if len(in.Variants) > 0 {
 			return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: a text create takes its creatives from textAds, not variants", ErrFormatInvalid))
