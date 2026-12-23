@@ -1316,6 +1316,9 @@ decodes only the gated keys as raw JSON (so an unrelated wrong-typed field, such
 `marketingImages` entry, cannot stop the decode before the gated list is read), refused through `googleAdsCreateConfigDisabled` (the same
 sentence wrapped in `domain.ErrCreateConfigInvalid`), so the create endpoint answers 400 before any
 job exists; `ErrPreflightNotApplicable` otherwise, and the `Dispatch` guard stays as the backstop.
+A `demandGenChannels` or `excludedContentLabels` value that is not a JSON array at all is refused
+there first, gate on or off, as "must be a list of strings" (`googleAdsPreflightListShape`, #971),
+not with the gate's "disabled" message and not as a 202 whose decode fails into a generic job error.
 Pinned by `TestGoogleAds_DemandGenChannelsGate`, `TestGoogleAds_PreflightCreate` and
 `TestGoogleAds_DemandGenChannelsReachTheAdGroup`.
 
