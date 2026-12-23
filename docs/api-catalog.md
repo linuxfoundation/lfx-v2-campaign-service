@@ -4985,11 +4985,17 @@ placements?: object             — Which feeds to run on; ALL keys optional boo
                                   NOTE: `MessengerInbox: true` is REJECTED — Meta removed the
                                   Messenger Inbox placement (Nov 2025), so the client fails the
                                   dispatch job pre-create if it is enabled. Leave it false/omitted.
+advantagePlacements?: boolean  — OPTIONAL Advantage+ placements (#1037). true sends the ad set
+                                  without any placement field, so Meta chooses among all its
+                                  placements, Instagram included. A synchronous 400: with any
+                                  `placements` entry (on or off), while
+                                  META_ADVANTAGE_PLACEMENTS_ENABLED is not exactly "true", or when
+                                  it is not a boolean. false or absent keeps `placements`.
 instagramUserId?: string        — Instagram account id (IGSID, numeric) bound to each ad creative as
                                   the top-level `instagram_user_id` adcreative field (Meta Graph
                                   v22.0+; legacy `instagram_actor_id`). Sent only when an Instagram
                                   placement is enabled (InstagramFeed, Stories or Reels — the default
-                                  `placements` enable Instagram Feed). Meta will not PUBLISH an
+                                  `placements` enable Instagram Feed — or advantagePlacements). Meta will not PUBLISH an
                                   Instagram placement without it ("Please add Instagram account"),
                                   though the ad is created. A non-numeric value is a synchronous 400.
                                   A non-string JSON type (for any of instagramUserId, dsaBeneficiary,
