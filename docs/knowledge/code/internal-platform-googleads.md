@@ -4020,6 +4020,13 @@ validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.f
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
 
+**IP and app category exclusions are campaign criteria (`ip_app_exclusions.go`, C14, #1100).**
+`CampaignInput.ExcludedIPAddresses` become negative `ipBlock` creates on Search, Display and
+Performance Max (an address or a CIDR range in canonical form, host bits refused, at most 500),
+and `ExcludedMobileAppCategories` negative `mobileAppCategory` creates on Display, all in the Step
+4 `campaignCriteria:mutate`. Other channels are refused by name. The Display resume reads and
+matches both types. Not yet probed; the probes are on #1100.
+
 **Content label exclusions are campaign criteria (`content_labels.go`, G15, #966).**
 `CampaignInput.ExcludedContentLabels` (the dispatcher's `googleAdsConfig.excludedContentLabels`
 behind `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED`) is resolved by `validateContentLabelExclusions`

@@ -58,7 +58,7 @@ var criterionTypeByField = map[string]string{
 	"device": "DEVICE", "ageRange": "AGE_RANGE", "gender": "GENDER", "incomeRange": "INCOME_RANGE",
 	"parentalStatus": "PARENTAL_STATUS", "placement": "PLACEMENT", "userList": "USER_LIST",
 	"customAudience": "CUSTOM_AUDIENCE", "customAffinity": "CUSTOM_AFFINITY", "userInterest": "USER_INTEREST",
-	"contentLabel": "CONTENT_LABEL", "combinedAudience": "COMBINED_AUDIENCE", "topic": "TOPIC", "keyword": "KEYWORD",
+	"contentLabel": "CONTENT_LABEL", "ipBlock": "IP_BLOCK", "mobileAppCategory": "MOBILE_APP_CATEGORY", "combinedAudience": "COMBINED_AUDIENCE", "topic": "TOPIC", "keyword": "KEYWORD",
 }
 
 func (cr resumeFakeCriterion) rowJSON(id int) string {

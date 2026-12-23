@@ -207,7 +207,9 @@ var sharedAccountUngatedFields = map[string]bool{
 	// G13: a number and a time unit, naming no account resource.
 	"frequencyCap": true,
 	// G15: Google's own content label enum, naming no account resource.
-	"excludedContentLabels": true,
+	"excludedContentLabels":       true,
+	"excludedIpAddresses":         true,
+	"excludedMobileAppCategories": true,
 	// G14: fixed channel names, naming no account resource.
 	"demandGenChannels": true,
 	// C11 (#1085): the caller's own URLs and paths, naming no account resource.

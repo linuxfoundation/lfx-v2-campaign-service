@@ -3792,6 +3792,16 @@ excludedGenders?: string[]        campaign criteria on `search` and `video`, and
                                   GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED to exactly "true" (C10,
                                   #1010; not yet probed), and refused otherwise. Excluding every age
                                   range, UNDETERMINED included, is refused there.
+excludedIpAddresses?:           — OPTIONAL (C14, #1100): IPv4/IPv6 addresses or CIDR ranges (network
+  string[]                        address only) sent as negative `IP_BLOCK` campaign criteria; repeats
+                                  collapse, at most 500. SEARCH, DISPLAY and PERFORMANCE MAX only;
+                                  refused on Demand Gen and Video. REFUSED unless
+                                  GOOGLE_ADS_IP_EXCLUSIONS_ENABLED is exactly `"true"`.
+excludedMobileAppCategories?:   — OPTIONAL (C14, #1100): numeric mobile app category constant ids (or
+  string[]                        `mobileAppCategoryConstants/<id>`) sent as negative
+                                  `MOBILE_APP_CATEGORY` campaign criteria; repeats collapse, at most
+                                  500. DISPLAY ONLY. REFUSED unless
+                                  GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED is exactly `"true"`.
 excludedContentLabels?:         — OPTIONAL content suitability (G15, #966): Google content labels the
   string[]                        campaign's ads stay away from, each sent as a negative
                                   `CONTENT_LABEL` campaign criterion in the campaign's targeting

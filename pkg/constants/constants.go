@@ -1241,6 +1241,18 @@ const (
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
 
+	// EnvGoogleAdsIPExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedIpAddresses
+	// (C14, #1100), sent as negative IP_BLOCK campaign criteria on Search, Display and Performance
+	// Max. Only the exact value "true" enables it; anything else refuses the field before anything
+	// upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsIPExclusionsEnabled = "GOOGLE_ADS_IP_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsAppCategoryExclusionsEnabled opts a deployment IN to
+	// googleAdsConfig.excludedMobileAppCategories (C14, #1100), sent as negative MOBILE_APP_CATEGORY
+	// campaign criteria on Display. Only the exact value "true" enables it; anything else refuses
+	// the field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsAppCategoryExclusionsEnabled = "GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED"
+
 	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
 	// negative WEBPAGE campaign criteria. Only the exact value "true" enables it; unset or any other

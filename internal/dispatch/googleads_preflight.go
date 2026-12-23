@@ -38,8 +38,11 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 	var gated struct {
 		DemandGenChannels     json.RawMessage `json:"demandGenChannels"`
 		ExcludedContentLabels json.RawMessage `json:"excludedContentLabels"`
-		CombinedAudiences     json.RawMessage `json:"combinedAudiences"`
-		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
+		// C14 (#1100): IP and mobile app category exclusions.
+		ExcludedIPAddresses         json.RawMessage `json:"excludedIpAddresses"`
+		ExcludedMobileAppCategories json.RawMessage `json:"excludedMobileAppCategories"`
+		CombinedAudiences           json.RawMessage `json:"combinedAudiences"`
+		DisplayAdGroups             json.RawMessage `json:"displayAdGroups"`
 		// C11 (#1085): Performance Max URL exclusions.
 		PMaxURLExclusions json.RawMessage `json:"performanceMaxUrlExclusions"`
 	}
@@ -69,6 +72,24 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		!googleAdsContentSuitabilityEnabled() {
 		return googleAdsCreateConfigDisabled("excludedContentLabels is",
 			constants.EnvGoogleAdsContentSuitabilityEnabled, "excludedContentLabels")
+	}
+	// C14 (#1100): either exclusion list must be a list, and a non-empty one is refused while
+	// its gate is off, whatever its entries hold and on any channel.
+	for _, g := range []struct {
+		field, env string
+		raw        json.RawMessage
+		on         func() bool
+	}{
+		{"excludedIpAddresses", constants.EnvGoogleAdsIPExclusionsEnabled, gated.ExcludedIPAddresses, googleAdsIPExclusionsEnabled},
+		{"excludedMobileAppCategories", constants.EnvGoogleAdsAppCategoryExclusionsEnabled, gated.ExcludedMobileAppCategories, googleAdsAppCategoryExclusionsEnabled},
+	} {
+		if err := googleAdsPreflightListShape(g.field, "strings", g.raw); err != nil {
+			return err
+		}
+		var list []json.RawMessage
+		if json.Unmarshal(g.raw, &list) == nil && len(list) > 0 && !g.on() {
+			return googleAdsCreateConfigDisabled(g.field+" is", g.env, g.field)
+		}
 	}
 	// #972: any non-empty combinedAudiences list, campaign-level or on a displayAdGroups entry,
 	// whatever its entries hold and on any channel. A value of the wrong type is left to
