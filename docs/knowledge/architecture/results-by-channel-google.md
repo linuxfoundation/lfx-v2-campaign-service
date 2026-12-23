@@ -23,7 +23,8 @@ Two read-only GAQL searches under the customer the campaign recorded:
    A row with no type is 503.
 2. `SELECT campaign.id, customer.currency_code, segments.ad_network_type, metrics.impressions,
    metrics.clicks, metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date
-   BETWEEN '<start>' AND '<end>' AND campaign.id IN (<id>) ORDER BY metrics.impressions DESC`.
+   BETWEEN '<start>' AND '<end>' AND campaign.id IN (<id>) ORDER BY metrics.impressions DESC LIMIT 51`.
+   Ties on impressions are ordered by network.
 
 - **Window:** the account monitor's trailing `days` UTC days, 7..90, default 30.
 - **Networks:** `network` is Google's `AdNetworkType` as sent, an open set. `label` maps the v26
@@ -37,7 +38,7 @@ Two read-only GAQL searches under the customer the campaign recorded:
 
 The answer is refused (503) rather than reported in part when any row names another campaign, has
 invalid UTF-8, an unpaired surrogate or a repeated key, repeats a network, has an unreadable or
-negative metric, or the read returns more than 50 rows (the enum has about a dozen values).
+negative metric, or the read returns more than 50 rows (the enum has about a dozen values; the query asks for 51).
 
 ## Guards
 

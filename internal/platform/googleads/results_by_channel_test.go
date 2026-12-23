@@ -108,7 +108,7 @@ func TestGetResultsByChannel_ReadsEveryNetworkWithLabels(t *testing.T) {
 	}
 	want := "SELECT campaign.id, customer.currency_code, segments.ad_network_type, metrics.impressions, metrics.clicks, " +
 		"metrics.cost_micros, metrics.conversions FROM campaign WHERE segments.date BETWEEN '2026-11-20' AND '2026-12-19' " +
-		"AND campaign.id IN (555) ORDER BY metrics.impressions DESC"
+		"AND campaign.id IN (555) ORDER BY metrics.impressions DESC LIMIT 51"
 	if q[1] != want {
 		t.Errorf("query = %s\nwant %s", q[1], want)
 	}
@@ -116,6 +116,24 @@ func TestGetResultsByChannel_ReadsEveryNetworkWithLabels(t *testing.T) {
 		if strings.Contains(s, ":mutate") {
 			t.Errorf("a read issued a mutate: %s", s)
 		}
+	}
+}
+
+// Networks with equal impressions are published in network order, whatever order Google used.
+func TestGetResultsByChannel_BreaksImpressionTiesByNetwork(t *testing.T) {
+	srv, _, _ := resultsByChannelServer(t, liveCampaignOfType("PERFORMANCE_MAX"), []json.RawMessage{
+		networkRow("555", "YOUTUBE", 9), networkRow("555", "SEARCH", 0), networkRow("555", "GMAIL", 0), networkRow("555", "CONTENT", 0),
+	})
+	got, err := newAccountsTestClient(t, srv).GetResultsByChannel(context.Background(), "555", searchTermsWindow)
+	if err != nil {
+		t.Fatalf("GetResultsByChannel: %v", err)
+	}
+	var order []string
+	for _, r := range got.Rows {
+		order = append(order, r.Network)
+	}
+	if strings.Join(order, ",") != "YOUTUBE,CONTENT,GMAIL,SEARCH" {
+		t.Errorf("order = %v, want YOUTUBE then the ties by network", order)
 	}
 }
 

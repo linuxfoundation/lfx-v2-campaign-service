@@ -4,10 +4,12 @@
 package googleads
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -25,8 +27,9 @@ import (
 // does not serve (only PERFORMANCE_MAX and DEMAND_GEN). Refused, never answered with an empty list.
 var ErrResultsByChannelCampaignType = errors.New("results by channel apply to Performance Max and Demand Gen campaigns only")
 
-// maxResultsByChannelRows bounds the read. AdNetworkTypeEnum has a dozen values at v26 and the
-// query has no other segment, so more rows than this means the rows are not what they seem.
+// maxResultsByChannelRows bounds the read, sent as LIMIT with one probe row more. AdNetworkTypeEnum
+// has a dozen values at v26 and the query has no other segment, so more rows than this means the
+// rows are not what they seem, and the read is refused rather than truncated.
 const maxResultsByChannelRows = 50
 
 // adNetworkTypeLabels maps Google's AdNetworkTypeEnum (v26) to the label a person reads. A value
@@ -133,8 +136,8 @@ func (c *Client) GetResultsByChannel(ctx context.Context, campaignID string, win
 		"SELECT campaign.id, customer.currency_code, segments.ad_network_type, "+
 			"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions "+
 			"FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND %s "+
-			"ORDER BY metrics.impressions DESC",
-		window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope))
+			"ORDER BY metrics.impressions DESC LIMIT %d",
+		window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope, maxResultsByChannelRows+1))
 	if err != nil {
 		return nil, fmt.Errorf("google-ads %s: %w", op, err)
 	}
@@ -192,5 +195,10 @@ func (c *Client) GetResultsByChannel(ctx context.Context, campaignID string, win
 	if !currencyOK {
 		out.Currency = ""
 	}
+	// Google orders by impressions; ties (several networks with none) are broken here by
+	// network, so the published order does not depend on Google's.
+	slices.SortStableFunc(out.Rows, func(a, b ChannelResultRow) int {
+		return cmp.Or(cmp.Compare(b.Impressions, a.Impressions), cmp.Compare(a.Network, b.Network))
+	})
 	return out, nil
 }
