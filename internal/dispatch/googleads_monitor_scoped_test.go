@@ -51,6 +51,10 @@ func TestGoogleAds_ReadAccountMonitorIn_ReturnsUnservedRecordedCampaign(t *testi
 	if len(read.Rows) != 1 {
 		t.Fatalf("rows = %+v, want the one recorded campaign", read.Rows)
 	}
+	// #789: the scoped read reports its window too, so pacing reads the days it covered.
+	if read.Window == nil || int(read.Window.End.Sub(read.Window.Start).Hours()/24)+1 != 30 {
+		t.Fatalf("window = %+v, want the 30-day window the read covered", read.Window)
+	}
 	row := read.Rows[0]
 	if row.PlatformCampaignID != "24624422089" || row.Status != "PAUSED" || row.Impressions != 0 || row.Spend != 0 || row.FetchFailed {
 		t.Errorf("row = %+v, want campaign 24624422089, PAUSED, with zero metrics", row)

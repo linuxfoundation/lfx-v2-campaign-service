@@ -3449,7 +3449,10 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 		window = &w
 		rows, lerr = client.ListAccountCampaignsInWindow(ctx, accountID, w)
 	} else {
-		rows, lerr = client.ListAccountCampaignsIn(ctx, accountID, days, only)
+		// Reported too (#789): the rule engine paces over the days this read covered.
+		w := client.MonitorWindow(days)
+		window = &w
+		rows, lerr = client.ListAccountCampaignsInWindowFor(ctx, accountID, w, only)
 	}
 	if lerr != nil {
 		return nil, lerr

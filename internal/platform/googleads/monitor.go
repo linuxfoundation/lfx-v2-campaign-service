@@ -317,6 +317,12 @@ const (
 // "0111" would come back from Google as 111 and never match the scope. None left (nil or empty campaignIDs included) answers with no rows
 // and no upstream call.
 func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, days int, campaignIDs map[string]bool) ([]AccountCampaignRow, error) {
+	return c.ListAccountCampaignsInWindowFor(ctx, customerID, c.MonitorWindow(days), campaignIDs)
+}
+
+// ListAccountCampaignsInWindowFor is ListAccountCampaignsIn over an already-resolved window, so a
+// caller can pace over exactly the days the read covered (#789).
+func (c *Client) ListAccountCampaignsInWindowFor(ctx context.Context, customerID string, window model.MonitorWindow, campaignIDs map[string]bool) ([]AccountCampaignRow, error) {
 	ids := make([]string, 0, len(campaignIDs))
 	for id, ok := range campaignIDs {
 		if ok && canonicalCampaignID(id) != "" {
@@ -329,9 +335,7 @@ func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, 
 	sort.Strings(ids)
 	in := "campaign.id IN (" + strings.Join(ids, ", ") + ")"
 
-	end := c.now().UTC()
-	start := end.AddDate(0, 0, -(days - 1))
-	startDate, endDate := start.Format("2006-01-02"), end.Format("2006-01-02")
+	startDate, endDate := window.Start.Format("2006-01-02"), window.End.Format("2006-01-02")
 	metricsQuery := fmt.Sprintf(
 		monitorMetricsSelect+" FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND "+monitorCampaignFilter+" AND "+in,
 		startDate, endDate,

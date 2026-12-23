@@ -329,6 +329,19 @@ func TestEvaluateGoogleMonitor_PausedUnservedCampaign(t *testing.T) {
 	}
 }
 
+// A paused-only read in an unsized currency raises no "checks were skipped" notice: nothing was
+// checked (#789 review).
+func TestEvaluateGoogleMonitor_PausedRaisesNoMoneySkippedNotice(t *testing.T) {
+	for _, currency := range []string{"", "XXX"} {
+		_, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{{
+			PlatformCampaignID: "1", Name: "c", Status: "PAUSED", BudgetDay: 40, Spend: 10,
+		}}, 30, googleTestNow, currency)
+		if len(items) != 0 {
+			t.Errorf("currency %q: items = %+v, want none", currency, items)
+		}
+	}
+}
+
 // Expected spend counts only the days of the window the campaign was running (#789): the window
 // clipped to its start and end dates. Search 24629770474 started 11 Dec and spent $323.08 at
 // $79/day by 15 Dec: on plan, not 14% of a 30-day budget.

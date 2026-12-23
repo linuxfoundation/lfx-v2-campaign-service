@@ -129,11 +129,24 @@ func EvaluateGoogleMonitor(rows []model.AccountCampaignMetrics, days int, now ti
 		items = append(items, googleActionItems(m, pacingPct, label, activeDays, currency)...)
 	}
 
-	if it, ok := moneyRulesSkippedItem(currency, moneyRulesSkippedGoogleMicrosoft, out); ok {
+	// Over the rows the money rules looked at: a paused campaign is not evaluated (#789), so it
+	// must not raise the "checks were skipped" notice either.
+	if it, ok := moneyRulesSkippedItem(currency, moneyRulesSkippedGoogleMicrosoft, googleEvaluatedRows(out)); ok {
 		items = append(items, it)
 	}
 	sortByPriority(items)
 	return out, items
+}
+
+// googleEvaluatedRows is rows without the paused campaigns, which EvaluateGoogleMonitor skips.
+func googleEvaluatedRows(rows []model.AccountMonitorRow) []model.AccountMonitorRow {
+	out := make([]model.AccountMonitorRow, 0, len(rows))
+	for _, r := range rows {
+		if !strings.EqualFold(r.Metrics.Status, googleStatusPaused) {
+			out = append(out, r)
+		}
+	}
+	return out
 }
 
 // googleActiveDays is how many days of window (both ends inclusive, as the read's segments.date
