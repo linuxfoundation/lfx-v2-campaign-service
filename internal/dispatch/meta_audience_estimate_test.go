@@ -104,8 +104,9 @@ func TestMeta_EstimateAudienceLocalRefusals(t *testing.T) {
 		t.Errorf("unexpected Meta request %s", r.URL)
 	}))
 	defer srv.Close()
-	noAccount, badAccount, noPage := activeMetaConn(goodMetaCreds), activeMetaConn(goodMetaCreds), activeMetaConn(goodMetaCreds)
+	noAccount, badAccount, noPage, badPage := activeMetaConn(goodMetaCreds), activeMetaConn(goodMetaCreds), activeMetaConn(goodMetaCreds), activeMetaConn(goodMetaCreds)
 	noAccount.AccountID, badAccount.AccountID, noPage.ProviderConfig = "", "act_7/7", nil
+	badPage.ProviderConfig = map[string]string{"page_id": "not-a-page"}
 	for name, tc := range map[string]struct {
 		repo connReader
 		want error
@@ -113,12 +114,16 @@ func TestMeta_EstimateAudienceLocalRefusals(t *testing.T) {
 		"no connection":        {fakeConnReader{err: domain.ErrNotFound}, domain.ErrNotFound},
 		"no ad account":        {fakeConnReader{conn: noAccount}, domain.ErrAccountNotSelected},
 		"malformed ad account": {fakeConnReader{conn: badAccount}, domain.ErrConnectionNotUsable},
-		"no page":              {fakeConnReader{conn: noPage}, domain.ErrConnectionNotUsable},
+		"no page":              {fakeConnReader{conn: noPage}, domain.ErrProviderConfigInvalid},
+		"malformed page":       {fakeConnReader{conn: badPage}, domain.ErrProviderConfigInvalid},
 	} {
 		d := NewMetaDispatcher(tc.repo, identityEncryptor{}, meta.WithBaseURL(srv.URL))
 		res, called, err := d.EstimateMetaAudience(context.Background(), "cncf", model.ProviderMetaAds, json.RawMessage(`{"metaConfig":{}}`))
 		if res != nil || called || !errors.Is(err, tc.want) {
 			t.Errorf("%s: = %+v, called=%v, err=%v; want %v", name, res, called, err, tc.want)
+		}
+		if _, refused := domain.AsPreflightRefusal(err); refused {
+			t.Errorf("%s: %v blames the request for a connection it cannot repair", name, err)
 		}
 	}
 }

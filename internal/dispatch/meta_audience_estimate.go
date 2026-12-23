@@ -39,8 +39,8 @@ func (d *MetaDispatcher) EstimateMetaAudience(ctx context.Context, projectID str
 		return nil, false, res.systemScoped(fmt.Errorf("%w: %w", domain.ErrConnectionNotUsable, verr))
 	}
 	pageID := strings.TrimSpace(res.providerConfig["page_id"])
-	if pageID == "" {
-		return nil, false, res.systemScoped(fmt.Errorf("%w: %w: meta connection for project %s is missing page id",
+	if meta.ValidatePageID(pageID) != nil {
+		return nil, false, res.systemScoped(fmt.Errorf("%w: %w: the meta connection for project %s has no usable page id",
 			domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, projectID))
 	}
 	q, err := meta.PrepareAudienceEstimate(in, pageID)
