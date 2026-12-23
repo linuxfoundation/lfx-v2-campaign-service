@@ -1203,6 +1203,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `userInterests`, `lifeEvents` and `detailedDemographics` in
+  `demandGenDemographics` and `demandGenAdGroups[].demographics` (C28, #974),
+  sent in the demographic Audience's `audienceSegments` dimension. Only the
+  exact value `true` enables it; anything else refuses them before the budget.
+  The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to target ROAS on Demand Gen (C8, #1002): `biddingStrategy`
   `target-roas`, or a `targetRoas` under `maximize-conversion-value`, at create
@@ -1259,6 +1267,14 @@ openssl rand -base64 32
   Only the exact value `true` enables it; anything else refuses the field
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
+  Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset
+  set linked to the campaign, before the asset group. Only the exact value
+  `true` enables it; anything else refuses the field before the budget. The
+  chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet

@@ -214,6 +214,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"demandGenChannels": true,
 	// C11 (#1085): the caller's own URLs and paths, naming no account resource.
 	"performanceMaxUrlExclusions": true,
+	// C11 part 2 (#1092): the caller's own pages and labels, naming no account resource.
+	"performanceMaxPageFeed": true,
 	// G34: tracking text and custom parameters, naming no account resource.
 	"trackingUrlTemplate": true, "finalUrlSuffix": true, "urlCustomParameters": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are
@@ -223,7 +225,12 @@ var sharedAccountUngatedFields = map[string]bool{
 	"demandGenDemographics.genders":          true,
 	"demandGenDemographics.incomeRanges":     true,
 	"demandGenDemographics.parentalStatuses": true,
-	"adGroups[].name":                        true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
+	// C28: Google-defined segments (user interests, life events, detailed demographics).
+	"demandGenDemographics.userInterests": true, "demandGenDemographics.lifeEvents": true,
+	"demandGenDemographics.detailedDemographics":     true,
+	"demandGenAdGroups[].demographics.userInterests": true, "demandGenAdGroups[].demographics.lifeEvents": true,
+	"demandGenAdGroups[].demographics.detailedDemographics": true,
+	"adGroups[].name": true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
 	"adGroups[].ads": true, "adGroups[].negativeKeywords": true,
 	"displayAdGroups[].name": true, "displayAdGroups[].creative": true,
 	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true,

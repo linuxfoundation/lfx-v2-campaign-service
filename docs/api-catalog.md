@@ -3006,7 +3006,15 @@ demandGenDemographics?:         — OPTIONAL, DEMAND GEN ONLY (#498). Demographi
                                   nobody").
                                   `audienceSegments` are EXISTING user lists,
                                   `customers/<this account>/userLists/<id>`, at most 20, put in the
-                                  same Audience. `customAudiences` (#516) are EXISTING custom
+                                  same Audience. C28 (#974), behind
+                                  GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED (off: refused before the
+                                  budget; not yet probed): `userInterests`
+                                  (`customers/<this account>/userInterests/<id>`), `lifeEvents`
+                                  (`.../lifeEvents/<id>`) and `detailedDemographics`
+                                  (`.../detailedDemographics/<id>`), Google-defined segments put in
+                                  the same dimension after the custom audiences; not marketing-ops
+                                  gated; at most 20 segments of every kind together when any is set.
+                                  `customAudiences` (#516) are EXISTING custom
                                   audiences, `customers/<this account>/customAudiences/<id>`, at
                                   most 20, deduped, put in the SAME `audienceSegments` dimension
                                   after the user lists (`{customAudience: {customAudience}}`), as
@@ -4363,6 +4371,17 @@ performanceMaxUrlExclusions?:   — OPTIONAL, PERFORMANCE MAX ONLY (C11, #1085),
                                   "contains" (default; a path or substring) or "equals" (a full
                                   http(s) URL). At most 100. REFUSED unless
                                   GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED is exactly "true". Not yet
+                                  probed.
+performanceMaxPageFeed?:        — OPTIONAL, PERFORMANCE MAX ONLY (C11 part 2, #1092). The pages
+  {pages: [{url: string,          Google should use: PAGE_FEED assets in one asset set linked to the
+    labels?: string[]}]}          campaign, before the asset group (ids in `pageFeedAssetIds` and
+                                  `pageFeedAssetSetId`; the set is named "LFX page feed <campaign
+                                  id>"). Each url is a full http(s) URL of at most 2048 characters,
+                                  with no whitespace, control characters or user info, named once
+                                  (a repeat is refused). At most 100 pages. Labels: at most 10 a
+                                  page, each non-empty, at most 100 characters and free of control
+                                  characters; exact repeats collapse. REFUSED unless
+                                  GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED is exactly "true". Not yet
                                   probed.
 videoCreative?:                 — OPTIONAL Video RESPONSIVE VIDEO AD (LFXV2-2665). VIDEO ONLY, and
   {youtubeVideoIds?: string[],    REFUSED on every other `channel`.
