@@ -5,7 +5,7 @@ package linkedin
 
 import "context"
 
-// memberFollowsField and memberProfileClicksField are the Ad Analytics counts LinkedIn 202610,
+// memberFollowsField and memberProfileClicksField are the Ad Analytics counts LinkedIn added in
 // version 202610 (#1008): follows of the sponsored member's profile, and clicks on the profile of
 // the member whose post the ad sponsors. Member profiles, not a company page; LinkedIn reports them
 // only for Sponsored Updates such as Thought Leader Ads (memberFollows also for member follower ads).
