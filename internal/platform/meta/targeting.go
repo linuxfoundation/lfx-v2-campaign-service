@@ -402,10 +402,11 @@ const customAudienceFields = "id,account_id,subtype"
 
 // checkCustomAudiences proves, before the first mutating call, that every audience t names is a
 // custom audience of accountID (act_<digits>). A foreign or mistyped id would otherwise be refused
-// by Meta at the AD SET create, after the campaign already exists. A read that fails — Graph 100/33
+// by Meta at the AD SET create, after the campaign already exists. With noLookalikes (a campaign in
+// a special ad category, #1029) a lookalike audience is refused too. A read that fails — Graph 100/33
 // included, which cannot tell "absent" from "not visible to this token" — is an error and nothing
 // is created; an audience reported under another account is a refusal.
-func (c *Client) checkCustomAudiences(ctx context.Context, accountID string, t *AudienceTargeting) error {
+func (c *Client) checkCustomAudiences(ctx context.Context, accountID string, t *AudienceTargeting, noLookalikes bool) error {
 	if t == nil {
 		return nil
 	}
@@ -427,6 +428,9 @@ func (c *Client) checkCustomAudiences(ctx context.Context, accountID string, t *
 			}
 			if owner.ID != id || !sameMetaAccount(owner.AccountID, accountID) {
 				return domain.PreflightRefusalf("meta targeting: %s audience %s is not a custom audience of the connected ad account %s; nothing was created", list.field, domain.CallerValue(id), accountID)
+			}
+			if noLookalikes && owner.Subtype == lookalikeSubtype {
+				return domain.PreflightRefusalf("meta targeting: %s audience %s is a lookalike, which Meta does not allow for a campaign in a special ad category; nothing was created", list.field, domain.CallerValue(id))
 			}
 		}
 	}
