@@ -867,14 +867,14 @@ type Service interface {
 	// Reddit omits, is answered with every member not editable.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
-	// brief row L20; #903, Reddit; #925, Google Ads), then record it on the row
-	// (end_date and the config snapshot's endDate). LinkedIn, Reddit and Google
-	// Ads only: a campaign on any other platform is refused with 400. `start_date`
-	// is Google Ads only (400 on any other platform). GOOGLE ADS (#925): one
-	// campaigns:mutate of end_date_time, 23:59:59 of end_date in the ad account's
-	// time zone (customer.time_zone), as at create; with start_date, also
-	// start_date_time (00:00:00 of it), allowed only while the campaign has not
-	// started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400
+	// brief row L20; #903, Reddit; #925, Google Ads; #979, Meta), then record it
+	// on the row (end_date and the config snapshot's endDate). LinkedIn, Reddit,
+	// Google Ads and Meta only: a campaign on any other platform is refused with
+	// 400. `start_date` is Google Ads only (400 on any other platform). GOOGLE ADS
+	// (#925): one campaigns:mutate of end_date_time, 23:59:59 of end_date in the
+	// ad account's time zone (customer.time_zone), as at create; with start_date,
+	// also start_date_time (00:00:00 of it), allowed only while the campaign has
+	// not started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400
 	// while off). 400: the gate off, not a calendar date, an end before the start,
 	// an end or new start already past in the account's time zone, or Google's
 	// definite 400 refusal. 409: the campaign is unprovisioned or still
@@ -904,49 +904,60 @@ type Service interface {
 	// budget that is unreported or not positive. 503: a write unconfirmed, a 2xx
 	// response that declares a key twice or echoes an explicitly null end_time, or
 	// any failure after a write was applied (partially applied; verify before
-	// retrying). An end every entity already has is recorded without a write. The
-	// rest of this description is LinkedIn's. A MUTATION on a live paid campaign
-	// with update-campaign-bid's ONE-WAY invariant: nothing is recorded before
-	// LinkedIn confirms; a failed row write after that answers 500 with LinkedIn
-	// holding the new end, and re-sending the same request reconciles it (a
-	// campaign already ending there is recorded without a write). `end_date` is a
-	// YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as
-	// at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's
-	// own start, which LinkedIn makes immutable, and the new end; status, budget,
-	// bidding and targeting are never sent. When the new end is later than the
-	// campaign group's end, the group's end is widened to it first (the create
-	// path's widening: it never moves a group's end earlier). A shorter end leaves
-	// the group alone. Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default
-	// (400 while off). **400** for a request fault: the gate off, an end_date that
-	// is not a calendar date, already past, or not after the campaign's start, a
-	// lifetime budget the longer flight would put under LinkedIn's $10-a-day
-	// fixed-schedule floor, a platform without the capability, or LinkedIn's
-	// definite refusal — the response names which. **409** when refused BEFORE
-	// LinkedIn is written: the project's own LinkedIn connection has no ad account
-	// selected or is not usable (inactive or otherwise; an LF system connection
-	// fault is a 500 instead), the campaign is unprovisioned or still
-	// provisioning, was adopted, does not record its ad account, belongs to
-	// another ad account than the connection now resolves to, has ended, is
-	// ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime
-	// campaign (LinkedIn runs a total plus a daily budget only on a continuous
-	// schedule, so its group's end bounds it), LinkedIn omits its account, status,
-	// start, group or a readable budget (or reports no budget), its lifetime
-	// budget is not in USD (the floor checked for a longer flight is USD-only),
-	// the group would need widening but the campaign has no end of its own (the
-	// group's end is what stops it) or LinkedIn reports the group without a name,
-	// or its campaign group ends earlier and holds another campaign that can still
-	// serve with no end of its own or one later than the group's (any budgets, a
-	// daily-only one included), whose flight widening the group would lengthen, or
-	// the campaign's own end is later than its group's end. An end the campaign
-	// already has is recorded without a write and without these campaign checks,
-	// so a retry after a confirmed change reconciles. **404** when LinkedIn holds
-	// no campaign with the stored id (deleted upstream), or the project has no
-	// connection for the channel. **500** when the LF system connection is missing
-	// or unusable or stored credentials cannot be decrypted. **503** when LinkedIn
-	// could not be reached, the campaign group could not be confirmed to cover the
-	// new end (the campaign was not modified), or the campaign write was not
-	// confirmed (sent once; a 429 is never retried in-call): verify the end date
-	// in Campaign Manager before retrying.
+	// retrying). An end every entity already has is recorded without a write. META
+	// (#979): end_time is moved on the ad set the create recorded, where the
+	// create puts the flight, as 23:59:59 UTC of end_date exactly as at create.
+	// One update carrying end_time only, never retried. Behind
+	// META_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate
+	// off, not a calendar date, past, not after the start, or Meta's definite
+	// refusal (for example a lifetime budget too small for the longer flight).
+	// 409: no recorded ad set (adopted), the ad set gone or not reported under
+	// this campaign, the campaign or the ad set DELETED or ARCHIVED, ended, or
+	// Meta omits a status or a readable start. 503: Meta could not be reached or
+	// the write is unconfirmed (verify before retrying). An end the ad set already
+	// has is recorded without a write. The rest of this description is LinkedIn's.
+	// A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY
+	// invariant: nothing is recorded before LinkedIn confirms; a failed row write
+	// after that answers 500 with LinkedIn holding the new end, and re-sending the
+	// same request reconciles it (a campaign already ending there is recorded
+	// without a write). `end_date` is a YYYY-MM-DD date; the campaign runs through
+	// 23:59:59.999 UTC of that day, as at create. Sent as one PARTIAL_UPDATE of
+	// runSchedule carrying the campaign's own start, which LinkedIn makes
+	// immutable, and the new end; status, budget, bidding and targeting are never
+	// sent. When the new end is later than the campaign group's end, the group's
+	// end is widened to it first (the create path's widening: it never moves a
+	// group's end earlier). A shorter end leaves the group alone. Behind
+	// LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off).
+	// **400** for a request fault: the gate off, an end_date that is not a
+	// calendar date, already past, or not after the campaign's start, a lifetime
+	// budget the longer flight would put under LinkedIn's $10-a-day fixed-schedule
+	// floor, a platform without the capability, or LinkedIn's definite refusal —
+	// the response names which. **409** when refused BEFORE LinkedIn is written:
+	// the project's own LinkedIn connection has no ad account selected or is not
+	// usable (inactive or otherwise; an LF system connection fault is a 500
+	// instead), the campaign is unprovisioned or still provisioning, was adopted,
+	// does not record its ad account, belongs to another ad account than the
+	// connection now resolves to, has ended, is ARCHIVED, COMPLETED or terminal on
+	// LinkedIn, is a daily-capped lifetime campaign (LinkedIn runs a total plus a
+	// daily budget only on a continuous schedule, so its group's end bounds it),
+	// LinkedIn omits its account, status, start, group or a readable budget (or
+	// reports no budget), its lifetime budget is not in USD (the floor checked for
+	// a longer flight is USD-only), the group would need widening but the campaign
+	// has no end of its own (the group's end is what stops it) or LinkedIn reports
+	// the group without a name, or its campaign group ends earlier and holds
+	// another campaign that can still serve with no end of its own or one later
+	// than the group's (any budgets, a daily-only one included), whose flight
+	// widening the group would lengthen, or the campaign's own end is later than
+	// its group's end. An end the campaign already has is recorded without a write
+	// and without these campaign checks, so a retry after a confirmed change
+	// reconciles. **404** when LinkedIn holds no campaign with the stored id
+	// (deleted upstream), or the project has no connection for the channel.
+	// **500** when the LF system connection is missing or unusable or stored
+	// credentials cannot be decrypted. **503** when LinkedIn could not be reached,
+	// the campaign group could not be confirmed to cover the new end (the campaign
+	// was not modified), or the campaign write was not confirmed (sent once; a 429
+	// is never retried in-call): verify the end date in Campaign Manager before
+	// retrying.
 	UpdateCampaignSchedule(context.Context, *UpdateCampaignSchedulePayload) (res *Campaign, err error)
 	// Pause or remove Google Ads or Microsoft Advertising keywords on one
 	// campaign. A MUTATION on a live paid campaign: pausing or removing a keyword
@@ -6177,7 +6188,8 @@ type UpdateCampaignSchedulePayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
 	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
-	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
+	// that day, UTC, a Reddit campaign until 00:00 UTC of it, a Meta campaign
+	// through 23:59:59 UTC of it (as at create)
 	EndDate string
 	// Google Ads only: a new start date, YYYY-MM-DD, for a campaign that has not
 	// started; the campaign starts at 00:00 of that day in the ad account's time

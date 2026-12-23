@@ -16,7 +16,7 @@ import (
 
 // UpdateCampaignSchedule changes a campaign's END DATE ON THE AD PLATFORM, then persists the row's
 // end_date and config snapshot as the adapter recorded them (#873, LinkedIn brief row L20; #903,
-// Reddit; #925, Google Ads, which may also move a not-yet-started start). It is
+// Reddit; #925, Google Ads, which may also move a not-yet-started start; #979, Meta). It is
 // UpdateCampaignTargeting's twin — the same validation-before-load order, If-Match handling, claim,
 // platform-first-then-persist split and error mapping — with the schedule sentinels. Like the
 // budget and bid levers it needs no role beyond the route's campaign_manager rule: it names no
@@ -61,7 +61,7 @@ func (s *BriefService) updateCampaignSchedule(ctx context.Context, p *briefs.Upd
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream end date to change"}
 	}
 	// Only Google Ads lets a start move (#925); LinkedIn's runSchedule.start is immutable and the
-	// Reddit lever moves end_time only, so a start sent for them would be silently dropped.
+	// Reddit and Meta levers move end_time only, so a start sent for them would be silently dropped.
 	if startDate != "" && existing.Platform != model.ProviderGoogleAds {
 		return nil, &briefs.BadRequestError{Code: "400", Message: "start_date changes are supported for Google Ads campaigns only"}
 	}
@@ -114,7 +114,7 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 	hasReason := errors.As(werr, &refused)
 	switch {
 	case errors.Is(werr, ErrScheduleUnsupported):
-		return &briefs.BadRequestError{Code: "400", Message: "date changes are supported for LinkedIn, Reddit and Google Ads campaigns only"}
+		return &briefs.BadRequestError{Code: "400", Message: "date changes are supported for LinkedIn, Reddit, Google Ads and Meta campaigns only"}
 	case errors.Is(werr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream end date to change"}
 	case errors.Is(werr, ErrScheduleRejected):

@@ -3847,7 +3847,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"bid_strategy":      "LOWEST_COST_WITHOUT_CAP",
 		"targeting":         targeting,
 		"start_time":        adSetStartTime(startDate, c.timeNow()),
-		"end_time":          in.EndDate + "T23:59:59+0000",
+		"end_time":          in.EndDate + adSetEndSuffix,
 	}
 
 	if promotedObject != nil {
