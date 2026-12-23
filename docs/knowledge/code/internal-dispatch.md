@@ -6768,6 +6768,21 @@ sitelinks are sent, and a sitelink that already names its `utm_campaign` keeps i
 passes the brief and holds the write claim across the read, mutate and re-read, and for
 `unconfirmedLockCooldown` after an unconfirmed write. Nothing is persisted.
 
+**Google Ads search theme change (C20 / G33, #1076).** `googleads_search_themes.go` makes
+`GoogleAdsDispatcher` a `service.GoogleSearchThemesReader` and `service.GoogleSearchThemesWriter`, with
+the location change's guards and order. `WriteGoogleSearchThemes` refuses (400) while
+`GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` is not exactly `"true"` or the asset group id is not
+numeric; refuses (409) a campaign without creation evidence, REMOVED, with no reported status, or not
+PERFORMANCE_MAX; reads the asset groups (`ListSearchThemeAssetGroups`) and refuses (404,
+`ErrGoogleAssetGroupAbsent`) a group that is not a live group of the campaign; plans with
+`googleads.PlanSearchThemeChange` (400 for the create's theme rules). No change sends nothing; otherwise
+one `UpdateSearchThemes` and a re-read, which must show exactly the planned themes on that group or the
+outcome is unconfirmed (503). The asset group id is a request field so a campaign with several groups
+(C31) needs no new contract. The service holds the campaign's write claim across the read, mutate and
+re-read, as the location change does, and after an unconfirmed write keeps it for
+`unconfirmedLockCooldown`, as the asset change does, so a following change cannot plan against a stale
+read. Nothing is persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has

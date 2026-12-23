@@ -741,6 +741,14 @@ const (
 	// until a validateOnly probe on a paused campaign passes.
 	EnvGoogleAdsAssetUpdateEnabled = "GOOGLE_ADS_ASSET_UPDATE_ENABLED"
 
+	// EnvGoogleAdsPMaxSearchThemesUpdateEnabled opts a deployment IN to the Google Ads Performance
+	// Max search theme change (C20 / G33, #1076): PUT .../campaigns/{campaign_id}/google-asset-groups/
+	// {asset_group_id}/search-themes sets one asset group's search themes in one
+	// assetGroupSignals:mutate of removes and creates. Only the exact value "true" enables it;
+	// otherwise it answers 400 before Google is contacted. The read (GET .../google-search-themes)
+	// is not gated. Off by default until a validateOnly probe on a paused campaign passes.
+	EnvGoogleAdsPMaxSearchThemesUpdateEnabled = "GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
 	// records a conversion event (the conversions objective, #559), the Insights read also requests
