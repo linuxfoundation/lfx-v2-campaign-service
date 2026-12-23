@@ -3240,5 +3240,6 @@ scope, the `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` gate (400), `requireGlobalMar
 a denial, 503 with no checker, no username or a failed check; the shared helper
 `requireMarketingOpsForSegments` also calls), then `linkedin.NormalizeLeadFormDraft` (400, a null
 list element included). `classifyLeadFormCreateError`: an unconfirmed outcome is a 503 saying the
-form may exist, before anything else; a definite 4xx other than 401/403/429 is a 400 with only
-LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.
+form may exist, before anything else; LinkedIn's 403 is a 400 naming `rw_ads` and a non-VIEWER ad
+account role (#1084; it fell through to a 503 before); a definite 4xx other than 401/403/429 is a
+400 with only LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.
