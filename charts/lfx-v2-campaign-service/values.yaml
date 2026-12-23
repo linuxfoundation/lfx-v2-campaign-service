@@ -1473,6 +1473,13 @@ app:
     # than "true" is treated as off.
     LINKEDIN_ADS_CREATIVE_ADD_ENABLED:
       value: "false"
+    # Opts this deployment IN to archiving a LinkedIn campaign (cs#1040): POST
+    # .../campaigns/{id}/linkedin-archive, one status ARCHIVED PARTIAL_UPDATE on a
+    # campaign LinkedIn does not report ACTIVE (an active one is refused: pause
+    # it first). Off, it answers 400. Set exactly "true" in lfx-v2-argocd once a
+    # paused probe campaign confirms it. Any value other than "true" is off.
+    LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED:
+      value: "false"
 
     # Opts this deployment IN to the Reddit end-date update lever (#903):
     # PATCH .../campaigns/{campaign_id}/schedule moves end_time on an existing
