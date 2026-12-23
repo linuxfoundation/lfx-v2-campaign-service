@@ -47,10 +47,11 @@ type AudienceCount struct {
 	BelowMinimum bool
 }
 
-// ValidateForecastGeoURNs applies the create's geo rule (CreateCampaign refuses an empty set and
-// any URN not of the form urn:li:geo:<id>) and LinkedIn's per-facet cap, and drops repeats while
-// keeping the first order. A create forwards the URNs of resolved geoTargets; here the caller
-// names them directly.
+// ValidateForecastGeoURNs checks the forecast's locations as the targeting update does
+// (cleanUpdateGeo's rule): at least one, each urn:li:geo:<id>, at most LinkedIn's 100 per facet,
+// repeats dropped in first order. That is at least what the create refuses (an empty set, a URN
+// of another shape), plus the cap. The create instead drops a blank, unresolved geo and continues;
+// here the caller names URNs directly, so a blank one is refused.
 func ValidateForecastGeoURNs(urns []string) ([]string, error) {
 	if len(urns) == 0 {
 		return nil, fmt.Errorf("%w: geo_targets needs at least one urn:li:geo:<id>", ErrAudienceForecastInvalid)
@@ -73,14 +74,26 @@ func ValidateForecastGeoURNs(urns []string) ([]string, error) {
 	return out, nil
 }
 
-// ForecastTargetingCriteria is the targetingCriteria a create with this targeting would send:
-// customTargetingCriteria, the create's builder, with the request's employer exclusions merged.
-// The caller has validated t with the same exclusions, and locationFacet.
+// ForecastTargetingCriteria is the audience a create with this targeting would run against:
+// customTargetingCriteria, the create's builder, with the request's employer exclusions merged,
+// plus the campaign locale. A create never sends interfaceLocales; it sends the campaign locale
+// en_US, from which LinkedIn derives it, and audienceCounts takes no locale. So, as
+// PrepareTargetingUpdate does for the same reason, when no include clause names interfaceLocales
+// one clause {interfaceLocales: [UpdateLocale]} is added, and the count is not widened to every
+// interface language. The clause is added even at MaxTargetingClauses: that bound is this
+// service's own, the create's clauses are already within it, and the count is not a create. A
+// caller that names interfaceLocales gets exactly its own. t is not modified. The caller has
+// validated t with the same exclusions, and locationFacet.
 func ForecastTargetingCriteria(t *Targeting, geoURNs, employerExclusions []string, locationFacet string) (map[string]any, error) {
 	if t == nil {
 		return nil, fmt.Errorf("%w: targeting is required", ErrAudienceForecastInvalid)
 	}
-	wrapped, err := customTargetingCriteria(t, geoURNs, employerExclusions, locationFacet)
+	audience := &Targeting{Include: t.Include, Exclude: t.Exclude}
+	if !namesFacet(t, FacetInterfaceLocales) {
+		audience.Include = append(append(make([]map[string][]string, 0, len(t.Include)+1), t.Include...),
+			map[string][]string{FacetInterfaceLocales: {UpdateLocale}})
+	}
+	wrapped, err := customTargetingCriteria(audience, geoURNs, employerExclusions, locationFacet)
 	if err != nil {
 		return nil, err
 	}

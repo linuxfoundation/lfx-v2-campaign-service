@@ -61,12 +61,13 @@ func TestLinkedIn_ForecastAudienceSendsTheCreateCriteria(t *testing.T) {
 		t.Errorf("res = %+v", *res)
 	}
 	q, _ := last.Load().(string)
-	// The employer exclusion is merged into exclude.employers as the create merges it, and the
-	// geo clause comes first under the default locations facet.
+	// The employer exclusion is merged into exclude.employers as the create merges it, the geo
+	// clause comes first under the default locations facet, and the create's en_US interface
+	// locale is added last, so the count is the created campaign's audience.
 	for _, want := range []string{
 		"q=targetingCriteriaV2",
 		"exclude:(or:(urn%3Ali%3AadTargetingFacet%3Aemployers:List(urn%3Ali%3Aorganization%3A1337)))",
-		"include:(and:List((or:(urn%3Ali%3AadTargetingFacet%3Alocations:List(urn%3Ali%3Ageo%3A103644278))),(or:(urn%3Ali%3AadTargetingFacet%3Askills:List(urn%3Ali%3Askill%3A17)))))",
+		"include:(and:List((or:(urn%3Ali%3AadTargetingFacet%3Alocations:List(urn%3Ali%3Ageo%3A103644278))),(or:(urn%3Ali%3AadTargetingFacet%3Askills:List(urn%3Ali%3Askill%3A17))),(or:(urn%3Ali%3AadTargetingFacet%3AinterfaceLocales:List(urn%3Ali%3Alocale%3Aen_US)))))",
 	} {
 		if !strings.Contains(q, want) {
 			t.Errorf("query string %s\nmissing %s", q, want)

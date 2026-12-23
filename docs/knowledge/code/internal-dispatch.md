@@ -6289,6 +6289,17 @@ design and in `NormalizeTypeaheadQuery`), the caller's debounce (which the API a
 platform client sending the request once, so a 429 fails fast as a 503 instead of being retried. Dropped entries are logged as counts with the facet, never the
 query.
 
+**LinkedIn audience forecast (#985).** `LinkedInDispatcher` implements
+`service.LinkedInAudienceForecaster` (`linkedin_audience_forecast.go`). Before credentials are
+resolved, in order: an empty targeting is refused, then `linkedinTargeting` (the create's own
+pre-flight: the `LINKEDIN_ADS_TARGETING_ENABLED` and create-only facet gates, then
+`linkedin.ValidateCreateTargeting` with the request's employer exclusions),
+`linkedin.ValidateLocationFacet`, `linkedin.ValidateForecastGeoURNs` and
+`linkedin.ForecastTargetingCriteria`; each refusal is a `PreflightRefusal` with `called` false.
+Credentials then resolve through `resolveLinkedInDiscoveryCredentials` with the cached client, so
+no ad account need be selected. One `audienceCounts` call follows, sent once (a 429 answers 503),
+and an upstream error goes through `linkedInLookupError`.
+
 **LinkedIn conversions (#552).** `linkedinConfig.Conversions` is gated by
 `linkedinConversionsEnabled` (`LINKEDIN_ADS_CONVERSIONS_ENABLED`, off by default) and validated by
 `linkedin.ValidateConversions` in `linkedinConversions`, which `PreflightCreate` (synchronous 400)

@@ -1503,9 +1503,12 @@ message is rebuilt with that URL cut too, while it still unwraps to the original
 `GET audienceCounts?q=targetingCriteriaV2&targetingCriteria=(include:(and:List(...)),exclude:(or:(...)))`,
 for `POST .../linkedin-ads/audience-forecast`. The criteria are the create's:
 `ForecastTargetingCriteria` calls `customTargetingCriteria` (geo clause first under the location
-facet, the caller's clauses, the employer exclusions merged into `exclude.employers`), after the
-dispatcher has run the create's pre-flight (`linkedinTargeting`, `ValidateLocationFacet`) and
-`ValidateForecastGeoURNs` (the create's `geoURNRE`, at most 100, repeats dropped). `restliValue`
+facet, the caller's clauses, the employer exclusions merged into `exclude.employers`), adding
+`{interfaceLocales: [UpdateLocale]}` when no clause names `interfaceLocales`, as
+`PrepareTargetingUpdate` does: a create sends the campaign locale en_US instead, and
+`audienceCounts` takes no locale, so without it the count would cover every interface language.
+That runs after the dispatcher's create pre-flight (`linkedinTargeting`, `ValidateLocationFacet`)
+and `ValidateForecastGeoURNs` (`geoURNRE`, 1 to 100, repeats dropped, as the targeting update). `restliValue`
 renders the map in Rest.li 2.0 syntax with every key and value through `restliEncode`, keys
 sorted, and `targetingCriteria` joins `preEncodedParams`; the output matches LinkedIn's encoded
 sample byte for byte. LinkedIn answers `total: 0` under 300 members (`MinAudienceSize`), so

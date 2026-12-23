@@ -60,7 +60,8 @@ func TestAudienceCount_DocumentedRequestShape(t *testing.T) {
 	if got != (AudienceCount{Total: 25312600}) {
 		t.Errorf("count = %+v, want Total 25312600", got)
 	}
-	want := "q=targetingCriteriaV2&targetingCriteria=(include:(and:List((or:(urn%3Ali%3AadTargetingFacet%3Alocations:List(urn%3Ali%3Ageo%3A102221843))),(or:(urn%3Ali%3AadTargetingFacet%3Askills:List(urn%3Ali%3Askill%3A17))))))"
+	// LinkedIn's sample, plus the en_US interface locale clause every create's audience carries.
+	want := "q=targetingCriteriaV2&targetingCriteria=(include:(and:List((or:(urn%3Ali%3AadTargetingFacet%3Alocations:List(urn%3Ali%3Ageo%3A102221843))),(or:(urn%3Ali%3AadTargetingFacet%3Askills:List(urn%3Ali%3Askill%3A17))),(or:(urn%3Ali%3AadTargetingFacet%3AinterfaceLocales:List(urn%3Ali%3Alocale%3Aen_US))))))"
 	if raw, _ := gotQuery.Load().(string); raw != want {
 		t.Errorf("query string\n got %s\nwant %s", raw, want)
 	}
@@ -86,9 +87,30 @@ func TestForecastTargetingCriteria_RendersTheCreateCriteria(t *testing.T) {
 		t.Fatalf("restliValue: %v", err)
 	}
 	want := "(exclude:(or:(urn%3Ali%3AadTargetingFacet%3Aemployers:List(urn%3Ali%3Aorganization%3A5),urn%3Ali%3AadTargetingFacet%3Askills:List(urn%3Ali%3Askill%3A9)))," +
-		"include:(and:List((or:(urn%3Ali%3AadTargetingFacet%3AprofileLocations:List(urn%3Ali%3Ageo%3A1,urn%3Ali%3Ageo%3A2))),(or:(urn%3Ali%3AadTargetingFacet%3AstaffCountRanges:List(urn%3Ali%3AstaffCountRange%3A%28501%2C1000%29))))))"
+		"include:(and:List((or:(urn%3Ali%3AadTargetingFacet%3AprofileLocations:List(urn%3Ali%3Ageo%3A1,urn%3Ali%3Ageo%3A2))),(or:(urn%3Ali%3AadTargetingFacet%3AstaffCountRanges:List(urn%3Ali%3AstaffCountRange%3A%28501%2C1000%29))),(or:(urn%3Ali%3AadTargetingFacet%3AinterfaceLocales:List(urn%3Ali%3Alocale%3Aen_US))))))"
 	if got != want {
 		t.Errorf("criteria\n got %s\nwant %s", got, want)
+	}
+}
+
+// A caller that names interfaceLocales gets exactly its own, and the caller's targeting is not
+// modified when the en_US clause is added.
+func TestForecastTargetingCriteria_InterfaceLocale(t *testing.T) {
+	own := &Targeting{Include: []map[string][]string{{"skills": {"urn:li:skill:1"}, FacetInterfaceLocales: {"urn:li:locale:de_DE"}}}}
+	criteria, err := ForecastTargetingCriteria(own, []string{"urn:li:geo:1"}, nil, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	got, _ := restliValue(criteria)
+	if strings.Contains(got, "en_US") || !strings.Contains(got, "de_DE") {
+		t.Errorf("criteria %s: want only the caller's locale", got)
+	}
+	plain := &Targeting{Include: []map[string][]string{{"skills": {"urn:li:skill:1"}}}}
+	if _, err := ForecastTargetingCriteria(plain, []string{"urn:li:geo:1"}, nil, ""); err != nil {
+		t.Fatal(err)
+	}
+	if len(plain.Include) != 1 {
+		t.Errorf("the caller's include was modified: %v", plain.Include)
 	}
 }
 

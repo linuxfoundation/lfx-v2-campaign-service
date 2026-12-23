@@ -1413,7 +1413,7 @@ openssl rand -base64 32
   deployment IN to the LinkedIn audience forecast (#985):
   `POST /projects/{id}/linkedin-ads/audience-forecast` checks the targeting a
   create would send by the create's own pre-flight, then makes one read-only
-  `audienceCounts` call. Under 300 members is answered `below_minimum`, never
+  `audienceCounts` call (with the create's en_US interface locale). Under 300 members is answered `below_minimum`, never
   0. Off, the endpoint answers 400 before any credential is resolved. Only the
   exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED.value`); enable it

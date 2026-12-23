@@ -57,9 +57,10 @@ func linkedInAdsAudienceForecastMethod() {
 		Description("Forecast the audience size of a LinkedIn create's targeting before anything is created (#985): " +
 			"LinkedIn's Audience Counts finder (GET /rest/audienceCounts?q=targetingCriteriaV2) for the targetingCriteria " +
 			"the create would send, built by the create's own code from geo_targets, location_facet, targeting and " +
-			"employer_exclusions. The input is checked by the create's own pre-flight first (the LINKEDIN_ADS_TARGETING_ENABLED " +
-			"and create-only facet gates, the facet and value rules, the location facet and the geo URNs), so whatever the " +
-			"forecast refuses (400, the create's sentence) the create refuses too. LinkedIn reports an audience under 300 " +
+			"employer_exclusions, plus the en_US interface locale every create's campaign locale implies (unless targeting " +
+			"names interfaceLocales). The targeting is checked by the create's own pre-flight first (the " +
+			"LINKEDIN_ADS_TARGETING_ENABLED and create-only facet gates, the facet and value rules, the location facet), " +
+			"refused with the create's sentence (400); geo_targets must be 1 to 100 distinct urn:li:geo:<id>. LinkedIn reports an audience under 300 " +
 			"members as 0; that is answered below_minimum with no audience_count. Off unless LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED " +
 			"is \"true\" (400, before any credential is resolved). Gated on campaign_manager of {project_id}, like the create. " +
 			"Credentials resolve as for the targeting typeahead; no ad account need be selected. Sent once: a 429 is not " +

@@ -16,13 +16,14 @@ import (
 // ForecastLinkedInAudience implements service.LinkedInAudienceForecaster (#985): how many LinkedIn
 // members the targeting a create would send matches, before anything is created.
 //
-// The targeting is checked by the create's own pre-flight, in the create's order, so the
-// forecast and the create accept and refuse exactly the same input: linkedinTargeting (the
-// LINKEDIN_ADS_TARGETING_ENABLED gate, the create-only facets gate, then
-// linkedin.ValidateCreateTargeting with the same employer exclusions), linkedin.ValidateLocationFacet,
-// and the create's geo URN rule. Every refusal is a PreflightRefusal returned before credentials
-// are resolved, with called false. The criteria are then rendered by the create's builder
-// (linkedin.ForecastTargetingCriteria) and sent in one audienceCounts call.
+// The targeting is checked by the create's own pre-flight, so the forecast refuses it exactly as
+// the create does, with the same sentence: linkedinTargeting (the LINKEDIN_ADS_TARGETING_ENABLED
+// gate, the create-only facets gate, then linkedin.ValidateCreateTargeting with the same employer
+// exclusions) and linkedin.ValidateLocationFacet. The geo URNs follow the targeting update's rule
+// (linkedin.ValidateForecastGeoURNs), at least the create's. Every refusal is a PreflightRefusal returned before credentials
+// are resolved, with called false. The criteria are then rendered by the create's builder, with
+// the create's en_US interface locale (linkedin.ForecastTargetingCriteria), and sent in one
+// audienceCounts call.
 //
 // Credentials resolve as for the typeahead (resolveLinkedInDiscoveryCredentials): the create's
 // resolution, without requiring a selected ad account, which audienceCounts does not take.
