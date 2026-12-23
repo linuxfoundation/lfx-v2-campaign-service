@@ -1476,7 +1476,8 @@ the create's `NormalizeAudienceTargeting` on them, and refuses an ineligible cou
 create does. `GetAdSetTargeting` reads `targeting` and the DSA disclosures; a missing targeting is
 `ErrTargetingUnreadable`, never "none". `PlanTargetingUpdate` (no requests) merges into a copy of the read: unnamed
 members are kept, a list entry that stays keeps Meta's object (a city's radius), detailed lists go into the single
-`flexible_spec` entry (`ErrTargetingNarrowed` for more than one), and an audience restriction with no Advantage+
+`flexible_spec` entry (`ErrTargetingNarrowed` for more than one, or for any `detailedMembers` held at the top level),
+turning Advantage+ on over held custom audiences needs the request to name them (which is what the service gates on), and an audience restriction with no Advantage+
 setting gets the create's explicit `0`. Rules that span members (ages, Advantage+ limits, include/exclude overlap, one
 location left) are judged on the result. `Changed` ignores key order and the order of set-like lists.
 `CheckPlannedTargeting` runs the create's lookups on the named ids, and the geography rules on the whole resulting

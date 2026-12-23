@@ -10513,7 +10513,9 @@ type MetaTargetingUpdateRequestBody struct {
 	// global_marketing_ops, an empty list included.
 	ExcludedCustomAudiences []string `json:"excluded_custom_audiences"`
 	// Advantage+ audience: true lets Meta reach beyond the audience below; false
-	// keeps to it. While true, age_min is at most 25 and age_max 65.
+	// keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on
+	// for an ad set that targets custom audiences needs custom_audiences in the
+	// same request.
 	AdvantageAudience *bool `form:"advantage_audience,omitempty" json:"advantage_audience,omitempty" xml:"advantage_audience,omitempty"`
 	// Meta language keys. An empty list is every language.
 	Locales []int `json:"locales"`
@@ -30889,6 +30891,9 @@ func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody
 	if len(body.Countries) > 300 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.countries", body.Countries, len(body.Countries), 300, false))
 	}
+	for _, e := range body.Countries {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.countries[*]", e, "^[A-Za-z]{2}$"))
+	}
 	if len(body.Regions) > 25 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError("body.regions", body.Regions, len(body.Regions), 25, false))
 	}
@@ -30971,6 +30976,9 @@ func validateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody
 	}
 	if len(body.Countries) > 300 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".countries", body.Countries, len(body.Countries), 300, false))
+	}
+	for _, e := range body.Countries {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".countries[*]", e, "^[A-Za-z]{2}$"))
 	}
 	if len(body.Regions) > 25 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".regions", body.Regions, len(body.Regions), 25, false))

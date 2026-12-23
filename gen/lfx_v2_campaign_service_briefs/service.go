@@ -833,11 +833,12 @@ type Service interface {
 	// (adopted); another ad account; the ad set gone or under another campaign;
 	// the campaign or ad set DELETED or ARCHIVED, or a status not reported;
 	// interests, behaviors or work positions narrowed in Ads Manager; locations of
-	// a kind this service does not send; or a targeting that cannot be read. 503:
-	// a read failed (nothing changed) or the write is unconfirmed (verify in Meta
-	// Ads Manager before retrying). A targeting the ad set already has is recorded
-	// without a write. On success the row's config snapshot records the members in
-	// metaConfig's keys (targeting and geoTargets).
+	// a kind this service does not send; a targeting that cannot be read, or
+	// changed on Meta during the checks. 503: a read failed (nothing changed) or
+	// the write is unconfirmed (verify in Meta Ads Manager before retrying). A
+	// targeting the ad set already has is recorded without a write. On success the
+	// row's config snapshot records the members in metaConfig's keys (targeting
+	// and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -5401,7 +5402,9 @@ type MetaTargetingUpdate struct {
 	// global_marketing_ops, an empty list included.
 	ExcludedCustomAudiences []string `json:"excluded_custom_audiences"`
 	// Advantage+ audience: true lets Meta reach beyond the audience below; false
-	// keeps to it. While true, age_min is at most 25 and age_max 65.
+	// keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on
+	// for an ad set that targets custom audiences needs custom_audiences in the
+	// same request.
 	AdvantageAudience *bool
 	// Meta language keys. An empty list is every language.
 	Locales []int `json:"locales"`

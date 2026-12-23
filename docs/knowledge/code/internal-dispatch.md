@@ -6587,7 +6587,7 @@ when `change.Meta` is nil or names nothing, and for a non-empty member whose cre
 targeting and merges the request into it (`meta.PlanTargetingUpdate`), because Meta replaces the whole object: members
 the request does not name go back as read. A result equal to what the ad set holds is recorded with no write and no
 status rule or lookups (retry reconciles). Otherwise `metaClosedStatus` (409), then the create's read-only lookups
-(`meta.CheckPlannedTargeting`), then one `UpdateAdSetTargeting`. `metaTargetingFailure` maps a `PreflightRefusal` to a
+(`meta.CheckPlannedTargeting`), then a second targeting read (409 if it moved meanwhile), then one `UpdateAdSetTargeting`. `metaTargetingFailure` maps a `PreflightRefusal` to a
 400 with `metaUpdateWording` turning the create's sentence into the update's, and `ErrTargetingNarrowed`,
 `ErrTargetingOtherLocations` and `ErrTargetingUnreadable` to a 409; a failed read stays a 503.
 `recordMetaTargeting` writes `targeting` and `geoTargets` into the snapshot. The service requires

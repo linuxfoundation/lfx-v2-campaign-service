@@ -41,6 +41,7 @@ func metaTargetingUnwritable(reason string, cause error) error {
 var metaUpdateWording = strings.NewReplacer(
 	"metaConfig.targeting: ", "", "meta targeting: ", "", domain.ErrCreateConfigInvalid.Error()+": ", "",
 	"nothing was created", "nothing was changed",
+	"so dsaBeneficiary and dsaPayor are required", "and this ad set has no DSA beneficiary and payor; add them in Meta Ads Manager first",
 	"excludedCustomAudiences", "excluded_custom_audiences", "customAudiences", "custom_audiences",
 	"advantageAudience", "advantage_audience", "ageMin", "age_min", "ageMax", "age_max", "workPositions", "work_positions",
 	"targeting.regions", "regions", "geoTargets", "countries",
@@ -106,6 +107,20 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	}
 	if err := target.client.CheckPlannedTargeting(ctx, target.accountID, current, planned, req); err != nil {
 		return metaTargetingFailure(err)
+	}
+
+	// The lookups can take many requests, and the write replaces the whole object: read again so a
+	// change made in Ads Manager meanwhile is not undone. This narrows the window; Meta offers no
+	// conditional write to close it.
+	latest, err := target.client.GetAdSetTargeting(ctx, target.adSetID)
+	if err != nil {
+		return metaTargetingFailure(err)
+	}
+	if moved, err := latest.Differs(current); err != nil {
+		return metaTargetingFailure(err)
+	} else if moved {
+		return metaTargetingUnwritable("the ad set's targeting was changed on Meta while this change was being checked; nothing was changed — retry",
+			errors.New("targeting changed between the read and the write"))
 	}
 
 	if err := target.client.UpdateAdSetTargeting(ctx, target.adSetID, planned); err != nil {

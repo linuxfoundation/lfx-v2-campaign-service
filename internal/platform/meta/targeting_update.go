@@ -247,10 +247,16 @@ func PlanTargetingUpdate(cur *AdSetTargeting, u TargetingUpdate) (*PlannedTarget
 	return &PlannedTargeting{Changed: changed, members: next}, nil
 }
 
+// detailedMembers are Meta's detailed-targeting members. Held at the top level of the targeting, any
+// of them is ANDed with flexible_spec, so a list added there would narrow the audience.
+var detailedMembers = []string{"interests", "behaviors", "work_positions", "work_employers", "industries", "income",
+	"life_events", "family_statuses", "relationship_statuses", "education_statuses", "education_schools", "education_majors",
+	"college_years", "user_adclusters"}
+
 // planDetailed replaces the named lists inside the ad set's single flexible_spec entry, keeping the
 // entry's other keys. More than one entry, or detailed targeting outside flexible_spec, is refused.
 func planDetailed(next map[string]json.RawMessage, u TargetingUpdate) error {
-	for _, k := range []string{"interests", "behaviors", "work_positions"} {
+	for _, k := range detailedMembers {
 		if _, ok := next[k]; ok {
 			return ErrTargetingNarrowed
 		}
@@ -336,6 +342,11 @@ func planAdvantage(next map[string]json.RawMessage, u TargetingUpdate) error {
 	switch _, said := automation["advantage_audience"]; {
 	case u.AdvantageAudience != nil:
 		if *u.AdvantageAudience {
+			// Turning it on makes the included audiences a suggestion. Those are gated on
+			// global_marketing_ops, which the service checks only when the request names them.
+			if _, held := next["custom_audiences"]; held && u.CustomAudiences == nil && string(automation["advantage_audience"]) != "1" {
+				return targetingInvalid("the ad set targets custom audiences, and advantageAudience true would let Meta reach beyond them; send customAudiences in the same request to turn it on")
+			}
 			flag = 1
 		}
 	case said:
@@ -416,6 +427,11 @@ func ages(m map[string]json.RawMessage) (lo, hi int, err error) {
 		}
 	}
 	return lo, hi, nil
+}
+
+// Differs reports whether t is not the targeting other was, by PlanTargetingUpdate's comparison.
+func (t *AdSetTargeting) Differs(other *AdSetTargeting) (bool, error) {
+	return targetingDiffers(t.members, other.members)
 }
 
 // CheckPlannedTargeting runs the create's read-only lookups for what u names: the custom

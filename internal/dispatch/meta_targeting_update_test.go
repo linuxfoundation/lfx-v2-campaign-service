@@ -13,6 +13,7 @@ import (
 	"reflect"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -35,9 +36,9 @@ type metaTargetingStub struct {
 }
 
 type metaTargetingAnswers struct {
-	campaign, adSet, held, dsa, search, audience string
-	postStatus                                   int
-	postBody                                     string
+	campaign, adSet, held, heldLater, dsa, search, audience string
+	postStatus                                              int
+	postBody                                                string
 }
 
 func newMetaTargetingStub(t *testing.T, a metaTargetingAnswers) *metaTargetingStub {
@@ -59,6 +60,7 @@ func newMetaTargetingStub(t *testing.T, a metaTargetingAnswers) *metaTargetingSt
 		a.postStatus = http.StatusOK
 	}
 	s := &metaTargetingStub{}
+	var targetingReads atomic.Int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, _ := io.ReadAll(r.Body)
 		s.mu.Lock()
@@ -72,7 +74,11 @@ func newMetaTargetingStub(t *testing.T, a metaTargetingAnswers) *metaTargetingSt
 		case r.URL.Path == "/555":
 			_, _ = io.WriteString(w, a.campaign)
 		case r.URL.Path == "/777" && strings.Contains(r.URL.Query().Get("fields"), "targeting"):
-			_, _ = io.WriteString(w, `{"id":"777","targeting":`+a.held+a.dsa+`}`)
+			held := a.held
+			if a.heldLater != "" && targetingReads.Add(1) > 1 {
+				held = a.heldLater
+			}
+			_, _ = io.WriteString(w, `{"id":"777","targeting":`+held+a.dsa+`}`)
 		case r.URL.Path == "/777":
 			_, _ = io.WriteString(w, a.adSet)
 		case r.URL.Path == "/search" && a.search != "":
@@ -166,6 +172,8 @@ func TestMeta_WriteTargeting_RefusalsWriteNothing(t *testing.T) {
 		{"retired interest", metaTargetingAnswers{search: `{"data":[{"id":"11","valid":false}]}`}, &model.MetaTargetingChange{Interests: []string{"11"}}, domain.ErrTargetingRejected, "nothing was changed"},
 		{"foreign audience", metaTargetingAnswers{audience: `{"id":"901","account_id":"999","subtype":"CUSTOM"}`}, &model.MetaTargetingChange{ExcludedCustomAudiences: []string{"901"}}, domain.ErrTargetingRejected, "excluded_custom_audiences"},
 		{"EU country without the disclosures", metaTargetingAnswers{}, country("DE"), domain.ErrTargetingRejected, "DSA"},
+		{"EU region without the disclosures", metaTargetingAnswers{search: `{"data":{"regions":{"77":{"key":"77","type":"region","country_code":"DE"}}}}`}, &model.MetaTargetingChange{Regions: []string{"77"}}, domain.ErrTargetingRejected, "add them in Meta Ads Manager first"},
+		{"changed on Meta meanwhile", metaTargetingAnswers{heldLater: `{"geo_locations":{"countries":["CA"]}}`}, ages, domain.ErrTargetingUnwritable, "retry"},
 		{"region inside a held country", metaTargetingAnswers{search: `{"data":{"regions":{"3847":{"key":"3847","type":"region","country_code":"US"}}}}`}, &model.MetaTargetingChange{Regions: []string{"3847"}}, domain.ErrTargetingRejected, "overlapping"},
 		{"ages", metaTargetingAnswers{held: `{"age_max":25,"geo_locations":{"countries":["US"]}}`}, ages, domain.ErrTargetingRejected, "age_min 30 is above age_max 25"},
 		{"Meta refuses", metaTargetingAnswers{postStatus: 400, postBody: `{"error":{"message":"secret","code":100,"error_subcode":1487}}`}, ages, domain.ErrTargetingRejected, "Meta refused"},
@@ -234,18 +242,29 @@ func TestMeta_WriteTargeting_FailedReadAndUnconfirmedWrite(t *testing.T) {
 // Each member needs create's flag as well as the update's; nothing is requested while one is off,
 // and a clear needs only the update's.
 func TestMeta_WriteTargeting_Gates(t *testing.T) {
-	for env, m := range map[string]*model.MetaTargetingChange{
-		constants.EnvMetaTargetingUpdateEnabled:   {Countries: []string{"US"}},
-		constants.EnvMetaAudienceTargetingEnabled: {AgeMin: metaAge30()},
-		constants.EnvMetaLocaleTargetingEnabled:   {Locales: []int{6}},
-		constants.EnvMetaInterestTargetingEnabled: {Interests: []string{"11"}},
-		constants.EnvMetaBehaviorTargetingEnabled: {WorkPositions: []string{"11"}},
-		constants.EnvMetaRegionTargetingEnabled:   {Cities: []string{"11"}},
+	on := true
+	for _, tc := range []struct {
+		env string
+		m   *model.MetaTargetingChange
+	}{
+		{constants.EnvMetaTargetingUpdateEnabled, &model.MetaTargetingChange{Countries: []string{"US"}}},
+		{constants.EnvMetaAudienceTargetingEnabled, &model.MetaTargetingChange{AgeMin: metaAge30()}},
+		{constants.EnvMetaAudienceTargetingEnabled, &model.MetaTargetingChange{AgeMax: metaAge30()}},
+		{constants.EnvMetaAudienceTargetingEnabled, &model.MetaTargetingChange{Genders: []string{"male"}}},
+		{constants.EnvMetaAudienceTargetingEnabled, &model.MetaTargetingChange{CustomAudiences: []string{"11"}}},
+		{constants.EnvMetaAudienceTargetingEnabled, &model.MetaTargetingChange{ExcludedCustomAudiences: []string{"11"}}},
+		{constants.EnvMetaAudienceTargetingEnabled, &model.MetaTargetingChange{AdvantageAudience: &on}},
+		{constants.EnvMetaLocaleTargetingEnabled, &model.MetaTargetingChange{Locales: []int{6}}},
+		{constants.EnvMetaInterestTargetingEnabled, &model.MetaTargetingChange{Interests: []string{"11"}}},
+		{constants.EnvMetaBehaviorTargetingEnabled, &model.MetaTargetingChange{Behaviors: []string{"11"}}},
+		{constants.EnvMetaBehaviorTargetingEnabled, &model.MetaTargetingChange{WorkPositions: []string{"11"}}},
+		{constants.EnvMetaRegionTargetingEnabled, &model.MetaTargetingChange{Regions: []string{"11"}}},
+		{constants.EnvMetaRegionTargetingEnabled, &model.MetaTargetingChange{Cities: []string{"11"}}},
 	} {
 		s := newMetaTargetingStub(t, metaTargetingAnswers{})
-		t.Setenv(env, "false")
-		if err := s.write(metaTargetingCampaign(), m); !errors.Is(err, domain.ErrTargetingRejected) || len(s.requests()) != 0 {
-			t.Errorf("%s off: %v after %d request(s)", env, err, len(s.requests()))
+		t.Setenv(tc.env, "false")
+		if err := s.write(metaTargetingCampaign(), tc.m); !errors.Is(err, domain.ErrTargetingRejected) || len(s.requests()) != 0 {
+			t.Errorf("%s off, %+v: %v after %d request(s)", tc.env, *tc.m, err, len(s.requests()))
 		}
 	}
 	s := newMetaTargetingStub(t, metaTargetingAnswers{held: `{"geo_locations":{"countries":["US"]},"locales":[6]}`})

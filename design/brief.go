@@ -4076,7 +4076,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, or Meta's definite refusal. 409: the row " +
 			"does not record its ad account or an ad set (adopted); another ad account; the ad set gone or under another campaign; the " +
 			"campaign or ad set DELETED or ARCHIVED, or a status not reported; interests, behaviors or work positions narrowed in Ads " +
-			"Manager; locations of a kind this service does not send; or a targeting that cannot be read. 503: a read failed (nothing " +
+			"Manager; locations of a kind this service does not send; a targeting that cannot be read, or changed on Meta during the checks. 503: a read failed (nothing " +
 			"changed) or the write is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the ad set already has is " +
 			"recorded without a write. On success the row's config snapshot records the members in metaConfig's keys (targeting and geoTargets).")
 		Payload(func() {

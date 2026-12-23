@@ -428,8 +428,9 @@ type BidWriter interface {
 // yields ErrTargetingUnsupported -> 400. LinkedIn, Reddit (#903) and Meta (#981) implement it.
 //
 // BidWriter's rules apply: confirm before persisting, never report an unconfirmed write as
-// success, and enforce the account-identity invariant before the write. The change is the WHOLE
-// targeting, never a delta, because the platform's write replaces it wholesale.
+// success, and enforce the account-identity invariant before the write. LinkedIn's change is the WHOLE
+// targeting, never a delta, because the platform's write replaces it wholesale; Reddit's and Meta's name
+// members, a nil one is left as the platform holds it, and the adapter merges.
 type TargetingWriter interface {
 	// WriteTargeting replaces the campaign's targeting on the platform. Returns nil ONLY when the
 	// platform confirmed it. The adapter MAY update campaign.ConfigSnapshot to record what it

@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -364,19 +365,39 @@ func metaTargetingPayload() *briefs.UpdateCampaignTargetingPayload {
 	}
 }
 
-// A Meta campaign forwards meta_targeting (an empty list stays empty, an absent one nil), and an
-// unconfirmed write names Meta Ads Manager.
+// A Meta campaign forwards every meta_targeting member under its own name (an empty list stays empty,
+// an absent one nil), and an unconfirmed write names Meta Ads Manager.
 func TestUpdateCampaignTargeting_MetaForwardsMetaTargeting(t *testing.T) {
-	camp := targetingCampaign()
-	camp.Platform = model.ProviderMetaAds
-	d := &targetingWriterDispatcher{}
-	s, _ := budgetService(t, camp, d)
-	if _, err := s.UpdateCampaignTargeting(context.Background(), metaTargetingPayload()); err != nil {
-		t.Fatalf("UpdateCampaignTargeting: %v", err)
+	lo, hi, on := 21, 54, true
+	all := metaTargetingPayload()
+	all.MetaTargeting = &briefs.MetaTargetingUpdate{
+		AgeMin: &lo, AgeMax: &hi, Genders: []string{"female"}, CustomAudiences: []string{"1"}, ExcludedCustomAudiences: []string{"2"},
+		AdvantageAudience: &on, Locales: []int{3}, Interests: []string{"4"}, Behaviors: []string{"5"}, WorkPositions: []string{"6"},
+		Countries: []string{"US"}, Regions: []string{"7"}, Cities: []string{"8"},
 	}
-	m := d.gotChange.Meta
-	if m == nil || *m.AgeMin != 30 || m.Interests == nil || len(m.Interests) != 0 || m.Locales != nil || len(m.Countries) != 1 || d.gotChange.Reddit != nil {
-		t.Fatalf("dispatcher got %+v (meta %+v)", d.gotChange, m)
+	some := metaTargetingPayload()
+	for _, tc := range []struct {
+		p    *briefs.UpdateCampaignTargetingPayload
+		want model.MetaTargetingChange
+	}{
+		{all, model.MetaTargetingChange{
+			AgeMin: &lo, AgeMax: &hi, Genders: []string{"female"}, CustomAudiences: []string{"1"}, ExcludedCustomAudiences: []string{"2"},
+			AdvantageAudience: &on, Locales: []int{3}, Interests: []string{"4"}, Behaviors: []string{"5"}, WorkPositions: []string{"6"},
+			Countries: []string{"US"}, Regions: []string{"7"}, Cities: []string{"8"},
+		}},
+		{some, model.MetaTargetingChange{AgeMin: some.MetaTargeting.AgeMin, Interests: []string{}, Countries: []string{"US"}}},
+	} {
+		camp := targetingCampaign()
+		camp.Platform = model.ProviderMetaAds
+		d := &targetingWriterDispatcher{}
+		s, _ := budgetService(t, camp, d)
+		s.SetMarketingOpsChecker(&fakeMarketingOps{allow: true})
+		if _, err := s.UpdateCampaignTargeting(ctxWithActor(&model.Actor{Username: "ed"}), tc.p); err != nil {
+			t.Fatalf("UpdateCampaignTargeting: %v", err)
+		}
+		if !reflect.DeepEqual(d.gotChange, model.TargetingChange{Meta: &tc.want}) {
+			t.Errorf("dispatcher got %+v (meta %+v), want %+v", d.gotChange, d.gotChange.Meta, tc.want)
+		}
 	}
 
 	camp2 := targetingCampaign()

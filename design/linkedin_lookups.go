@@ -483,7 +483,7 @@ var MetaTargetingUpdate = Type("meta-targeting-update", func() {
 		MaxLength(25)
 		Example([]string{"120210000000002"})
 	})
-	Attribute("advantage_audience", Boolean, "Advantage+ audience: true lets Meta reach beyond the audience below; false keeps to it. While true, age_min is at most 25 and age_max 65.", func() {
+	Attribute("advantage_audience", Boolean, "Advantage+ audience: true lets Meta reach beyond the audience below; false keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on for an ad set that targets custom audiences needs custom_audiences in the same request.", func() {
 		Example(false)
 	})
 	Attribute("locales", ArrayOf(Int, func() {
@@ -518,7 +518,9 @@ var MetaTargetingUpdate = Type("meta-targeting-update", func() {
 		MaxLength(25)
 		Example([]string{"105763692790962"})
 	})
-	Attribute("countries", ArrayOf(String), "Countries targeted, ISO 3166-1 alpha-2. An empty list is accepted only while a region or city remains.", func() {
+	Attribute("countries", ArrayOf(String, func() {
+		Pattern(`^[A-Za-z]{2}$`)
+	}), "Countries targeted, ISO 3166-1 alpha-2. An empty list is accepted only while a region or city remains.", func() {
 		// No omitempty: an empty list is a clear and must be sent as [].
 		Meta("struct:tag:json", "countries")
 		MaxLength(300)

@@ -85,14 +85,15 @@ type BidChange struct {
 
 // TargetingChange is a request to REPLACE an existing campaign's audience targeting on its ad
 // platform: the payload of the TargetingWriter capability (#666). A REQUEST, never an
-// observation. It is the whole targeting, never a delta: the platform's write replaces the
-// criteria wholesale, so a caller that wants one facet changed sends the rest as it sees them.
-// The shape is LinkedIn's (the only platform wired): Include is the ANDed list of ORed facet
+// observation. Exactly one platform's shape is set.
+//
+// Include, Exclude and GeoTargets are LinkedIn's, and are the WHOLE targeting, never a delta: the
+// platform's write replaces the criteria wholesale, so a caller that wants one facet changed sends
+// the rest as it sees them. Include is the ANDed list of ORed facet
 // clauses, Exclude the ORed exclusions, GeoTargets the location URNs, each in LinkedIn's URN form.
 //
-// Reddit (#903) is the Reddit shape instead, set when the request names reddit_targeting: the
-// Include/Exclude/GeoTargets members are then empty, and Reddit is nil on every LinkedIn request.
-// Meta (#981) is the same for meta_targeting.
+// Reddit (#903, reddit_targeting) and Meta (#981, meta_targeting) are PER-MEMBER replacements: a nil
+// member is left as the platform holds it, and the adapter does the merge.
 type TargetingChange struct {
 	Include    []map[string][]string
 	Exclude    map[string][]string
