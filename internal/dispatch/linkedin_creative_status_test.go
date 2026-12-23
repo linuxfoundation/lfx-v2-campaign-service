@@ -174,7 +174,7 @@ func TestLinkedInCreativeStatus_RefusalsSendNoWrite(t *testing.T) {
 		"adopted":             {map[string][2]string{"901": {"777", "ACTIVE"}}, liCreativeRow(`{"accountId":"123456789","campaignId":"777","adopted":true}`), "901", domain.ErrLinkedInCreativeAdopted},
 		"unreadable (404)":    {map[string][2]string{}, liCreativeRow(""), "901", nil},
 		"unknown status":      {map[string][2]string{"901": {"777", "SOMETHING_NEW"}}, liCreativeRow(""), "901", nil},
-		"unreported campaign": {map[string][2]string{"901": {"", "ACTIVE"}}, liCreativeRow(""), "901", domain.ErrLinkedInCreativeNotInCampaign},
+		"unreported campaign": {map[string][2]string{"901": {"", "ACTIVE"}}, liCreativeRow(""), "901", nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			api := &liCreativeAPI{creatives: tc.creatives}

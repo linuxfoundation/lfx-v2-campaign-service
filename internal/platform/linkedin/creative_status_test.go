@@ -66,6 +66,9 @@ func TestGetCreativeState(t *testing.T) {
 		"odd status shape": {`{"id":901,"campaign":"urn:li:sponsoredCampaign:777","intendedStatus":"paused!"}`,
 			CreativeState{CreativeID: "901", CampaignID: "777"}, nil},
 		"another creative": {`{"id":902,"campaign":"urn:li:sponsoredCampaign:777","intendedStatus":"ACTIVE"}`, CreativeState{}, ErrCreativeUnreadable},
+		"no campaign":      {`{"id":901,"intendedStatus":"PAUSED"}`, CreativeState{}, ErrCreativeUnreadable},
+		"null campaign":    {`{"id":901,"campaign":null,"intendedStatus":"PAUSED"}`, CreativeState{}, ErrCreativeUnreadable},
+		"other urn type":   {`{"id":901,"campaign":"urn:li:sponsoredCampaignGroup:777","intendedStatus":"PAUSED"}`, CreativeState{}, ErrCreativeUnreadable},
 		"duplicate keys":   {`{"id":901,"campaign":"urn:li:sponsoredCampaign:777","campaign":"urn:li:sponsoredCampaign:778"}`, CreativeState{}, ErrCreativeUnreadable},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -139,10 +142,18 @@ func holdingServer(t *testing.T, states map[string]string) (*Client, func() []st
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/creatives"):
+			if finder, ok := states["finder"]; ok {
+				_, _ = io.WriteString(w, finder)
+				return
+			}
 			_, _ = io.WriteString(w, `{"elements":[{"id":"urn:li:sponsoredCreative:900"},{"id":"urn:li:sponsoredCreative:901"}],"metadata":{}}`)
 		case r.Method == http.MethodGet:
 			id := r.URL.Path[strings.LastIndex(r.URL.Path, ":")+1:]
-			_, _ = io.WriteString(w, `{"id":`+id+`,"campaign":"urn:li:sponsoredCampaign:`+states["campaign:"+id]+`","intendedStatus":"`+states[id]+`"}`)
+			campaign := `"urn:li:sponsoredCampaign:` + states["campaign:"+id] + `"`
+			if states["campaign:"+id] == "" {
+				campaign = "null"
+			}
+			_, _ = io.WriteString(w, `{"id":`+id+`,"campaign":`+campaign+`,"intendedStatus":"`+states[id]+`"}`)
 		default:
 			var p struct {
 				Patch struct {
@@ -184,9 +195,12 @@ func TestActivateCampaignAndCreativesHolding_RefusesBeforeAnyWrite(t *testing.T)
 		held   []string
 		want   error
 	}{
-		"held is active":      {map[string]string{"901": "ACTIVE", "campaign:901": "777"}, []string{"901"}, ErrHeldCreativeActive},
-		"every creative held": {map[string]string{"900": "PAUSED", "901": "PAUSED", "campaign:900": "777", "campaign:901": "777"}, []string{"900", "901"}, ErrAllCreativesHeld},
-		"held status unknown": {map[string]string{"901": "", "campaign:901": "777"}, []string{"901"}, nil},
+		"held is active":           {map[string]string{"901": "ACTIVE", "campaign:901": "777"}, []string{"901"}, ErrHeldCreativeActive},
+		"every creative held":      {map[string]string{"900": "PAUSED", "901": "PAUSED", "campaign:900": "777", "campaign:901": "777"}, []string{"900", "901"}, ErrAllCreativesHeld},
+		"held campaign unreported": {map[string]string{"901": "ACTIVE"}, []string{"901"}, ErrCreativeUnreadable},
+		// Duplicate "elements" keys: a lenient decode keeps only the last list, which hides held 901.
+		"finder page untrusted": {map[string]string{"finder": `{"elements":[{"id":"urn:li:sponsoredCreative:901"}],"elements":[{"id":"urn:li:sponsoredCreative:900"}],"metadata":{}}`, "901": "ACTIVE", "campaign:901": "777"}, []string{"901"}, nil},
+		"held status unknown":   {map[string]string{"901": "", "campaign:901": "777"}, []string{"901"}, nil},
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, writes := holdingServer(t, tc.states)

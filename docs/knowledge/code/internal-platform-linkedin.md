@@ -1726,12 +1726,13 @@ the group's name. Not probed live.
 ## Pause or resume one creative (`creative_status.go`, cs#982)
 
 `GetCreativeState` reads ONE creative (`GET /adAccounts/{a}/creatives/{urn}`, held to
-`identityjson` and checked to describe the creative asked for) and returns its campaign, account and
-`intendedStatus`. `SetCreativeIntendedStatus` sends one `PARTIAL_UPDATE` of `intendedStatus`
+`identityjson` and checked to describe the creative asked for; an answer with no usable campaign is
+`ErrCreativeUnreadable`) and returns its campaign, account and `intendedStatus`. `SetCreativeIntendedStatus` sends one `PARTIAL_UPDATE` of `intendedStatus`
 (`withSendOnce`): LinkedIn's in-review 400 (`isInReviewPauseRejection`) is `ErrCreativeInReview`, any
 other 400/422 `ErrCreativeStatusRefused`, an ambiguous outcome `IsOutcomeUnconfirmed`.
 `ActivateCampaignAndCreativesHolding` is the ACTIVATE cascade for a row holding deliberately paused
-creatives: it discovers the campaign's creatives, reads each held one first (ACTIVE
+creatives: it discovers the campaign's creatives with every finder page held to `identityjson` (so a
+repeated key cannot hide a held creative), reads each held one first (ACTIVE
 `ErrHeldCreativeActive`; PAUSED, DRAFT, a terminal status, or a read reporting another campaign is
 left as it is, so the record can always be cleared), refuses a campaign whose every creative is held (`ErrAllCreativesHeld`), then lifts the
 rest (`applyCreativesStatus`, the loop `updateCreativesStatus` now shares) and the campaign last.

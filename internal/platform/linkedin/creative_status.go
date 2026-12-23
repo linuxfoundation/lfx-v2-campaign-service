@@ -74,8 +74,8 @@ func ValidateCreativeID(id string) error {
 type CreativeState struct {
 	// CreativeID is the numeric id asked for (the answer is checked to describe it).
 	CreativeID string
-	// CampaignID is the numeric id of the campaign LinkedIn reports the creative under; "" when it
-	// reported none, or one this client cannot read.
+	// CampaignID is the numeric id of the campaign LinkedIn reports the creative under; never empty
+	// (an answer without a usable one is ErrCreativeUnreadable).
 	CampaignID string
 	// AccountID is the numeric id of the ad account LinkedIn reports, "" when it reported none.
 	AccountID string
@@ -128,9 +128,13 @@ func (c *Client) readCreativeState(ctx context.Context, accountID, creativeID st
 		return nil, fmt.Errorf("%w: creative %s: the answer describes another creative", ErrCreativeUnreadable, creativeID)
 	}
 	st := &CreativeState{CreativeID: creativeID, IntendedStatus: enumToken(read.IntendedStatus)}
-	if id, ok := strings.CutPrefix(read.Campaign, "urn:li:sponsoredCampaign:"); ok && isPositiveLong(id) {
-		st.CampaignID = id
+	// A campaign that is absent, null or not a sponsoredCampaign URN leaves the creative's owner
+	// unknown, which is never read as "another campaign": it is refused as unreadable.
+	id, ok := strings.CutPrefix(read.Campaign, "urn:li:sponsoredCampaign:")
+	if !ok || !isPositiveLong(id) {
+		return nil, fmt.Errorf("%w: creative %s: the answer names no usable campaign", ErrCreativeUnreadable, creativeID)
 	}
+	st.CampaignID = id
 	if id, ok := strings.CutPrefix(read.Account, "urn:li:sponsoredAccount:"); ok && isPositiveLong(id) {
 		st.AccountID = id
 	}
@@ -211,7 +215,10 @@ func (c *Client) ActivateCampaignAndCreativesHolding(ctx context.Context, campai
 	if err != nil {
 		return fmt.Errorf("linkedin: %w", err)
 	}
-	urns, err := c.listCreativeURNs(ctx, accountID, campaignID)
+	// STRICT enumeration (every page held to identityjson, as the boost check reads it): a page
+	// whose duplicate keys hid a held creative would leave it unchecked, and ACTIVE, while the
+	// campaign it serves under is activated.
+	urns, err := c.queryCreativeURNs(ctx, accountID, campaignID, "", true)
 	if err != nil {
 		return fmt.Errorf("linkedin: creative discovery for campaign %s: %w", campaignID, err)
 	}
