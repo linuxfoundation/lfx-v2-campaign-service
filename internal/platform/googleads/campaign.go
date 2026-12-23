@@ -641,9 +641,14 @@ type CampaignInput struct {
 	DemandGenChannels []string
 	// FrequencyCap caps how often one user sees this campaign's ads (G13): impressions per day,
 	// week or month, sent as the Display campaign's frequencyCaps. nil, the default, sends
-	// nothing, exactly as before G13. DISPLAY ONLY: set on any other channel it is refused at
-	// preflight. See validateFrequencyCap.
+	// nothing, exactly as before G13. DISPLAY ONLY, and Demand Gen while DemandGenFrequencyCap is
+	// set (C16, #1106): set on any other channel it is refused at preflight. See
+	// validateFrequencyCap.
 	FrequencyCap *FrequencyCap
+	// DemandGenFrequencyCap lets FrequencyCap through on a Demand Gen create (C16, #1106), sent as
+	// that campaign's frequencyCaps exactly as on Display. It is
+	// GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED, set by the dispatcher, not the caller.
+	DemandGenFrequencyCap bool
 	// Tracking is the campaign's caller-set tracking template, final URL suffix and custom
 	// parameters (G34), on every channel. The zero value sends nothing, exactly as before G34.
 	// See validateURLTracking.
@@ -1642,8 +1647,9 @@ type campaignPreflight struct {
 	// validateGoogleChannelSettings.
 	displayOptimizedTargeting bool
 	pmaxFinalURLExpansion     bool
-	// frequencyCaps is the Display campaign's frequencyCaps (G13), nil for no cap and off
-	// Display. See validateFrequencyCap.
+	// frequencyCaps is the Display or Demand Gen campaign's frequencyCaps (G13; Demand Gen behind
+	// DemandGenFrequencyCap, C16 #1106), nil for no cap and on every other channel. See
+	// validateFrequencyCap.
 	frequencyCaps []frequencyCapEntry
 	// tracking is the campaign's validated caller tracking (G34), zero for none. See
 	// validateURLTracking.
@@ -2334,7 +2340,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err := validateGoogleChannelSettings(kind, in); err != nil {
 		return nil, err
 	}
-	frequencyCaps, err := validateFrequencyCap(kind, in.FrequencyCap)
+	frequencyCaps, err := validateFrequencyCap(kind, in.FrequencyCap, in.DemandGenFrequencyCap)
 	if err != nil {
 		return nil, err
 	}

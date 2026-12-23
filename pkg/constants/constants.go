@@ -1263,6 +1263,12 @@ const (
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
 
+	// EnvGoogleAdsDemandGenFrequencyCapEnabled opts a deployment IN to googleAdsConfig.frequencyCap
+	// on a Demand Gen create (C16, #1106), sent as the campaign's frequencyCaps as on Display. It
+	// stacks on EnvGoogleAdsFrequencyCapEnabled: both must be exactly "true". Off, Demand Gen
+	// refuses a cap before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsDemandGenFrequencyCapEnabled = "GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED"
+
 	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
 	// negative WEBPAGE campaign criteria. Only the exact value "true" enables it; unset or any other

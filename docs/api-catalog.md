@@ -4619,14 +4619,15 @@ demandGenChannels?:             — OPTIONAL, DEMAND GEN ONLY (G14, #965). The c
                                   ad (image ads have no in-stream format). REFUSED before any
                                   request, `[]` included and on any channel, unless the deployment
                                   sets GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED to exactly `"true"`.
-frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918). At most `impressions` ads
+frequencyCap?:                  — OPTIONAL, DISPLAY ONLY (G13, #918), and DEMAND GEN while the
+                                  deployment also sets GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED
+                                  to exactly `"true"` (C16, #1106). At most `impressions` ads
   {impressions: number,           of this campaign shown to one user per `timeUnit`, sent as the
    timeUnit: "day"|"week"|        campaign's `frequencyCaps`: one entry keyed level `CAMPAIGN`,
      "month"}                     eventType `IMPRESSION`, timeLength 1. `impressions` is 1 to 1000;
                                   `timeUnit` is exactly `day`, `week` or `month`. A step names the
                                   cap. Omitted sends no field, as before. REFUSED before any request
-                                  on every other `channel` (Demand Gen waits on a validateOnly
-                                  probe: Google's API docs don't document it there), out of range,
+                                  on every other `channel` (Demand Gen without its C16 flag), out of range,
                                   or with another unit. A Display resume (#839) with a cap reads the
                                   campaign's `frequency_caps` and is refused unless they are this
                                   cap. REFUSED before any request, `{}` included and on any

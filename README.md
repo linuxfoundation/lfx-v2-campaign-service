@@ -923,12 +923,19 @@ openssl rand -base64 32
   deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
   `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`
   or `month`), sent as the Display campaign's `frequencyCaps` (one
-  `CAMPAIGN`-level `IMPRESSION` entry). Display only; refused on every other
-  channel, Demand Gen included until a validateOnly probe shows Google takes
-  it there. While off, a create carrying the field is refused before anything
+  `CAMPAIGN`-level `IMPRESSION` entry). Display, and Demand Gen while
+  `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` is also on; refused on every
+  other channel. While off, a create carrying the field is refused before anything
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `frequencyCap` on a Demand Gen create too (C16,
+  #1106), sent as that campaign's `frequencyCaps` exactly as on Display. It
+  stacks on `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`: both must be exactly `true`.
+  While off, a Demand Gen create with a cap is refused before anything is
+  sent. The chart sets it to `"false"`; enable it in the ArgoCD overlay once
+  the validateOnly probe on #1106 passes.
 - `GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.combinedAudiences` and each
   `displayAdGroups` entry's `combinedAudiences` (#972): existing Google

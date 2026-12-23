@@ -57,21 +57,29 @@ type frequencyCapKey struct {
 	TimeLength int    `json:"timeLength"`
 }
 
+// envDemandGenFrequencyCap names the flag behind DemandGenFrequencyCap. It must equal
+// constants.EnvGoogleAdsDemandGenFrequencyCapEnabled; this package does not import constants, and
+// a dispatch test pins the two together.
+const envDemandGenFrequencyCap = "GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED"
+
 const (
 	frequencyCapLevelCampaign    = "CAMPAIGN"
 	frequencyCapEventImpressions = "IMPRESSION"
 )
 
 // validateFrequencyCap refuses a frequency cap the create cannot send: one on any channel but
-// Display, an Impressions outside MinFrequencyCapImpressions..MaxFrequencyCapImpressions (a
+// Display (and Demand Gen while demandGen is set, C16 #1106), an Impressions outside MinFrequencyCapImpressions..MaxFrequencyCapImpressions (a
 // missing field reads as 0 and is refused too), or a TimeUnit other than day, week or month. It
 // returns the frequencyCaps list to send: nil for no cap, so the campaign create is
 // byte-identical to the one sent before G13.
-func validateFrequencyCap(kind string, f *FrequencyCap) ([]frequencyCapEntry, error) {
+func validateFrequencyCap(kind string, f *FrequencyCap, demandGen bool) ([]frequencyCapEntry, error) {
 	if f == nil {
 		return nil, nil
 	}
-	if kind != campaignKindDisplay {
+	if kind == campaignKindDemandGen && !demandGen {
+		return nil, fmt.Errorf("google-ads: frequencyCap is not enabled on %s on this deployment (%s is not \"true\"); omit it", kind, envDemandGenFrequencyCap)
+	}
+	if kind != campaignKindDisplay && kind != campaignKindDemandGen {
 		return nil, fmt.Errorf("google-ads: frequencyCap is not supported on %s (it is sent as a Display campaign's frequencyCaps; Demand Gen waits on a validateOnly probe); omit it", kind)
 	}
 	if f.Impressions < MinFrequencyCapImpressions || f.Impressions > MaxFrequencyCapImpressions {
@@ -93,7 +101,8 @@ func validateFrequencyCap(kind string, f *FrequencyCap) ([]frequencyCapEntry, er
 	}}, nil
 }
 
-// frequencyCapStep is the step line for a Display campaign created with a frequency cap.
+// frequencyCapStep is the step line for a Display or Demand Gen campaign created with a frequency
+// cap.
 func frequencyCapStep(caps []frequencyCapEntry) string {
 	if len(caps) == 0 {
 		return ""

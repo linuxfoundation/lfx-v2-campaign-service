@@ -1045,6 +1045,14 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.frequencyCap on Demand Gen as
+    # well (C16, #1106), sent as that campaign's frequencyCaps as on Display.
+    # Both this and GOOGLE_ADS_FREQUENCY_CAP_ENABLED must be "true". Off until
+    # a validateOnly probe accepts it; while off, a Demand Gen create with a
+    # cap is refused before anything is sent. Any value other than "true" is off.
+    GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.excludedContentLabels (G15,
     # #966): Google content labels sent as negative CONTENT_LABEL campaign
     # criteria on Display and Demand Gen. Off until a paused live create has

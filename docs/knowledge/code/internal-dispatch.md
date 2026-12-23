@@ -1329,6 +1329,11 @@ exactly `"true"`. With it on the cap is mapped to `googleads.CampaignInput.Frequ
 verbatim; the channel, range and unit refusals are the client's `validateFrequencyCap`. It names
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
+`GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` (C16, #1106,
+`googleAdsDemandGenFrequencyCapEnabled`) stacks on it for Demand Gen. It is passed as
+`CampaignInput.DemandGenFrequencyCap`, and the client refuses a Demand Gen cap, naming the flag,
+until it is on. Pinned by `TestGoogleAds_FrequencyCapRefusedOnDemandGen` and
+`TestGoogleAds_FrequencyCapReachesTheDemandGenCampaign`.
 
 `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (G15, #966, `googleAdsContentSuitabilityEnabled`) gates
 `googleAdsConfig.excludedContentLabels` the same way: any non-empty list, on any channel and

@@ -1174,6 +1174,13 @@ func googleAdsFrequencyCapEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsFrequencyCapEnabled) == "true"
 }
 
+// googleAdsDemandGenFrequencyCapEnabled reports whether this deployment also lets frequencyCap
+// through on Demand Gen (C16, #1106). It stacks on googleAdsFrequencyCapEnabled: both must be on.
+// Read per call. See constants.EnvGoogleAdsDemandGenFrequencyCapEnabled.
+func googleAdsDemandGenFrequencyCapEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDemandGenFrequencyCapEnabled) == "true"
+}
+
 // googleAdsDemandGenChannelsEnabled reports whether this deployment opted in to
 // googleAdsConfig.demandGenChannels (G14). Read per call, like the gates above; it keeps an ad
 // group shape no live create has exercised off the shared account until an operator turns it
@@ -1677,7 +1684,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DeviceBidModifiers: deviceBidModifiers,
 		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
 		// The client refuses age exclusions on Performance Max unless this is on (C10).
-		PMaxAgeExclusions:        googleAdsPMaxAgeExclusionsEnabled(),
+		PMaxAgeExclusions: googleAdsPMaxAgeExclusionsEnabled(),
+		// The client refuses frequencyCap on Demand Gen unless this is on (C16, #1106).
+		DemandGenFrequencyCap:    googleAdsDemandGenFrequencyCapEnabled(),
 		ExcludedGenders:          cfg.ExcludedGenders,
 		ExcludedContentLabels:    cfg.ExcludedContentLabels,
 		ExcludedIncomeRanges:     cfg.ExcludedIncomeRanges,
