@@ -680,6 +680,26 @@ type Service interface {
 	// the same criteria: bid_pricing answers the suggested bid, bid limits and
 	// daily budget limits.
 	ForecastLinkedinAdsAudience(context.Context, *ForecastLinkedinAdsAudiencePayload) (res *LinkedinAdsAudienceForecast, err error)
+	// Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn
+	// create for this project uses (#1067), with LinkedIn POST /rest/leadForms
+	// (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign
+	// Manager. A privacy policy link (https) is required. Every input is checked
+	// against LinkedIn's documented limits before anything is sent (headline 1-60,
+	// description up to 160, privacy text up to 2,000, up to 5 consents of up to
+	// 500, 1-12 questions with at most 3 custom, prompts up to 100, 2-15 options,
+	// up to 20 hidden fields with names up to 250, thank-you message up to 300);
+	// anything outside is a 400 and nothing is sent. Credentials and account_id
+	// resolve as for list-linkedin-ads-lead-forms. The form is made on an ad
+	// account shared by every project without its own connection, so the route is
+	// gated on global_marketing_ops of {project_id} at the gateway
+	// (marketing-ops-write-api), and the service checks the same role itself (403
+	// without it, 503 when it cannot be checked). Off (400, before the body is
+	// read) unless LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED is "true". Not idempotent
+	// and never retried: an unclear result is a 503 saying the form may have been
+	// created; check list-linkedin-ads-lead-forms before trying again. A definite
+	// refusal by LinkedIn is a 400 naming only LinkedIn's status and error code.
+	// Nothing is persisted in this service.
+	CreateLinkedinAdsLeadForm(context.Context, *CreateLinkedinAdsLeadFormPayload) (res *LinkedinAdsLeadFormCreated, err error)
 	// Read Microsoft Advertising keyword performance for this project's own
 	// campaigns, in the same row shape as get-google-ads-keywords. Scoped to the
 	// campaigns this service holds for the project, NOT to the connected ad
@@ -1252,7 +1272,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [98]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [99]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "create-linkedin-ads-lead-form", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1669,6 +1689,43 @@ type CreateHubspotPayload struct {
 	ProjectID   string
 	Config      *HubspotConnectionConfig
 	Credentials *HubspotCredentials
+}
+
+// CreateLinkedinAdsLeadFormPayload is the payload type of the
+// lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form
+// method.
+type CreateLinkedinAdsLeadFormPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The LinkedIn ad account to list. Optional: omitted, the account a create for
+	// this project uses; otherwise that account or, while
+	// LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account's
+	// granted accounts.
+	AccountID *string
+	// The form's name in Campaign Manager: 1-256 characters after trimming (this
+	// service's cap)
+	Name string
+	// The form's language and country; omitted, en_US. A non-English form serves
+	// only campaigns in that language.
+	Locale *string
+	// The offer headline: 1-60 characters after trimming
+	Headline string
+	// The offer details: up to 160 characters
+	Description *string
+	// The privacy policy link: an https URL of up to 2,000 characters
+	PrivacyPolicyURL string
+	// Custom privacy text: 1-2,000 characters
+	LegalDisclaimer *string
+	// Up to 5 consent checkboxes
+	Consents []*LinkedinAdsLeadFormConsent
+	// 1-12 questions, at most 3 of them custom
+	Questions []*LinkedinAdsLeadFormQuestion
+	// Up to 20 hidden tracking fields
+	HiddenFields []*LinkedinAdsLeadFormHiddenField
+	// The message and button shown after submitting; omit for none
+	ThankYou *LinkedinAdsLeadFormThankYou
 }
 
 // CreateLinkedinAdsPayload is the payload type of the
@@ -2963,6 +3020,66 @@ type LinkedinAdsLeadForm struct {
 	// LinkedIn's form state, verbatim: DRAFT or PUBLISHED (ARCHIVED forms are not
 	// listed, and a create refuses one)
 	State string
+}
+
+type LinkedinAdsLeadFormConsent struct {
+	// The checkbox text: 1-500 characters after trimming
+	Text string
+	// Whether the member must tick it to submit
+	Required bool
+}
+
+// LinkedinAdsLeadFormCreated is the result type of the
+// lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form
+// method.
+type LinkedinAdsLeadFormCreated struct {
+	// The LinkedIn ad account the form was created on: the account a LinkedIn
+	// create for this project uses
+	AccountID string
+	// The new form's numeric id, in exactly the form linkedInConfig.leadGenForm
+	// takes
+	ID string
+	// urn:li:adForm:{id}; linkedInConfig.leadGenForm also accepts it
+	Urn string
+	// The form's name as sent
+	Name string
+	// Always DRAFT: a form is published with the campaign that uses it
+	State string
+}
+
+type LinkedinAdsLeadFormHiddenField struct {
+	// The field name: 1-250 characters after trimming, distinct ignoring case
+	Name string
+	// The value: 1-2,000 characters (this service's cap), static or one of
+	// LinkedIn's {{...}} tracking parameters
+	Value string
+}
+
+type LinkedinAdsLeadFormQuestion struct {
+	// A LinkedIn profile field LinkedIn can prefill. Give this or `type`, not
+	// both; each field at most once.
+	PredefinedField *string
+	// A custom question: text or multiple_choice. At most 3 custom questions per
+	// form.
+	Type *string
+	// The prompt shown to the member: 1-100 characters after trimming
+	Question string
+	// multiple_choice only: 2-15 distinct options of 1-100 characters
+	Options []string
+	// Text questions only: the longest answer accepted, 1-300 (LinkedIn's default
+	// is 300)
+	MaxResponseLength *int
+	// Whether an answer is required. LinkedIn's default is true.
+	ResponseRequired *bool
+}
+
+type LinkedinAdsLeadFormThankYou struct {
+	// The thank-you message: 1-300 characters after trimming
+	Message string
+	// Where the button goes: an https URL of up to 2,000 characters
+	LandingPageURL string
+	// The button label; omitted, VISIT_COMPANY_WEBSITE
+	CallToAction *string
 }
 
 // LinkedinAdsLeadForms is the result type of the

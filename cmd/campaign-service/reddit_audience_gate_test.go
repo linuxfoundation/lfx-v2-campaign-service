@@ -69,3 +69,54 @@ func TestRedditAudienceCreateGatedBeforeDecodeByTheRealMux(t *testing.T) {
 		}
 	}
 }
+
+// The LinkedIn lead form create (#1067) is gated the same way: off, every body gets the typed 400;
+// on, the same bodies reach the decoder.
+func TestLinkedInLeadFormCreateGatedBeforeDecodeByTheRealMux(t *testing.T) {
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	do := func(body string) (int, string) {
+		req := httptest.NewRequest(http.MethodPost, "/projects/cncf/linkedin-ads/lead-form-drafts", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer test-token")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var resp struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+		return rec.Code, resp.Message
+	}
+	notSupported := connErrMessageOf(service.LinkedInLeadFormCreateDisabledError())
+	bodies := []string{"", "{}", `{"name":"n","headline":"h","privacy_policy_url":"https://e.org","questions":[]}`}
+	for _, flag := range []string{"", "TRUE"} {
+		t.Setenv(constants.EnvLinkedInAdsLeadFormCreateEnabled, flag)
+		for _, body := range bodies {
+			if status, msg := do(body); status != http.StatusBadRequest || msg != notSupported {
+				t.Errorf("flag %q, body %q: %d %q, want the typed 400 %q", flag, body, status, msg, notSupported)
+			}
+		}
+	}
+	t.Setenv(constants.EnvLinkedInAdsLeadFormCreateEnabled, "true")
+	for _, body := range bodies[1:] {
+		if status, msg := do(body); status != http.StatusBadRequest || msg == notSupported {
+			t.Errorf("flag on, body %q: %d %q, want the decoder's validation 400", body, status, msg)
+		}
+	}
+}
+
+// connErrMessageOf is a connections BadRequestError's message.
+func connErrMessageOf(err error) string {
+	if br, ok := err.(*connsvc.BadRequestError); ok {
+		return br.Message
+	}
+	return ""
+}

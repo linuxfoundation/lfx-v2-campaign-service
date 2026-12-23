@@ -16101,6 +16101,104 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/linkedin-ads/lead-form-drafts:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-linkedin-ads-lead-form lfx-v2-campaign-service-connections
+            description: 'Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn create for this project uses (#1067), with LinkedIn POST /rest/leadForms (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign Manager. A privacy policy link (https) is required. Every input is checked against LinkedIn''s documented limits before anything is sent (headline 1-60, description up to 160, privacy text up to 2,000, up to 5 consents of up to 500, 1-12 questions with at most 3 custom, prompts up to 100, 2-15 options, up to 20 hidden fields with names up to 250, thank-you message up to 300); anything outside is a 400 and nothing is sent. Credentials and account_id resolve as for list-linkedin-ads-lead-forms. The form is made on an ad account shared by every project without its own connection, so the route is gated on global_marketing_ops of {project_id} at the gateway (marketing-ops-write-api), and the service checks the same role itself (403 without it, 503 when it cannot be checked). Off (400, before the body is read) unless LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED is "true". Not idempotent and never retried: an unclear result is a 503 saying the form may have been created; check list-linkedin-ads-lead-forms before trying again. A definite refusal by LinkedIn is a 400 naming only LinkedIn''s status and error code. Nothing is persisted in this service.'
+            operationId: lfx-v2-campaign-service-connections#create-linkedin-ads-lead-form
+            parameters:
+                - name: account_id
+                  in: query
+                  description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                  required: false
+                  type: string
+                  maxLength: 64
+                  pattern: ^[0-9]+$
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: Create-Linkedin-Ads-Lead-FormRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormRequestBody'
+                    required:
+                        - name
+                        - headline
+                        - privacy_policy_url
+                        - questions
+            responses:
+                "201":
+                    description: Created response.
+                    schema:
+                        $ref: '#/definitions/LinkedinAdsLeadFormCreated'
+                        required:
+                            - account_id
+                            - id
+                            - urn
+                            - name
+                            - state
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    schema:
+                        $ref: '#/definitions/ForbiddenError'
+                        required:
+                            - code
+                            - message
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/linkedin-ads/lead-forms:
         get:
             tags:
@@ -30790,6 +30888,134 @@ definitions:
         required:
             - config
             - credentials
+    LfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormRequestBody:
+        title: LfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormRequestBody
+        type: object
+        properties:
+            consents:
+                type: array
+                items:
+                    $ref: '#/definitions/LinkedinAdsLeadFormConsent'
+                description: Up to 5 consent checkboxes
+                example:
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                maxItems: 5
+            description:
+                type: string
+                description: 'The offer details: up to 160 characters'
+                example: One email when the call for proposals opens.
+            headline:
+                type: string
+                description: 'The offer headline: 1-60 characters after trimming'
+                example: Hear when the KubeCon CFP opens
+            hidden_fields:
+                type: array
+                items:
+                    $ref: '#/definitions/LinkedinAdsLeadFormHiddenField'
+                description: Up to 20 hidden tracking fields
+                example:
+                    - name: utm_campaign
+                      value: '{{CAMPAIGN_NAME}}'
+                    - name: utm_campaign
+                      value: '{{CAMPAIGN_NAME}}'
+                    - name: utm_campaign
+                      value: '{{CAMPAIGN_NAME}}'
+                maxItems: 20
+            legal_disclaimer:
+                type: string
+                description: 'Custom privacy text: 1-2,000 characters'
+                example: You can unsubscribe at any time.
+            locale:
+                type: string
+                description: The form's language and country; omitted, en_US. A non-English form serves only campaigns in that language.
+                example: en_US
+                pattern: ^[a-z]{2}_[A-Z]{2}$
+            name:
+                type: string
+                description: 'The form''s name in Campaign Manager: 1-256 characters after trimming (this service''s cap)'
+                example: KubeCon NA CFP interest
+            privacy_policy_url:
+                type: string
+                description: 'The privacy policy link: an https URL of up to 2,000 characters'
+                example: https://www.linuxfoundation.org/legal/privacy-policy
+            questions:
+                type: array
+                items:
+                    $ref: '#/definitions/LinkedinAdsLeadFormQuestion'
+                description: 1-12 questions, at most 3 of them custom
+                example:
+                    - max_response_length: 300
+                      options:
+                        - "Yes"
+                        - "No"
+                      predefined_field: EMAIL
+                      question: Work email
+                      response_required: true
+                      type: text
+                    - max_response_length: 300
+                      options:
+                        - "Yes"
+                        - "No"
+                      predefined_field: EMAIL
+                      question: Work email
+                      response_required: true
+                      type: text
+                minItems: 1
+                maxItems: 12
+            thank_you:
+                $ref: '#/definitions/LinkedinAdsLeadFormThankYou'
+        example:
+            consents:
+                - required: false
+                  text: Email me about KubeCon + CloudNativeCon
+                - required: false
+                  text: Email me about KubeCon + CloudNativeCon
+                - required: false
+                  text: Email me about KubeCon + CloudNativeCon
+            description: One email when the call for proposals opens.
+            headline: Hear when the KubeCon CFP opens
+            hidden_fields:
+                - name: utm_campaign
+                  value: '{{CAMPAIGN_NAME}}'
+                - name: utm_campaign
+                  value: '{{CAMPAIGN_NAME}}'
+                - name: utm_campaign
+                  value: '{{CAMPAIGN_NAME}}'
+            legal_disclaimer: You can unsubscribe at any time.
+            locale: en_US
+            name: KubeCon NA CFP interest
+            privacy_policy_url: https://www.linuxfoundation.org/legal/privacy-policy
+            questions:
+                - max_response_length: 300
+                  options:
+                    - "Yes"
+                    - "No"
+                  predefined_field: EMAIL
+                  question: Work email
+                  response_required: true
+                  type: text
+                - max_response_length: 300
+                  options:
+                    - "Yes"
+                    - "No"
+                  predefined_field: EMAIL
+                  question: Work email
+                  response_required: true
+                  type: text
+            thank_you:
+                call_to_action: VISIT_COMPANY_WEBSITE
+                landing_page_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                message: Thanks! We'll be in touch.
+        required:
+            - name
+            - headline
+            - privacy_policy_url
+            - questions
     LfxV2CampaignServiceConnectionsCreateLinkedinAdsRequestBody:
         title: LfxV2CampaignServiceConnectionsCreateLinkedinAdsRequestBody
         type: object
@@ -32302,6 +32528,181 @@ definitions:
             - urn
             - name
             - state
+    LinkedinAdsLeadFormConsent:
+        title: LinkedinAdsLeadFormConsent
+        type: object
+        properties:
+            required:
+                type: boolean
+                description: Whether the member must tick it to submit
+                default: false
+                example: false
+            text:
+                type: string
+                description: 'The checkbox text: 1-500 characters after trimming'
+                example: Email me about KubeCon + CloudNativeCon
+        example:
+            required: false
+            text: Email me about KubeCon + CloudNativeCon
+        required:
+            - text
+    LinkedinAdsLeadFormCreated:
+        title: LinkedinAdsLeadFormCreated
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The LinkedIn ad account the form was created on: the account a LinkedIn create for this project uses'
+                example: "512345678"
+            id:
+                type: string
+                description: The new form's numeric id, in exactly the form linkedInConfig.leadGenForm takes
+                example: "6755260984438374400"
+            name:
+                type: string
+                description: The form's name as sent
+                example: KubeCon NA CFP interest
+            state:
+                type: string
+                description: 'Always DRAFT: a form is published with the campaign that uses it'
+                example: DRAFT
+            urn:
+                type: string
+                description: urn:li:adForm:{id}; linkedInConfig.leadGenForm also accepts it
+                example: urn:li:adForm:6755260984438374400
+        example:
+            account_id: "512345678"
+            id: "6755260984438374400"
+            name: KubeCon NA CFP interest
+            state: DRAFT
+            urn: urn:li:adForm:6755260984438374400
+        required:
+            - account_id
+            - id
+            - urn
+            - name
+            - state
+    LinkedinAdsLeadFormHiddenField:
+        title: LinkedinAdsLeadFormHiddenField
+        type: object
+        properties:
+            name:
+                type: string
+                description: 'The field name: 1-250 characters after trimming, distinct ignoring case'
+                example: utm_campaign
+            value:
+                type: string
+                description: 'The value: 1-2,000 characters (this service''s cap), static or one of LinkedIn''s {{...}} tracking parameters'
+                example: '{{CAMPAIGN_NAME}}'
+        example:
+            name: utm_campaign
+            value: '{{CAMPAIGN_NAME}}'
+        required:
+            - name
+            - value
+    LinkedinAdsLeadFormQuestion:
+        title: LinkedinAdsLeadFormQuestion
+        type: object
+        properties:
+            max_response_length:
+                type: integer
+                description: 'Text questions only: the longest answer accepted, 1-300 (LinkedIn''s default is 300)'
+                example: 300
+                format: int64
+                minimum: 1
+                maximum: 300
+            options:
+                type: array
+                items:
+                    type: string
+                    example: Labore odio ut harum et qui.
+                description: 'multiple_choice only: 2-15 distinct options of 1-100 characters'
+                example:
+                    - "Yes"
+                    - "No"
+                maxItems: 15
+            predefined_field:
+                type: string
+                description: A LinkedIn profile field LinkedIn can prefill. Give this or `type`, not both; each field at most once.
+                example: EMAIL
+                enum:
+                    - FIRST_NAME
+                    - LAST_NAME
+                    - PHONE_NUMBER
+                    - EMAIL
+                    - CITY
+                    - STATE
+                    - COUNTRY
+                    - ZIP_CODE
+                    - JOB_TITLE
+                    - JOB_FUNCTION
+                    - SENIORITY
+                    - COMPANY_NAME
+                    - COMPANY_SIZE
+                    - INDUSTRY
+                    - DEGREE
+                    - FIELD_OF_STUDY
+                    - SCHOOL
+                    - START_DATE
+                    - GRADUATION_DATE
+                    - GENDER
+                    - WORK_EMAIL
+                    - LINKEDIN_PROFILE_LINK
+                    - WORK_PHONE_NUMBER
+            question:
+                type: string
+                description: 'The prompt shown to the member: 1-100 characters after trimming'
+                example: Work email
+            response_required:
+                type: boolean
+                description: Whether an answer is required. LinkedIn's default is true.
+                example: true
+            type:
+                type: string
+                description: 'A custom question: text or multiple_choice. At most 3 custom questions per form.'
+                example: text
+                enum:
+                    - text
+                    - multiple_choice
+        example:
+            max_response_length: 300
+            options:
+                - "Yes"
+                - "No"
+            predefined_field: EMAIL
+            question: Work email
+            response_required: true
+            type: text
+        required:
+            - question
+    LinkedinAdsLeadFormThankYou:
+        title: LinkedinAdsLeadFormThankYou
+        type: object
+        properties:
+            call_to_action:
+                type: string
+                description: The button label; omitted, VISIT_COMPANY_WEBSITE
+                example: VISIT_COMPANY_WEBSITE
+                enum:
+                    - VISIT_COMPANY_WEBSITE
+                    - LEARN_MORE
+                    - VIEW_NOW
+                    - TRY_NOW
+            landing_page_url:
+                type: string
+                description: 'Where the button goes: an https URL of up to 2,000 characters'
+                example: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+            message:
+                type: string
+                description: 'The thank-you message: 1-300 characters after trimming'
+                example: Thanks! We'll be in touch.
+        example:
+            call_to_action: VISIT_COMPANY_WEBSITE
+            landing_page_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+            message: Thanks! We'll be in touch.
+        required:
+            - message
+            - landing_page_url
     LinkedinAdsLeadForms:
         title: LinkedinAdsLeadForms
         type: object
