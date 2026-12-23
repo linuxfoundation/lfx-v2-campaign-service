@@ -93,7 +93,7 @@ func conversionPerformanceMethod() {
 			briefIDAttr()
 			campaignIDAttr()
 			// No Default(), for get-campaign-creative-performance's reason: the service applies it.
-			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. Not with start_date/end_date.", func() {
+			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out or send the number of days in that range (400 otherwise).", func() {
 				Minimum(monitorDaysMin)
 				Maximum(monitorDaysMax)
 				Example(30)

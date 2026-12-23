@@ -22,8 +22,9 @@ const linkedInRangeMaxMonthsBack = 6
 // resolveLinkedInReadWindow turns a per-campaign LinkedIn read's days, start_date and end_date
 // into the window to read (#984). With neither date it is the trailing days (defaultDays when
 // days is nil), bounded as before. With dates it is that UTC range. Every refusal is a 400
-// before anything is read: one date without the other, dates together with days, a start after
-// the end, an end after today (UTC), or a start that is not inside the last 6 months.
+// before anything is read: one date without the other, days that is not the number of days in
+// the range, a start after the end, an end after today (UTC), or a start on or before the same
+// day 6 months ago (sixMonthsBefore).
 func resolveLinkedInReadWindow(days *int, startDate, endDate *string, defaultDays int, now time.Time) (model.ReadWindow, error) {
 	if startDate == nil && endDate == nil {
 		d := defaultDays
@@ -42,9 +43,6 @@ func resolveLinkedInReadWindow(days *int, startDate, endDate *string, defaultDay
 	if startDate == nil || endDate == nil {
 		return bad("start_date and end_date go together: send both, or neither for the trailing days")
 	}
-	if days != nil {
-		return bad("send either days or start_date and end_date, not both")
-	}
 	// Goa's Format(FormatDate) has already checked the shape; parsed again so this never depends
 	// on one caller.
 	start, err := time.Parse(time.DateOnly, *startDate)
@@ -62,8 +60,22 @@ func resolveLinkedInReadWindow(days *int, startDate, endDate *string, defaultDay
 		return bad("start_date must not be after end_date")
 	case end.After(today):
 		return bad("end_date must not be after today (UTC)")
-	case !start.After(today.AddDate(0, -linkedInRangeMaxMonthsBack, 0)):
+	case !start.After(monthsBefore(today, linkedInRangeMaxMonthsBack)):
 		return bad(fmt.Sprintf("start_date must be within the last %d months: LinkedIn rounds an older date to its month, so it would report other days", linkedInRangeMaxMonthsBack))
 	}
-	return model.DateRange(start, end), nil
+	window := model.DateRange(start, end)
+	// days with dates is accepted only when it says the same thing (a generated client sends both
+	// when given both); any other value is refused, never ignored.
+	if days != nil && *days != window.Days {
+		return bad(fmt.Sprintf("days, sent with start_date and end_date, must be the number of days in that range (%d); or leave it out", window.Days))
+	}
+	return window, nil
+}
+
+// monthsBefore is the same calendar day n months before day, clamped to the last day of that
+// month: 6 months before 31 August is 28 February (29 in a leap year), not time.AddDate's 3 March.
+func monthsBefore(day time.Time, n int) time.Time {
+	first := time.Date(day.Year(), day.Month(), 1, 0, 0, 0, 0, time.UTC).AddDate(0, -n, 0)
+	last := first.AddDate(0, 1, -1).Day()
+	return first.AddDate(0, 0, min(day.Day(), last)-1)
 }

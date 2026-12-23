@@ -31,6 +31,7 @@ func TestResolveLinkedInReadWindow(t *testing.T) {
 		{"one day", nil, str("2026-12-22"), str("2026-12-22"), model.ReadWindow{Days: 1, Start: day(2026, 12, 22), End: day(2026, 12, 22)}},
 		{"a past month", nil, str("2026-11-01"), str("2026-11-30"), model.ReadWindow{Days: 30, Start: day(2026, 11, 1), End: day(2026, 11, 30)}},
 		{"the day after the floor", nil, str("2026-06-23"), str("2026-07-01"), model.ReadWindow{Days: 9, Start: day(2026, 6, 23), End: day(2026, 7, 1)}},
+		{"days that agree with the dates", num(30), str("2026-11-01"), str("2026-11-30"), model.ReadWindow{Days: 30, Start: day(2026, 11, 1), End: day(2026, 11, 30)}},
 	}
 	for _, tc := range ok {
 		got, err := resolveLinkedInReadWindow(tc.days, tc.start, tc.end, 30, now)
@@ -51,7 +52,7 @@ func TestResolveLinkedInReadWindow(t *testing.T) {
 		{"days out of bounds", num(91), nil, nil},
 		{"start only", nil, str("2026-12-01"), nil},
 		{"end only", nil, nil, str("2026-12-01")},
-		{"days with dates", num(30), str("2026-12-01"), str("2026-12-10")},
+		{"days that disagree with the dates", num(30), str("2026-12-01"), str("2026-12-10")},
 		{"start after end", nil, str("2026-12-10"), str("2026-12-01")},
 		{"end in the future", nil, str("2026-12-01"), str("2026-12-23")},
 		{"start on the 6-month floor", nil, str("2026-06-22"), str("2026-07-01")},
@@ -62,6 +63,27 @@ func TestResolveLinkedInReadWindow(t *testing.T) {
 		_, err := resolveLinkedInReadWindow(tc.days, tc.start, tc.end, 30, now)
 		if _, isBad := err.(*briefs.BadRequestError); !isBad {
 			t.Errorf("%s: got %T %v, want a 400", tc.name, err, err)
+		}
+	}
+}
+
+// #984: the floor is the same day 6 months back, clamped to the end of a shorter month, so a
+// month-end today does not refuse days that are inside the 6 months.
+func TestResolveLinkedInReadWindow_MonthEndFloor(t *testing.T) {
+	str := func(s string) *string { return &s }
+	for _, tc := range []struct {
+		now, accepted, refused string
+	}{
+		{"2026-08-31", "2026-03-01", "2026-02-28"},
+		{"2028-08-31", "2028-03-01", "2028-02-29"},
+		{"2026-12-31", "2026-07-01", "2026-06-30"},
+	} {
+		now, _ := time.Parse(time.DateOnly, tc.now)
+		if _, err := resolveLinkedInReadWindow(nil, str(tc.accepted), str(tc.now), 30, now); err != nil {
+			t.Errorf("today %s: start %s refused: %v", tc.now, tc.accepted, err)
+		}
+		if _, err := resolveLinkedInReadWindow(nil, str(tc.refused), str(tc.now), 30, now); err == nil {
+			t.Errorf("today %s: start %s (the floor) accepted", tc.now, tc.refused)
 		}
 	}
 }

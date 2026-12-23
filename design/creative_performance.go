@@ -98,7 +98,7 @@ func creativePerformanceMethod() {
 			// No Default(): with one, Goa makes the field a non-pointer and its generated client
 			// always sends days, so an unset Days goes out as days=0 and is refused. The service
 			// applies the default instead (design/google_ads_lookups.go's limit).
-			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. Not with start_date/end_date.", func() {
+			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out or send the number of days in that range (400 otherwise).", func() {
 				Minimum(monitorDaysMin)
 				Maximum(monitorDaysMax)
 				Example(30)
@@ -124,7 +124,7 @@ func creativePerformanceMethod() {
 // accept instead of `days`. The service enforces the pairing and the bounds (a range Goa cannot
 // express), so a refusal there is the same 400 whichever read is asked.
 func linkedInReadRangeAttrs() {
-	Attribute("start_date", String, "First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, "+
+	Attribute("start_date", String, "First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date (and no days, or days equal to the range's length), "+
 		"for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): "+
 		"LinkedIn rounds an older date to its month, so it would answer for other days.", func() {
 		Format(FormatDate)
