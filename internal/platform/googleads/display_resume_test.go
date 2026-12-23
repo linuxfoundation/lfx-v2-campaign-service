@@ -33,6 +33,8 @@ type resumeFakeAdGroup struct {
 	id, name, typ string
 	optimized     bool
 	restrictions  []targetRestriction
+	// bid is the group's cpcBidMicros as Google renders it (a string), "" for none (C9).
+	bid string
 }
 
 // resumeFakeAd is an ad on a group; body is its "ad" object as the create sent it (final URLs
@@ -120,6 +122,13 @@ func (a *resumeAccount) placedAd(t *testing.T, adGroupID, adID string) resumeFak
 // acceptReservation is a dispatch claim that takes any campaign id (#898): the claim side is
 // pinned in the orchestrator and repository tests, and here only whether the resume asks first.
 func acceptReservation(context.Context, string) error { return nil }
+
+// manualCPCResumeInput is resumeInput bidding manual CPC (C9), 1.50 on its one group.
+func manualCPCResumeInput(base string) CampaignInput {
+	in := resumeInput(base)
+	in.DisplayManualCPC, in.BiddingStrategy, in.CPCBid = true, biddingManualCPC, 1.5
+	return in
+}
 
 // resumeInput is a Display input whose targeting reaches every criteria step the check counts:
 // a geo target, a placement exclusion and a campaign-level user-list exclusion on the campaign,
@@ -256,6 +265,9 @@ func stuckAccount(t *testing.T, in func(string) CampaignInput) *resumeAccount {
 		fg.name, _ = g["name"].(string)
 		fg.typ, _ = g["type"].(string)
 		fg.optimized, _ = g["optimizedTargetingEnabled"].(bool)
+		if bid, ok := g["cpcBidMicros"].(float64); ok {
+			fg.bid = fmt.Sprint(int64(bid))
+		}
 		if ts, ok := g["targetingSetting"]; ok {
 			b, _ := json.Marshal(ts)
 			var setting targetingSetting
@@ -420,6 +432,7 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 				out = append(out, `{"campaign":{"id":"`+cid+`","geoTargetTypeSetting":{"positiveGeoTargetType":"`+acct.geoTargetType+`"}},`+
 					`"adGroup":{"id":"`+g.id+`","resourceName":"customers/1234567890/adGroups/`+g.id+
 					`","name":`+jsonQuote(g.name)+`,"status":"PAUSED","type":"`+g.typ+`","optimizedTargetingEnabled":`+fmt.Sprint(g.optimized)+
+					dateField("cpcBidMicros", g.bid)+
 					`,"targetingSetting":{"targetRestrictions":`+string(restrictions)+`}}}`)
 			}
 			rows(w, out)
@@ -772,6 +785,15 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 			ad.body["finalMobileUrls"] = []string{"https://example.org/old-mobile"}
 			a.ads = []resumeFakeAd{ad}
 		}, why: "existing ad 444 points at another landing page"},
+		// C9: the resume writes no ad group, so a manual CPC bid that changed since the first
+		// attempt, or a group created with none, would finish a group bidding the wrong number.
+		{name: "manual CPC bid changed", input: manualCPCResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			if a.adGroups[0].bid != "1500000" {
+				t.Fatalf("the create sent bid %q, want 1500000", a.adGroups[0].bid)
+			}
+			a.adGroups[0].bid = "900000"
+		}, why: "CPC bid is not this brief's"},
+		{name: "manual CPC bid missing", input: manualCPCResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups[0].bid = "" }, why: "CPC bid is not this brief's"},
 		{name: "budget amount changed", edit: func(t *testing.T, a *resumeAccount) { a.amountMicros += 1_000_000 }, why: "daily amount is not this brief's"},
 		{name: "ad group read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
 		{name: "criteria read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
@@ -1017,5 +1039,17 @@ func TestBidValueComparesAtFloat32Precision(t *testing.T) {
 	}
 	if one, zero := 1.0, 0.0; bidValue(nil) != bidValue(&one) || bidValue(&zero) == bidValue(nil) {
 		t.Error("no modifier and 1.0 must render alike, and the 0 opt-out apart")
+	}
+}
+
+// C9: a manual-CPC group whose bid is this brief's resumes, and the ad lands on it.
+func TestCreateDisplayCampaign_ResumeKeepsAMatchingManualCPCBid(t *testing.T) {
+	acct := stuckAccount(t, manualCPCResumeInput)
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	if _, err := c.CreateDisplayCampaign(context.Background(), manualCPCResumeInput(base)); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if got, want := strings.Join(s.mutated(), ","), "assets:mutate,adGroupAds:mutate"; got != want {
+		t.Errorf("mutates = %s, want %s", got, want)
 	}
 }

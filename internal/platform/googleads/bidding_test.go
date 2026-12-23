@@ -433,14 +433,14 @@ func TestBiddingPlan_VideoAcceptsOnlyTheDocumentedPair(t *testing.T) {
 }
 
 // Display's set was live-verified (#578), and its one refusal, manual CPC, is this client's
-// own limitation: the message says that, and claims neither an unverified set nor a Google
-// refusal that never happened.
+// own: off on the deployment unless GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED (C9). The message says
+// that, and claims neither an unverified set nor a Google refusal that never happened.
 func TestBiddingPlan_DisplayManualCPCRefusalNamesTheClientLimitation(t *testing.T) {
 	_, err := validateBiddingPlan(campaignKindDisplay, biddingTestCustomer, CampaignInput{BiddingStrategy: biddingManualCPC})
 	if err == nil {
 		t.Fatal("accepted manual CPC on Display")
 	}
-	if !strings.Contains(err.Error(), "this client's Display ad group carries no bid to send") {
+	if !strings.Contains(err.Error(), "manual CPC is off on this deployment (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED), not refused by Google") {
 		t.Errorf("refusal %v does not name the client limitation", err)
 	}
 	for _, wrong := range []string{"NOT yet verified", "were rejected AFTER the budget was created"} {
