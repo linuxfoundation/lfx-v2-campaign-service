@@ -11,3 +11,5 @@ resume compares the colours and format when the brief sets them. Behind
 **Update** — With colours, `allowFlexibleColor` is always sent, so a resume never has to read an
 absent value. An ad with colours that reads back without it is refused. `PreflightCreate` decodes
 each option value instead of matching its text, so `[ ]` counts as unset.
+
+**Update** — The preflight also runs Dispatch's typed decode, so a case-variant duplicate key whose later null hides an earlier value is still refused while the flag is off.

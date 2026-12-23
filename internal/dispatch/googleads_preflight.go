@@ -171,6 +171,12 @@ func googleAdsPreflightDisplayOptionsSet(campaign, groups json.RawMessage) []str
 			AllowFlexibleColor json.RawMessage `json:"allowFlexibleColor"`
 			FormatSetting      json.RawMessage `json:"formatSetting"`
 		}
+		// Dispatch's typed decode too: it folds case-variant duplicate keys into one field, where a
+		// later null leaves an earlier value standing, so what it would send must count as set.
+		var typed googleAdsDisplayCreativeConfig
+		if json.Unmarshal(raw, &typed) == nil && typed.optionsSet() {
+			return true
+		}
 		if json.Unmarshal(raw, &c) != nil {
 			return false
 		}

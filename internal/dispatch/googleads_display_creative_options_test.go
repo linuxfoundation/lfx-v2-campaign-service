@@ -63,6 +63,23 @@ func TestGoogleAds_DisplayCreativeOptionsGate(t *testing.T) {
 	}
 }
 
+// A case-variant duplicate whose later null would hide an earlier value from a raw read is still
+// an option: Dispatch's decode keeps the earlier value, so the preflight refuses it with the flag
+// off, at both creative levels.
+func TestGoogleAds_DisplayCreativeOptionsDuplicateKeyIsPreflighted(t *testing.T) {
+	setGateEnv(t, constants.EnvGoogleAdsDisplayCreativeOptionsEnabled, unsetEnv)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{})
+	for _, cfg := range []string{
+		`{"googleAdsConfig":{"budget":50,"channel":"display","displayCreative":{"FormatSetting":"NATIVE","formatSetting":null}}}`,
+		`{"googleAdsConfig":{"budget":50,"channel":"display","displayAdGroups":[{"name":"a","creative":{"MainColor":"#003366","mainColor":null}}]}}`,
+	} {
+		err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, json.RawMessage(cfg))
+		if err == nil || !strings.Contains(err.Error(), constants.EnvGoogleAdsDisplayCreativeOptionsEnabled) {
+			t.Errorf("PreflightCreate(%s) = %v, want the gate's refusal", cfg, err)
+		}
+	}
+}
+
 // With no option set, the gate is silent whatever the flag says.
 func TestGoogleAds_DisplayCreativeOptionsAbsentPassThePreflight(t *testing.T) {
 	setGateEnv(t, constants.EnvGoogleAdsDisplayCreativeOptionsEnabled, unsetEnv)
