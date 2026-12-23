@@ -124,7 +124,9 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 			domain.PreflightRefusalf("this campaign is not a video campaign, so it cannot take a video creative; supply an image instead")))
 	}
 
-	images, videos, release, err := d.resolveLinkedInImages(ctx, brief, &cfg)
+	// The added creative names no thumbnail (model.LinkedInCreativeAdd has no thumbnail field;
+	// #1044 covers the create), so the thumbnails resolveLinkedInImages returns are always empty.
+	images, videos, _, release, err := d.resolveLinkedInImages(ctx, brief, &cfg)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, linkedInAddAssetErr(err))
 	}
