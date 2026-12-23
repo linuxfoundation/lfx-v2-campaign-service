@@ -2840,7 +2840,7 @@ func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreati
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddLinkedinCreativeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"activate\": true,\n      \"call_to_action\": \"REGISTER\",\n      \"description\": \"9gl\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"eb9bf3cb-73b7-4367-a0e9-137039e4d336\",\n      \"intro_text\": \"Join the cloud native community in Amsterdam.\",\n      \"name\": \"gwo\",\n      \"replaces_creative_id\": \"412345678\",\n      \"video_asset_id\": \"4ad97b24-7211-42a9-a2bb-c67421fef23e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"activate\": true,\n      \"call_to_action\": \"REGISTER\",\n      \"description\": \"9gl\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"eb9bf3cb-73b7-4367-a0e9-137039e4d336\",\n      \"intro_text\": \"Join the cloud native community in Amsterdam.\",\n      \"name\": \"gwo\",\n      \"replaces_creative_id\": \"412345678\",\n      \"thumbnail_asset_id\": \"dbde91a3-5d3a-4eaa-9786-83da6d8ccc3e\",\n      \"video_asset_id\": \"4ad97b24-7211-42a9-a2bb-c67421fef23e\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.IntroText) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.intro_text", body.IntroText, utf8.RuneCountInString(body.IntroText), 1, true))
@@ -2874,6 +2874,9 @@ func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreati
 		}
 		if body.VideoAssetID != nil {
 			err = goa.MergeErrors(err, goa.ValidateFormat("body.video_asset_id", *body.VideoAssetID, goa.FormatUUID))
+		}
+		if body.ThumbnailAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.thumbnail_asset_id", *body.ThumbnailAssetID, goa.FormatUUID))
 		}
 		if body.ReplacesCreativeID != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_creative_id", *body.ReplacesCreativeID, "^[1-9][0-9]*$"))
@@ -2934,6 +2937,7 @@ func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreati
 		Name:               body.Name,
 		ImageAssetID:       body.ImageAssetID,
 		VideoAssetID:       body.VideoAssetID,
+		ThumbnailAssetID:   body.ThumbnailAssetID,
 		Activate:           body.Activate,
 		ReplacesCreativeID: body.ReplacesCreativeID,
 	}
