@@ -80,6 +80,11 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    The Meta targeting search, `meta-ads/targeting-search` (#550), stays here: it answers Meta's own
    taxonomy, the same for every token, and `TestMetaTargetingSearchIsACampaignManagerRead` pins it
    to `project-api` and off `marketing-ops-api`.
+   `meta-ads/audience-estimate` (#1128, the Meta audience size before create) stays here too: it sizes
+   targeting the same caller may already send in a create. Inputs that name a resource of the shared
+   account (custom audiences, a lead form, block lists) are in the body, so the service checks
+   `global_marketing_ops` for them, as the create does. `TestMetaAudienceEstimateIsACampaignManagerRead`
+   pins it.
    `linkedin-ads/targeting-entities` (#585, the LinkedIn targeting typeahead) stays HERE: it
    answers LinkedIn's own taxonomy, the same for every token, and names nothing any ad account
    holds, so like `google-ads/geo-targets` it needs no wider audience than `campaign_manager`.

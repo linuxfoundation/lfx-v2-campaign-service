@@ -188,8 +188,9 @@ never complete.
 ## Strict body decoding (`strict_decoder.go`, #985)
 
 `ConnectionRequestDecoder` is the connections server's request decoder (`cmd/campaign-service/server.go`).
-It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`, today
-only `linkedin-ads/audience-forecast`, whose body is decoded with `DisallowUnknownFields` and must
+It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`:
+`linkedin-ads/audience-forecast` and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
+so only its top level is checked for unknown keys). Such a body is decoded with `DisallowUnknownFields` and must
 be one JSON value with nothing but whitespace after it (checked with `Token` returning `io.EOF`:
 `More` reports false before a stray `]` or `}`). The forecast takes `linkedInConfig.targeting`, which the create refuses with an
 unknown key (dispatch `checkTargetingShape`), so a misspelled `exclude` is refused rather than

@@ -294,6 +294,30 @@ func TestLinkedInAudienceForecastIsACampaignManagerRead(t *testing.T) {
 	}
 }
 
+// The Meta audience estimate (#1128) is a campaign_manager read, like the create whose targeting it
+// sizes, and the route forwards it.
+func TestMetaAudienceEstimateIsACampaignManagerRead(t *testing.T) {
+	ruleset := helmTemplate(t, "templates/ruleset.yaml")
+	const path = "/projects/p1/meta-ads/audience-estimate"
+	matched := false
+	for _, p := range rulePatterns(t, ruleset, projectAPIRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			matched = true
+		}
+	}
+	if !matched {
+		t.Errorf("%s rule must match %s", projectAPIRuleID, path)
+	}
+	for _, p := range rulePatterns(t, ruleset, marketingOpsRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			t.Errorf("%s rule pattern %s matches %s; the estimate is a campaign_manager read", marketingOpsRuleID, p, path)
+		}
+	}
+	if !extractRouteRegex(t, helmTemplate(t, "templates/httproute.yaml")).MatchString(path) {
+		t.Errorf("the route regex does not forward %s", path)
+	}
+}
+
 // metaCustomAudiencesPath is the Meta custom-audience read (#550). It lists every foundation's
 // audiences on the shared Meta ad account, so it is ruled by marketing-ops-api only, and
 // TestMetaCustomAudiencesIsAMarketingOpsRead pins that.
@@ -1179,6 +1203,9 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/meta-ads/targeting-search", true},
 		{"/projects/p1/meta-ads/targeting-search/x", false},
 		{"/projects/p1/linkedin-ads/targeting-search", false},
+		// The Meta audience estimate (#1128): a campaign_manager read at the base path only.
+		{"/projects/p1/meta-ads/audience-estimate", true},
+		{"/projects/p1/meta-ads/audience-estimate/x", false},
 		// The Meta Instant Form list (#550): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/lead-forms", true},
 		{"/projects/p1/meta-ads/lead-forms/x", false},

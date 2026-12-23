@@ -27663,6 +27663,126 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/audience-estimate:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: estimate-meta-ads-audience lfx-v2-campaign-service-connections
+            description: 'Estimate the audience size of a Meta create before anything is created (#1128): one read of the ad account''s delivery_estimate for the targeting, optimization goal and promoted object the create would send. metaConfig is the create''s config.metaConfig, and is checked and built by the create''s own code: a refusal is the create''s 400, an option whose create flag is off included, and the create''s reads of interests, behaviors, work positions, locations, custom audiences, block lists and the lead form run first. Only the fields that decide the audience are used: geoTargets, targeting, placements, advantagePlacements, objective, optimizationGoal, pixelId, conversionEvent, leadFormId, specialAdCategories, specialAdCategoryCountries and brandSafety. The EU DSA disclosures are not required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is "true". Gated on campaign_manager of {project_id}, like the create; targeting.customAudiences, targeting.excludedCustomAudiences, leadFormId and brandSafety.excludedPublisherListIds also need global_marketing_ops, as on the create (403 without it, 503 when the role cannot be checked). Credentials resolve as for a create. 503 when Meta''s answer is not usable. POST only because the targeting is a nested body: a pure read, nothing is persisted and nothing is written to Meta.'
+            operationId: lfx-v2-campaign-service-connections#estimate-meta-ads-audience
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for estimate-meta-ads-audience.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EstimateMetaAdsAudienceRequestBody'
+                        example:
+                            metaConfig:
+                                geoTargets:
+                                    - US
+                                    - CA
+                                objective: traffic
+                                targeting:
+                                    ageMin: 25
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MetaAdsAudienceEstimate'
+                            example:
+                                account_id: act_193556282970417
+                                audience_size_lower_bound: 1200000
+                                audience_size_upper_bound: 1400000
+                                countries:
+                                    - US
+                                    - CA
+                                status: available
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: An input that names a shared Meta account resource without the global_marketing_ops role'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/meta-ads/campaign-ref:
         get:
             tags:
@@ -39047,6 +39167,29 @@ components:
                 - clicks
                 - bounces
                 - unsubscribes
+        EstimateMetaAdsAudienceRequestBody:
+            type: object
+            properties:
+                metaConfig:
+                    description: The create's config.metaConfig object (see create-campaigns)
+                    example:
+                        geoTargets:
+                            - US
+                            - CA
+                        objective: traffic
+                        targeting:
+                            ageMin: 25
+            description: Request body for estimate-meta-ads-audience.
+            example:
+                metaConfig:
+                    geoTargets:
+                        - US
+                        - CA
+                    objective: traffic
+                    targeting:
+                        ageMin: 25
+            required:
+                - metaConfig
         EventDetails:
             type: object
             properties:
@@ -47145,6 +47288,52 @@ components:
                 - clicks
                 - cost_micros
                 - ctr
+        MetaAdsAudienceEstimate:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The Meta ad account the estimate was made for: the account a Meta create for this project uses'
+                    example: act_193556282970417
+                audience_size_lower_bound:
+                    type: integer
+                    description: Meta's estimate of the people active in the past month who match, lower bound. Present only when status is available.
+                    example: 1200000
+                    format: int64
+                audience_size_upper_bound:
+                    type: integer
+                    description: Meta's estimate of the people active in the past month who match, upper bound. Present only when status is available.
+                    example: 1400000
+                    format: int64
+                countries:
+                    type: array
+                    items:
+                        type: string
+                        example: Enim qui labore laboriosam mollitia ipsa.
+                    description: 'The whole countries targeted, as the create would send them: a geoTargets entry Meta does not accept, or that needs a regional declaration, is left out, and US stands in when no place is named. Empty when only regions, cities or postal codes are targeted.'
+                    example:
+                        - US
+                        - CA
+                status:
+                    type: string
+                    description: 'available: Meta gave a size, in the two bounds. not_ready: Meta is still filling the audience; ask again later. unavailable: Meta gives no size for this targeting, which does not mean nobody matches.'
+                    example: available
+                    enum:
+                        - available
+                        - not_ready
+                        - unavailable
+            example:
+                account_id: act_193556282970417
+                audience_size_lower_bound: 1200000
+                audience_size_upper_bound: 1400000
+                countries:
+                    - US
+                    - CA
+                status: available
+            required:
+                - account_id
+                - status
+                - countries
         MetaAdsConnection:
             type: object
             properties:

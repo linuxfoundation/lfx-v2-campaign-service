@@ -1163,6 +1163,14 @@ openssl rand -base64 32
   also needs the flag of the top-level list of that name. Same rules as
   `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_AUDIENCE_ESTIMATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta audience estimate (#1128):
+  `POST /projects/{id}/meta-ads/audience-estimate` checks and builds the
+  targeting a create would send with the create's own code, then reads Meta's
+  estimated audience size for it. Read only. Each targeting option also needs
+  its own create flag. Off, the endpoint answers 400. Same rules as
+  `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
 - `META_LOCATION_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.zips`, `targeting.excludedRegions`
   and `targeting.excludedCities` (#1039): postal codes added to the ad set's

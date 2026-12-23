@@ -725,6 +725,26 @@ type Service interface {
 	// the same criteria: bid_pricing answers the suggested bid, bid limits and
 	// daily budget limits.
 	ForecastLinkedinAdsAudience(context.Context, *ForecastLinkedinAdsAudiencePayload) (res *LinkedinAdsAudienceForecast, err error)
+	// Estimate the audience size of a Meta create before anything is created
+	// (#1128): one read of the ad account's delivery_estimate for the targeting,
+	// optimization goal and promoted object the create would send. metaConfig is
+	// the create's config.metaConfig, and is checked and built by the create's own
+	// code: a refusal is the create's 400, an option whose create flag is off
+	// included, and the create's reads of interests, behaviors, work positions,
+	// locations, custom audiences, block lists and the lead form run first. Only
+	// the fields that decide the audience are used: geoTargets, targeting,
+	// placements, advantagePlacements, objective, optimizationGoal, pixelId,
+	// conversionEvent, leadFormId, specialAdCategories, specialAdCategoryCountries
+	// and brandSafety. The EU DSA disclosures are not required. Off (400) unless
+	// META_AUDIENCE_ESTIMATE_ENABLED is "true". Gated on campaign_manager of
+	// {project_id}, like the create; targeting.customAudiences,
+	// targeting.excludedCustomAudiences, leadFormId and
+	// brandSafety.excludedPublisherListIds also need global_marketing_ops, as on
+	// the create (403 without it, 503 when the role cannot be checked).
+	// Credentials resolve as for a create. 503 when Meta's answer is not usable.
+	// POST only because the targeting is a nested body: a pure read, nothing is
+	// persisted and nothing is written to Meta.
+	EstimateMetaAdsAudience(context.Context, *EstimateMetaAdsAudiencePayload) (res *MetaAdsAudienceEstimate, err error)
 	// Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn
 	// create for this project uses (#1067), with LinkedIn POST /rest/leadForms
 	// (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign
@@ -1337,7 +1357,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [103]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [104]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1974,6 +1994,18 @@ type DeleteTwitterAdsPayload struct {
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
 	ProjectID string
+}
+
+// EstimateMetaAdsAudiencePayload is the payload type of the
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// method.
+type EstimateMetaAdsAudiencePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The create's config.metaConfig object (see create-campaigns)
+	MetaConfig any
 }
 
 type ForbiddenError struct {
@@ -3886,6 +3918,30 @@ type MetaAdsAudienceBucket struct {
 	CostMicros int64
 	// Clicks/Impressions, 0 when Impressions is 0
 	Ctr float64
+}
+
+// MetaAdsAudienceEstimate is the result type of the
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// method.
+type MetaAdsAudienceEstimate struct {
+	// The Meta ad account the estimate was made for: the account a Meta create for
+	// this project uses
+	AccountID string
+	// available: Meta gave a size, in the two bounds. not_ready: Meta is still
+	// filling the audience; ask again later. unavailable: Meta gives no size for
+	// this targeting, which does not mean nobody matches.
+	Status string
+	// Meta's estimate of the people active in the past month who match, lower
+	// bound. Present only when status is available.
+	AudienceSizeLowerBound *int64
+	// Meta's estimate of the people active in the past month who match, upper
+	// bound. Present only when status is available.
+	AudienceSizeUpperBound *int64
+	// The whole countries targeted, as the create would send them: a geoTargets
+	// entry Meta does not accept, or that needs a regional declaration, is left
+	// out, and US stands in when no place is named. Empty when only regions,
+	// cities or postal codes are targeted.
+	Countries []string
 }
 
 // MetaAdsConnection is the result type of the

@@ -3014,6 +3014,49 @@ func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsFore
 	return v, nil
 }
 
+// BuildEstimateMetaAdsAudiencePayload builds the payload for the
+// lfx-v2-campaign-service-connections estimate-meta-ads-audience endpoint from
+// CLI flags.
+func BuildEstimateMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceBody *string, lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.EstimateMetaAdsAudiencePayload, error) {
+	var err error
+	var body EstimateMetaAdsAudienceRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"metaConfig\": {\n         \"geoTargets\": [\n            \"US\",\n            \"CA\"\n         ],\n         \"objective\": \"traffic\",\n         \"targeting\": {\n            \"ageMin\": 25\n         }\n      }\n   }'")
+		}
+		if body.MetaConfig == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("metaConfig", "body"))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsEstimateMetaAdsAudienceBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.EstimateMetaAdsAudiencePayload{
+		MetaConfig: body.MetaConfig,
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
 // lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
 // from CLI flags.

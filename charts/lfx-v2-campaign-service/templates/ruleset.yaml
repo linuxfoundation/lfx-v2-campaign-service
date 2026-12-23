@@ -303,6 +303,11 @@ spec:
           # campaign_manager like the Google geo-targets search, NOT marketing-ops-api with the
           # meta-ads/custom-audiences picker, which lists resources on the shared LF account.
           - path: /projects/:projectId/meta-ads/targeting-search
+          # Meta audience estimate (#1128): the size of the targeting a create would send, checked by
+          # the create's own code. campaign_manager like the create itself; inputs that name a
+          # resource of the shared account (custom audiences) also need global_marketing_ops, checked
+          # in the service as the create checks them. POST only because of the nested body; a pure read.
+          - path: /projects/:projectId/meta-ads/audience-estimate
           # LinkedIn targeting typeahead (#585): LinkedIn's own taxonomy (skills, titles, places),
           # the same for every token and naming nothing any ad account holds, so campaign_manager
           # like the Google geo-targets search, NOT marketing-ops-api with the account pickers

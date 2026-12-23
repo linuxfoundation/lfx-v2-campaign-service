@@ -361,14 +361,13 @@ func (e *targetingSearchError) Error() string {
 
 func (e *targetingSearchError) Unwrap() error { return e.err }
 
-// scrubTargetingSearchError wraps err in a targetingSearchError and, in place, cuts the query string
-// off every request path or URL its chain carries (APIError.Path, transportError.Path, url.Error.URL),
-// so even a caller that digs into the chain finds no search text.
+// scrubTargetingSearchError wraps err in a targetingSearchError and cuts its request queries
+// (cutErrorQueries), so even a caller that digs into the chain finds no search text.
 func scrubTargetingSearchError(kind string, err error) error {
+	cutErrorQueries(err)
 	class := "the request could not be completed"
 	var ae *APIError
 	if errors.As(err, &ae) {
-		ae.Path = cutQuery(ae.Path)
 		class = fmt.Sprintf("Meta answered HTTP %d (Graph code %d)", ae.StatusCode, ae.Code)
 		if ae.StatusCode == http.StatusTooManyRequests || graphRateLimitCodes[ae.Code] {
 			class = "Meta is rate-limiting the search; it was not retried"
@@ -376,17 +375,29 @@ func scrubTargetingSearchError(kind string, err error) error {
 	}
 	var te *transportError
 	if errors.As(err, &te) {
-		te.Path = cutQuery(te.Path)
 		class = "the answer could not be read"
-	}
-	var ue *url.Error
-	if errors.As(err, &ue) {
-		ue.URL = cutQuery(ue.URL)
 	}
 	if errors.Is(err, context.DeadlineExceeded) || errors.Is(err, context.Canceled) {
 		class = "the search timed out or was cancelled"
 	}
 	return &targetingSearchError{kind: kind, class: class, err: err}
+}
+
+// cutErrorQueries cuts, in place, the query string off every request path or URL err's chain carries
+// (APIError.Path, transportError.Path, url.Error.URL).
+func cutErrorQueries(err error) {
+	var ae *APIError
+	if errors.As(err, &ae) {
+		ae.Path = cutQuery(ae.Path)
+	}
+	var te *transportError
+	if errors.As(err, &te) {
+		te.Path = cutQuery(te.Path)
+	}
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		ue.URL = cutQuery(ue.URL)
+	}
 }
 
 func cutQuery(s string) string {
