@@ -85,6 +85,8 @@ type Client struct {
 	ToggleGoogleAdStatusEndpoint             goa.Endpoint
 	GetGoogleLocationsEndpoint               goa.Endpoint
 	UpdateGoogleLocationsEndpoint            goa.Endpoint
+	GetGoogleSearchThemesEndpoint            goa.Endpoint
+	UpdateGoogleSearchThemesEndpoint         goa.Endpoint
 	GetCampaignConversionsByActionEndpoint   goa.Endpoint
 	GetCampaignResultsByChannelEndpoint      goa.Endpoint
 	GetCampaignAssetResultsEndpoint          goa.Endpoint
@@ -96,7 +98,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, getGoogleLocations, updateGoogleLocations, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, getGoogleLocations, updateGoogleLocations, getGoogleSearchThemes, updateGoogleSearchThemes, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                      createBrief,
 		FindBriefEndpoint:                        findBrief,
@@ -168,6 +170,8 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		ToggleGoogleAdStatusEndpoint:             toggleGoogleAdStatus,
 		GetGoogleLocationsEndpoint:               getGoogleLocations,
 		UpdateGoogleLocationsEndpoint:            updateGoogleLocations,
+		GetGoogleSearchThemesEndpoint:            getGoogleSearchThemes,
+		UpdateGoogleSearchThemesEndpoint:         updateGoogleSearchThemes,
 		GetCampaignConversionsByActionEndpoint:   getCampaignConversionsByAction,
 		GetCampaignResultsByChannelEndpoint:      getCampaignResultsByChannel,
 		GetCampaignAssetResultsEndpoint:          getCampaignAssetResults,
@@ -1630,6 +1634,46 @@ func (c *Client) UpdateGoogleLocations(ctx context.Context, p *UpdateGoogleLocat
 		return
 	}
 	return ires.(*GoogleLocations), nil
+}
+
+// GetGoogleSearchThemes calls the "get-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetGoogleSearchThemes may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleSearchThemes(ctx context.Context, p *GetGoogleSearchThemesPayload) (res *GoogleSearchThemes, err error) {
+	var ires any
+	ires, err = c.GetGoogleSearchThemesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleSearchThemes), nil
+}
+
+// UpdateGoogleSearchThemes calls the "update-google-search-themes" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+// UpdateGoogleSearchThemes may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) UpdateGoogleSearchThemes(ctx context.Context, p *UpdateGoogleSearchThemesPayload) (res *GoogleSearchThemesChange, err error) {
+	var ires any
+	ires, err = c.UpdateGoogleSearchThemesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleSearchThemesChange), nil
 }
 
 // GetCampaignConversionsByAction calls the

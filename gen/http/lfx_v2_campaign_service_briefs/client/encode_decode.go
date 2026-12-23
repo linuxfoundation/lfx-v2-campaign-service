@@ -16758,6 +16758,448 @@ func DecodeUpdateGoogleLocationsResponse(decoder func(*http.Response) goahttp.De
 	}
 }
 
+// BuildGetGoogleSearchThemesRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-google-search-themes" endpoint
+func (c *Client) BuildGetGoogleSearchThemesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-search-themes", "*lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleSearchThemesLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-search-themes", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleSearchThemesRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-google-search-themes server.
+func EncodeGetGoogleSearchThemesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-search-themes", "*lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleSearchThemesResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs get-google-search-themes endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetGoogleSearchThemesResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleSearchThemesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleSearchThemesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			res := NewGetGoogleSearchThemesGoogleSearchThemesOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleSearchThemesBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, NewGetGoogleSearchThemesBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleSearchThemesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, NewGetGoogleSearchThemesConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleSearchThemesServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, NewGetGoogleSearchThemesServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleSearchThemesInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, NewGetGoogleSearchThemesInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleSearchThemesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, NewGetGoogleSearchThemesNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleSearchThemesPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, NewGetGoogleSearchThemesPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleSearchThemesUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			err = ValidateGetGoogleSearchThemesUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, NewGetGoogleSearchThemesUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-search-themes", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-search-themes", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateGoogleSearchThemesRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "update-google-search-themes" endpoint
+func (c *Client) BuildUpdateGoogleSearchThemesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID    string
+		briefID      string
+		campaignID   string
+		assetGroupID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-search-themes", "*lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		assetGroupID = p.AssetGroupID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateGoogleSearchThemesLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, assetGroupID)}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "update-google-search-themes", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateGoogleSearchThemesRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs update-google-search-themes server.
+func EncodeUpdateGoogleSearchThemesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-search-themes", "*lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUpdateGoogleSearchThemesRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateGoogleSearchThemesResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs update-google-search-themes
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeUpdateGoogleSearchThemesResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUpdateGoogleSearchThemesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateGoogleSearchThemesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			res := NewUpdateGoogleSearchThemesGoogleSearchThemesChangeOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateGoogleSearchThemesBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, NewUpdateGoogleSearchThemesBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateGoogleSearchThemesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, NewUpdateGoogleSearchThemesConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateGoogleSearchThemesServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, NewUpdateGoogleSearchThemesServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateGoogleSearchThemesInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, NewUpdateGoogleSearchThemesInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateGoogleSearchThemesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, NewUpdateGoogleSearchThemesNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UpdateGoogleSearchThemesPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, NewUpdateGoogleSearchThemesPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UpdateGoogleSearchThemesUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			err = ValidateUpdateGoogleSearchThemesUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, NewUpdateGoogleSearchThemesUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-search-themes", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "update-google-search-themes", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetCampaignConversionsByActionRequest instantiates a HTTP request
 // object with method and path set to call the "lfx-v2-campaign-service-briefs"
 // service "get-campaign-conversions-by-action" endpoint
@@ -20099,6 +20541,25 @@ func unmarshalGoogleCampaignAdResponseBodyToLfxv2campaignservicebriefsGoogleCamp
 		AdType:             v.AdType,
 		Status:             *v.Status,
 		DeliberatelyPaused: *v.DeliberatelyPaused,
+	}
+
+	return res
+}
+
+// unmarshalGoogleSearchThemeAssetGroupResponseBodyToLfxv2campaignservicebriefsGoogleSearchThemeAssetGroup
+// builds a value of type
+// *lfxv2campaignservicebriefs.GoogleSearchThemeAssetGroup from a value of type
+// *GoogleSearchThemeAssetGroupResponseBody.
+func unmarshalGoogleSearchThemeAssetGroupResponseBodyToLfxv2campaignservicebriefsGoogleSearchThemeAssetGroup(v *GoogleSearchThemeAssetGroupResponseBody) *lfxv2campaignservicebriefs.GoogleSearchThemeAssetGroup {
+	res := &lfxv2campaignservicebriefs.GoogleSearchThemeAssetGroup{
+		AssetGroupID:    *v.AssetGroupID,
+		AssetGroupName:  *v.AssetGroupName,
+		Status:          *v.Status,
+		AudienceSignals: *v.AudienceSignals,
+	}
+	res.SearchThemes = make([]string, len(v.SearchThemes))
+	for i, val := range v.SearchThemes {
+		res.SearchThemes[i] = val
 	}
 
 	return res

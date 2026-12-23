@@ -425,6 +425,13 @@ Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per 
 (`googleAdsLocationUpdateEnabled` in `internal/dispatch/googleads_locations.go`); off, the PUT
 answers 400 before Google is contacted. The read, `get-google-locations`, is not gated.
 
+`GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` defaults to `"false"` (C20, #1076) and gates
+`update-google-search-themes`, one `assetGroupSignals:mutate` of search theme removes and creates
+on a live Performance Max asset group. Not yet probed. Only exactly `"true"` enables it, read per
+call (`googleAdsPMaxSearchThemesUpdateEnabled` in `internal/dispatch/googleads_search_themes.go`);
+off, the PUT answers 400 before Google is contacted. The read, `get-google-search-themes`, is not
+gated.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends

@@ -4957,6 +4957,20 @@ Languages, proximity and the geo target type setting are never touched. Not prob
 must confirm a remove and a create in one request, the criterion id of a created location, and a
 polarity flip (remove then create of the same place) in one request.
 
+## Search theme read and change (`search_theme_update.go`, C20 / G33, #1076)
+
+`ListSearchThemeAssetGroups` reads a Performance Max campaign's asset groups (not REMOVED, at most
+100; more is refused rather than cut), then their `asset_group_signal` rows, and re-checks every row:
+this campaign, a canonical group id, a signal resource on one of those groups, exactly one of a theme
+or an audience, no theme twice. `PlanSearchThemeChange` runs `validateSearchThemes` (shared with the
+create in `pmax_signals.go`: trimmed, not empty, 80 characters, no case-insensitive repeat, at most
+`maxSearchThemes` = 50) and diffs by exact text: a gone theme is removed, a new one created, so a change
+of case is a remove and a create. `UpdateSearchThemes` sends every remove, then every create, in ONE
+atomic `assetGroupSignals:mutate` (`sendNegativeEdit`'s outcome markers; a definite 400 that is not
+only CONCURRENT_MODIFICATION wraps `ErrSearchThemesRefused`). Audience signals are counted, never
+touched. Not probed live: the probe (on #1076) must confirm the signal read, a remove and a create in
+one request, a case-only change, and a swap at the 50-theme cap.
+
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 
 `ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED

@@ -6928,6 +6928,160 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-asset-groups/{asset_group_id}/search-themes:
+        put:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-search-themes lfx-v2-campaign-service-briefs
+            description: 'Set ONE asset group''s SEARCH THEMES on a live Google Ads Performance Max campaign (C20 / G33, #1076). search_themes is the full new list; [] over raw HTTP, or clear_search_themes true, removes every theme. Themes follow the create path (googleAdsConfig.performanceMaxSearchThemes): trimmed, not empty, at most 80 characters, no theme twice (ignoring case), at most 50 per asset group. A theme is kept only when its text is unchanged. The group''s current themes are read, and what to remove and what to create are sent in ONE atomic assetGroupSignals:mutate (removes first). The audience signal and every asset are left as they are. A group already holding exactly the themes asked for is answered with no write; otherwise the group is read again after the write and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: a theme that breaks the rules, a non-numeric asset group id, Google''s definite refusal, or while GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED is not "true" (before Google is contacted). **404** also when the campaign has no asset group with this id that is not REMOVED. **409** also when the campaign was not created by this service, is REMOVED in Google Ads, or Google did not report its status or channel; nothing was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read after the write does not show it: read the search themes again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, is not Performance Max, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-search-themes
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 356fc24e-dd07-417d-92c7-f08fd265dcc5
+                    format: uuid
+                  example: 356fc24e-dd07-417d-92c7-f08fd265dcc5
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 6f314c20-2707-481d-9a50-5e806738e355
+                    format: uuid
+                  example: 6f314c20-2707-481d-9a50-5e806738e355
+                - name: asset_group_id
+                  in: path
+                  description: Google's asset group id, from get-google-search-themes
+                  required: true
+                  schema:
+                    type: string
+                    description: Google's asset group id, from get-google-search-themes
+                    example: "6543210987"
+                    pattern: ^[0-9]+$
+                    maxLength: 20
+                  example: "6543210987"
+            requestBody:
+                description: Request body for update-google-search-themes.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateGoogleSearchThemesRequestBody'
+                        example:
+                            clear_search_themes: false
+                            search_themes:
+                                - kubecon
+                                - cloud native
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleSearchThemesChange'
+                            example:
+                                added: 1
+                                asset_group:
+                                    asset_group_id: "6543210987"
+                                    asset_group_name: KubeCon EU 2027
+                                    audience_signals: 1
+                                    search_themes:
+                                        - cloud native
+                                        - kubecon
+                                    status: ENABLED
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                platform_campaign_id: "21345678901"
+                                removed: 1
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy:
         get:
             tags:
@@ -7536,6 +7690,145 @@ paths:
                                     - id: "11223344"
                                       name: KubeCon brand negatives
                                       resource_name: customers/8666746580/sharedSets/11223344
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-search-themes:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-search-themes lfx-v2-campaign-service-briefs
+            description: 'Read a Google Ads Performance Max campaign''s SEARCH THEMES (C20 / G33, #1076): every asset group that is not REMOVED, with its search themes and how many audience signals it holds, and whether update-google-search-themes accepts the campaign. Three GAQL reads; nothing is persisted and nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, is not Performance Max, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-search-themes
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 590961cc-dece-4918-94d6-8897d4c445b1
+                    format: uuid
+                  example: 590961cc-dece-4918-94d6-8897d4c445b1
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 1a05106a-373b-4681-bc3d-2ea3bafdaef6
+                    format: uuid
+                  example: 1a05106a-373b-4681-bc3d-2ea3bafdaef6
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleSearchThemes'
+                            example:
+                                asset_groups:
+                                    - asset_group_id: "6543210987"
+                                      asset_group_name: KubeCon EU 2027
+                                      audience_signals: 1
+                                      search_themes:
+                                        - cloud native
+                                        - kubecon
+                                      status: ENABLED
+                                    - asset_group_id: "6543210987"
+                                      asset_group_name: KubeCon EU 2027
+                                      audience_signals: 1
+                                      search_themes:
+                                        - cloud native
+                                        - kubecon
+                                      status: ENABLED
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: PERFORMANCE_MAX
+                                editable: true
+                                max_search_themes: 50
+                                platform_campaign_id: "21345678901"
                 "400":
                     description: 'BadRequest: Bad request'
                     content:
@@ -38362,6 +38655,163 @@ components:
                 - campaign_id
                 - results
                 - removed_count
+        GoogleSearchThemeAssetGroup:
+            type: object
+            properties:
+                asset_group_id:
+                    type: string
+                    description: Google's asset group id
+                    example: "6543210987"
+                asset_group_name:
+                    type: string
+                    description: The asset group's name
+                    example: KubeCon EU 2027
+                audience_signals:
+                    type: integer
+                    description: How many audience signals the group holds. Never changed here.
+                    example: 1
+                    format: int64
+                search_themes:
+                    type: array
+                    items:
+                        type: string
+                        example: Tempore est omnis dolore animi ullam.
+                    description: The search themes, sorted. After a change it is the group read again.
+                    example:
+                        - cloud native
+                        - kubecon
+                status:
+                    type: string
+                    description: 'The asset group''s status: ENABLED or PAUSED (REMOVED groups are not listed).'
+                    example: ENABLED
+            example:
+                asset_group_id: "6543210987"
+                asset_group_name: KubeCon EU 2027
+                audience_signals: 1
+                search_themes:
+                    - cloud native
+                    - kubecon
+                status: ENABLED
+            required:
+                - asset_group_id
+                - asset_group_name
+                - status
+                - search_themes
+                - audience_signals
+        GoogleSearchThemes:
+            type: object
+            properties:
+                asset_groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSearchThemeAssetGroup'
+                    description: The campaign's asset groups that are not REMOVED, sorted by id.
+                    example:
+                        - asset_group_id: "6543210987"
+                          asset_group_name: KubeCon EU 2027
+                          audience_signals: 1
+                          search_themes:
+                            - cloud native
+                            - kubecon
+                          status: ENABLED
+                        - asset_group_id: "6543210987"
+                          asset_group_name: KubeCon EU 2027
+                          audience_signals: 1
+                          search_themes:
+                            - cloud native
+                            - kubecon
+                          status: ENABLED
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type:
+                    type: string
+                    description: 'Google''s advertising_channel_type: PERFORMANCE_MAX.'
+                    example: PERFORMANCE_MAX
+                editable:
+                    type: boolean
+                    description: 'Whether update-google-search-themes accepts this campaign: false when it was not created by this service or is removed.'
+                    example: true
+                max_search_themes:
+                    type: integer
+                    description: The most search themes one asset group may hold.
+                    example: 50
+                    format: int64
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id
+                    example: "21345678901"
+            example:
+                asset_groups:
+                    - asset_group_id: "6543210987"
+                      asset_group_name: KubeCon EU 2027
+                      audience_signals: 1
+                      search_themes:
+                        - cloud native
+                        - kubecon
+                      status: ENABLED
+                    - asset_group_id: "6543210987"
+                      asset_group_name: KubeCon EU 2027
+                      audience_signals: 1
+                      search_themes:
+                        - cloud native
+                        - kubecon
+                      status: ENABLED
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type: PERFORMANCE_MAX
+                editable: true
+                max_search_themes: 50
+                platform_campaign_id: "21345678901"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - channel_type
+                - editable
+                - max_search_themes
+                - asset_groups
+        GoogleSearchThemesChange:
+            type: object
+            properties:
+                added:
+                    type: integer
+                    description: How many search themes were created. 0 when nothing changed.
+                    example: 1
+                    format: int64
+                asset_group:
+                    $ref: '#/components/schemas/GoogleSearchThemeAssetGroup'
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id
+                    example: "21345678901"
+                removed:
+                    type: integer
+                    description: How many search themes were removed. 0 when nothing changed.
+                    example: 1
+                    format: int64
+            example:
+                added: 1
+                asset_group:
+                    asset_group_id: "6543210987"
+                    asset_group_name: KubeCon EU 2027
+                    audience_signals: 1
+                    search_themes:
+                        - cloud native
+                        - kubecon
+                    status: ENABLED
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                platform_campaign_id: "21345678901"
+                removed: 1
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - asset_group
+                - added
+                - removed
         GoogleSharedNegativeListChangeResult:
             type: object
             properties:
@@ -47355,6 +47805,31 @@ components:
                     - "1014044"
             required:
                 - geo_targets
+        UpdateGoogleSearchThemesRequestBody:
+            type: object
+            properties:
+                clear_search_themes:
+                    type: boolean
+                    description: True to remove every search theme. Use it rather than an empty search_themes from a generated client, which drops an empty list. Refused (400) together with a non-empty search_themes.
+                    default: false
+                    example: false
+                search_themes:
+                    type: array
+                    items:
+                        type: string
+                        example: 6sc
+                        maxLength: 200
+                    description: The full list of search themes for the asset group.
+                    example:
+                        - kubecon
+                        - cloud native
+                    maxItems: 50
+            description: Request body for update-google-search-themes.
+            example:
+                clear_search_themes: false
+                search_themes:
+                    - kubecon
+                    - cloud native
         UpdateHubspotRequestBody:
             type: object
             properties:
