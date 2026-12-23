@@ -191,8 +191,9 @@ type CampaignInput struct {
 	// Campaign level rather than ad group, deliberately — an exclusion expresses
 	// intent for the whole campaign and must keep applying to an ad group a human
 	// adds later in the UI. An exclusion meant for one theme only goes in that group's
-	// AdGroupSpec.NegativeKeywords instead (#473). SEARCH only, and REFUSED on EVERY
-	// non-Search channel rather than ignored — see the guard in preflightCampaignKind.
+	// AdGroupSpec.NegativeKeywords instead (#473). Search and Performance Max (C7) only,
+	// and REFUSED on every other channel rather than ignored — see the guard in
+	// preflightCampaignKind.
 	//
 	// Keywords and AudienceSegments were once accepted-and-ignored off Search and are
 	// now refused on the same terms — AudienceSegments on every channel but Display,
@@ -851,8 +852,8 @@ type CampaignResult struct {
 	// or the mutate was unconfirmed — and the returned ERROR is likewise what tells
 	// them apart: a nil error with an empty slice is the first case and only the first.
 	//
-	// Always campaignCriterion ids: unlike the geo criteria, these exist on the Search
-	// path only, since Demand Gen has no keyword criteria.
+	// Always campaignCriterion ids: unlike the geo criteria, these exist on the Search and
+	// Performance Max paths only (C7), since Demand Gen has no keyword criteria.
 	NegativeKeywordCriteriaIDs []string `json:"negativeKeywordCriteriaIds,omitempty"`
 	// TargetingCriterionIDs are the language, ad schedule, device and demographic
 	// criteria created for the corresponding CampaignInput fields, in that order. On
@@ -1745,8 +1746,8 @@ func (c *Client) ValidateCampaignInput(in CampaignInput) error {
 // exclusions and ad-group list. Performance Max refuses only the half it genuinely cannot
 // carry — device bid modifiers and campaign-level demographic exclusions, plus the
 // Search-only and Display-only targeting fields — and accepts proximity, languages, ad
-// schedules and the sitelink, callout and structured-snippet extensions at the campaign
-// level like Search (#461). Video refuses the Search targeting fields (keywords, audience
+// schedules, the sitelink, callout and structured-snippet extensions at the campaign
+// level like Search (#461), and campaign negative keywords (C7). Video refuses the Search targeting fields (keywords, audience
 // segments, the CPC bid, negative keywords, Search partners, the extension assets and the
 // ad-group list) and Display's own audience lists, exclusions and ad-group list, because
 // it carries its location and its other campaign criteria at the campaign level exactly
@@ -2070,7 +2071,8 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// at the adGroups:mutate after that, and a malformed date at the campaign create
 	// itself, which is already one paid resource too late.
 	// REFUSED on Demand Gen rather than dropped, for the same reason the CPC bid below
-	// is. createCampaignNegativeKeywords is called only from CreateCampaign's cascade;
+	// is. The negatives are attached only by the Search and PMax cascades (createCampaignNegativeKeywords
+	// and createPerformanceMaxNegativeKeywords, both over mutateCampaignNegativeKeywords);
 	// CreateDemandGenCampaign never reads pf.negativeKeywords, so accepting the list
 	// there would validate every term and then discard the lot — and the operator would
 	// read "campaign created" and believe the exclusions are live while the campaign
@@ -2080,16 +2082,14 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// (proximity, demographic exclusions, every extension but sitelinks, the ad-group
 	// list, the bid); this was the one that neither refused nor applied.
 	//
-	// The fence is `!= campaignKindSearch` rather than `== campaignKindDemandGen`:
-	// createCampaignNegativeKeywords is reached only from CreateCampaign's cascade, so
-	// the drop this refusal exists to prevent happens on EVERY channel that is not
-	// Search, and a fence naming one channel would have silently admitted the next one
-	// added. Performance Max is the case that proves it — Google does accept a campaign
-	// negative keyword list there, but this client does not create one, and "Google
-	// would allow it" is no comfort to an operator whose exclusions were validated and
-	// discarded.
-	if len(in.NegativeKeywords) > 0 && kind != campaignKindSearch {
-		return nil, fmt.Errorf("google-ads: campaign-level negative keywords are not supported on %s (this client attaches them only on the Search cascade); omit NegativeKeywords, or create a Search campaign to exclude queries", kind)
+	// The fence names the channels that ATTACH the list rather than the ones that do
+	// not: the list is attached only by the Search cascade (createCampaignNegativeKeywords)
+	// and, since C7, the Performance Max one (createPerformanceMaxNegativeKeywords; Google
+	// allows up to 10,000 campaign negative keywords there), so the drop this refusal exists to prevent happens on every
+	// other channel, and a fence naming one refused channel would silently admit the
+	// next one added.
+	if len(in.NegativeKeywords) > 0 && kind != campaignKindSearch && kind != campaignKindPerformanceMax {
+		return nil, fmt.Errorf("google-ads: campaign-level negative keywords are not supported on %s (this client attaches them only on the Search cascade and, where the deployment enables it, the Performance Max one); omit NegativeKeywords, or create a Search campaign to exclude queries", kind)
 	}
 	negativeKeywords, err := validateNegativeKeywords(in.NegativeKeywords)
 	if err != nil {

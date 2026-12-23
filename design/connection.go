@@ -2043,6 +2043,8 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	linkedInAdsAudienceMethod()
 	// The LinkedIn picker reads (#552) are declared in design/linkedin_lookups.go.
 	linkedInAdsLookupMethods()
+	// The LinkedIn audience forecast (#985) is declared in design/linkedin_audience_forecast.go.
+	linkedInAdsAudienceForecastMethod()
 
 	Method("get-microsoft-ads-keywords", func() {
 		Description("Read Microsoft Advertising keyword performance for this project's own campaigns, in " +

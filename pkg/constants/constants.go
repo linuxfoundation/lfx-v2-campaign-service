@@ -1160,6 +1160,14 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
+	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
+	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a PMax create naming
+	// negative keywords is refused before anything upstream exists. Search is not gated. Off until
+	// a validateOnly probe on a PMax campaign has accepted the shape.
+	EnvGoogleAdsPMaxNegativeKeywordsEnabled = "GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED"
+
 	// EnvGoogleAdsDGTargetROASEnabled opts a deployment IN to target ROAS on Demand Gen (C8,
 	// #1002): googleAdsConfig.biddingStrategy "target-roas", or a targetRoas under
 	// "maximize-conversion-value", at create and through the live bid strategy change, sent as
@@ -1385,6 +1393,13 @@ const (
 	// it; unset or any other value leaves the read as it was, with no value_name and no extra
 	// call. A lookup that fails leaves value_name absent and never fails the read.
 	EnvLinkedInAdsAudienceValueNamesEnabled = "LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED"
+
+	// EnvLinkedInAdsAudienceForecastEnabled opts a deployment IN to the LinkedIn audience forecast
+	// (#985): forecast-linkedin-ads-audience validates the targeting a create would send and makes
+	// one read-only audienceCounts call. Only the exact value "true" enables it; unset or any other
+	// value answers 400 before any credential is resolved. It stays off until one live read shows
+	// LinkedIn answering the criteria a create sends.
+	EnvLinkedInAdsAudienceForecastEnabled = "LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED"
 
 	// EnvForceSystemAdsAccount, when exactly "true", makes the LF-owned system account
 	// (model.SystemProjectID) the PRIMARY credential source for every paid-ads dispatch,

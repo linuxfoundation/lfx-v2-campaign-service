@@ -1497,6 +1497,31 @@ path, and because `doRequest` wraps a pre-send dial failure (DNS, connection ref
 `fmt.Errorf("%w")`, which has already copied the full URL into its message, the returned error's
 message is rebuilt with that URL cut too, while it still unwraps to the original chain.
 
+## Audience forecast (`audience_forecast.go`, #985)
+
+`AudienceCount` runs LinkedIn's Audience Counts finder,
+`GET audienceCounts?q=targetingCriteriaV2&targetingCriteria=(include:(and:List(...)),exclude:(or:(...)))`,
+for `POST .../linkedin-ads/audience-forecast`. The criteria are the create's:
+`ForecastTargetingCriteria` calls `customTargetingCriteria` (geo clause first under the location
+facet, the caller's clauses, the employer exclusions merged into `exclude.employers`), adding
+`{interfaceLocales: [UpdateLocale]}` when no clause names `interfaceLocales`, as
+`PrepareTargetingUpdate` does: a create sends the campaign locale en_US instead, and
+`audienceCounts` takes no locale, so without it the count would cover every interface language.
+That runs after the dispatcher's create pre-flight (`linkedinTargeting`, `ValidateLocationFacet`)
+and `ValidateForecastGeoURNs` (`geoURNRE`, 1 to 100, repeats dropped, as the targeting update). `restliValue`
+renders the map in Rest.li 2.0 syntax with every key and value through `restliEncode`, keys
+sorted, and `targetingCriteria` joins `preEncodedParams`; the output matches LinkedIn's encoded
+sample byte for byte. LinkedIn answers `total: 0` under 300 members (`MinAudienceSize`), so
+`parseAudienceCount` reports a 0 as `BelowMinimum`, never as a count; a body with no elements or a
+total that is not a whole non-negative number (`wholeCount`), or a repeated key
+(`identityjson.Check`), is an error. Sent with `withSendOnce`, as the typeahead is.
+
+`doRequest` tunnels any GET whose query string is over `maxQueryStringBytes` (4000), which
+LinkedIn would refuse with 414 past 4 KB: 100 geos and 100 skills already pass it. The request is
+LinkedIn's documented query tunnel, a POST with `X-HTTP-Method-Override: GET`, content type
+`application/x-www-form-urlencoded` and the unchanged query string as its body. It is still a GET
+for retries (send-once callers stay send-once) and error messages.
+
 ## Targeting entity names (`targeting_entity_names.go`, #887)
 
 `ResolveTargetingEntityNames` names industry and geo URNs through LinkedIn's URN finder,
