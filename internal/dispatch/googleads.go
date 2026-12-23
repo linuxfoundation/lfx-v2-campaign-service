@@ -463,11 +463,11 @@ type googleAdsConfig struct {
 	// they name the shared account's user lists (service.GoogleAdsMarketingOpsInputs).
 	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
 	// NegativeKeywords are optional CAMPAIGN-level keyword exclusions — queries the
-	// campaign must never pay for, however broadly Keywords match. SEARCH ONLY, and
-	// REFUSED on every other channel rather than ignored — as Keywords are too, and
-	// AudienceSegments everywhere but Display: a field here refuses on every channel
-	// that does not attach it rather than being dropped. See
-	// googleads.CampaignInput.NegativeKeywords.
+	// campaign must never pay for, however broadly Keywords match. Search and, behind
+	// GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED, Performance Max (C7); REFUSED on every
+	// other channel rather than ignored — as Keywords are too, and AudienceSegments
+	// everywhere but Display: a field here refuses on every channel that does not attach
+	// it rather than being dropped. See googleads.CampaignInput.NegativeKeywords.
 	//
 	// Left empty, no exclusions are created, which is the behaviour of every caller
 	// that predates this field.
@@ -1076,6 +1076,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
+// googleAdsConfig.negativeKeywords on a Performance Max create (C7). Read per call, like the
+// gates above. See constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled.
+func googleAdsPMaxNegativeKeywordsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled) == "true"
+}
+
 // googleAdsFrequencyCapEnabled reports whether this deployment opted in to
 // googleAdsConfig.frequencyCap (G13). Read per call, like the gates above, and like
 // googleAdsDemographicTargetingEnabled it names no account resource: it keeps a request shape
@@ -1393,6 +1400,15 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	if cfg.HeadlineCountdown != nil && !googleAdsCountdownEnabled() {
 		return nil, googleAdsInputDisabled("headlineCountdown is",
 			constants.EnvGoogleAdsCountdownEnabled, "headlineCountdown")
+	}
+	// Negative keywords on Performance Max (C7), on the same terms: any non-empty list on a
+	// performance-max create. Search attached them before this gate and stays outside it; every
+	// other channel is refused by the client's preflight whatever the flag says.
+	if len(cfg.NegativeKeywords) > 0 &&
+		strings.ToLower(strings.TrimSpace(cfg.Channel)) == googleAdsChannelPerformanceMax &&
+		!googleAdsPMaxNegativeKeywordsEnabled() {
+		return nil, googleAdsInputDisabled("negativeKeywords on Performance Max is",
+			constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled, "negativeKeywords")
 	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own

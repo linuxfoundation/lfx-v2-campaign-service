@@ -302,6 +302,10 @@ type Client struct {
 	// requests to the search-linkedin-ads-targeting-entities endpoint.
 	SearchLinkedinAdsTargetingEntitiesDoer goahttp.Doer
 
+	// ForecastLinkedinAdsAudience Doer is the HTTP client used to make requests to
+	// the forecast-linkedin-ads-audience endpoint.
+	ForecastLinkedinAdsAudienceDoer goahttp.Doer
+
 	// GetMicrosoftAdsKeywords Doer is the HTTP client used to make requests to the
 	// get-microsoft-ads-keywords endpoint.
 	GetMicrosoftAdsKeywordsDoer goahttp.Doer
@@ -498,6 +502,7 @@ func NewClient(
 		ListLinkedinAdsAdoptableCampaignsDoer:       doer,
 		GetLinkedinAdsCreateAccountDoer:             doer,
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
+		ForecastLinkedinAdsAudienceDoer:             doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
 		GetMicrosoftAdsAudienceDoer:                 doer,
 		GetRedditAdsAudienceDoer:                    doer,
@@ -2253,6 +2258,31 @@ func (c *Client) SearchLinkedinAdsTargetingEntities() goa.Endpoint {
 		resp, err := c.SearchLinkedinAdsTargetingEntitiesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "search-linkedin-ads-targeting-entities", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ForecastLinkedinAdsAudience returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// forecast-linkedin-ads-audience server.
+func (c *Client) ForecastLinkedinAdsAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeForecastLinkedinAdsAudienceRequest(c.encoder)
+		decodeResponse = DecodeForecastLinkedinAdsAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildForecastLinkedinAdsAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ForecastLinkedinAdsAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
 		}
 		return decodeResponse(resp)
 	}

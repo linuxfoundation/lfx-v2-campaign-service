@@ -153,7 +153,10 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	if connEndpoints == nil {
 		return nil, fmt.Errorf("buildMux: connEndpoints is nil (connection routes would be unmounted)")
 	}
-	connServer := connsvcsvr.New(connEndpoints, mux, goahttp.RequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	// The connection routes decode with goahttp.RequestDecoder, except the LinkedIn audience
+	// forecast (#985), whose body refuses unknown keys as the create's targeting does
+	// (middleware.ConnectionRequestDecoder).
+	connServer := connsvcsvr.New(connEndpoints, mux, middleware.ConnectionRequestDecoder, nonEchoingResponseEncoder, eh, nil)
 	// `?q=` must be refused like any other blank q, not decoded as an omitted one (#496).
 	connServer.ListGoogleAdsAudiences = refuseEmptyQueryParam("q", connServer.ListGoogleAdsAudiences)
 	// The same for the Meta custom-audience picker (#550).
