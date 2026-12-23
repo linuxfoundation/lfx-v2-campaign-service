@@ -87,7 +87,7 @@ func googleLocationsMethods() {
 				MaxLength(500)
 				Example([]string{"US", "1014044"})
 			})
-			Attribute("excluded_geo_targets", ArrayOf(String, func() { MaxLength(32) }), "The full list of locations to exclude, in the same vocabulary. Leave it out to keep the current exclusions; send [] to clear them.", func() {
+			Attribute("excluded_geo_targets", ArrayOf(String, func() { MaxLength(32) }), "The full list of locations to exclude, in the same vocabulary. Leave it out (or send null) to keep the current exclusions; send [] to clear them.", func() {
 				MaxLength(500)
 				Example([]string{"FR"})
 			})

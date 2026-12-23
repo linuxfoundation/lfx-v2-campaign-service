@@ -26,7 +26,8 @@ func locRow(criterion, geo string, negative bool) string {
 func TestListCampaignLocations_ReadsLocationsAndCountsProximity(t *testing.T) {
 	c, last := negativeKeywordServers(t, func(string) string {
 		return `{"results":[` + locRow("2840", "2840", false) + `,` + locRow("2250", "2250", true) + `,` +
-			`{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"9001","type":"PROXIMITY","status":"ENABLED"}}]}`
+			`{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"9001","type":"PROXIMITY","status":"ENABLED"}},` +
+			`{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"9002","type":"PROXIMITY","status":"PAUSED"}}]}`
 	})
 	st, err := c.ListCampaignLocations(context.Background(), "777")
 	if err != nil {
@@ -132,7 +133,7 @@ func TestPlanLocationChange_Refusals(t *testing.T) {
 		{"unknown channel", "SHOPPING", []string{"US"}, nil, true, "does not change"},
 		{"unmapped code", "SEARCH", []string{"USA"}, nil, true, "neither a supported country code"},
 		{"targeted and excluded", "SEARCH", []string{"US"}, []string{"US"}, false, "both targeted and excluded"},
-		{"targeted while kept excluded", "SEARCH", []string{"FR"}, nil, true, "both targeted and excluded"},
+		{"targeted while kept excluded", "SEARCH", []string{"FR"}, nil, true, "current exclusions were kept"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

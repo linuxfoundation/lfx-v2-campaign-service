@@ -143,7 +143,11 @@ func (s *BriefService) UpdateGoogleLocations(ctx context.Context, p *briefs.Upda
 	if werr != nil {
 		return nil, classifyGoogleLocationsError(ctx, "write", p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, werr)
 	}
-	slog.InfoContext(ctx, "google ads campaign locations changed",
+	msg := "google ads campaign locations changed"
+	if st.Added+st.Removed == 0 {
+		msg = "google ads campaign locations already as asked; nothing sent"
+	}
+	slog.InfoContext(ctx, msg,
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform_campaign_id", existing.PlatformCampaignID, "targeted", len(st.Targeted),
 		"excluded", len(st.Excluded), "added", st.Added, "removed", st.Removed)

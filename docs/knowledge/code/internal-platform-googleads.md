@@ -4928,7 +4928,9 @@ constant ids, 500 per list, no place both targeted and excluded), keeps the curr
 none are given, refuses Demand Gen and a result with no targeted location and no radius target, and
 diffs against the read: a gone location or one changing polarity is removed, a new one created.
 `UpdateCampaignLocations` sends every remove, then every create, in ONE atomic `campaignCriteria:mutate`
-(sent once, `sendNegativeEdit`'s outcome markers; a definite 400 wraps `ErrLocationsRefused`).
+(sent once, `sendNegativeEdit`'s outcome markers; a definite 400 that is not only
+CONCURRENT_MODIFICATION wraps `ErrLocationsRefused`). Only an ENABLED radius target counts towards the
+no-location rule.
 Languages, proximity and the geo target type setting are never touched. Not probed live: the probe
 must confirm a remove and a create in one request, the criterion id of a created location, and a
 polarity flip (remove then create of the same place) in one request.

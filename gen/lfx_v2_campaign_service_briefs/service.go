@@ -7358,7 +7358,7 @@ type UpdateGoogleLocationsPayload struct {
 	// numeric geo target constant ids.
 	GeoTargets []string
 	// The full list of locations to exclude, in the same vocabulary. Leave it out
-	// to keep the current exclusions; send [] to clear them.
+	// (or send null) to keep the current exclusions; send [] to clear them.
 	ExcludedGeoTargets []string
 }
 

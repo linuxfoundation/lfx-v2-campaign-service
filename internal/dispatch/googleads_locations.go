@@ -168,7 +168,7 @@ func (d *GoogleAdsDispatcher) WriteGoogleLocations(ctx context.Context, projectI
 	case camp.ChannelType == "":
 		return nil, googleAdsLocationsRefused("Google Ads did not report the campaign's type, so where its locations sit cannot be established",
 			fmt.Errorf("campaign %s reported no advertising_channel_type", campaignID), domain.ErrGoogleLocationsUnwritable)
-	case camp.ChannelType == "DEMAND_GEN":
+	case googleads.LocationsOnAdGroup(camp.ChannelType):
 		return nil, googleAdsLocationsRefused("Demand Gen campaigns keep their locations on each ad group, which this change does not edit yet; change them in Google Ads",
 			fmt.Errorf("campaign %s is DEMAND_GEN", campaignID), domain.ErrGoogleLocationsUnwritable)
 	case !googleads.LocationEditableChannel(camp.ChannelType):

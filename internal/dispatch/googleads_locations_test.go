@@ -37,6 +37,8 @@ type gLocationsFake struct {
 	mutates     []string
 	mutateCode  int
 	applyWrites bool
+	// failReadAfterMutate answers the criteria read with a 500 once a mutate was accepted.
+	failReadAfterMutate bool
 }
 
 func (f *gLocationsFake) serve(t *testing.T) *GoogleAdsDispatcher {
@@ -88,6 +90,11 @@ func (f *gLocationsFake) serve(t *testing.T) *GoogleAdsDispatcher {
 			return
 		}
 		if strings.Contains(string(body), "FROM campaign_criterion") {
+			if f.failReadAfterMutate && len(f.mutates) > 0 {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = io.WriteString(w, `{"error":{"code":500,"status":"INTERNAL"}}`)
+				return
+			}
 			rows := []string{}
 			for geo, neg := range f.locs {
 				out, _ := json.Marshal(map[string]any{"campaign": map[string]any{"id": "777"}, "campaignCriterion": map[string]any{
@@ -207,7 +214,11 @@ func TestWriteGoogleLocations_Refusals(t *testing.T) {
 			model.GoogleLocationsChange{Targeted: []string{"US"}, KeepExcluded: true}, domain.ErrGoogleLocationsUnwritable},
 		{"adopted", newGLocationsFake("SEARCH"), adopted,
 			model.GoogleLocationsChange{Targeted: []string{"US"}, KeepExcluded: true}, domain.ErrGoogleLocationsUnwritable},
-		{"google refuses", func() *gLocationsFake { f := newGLocationsFake("SEARCH"); f.mutateCode = http.StatusBadRequest; return f }(), gBidStrategyCampaign(),
+		{"google refuses", func() *gLocationsFake {
+			f := newGLocationsFake("SEARCH")
+			f.mutateCode = http.StatusBadRequest
+			return f
+		}(), gBidStrategyCampaign(),
 			model.GoogleLocationsChange{Targeted: []string{"US"}, KeepExcluded: true}, domain.ErrGoogleLocationsRejected},
 	}
 	for _, tc := range cases {
@@ -219,6 +230,9 @@ func TestWriteGoogleLocations_Refusals(t *testing.T) {
 			var refused interface{ LocationsRefusalReason() string }
 			if !errors.As(err, &refused) || refused.LocationsRefusalReason() == "" {
 				t.Fatalf("err = %v carries no client-safe reason", err)
+			}
+			if tc.name == "demand gen" && !strings.Contains(refused.LocationsRefusalReason(), "ad group") {
+				t.Fatalf("reason = %q, want it to say Demand Gen locations sit on the ad group", refused.LocationsRefusalReason())
 			}
 			if tc.name != "google refuses" && len(tc.fake.sent()) != 0 {
 				t.Fatal("a mutate was sent for a refused change")
@@ -236,5 +250,26 @@ func TestWriteGoogleLocations_ReReadMismatchIsUnconfirmed(t *testing.T) {
 	var u interface{ Unconfirmed() bool }
 	if !errors.As(err, &u) || !u.Unconfirmed() {
 		t.Fatalf("err = %v, want unconfirmed", err)
+	}
+}
+
+func TestWriteGoogleLocations_AmbiguousOutcomesAreUnconfirmed(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsLocationUpdateEnabled, "true")
+	var u interface{ Unconfirmed() bool }
+	// A 5xx on the mutate may have been applied.
+	f := newGLocationsFake("SEARCH", gLoc{"2826", false})
+	f.mutateCode = http.StatusInternalServerError
+	_, err := f.serve(t).WriteGoogleLocations(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(),
+		model.GoogleLocationsChange{Targeted: []string{"US"}, KeepExcluded: true})
+	if !errors.As(err, &u) || !u.Unconfirmed() || errors.Is(err, domain.ErrGoogleLocationsRejected) {
+		t.Fatalf("5xx: err = %v, want unconfirmed", err)
+	}
+	// An acknowledged mutate whose re-read fails.
+	f = newGLocationsFake("SEARCH", gLoc{"2826", false})
+	f.failReadAfterMutate = true
+	_, err = f.serve(t).WriteGoogleLocations(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(),
+		model.GoogleLocationsChange{Targeted: []string{"US"}, KeepExcluded: true})
+	if !errors.As(err, &u) || !u.Unconfirmed() {
+		t.Fatalf("failed re-read: err = %v, want unconfirmed", err)
 	}
 }

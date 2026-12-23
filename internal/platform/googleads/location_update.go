@@ -49,8 +49,8 @@ type LocationCriterion struct {
 type LocationState struct {
 	// Locations are the LOCATION criteria, targeted and excluded, sorted by geo target constant.
 	Locations []LocationCriterion
-	// ProximityCount is how many radius (PROXIMITY) criteria the campaign holds; they are never
-	// changed here, but a positive one keeps the campaign bounded.
+	// ProximityCount is how many ENABLED radius (PROXIMITY) criteria the campaign holds; they are
+	// never changed here, but one keeps the campaign bounded.
 	ProximityCount int
 }
 
@@ -73,6 +73,10 @@ func (s *LocationState) ids(negative bool) []string {
 	sort.Strings(out)
 	return out
 }
+
+// LocationsOnAdGroup reports whether this advertising_channel_type keeps its locations on each
+// ad group (Demand Gen), which the live location change does not edit.
+func LocationsOnAdGroup(channelType string) bool { return channelType == advertisingChannelDemandGen }
 
 // LocationEditableChannel reports whether the live location change handles this
 // advertising_channel_type: the channels whose create attaches locations to the campaign.
@@ -145,7 +149,10 @@ func (c *Client) ListCampaignLocations(ctx context.Context, campaignID string) (
 		}
 		switch cr.Type {
 		case criterionTypeProximity:
-			st.ProximityCount++
+			// Only an ENABLED radius bounds where the campaign serves.
+			if cr.Status == StatusEnabled {
+				st.ProximityCount++
+			}
 			continue
 		case criterionTypeLocation:
 		default:
@@ -223,7 +230,7 @@ func equalStrings(a, b []string) bool {
 // Refused: a channel this change does not handle (Demand Gen by name), and a result with no
 // targeted location and no radius target, which would let the campaign serve worldwide.
 func PlanLocationChange(channelType string, current *LocationState, targeted, excluded []string, keepExcluded bool) (LocationPlan, error) {
-	if channelType == advertisingChannelDemandGen {
+	if LocationsOnAdGroup(channelType) {
 		return LocationPlan{}, errors.New("google-ads: Demand Gen campaigns keep their locations on each ad group, which this change does not edit yet; change them in Google Ads")
 	}
 	kind, ok := campaignKindForChannel(channelType)
@@ -241,6 +248,11 @@ func PlanLocationChange(channelType string, current *LocationState, targeted, ex
 	}
 	geo, err := validateGeoPlan(kind, CampaignInput{GeoTargets: targeted, ExcludedGeoTargets: excluded})
 	if err != nil {
+		if keepExcluded {
+			// The kept exclusions went through the same rules, so say a clash or a cap may be
+			// with the campaign's CURRENT exclusions, which the caller did not send.
+			return LocationPlan{}, fmt.Errorf("%w (the campaign's current exclusions were kept; send excluded_geo_targets to change them)", err)
+		}
 		return LocationPlan{}, err
 	}
 	if len(geo.included) == 0 && current.ProximityCount == 0 {
@@ -346,7 +358,7 @@ func (c *Client) UpdateCampaignLocations(ctx context.Context, campaignID string,
 		return err
 	}
 	var ae *apiError
-	if errors.As(err, &ae) && ae.StatusCode == http.StatusBadRequest {
+	if errors.As(err, &ae) && ae.StatusCode == http.StatusBadRequest && !onlyConcurrentModification(ae.ErrorCodes) {
 		return fmt.Errorf("%w: %w", ErrLocationsRefused, err)
 	}
 	return err

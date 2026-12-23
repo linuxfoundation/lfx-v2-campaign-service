@@ -474,7 +474,7 @@ type UpdateGoogleLocationsRequestBody struct {
 	// numeric geo target constant ids.
 	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
 	// The full list of locations to exclude, in the same vocabulary. Leave it out
-	// to keep the current exclusions; send [] to clear them.
+	// (or send null) to keep the current exclusions; send [] to clear them.
 	ExcludedGeoTargets []string `form:"excluded_geo_targets,omitempty" json:"excluded_geo_targets,omitempty" xml:"excluded_geo_targets,omitempty"`
 }
 

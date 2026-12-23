@@ -46632,7 +46632,7 @@ components:
                         type: string
                         example: cj2
                         maxLength: 32
-                    description: The full list of locations to exclude, in the same vocabulary. Leave it out to keep the current exclusions; send [] to clear them.
+                    description: The full list of locations to exclude, in the same vocabulary. Leave it out (or send null) to keep the current exclusions; send [] to clear them.
                     example:
                         - FR
                     maxItems: 500
