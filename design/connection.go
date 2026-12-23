@@ -1907,18 +1907,27 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	})
 
 	Method("get-google-ads-audience", func() {
-		Description("Read Google Ads audience demographics — age, gender and device — for this project's " +
+		Description("Read Google Ads audience demographics — age, gender and device, or the breakdowns named in " +
+			"`dimensions`, which adds country, hour of day and day of week (#1043) — for this project's " +
 			"own campaigns, live from the platform. Scoped to the campaigns this service holds for the " +
 			"project, NOT to the connected ad account, which is a Google Ads customer shared across " +
-			"foundations. A pure read-through; nothing is persisted. The three " +
-			"breakdowns are returned in one array discriminated by `dimension`. Each breakdown covers the " +
+			"foundations. A pure read-through; nothing is persisted. The " +
+			"breakdowns read are returned in one array discriminated by `dimension`. Each breakdown covers the " +
 			"SAME traffic independently, so impressions must be totalled within a dimension, never across " +
-			"them. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are " +
+			"them; country can total less: geographic_view has no row for traffic Google could not place in a country. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are " +
 			"real unattributed traffic, and hiding them would make the buckets silently under-sum.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()
 			Attribute("window", String, "Platform-agnostic reporting window; defaults to last_30_days when omitted", metricsWindowEnum)
+			Attribute("dimensions", ArrayOf(String, func() {
+				Enum("age", "gender", "device", "country", "hour", "day_of_week")
+			}), "The breakdowns to read, 1 to 6 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age, gender, device, exactly as before; an unknown or repeated value, including an empty `dimensions=`, is 400. country is geographic_view.country_criterion_id (a geo target constant id, e.g. 2840); hour is segments.hour (0-23, the account's time zone); day_of_week is segments.day_of_week (e.g. MONDAY).", func() {
+				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
+				// refusing the default read. An empty list is refused by the service instead.
+				MaxLength(6)
+				Example([]string{"country", "hour"})
+			})
 			Required("project_id")
 		})
 		Result(GoogleAdsAudience)
@@ -1934,6 +1943,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Param("window")
+			Param("dimensions")
 			Response(StatusOK)
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
