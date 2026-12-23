@@ -329,7 +329,7 @@ func precomputeAdGroupAdInputs(in CampaignInput, medium string) (finalURL string
 	if err != nil {
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request (invalid keyword input): %w", err)
 	}
-	audienceSegments, err = validateAudienceSegments(in.AudienceSegments)
+	audienceSegments, err = validateSearchAudienceSegments(in.AudienceSegments, in.SearchSegments)
 	if err != nil {
 		return "", adPlan{}, "", nil, nil, fmt.Errorf("google-ads ad group/ad creation aborted before any request (invalid audience segment input): %w", err)
 	}

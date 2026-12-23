@@ -381,7 +381,7 @@ type googleAdsConfig struct {
 	// AudienceSegments are optional EXISTING Google Ads audience resource names (GA-4)
 	// — Customer Match user-list resources the caller has already built elsewhere,
 	// not created by this dispatcher. "search" attaches them as observation-only
-	// criteria (see googleads.validateAudienceSegments for the accepted shapes);
+	// criteria (see googleads.validateSearchAudienceSegments for the accepted shapes);
 	// "display" attaches them as TARGETING criteria and requires each to be on the
 	// campaign's own account (#462, googleads.validateDisplayAudienceList). Refused on
 	// every other channel: on "demand-gen" because Google refuses a user list on an
@@ -1094,6 +1094,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsSearchSegmentsEnabled reports whether this deployment opted in to affinity, in-market
+// and custom segments in a Search create's audienceSegments (C26). Read per call, like the gates
+// above. See constants.EnvGoogleAdsSearchSegmentsEnabled.
+func googleAdsSearchSegmentsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsSearchSegmentsEnabled) == "true"
+}
+
 // googleAdsDisplayContentTargetingEnabled reports whether this deployment opted in to Display
 // placement, topic and keyword targeting at create (C25). Read per call, like the gates above.
 // See constants.EnvGoogleAdsDisplayContentTargetingEnabled.
@@ -1624,7 +1631,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		Keywords:          googleAdsKeywords(cfg.Keywords),
 		NegativeKeywords:  googleAdsKeywords(cfg.NegativeKeywords),
 		SearchPartners:    cfg.SearchPartners,
-		AudienceSegments:  cfg.AudienceSegments,
+		// The client refuses userInterests and customAudiences in a Search create's
+		// audienceSegments unless this is on (C26).
+		SearchSegments:   googleAdsSearchSegmentsEnabled(),
+		AudienceSegments: cfg.AudienceSegments,
 		// Mapped verbatim once the deployment gate above has passed, as AudienceSegments and
 		// GeoTargets are: the channel fence and the account check are the client's preflight's.
 		DemandGenAudience: cfg.DemandGenAudience,

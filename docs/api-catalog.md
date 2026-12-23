@@ -2910,7 +2910,8 @@ keywords?: {text, matchType,    — OPTIONAL positive Search keyword criteria (G
                                   ad group to hang them on. Accepting them elsewhere would
                                   validate every term and then discard the lot.
 audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTING Customer Match /
-                                  remarketing user lists (`customers/{id}/userLists/{id}`) to attach to
+                                  remarketing user lists (`customers/{id}/userLists/{id}`; on Search with
+                                  the C26 flag, also user interests and custom audiences) to attach to
                                   the ad group. This client does not create audiences. At most 20
                                   entries; duplicates are deduped. Each id must be in canonical form
                                   — `userLists/011` is refused rather than deduped against
@@ -2923,9 +2924,11 @@ audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTI
                                   group's `targetingSetting.targetRestrictions` (AUDIENCE, bidOnly) on
                                   the ad group create so these segments stay observation-only rather
                                   than Google's default of restricting delivery to the audience alone.
-                                  Only `.../userLists/{id}` is accepted; any other shape
-                                  (customAudiences, userInterest, combinedAudience, etc.) is rejected,
-                                  since Search takes no custom audiences.
+                                  Only `.../userLists/{id}` is accepted; any other shape is rejected,
+                                  except that where GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED is exactly
+                                  `"true"` (C26, #1091; not yet probed) `.../userInterests/{id}`
+                                  (affinity, in-market) and `.../customAudiences/{id}` (custom
+                                  segments) are observed the same way, here and on `adGroups[]`.
 
                                   On `display` (#462) they are attached as TARGETING, the point on a
                                   channel with no keywords: when any Display audience list is given,
