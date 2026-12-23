@@ -761,10 +761,10 @@ func TestValidateCPCBid_CeilingClearsLowUnitCurrencies(t *testing.T) {
 // except audience segments on Display, which that cascade attaches since #462, and
 // negative keywords on Performance Max, attached since C7; the table skips both.
 //
-// Written as one table over every non-Search kind on purpose: the fences are
-// spelled `!= campaignKindSearch` precisely so the next channel added inherits
-// them, and a test naming only Demand Gen would not have noticed a fence that
-// silently admitted Performance Max. EVERY non-Search kind means every one: the
+// Written as one table over every non-Search kind on purpose: the fences name
+// the channels that attach each field (Search, plus PMax for negative keywords)
+// precisely so the next channel added inherits them, and a test naming only
+// Demand Gen would not have noticed a fence that silently admitted a new one. EVERY non-Search kind means every one: the
 // loop below must list Demand Gen, Performance Max, Video and Display, and a kind
 // added to `campaign.go` without being added here is a channel whose fences nobody
 // is checking.

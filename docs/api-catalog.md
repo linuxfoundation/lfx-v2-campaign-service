@@ -3193,7 +3193,7 @@ searchPartners?: boolean        — OPTIONAL. true also serves a Search campaign
                                   Google Search (#457). Omitted or false keeps Google Search only,
                                   exactly as every create before this field. SEARCH ONLY, and
                                   REFUSED on every other `channel` before any request.
-negativeKeywords?:              — OPTIONAL Search keyword EXCLUSIONS, attached at CAMPAIGN level (not
+negativeKeywords?:              — OPTIONAL keyword EXCLUSIONS (Search, PMax), at CAMPAIGN level (not
   {text, matchType}[]             ad group), so they keep applying to any ad group a human adds later.
                                   Same `text`/`matchType` rules as `keywords` above (≤80 runes; EXACT,
                                   PHRASE or BROAD, case-insensitive), at most 60 entries, deduped

@@ -2083,7 +2083,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// other channel, and a fence naming one refused channel would silently admit the
 	// next one added.
 	if len(in.NegativeKeywords) > 0 && kind != campaignKindSearch && kind != campaignKindPerformanceMax {
-		return nil, fmt.Errorf("google-ads: campaign-level negative keywords are not supported on %s (this client attaches them only on the Search and Performance Max cascades); omit NegativeKeywords, or create a Search or Performance Max campaign to exclude queries", kind)
+		return nil, fmt.Errorf("google-ads: campaign-level negative keywords are not supported on %s (this client attaches them only on the Search cascade and, where the deployment enables it, the Performance Max one); omit NegativeKeywords, or create a Search campaign to exclude queries", kind)
 	}
 	negativeKeywords, err := validateNegativeKeywords(in.NegativeKeywords)
 	if err != nil {
