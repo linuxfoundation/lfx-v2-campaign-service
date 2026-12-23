@@ -128,7 +128,8 @@ func scopedLiveCases() []scopedMonitorCase {
 			name: "google ads", provider: model.ProviderGoogleAds, account: "1234567890",
 			live: []model.AccountCampaignMetrics{
 				{PlatformCampaignID: "c1", Name: "own", Status: "enabled", BudgetDay: 50, Spend: 50, Impressions: 100, Clicks: 5},
-				{PlatformCampaignID: "c2", Name: "other foundation", Status: "paused", BudgetDay: 20, Spend: 30},
+				// Enabled with a placeholder budget: a paused campaign raises no item since #789.
+				{PlatformCampaignID: "c2", Name: "other foundation", Status: "enabled", BudgetDay: 1, Spend: 30},
 			},
 			call: func(svc *ConnectionService, account string) (*conn.AccountMonitor, error) {
 				return svc.MonitorGoogleAdsAccount(context.Background(),

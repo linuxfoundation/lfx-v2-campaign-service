@@ -25,7 +25,7 @@ func TestGoogleAds_ReadAccountMonitor_CarriesCurrency(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"results":[
 			{"customer":{"currencyCode":"JPY"},"campaign":{"id":"1","name":"a","status":"ENABLED","advertisingChannelType":"SEARCH",
-			 "primaryStatus":"LIMITED","primaryStatusReasons":["BUDGET_CONSTRAINED"]},
+			 "startDateTime":"2026-12-11 00:00:00","endDateTime":"2027-03-01 23:59:59","primaryStatus":"LIMITED","primaryStatusReasons":["BUDGET_CONSTRAINED"]},
 			 "campaignBudget":{"amountMicros":"1000000000"},"metrics":{"impressions":"100","clicks":"5","costMicros":"250000000",
 			 "conversionsValue":40,"searchImpressionShare":0.5}},
 			{"customer":{"currencyCode":"JPY"},"campaign":{"id":"2","name":"b","status":"ENABLED","advertisingChannelType":"DISPLAY"},
@@ -50,6 +50,11 @@ func TestGoogleAds_ReadAccountMonitor_CarriesCurrency(t *testing.T) {
 	if r.PrimaryStatus != "LIMITED" || len(r.PrimaryStatusReasons) != 1 || r.ConversionValue == nil || *r.ConversionValue != 40 ||
 		r.SearchImpressionShare == nil || *r.SearchImpressionShare != 0.5 {
 		t.Errorf("row 1 = %+v, want LIMITED [BUDGET_CONSTRAINED], conversion value 40, impression share 0.5", r)
+	}
+	// #932: each campaign's own flight reaches the domain row; row 2 reported none.
+	if r.StartDate != "2026-12-11" || r.EndDate != "2027-03-01" || read.Rows[1].StartDate != "" || read.Rows[1].EndDate != "" {
+		t.Errorf("flights = %q..%q and %q..%q, want 2026-12-11..2027-03-01 and none",
+			r.StartDate, r.EndDate, read.Rows[1].StartDate, read.Rows[1].EndDate)
 	}
 }
 
