@@ -1220,6 +1220,15 @@ app:
     META_CAROUSEL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.variants[].linkUrl (#1032): the page
+    # one Meta carousel card opens instead of the registration page, with the
+    # same UTM parameters. Needs META_CAROUSEL_ENABLED too. Off by default until
+    # the payload is verified against a live ad account; set exactly "true" in
+    # lfx-v2-argocd. While off, a create carrying the field is refused with a
+    # 400 before any job exists. Any value other than "true" is off.
+    META_CAROUSEL_CARD_LINKS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting (#550): age, gender,
     # custom audiences to include and exclude, and the Advantage+ audience
     # flag on the Meta ad set. A per-deployment opt-in, off by default, because
@@ -1505,6 +1514,18 @@ app:
     # PATCH answers 400 before Google is contacted. Any value other than
     # "true" is treated as off.
     GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads per-ad pause/resume lever
+    # (C17, #1021): POST .../campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status,
+    # one adGroupAds:mutate of ONE ad's status. Off, it answers 400. A campaign
+    # resume honours a deliberate-pause record whatever this says, so turning it
+    # off never re-activates an ad an operator paused (but a held ad resumed in
+    # the Google Ads UI then blocks a campaign resume until the flag is back on
+    # to clear it). The list read (GET .../google-ads) is not gated. Set exactly
+    # "true" in lfx-v2-argocd once a paused probe campaign confirms it. Any
+    # value other than "true" is treated as off.
+    GOOGLE_ADS_AD_STATUS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion

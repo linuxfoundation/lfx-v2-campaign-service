@@ -6538,7 +6538,8 @@ snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 `checkMetaFormat` (`META_CAROUSEL_ENABLED`, `meta.NormalizeFormat`, `meta.ValidateCarousel`) in
 `PreflightCreate` and `Dispatch`, and type-checked through `metaStringConfigKeys`. `Dispatch`
 compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created carousel is not
-`created_degraded`. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+`created_degraded`. `checkMetaCardLinks` gates a card's `linkUrl`
+(`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
 **LinkedIn targeting update lever (#666, #552 gap 10).** `linkedin_targeting_update.go` makes
 `LinkedInDispatcher` a `service.TargetingWriter`. `WriteTargeting` refuses (400, `rejectedTargetingError`
@@ -6839,6 +6840,31 @@ an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
 `linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
 `ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
 creative as before.
+
+## Google Ads per-ad pause/resume (`googleads_ad_status.go`, C17 #1021)
+
+`GoogleAdsDispatcher.ToggleGoogleAdStatus` implements `service.GoogleAdStatusToggler`, and
+`ListGoogleAds` `service.GoogleAdLister`. Before any write: numeric ad group and ad ids
+(`ErrGoogleAdInvalid`); creation evidence (`googleAdsCampaignCreatedHere`, else
+`ErrGoogleAdNotCreatedHere`); provenance, an addressable id and the creating customer
+(`googleAdsAdClient`, the bid strategy lever's order); then `ListCampaignAds` must list the ad under
+the named ad group (`ErrGoogleAdNotInCampaign`). A REMOVED or Performance Max campaign, or a REMOVED ad
+or ad group, is `ErrGoogleAdUnwritable`. A matching status is `ALREADY_IN_STATE` with nothing sent;
+otherwise `beforeWrite` runs once and `UpdateAdStatus` sends one `adGroupAds:mutate`. The result says
+whether the ad group is left with no active ad (`googleAdsGroupActiveAfter`: no other ad ENABLED, and
+none a campaign resume would enable).
+
+`ToggleStatus` ACTIVE honours the record: when the row's `userPausedAdGroupAdIds` is not empty
+(`googleAdsHeldAds`), `googleAdsHoldTargets` reads the campaign's ads after the account check and
+before any mutate. A held ad ENABLED on Google is `ErrGoogleHeldAdActive`, every recorded ad held is
+`ErrGoogleAllAdsHeld` (409); a held ad no longer listed or REMOVED is left alone. Held ads are dropped
+from the cascade, and a group left with none is enabled alone (`AdGroupStatusTarget.NoAds`). On
+Search the ads left must sit in an ad group with a keyword: with recorded keyword ids, no such group is
+`ErrGoogleHeldAdsLeaveNoKeywords` (409), unless `GOOGLE_ADS_KEYWORD_ADD_ENABLED` is on and a live read
+finds an ENABLED keyword in a group left with an ad (`googleAdsHeldKeywordsFallback`); the #930 live keyword read runs after the hold filter and reads
+only the groups left with an ad (`googleAdsServableTargets`), so it refuses with
+`ErrCampaignNotProvisioned`. PAUSE cascades to every ad as before. `googleads_ad_status_test.go` pins
+each case.
 
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 

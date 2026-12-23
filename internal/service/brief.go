@@ -1895,6 +1895,21 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				msg = "every creative of this campaign is deliberately paused, so resuming it would serve nothing; nothing was changed — resume at least one creative through the creative status endpoint, then resume the campaign"
 			}
 			return nil, &briefs.ConflictError{Code: "409", Message: msg}
+		case errors.Is(terr, domain.ErrGoogleHeldAdActive), errors.Is(terr, domain.ErrGoogleAllAdsHeld),
+			errors.Is(terr, domain.ErrGoogleHeldAdsLeaveNoKeywords):
+			// The Google Ads sibling (#1021): an ad held as deliberately paused through
+			// toggle-google-ad-status. Decided by a read before any write, so nothing changed.
+			slog.WarnContext(ctx, "campaign activate refused: a deliberately paused Google ad blocks it",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
+				"platform", existing.Platform, "error", terr)
+			msg := "an ad of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"
+			if errors.Is(terr, domain.ErrGoogleAllAdsHeld) {
+				msg = "every ad of this campaign is deliberately paused, so resuming it would serve nothing; nothing was changed — resume at least one ad through the ad status endpoint, then resume the campaign"
+			}
+			if errors.Is(terr, domain.ErrGoogleHeldAdsLeaveNoKeywords) {
+				msg = "every ad in this campaign's ad groups with keywords is deliberately paused, so resuming it would serve nothing; nothing was changed — resume an ad in an ad group with keywords through the ad status endpoint, then resume the campaign"
+			}
+			return nil, &briefs.ConflictError{Code: "409", Message: msg}
 		case errors.Is(terr, domain.ErrRedditHeldAdGroupActive), errors.Is(terr, domain.ErrRedditHeldAdActive):
 			// The Reddit siblings of the held Meta ad set and ads above (cs#900): decided by pure
 			// reads before any write, so nothing changed.

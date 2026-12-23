@@ -4928,3 +4928,14 @@ The probe, on a paused campaign, must switch from a different strategy into each
 Display, `maximize-conversion-value` with and without a target ROAS) and confirm the leaf mask selects
 the new strategy. The dispatcher re-reads after every write, so a leaf mask Google accepts without
 switching is reported as unconfirmed, not as written.
+
+## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
+
+`ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED
+included, ordered by ad group then ad, at most 1000; more is refused rather than cut). Every row must
+name the campaign, carry numeric ids and appear once, under the duplicate-key and UTF-8 guards.
+`UpdateAdStatus` sends one `adGroupAds:mutate` with mask `status` for one `{adGroupId}~{adId}`, the
+operation the campaign cascade already sends per ad: a definite 400 wraps `ErrAdStatusRefused`; a
+retried 429, transport failure, 5xx or a 2xx that does not name the ad is unconfirmed. An
+`AdGroupStatusTarget` with `NoAds` toggles the group alone, and `UpdateAdGroupsAndAdsStatus` sends no
+ad mutate when no ad remains. Not probed live; the probe is on #1021.
