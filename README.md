@@ -1322,6 +1322,14 @@ openssl rand -base64 32
   fails closed, and a create naming one is refused with a 400 before a job
   exists. Without one, a video is uploaded exactly as before. The chart sets
   it to `"false"` (`app.environment.LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED.value`).
+- `LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.variants[].captionsAssetId` and the
+  add-creative `captions_asset_id` (#1068), a stored SRT file (at most
+  1,000,000 bytes) uploaded as the English captions of the variant's video.
+  Only the exact value `true` enables it; anything else fails closed, and a
+  request naming one is refused with a 400 before anything is sent to
+  LinkedIn. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED.value`).
 - `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.variants[].callToAction` (#588), the
   dark post's call-to-action button. Only the exact value `true` enables it;

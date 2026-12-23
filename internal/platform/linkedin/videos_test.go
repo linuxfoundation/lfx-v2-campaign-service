@@ -55,7 +55,12 @@ type videoAPI struct {
 	thumbURL    string
 	thumbStatus int
 	thumbPuts   []thumbPut
-	initReqs    []map[string]any
+	// captionsURL, captionsStatus and captionsPuts are the same knobs for the captions upload URL
+	// (#1068), answered only when initializeUpload asked for captions.
+	captionsURL    string
+	captionsStatus int
+	captionsPuts   []thumbPut
+	initReqs       []map[string]any
 }
 
 // thumbPut is one request the fake's thumbnail upload URL received.
@@ -93,6 +98,14 @@ func (a *videoAPI) serve(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 		w.WriteHeader(http.StatusCreated)
+	case r.Method == http.MethodPut && r.URL.Path == "/dms-uploads/C/1":
+		a.captionsPuts = append(a.captionsPuts, thumbPut{contentType: r.Header.Get("Content-Type"), mediaTypeFamily: r.Header.Get("media-type-family"), body: body})
+		if a.captionsStatus != 0 {
+			w.WriteHeader(a.captionsStatus)
+			_, _ = io.WriteString(w, vidLeakText)
+			return
+		}
+		w.WriteHeader(http.StatusCreated)
 	case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/dms-uploads/"):
 		if a.putStatus != 0 {
 			w.WriteHeader(a.putStatus)
@@ -126,6 +139,13 @@ func (a *videoAPI) serve(w http.ResponseWriter, r *http.Request) {
 				u = a.srv.URL + "/dms-uploads/T/1"
 			}
 			thumb = `,"thumbnailUploadUrl":"` + u + `"`
+		}
+		if req["uploadCaptions"] == true && a.captionsURL != "-" {
+			u := a.captionsURL
+			if u == "" {
+				u = a.srv.URL + "/dms-uploads/C/1"
+			}
+			thumb += `,"captionsUploadUrl":"` + u + `"`
 		}
 		_, _ = io.WriteString(w, `{"value":{"video":"urn:li:video:V1","uploadToken":"t","uploadInstructions":`+instr+thumb+`}}`)
 	case r.Method == http.MethodPost && r.URL.Path == "/videos" && r.URL.Query().Get("action") == "finalizeUpload":
