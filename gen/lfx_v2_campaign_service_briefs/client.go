@@ -56,6 +56,7 @@ type Client struct {
 	ToggleRedditAdGroupStatusEndpoint        goa.Endpoint
 	ToggleRedditAdStatusEndpoint             goa.Endpoint
 	ToggleLinkedinCreativeStatusEndpoint     goa.Endpoint
+	AddLinkedinCreativeEndpoint              goa.Endpoint
 	ChangeRedditAdCreativeEndpoint           goa.Endpoint
 	DeleteCampaignEndpoint                   goa.Endpoint
 	AbandonCampaignEndpoint                  goa.Endpoint
@@ -88,7 +89,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, getCampaignConversionsByAction, getCampaignResultsByChannel, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, getCampaignConversionsByAction, getCampaignResultsByChannel, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                      createBrief,
 		FindBriefEndpoint:                        findBrief,
@@ -131,6 +132,7 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		ToggleRedditAdGroupStatusEndpoint:        toggleRedditAdGroupStatus,
 		ToggleRedditAdStatusEndpoint:             toggleRedditAdStatus,
 		ToggleLinkedinCreativeStatusEndpoint:     toggleLinkedinCreativeStatus,
+		AddLinkedinCreativeEndpoint:              addLinkedinCreative,
 		ChangeRedditAdCreativeEndpoint:           changeRedditAdCreative,
 		DeleteCampaignEndpoint:                   deleteCampaign,
 		AbandonCampaignEndpoint:                  abandonCampaign,
@@ -1024,6 +1026,28 @@ func (c *Client) ToggleLinkedinCreativeStatus(ctx context.Context, p *ToggleLink
 		return
 	}
 	return ires.(*LinkedinCreativeStatusChange), nil
+}
+
+// AddLinkedinCreative calls the "add-linkedin-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// AddLinkedinCreative may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) AddLinkedinCreative(ctx context.Context, p *AddLinkedinCreativePayload) (res *LinkedinCreativeAdd, err error) {
+	var ires any
+	ires, err = c.AddLinkedinCreativeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LinkedinCreativeAdd), nil
 }
 
 // ChangeRedditAdCreative calls the "change-reddit-ad-creative" endpoint of the

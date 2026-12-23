@@ -99,6 +99,11 @@ type CampaignSettings struct {
 	ObjectiveType          *string
 	OptimizationTargetType *string
 	CostType               *string
+	// Type and Format are the campaign's `type` (SPONSORED_UPDATES, TEXT_AD, ...) and `format`
+	// (SINGLE_VIDEO, CAROUSEL, ...) as reported, nil when not reported (cs#1035: an added creative
+	// must match them).
+	Type   *string
+	Format *string
 
 	// UnitCostMicros is unitCost.amount in micro-units of its currency.
 	UnitCostMicros   *int64
@@ -174,6 +179,8 @@ type campaignSettingsWire struct {
 	ObjectiveType          *string    `json:"objectiveType"`
 	OptimizationTargetType *string    `json:"optimizationTargetType"`
 	CostType               *string    `json:"costType"`
+	Type                   *string    `json:"type"`
+	Format                 *string    `json:"format"`
 	UnitCost               *moneyWire `json:"unitCost"`
 	DailyBudget            *moneyWire `json:"dailyBudget"`
 	TotalBudget            *moneyWire `json:"totalBudget"`
@@ -311,6 +318,8 @@ func (c *Client) GetCampaignSettings(ctx context.Context, campaignID string) (*C
 		ObjectiveType:            wire.ObjectiveType,
 		OptimizationTargetType:   wire.OptimizationTargetType,
 		CostType:                 wire.CostType,
+		Type:                     wire.Type,
+		Format:                   wire.Format,
 		AudienceExpansionEnabled: wire.AudienceExpansionEnabled,
 		OffsiteDeliveryEnabled:   wire.OffsiteDeliveryEnabled,
 	}

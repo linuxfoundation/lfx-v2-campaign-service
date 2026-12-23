@@ -6822,3 +6822,18 @@ an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
 `linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
 `ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
 creative as before.
+
+## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
+
+`LinkedInDispatcher.AddLinkedInCreative` implements `service.LinkedInCreativeAdder`. Before any
+write: an adopted row is `ErrLinkedInCreativeAdopted`; the row's config snapshot must record a single
+image / article create (`linkedInCreativeAddSnapshot`, a video one when its variants were videos;
+any other format is `ErrLinkedInCreativeAddUnfit`); a lead gen create's form and button come back
+through `linkedinLeadGen` with the new variant; `checkLinkedInVideoVariants`, the brief's
+registration URL and `linkedin.ValidateCreativeAdd` refuse the request (`ErrLinkedInCreativeAddInvalid`);
+`resolveLinkedInImages` loads a stored asset; provenance and the connection's org (the dark post's
+author, so a fresh client with the org, not the cached lever one); `GetCampaignSettings` must pass
+`linkedin.CheckCreativeAddFit`; a replaced creative is read with LC1's rules; the creatives are
+counted for the variant number. Then `AddCreative`, and with `activate` one
+`SetCreativeIntendedStatus(ACTIVE)`; a failure after the first write is a
+`model.LinkedInCreativeAddWriteError`.
