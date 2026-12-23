@@ -262,6 +262,11 @@ keeps a request shape no validateOnly probe has yet accepted off the shared acco
 `"true"` enables it; off, a create naming one, on any channel, is refused before anything upstream
 exists.
 
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` defaults to `"false"` (C8, #1002) and adds target ROAS to
+Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`), at create and on
+`update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
+exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and
@@ -385,6 +390,10 @@ for `linkedInConfig.creativeSelection`, the campaign's creative rotation. Off, e
 `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` defaults to `"false"` (#983) and is the same kind of gate for
 `linkedInConfig.objective` `"brand_awareness"` and `linkedInConfig.awarenessGoal`. Off, a create
 naming either is refused with a 400 before a job exists; every other create is unchanged.
+
+`LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` defaults to `"false"` (#1000) and is the same kind of gate for
+`linkedInConfig.objective` `"video_views"`. Off, a create naming it is refused with a 400 before a
+job exists; every other create is unchanged.
 
 `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` defaults to `"false"` (#975) and is the same kind of
 gate for the `linkedInConfig.targeting` facets `ageRanges`, `genders` and

@@ -1412,6 +1412,12 @@ on any channel, right after the shared-list gate, through `googleAdsInputDisable
 account resource; it keeps an unprobed request shape off the shared account.
 `TestGoogleAds_CountdownGate` and `TestGoogleAds_CountdownReachesTheAPI` pin both halves.
 
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (C8, #1002; `googleAdsDGTargetROASEnabled`) is not a
+dispatch-time refusal: `Dispatch` passes it to the client as `CampaignInput.DemandGenTargetROAS`,
+and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrategyChange`. On, Demand
+Gen takes a target ROAS (sent as the standalone `targetRoas`); off, the client refuses it as before.
+`googleads_dg_target_roas_test.go` pins create and live change with the flag on and off.
+
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the
@@ -6439,6 +6445,11 @@ while `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` is off, then by `linkedin.ValidateB
 with another objective or while the gate is off. Both `PreflightCreate` and `Dispatch` run them; the
 goal reaches the client as `CampaignInput.AwarenessGoal`.
 
+**LinkedIn video views (#1000).** `linkedin_video_views.go`. `linkedInConfig.objective`
+`"video_views"` resolves in `linkedinObjective` through `linkedinVideoViewsObjective`: refused while
+`LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` is off, then by `linkedin.ValidateVideoViews` (a video create —
+the first variant names a `videoAssetId` — automatic bidding, no target cost).
+
 **LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
 `linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or
 `yearsOfExperienceRanges` (`linkedin.ExtraTargetingFacetsUsed`) while
@@ -6622,7 +6633,8 @@ one (404), an unreported status or channel, REMOVED or a portfolio strategy (409
 (`googleAdsCampaignCreatedHere`) is no `adopted` marker AND a recorded `campaignBudgetId`: neither
 adoption path records a budget, so an unmarked adopted row (adopt-campaign before the marker, or a
 dispatch-time `adoptExisting` row) is refused too. `googleads.PlanBidStrategyChange` applies the create
-path's rules for the channel (400 with its sentence). A campaign already bidding as asked gets no write;
+path's rules for the channel (400 with its sentence); both it and the read's allowed set take
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, which adds `target-roas` on Demand Gen (C8). A campaign already bidding as asked gets no write;
 otherwise one `UpdateCampaignBidStrategy` (unconfirmed → `unconfirmedBidStrategyWriteError`,
 `ErrBidStrategyRefused` → 400), then a re-read that is returned; a re-read that fails or does not match
 the plan is unconfirmed (503), so a mask Google accepts without switching is never reported as written.

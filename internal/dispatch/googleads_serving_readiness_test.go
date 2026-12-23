@@ -19,7 +19,9 @@ import (
 
 // servingCapture records the request bodies the serving-readiness fields land in.
 type servingCapture struct {
-	mu               sync.Mutex
+	mu sync.Mutex
+	// budget is the campaignBudgets:mutate body, so a refusal can prove no budget was written.
+	budget           []byte
 	campaign         []byte
 	campaignCriteria []byte
 	adGroup          []byte
@@ -48,6 +50,10 @@ func servingServers(t *testing.T) ([]googleads.Option, *servingCapture) {
 		case strings.HasSuffix(r.URL.Path, "googleAds:search"):
 			_, _ = io.WriteString(w, `{"results":[]}`)
 		case strings.HasSuffix(r.URL.Path, "campaignBudgets:mutate"):
+			body, _ := io.ReadAll(r.Body)
+			cap.mu.Lock()
+			cap.budget = body
+			cap.mu.Unlock()
 			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/campaignBudgets/111"}]}`)
 		case strings.HasSuffix(r.URL.Path, "campaigns:mutate"):
 			body, _ := io.ReadAll(r.Body)

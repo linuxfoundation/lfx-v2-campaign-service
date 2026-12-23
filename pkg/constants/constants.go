@@ -1168,6 +1168,14 @@ const (
 	// a validateOnly probe on a PMax campaign has accepted the shape.
 	EnvGoogleAdsPMaxNegativeKeywordsEnabled = "GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED"
 
+	// EnvGoogleAdsDGTargetROASEnabled opts a deployment IN to target ROAS on Demand Gen (C8,
+	// #1002): googleAdsConfig.biddingStrategy "target-roas", or a targetRoas under
+	// "maximize-conversion-value", at create and through the live bid strategy change, sent as
+	// the standalone targetRoas strategy. Only the exact value "true" enables it; unset or any
+	// other value keeps Demand Gen refusing a target ROAS before anything upstream exists. Off
+	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
+	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
+
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
 	// (#497), displayDemographics (#499) and googleAdsConfig.demandGenDemographics (#498, whose
@@ -1336,6 +1344,12 @@ const (
 	// value "true" enables it; unset or any other value fails closed, and a create naming either is
 	// refused before a job exists. Off, every other create is unchanged.
 	EnvLinkedInAdsBrandAwarenessEnabled = "LINKEDIN_ADS_BRAND_AWARENESS_ENABLED"
+
+	// EnvLinkedInAdsVideoViewsEnabled opts a deployment IN to linkedInConfig.objective "video_views"
+	// (#1000): LinkedIn's Video views objective for a video create (VIDEO_VIEW / MAX_VIDEO_VIEW,
+	// costType CPV). Only the exact value "true" enables it; unset or any other value fails closed,
+	// and a create naming it is refused before a job exists. Off, every other create is unchanged.
+	EnvLinkedInAdsVideoViewsEnabled = "LINKEDIN_ADS_VIDEO_VIEWS_ENABLED"
 
 	// EnvLinkedInAdsExtraTargetingFacetsEnabled opts a deployment IN to the create-only
 	// linkedInConfig.targeting facets ageRanges, genders and yearsOfExperienceRanges (#975). Only the

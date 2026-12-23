@@ -1157,6 +1157,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to target ROAS on Demand Gen (C8, #1002): `biddingStrategy`
+  `target-roas`, or a `targetRoas` under `maximize-conversion-value`, at create
+  and on `update-google-bid-strategy`, sent as the standalone `targetRoas`
+  strategy. Only the exact value `true` enables it; anything else keeps Demand
+  Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:
@@ -1291,6 +1299,14 @@ openssl rand -base64 32
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_BRAND_AWARENESS_ENABLED.value`); enable it once
   the paused probe on #983 passes.
+- `LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.objective` `"video_views"` (#1000):
+  LinkedIn's Video views objective for a video create (`VIDEO_VIEW` /
+  `MAX_VIDEO_VIEW`, costType `CPV`, automatic bidding). Only the exact value
+  `true` enables it; anything else fails closed, and a create naming it is
+  refused with a 400 before a job exists. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_VIDEO_VIEWS_ENABLED.value`); enable it once the
+  paused probe on #1000 passes.
 - `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the `linkedInConfig.targeting` facets `ageRanges`,
   `genders` and `yearsOfExperienceRanges` (#975), at create only. Only the

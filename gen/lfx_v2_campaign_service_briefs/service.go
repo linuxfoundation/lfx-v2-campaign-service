@@ -2580,19 +2580,20 @@ type CampaignCreateInput struct {
 	// when the check cannot be made). LINKEDIN OBJECTIVE (#582): linkedInConfig
 	// takes an optional `objective`, "traffic" or "conversions" (exact,
 	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS),
-	// "engagement" (#836, see LINKEDIN ENGAGEMENT), or "brand_awareness" (#983,
-	// see LINKEDIN BRAND AWARENESS). Omitted, the bidding strategy decides as
-	// before (automatic: objectiveType WEBSITE_VISIT, optimizationTargetType
-	// MAX_CLICK; manual: WEBSITE_CONVERSION with a manual CPC). "traffic" is
-	// WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered with automatic
-	// bidding only. "conversions" is objectiveType WEBSITE_CONVERSION: with manual
-	// bidding it is the manual create unchanged (optimizationTargetType NONE,
-	// costType CPC, unitCost = bidAmount); with automatic bidding (LinkedIn's
-	// Maximum delivery) it is optimizationTargetType MAX_CONVERSION with costType
-	// CPM and no unitCost, and REQUIRES a non-empty linkedInConfig.conversions,
-	// because LinkedIn will not activate a MAX_CONVERSION campaign until a
-	// conversion is associated with it: the campaign is created PAUSED and the
-	// conversions associated right after it, so it inherits the conversions gates
+	// "engagement" (#836, see LINKEDIN ENGAGEMENT), "brand_awareness" (#983, see
+	// LINKEDIN BRAND AWARENESS), or "video_views" (#1000, see LINKEDIN VIDEO
+	// VIEWS). Omitted, the bidding strategy decides as before (automatic:
+	// objectiveType WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual:
+	// WEBSITE_CONVERSION with a manual CPC). "traffic" is WEBSITE_VISIT /
+	// MAX_CLICK / costType CPM and is offered with automatic bidding only.
+	// "conversions" is objectiveType WEBSITE_CONVERSION: with manual bidding it is
+	// the manual create unchanged (optimizationTargetType NONE, costType CPC,
+	// unitCost = bidAmount); with automatic bidding (LinkedIn's Maximum delivery)
+	// it is optimizationTargetType MAX_CONVERSION with costType CPM and no
+	// unitCost, and REQUIRES a non-empty linkedInConfig.conversions, because
+	// LinkedIn will not activate a MAX_CONVERSION campaign until a conversion is
+	// associated with it: the campaign is created PAUSED and the conversions
+	// associated right after it, so it inherits the conversions gates
 	// (LINKEDIN_ADS_CONVERSIONS_ENABLED and global_marketing_ops). If an
 	// association then fails the campaign is created_degraded with the step to
 	// associate the conversion in Campaign Manager before activating. Both
@@ -2600,7 +2601,7 @@ type CampaignCreateInput struct {
 	// of the other bidding mode (manual NONE / ENHANCED_CONVERSION versus
 	// automated) is never reused. update-campaign-bid answers 409 for an automatic
 	// conversions campaign, as for MAX_CLICK: it has no manual bid. Refused with a
-	// 400 before any job exists: an objective that is not one of the five strings
+	// 400 before any job exists: an objective that is not one of the six strings
 	// above (an explicit null, "", a number, another word or casing), "traffic"
 	// with manual bidding, and "conversions" with automatic bidding and no
 	// conversions. LINKEDIN TARGET COST (#674): linkedInConfig.bidding alone also
@@ -2683,7 +2684,14 @@ type CampaignCreateInput struct {
 	// and LinkedIn applies its default (OPTIMIZED), as every create always has.
 	// Refused with a 400 before any job exists: a value that is not a string, any
 	// other value (spelled exactly as above), and any value while the deployment
-	// has not set LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to "true". LINKEDIN BRAND
+	// has not set LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to "true". LINKEDIN VIDEO
+	// VIEWS (#1000): linkedInConfig.objective "video_views" creates a video
+	// campaign (every variant a videoAssetId, format SINGLE_VIDEO) under
+	// objectiveType VIDEO_VIEW, optimizationTargetType MAX_VIDEO_VIEW, costType
+	// CPV, automatic bidding, name segment Video Views. Refused with a 400 before
+	// any job exists: while the deployment has not set
+	// LINKEDIN_ADS_VIDEO_VIEWS_ENABLED to "true", an image, carousel, text,
+	// document or boost create, a manual bid and targetAmount. LINKEDIN BRAND
 	// AWARENESS (#983): linkedInConfig.objective "brand_awareness" with the
 	// required linkedInConfig.awarenessGoal, "reach" (MAX_REACH) or "impressions"
 	// (MAX_IMPRESSION), creates a BRAND_AWARENESS campaign, costType CPM,

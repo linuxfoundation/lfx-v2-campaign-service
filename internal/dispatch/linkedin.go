@@ -619,7 +619,7 @@ func checkObjectiveShape(config json.RawMessage) error {
 		var str string
 		// An empty string decodes like an omitted field and is refused as null is.
 		if isJSONNull(raw) || json.Unmarshal(raw, &str) != nil || str == "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\", \"lead_generation\", \"engagement\" or \"brand_awareness\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be the string \"traffic\", \"conversions\", \"lead_generation\", \"engagement\", \"brand_awareness\" or \"video_views\"; omit it to let the bidding strategy decide", domain.ErrCreateConfigInvalid))
 		}
 	}
 	return nil
@@ -636,6 +636,8 @@ func checkObjectiveShape(config json.RawMessage) error {
 //   - "brand_awareness" (#983): BRAND_AWARENESS / MAX_REACH or MAX_IMPRESSION (awarenessGoal),
 //     costType CPM, automatic only, behind LINKEDIN_ADS_BRAND_AWARENESS_ENABLED; see
 //     linkedinBrandAwarenessObjective.
+//   - "video_views" (#1000): VIDEO_VIEW / MAX_VIDEO_VIEW, costType CPV, for a video create,
+//     automatic only, behind LINKEDIN_ADS_VIDEO_VIEWS_ENABLED; see linkedinVideoViewsObjective.
 //   - "traffic": WEBSITE_VISIT. Automatic is MAX_CLICK. Manual (#675) is costType CPC,
 //     optimizationTargetType NONE and unitCost = the bid — the manual CPC LinkedIn allows under
 //     Website visits ("Ad Budget Type Allowable Combinations": row WEBSITE_VISIT allows NONE), and
@@ -658,9 +660,10 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 	// nobody has checked unitCost against, so it is refused rather than sent.
 	// An engagement create (#836) is another: MAX_CLICK under ENGAGEMENT has not been checked with a
 	// target either.
-	// A brand awareness create (#983) bids MAX_REACH or MAX_IMPRESSION, automatic only.
-	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Objective == linkedinObjectiveEngagement || cfg.Objective == linkedinObjectiveBrandAwareness || cfg.Format == linkedin.FormatDocument) {
-		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation, engagement, brand awareness or document ads; remove targetAmount")
+	// A brand awareness create (#983) bids MAX_REACH or MAX_IMPRESSION, and a video views create
+	// (#1000) MAX_VIDEO_VIEW, automatic only.
+	if plan.targetCost > 0 && (cfg.Objective == linkedinObjectiveLeadGeneration || cfg.Objective == linkedinObjectiveEngagement || cfg.Objective == linkedinObjectiveBrandAwareness || cfg.Objective == linkedinObjectiveVideoViews || cfg.Format == linkedin.FormatDocument) {
+		return "", biddingInvalid(linkedinConfigKey, "targetAmount is accepted only for website visits (objective \"traffic\" or omitted) or website conversions (objective \"conversions\"), not for lead generation, engagement, brand awareness, video views or document ads; remove targetAmount")
 	}
 	switch cfg.Objective {
 	case "":
@@ -683,6 +686,8 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 		return linkedinEngagementObjective(cfg, plan)
 	case linkedinObjectiveBrandAwareness:
 		return linkedinBrandAwarenessObjective(cfg, plan)
+	case linkedinObjectiveVideoViews:
+		return linkedinVideoViewsObjective(cfg, plan)
 	case linkedinObjectiveConversions:
 		if !plan.manual() && len(cfg.Conversions) == 0 {
 			gate := ""
@@ -694,7 +699,7 @@ func linkedinObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 		}
 		return linkedin.ObjectiveWebsiteConversion, nil
 	}
-	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\", \"engagement\" or \"brand_awareness\"", domain.ErrCreateConfigInvalid))
+	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\", \"engagement\", \"brand_awareness\" or \"video_views\"", domain.ErrCreateConfigInvalid))
 }
 
 // linkedinBidPlan resolves linkedInConfig's bidding choice. Unless linkedInConfig.objective names

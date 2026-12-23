@@ -2185,6 +2185,17 @@ either field while the flag is off; a missing or misspelled goal; a non-string g
 `reach`; text, document or boost; a manual bid or `targetAmount`. Not yet sent to a live account
 (probe on #983).
 
+#### LinkedInConfig video views objective (#1000)
+
+```
+objective: "video_views" — VIDEO_VIEW / MAX_VIDEO_VIEW, costType CPV, automatic only. Video creates
+                           only (every variant a videoAssetId). Name segment Video Views.
+```
+
+Behind `LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` (off by default). Synchronous 400 before any job: the
+objective while the flag is off; an image, carousel, text, document or boost create; a manual bid
+or `targetAmount`. Not yet sent to a live account (probe on #1000).
+
 #### LinkedInConfig targeting: age, gender and years of experience (#975)
 
 ```
@@ -3336,8 +3347,11 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                   standalone `targetCpa: {targetCpaMicros}` strategy, because the
                                   same probe refused `maximizeConversions.targetCpaMicros` on that
                                   channel. `target-roas`, and a `targetRoas` under
-                                  `maximize-conversion-value`, are REFUSED there: only the
-                                  targetless strategy was probed. (Until #474 the channel took
+                                  `maximize-conversion-value`, are REFUSED there unless the
+                                  deployment sets GOOGLE_ADS_DG_TARGET_ROAS_ENABLED to exactly
+                                  "true" (C8, #1002; not yet probed), which sends them as the
+                                  standalone `targetRoas: {targetRoas}`, at create and on
+                                  update-google-bid-strategy. (Until #474 the channel took
                                   `maximize-clicks` alone, on a 2026-08-14 refusal,
                                   BIDDING_STRATEGY_TYPE_INCOMPATIBLE_WITH_SHARED_BUDGET, that was
                                   about a shared budget rather than the channel.) A conversion
