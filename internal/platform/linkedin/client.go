@@ -261,6 +261,11 @@ type CreativeVariant struct {
 	// CampaignInput.Videos, is MUTUALLY EXCLUSIVE with ImageURN and ImageAssetID, and is
 	// all-or-none across a campaign's variants: a video campaign has format SINGLE_VIDEO.
 	VideoAssetID string
+	// ThumbnailAssetID optionally names a stored PNG or JPEG creative asset (#1044) uploaded as the
+	// thumbnail of this variant's video (videos.go). It is a key into CampaignInput.VideoThumbnails,
+	// is refused without VideoAssetID, and variants sharing a video must name the same one: the
+	// thumbnail belongs to the video upload. Empty uploads the video as before.
+	ThumbnailAssetID string
 	// Name optionally names this variant's creative (#589); empty keeps "<event> | variant-N".
 	// See creativeName. No two variants of one campaign may share a name (ValidateVariantFields).
 	Name string
@@ -335,6 +340,9 @@ type CampaignInput struct {
 	// Videos holds the stored video for every VideoAssetID a variant names, keyed by that id
 	// (#586). Each distinct key is uploaded ONCE per CreateCampaign.
 	Videos map[string]VideoUpload
+	// VideoThumbnails holds the stored image for every ThumbnailAssetID a variant names, keyed by
+	// that id (#1044). Each is sent with the video it belongs to.
+	VideoThumbnails map[string]ImageUpload
 	// StageToken, Tactic and SlotToken name a LABELLED or later-slot campaign (multi-campaign
 	// cs-4). The dispatcher reads all three from the CLAIMED campaign row (its stored labels and
 	// slot version), never from a request. All empty is an unlabelled slot-1 campaign
@@ -3624,6 +3632,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// collapses away — is caught here rather than upstream. Both the article
 	// headline (title) and the primary/commentary text (introText) are required
 	// for the article dark post, so both are validated.
+	videoThumb := map[string]string{} // video asset -> the thumbnail asset its variants name (#1044)
 	for i, variant := range in.Variants {
 		if normalizeCreativeText(variant.Headline) == "" {
 			return nil, domain.PreflightRefusalf("variant-%d headline is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
@@ -3672,6 +3681,26 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			if err := ValidateVideo(vid); err != nil {
 				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d video asset %s: %w", i+1, domain.CallerValue(variant.VideoAssetID), err))
 			}
+		}
+		// A stored thumbnail (#1044) belongs to the video upload, so it needs a video, and every
+		// variant sharing that video must name the same one.
+		if variant.ThumbnailAssetID != "" {
+			if variant.VideoAssetID == "" {
+				return nil, domain.PreflightRefusalf("variant-%d names a video thumbnail without a video; a thumbnail is only for a video variant", i+1)
+			}
+			img, ok := in.VideoThumbnails[variant.ThumbnailAssetID]
+			if !ok {
+				return nil, domain.PreflightRefusalf("variant-%d names stored thumbnail asset %s, which was not supplied", i+1, domain.CallerValue(variant.ThumbnailAssetID))
+			}
+			if err := ValidateVideoThumbnail(img); err != nil {
+				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d thumbnail asset %s: %w", i+1, domain.CallerValue(variant.ThumbnailAssetID), err))
+			}
+		}
+		if variant.VideoAssetID != "" {
+			if prev, ok := videoThumb[variant.VideoAssetID]; ok && prev != variant.ThumbnailAssetID {
+				return nil, domain.PreflightRefusalf("variant-%d names video asset %s with a different thumbnail from an earlier variant; a video has one thumbnail, so variants sharing it must name the same one or none", i+1, domain.CallerValue(variant.VideoAssetID))
+			}
+			videoThumb[variant.VideoAssetID] = variant.ThumbnailAssetID
 		}
 		if (variant.VideoAssetID != "") != isVideoInput(in) {
 			return nil, domain.PreflightRefusalf("variant-%d mixes video and non-video variants; a LinkedIn video campaign (format SINGLE_VIDEO) takes only video creatives, so give every variant a videoAssetId or none", i+1)

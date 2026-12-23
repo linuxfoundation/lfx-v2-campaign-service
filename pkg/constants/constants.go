@@ -1309,6 +1309,13 @@ const (
 	// the upload from create first. See docs/knowledge/architecture/linkedin-video-ads.md.
 	EnvLinkedInAdsVideoEnabled = "LINKEDIN_ADS_VIDEO_ENABLED"
 
+	// EnvLinkedInAdsVideoThumbnailEnabled opts a deployment IN to
+	// linkedInConfig.variants[].thumbnailAssetId (#1044): a stored PNG or JPEG uploaded as the
+	// thumbnail of the variant's video. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create naming one is refused before anything is sent to LinkedIn.
+	// Off, a video is uploaded exactly as before ("uploadThumbnail": false).
+	EnvLinkedInAdsVideoThumbnailEnabled = "LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED"
+
 	// EnvLinkedInAdsCarouselEnabled opts a deployment IN to linkedInConfig.format "carousel"
 	// (#665): a SPONSORED_UPDATES campaign of format CAROUSEL whose one creative is a dark post
 	// carrying linkedInConfig.carouselCards (2 to 10 stored images of the brief, each with its own
