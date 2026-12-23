@@ -1952,6 +1952,29 @@ type Service interface {
 	// campaign with no type, a row for another campaign, the same network twice,
 	// more than 50 rows, or an unreadable or negative metric).
 	GetCampaignResultsByChannel(context.Context, *GetCampaignResultsByChannelPayload) (res *CampaignResultsByChannel, err error)
+	// Read the RESULTS PER ASSET of one Google Ads Search, Demand Gen or
+	// Performance Max campaign (#1034, C22): each headline, description, image,
+	// logo and video with its slot, impressions, clicks, cost and conversions over
+	// the same trailing `days` window as the account monitor (UTC days, today
+	// included). Search and Demand Gen are read from ad_group_ad_asset_view (per
+	// ad, with Google's performance label, pin and enabled flag); Performance Max
+	// from asset_group_asset (per asset group, with its status; no performance
+	// label, ad or pin, which `missing_fields` names). Ad Strength is
+	// get-campaign-ad-strength's. Every returned row must name this campaign,
+	// because the Google Ads customer is shared across foundations. A pure read:
+	// nothing is persisted and nothing but the reads is sent to Google, so there
+	// is no feature flag. **400** for a campaign on any other platform, a Display
+	// campaign (Google does not report responsive display ads per asset) or
+	// another type. **409** when the campaign is not provisioned, does not record
+	// the customer it was created under (re-dispatch), belongs to a different
+	// customer than the project's connection, or the connection has no ad account
+	// selected or is not usable. **404** with no connection, or when Google holds
+	// no ENABLED or PAUSED campaign with this id. **500** when the LF system
+	// connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// campaign with no type, a row for another campaign, a row without canonical
+	// ids, the same asset twice in one slot, or an unreadable or negative metric).
+	GetCampaignAssetResults(context.Context, *GetCampaignAssetResultsPayload) (res *CampaignAssetResults, err error)
 	// Read the PLACEMENTS of one Google Ads Display, Demand Gen or Performance Max
 	// campaign (#1028, C21): where its ads were shown (sites, apps, YouTube videos
 	// and channels), over the same trailing `days` window as the account monitor
@@ -2044,7 +2067,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [72]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [73]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2288,6 +2311,56 @@ type ArchiveLinkedinCampaignPayload struct {
 	IfMatch *string
 }
 
+type AssetResultRow struct {
+	// Google's asset id
+	AssetID string
+	// Google's AssetType as sent (TEXT, IMAGE, YOUTUBE_VIDEO, ...). An open set.
+	AssetType string
+	// The slot the asset serves in, Google's AssetFieldType as sent (HEADLINE,
+	// DESCRIPTION, LONG_HEADLINE, MARKETING_IMAGE, LOGO, YOUTUBE_VIDEO,
+	// BUSINESS_NAME, ...). An open set.
+	FieldType string
+	// The text of a text asset. ABSENT for other assets.
+	Text *string
+	// The asset's name. ABSENT when Google returned none.
+	Name *string
+	// The full-size URL of an image asset. ABSENT for other assets.
+	ImageURL *string
+	// The video id of a YouTube video asset. ABSENT for other assets.
+	YoutubeVideoID *string
+	// Google's id of the ad group. ABSENT on Performance Max rows (named in
+	// `missing_fields`).
+	AdGroupID *string
+	// Google's id of the ad the asset serves in. ABSENT on Performance Max rows.
+	AdID *string
+	// Google's id of the Performance Max asset group. ABSENT on Search and Demand
+	// Gen rows.
+	AssetGroupID *string
+	// Google's performance label for the asset in this ad (BEST, GOOD, LOW,
+	// LEARNING, PENDING, NOT_APPLICABLE, UNKNOWN, UNSPECIFIED; an open set).
+	// ABSENT on Performance Max rows: asset_group_asset has none at v26.
+	PerformanceLabel *string
+	// Where the asset is pinned (Google's ServedAssetFieldType, e.g. HEADLINE_1).
+	// ABSENT when it is not pinned, and on Performance Max rows.
+	PinnedField *string
+	// Whether the asset is enabled in this ad. ABSENT on Performance Max rows (see
+	// `status`).
+	Enabled *bool
+	// The asset's status in the asset group (ENABLED, PAUSED, ...). Performance
+	// Max only.
+	Status *string
+	// Impressions over the window
+	Impressions int64
+	// Clicks over the window
+	Clicks int64
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`
+	CostMicros int64
+	// Google's conversions over the window. Fractional under data-driven
+	// attribution.
+	Conversions float64
+}
+
 type BadRequestError struct {
 	// HTTP status code
 	Code string
@@ -2525,6 +2598,46 @@ type CampaignAdStrength struct {
 	AssetGroups []*AdStrengthAssetGroup
 	// True when the campaign holds more than 50 ads or 50 asset groups and the
 	// extra ones are not listed.
+	Truncated bool
+}
+
+// CampaignAssetResults is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results method.
+type CampaignAssetResults struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string
+	// The Google view read: ad_group_ad_asset_view (Search, Demand Gen; one row
+	// per ad, asset and slot) or asset_group_asset (Performance Max; one row per
+	// asset group, asset and slot).
+	Source string
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. [asset_group_id, status] for
+	// ad_group_ad_asset_view; [ad_group_id, ad_id, performance_label,
+	// pinned_field, enabled] for asset_group_asset.
+	MissingFields []string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// The campaign's assets with activity in the window, by impressions
+	// descending; at most 200. Empty when nothing served.
+	Assets []*AssetResultRow
+	// True when the campaign had more than 200 rows in the window; `assets` holds
+	// the 200 with the most impressions.
 	Truncated bool
 }
 
@@ -4875,6 +4988,22 @@ type GetCampaignAdStrengthPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
+}
+
+// GetCampaignAssetResultsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results method.
+type GetCampaignAssetResultsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
 }
 
 // GetCampaignConversionPerformancePayload is the payload type of the

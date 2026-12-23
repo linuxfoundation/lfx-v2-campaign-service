@@ -2743,6 +2743,47 @@ type GetCampaignResultsByChannelResponseBody struct {
 	Channels []*ChannelResultRowResponseBody `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
 }
 
+// GetCampaignAssetResultsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body.
+type GetCampaignAssetResultsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType *string `form:"campaign_type,omitempty" json:"campaign_type,omitempty" xml:"campaign_type,omitempty"`
+	// The Google view read: ad_group_ad_asset_view (Search, Demand Gen; one row
+	// per ad, asset and slot) or asset_group_asset (Performance Max; one row per
+	// asset group, asset and slot).
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. [asset_group_id, status] for
+	// ad_group_ad_asset_view; [ad_group_id, ad_id, performance_label,
+	// pinned_field, enabled] for asset_group_asset.
+	MissingFields []string `form:"missing_fields,omitempty" json:"missing_fields,omitempty" xml:"missing_fields,omitempty"`
+	// The trailing days read, as requested
+	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
+	// First UTC day of the window, inclusive
+	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// The campaign's assets with activity in the window, by impressions
+	// descending; at most 200. Empty when nothing served.
+	Assets []*AssetResultRowResponseBody `form:"assets,omitempty" json:"assets,omitempty" xml:"assets,omitempty"`
+	// True when the campaign had more than 200 rows in the window; `assets` holds
+	// the 200 with the most impressions.
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
 // GetCampaignPlacementsResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
 // HTTP response body.
@@ -8609,6 +8650,79 @@ type GetCampaignResultsByChannelUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignAssetResultsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignAssetResultsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAssetResultsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignAssetResultsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignAssetResultsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignAssetResultsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAssetResultsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetCampaignAssetResultsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAssetResultsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignAssetResultsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAssetResultsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignAssetResultsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignAssetResultsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignAssetResultsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetCampaignPlacementsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -10266,6 +10380,57 @@ type ChannelResultRowResponseBody struct {
 	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
 	// Google's conversions on this network over the window. Fractional under
 	// data-driven attribution.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+}
+
+// AssetResultRowResponseBody is used to define fields on response body types.
+type AssetResultRowResponseBody struct {
+	// Google's asset id
+	AssetID *string `form:"asset_id,omitempty" json:"asset_id,omitempty" xml:"asset_id,omitempty"`
+	// Google's AssetType as sent (TEXT, IMAGE, YOUTUBE_VIDEO, ...). An open set.
+	AssetType *string `form:"asset_type,omitempty" json:"asset_type,omitempty" xml:"asset_type,omitempty"`
+	// The slot the asset serves in, Google's AssetFieldType as sent (HEADLINE,
+	// DESCRIPTION, LONG_HEADLINE, MARKETING_IMAGE, LOGO, YOUTUBE_VIDEO,
+	// BUSINESS_NAME, ...). An open set.
+	FieldType *string `form:"field_type,omitempty" json:"field_type,omitempty" xml:"field_type,omitempty"`
+	// The text of a text asset. ABSENT for other assets.
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// The asset's name. ABSENT when Google returned none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The full-size URL of an image asset. ABSENT for other assets.
+	ImageURL *string `form:"image_url,omitempty" json:"image_url,omitempty" xml:"image_url,omitempty"`
+	// The video id of a YouTube video asset. ABSENT for other assets.
+	YoutubeVideoID *string `form:"youtube_video_id,omitempty" json:"youtube_video_id,omitempty" xml:"youtube_video_id,omitempty"`
+	// Google's id of the ad group. ABSENT on Performance Max rows (named in
+	// `missing_fields`).
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// Google's id of the ad the asset serves in. ABSENT on Performance Max rows.
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// Google's id of the Performance Max asset group. ABSENT on Search and Demand
+	// Gen rows.
+	AssetGroupID *string `form:"asset_group_id,omitempty" json:"asset_group_id,omitempty" xml:"asset_group_id,omitempty"`
+	// Google's performance label for the asset in this ad (BEST, GOOD, LOW,
+	// LEARNING, PENDING, NOT_APPLICABLE, UNKNOWN, UNSPECIFIED; an open set).
+	// ABSENT on Performance Max rows: asset_group_asset has none at v26.
+	PerformanceLabel *string `form:"performance_label,omitempty" json:"performance_label,omitempty" xml:"performance_label,omitempty"`
+	// Where the asset is pinned (Google's ServedAssetFieldType, e.g. HEADLINE_1).
+	// ABSENT when it is not pinned, and on Performance Max rows.
+	PinnedField *string `form:"pinned_field,omitempty" json:"pinned_field,omitempty" xml:"pinned_field,omitempty"`
+	// Whether the asset is enabled in this ad. ABSENT on Performance Max rows (see
+	// `status`).
+	Enabled *bool `form:"enabled,omitempty" json:"enabled,omitempty" xml:"enabled,omitempty"`
+	// The asset's status in the asset group (ENABLED, PAUSED, ...). Performance
+	// Max only.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Impressions over the window
+	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Clicks over the window
+	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Google's conversions over the window. Fractional under data-driven
+	// attribution.
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 }
 
@@ -20041,6 +20206,122 @@ func NewGetCampaignResultsByChannelUnauthorized(body *GetCampaignResultsByChanne
 	return v
 }
 
+// NewGetCampaignAssetResultsCampaignAssetResultsOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-asset-results"
+// endpoint result from a HTTP "OK" response.
+func NewGetCampaignAssetResultsCampaignAssetResultsOK(body *GetCampaignAssetResultsResponseBody) *lfxv2campaignservicebriefs.CampaignAssetResults {
+	v := &lfxv2campaignservicebriefs.CampaignAssetResults{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		CampaignType:       *body.CampaignType,
+		Source:             *body.Source,
+		Days:               *body.Days,
+		WindowStart:        *body.WindowStart,
+		WindowEnd:          *body.WindowEnd,
+		Currency:           body.Currency,
+		ReadAt:             *body.ReadAt,
+		Truncated:          *body.Truncated,
+	}
+	v.MissingFields = make([]string, len(body.MissingFields))
+	for i, val := range body.MissingFields {
+		v.MissingFields[i] = val
+	}
+	v.Assets = make([]*lfxv2campaignservicebriefs.AssetResultRow, len(body.Assets))
+	for i, val := range body.Assets {
+		if val == nil {
+			v.Assets[i] = nil
+			continue
+		}
+		v.Assets[i] = unmarshalAssetResultRowResponseBodyToLfxv2campaignservicebriefsAssetResultRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignAssetResultsBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-campaign-asset-results endpoint BadRequest error.
+func NewGetCampaignAssetResultsBadRequest(body *GetCampaignAssetResultsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAssetResultsConflict builds a lfx-v2-campaign-service-briefs
+// service get-campaign-asset-results endpoint Conflict error.
+func NewGetCampaignAssetResultsConflict(body *GetCampaignAssetResultsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignAssetResultsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results endpoint
+// ServiceUnavailable error.
+func NewGetCampaignAssetResultsServiceUnavailable(body *GetCampaignAssetResultsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAssetResultsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results endpoint
+// InternalServerError error.
+func NewGetCampaignAssetResultsInternalServerError(body *GetCampaignAssetResultsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAssetResultsNotFound builds a lfx-v2-campaign-service-briefs
+// service get-campaign-asset-results endpoint NotFound error.
+func NewGetCampaignAssetResultsNotFound(body *GetCampaignAssetResultsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAssetResultsPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results endpoint
+// PayloadTooLarge error.
+func NewGetCampaignAssetResultsPayloadTooLarge(body *GetCampaignAssetResultsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignAssetResultsUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results endpoint
+// Unauthorized error.
+func NewGetCampaignAssetResultsUnauthorized(body *GetCampaignAssetResultsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetCampaignPlacementsCampaignPlacementsOK builds a
 // "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
 // result from a HTTP "OK" response.
@@ -23134,6 +23415,82 @@ func ValidateGetCampaignResultsByChannelResponseBody(body *GetCampaignResultsByC
 	for _, e := range body.Channels {
 		if e != nil {
 			if err2 := validateChannelResultRowResponseBody(e, "body.channels[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignAssetResultsResponseBody runs the validations defined on
+// GetCampaignAssetResultsResponseBody
+func ValidateGetCampaignAssetResultsResponseBody(body *GetCampaignAssetResultsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.CampaignType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_type", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.MissingFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_fields", "body"))
+	}
+	if body.Days == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("days", "body"))
+	}
+	if body.WindowStart == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_start", "body"))
+	}
+	if body.WindowEnd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_end", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Assets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("assets", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "google-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"google-ads"}))
+		}
+	}
+	if body.CampaignType != nil {
+		if !(*body.CampaignType == "SEARCH" || *body.CampaignType == "DEMAND_GEN" || *body.CampaignType == "PERFORMANCE_MAX") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.campaign_type", *body.CampaignType, []any{"SEARCH", "DEMAND_GEN", "PERFORMANCE_MAX"}))
+		}
+	}
+	if body.Source != nil {
+		if !(*body.Source == "ad_group_ad_asset_view" || *body.Source == "asset_group_asset") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"ad_group_ad_asset_view", "asset_group_asset"}))
+		}
+	}
+	if body.WindowStart != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_start", *body.WindowStart, goa.FormatDate))
+	}
+	if body.WindowEnd != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_end", *body.WindowEnd, goa.FormatDate))
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Assets {
+		if e != nil {
+			if err2 := validateAssetResultRowResponseBody(e, "body.assets[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -30260,6 +30617,95 @@ func ValidateGetCampaignResultsByChannelUnauthorizedResponseBody(body *GetCampai
 	return
 }
 
+// ValidateGetCampaignAssetResultsBadRequestResponseBody runs the validations
+// defined on GetCampaignAssetResultsBadRequestResponseBody
+func ValidateGetCampaignAssetResultsBadRequestResponseBody(body *GetCampaignAssetResultsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAssetResultsConflictResponseBody runs the validations
+// defined on GetCampaignAssetResultsConflictResponseBody
+func ValidateGetCampaignAssetResultsConflictResponseBody(body *GetCampaignAssetResultsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignAssetResultsServiceUnavailableResponseBody runs the
+// validations defined on GetCampaignAssetResultsServiceUnavailableResponseBody
+func ValidateGetCampaignAssetResultsServiceUnavailableResponseBody(body *GetCampaignAssetResultsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAssetResultsInternalServerErrorResponseBody runs the
+// validations defined on GetCampaignAssetResultsInternalServerErrorResponseBody
+func ValidateGetCampaignAssetResultsInternalServerErrorResponseBody(body *GetCampaignAssetResultsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAssetResultsNotFoundResponseBody runs the validations
+// defined on GetCampaignAssetResultsNotFoundResponseBody
+func ValidateGetCampaignAssetResultsNotFoundResponseBody(body *GetCampaignAssetResultsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAssetResultsPayloadTooLargeResponseBody runs the
+// validations defined on GetCampaignAssetResultsPayloadTooLargeResponseBody
+func ValidateGetCampaignAssetResultsPayloadTooLargeResponseBody(body *GetCampaignAssetResultsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignAssetResultsUnauthorizedResponseBody runs the validations
+// defined on GetCampaignAssetResultsUnauthorizedResponseBody
+func ValidateGetCampaignAssetResultsUnauthorizedResponseBody(body *GetCampaignAssetResultsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetCampaignPlacementsBadRequestResponseBody runs the validations
 // defined on GetCampaignPlacementsBadRequestResponseBody
 func ValidateGetCampaignPlacementsBadRequestResponseBody(body *GetCampaignPlacementsBadRequestResponseBody) (err error) {
@@ -33070,6 +33516,84 @@ func validateChannelResultRowResponseBody(body *ChannelResultRowResponseBody, pa
 	}
 	if body.Conversions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", path))
+	}
+	return
+}
+
+// ValidateAssetResultRowResponseBody runs the validations defined on
+// asset-result-row
+func ValidateAssetResultRowResponseBody(body *AssetResultRowResponseBody) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", "body"))
+	}
+	if body.AssetType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_type", "body"))
+	}
+	if body.FieldType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("field_type", "body"))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", "body"))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", "body"))
+	}
+	if body.CostMicros == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cost_micros", "body"))
+	}
+	if body.Conversions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", "body"))
+	}
+	if body.AssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.asset_id", *body.AssetID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.AdGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.AdID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_id", *body.AdID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.AssetGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.asset_group_id", *body.AssetGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// validateAssetResultRowResponseBody checks asset-result-row and reports
+// errors using the path supplied by its caller
+func validateAssetResultRowResponseBody(body *AssetResultRowResponseBody, path string) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", path))
+	}
+	if body.AssetType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_type", path))
+	}
+	if body.FieldType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("field_type", path))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", path))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", path))
+	}
+	if body.CostMicros == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cost_micros", path))
+	}
+	if body.Conversions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", path))
+	}
+	if body.AssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".asset_id", *body.AssetID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.AdGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.AdID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_id", *body.AdID, "^[1-9][0-9]{0,18}$"))
+	}
+	if body.AssetGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".asset_group_id", *body.AssetGroupID, "^[1-9][0-9]{0,18}$"))
 	}
 	return
 }
