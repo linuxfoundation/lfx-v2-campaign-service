@@ -318,6 +318,11 @@ positive placement, topic and keyword criteria on a Display ad group at create. 
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` defaults to `"false"` (C13, #1096) and gates the
+Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor` and
+`formatSetting`. Not yet probed. Only exactly `"true"` enables them; off, a create naming any of
+them is refused before anything upstream exists, synchronously from `PreflightCreate` too.
+
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` defaults to `"false"` (C11, #1085) and gates
 `googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
@@ -457,6 +462,12 @@ The read, `get-google-bid-strategy`, is not gated.
 answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
 resume honours an existing deliberate-pause record whatever the flag says.
 
+`GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` defaults to `"false"` (C17, #1111) and gates
+`toggle-google-ad-group-status`, one `adGroups:mutate` of ONE ad group's status. Not yet probed. Only
+exactly `"true"` enables it (`googleAdGroupStatusEnabled` in
+`internal/service/google_ad_group_status.go`); off, it answers 400 before Google is contacted. A
+campaign resume honours an existing ad group pause record whatever the flag says.
+
 `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` defaults to `"false"` (C18, #1060) and gates
 `update-google-locations`, one `campaignCriteria:mutate` of location removes and creates on a live
 Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call
@@ -487,6 +498,13 @@ PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`,
 probed. Only exactly `"true"` enables it, read per call (`googleAdsAdTextUpdateEnabled` in
 `internal/dispatch/googleads_ad_text.go`); off, the PUT answers 400 before Google is contacted. The
 read, `get-google-ad-text`, is not gated.
+
+`GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED` defaults to `"false"` (C30 part 2, #1098) and gates
+`change-google-recommendation`, one `recommendations:apply` (KEYWORD only, no bid, also gated by
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED`) or `recommendations:dismiss` on a live Google Ads campaign. Not yet
+probed. Only exactly `"true"` enables it, read per call (`googleAdsRecommendationsApplyEnabled` in
+`internal/dispatch/googleads_recommendation_change.go`); off, the POST answers 400 before Google is
+contacted. The read, `get-campaign-recommendations`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

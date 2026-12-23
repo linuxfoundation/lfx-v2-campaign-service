@@ -707,6 +707,14 @@ func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, mod
 	return &model.CampaignAssetResults{}, nil
 }
 
+// WriteGoogleRecommendation (#1098 part 2).
+func (d upstreamCapableDispatcher) WriteGoogleRecommendation(context.Context, string, model.Provider, *model.Campaign, model.GoogleRecommendationChange) (*model.GoogleRecommendationChangeResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleRecommendationChangeResult{}, nil
+}
+
 // ReadRecommendations (#1098).
 func (d upstreamCapableDispatcher) ReadRecommendations(context.Context, string, model.Provider, *model.Campaign) (*model.CampaignRecommendations, error) {
 	if d.err != nil {
@@ -769,6 +777,14 @@ func (d upstreamCapableDispatcher) ToggleGoogleAdStatus(context.Context, string,
 		return nil, d.err
 	}
 	return &model.GoogleAdStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// ToggleGoogleAdGroupStatus (#1111).
+func (d upstreamCapableDispatcher) ToggleGoogleAdGroupStatus(context.Context, string, model.Provider, *model.Campaign, string, string, MetaAdSetBeforeWrite) (*model.GoogleAdGroupStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdGroupStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
 // ListGoogleAds (#1021).
@@ -1399,6 +1415,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "write google recommendation",
+			op:   opWriteGoogleRecommendation,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleRecommendation(ctx, "p1", platform, campaign, model.GoogleRecommendationChange{})
+				return err
+			},
+		},
+		{
 			name: "read recommendations",
 			op:   opReadRecommendations,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1451,6 +1475,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opToggleGoogleAdStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ToggleGoogleAdStatus(ctx, "p1", platform, campaign, "11", "21", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			name: "toggle google ad group status",
+			op:   opToggleGoogleAdGroupStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleGoogleAdGroupStatus(ctx, "p1", platform, campaign, "11", model.MetaAdSetStatusPaused, nil)
 				return err
 			},
 		},

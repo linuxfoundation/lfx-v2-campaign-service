@@ -84,6 +84,7 @@ type Endpoints struct {
 	UpdateGoogleBidStrategy          goa.Endpoint
 	ListGoogleAds                    goa.Endpoint
 	ToggleGoogleAdStatus             goa.Endpoint
+	ToggleGoogleAdGroupStatus        goa.Endpoint
 	GetGoogleLocations               goa.Endpoint
 	UpdateGoogleLocations            goa.Endpoint
 	GetGoogleCampaignAssets          goa.Endpoint
@@ -99,6 +100,7 @@ type Endpoints struct {
 	GetCampaignAssetResults          goa.Endpoint
 	GetCampaignPlacements            goa.Endpoint
 	GetCampaignRecommendations       goa.Endpoint
+	ChangeGoogleRecommendation       goa.Endpoint
 	GetGoogleCampaignNegatives       goa.Endpoint
 	RemoveGoogleNegativeKeywords     goa.Endpoint
 	ChangeGoogleSharedNegativeLists  goa.Endpoint
@@ -178,6 +180,7 @@ func NewEndpoints(s Service) *Endpoints {
 		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyEndpoint(s, a.JWTAuth),
 		ListGoogleAds:                    NewListGoogleAdsEndpoint(s, a.JWTAuth),
 		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusEndpoint(s, a.JWTAuth),
+		ToggleGoogleAdGroupStatus:        NewToggleGoogleAdGroupStatusEndpoint(s, a.JWTAuth),
 		GetGoogleLocations:               NewGetGoogleLocationsEndpoint(s, a.JWTAuth),
 		UpdateGoogleLocations:            NewUpdateGoogleLocationsEndpoint(s, a.JWTAuth),
 		GetGoogleCampaignAssets:          NewGetGoogleCampaignAssetsEndpoint(s, a.JWTAuth),
@@ -193,6 +196,7 @@ func NewEndpoints(s Service) *Endpoints {
 		GetCampaignAssetResults:          NewGetCampaignAssetResultsEndpoint(s, a.JWTAuth),
 		GetCampaignPlacements:            NewGetCampaignPlacementsEndpoint(s, a.JWTAuth),
 		GetCampaignRecommendations:       NewGetCampaignRecommendationsEndpoint(s, a.JWTAuth),
+		ChangeGoogleRecommendation:       NewChangeGoogleRecommendationEndpoint(s, a.JWTAuth),
 		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesEndpoint(s, a.JWTAuth),
 		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsEndpoint(s, a.JWTAuth),
 		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsEndpoint(s, a.JWTAuth),
@@ -270,6 +274,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.UpdateGoogleBidStrategy = m(e.UpdateGoogleBidStrategy)
 	e.ListGoogleAds = m(e.ListGoogleAds)
 	e.ToggleGoogleAdStatus = m(e.ToggleGoogleAdStatus)
+	e.ToggleGoogleAdGroupStatus = m(e.ToggleGoogleAdGroupStatus)
 	e.GetGoogleLocations = m(e.GetGoogleLocations)
 	e.UpdateGoogleLocations = m(e.UpdateGoogleLocations)
 	e.GetGoogleCampaignAssets = m(e.GetGoogleCampaignAssets)
@@ -285,6 +290,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetCampaignAssetResults = m(e.GetCampaignAssetResults)
 	e.GetCampaignPlacements = m(e.GetCampaignPlacements)
 	e.GetCampaignRecommendations = m(e.GetCampaignRecommendations)
+	e.ChangeGoogleRecommendation = m(e.ChangeGoogleRecommendation)
 	e.GetGoogleCampaignNegatives = m(e.GetGoogleCampaignNegatives)
 	e.RemoveGoogleNegativeKeywords = m(e.RemoveGoogleNegativeKeywords)
 	e.ChangeGoogleSharedNegativeLists = m(e.ChangeGoogleSharedNegativeLists)
@@ -1873,6 +1879,30 @@ func NewToggleGoogleAdStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) 
 	}
 }
 
+// NewToggleGoogleAdGroupStatusEndpoint returns an endpoint function that calls
+// the method "toggle-google-ad-group-status" of service
+// "lfx-v2-campaign-service-briefs".
+func NewToggleGoogleAdGroupStatusEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ToggleGoogleAdGroupStatusPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ToggleGoogleAdGroupStatus(ctx, p)
+	}
+}
+
 // NewGetGoogleLocationsEndpoint returns an endpoint function that calls the
 // method "get-google-locations" of service "lfx-v2-campaign-service-briefs".
 func NewGetGoogleLocationsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
@@ -2224,6 +2254,30 @@ func NewGetCampaignRecommendationsEndpoint(s Service, authJWTFn security.AuthJWT
 			return nil, err
 		}
 		return s.GetCampaignRecommendations(ctx, p)
+	}
+}
+
+// NewChangeGoogleRecommendationEndpoint returns an endpoint function that
+// calls the method "change-google-recommendation" of service
+// "lfx-v2-campaign-service-briefs".
+func NewChangeGoogleRecommendationEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ChangeGoogleRecommendationPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ChangeGoogleRecommendation(ctx, p)
 	}
 }
 

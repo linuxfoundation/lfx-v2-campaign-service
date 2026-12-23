@@ -656,11 +656,21 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 
 	// The ads: none, or one responsive display ad, on a group with a creative; none on a group
 	// without; and at least one missing.
+	// The colour and format fields (C13) are read only when a group's creative sets them, so a
+	// brief without them sends the read it always has.
+	optionFields := ""
+	for _, g := range pf.displayGroups {
+		if g.creative.options.colorsOrFormatSet() {
+			optionFields = "ad_group_ad.ad.responsive_display_ad.main_color, ad_group_ad.ad.responsive_display_ad.accent_color, " +
+				"ad_group_ad.ad.responsive_display_ad.allow_flexible_color, ad_group_ad.ad.responsive_display_ad.format_setting, "
+			break
+		}
+	}
 	ads, err := resumeSearch[resumeAdRow](ctx, c, "ads of campaign "+campaignID,
 		"SELECT campaign.id, ad_group.id, ad_group_ad.ad.id, ad_group_ad.ad.type, ad_group_ad.ad.final_urls, ad_group_ad.ad.final_mobile_urls, "+
 			"ad_group_ad.ad.responsive_display_ad.headlines, ad_group_ad.ad.responsive_display_ad.long_headline, "+
 			"ad_group_ad.ad.responsive_display_ad.descriptions, ad_group_ad.ad.responsive_display_ad.business_name, "+
-			"ad_group_ad.ad.responsive_display_ad.call_to_action_text, ad_group_ad.status "+
+			"ad_group_ad.ad.responsive_display_ad.call_to_action_text, "+optionFields+"ad_group_ad.status "+
 			"FROM ad_group_ad WHERE campaign.id = "+campaignID+" AND ad_group_ad.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -933,7 +943,7 @@ func displayAdDiffers(finalURLs, mobileURLs []string, got responsiveDisplayAdInf
 		got.CallToActionText != want.callToActionText:
 		return "carries other text than this brief's creative"
 	}
-	return ""
+	return displayOptionsDiffer(got, want.options)
 }
 
 // resumeFrequencyCapRow is one row of the resume's campaign frequency-cap read (G13).
