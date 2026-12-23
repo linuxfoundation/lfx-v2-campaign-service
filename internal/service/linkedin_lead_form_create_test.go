@@ -121,7 +121,7 @@ func (leadFormUnconfirmedErr) Error() string     { return "may have applied" }
 func (leadFormUnconfirmedErr) Unconfirmed() bool { return true }
 
 // An unconfirmed outcome is a 503 saying the form may exist; a definite refusal is a 400 with
-// only LinkedIn's status and reason.
+// only LinkedIn's status and reason; LinkedIn's 403 is a 400 naming the permission and role (#1084).
 func TestCreateLinkedinAdsLeadForm_ErrorMapping(t *testing.T) {
 	t.Setenv(constants.EnvLinkedInAdsLeadFormCreateEnabled, "true")
 	for _, tc := range []struct {
@@ -132,6 +132,7 @@ func TestCreateLinkedinAdsLeadForm_ErrorMapping(t *testing.T) {
 	}{
 		{"unconfirmed", leadFormUnconfirmedErr{}, "503", "may have been created"},
 		{"refused", upstreamRefusal{status: 422, reason: "INVALID_VALUE"}, "400", "linkedin refused the lead form (HTTP 422): INVALID_VALUE"},
+		{"forbidden", upstreamRefusal{status: 403, reason: "ACCESS_DENIED"}, "400", "needs rw_ads and its member an ad account role other than VIEWER"},
 		{"invalid draft", linkedin.ErrLeadFormDraftInvalid, "400", "the lead form is not valid"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

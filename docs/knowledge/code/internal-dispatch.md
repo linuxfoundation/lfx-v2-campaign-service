@@ -1439,6 +1439,12 @@ refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. 
 (`WriteBid`) needs no flag: it keys on MANUAL_CPC and one recorded ad group, so it works on a
 one-group Display campaign and refuses several. `googleads_display_manual_cpc_test.go` pins both.
 
+`GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED` (C25, #1088; `googleAdsDisplayContentTargetingEnabled`)
+is passed to the client as `CampaignInput.DisplayContentTargeting`, whose preflight refuses
+`displayPlacements`, `displayTopics` and `displayKeywords` unless it is exactly `"true"`. The three
+are not account resources, so the marketing-ops gate leaves them ungated.
+`googleads_display_content_targeting_test.go` pins both states.
+
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (C10, #1010; `googleAdsPMaxAgeExclusionsEnabled`) is also
 passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends
 `excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.

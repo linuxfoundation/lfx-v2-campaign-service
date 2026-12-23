@@ -1214,6 +1214,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `googleAdsConfig.displayPlacements`, `displayTopics`
+  and `displayKeywords` on a Display create (C25, #1088): positive placement,
+  topic and contextual keyword criteria on the Display ad group. Only the exact
+  value `true` enables it; anything else refuses the three before the budget.
+  The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once the probe on #1088 passes.
 - `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.excludedAgeRanges` on a Performance Max
   create (C10, #1010), sent as negative age range campaign criteria. Gender
