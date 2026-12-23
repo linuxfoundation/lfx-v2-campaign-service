@@ -25,9 +25,12 @@ import (
 // ownership by the campaign and the connection's account) runs BEFORE the write, the write is sent
 // at most once, a nil error carries APPLIED or ALREADY_IN_STATE, an unknown outcome is an error
 // implementing Unconfirmed() bool, and beforeWrite runs at most once, right before the write,
-// never on ALREADY_IN_STATE. kind is model.RedditEntityAdGroup or model.RedditEntityAd.
+// never on ALREADY_IN_STATE. kind is model.RedditEntityAdGroup or model.RedditEntityAd. expected,
+// when non-empty (#910), is the configured_status the caller last saw: when the pre-write read
+// reports another, the toggler returns domain.ErrRedditEntityStatusChanged BEFORE beforeWrite and
+// sends nothing; empty skips that check.
 type RedditEntityStatusToggler interface {
-	ToggleRedditEntityStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, kind, id, status string, beforeWrite MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error)
+	ToggleRedditEntityStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, kind, id, status, expected string, beforeWrite MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error)
 }
 
 // SupportsRedditEntityToggle reports whether platform's dispatcher implements
@@ -43,7 +46,7 @@ func (o *Orchestrator) SupportsRedditEntityToggle(platform model.Provider) bool 
 
 // ToggleRedditEntityStatus pauses or resumes one ad group or ad through the dispatcher's
 // RedditEntityStatusToggler, under the campaign toggle's total deadline.
-func (o *Orchestrator) ToggleRedditEntityStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, kind, id, status string, beforeWrite MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
+func (o *Orchestrator) ToggleRedditEntityStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, kind, id, status, expected string, beforeWrite MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {
 		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrRedditEntityStatusUnsupported, platform)
@@ -58,7 +61,7 @@ func (o *Orchestrator) ToggleRedditEntityStatus(ctx context.Context, projectID s
 	callCtx, cancel := context.WithTimeout(ctx, toggleCallTimeout)
 	defer cancel()
 	start := time.Now()
-	res, terr := toggler.ToggleRedditEntityStatus(callCtx, projectID, platform, campaign, kind, id, status, beforeWrite)
+	res, terr := toggler.ToggleRedditEntityStatus(callCtx, projectID, platform, campaign, kind, id, status, expected, beforeWrite)
 	// One literal constant per call site: the metrics test resolves each recordUpstream token.
 	if kind == model.RedditEntityAdGroup {
 		o.recordUpstream(ctx, platform, opToggleRedditAdGroupStatus, start, terr)
@@ -93,12 +96,12 @@ func redditEntityPauseRecord(kind, id string, paused bool) metaPauseRecord {
 
 // ToggleRedditAdGroupStatus pauses or resumes ONE recorded ad group of a Reddit campaign (cs#900).
 func (s *BriefService) ToggleRedditAdGroupStatus(ctx context.Context, p *briefs.ToggleRedditAdGroupStatusPayload) (*briefs.RedditEntityStatusChange, error) {
-	return s.toggleRedditEntityStatus(ctx, model.RedditEntityAdGroup, p.ProjectID, p.BriefID, p.CampaignID, p.AdGroupID, p.Status, p.IfMatch)
+	return s.toggleRedditEntityStatus(ctx, model.RedditEntityAdGroup, p.ProjectID, p.BriefID, p.CampaignID, p.AdGroupID, p.Status, p.ExpectedStatus, p.IfMatch)
 }
 
 // ToggleRedditAdStatus pauses or resumes ONE recorded ad of a Reddit campaign (cs#900).
 func (s *BriefService) ToggleRedditAdStatus(ctx context.Context, p *briefs.ToggleRedditAdStatusPayload) (*briefs.RedditEntityStatusChange, error) {
-	return s.toggleRedditEntityStatus(ctx, model.RedditEntityAd, p.ProjectID, p.BriefID, p.CampaignID, p.AdID, p.Status, p.IfMatch)
+	return s.toggleRedditEntityStatus(ctx, model.RedditEntityAd, p.ProjectID, p.BriefID, p.CampaignID, p.AdID, p.Status, p.ExpectedStatus, p.IfMatch)
 }
 
 // toggleRedditEntityStatus is ToggleMetaAdStatus for one Reddit ad group or ad (cs#900): the same
@@ -108,7 +111,10 @@ func (s *BriefService) ToggleRedditAdStatus(ctx context.Context, p *briefs.Toggl
 //   - SET (the id added) before the pause is sent, or after ALREADY_IN_STATE;
 //   - WITHDRAWN only when that write definitely changed nothing;
 //   - CLEARED (the id removed) only by a CONFIRMED resume here.
-func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, projectID, briefID, campaignID, entityID, status string, ifMatch *string) (*briefs.RedditEntityStatusChange, error) {
+//
+// expectedStatus (#910, optional) is checked by the toggler against its pre-write read, before
+// beforeWrite: a mismatch is ErrRedditEntityStatusChanged with no record write and nothing sent.
+func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, projectID, briefID, campaignID, entityID, status string, expectedStatus, ifMatch *string) (*briefs.RedditEntityStatusChange, error) {
 	noun := redditAdLeverNoun
 	if kind == model.RedditEntityAdGroup {
 		noun = redditAdGroupLever
@@ -126,6 +132,13 @@ func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, proje
 	}
 	if status != model.MetaAdSetStatusActive && status != model.MetaAdSetStatusPaused {
 		return nil, &briefs.BadRequestError{Code: "400", Message: "status must be 'ACTIVE' or 'PAUSED'"}
+	}
+	expected := ""
+	if expectedStatus != nil {
+		expected = *expectedStatus
+		if expected != model.MetaAdSetStatusActive && expected != model.MetaAdSetStatusPaused {
+			return nil, &briefs.BadRequestError{Code: "400", Message: "expected_status must be 'ACTIVE' or 'PAUSED'"}
+		}
 	}
 	existing, gerr := campaignRepo.GetCampaign(ctx, projectID, briefID, campaignID)
 	if gerr != nil {
@@ -193,9 +206,9 @@ func (s *BriefService) toggleRedditEntityStatus(ctx context.Context, kind, proje
 		}
 	}
 	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID,
-		"entity", kind, "entity_id", entityID, "requested_status", status}
+		"entity", kind, "entity_id", entityID, "requested_status", status, "expected_status", expected}
 
-	res, terr := orch.ToggleRedditEntityStatus(ctx, projectID, existing.Platform, existing, kind, entityID, status, beforeWrite)
+	res, terr := orch.ToggleRedditEntityStatus(ctx, projectID, existing.Platform, existing, kind, entityID, status, expected, beforeWrite)
 	if terr != nil {
 		var unconfirmed interface{ Unconfirmed() bool }
 		if errors.As(terr, &unconfirmed) && unconfirmed.Unconfirmed() {
@@ -300,6 +313,9 @@ func (s *BriefService) classifyRedditEntityError(ctx context.Context, n metaLeve
 	case errors.Is(aerr, domain.ErrRedditEntityNotInCampaign):
 		slog.WarnContext(ctx, "reddit entity refused: Reddit does not report it under this campaign", append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.ConflictError{Code: "409", Message: "Reddit does not report the " + n.one + " under this campaign as this service recorded it" + nothing}
+	case errors.Is(aerr, domain.ErrRedditEntityStatusChanged):
+		slog.InfoContext(ctx, "reddit entity toggle refused: its configured_status is not the one the caller expected", append(logFields, "error", safeErrSummary(aerr))...)
+		return &briefs.ConflictError{Code: "409", Message: "the " + n.one + "'s status on Reddit is not the expected_status this call sent — it changed after you read it; re-read list-reddit-campaign-entities and decide again" + nothing}
 	case errors.Is(aerr, domain.ErrRedditEntityUnwritable):
 		return &briefs.ConflictError{Code: "409", Message: "the " + n.one + " is archived or deleted on Reddit, so its status cannot be changed" + nothing}
 	case errors.Is(aerr, domain.ErrStoredPlatformIDInvalid):

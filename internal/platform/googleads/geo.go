@@ -531,6 +531,8 @@ type campaignCriterionCreate struct {
 	Gender      *genderInfo     `json:"gender,omitempty"`
 	// ContentLabel is a content label exclusion (G15), always sent with Negative.
 	ContentLabel *contentLabelInfo `json:"contentLabel,omitempty"`
+	// Webpage is a Performance Max URL exclusion (C11, #1085), always sent with Negative.
+	Webpage *webpageInfo `json:"webpage,omitempty"`
 }
 
 // adGroupCriterionLocationCreate is the create payload for

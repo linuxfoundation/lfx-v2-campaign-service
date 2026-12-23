@@ -199,6 +199,8 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.UpdateGoogleCampaignAssets(),
 			brHTTP.GetGoogleSearchThemes(),
 			brHTTP.UpdateGoogleSearchThemes(),
+			brHTTP.GetGoogleAdSchedules(),
+			brHTTP.UpdateGoogleAdSchedules(),
 			brHTTP.GetCampaignConversionsByAction(),
 			brHTTP.GetCampaignResultsByChannel(),
 			brHTTP.GetCampaignAssetResults(),

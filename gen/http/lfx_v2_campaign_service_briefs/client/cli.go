@@ -2574,10 +2574,15 @@ func BuildToggleRedditAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleReddi
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"expected_status\": \"ACTIVE\",\n      \"status\": \"ACTIVE\"\n   }'")
 		}
 		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if body.ExpectedStatus != nil {
+			if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -2639,7 +2644,8 @@ func BuildToggleRedditAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleReddi
 		}
 	}
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload{
-		Status: body.Status,
+		Status:         body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -2663,10 +2669,15 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdStatusBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"expected_status\": \"ACTIVE\",\n      \"status\": \"ACTIVE\"\n   }'")
 		}
 		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if body.ExpectedStatus != nil {
+			if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -2728,7 +2739,8 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 		}
 	}
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload{
-		Status: body.Status,
+		Status:         body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -5149,6 +5161,145 @@ func BuildUpdateGoogleSearchThemesPayload(lfxV2CampaignServiceBriefsUpdateGoogle
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.AssetGroupID = assetGroupID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildGetGoogleAdSchedulesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-google-ad-schedules endpoint from CLI
+// flags.
+func BuildGetGoogleAdSchedulesPayload(lfxV2CampaignServiceBriefsGetGoogleAdSchedulesProjectID *string, lfxV2CampaignServiceBriefsGetGoogleAdSchedulesBriefID *string, lfxV2CampaignServiceBriefsGetGoogleAdSchedulesCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleAdSchedulesBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleAdSchedulesPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdSchedulesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetGoogleAdSchedulesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdSchedulesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetGoogleAdSchedulesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdSchedulesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetGoogleAdSchedulesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdSchedulesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetGoogleAdSchedulesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetGoogleAdSchedulesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildUpdateGoogleAdSchedulesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs update-google-ad-schedules endpoint from CLI
+// flags.
+func BuildUpdateGoogleAdSchedulesPayload(lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBody *string, lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesProjectID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBriefID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesCampaignID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBearerToken *string) (*lfxv2campaignservicebriefs.UpdateGoogleAdSchedulesPayload, error) {
+	var err error
+	var body UpdateGoogleAdSchedulesRequestBody
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ad_schedules\": [\n         {\n            \"bid_modifier\": 1.2,\n            \"day_of_week\": \"MONDAY\",\n            \"end_hour\": 17,\n            \"end_minute\": 0,\n            \"start_hour\": 9,\n            \"start_minute\": 0\n         },\n         {\n            \"bid_modifier\": 1.2,\n            \"day_of_week\": \"MONDAY\",\n            \"end_hour\": 17,\n            \"end_minute\": 0,\n            \"start_hour\": 9,\n            \"start_minute\": 0\n         },\n         {\n            \"bid_modifier\": 1.2,\n            \"day_of_week\": \"MONDAY\",\n            \"end_hour\": 17,\n            \"end_minute\": 0,\n            \"start_hour\": 9,\n            \"start_minute\": 0\n         }\n      ],\n      \"clear_ad_schedules\": false\n   }'")
+		}
+		if len(body.AdSchedules) > 42 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_schedules", body.AdSchedules, len(body.AdSchedules), 42, false))
+		}
+		for _, e := range body.AdSchedules {
+			if e != nil {
+				if err2 := validateGoogleAdScheduleIntervalRequestBody(e, "body.ad_schedules[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsUpdateGoogleAdSchedulesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.UpdateGoogleAdSchedulesPayload{
+		ClearAdSchedules: body.ClearAdSchedules,
+	}
+	if body.AdSchedules != nil {
+		v.AdSchedules = make([]*lfxv2campaignservicebriefs.GoogleAdScheduleInterval, len(body.AdSchedules))
+		for i, val := range body.AdSchedules {
+			if val == nil {
+				v.AdSchedules[i] = nil
+				continue
+			}
+			v.AdSchedules[i] = marshalGoogleAdScheduleIntervalRequestBodyToLfxv2campaignservicebriefsGoogleAdScheduleInterval(val)
+		}
+	}
+	{
+		var zero bool
+		if v.ClearAdSchedules == zero {
+			v.ClearAdSchedules = false
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 
 	return v, nil

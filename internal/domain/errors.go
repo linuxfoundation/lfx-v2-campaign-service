@@ -783,6 +783,21 @@ var (
 	// the change needs. Mapped to 409.
 	ErrGoogleLocationsUnwritable = errors.New("the campaign's locations could not be changed")
 
+	// ErrGoogleAdSchedulesUnsupported indicates the campaign's platform has no ad schedule read or
+	// change (C18, #1079: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrGoogleAdSchedulesUnsupported = errors.New("ad schedule changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleAdSchedulesRejected indicates a requested ad schedule change was refused and the
+	// campaign was NOT changed: by the deployment gate, by the create path's ad schedule rules, or
+	// by Google's definite refusal. Mapped to 400.
+	ErrGoogleAdSchedulesRejected = errors.New("the requested ad schedule was rejected")
+
+	// ErrGoogleAdSchedulesUnwritable indicates the campaign's ad schedule cannot be changed through
+	// this service and was NOT changed: it was adopted, is removed, is a channel the create path
+	// does not make, holds an interval that is not ENABLED, or Google did not report what the
+	// change needs. Mapped to 409.
+	ErrGoogleAdSchedulesUnwritable = errors.New("the campaign's ad schedule could not be changed")
+
 	// ErrGoogleAssetsUnsupported indicates the campaign's platform has no sitelink, callout or
 	// snippet read or change (C19, #1069: Google Ads only). The platform is never contacted; 400.
 	ErrGoogleAssetsUnsupported = errors.New("asset changes are supported for Google Ads campaigns only")
@@ -1003,6 +1018,13 @@ var (
 	// ErrRedditEntityUnwritable indicates the ad group or ad is ARCHIVED or DELETED on Reddit, so a
 	// pause/resume cannot address it. Nothing was changed; mapped to 409 (cs#900).
 	ErrRedditEntityUnwritable = errors.New("the ad group's or ad's status cannot be changed")
+
+	// ErrRedditEntityStatusChanged refuses a per-entity Reddit status change whose caller sent
+	// expected_status (#910) when Reddit reports another configured_status: the entity changed
+	// after the caller's read, so a call meant only to set or clear the deliberate-pause record
+	// would become a real write. Decided by the pre-write read, before the record or Reddit is
+	// written; mapped to 409.
+	ErrRedditEntityStatusChanged = errors.New("reddit reports another configured_status than the caller expected")
 
 	// ErrRedditAdCreativeUnsupported indicates a creative change of one ad (cs#945) on a campaign
 	// whose platform has no such lever. Decided before any connection work; mapped to 400.
