@@ -176,6 +176,11 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.SearchRedditAdsTargeting = refuseMalformedQuery(
 		&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage},
 		encodeRedditTargetingErr, connServer.SearchRedditAdsTargeting)
+	// The Meta audience read (#1003): r.URL.Query() drops a `dimensions` value with an invalid escape,
+	// so the read would run the default breakdowns, or only the values that did parse.
+	connServer.GetMetaAdsAudience = refuseMalformedQuery(
+		&connsvc.BadRequestError{Code: "400", Message: malformedQueryMessage},
+		connsvcsvr.EncodeGetMetaAdsAudienceError(nonEchoingResponseEncoder, nil), connServer.GetMetaAdsAudience)
 	// The Reddit retargeting audience create (#947) answers "not supported" while its flag is off
 	// whatever the body holds. The generated handler decodes and validates the body before the
 	// service runs, so without this gate `{}` or an unknown type would get a validation error

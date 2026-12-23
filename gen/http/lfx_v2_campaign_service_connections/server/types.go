@@ -1157,10 +1157,11 @@ type ListMicrosoftAdsConversionGoalsResponseBody struct {
 type GetMetaAdsAudienceResponseBody struct {
 	// The reporting window these counters cover
 	Window string `form:"window" json:"window" xml:"window"`
-	// Every bucket across both breakdowns, discriminated by `dimension`. Ordered
-	// by dimension (age_gender, then placement) then impressions descending.
+	// Every bucket across the breakdowns read, discriminated by `dimension`.
+	// Ordered by dimension (the requested `dimensions` order; age_gender, then
+	// placement, by default) then impressions descending.
 	Buckets []*MetaAdsAudienceBucketResponseBody `form:"buckets" json:"buckets" xml:"buckets"`
-	// How many buckets are in `buckets`, across both dimensions. Each dimension
+	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing any counter across
 	// dimensions double-counts it — total within one dimension only.
 	BucketCount int `form:"bucket_count" json:"bucket_count" xml:"bucket_count"`
@@ -8533,7 +8534,8 @@ type MicrosoftAdsConversionGoalResponseBody struct {
 // types.
 type MetaAdsAudienceBucketResponseBody struct {
 	// Which breakdown this bucket belongs to: age_gender (Meta's combined
-	// age,gender breakdown) or placement (publisher_platform,platform_position)
+	// age,gender breakdown), placement (publisher_platform,platform_position),
+	// country, region, device (Meta's device_platform) or hour (hour of day)
 	Dimension string `form:"dimension" json:"dimension" xml:"dimension"`
 	// Meta's age bucket, verbatim (e.g. 25-34, 65+, Unknown). Present only on
 	// age_gender buckets.
@@ -8547,6 +8549,11 @@ type MetaAdsAudienceBucketResponseBody struct {
 	// Meta's placement within the publisher platform, verbatim (e.g. feed,
 	// instagram_stories). Present only on placement buckets.
 	PlatformPosition *string `form:"platform_position,omitempty" json:"platform_position,omitempty" xml:"platform_position,omitempty"`
+	// The segment of a country, region, device or hour bucket (#1003), verbatim
+	// from Meta: a country code, a region name, a device platform (e.g.
+	// mobile_app, desktop), or an hour of the day in the ad account's time zone
+	// (e.g. 09:00:00 - 09:59:59). Present only on those buckets.
+	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// Impressions over the window
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
 	// Clicks over the window
@@ -19386,10 +19393,11 @@ func NewListMicrosoftAdsConversionGoalsPayload(projectID string, bearerToken *st
 
 // NewGetMetaAdsAudiencePayload builds a lfx-v2-campaign-service-connections
 // service get-meta-ads-audience endpoint payload.
-func NewGetMetaAdsAudiencePayload(projectID string, window *string, bearerToken *string) *lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload {
+func NewGetMetaAdsAudiencePayload(projectID string, window *string, dimensions []string, bearerToken *string) *lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload {
 	v := &lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v
