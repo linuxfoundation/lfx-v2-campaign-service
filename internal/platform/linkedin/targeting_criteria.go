@@ -125,6 +125,10 @@ type targetingFacet struct {
 	// (LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED) is on; with it off they are unknown, and the
 	// dispatcher refuses them by name before any request.
 	searchGated bool
+	// listGated facets (#1047) are accepted only where the caller's deployment gate
+	// (LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED) is on, exactly like searchGated ones; LinkedIn
+	// recommends its adTargetingFacet list finder for them, which ListTargetingEntities runs.
+	listGated bool
 }
 
 var targetingFacets = map[string]targetingFacet{
@@ -155,6 +159,50 @@ var targetingFacets = map[string]targetingFacet{
 	FacetTitlesPast:        {pattern: regexp.MustCompile(`^urn:li:title:` + numericIDTail + `$`), searchGated: true, max: maxFacetValues, shape: "urn:li:title:<id>"},
 	FacetEmployersPast:     {pattern: organizationURNRE, searchGated: true, max: maxFacetValues, shape: "urn:li:organization:<id>"},
 	FacetFollowedCompanies: {pattern: organizationURNRE, searchGated: true, max: maxFacetValues, shape: "urn:li:organization:<id>"},
+	// Member behaviors, buyer groups, company category and company growth rate (#1047, LC9 part
+	// 2): value shapes from "Targeting Criteria Facet URNs" (li-lms-2026-11); none is on the
+	// include-only list. buyerGroups needs version 202603 or later (this service sends 202611).
+	FacetMemberBehaviors: {pattern: regexp.MustCompile(`^urn:li:memberBehavior:` + numericIDTail + `$`), listGated: true, max: maxFacetValues, shape: "urn:li:memberBehavior:<id>"},
+	FacetBuyerGroups:     {pattern: regexp.MustCompile(`^urn:li:standardizedProductCategory:` + numericIDTail + `$`), listGated: true, max: maxFacetValues, shape: "urn:li:standardizedProductCategory:<id>"},
+	FacetCompanyCategory: {pattern: regexp.MustCompile(`^urn:li:organizationRankingList:` + numericIDTail + `$`), listGated: true, max: maxFacetValues, shape: "urn:li:organizationRankingList:<id>"},
+	FacetGrowthRate:      {enum: growthRateValues, listGated: true, max: len(growthRateValues), shape: "one of LinkedIn's growthRate values, e.g. urn:li:growthRate:(3,10)"},
+}
+
+// The list-based facets (#1047), gated by LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED.
+const (
+	FacetMemberBehaviors = "memberBehaviors"
+	FacetBuyerGroups     = "buyerGroups"
+	FacetCompanyCategory = "companyCategory"
+	FacetGrowthRate      = "growthRate"
+)
+
+// growthRateValues are LinkedIn's company growth rate ranges, in percent ("Targeting Criteria
+// Facet URNs"); 2147483647 is its "no limit".
+var growthRateValues = []string{
+	"urn:li:growthRate:(-2147483647,0)",
+	"urn:li:growthRate:(0,3)",
+	"urn:li:growthRate:(3,10)",
+	"urn:li:growthRate:(10,20)",
+	"urn:li:growthRate:(20,2147483647)",
+}
+
+// ListTargetingFacetKeys lists, sorted, the facets (#1047) that
+// LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED gates.
+func ListTargetingFacetKeys() []string {
+	keys := make([]string, 0, 4)
+	for k, f := range targetingFacets {
+		if f.listGated {
+			keys = append(keys, k)
+		}
+	}
+	sort.Strings(keys)
+	return keys
+}
+
+// ListTargetingFacetsUsed returns, sorted and once each, the list-gated facets (#1047) t names
+// under include or exclude; nil when t is nil or names none.
+func ListTargetingFacetsUsed(t *Targeting) []string {
+	return facetsUsed(t, func(f targetingFacet) bool { return f.listGated })
 }
 
 // The search-based facets (#1015), gated by LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED.
@@ -243,22 +291,23 @@ func facetsUsed(t *Targeting, match func(targetingFacet) bool) []string {
 }
 
 // facetScope is which gated facets a validation accepts: the createOnly ones (#975) on a create,
-// the searchGated ones (#1015) where the deployment gate is on. Every other facet is always
-// accepted.
+// the searchGated ones (#1015) and the listGated ones (#1047) where their deployment gate is on.
+// Every other facet is always accepted.
 type facetScope struct {
-	create, search bool
+	create, search, list bool
 }
 
 // allFacets accepts every facet: ValidateTargeting's, and the docs' list.
-var allFacets = facetScope{create: true, search: true}
+var allFacets = facetScope{create: true, search: true, list: true}
 
 // accepts reports whether f is a known facet in this scope.
 func (s facetScope) accepts(f targetingFacet) bool {
-	return (s.create || !f.createOnly) && (s.search || !f.searchGated)
+	return (s.create || !f.createOnly) && (s.search || !f.searchGated) && (s.list || !f.listGated)
 }
 
 // TargetingFacetKeys lists the accepted facet keys, sorted, for messages and docs: a create's,
-// so the create-only facets (#975) and the search-gated ones (#1015) included.
+// so the create-only facets (#975), the search-gated ones (#1015) and the list-gated ones (#1047)
+// included.
 func TargetingFacetKeys() []string {
 	return facetKeys(allFacets)
 }
@@ -410,11 +459,11 @@ func ValidateTargeting(t *Targeting, employerExclusions []string) (*Targeting, e
 }
 
 // ValidateCreateTargeting is ValidateTargeting with the create-only facets (#975) accepted only
-// when extraFacets is set, and the search-gated ones (#1015) only when searchFacets is: the
-// dispatcher passes its deployment gates, so while a gate is off an unknown-facet refusal does
-// not offer facets the gate would then refuse.
-func ValidateCreateTargeting(t *Targeting, employerExclusions []string, extraFacets, searchFacets bool) (*Targeting, error) {
-	return validateTargeting(t, employerExclusions, facetScope{create: extraFacets, search: searchFacets})
+// when extraFacets is set, the search-gated ones (#1015) only when searchFacets is, and the
+// list-gated ones (#1047) only when listFacets is: the dispatcher passes its deployment gates, so
+// while a gate is off an unknown-facet refusal does not offer facets the gate would then refuse.
+func ValidateCreateTargeting(t *Targeting, employerExclusions []string, extraFacets, searchFacets, listFacets bool) (*Targeting, error) {
+	return validateTargeting(t, employerExclusions, facetScope{create: extraFacets, search: searchFacets, list: listFacets})
 }
 
 // validateTargeting is ValidateTargeting over the facets scope accepts; an update's scope

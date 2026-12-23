@@ -310,6 +310,11 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"take schools, employersPast and followedCompanies (urn:li:organization:<id>), degrees "+
 		"(urn:li:degree:<id>), fieldsOfStudy (urn:li:fieldOfStudy:<id>) and titlesPast (urn:li:title:<id>), "+
 		"under include or exclude; while that flag is off, a targeting naming any of them is refused with a 400. "+
+		"With LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047) they also take memberBehaviors "+
+		"(urn:li:memberBehavior:<id>), buyerGroups (urn:li:standardizedProductCategory:<id>), companyCategory "+
+		"(urn:li:organizationRankingList:<id>) and growthRate (urn:li:growthRate:(-2147483647,0), (0,3), (3,10), "+
+		"(10,20) or (20,2147483647)), under include or exclude; while that flag is off, a targeting naming any "+
+		"of them is refused with a 400. "+
 		"Set, it replaces targetingProfile and the fixed job-function and seniority targeting; the config's "+
 		"employerExclusions still join exclude.employers. "+
 		"Refused with a 400 before any job exists: a targeting with an unknown key (a misspelled exclude) or "+

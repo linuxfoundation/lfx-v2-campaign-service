@@ -67,3 +67,31 @@ func linkedinSearchTargetingFacetsGate(t *linkedin.Targeting) error {
 	}
 	return nil
 }
+
+// linkedinListTargetingFacetsEnabled reports whether this deployment opted in to the list-based
+// targeting facets (#1047): memberBehaviors, buyerGroups, companyCategory and growthRate. Read per
+// call, so it flips without a rebuild.
+func linkedinListTargetingFacetsEnabled() bool {
+	return os.Getenv(constants.EnvLinkedInAdsListTargetingFacetsEnabled) == "true"
+}
+
+// linkedinListTargetingFacetsRefusal is linkedinSearchTargetingFacetsRefusal for the list-based
+// facets (#1047).
+func linkedinListTargetingFacetsRefusal(t *linkedin.Targeting, where string) string {
+	used := linkedin.ListTargetingFacetsUsed(t)
+	if len(used) == 0 || linkedinListTargetingFacetsEnabled() {
+		return ""
+	}
+	env := constants.EnvLinkedInAdsListTargetingFacetsEnabled
+	return fmt.Sprintf("%s facet %s disabled on this deployment (%s is not \"true\"); omit it, or ask an operator to set %s to \"true\"",
+		where, strings.Join(used, ", "), env, env)
+}
+
+// linkedinListTargetingFacetsGate is linkedinSearchTargetingFacetsGate for the list-based facets
+// (#1047) at create.
+func linkedinListTargetingFacetsGate(t *linkedin.Targeting) error {
+	if msg := linkedinListTargetingFacetsRefusal(t, "linkedInConfig.targeting"); msg != "" {
+		return domain.WrapPreflightRefusal(fmt.Errorf("%w: %s", domain.ErrCreateConfigInvalid, msg))
+	}
+	return nil
+}
