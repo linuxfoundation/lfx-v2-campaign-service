@@ -1338,6 +1338,16 @@ app:
     GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to target ROAS on Demand Gen (C8, #1002):
+    # googleAdsConfig "target-roas", or a targetRoas under
+    # "maximize-conversion-value", at create and on the live bid strategy
+    # change, sent as the standalone targetRoas strategy. Off until a
+    # validateOnly probe on Demand Gen accepts it; while off, Demand Gen
+    # refuses a target ROAS before anything upstream exists. Any value other
+    # than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to manual CPC on a Display create (C9, #1006):
     # googleAdsConfig.biddingStrategy "manual-cpc" with a REQUIRED cpcBid (or
     # displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Off

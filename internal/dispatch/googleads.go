@@ -501,7 +501,8 @@ type googleAdsConfig struct {
 	// this adapter has always sent for the channels that predate this field, so an
 	// older config produces a byte-identical campaign payload. Demand Gen accepts
 	// `maximize-clicks`, `maximize-conversions`, `target-cpa` and
-	// `maximize-conversion-value` (#474) and refuses `target-roas` and any targetRoas; see
+	// `maximize-conversion-value` (#474), and `target-roas` and a targetRoas only while
+	// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8, #1002); see
 	// googleads.demandGenBiddingStrategies for the validateOnly probes behind that set.
 	// Performance Max accepts only the four conversion-oriented strategies and has no
 	// manual form at all; see googleads.performanceMaxBiddingStrategies.
@@ -515,7 +516,8 @@ type googleAdsConfig struct {
 	// TargetROAS is the target return on ad spend as a RATIO, not a percentage: 4.0
 	// means four units of conversion value per unit spent. Optional under
 	// `maximize-conversion-value`, required under `target-roas`, refused elsewhere —
-	// including on "demand-gen", where it is not verified (#474).
+	// including on "demand-gen" unless GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8), when it
+	// is sent as the standalone `targetRoas` strategy.
 	TargetROAS float64 `json:"targetRoas"`
 	// ConversionActions are the conversion actions the campaign should optimize
 	// toward, as bare numeric ids or full `customers/<id>/conversionActions/<id>`
@@ -1091,6 +1093,13 @@ func googleAdsPMaxNegativeKeywordsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled) == "true"
 }
 
+// googleAdsDGTargetROASEnabled reports whether this deployment opted in to target ROAS on Demand
+// Gen (C8), at create and on the live bid strategy change. Read per call, like the gates above.
+// See constants.EnvGoogleAdsDGTargetROASEnabled.
+func googleAdsDGTargetROASEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDGTargetROASEnabled) == "true"
+}
+
 // googleAdsFrequencyCapEnabled reports whether this deployment opted in to
 // googleAdsConfig.frequencyCap (G13). Read per call, like the gates above, and like
 // googleAdsDemographicTargetingEnabled it names no account resource: it keeps a request shape
@@ -1571,6 +1580,8 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		BiddingStrategy: cfg.BiddingStrategy,
 		TargetCPA:       cfg.TargetCPA,
 		TargetROAS:      cfg.TargetROAS,
+		// The client refuses a Demand Gen target ROAS unless this is on (C8).
+		DemandGenTargetROAS: googleAdsDGTargetROASEnabled(),
 		// The client refuses manual CPC and a bid on Display unless this is on (C9).
 		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
 		ConversionActions: cfg.ConversionActions,

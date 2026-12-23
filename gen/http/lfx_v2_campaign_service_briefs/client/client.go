@@ -261,6 +261,10 @@ type Client struct {
 	// requests to the get-campaign-conversion-performance endpoint.
 	GetCampaignConversionPerformanceDoer goahttp.Doer
 
+	// GetCampaignDailyPerformance Doer is the HTTP client used to make requests to
+	// the get-campaign-daily-performance endpoint.
+	GetCampaignDailyPerformanceDoer goahttp.Doer
+
 	// GetGoogleBidStrategy Doer is the HTTP client used to make requests to the
 	// get-google-bid-strategy endpoint.
 	GetGoogleBidStrategyDoer goahttp.Doer
@@ -367,6 +371,7 @@ func NewClient(
 		GetCampaignCreativePerformanceDoer:   doer,
 		GetCampaignSearchTermsDoer:           doer,
 		GetCampaignConversionPerformanceDoer: doer,
+		GetCampaignDailyPerformanceDoer:      doer,
 		GetGoogleBidStrategyDoer:             doer,
 		UpdateGoogleBidStrategyDoer:          doer,
 		GetCampaignConversionsByActionDoer:   doer,
@@ -1848,6 +1853,31 @@ func (c *Client) GetCampaignConversionPerformance() goa.Endpoint {
 		resp, err := c.GetCampaignConversionPerformanceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignDailyPerformance returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// server.
+func (c *Client) GetCampaignDailyPerformance() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignDailyPerformanceRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignDailyPerformanceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignDailyPerformanceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignDailyPerformanceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
 		}
 		return decodeResponse(resp)
 	}

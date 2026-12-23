@@ -164,7 +164,7 @@ func TestPreflight_DisplayManualCPCRefusals(t *testing.T) {
 		}
 	}
 	// The live bid strategy change still never switches Display to manual CPC.
-	if _, err := PlanBidStrategyChange("DISPLAY", biddingManualCPC, 0, 0); err == nil {
+	if _, err := PlanBidStrategyChange("DISPLAY", biddingManualCPC, 0, 0, false); err == nil {
 		t.Error("the live change must keep refusing manual CPC on Display")
 	}
 }

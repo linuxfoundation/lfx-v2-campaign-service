@@ -262,6 +262,11 @@ keeps a request shape no validateOnly probe has yet accepted off the shared acco
 `"true"` enables it; off, a create naming one, on any channel, is refused before anything upstream
 exists.
 
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` defaults to `"false"` (C8, #1002) and adds target ROAS to
+Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`), at create and on
+`update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
+exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
+
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` defaults to `"false"` (C9, #1006) and gates manual CPC on a
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
