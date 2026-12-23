@@ -798,6 +798,21 @@ var (
 	// change needs. Mapped to 409.
 	ErrGoogleAdSchedulesUnwritable = errors.New("the campaign's ad schedule could not be changed")
 
+	// ErrGoogleAdTextUnsupported indicates the campaign's platform has no ad text read or change
+	// (C17 step 2, #1101: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrGoogleAdTextUnsupported = errors.New("ad text changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleAdTextRejected indicates a requested ad text change was refused and the ad was NOT
+	// changed: by the deployment gate, by the create path's text rules, or by Google's definite
+	// refusal. Mapped to 400.
+	ErrGoogleAdTextRejected = errors.New("the requested ad text was rejected")
+
+	// ErrGoogleAdTextUnwritable indicates the ad's text cannot be changed through this service and
+	// was NOT changed: the campaign was adopted or is removed, the ad is not in this campaign, is
+	// removed, or is a type this service does not edit, or Google did not report what the change
+	// needs. Mapped to 409.
+	ErrGoogleAdTextUnwritable = errors.New("the ad's text could not be changed")
+
 	// ErrGoogleAssetsUnsupported indicates the campaign's platform has no sitelink, callout or
 	// snippet read or change (C19, #1069: Google Ads only). The platform is never contacted; 400.
 	ErrGoogleAssetsUnsupported = errors.New("asset changes are supported for Google Ads campaigns only")

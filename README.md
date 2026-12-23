@@ -1613,6 +1613,16 @@ openssl rand -base64 32
   value `true` enables it; otherwise the PUT answers 400 before Google is
   contacted. The GET is not gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing one live Google ad's text (C17 step 2, #1101):
+  `PUT .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text`
+  (`update-google-ad-text`) changes a responsive search, responsive display or
+  Demand Gen image ad's headlines, descriptions, long headline, business name
+  or display paths in place, in one `ads:mutate` whose mask names only the
+  changed fields. Only the exact value `true` enables it; otherwise the PUT
+  answers 400 before Google is contacted. The GET (`get-google-ad-text`) is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn

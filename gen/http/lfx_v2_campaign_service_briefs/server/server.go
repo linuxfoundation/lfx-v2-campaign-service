@@ -96,6 +96,8 @@ type Server struct {
 	UpdateGoogleSearchThemes         http.Handler
 	GetGoogleAdSchedules             http.Handler
 	UpdateGoogleAdSchedules          http.Handler
+	GetGoogleAdText                  http.Handler
+	UpdateGoogleAdText               http.Handler
 	GetCampaignConversionsByAction   http.Handler
 	GetCampaignResultsByChannel      http.Handler
 	GetCampaignAssetResults          http.Handler
@@ -208,6 +210,8 @@ func New(
 			{"UpdateGoogleSearchThemes", "PUT", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-asset-groups/{asset_group_id}/search-themes"},
 			{"GetGoogleAdSchedules", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-schedules"},
 			{"UpdateGoogleAdSchedules", "PUT", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-schedules"},
+			{"GetGoogleAdText", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text"},
+			{"UpdateGoogleAdText", "PUT", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text"},
 			{"GetCampaignConversionsByAction", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversions-by-action"},
 			{"GetCampaignResultsByChannel", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/results-by-channel"},
 			{"GetCampaignAssetResults", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/asset-results"},
@@ -292,6 +296,8 @@ func New(
 		UpdateGoogleSearchThemes:         NewUpdateGoogleSearchThemesHandler(e.UpdateGoogleSearchThemes, mux, decoder, encoder, errhandler, formatter),
 		GetGoogleAdSchedules:             NewGetGoogleAdSchedulesHandler(e.GetGoogleAdSchedules, mux, decoder, encoder, errhandler, formatter),
 		UpdateGoogleAdSchedules:          NewUpdateGoogleAdSchedulesHandler(e.UpdateGoogleAdSchedules, mux, decoder, encoder, errhandler, formatter),
+		GetGoogleAdText:                  NewGetGoogleAdTextHandler(e.GetGoogleAdText, mux, decoder, encoder, errhandler, formatter),
+		UpdateGoogleAdText:               NewUpdateGoogleAdTextHandler(e.UpdateGoogleAdText, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionHandler(e.GetCampaignConversionsByAction, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelHandler(e.GetCampaignResultsByChannel, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignAssetResults:          NewGetCampaignAssetResultsHandler(e.GetCampaignAssetResults, mux, decoder, encoder, errhandler, formatter),
@@ -383,6 +389,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.UpdateGoogleSearchThemes = m(s.UpdateGoogleSearchThemes)
 	s.GetGoogleAdSchedules = m(s.GetGoogleAdSchedules)
 	s.UpdateGoogleAdSchedules = m(s.UpdateGoogleAdSchedules)
+	s.GetGoogleAdText = m(s.GetGoogleAdText)
+	s.UpdateGoogleAdText = m(s.UpdateGoogleAdText)
 	s.GetCampaignConversionsByAction = m(s.GetCampaignConversionsByAction)
 	s.GetCampaignResultsByChannel = m(s.GetCampaignResultsByChannel)
 	s.GetCampaignAssetResults = m(s.GetCampaignAssetResults)
@@ -474,6 +482,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountUpdateGoogleSearchThemesHandler(mux, h.UpdateGoogleSearchThemes)
 	MountGetGoogleAdSchedulesHandler(mux, h.GetGoogleAdSchedules)
 	MountUpdateGoogleAdSchedulesHandler(mux, h.UpdateGoogleAdSchedules)
+	MountGetGoogleAdTextHandler(mux, h.GetGoogleAdText)
+	MountUpdateGoogleAdTextHandler(mux, h.UpdateGoogleAdText)
 	MountGetCampaignConversionsByActionHandler(mux, h.GetCampaignConversionsByAction)
 	MountGetCampaignResultsByChannelHandler(mux, h.GetCampaignResultsByChannel)
 	MountGetCampaignAssetResultsHandler(mux, h.GetCampaignAssetResults)
@@ -4587,6 +4597,114 @@ func NewUpdateGoogleAdSchedulesHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "update-google-ad-schedules")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetGoogleAdTextHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint.
+func MountGetGoogleAdTextHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text", f)
+}
+
+// NewGetGoogleAdTextHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-google-ad-text" endpoint.
+func NewGetGoogleAdTextHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetGoogleAdTextRequest(mux, decoder)
+		encodeResponse = EncodeGetGoogleAdTextResponse(encoder)
+		encodeError    = EncodeGetGoogleAdTextError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-google-ad-text")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountUpdateGoogleAdTextHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint.
+func MountUpdateGoogleAdTextHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("PUT", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/text", f)
+}
+
+// NewUpdateGoogleAdTextHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "update-google-ad-text" endpoint.
+func NewUpdateGoogleAdTextHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeUpdateGoogleAdTextRequest(mux, decoder)
+		encodeResponse = EncodeUpdateGoogleAdTextResponse(encoder)
+		encodeError    = EncodeUpdateGoogleAdTextError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "update-google-ad-text")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

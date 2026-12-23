@@ -5047,6 +5047,21 @@ operation now also carries `update`/`updateMask`; a definite 400 that is not onl
 wraps `ErrAdSchedulesRefused`). Not probed live: the probe (on #1079) must confirm a remove and an
 overlapping create in one request, the in-place modifier update, and how an unadjusted interval reads.
 
+## One ad's text read and change (`ad_text_update.go`, C17 step 2, #1101)
+
+Google updates an ad in place through `ads:mutate` (AdService), keeping its id; only text, image,
+expanded dynamic search and Gmail ads are immutable, and LFX creates none of them, so no ad is replaced.
+`GetAdText` reads the campaign's status and channel, then the one `ad_group_ad` (REMOVED included)
+with the responsive search, responsive display and Demand Gen multi-asset text fields; the row must
+name the campaign, ad group and ad asked for. `PlanAdTextChange` takes the fields that type has
+(`AdTextEditableFields`), validates only those sent with the create's rules (counts and widths per
+type, `validateCreativeText`'s duplicate refusal, `resolvePins`'s fill rule, the display path rules,
+the Display copy policy), and keeps only the fields that differ. `UpdateAdText` sends one update whose
+mask names those fields (`responsive_search_ad.headlines`, ...), so images and URLs are untouched; a
+definite 400 that is not only CONCURRENT_MODIFICATION wraps `ErrAdTextRefused`. Not probed live: the
+probe (on #1101) must confirm each type's update, that a Display update keeps its images, and how
+unpinned lines read.
+
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 
 `ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED
