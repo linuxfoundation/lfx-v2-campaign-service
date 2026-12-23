@@ -11405,6 +11405,206 @@ func DecodeListMetaPixelsResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildGetMetaAccountSpendingLimitRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-connections"
+// service "get-meta-account-spending-limit" endpoint
+func (c *Client) BuildGetMetaAccountSpendingLimitRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", "*lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetMetaAccountSpendingLimitRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-connections
+// get-meta-account-spending-limit server.
+func EncodeGetMetaAccountSpendingLimitRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", "*lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetMetaAccountSpendingLimitResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// get-meta-account-spending-limit endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeGetMetaAccountSpendingLimitResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetMetaAccountSpendingLimitResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetMetaAccountSpendingLimitResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			err = ValidateGetMetaAccountSpendingLimitResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			res := NewGetMetaAccountSpendingLimitMetaAccountSpendingLimitOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetMetaAccountSpendingLimitBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			err = ValidateGetMetaAccountSpendingLimitBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			return nil, NewGetMetaAccountSpendingLimitBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetMetaAccountSpendingLimitServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			err = ValidateGetMetaAccountSpendingLimitServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			return nil, NewGetMetaAccountSpendingLimitServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetMetaAccountSpendingLimitInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			err = ValidateGetMetaAccountSpendingLimitInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			return nil, NewGetMetaAccountSpendingLimitInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetMetaAccountSpendingLimitNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			err = ValidateGetMetaAccountSpendingLimitNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			return nil, NewGetMetaAccountSpendingLimitNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetMetaAccountSpendingLimitPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			err = ValidateGetMetaAccountSpendingLimitPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			return nil, NewGetMetaAccountSpendingLimitPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetMetaAccountSpendingLimitUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			err = ValidateGetMetaAccountSpendingLimitUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			return nil, NewGetMetaAccountSpendingLimitUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildListRedditAdsCustomAudiencesRequest instantiates a HTTP request object
 // with method and path set to call the "lfx-v2-campaign-service-connections"
 // service "list-reddit-ads-custom-audiences" endpoint

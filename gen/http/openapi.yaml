@@ -17267,6 +17267,78 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/spending-limit:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: get-meta-account-spending-limit lfx-v2-campaign-service-connections
+            description: 'Read the spending limit of the Meta ad account a Meta create for this project uses (#1036), live from the ad account''s spend_cap and amount_spent: the limit, what was spent towards it and what is left, in whole units of the account''s currency. At the limit Meta stops every campaign on the account. No limit set leaves spending_limit and amount_remaining out. Credentials resolve as for a create. 503 when Meta''s answer is not usable, a currency this service does not convert included. The Meta ad account is shared by every foundation, so the figures cover EVERY foundation''s campaigns; like list-meta-custom-audiences it is gated on global_marketing_ops of {project_id}, not campaign_manager. A pure read: nothing is persisted, and the limit can only be changed in Meta Ads Manager.'
+            operationId: lfx-v2-campaign-service-connections#get-meta-account-spending-limit
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaAccountSpendingLimit'
+                        required:
+                            - account_id
+                            - currency
+                            - amount_spent
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/meta-ads/targeting-search:
         get:
             tags:
@@ -34622,6 +34694,43 @@ definitions:
             updated_at: Molestiae voluptatem unde iusto blanditiis facere consequuntur.
         required:
             - id
+    MetaAccountSpendingLimit:
+        title: MetaAccountSpendingLimit
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The Meta ad account the limit was read from: the account a Meta create for this project uses'
+                example: act_193556282970417
+            amount_remaining:
+                type: number
+                description: The limit less the amount spent, never below 0. Absent when the account has no limit.
+                example: 8749.5
+                format: double
+            amount_spent:
+                type: number
+                description: What the account has spent towards the limit; without a limit, its total spend
+                example: 41250.5
+                format: double
+            currency:
+                type: string
+                description: The account's ISO 4217 currency. Every amount is in whole units of it.
+                example: USD
+            spending_limit:
+                type: number
+                description: The most the account may spend before Meta stops all its ads. Absent when the account has no limit.
+                example: 50000
+                format: double
+        example:
+            account_id: act_193556282970417
+            amount_remaining: 8749.5
+            amount_spent: 41250.5
+            currency: USD
+            spending_limit: 50000
+        required:
+            - account_id
+            - currency
+            - amount_spent
     MetaAd:
         title: MetaAd
         type: object

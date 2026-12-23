@@ -1126,6 +1126,14 @@ is recorded without a write. `SpecialAdCategoryOf` reads the category and its co
 snapshot, which `update-campaign` can replace; it also covers one set in Ads Manager. `NONE` and
 `ISSUES_ELECTIONS_POLITICS` restrict no targeting here, and a failed read stops the update.
 
+## Account spending limit (`spending_limit.go`, #1036)
+
+`Client.GetSpendingLimit` backs `GET /projects/{project_id}/meta-ads/spending-limit`: one
+`GET /act_<id>?fields=id,currency,spend_cap,amount_spent`, converted from minor units with
+`currencyOffsetFor`. `spend_cap` absent or `0` is no limit. An answer for another account, a missing or
+fractional amount, or a currency outside the map is an error. This service never writes the limit: the
+ad account is shared by every foundation.
+
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 
 `CampaignInput.SpendCap` (whole account-currency units, like `Budget`) is sent as the CAMPAIGN's
