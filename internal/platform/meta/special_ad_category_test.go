@@ -69,6 +69,7 @@ func TestCheckSpecialAdCategoryTargeting(t *testing.T) {
 		{"interests", &AudienceTargeting{Interests: []string{"1"}}, "interests"},
 		{"behaviors", &AudienceTargeting{Behaviors: []string{"1"}}, "behaviors"},
 		{"work positions", &AudienceTargeting{WorkPositions: []string{"1"}}, "workPositions"},
+		{"narrow", &AudienceTargeting{Narrow: []DetailedTargetingGroup{{Interests: []string{"1"}}}}, "narrow is not supported"},
 		{"cities", &AudienceTargeting{Cities: []string{"1"}}, "cities need a cityRadius"},
 		{"cities, small radius", &AudienceTargeting{Cities: []string{"1"}, CityRadius: &CityRadius{24, "kilometer"}}, "cities need a cityRadius"},
 		{"cities, wide radius", &AudienceTargeting{Cities: []string{"1"}, CityRadius: &CityRadius{15, "Mile"}}, ""},

@@ -158,7 +158,7 @@ func metaTargetingFailure(err error) error {
 	case errors.As(err, &refusal):
 		return metaTargetingRejected(metaUpdateWording.Replace(refusal.Error()), err)
 	case errors.Is(err, meta.ErrTargetingNarrowed):
-		return metaTargetingUnwritable("the ad set's interests, behaviors or work positions were narrowed in Meta Ads Manager, so replacing them here could change who it reaches; change them in Meta Ads Manager", err)
+		return metaTargetingUnwritable("the ad set's interests, behaviors or work positions are narrowed (a person must match more than one group), so replacing them here could change who it reaches; change them in Meta Ads Manager", err)
 	case errors.Is(err, meta.ErrTargetingOtherLocations):
 		return metaTargetingUnwritable("the ad set targets postal codes, a radius or another kind of location this endpoint does not change, or it excludes places; change its locations in Meta Ads Manager", err)
 	case errors.Is(err, meta.ErrTargetingUnreadable):
