@@ -4616,6 +4616,13 @@ displayOptimizedTargeting?:     — OPTIONAL, DISPLAY ONLY (#830). true sends
                                   anything is created; false is accepted anywhere. A value that is
                                   not a JSON boolean fails the config decode, before anything is
                                   created. No deployment flag.
+demandGenOptimizedTargeting?:   — OPTIONAL, DEMAND GEN ONLY (C16, #1106). true sends
+  boolean                         `optimizedTargetingEnabled: true` on every Demand Gen ad group,
+                                  and a step on each ad group says so. Omitted or false sends no
+                                  field, as before. true is REFUSED before any request unless the
+                                  deployment sets GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED
+                                  to exactly `"true"`, and on any other `channel`; false is
+                                  accepted anywhere.
 demandGenChannels?:             — OPTIONAL, DEMAND GEN ONLY (G14, #965). The channels every Demand
   string[]                        Gen ad group serves on, sent as each ad group's
                                   `demandGenAdGroupSettings.channelControls.selectedChannels`. Each

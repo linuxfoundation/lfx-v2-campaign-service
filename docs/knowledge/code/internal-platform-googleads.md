@@ -3377,6 +3377,12 @@ The rows do not wait for an asset group: 24410310689, created by this service an
 never given one, carries all four. Not verified live: that they exist the instant
 `campaigns:mutate` returns (`change_event` does not log Google's own rows).
 
+**Demand Gen optimized targeting (C16, #1106).** `CampaignInput.DemandGenOptimizedTargeting` sends
+`optimizedTargetingEnabled: true` on every Demand Gen ad group create (`demandGenAdGroupCreate`,
+omitempty), and a step line follows each ad group step (`demandGenOptimizedTargetingOnStep`).
+`validateGoogleChannelSettings` refuses `true` on every other channel. Not yet probed; the probe is
+on #1106.
+
 **Performance Max age exclusions (C10, #1010).** While `CampaignInput.PMaxAgeExclusions`
 (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED) is set, `validateCriteriaPlan` lets `ExcludedAgeRanges`
 through on Performance Max, and they ride the same Step 4 batch as negative `ageRange` creates

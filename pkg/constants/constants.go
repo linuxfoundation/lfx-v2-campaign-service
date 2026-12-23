@@ -1263,6 +1263,12 @@ const (
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
 
+	// EnvGoogleAdsDemandGenOptimizedTargetingEnabled opts a deployment IN to
+	// googleAdsConfig.demandGenOptimizedTargeting (C16, #1106), sent as optimizedTargetingEnabled
+	// true on every Demand Gen ad group. Only the exact value "true" enables it; unset or any other
+	// value refuses a true before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsDemandGenOptimizedTargetingEnabled = "GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED"
+
 	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
 	// negative WEBPAGE campaign criteria. Only the exact value "true" enables it; unset or any other

@@ -621,12 +621,16 @@ func (c *Client) createCampaignPlacementExclusions(ctx context.Context, campaign
 	return ids, nil
 }
 
-// validateGoogleChannelSettings fences the two channel settings of #830 to the channel each
+// validateGoogleChannelSettings fences the channel settings of #830, and Demand Gen optimized
+// targeting (C16, #1106), to the channel each
 // belongs to. Only true is refused off-channel: false is the default on every channel, and a
 // caller that sends it has asked for nothing this client would have to drop.
 func validateGoogleChannelSettings(kind string, in CampaignInput) error {
 	if in.DisplayOptimizedTargeting && kind != campaignKindDisplay {
 		return fmt.Errorf("google-ads: DisplayOptimizedTargeting is not supported on %s (it sets optimizedTargetingEnabled on the Display ad group); omit it", kind)
+	}
+	if in.DemandGenOptimizedTargeting && kind != campaignKindDemandGen {
+		return fmt.Errorf("google-ads: DemandGenOptimizedTargeting is not supported on %s (it sets optimizedTargetingEnabled on the Demand Gen ad group); omit it", kind)
 	}
 	if in.PerformanceMaxFinalURLExpansion && kind != campaignKindPerformanceMax {
 		return fmt.Errorf("google-ads: PerformanceMaxFinalURLExpansion is not supported on %s (final-URL expansion is a Performance Max campaign setting); omit it", kind)
@@ -637,4 +641,8 @@ func validateGoogleChannelSettings(kind string, in CampaignInput) error {
 // displayOptimizedTargetingOnStep is the step line for an ad group created with optimized
 // targeting ON (#830). The default, OFF, adds no line: it is what every Display ad group this
 // client created before #830 already had.
+// demandGenOptimizedTargetingOnStep is the Demand Gen ad group's line for the same setting (C16,
+// #1106). Off, the default, adds no line.
+const demandGenOptimizedTargetingOnStep = "Optimized targeting ON (optimizedTargetingEnabled true, as requested) — Google may widen reach beyond the ad group's audience"
+
 const displayOptimizedTargetingOnStep = "Optimized targeting ON (optimizedTargetingEnabled true, as requested) — Google may widen reach beyond the named audience segments"
