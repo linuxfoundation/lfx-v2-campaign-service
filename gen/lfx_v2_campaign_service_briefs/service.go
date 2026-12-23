@@ -4397,9 +4397,9 @@ type GetCampaignConversionPerformancePayload struct {
 	Days *int
 	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
 	// end_date and without days, for a custom range instead of the trailing days.
-	// 400 when it is after end_date or more than 6 months before today (UTC):
-	// LinkedIn rounds an older date to its month, so it would answer for other
-	// days.
+	// 400 when it is after end_date, or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
 	StartDate *string
 	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
 	// start_date. 400 when it is after today (UTC).
@@ -4440,9 +4440,9 @@ type GetCampaignCreativePerformancePayload struct {
 	Days *int
 	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
 	// end_date and without days, for a custom range instead of the trailing days.
-	// 400 when it is after end_date or more than 6 months before today (UTC):
-	// LinkedIn rounds an older date to its month, so it would answer for other
-	// days.
+	// 400 when it is after end_date, or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
 	StartDate *string
 	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
 	// start_date. 400 when it is after today (UTC).

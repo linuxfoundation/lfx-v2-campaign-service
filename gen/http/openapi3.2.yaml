@@ -5781,11 +5781,11 @@ paths:
                   example: 30
                 - name: start_date
                   in: query
-                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date or more than 6 months before today (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date or more than 6 months before today (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                     example: "2026-11-01"
                     format: date
                   example: "2026-11-01"
@@ -6094,11 +6094,11 @@ paths:
                   example: 30
                 - name: start_date
                   in: query
-                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date or more than 6 months before today (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                  description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                   allowEmptyValue: true
                   schema:
                     type: string
-                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date or more than 6 months before today (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
+                    description: 'First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days, for a custom range instead of the trailing days. 400 when it is after end_date, or on or before the same day 6 months ago (UTC): LinkedIn rounds an older date to its month, so it would answer for other days.'
                     example: "2026-11-01"
                     format: date
                   example: "2026-11-01"
