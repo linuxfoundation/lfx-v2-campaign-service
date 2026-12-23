@@ -354,6 +354,11 @@ func ListLinkedinAdsLeadFormsLfxV2CampaignServiceConnectionsPath(projectID strin
 	return fmt.Sprintf("/projects/%v/linkedin-ads/lead-forms", projectID)
 }
 
+// ListLinkedinAdsCampaignGroupsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-linkedin-ads-campaign-groups HTTP endpoint.
+func ListLinkedinAdsCampaignGroupsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/linkedin-ads/campaign-groups", projectID)
+}
+
 // ListLinkedinAdsAdoptableCampaignsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-linkedin-ads-adoptable-campaigns HTTP endpoint.
 func ListLinkedinAdsAdoptableCampaignsLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/adoptable-campaigns", projectID)

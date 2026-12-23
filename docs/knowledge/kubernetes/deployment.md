@@ -478,6 +478,10 @@ campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadG
 naming any of them is refused with a 400 before a job exists and the picker answers 400; nothing
 else changes.
 
+`LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` defaults to `"false"` (#1066) and gates
+`linkedInConfig.campaignGroupId` and the `linkedin-ads/campaign-groups` picker. Off, a create
+naming a group is refused with a 400 before a job exists and the picker answers 400.
+
 `LINKEDIN_ADS_CAROUSEL_ENABLED` defaults to `"false"` (#665) and gates `linkedInConfig.format`
 `"carousel"` with `linkedInConfig.carouselCards` and `carouselIntroText`: a CAROUSEL campaign whose
 carousel dark post has not been exercised against a live LinkedIn account. Only exactly `"true"`
