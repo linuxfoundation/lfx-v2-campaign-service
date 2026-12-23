@@ -1336,7 +1336,7 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 	Attribute("total_budget", Float64, "Lifetime/total budget in the account's currency, 0 when the campaign is funded by budget_day instead.", func() { Example(0) })
 	Attribute("start_date", String, "The campaign's flight start date, RFC 3339 date-only (YYYY-MM-DD). Empty when the platform did not report one.", func() { Example("2026-08-01") })
 	Attribute("end_date", String, "The campaign's flight end date, RFC 3339 date-only (YYYY-MM-DD). Empty when the platform did not report one.", func() { Example("2026-11-30") })
-	Attribute("pacing_unknown", Boolean, "True when pacing could not be computed at all: either the flight dates needed for pacing_pct were unavailable, or the campaign has no usable budget to pace against. A renderer MUST NOT treat pacing_pct as meaningful when this is true.", func() { Example(false) })
+	Attribute("pacing_unknown", Boolean, "True when pacing could not be computed at all: the flight dates needed for pacing_pct were unavailable, the campaign has no usable budget to pace against, or (Google Ads) it is paused or ran less than one full day of the window. A renderer MUST NOT treat pacing_pct as meaningful when this is true.", func() { Example(false) })
 	Attribute("is_search_channel", Boolean, "Google Ads only: true when the campaign's advertising_channel_type is SEARCH. Always false for LinkedIn/Meta/Reddit rows.", func() { Example(true) })
 	Attribute("fetch_failed", Boolean, "True when some part of this row's upstream data could not be trusted. WHICH part is not conveyed, and it is NOT always the metrics. The shapes it takes include: a per-campaign metrics read that failed or could not be parsed, leaving that read's delivery metrics (spend, impressions, clicks, ctr) either at their zero value or partial — real but incomplete, where a platform sums several upstream rows per campaign and keeps what the rows that did parse contributed — while fields sourced from a different call — a budget read from the campaign list, say — may still be real; zero or partial, those metrics are unsuitable for pacing or action-item evaluation; a budget or flight value that was present but unparseable alongside metrics that were read fine; and a spend that could not be parsed while impressions and clicks are real. Read those as examples rather than a closed set — every platform sets this flag and each has its own partial cases. A renderer MUST NOT treat ANY of this row's fields, zero or not, as a fully trusted reading.", func() { Example(false) })
 	Attribute("pacing_pct", Float64, "spend / expected-spend * 100. Meaningless when pacing_unknown is true.", func() { Example(42) })
@@ -1413,8 +1413,8 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 	Required("platform_campaign_id", "name", "status", "spend", "impressions", "clicks", "ctr",
 		"budget_day", "total_budget", "start_date", "end_date", "pacing_unknown",
 		"is_search_channel", "fetch_failed", "pacing_pct", "pacing_label")
-	// No whole-row example: composed from the attribute examples above it would pair Google's
-	// campaign_url with flight dates Google never reports — a row no platform returns. Each
+	// No whole-row example: composed from the attribute examples above it would pair one
+	// platform's fields with another's (Google's campaign_url beside a LinkedIn flight). Each
 	// monitor method's response example shows rows in its own platform's shape
 	// (design/account_monitor_examples.go).
 	Meta("openapi:example", "false")

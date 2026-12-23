@@ -7205,6 +7205,281 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-locations:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-locations lfx-v2-campaign-service-briefs
+            description: 'Read a Google Ads campaign''s LOCATIONS (C18 / G30, #1060): its targeted and excluded geo target constants, how many radius targets it holds, and whether update-google-locations accepts it. Demand Gen is **409** (its locations sit on its ad groups, which this read does not cover). Two GAQL reads; nothing is persisted and nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-locations
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: c207abb7-8049-4748-a0b5-0b440d8af8fe
+                    format: uuid
+                  example: c207abb7-8049-4748-a0b5-0b440d8af8fe
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: cf71a0ee-4494-4dc1-a763-9110f15f930a
+                    format: uuid
+                  example: cf71a0ee-4494-4dc1-a763-9110f15f930a
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleLocations'
+                            example:
+                                added: 1
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: SEARCH
+                                editable: true
+                                excluded_geo_targets:
+                                    - "2250"
+                                geo_targets:
+                                    - "2826"
+                                    - "2840"
+                                platform_campaign_id: "21345678901"
+                                proximity_targets: 0
+                                removed: 1
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+        put:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-locations lfx-v2-campaign-service-briefs
+            description: 'Set a live Google Ads campaign''s LOCATIONS (C18 / G30, #1060). geo_targets is the full new targeted list and excluded_geo_targets, when sent, the full new excluded list (leave it out to keep the current exclusions; send clear_excluded_geo_targets true, or [] over raw HTTP, to clear them). Entries follow the create path (googleAdsConfig.geoTargets): ISO country codes from its map or numeric geo target constant ids, at most 500 per list, never one place both targeted and excluded. The current criteria are read, and what to remove and what to create are sent in ONE atomic campaignCriteria:mutate. Search, Display, Performance Max and Video only. Languages, radius targets and the presence setting are left as they are. A campaign already targeting exactly as asked is answered with no write; otherwise the locations are read again after the write and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: an unknown country code or malformed id, a place both targeted and excluded, a change that would leave the campaign with no location (no targeted location and no radius target), Google''s definite refusal, or while GOOGLE_ADS_LOCATION_UPDATE_ENABLED is not "true" (before Google is contacted). **409** also when the campaign was not created by this service, is REMOVED in Google Ads, is Demand Gen (its locations sit on its ad groups), is a channel this service does not create, holds a location criterion that is not ENABLED, or Google did not report its status or channel; nothing was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read after the write does not show it: read the locations again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-locations
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 51c88bfd-caed-451b-9ac7-7d6c4e84d599
+                    format: uuid
+                  example: 51c88bfd-caed-451b-9ac7-7d6c4e84d599
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 42c41838-fd8e-4669-8de8-4700876bb076
+                    format: uuid
+                  example: 42c41838-fd8e-4669-8de8-4700876bb076
+            requestBody:
+                description: Request body for update-google-locations.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateGoogleLocationsRequestBody'
+                        example:
+                            clear_excluded_geo_targets: false
+                            excluded_geo_targets:
+                                - FR
+                            geo_targets:
+                                - US
+                                - "1014044"
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleLocations'
+                            example:
+                                added: 1
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: SEARCH
+                                editable: true
+                                excluded_geo_targets:
+                                    - "2250"
+                                geo_targets:
+                                    - "2826"
+                                    - "2840"
+                                platform_campaign_id: "21345678901"
+                                proximity_targets: 0
+                                removed: 1
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-negatives:
         get:
             tags:
@@ -27925,7 +28200,7 @@ components:
                     format: double
                 pacing_unknown:
                     type: boolean
-                    description: 'True when pacing could not be computed at all: either the flight dates needed for pacing_pct were unavailable, or the campaign has no usable budget to pace against. A renderer MUST NOT treat pacing_pct as meaningful when this is true.'
+                    description: 'True when pacing could not be computed at all: the flight dates needed for pacing_pct were unavailable, the campaign has no usable budget to pace against, or (Google Ads) it is paused or ran less than one full day of the window. A renderer MUST NOT treat pacing_pct as meaningful when this is true.'
                     example: false
                 platform_campaign_id:
                     type: string
@@ -37953,6 +38228,80 @@ components:
                 - resource_name
                 - id
                 - name
+        GoogleLocations:
+            type: object
+            properties:
+                added:
+                    type: integer
+                    description: On a change, how many location criteria were created. 0 on a read and when nothing changed.
+                    example: 1
+                    format: int64
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type:
+                    type: string
+                    description: Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN, PERFORMANCE_MAX, VIDEO, ...).
+                    example: SEARCH
+                editable:
+                    type: boolean
+                    description: 'Whether update-google-locations accepts this campaign: false when it was not created by this service, is removed, is Demand Gen (locations sit on its ad groups), is a channel this service does not create, or holds a location criterion that is not ENABLED.'
+                    example: true
+                excluded_geo_targets:
+                    type: array
+                    items:
+                        type: string
+                        example: Enim neque velit molestiae.
+                    description: The excluded locations, as Google geo target constant ids, sorted.
+                    example:
+                        - "2250"
+                geo_targets:
+                    type: array
+                    items:
+                        type: string
+                        example: Consequuntur qui voluptate sed voluptate eum.
+                    description: The targeted locations, as Google geo target constant ids, sorted. After a change it is the campaign read again.
+                    example:
+                        - "2826"
+                        - "2840"
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id
+                    example: "21345678901"
+                proximity_targets:
+                    type: integer
+                    description: How many radius targets the campaign holds. They are never changed here, and one keeps the campaign bounded when no location is targeted.
+                    example: 0
+                    format: int64
+                removed:
+                    type: integer
+                    description: On a change, how many location criteria were removed. 0 on a read and when nothing changed.
+                    example: 1
+                    format: int64
+            example:
+                added: 1
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type: SEARCH
+                editable: true
+                excluded_geo_targets:
+                    - "2250"
+                geo_targets:
+                    - "2826"
+                    - "2840"
+                platform_campaign_id: "21345678901"
+                proximity_targets: 0
+                removed: 1
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - channel_type
+                - geo_targets
+                - excluded_geo_targets
+                - proximity_targets
+                - editable
+                - added
+                - removed
         GoogleNegativeKeywordRemovalResult:
             type: object
             properties:
@@ -46966,6 +47315,45 @@ components:
                 target_roas: 4
             required:
                 - strategy
+        UpdateGoogleLocationsRequestBody:
+            type: object
+            properties:
+                clear_excluded_geo_targets:
+                    type: boolean
+                    description: True to remove every exclusion. Use it rather than an empty excluded_geo_targets from a generated client, which drops an empty list. Refused (400) together with a non-empty excluded_geo_targets.
+                    default: false
+                    example: false
+                excluded_geo_targets:
+                    type: array
+                    items:
+                        type: string
+                        example: cj2
+                        maxLength: 32
+                    description: The full list of locations to exclude, in the same vocabulary. Leave it out (or send null) to keep the current exclusions; to clear them send clear_excluded_geo_targets true (or [] over raw HTTP).
+                    example:
+                        - FR
+                    maxItems: 500
+                geo_targets:
+                    type: array
+                    items:
+                        type: string
+                        example: ylr
+                        maxLength: 32
+                    description: 'The full list of locations to target: ISO country codes (US, GB, ...) or numeric geo target constant ids.'
+                    example:
+                        - US
+                        - "1014044"
+                    maxItems: 500
+            description: Request body for update-google-locations.
+            example:
+                clear_excluded_geo_targets: false
+                excluded_geo_targets:
+                    - FR
+                geo_targets:
+                    - US
+                    - "1014044"
+            required:
+                - geo_targets
         UpdateHubspotRequestBody:
             type: object
             properties:

@@ -4669,6 +4669,157 @@ func BuildToggleGoogleAdStatusPayload(lfxV2CampaignServiceBriefsToggleGoogleAdSt
 	return v, nil
 }
 
+// BuildGetGoogleLocationsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-google-locations endpoint from CLI flags.
+func BuildGetGoogleLocationsPayload(lfxV2CampaignServiceBriefsGetGoogleLocationsProjectID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBriefID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleLocationsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleLocationsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetGoogleLocationsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleLocationsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetGoogleLocationsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleLocationsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetGoogleLocationsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleLocationsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetGoogleLocationsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetGoogleLocationsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildUpdateGoogleLocationsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs update-google-locations endpoint from CLI
+// flags.
+func BuildUpdateGoogleLocationsPayload(lfxV2CampaignServiceBriefsUpdateGoogleLocationsBody *string, lfxV2CampaignServiceBriefsUpdateGoogleLocationsProjectID *string, lfxV2CampaignServiceBriefsUpdateGoogleLocationsBriefID *string, lfxV2CampaignServiceBriefsUpdateGoogleLocationsCampaignID *string, lfxV2CampaignServiceBriefsUpdateGoogleLocationsBearerToken *string) (*lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload, error) {
+	var err error
+	var body UpdateGoogleLocationsRequestBody
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleLocationsBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateGoogleLocationsBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"clear_excluded_geo_targets\": false,\n      \"excluded_geo_targets\": [\n         \"FR\"\n      ],\n      \"geo_targets\": [\n         \"US\",\n         \"1014044\"\n      ]\n   }'")
+		}
+		if body.GeoTargets == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
+		}
+		if len(body.GeoTargets) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 500, false))
+		}
+		for _, e := range body.GeoTargets {
+			if utf8.RuneCountInString(e) > 32 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets[*]", e, utf8.RuneCountInString(e), 32, false))
+			}
+		}
+		if len(body.ExcludedGeoTargets) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.excluded_geo_targets", body.ExcludedGeoTargets, len(body.ExcludedGeoTargets), 500, false))
+		}
+		for _, e := range body.ExcludedGeoTargets {
+			if utf8.RuneCountInString(e) > 32 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.excluded_geo_targets[*]", e, utf8.RuneCountInString(e), 32, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleLocationsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsUpdateGoogleLocationsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleLocationsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsUpdateGoogleLocationsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleLocationsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsUpdateGoogleLocationsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleLocationsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsUpdateGoogleLocationsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload{
+		ClearExcludedGeoTargets: body.ClearExcludedGeoTargets,
+	}
+	if body.GeoTargets != nil {
+		v.GeoTargets = make([]string, len(body.GeoTargets))
+		for i, val := range body.GeoTargets {
+			v.GeoTargets[i] = val
+		}
+	} else {
+		v.GeoTargets = []string{}
+	}
+	if body.ExcludedGeoTargets != nil {
+		v.ExcludedGeoTargets = make([]string, len(body.ExcludedGeoTargets))
+		for i, val := range body.ExcludedGeoTargets {
+			v.ExcludedGeoTargets[i] = val
+		}
+	}
+	{
+		var zero bool
+		if v.ClearExcludedGeoTargets == zero {
+			v.ClearExcludedGeoTargets = false
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetCampaignConversionsByActionPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-conversions-by-action endpoint
 // from CLI flags.
