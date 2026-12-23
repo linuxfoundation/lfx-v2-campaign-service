@@ -207,11 +207,20 @@ func answeredLocation(got map[string]geoLocationMeta, kind, key string) (geoLoca
 // nothing, which is a mistake in the request (a wrong key, or a country left out). A city inside an
 // excluded region is refused as overlapping, like targeted locations.
 func checkGeoExclusions(t *AudienceTargeting, targeted map[string]bool, regions, cities map[string]geoLocationMeta) error {
+	regionCountries := map[string]bool{} // countries of the targeted and the excluded regions
+	for _, key := range t.Regions {
+		_, cc, err := answeredLocation(regions, "region", key)
+		if err != nil {
+			return err
+		}
+		regionCountries[cc] = true
+	}
 	for _, key := range t.ExcludedRegions {
 		_, cc, err := answeredLocation(regions, "region", key)
 		if err != nil {
 			return err
 		}
+		regionCountries[cc] = true
 		if !targeted[cc] {
 			return domain.PreflightRefusalf("meta targeting: excluded region %s is in %s, which geoTargets does not target, so excluding it would do nothing; nothing was created", domain.CallerValue(key), cc)
 		}
@@ -223,8 +232,9 @@ func checkGeoExclusions(t *AudienceTargeting, targeted map[string]bool, regions,
 		}
 		region := strings.TrimSpace(string(loc.RegionID))
 		switch {
-		case region == "" && len(t.Regions)+len(t.ExcludedRegions) > 0:
-			return fmt.Errorf("meta targeting: the geo-location lookup named no region for city %s, so it cannot be compared with the listed regions; nothing was created", domain.CallerValue(key))
+		case region == "" && regionCountries[cc]:
+			// Only a region in the city's own country can hold it.
+			return fmt.Errorf("meta targeting: the geo-location lookup named no region for city %s, so it cannot be compared with the listed regions there; nothing was created", domain.CallerValue(key))
 		case slices.Contains(t.ExcludedRegions, region):
 			return domain.PreflightRefusalf("meta targeting: excluded city %s is in region %s, which excludedRegions already excludes; remove one; nothing was created", domain.CallerValue(key), domain.CallerValue(region))
 		case !targeted[cc] && !slices.Contains(t.Regions, region):

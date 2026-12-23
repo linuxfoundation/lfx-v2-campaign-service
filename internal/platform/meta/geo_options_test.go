@@ -105,6 +105,8 @@ func TestCreateCampaign_UnusableZipOrExclusionCreatesNothing(t *testing.T) {
 		{"excluded city elsewhere", answer("US", "", "", "US", "CA", "9"), []string{"US"}, AudienceTargeting{ExcludedCities: []string{city}}, "outside every targeted country and region", true},
 		{"excluded city in an excluded region", answer("US", "", "", "US", "US", region), []string{"US"}, AudienceTargeting{ExcludedRegions: []string{region}, ExcludedCities: []string{city}}, "which excludedRegions already excludes", true},
 		{"excluded city with no region beside one", answer("US", "", "", "US", "US", ""), nil, AudienceTargeting{Regions: []string{region}, ExcludedCities: []string{city}}, "named no region for city", false},
+		{"excluded city with no region beside an excluded one", answer("US", "", "", "US", "US", ""), []string{"US"}, AudienceTargeting{ExcludedRegions: []string{region}, ExcludedCities: []string{city}}, "named no region for city", false},
+		{"excluded city with no region, only region abroad", answer("US", "", "", "US", "CA", ""), nil, AudienceTargeting{Regions: []string{region}, ExcludedCities: []string{city}}, "outside every targeted country and region", true},
 		{"excluded region unanswered", `{"data":{}}`, []string{"US"}, AudienceTargeting{ExcludedRegions: []string{region}}, "did not answer for region", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -121,6 +123,20 @@ func TestCreateCampaign_UnusableZipOrExclusionCreatesNothing(t *testing.T) {
 				t.Fatalf("posts = %v, want none", posts)
 			}
 		})
+	}
+}
+
+// TestCreateCampaign_ExcludedCityWithoutARegionBesideOneAbroad: a region in another country cannot
+// hold the city, so Meta naming no region for the city does not stop the create.
+func TestCreateCampaign_ExcludedCityWithoutARegionBesideOneAbroad(t *testing.T) {
+	gs := newGeoServer(t, `{"data":{"regions":{"3847":{"key":"3847","type":"region","country_code":"US"}},
+		"cities":{"296875":{"key":"296875","type":"city","country_code":"CA"}}}}`)
+	defer gs.Close()
+	in := metaFieldInput()
+	in.GeoTargets = []string{"US", "CA"}
+	in.Targeting = &AudienceTargeting{ExcludedRegions: []string{"3847"}, ExcludedCities: []string{"296875"}}
+	if _, err := biddingClient(gs.URL, 100).CreateCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
 	}
 }
 
@@ -157,13 +173,16 @@ func TestNormalizeZips(t *testing.T) {
 
 // TestCheckSpecialAdCategoryTargeting_LocationOptions: a special ad category takes none of them.
 func TestCheckSpecialAdCategoryTargeting_LocationOptions(t *testing.T) {
-	for want, targeting := range map[string]*AudienceTargeting{
-		"zips are not allowed":                    {Zips: []string{"US:94304"}},
-		"excluded locations are not supported":    {ExcludedRegions: []string{"3847"}},
-		"a campaign in a special ad category, ex": {ExcludedCities: []string{"2420605"}},
+	for _, tc := range []struct {
+		name, want string
+		targeting  AudienceTargeting
+	}{
+		{"zips", "zips are not allowed", AudienceTargeting{Zips: []string{"US:94304"}}},
+		{"excluded regions", "excluded locations are not supported", AudienceTargeting{ExcludedRegions: []string{"3847"}}},
+		{"excluded cities", "excluded locations are not supported", AudienceTargeting{ExcludedCities: []string{"2420605"}}},
 	} {
-		if err := CheckSpecialAdCategoryTargeting(targeting); err == nil || !strings.Contains(err.Error(), want) {
-			t.Errorf("%+v: err = %v, want %q", targeting, err, want)
+		if err := CheckSpecialAdCategoryTargeting(&tc.targeting); err == nil || !strings.Contains(err.Error(), tc.want) {
+			t.Errorf("%s: err = %v, want %q", tc.name, err, tc.want)
 		}
 	}
 }
