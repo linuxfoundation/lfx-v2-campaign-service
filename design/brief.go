@@ -5297,6 +5297,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	googleBidStrategyMethods()
 	googleAdStatusMethods()
 	googleLocationsMethods()
+	googleCampaignAssetsMethods()
 
 	// The Google conversions-by-action read (#952). Same reason.
 	conversionsByActionMethod()
