@@ -5,6 +5,7 @@ package dispatch
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -33,16 +34,50 @@ func TestGoogleAds_PMaxExtraAssetFlags(t *testing.T) {
 		})
 	}
 
-	setGateEnv(t, constants.EnvGoogleAdsPMaxCallAssetsEnabled, "true")
-	opts, cap := targetingServers(t)
-	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
-	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, pmaxSignalsConfig(t, "performance-max", call)); err != nil {
-		t.Fatalf("Dispatch: %v", err)
+}
+
+// Each flag, alone, opens its own type end to end: a line dropped from the dispatcher's
+// CampaignInput mapping, or two constants swapped, fails here.
+func TestGoogleAds_PMaxExtraAssetFlagOpensItsOwnType(t *testing.T) {
+	all := []string{
+		constants.EnvGoogleAdsPMaxCallAssetsEnabled, constants.EnvGoogleAdsPMaxPromotionAssetsEnabled,
+		constants.EnvGoogleAdsPMaxPriceAssetsEnabled, constants.EnvGoogleAdsPMaxLeadFormAssetsEnabled,
 	}
-	cap.mu.Lock()
-	defer cap.mu.Unlock()
-	if links := string(cap.campaignAssets); !strings.Contains(links, `"fieldType":"CALL"`) {
-		t.Errorf("campaignAssets body = %s, want the call asset linked", links)
+	offering := func(h string) string {
+		return `{"header": "` + h + `", "description": "Full access", "amount": 650, "currencyCode": "USD", "unit": "PER_DAY", "finalUrl": "https://events.example.org/` + h + `"}`
+	}
+	for _, tc := range []struct {
+		env, field, fieldType, entry string
+	}{
+		{constants.EnvGoogleAdsPMaxCallAssetsEnabled, "callExtensions", "CALL", `{"countryCode": "US", "phoneNumber": "+1 415 555 0147"}`},
+		{constants.EnvGoogleAdsPMaxPromotionAssetsEnabled, "promotions", "PROMOTION", `{"promotionTarget": "Conference passes", "discountPercent": 25, "finalUrl": "https://events.example.org/register"}`},
+		{constants.EnvGoogleAdsPMaxPriceAssetsEnabled, "prices", "PRICE", `{"type": "EVENTS", "languageCode": "en", "priceQualifier": "FROM", "offerings": [` +
+			offering("attendee") + `,` + offering("speaker") + `,` + offering("sponsor") + `]}`},
+		{constants.EnvGoogleAdsPMaxLeadFormAssetsEnabled, "leadForms", "LEAD_FORM", `{"businessName": "Linux Foundation", "headline": "Register",
+			"description": "Four days of talks", "callToActionType": "SIGN_UP", "callToActionDescription": "Save your seat",
+			"privacyPolicyUrl": "https://policy.example.org/privacy", "fields": ["FULL_NAME", "EMAIL"]}`},
+	} {
+		t.Run(tc.field, func(t *testing.T) {
+			for _, env := range all {
+				setGateEnv(t, env, unsetEnv)
+			}
+			setGateEnv(t, tc.env, "true")
+			var entry map[string]any
+			if err := json.Unmarshal([]byte(tc.entry), &entry); err != nil {
+				t.Fatalf("fixture: %v", err)
+			}
+			opts, cap := targetingServers(t)
+			d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+			cfg := pmaxSignalsConfig(t, "performance-max", map[string]any{tc.field: []map[string]any{entry}})
+			if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg); err != nil {
+				t.Fatalf("Dispatch with only %s on: %v", tc.env, err)
+			}
+			cap.mu.Lock()
+			defer cap.mu.Unlock()
+			if links := string(cap.campaignAssets); !strings.Contains(links, `"fieldType":"`+tc.fieldType+`"`) {
+				t.Errorf("campaignAssets body = %s, want the %s asset linked", links, tc.fieldType)
+			}
+		})
 	}
 }
 

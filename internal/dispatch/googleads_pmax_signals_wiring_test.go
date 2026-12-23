@@ -142,6 +142,8 @@ func TestGoogleAds_PerformanceMaxExtensionsReachTheCampaign(t *testing.T) {
 		t.Errorf("campaignAssets body = %s, want every link on the created campaign", links)
 	}
 
+	// The refusal is the C15 flag's (#1102), so pin it off whatever the test environment holds.
+	setGateEnv(t, constants.EnvGoogleAdsPMaxCallAssetsEnabled, unsetEnv)
 	opts, cap = targetingServers(t)
 	d = NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
 	call := map[string]any{"callExtensions": []map[string]any{{"countryCode": "US", "phoneNumber": "+1 415 555 0100"}}}

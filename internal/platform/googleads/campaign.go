@@ -525,7 +525,9 @@ type CampaignInput struct {
 	StructuredSnippets []StructuredSnippet
 	// CallExtensions, Promotions and Prices are the other three extension types
 	// this client creates, under the same rules as the three above except the
-	// channel: optional, account-level assets linked to the campaign, and SEARCH ONLY.
+	// channel: optional, account-level assets linked to the campaign, and SEARCH ONLY,
+	// except on Performance Max while that type's PMax flag is set (C15, #1102; the
+	// PMax*Assets fields below).
 	// Their shapes and validators live in assets_extended.go, which also says
 	// why location extensions are not here. Image assets are SearchAssets below.
 	CallExtensions []CallExtension
@@ -533,8 +535,9 @@ type CampaignInput struct {
 	Prices         []PriceExtension
 	// LeadForms is the seventh extension type, and the only one that changes
 	// WHERE THE LEAD GOES: a lead form collects the user's details inside Google
-	// instead of sending them to the registration URL. Optional, SEARCH ONLY,
-	// and at most one per campaign — see assets_leadform.go.
+	// instead of sending them to the registration URL. Optional, SEARCH ONLY (and
+	// Performance Max while PMaxLeadFormAssets is set, C15 #1102), and at most one
+	// per campaign — see assets_leadform.go.
 	LeadForms []LeadFormExtension
 	// AdGroups splits the campaign into one ad group per theme, each with its own
 	// keywords, bid and up to three responsive search ads. Optional and SEARCH

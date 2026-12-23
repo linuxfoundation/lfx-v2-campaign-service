@@ -3351,7 +3351,7 @@ answers a different strategy per channel, and manual CPC and maximize-clicks are
 REFUSED here because Performance Max does not offer them. Geo is attached at CAMPAIGN
 level, as on Search, which is why proximity stays allowed on this channel; of the
 Search-only fields, only the sitelink, callout and structured-snippet extensions below are
-accepted.
+accepted, and, behind their C15 flags, the call, promotion, price and lead form extensions.
 
 **Performance Max device exclusions (#500).** Google creates four device rows on every
 Performance Max campaign itself, `negative: false`, with the fixed platform criterion ids
