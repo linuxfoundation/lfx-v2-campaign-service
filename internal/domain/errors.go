@@ -913,6 +913,44 @@ var (
 	// toggle-reddit-ad-status (cs#900).
 	ErrRedditHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Reddit")
 
+	// ErrLinkedInCreativeStatusUnsupported indicates a per-creative status change (cs#982) on a
+	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrLinkedInCreativeStatusUnsupported = errors.New("creative status changes are supported for LinkedIn campaigns only")
+
+	// ErrLinkedInCreativeInvalid indicates a creative id that cannot name a LinkedIn creative.
+	// Refused before any connection work; mapped to 400 (cs#982).
+	ErrLinkedInCreativeInvalid = errors.New("not a valid linkedin creative id")
+
+	// ErrLinkedInCreativeNotInCampaign indicates LinkedIn reports the creative under another
+	// campaign than the row's. Decided by a read BEFORE any write, so nothing was changed; mapped to
+	// 409 (cs#982).
+	ErrLinkedInCreativeNotInCampaign = errors.New("linkedin does not report the creative under this campaign")
+
+	// ErrLinkedInCreativeUnwritable indicates the creative is archived, cancelled, pending deletion
+	// or removed on LinkedIn, so a pause/resume cannot address it. Nothing was changed; mapped to
+	// 409 (cs#982).
+	ErrLinkedInCreativeUnwritable = errors.New("the creative's status cannot be changed")
+
+	// ErrLinkedInCreativeInReview indicates LinkedIn refused to pause a creative it is still
+	// reviewing (its documented 400). Nothing was changed; mapped to 409 (cs#982).
+	ErrLinkedInCreativeInReview = errors.New("the creative is in review on LinkedIn and cannot be paused")
+
+	// ErrLinkedInCreativeAdopted refuses a per-creative change on an ADOPTED LinkedIn campaign: the
+	// campaign toggle never addresses its creatives, so they are changed in Campaign Manager.
+	// Decided before any request; mapped to 409 (cs#982).
+	ErrLinkedInCreativeAdopted = errors.New("the campaign was adopted; its creatives are changed in LinkedIn Campaign Manager")
+
+	// ErrLinkedInHeldCreativeActive refuses a LinkedIn campaign ACTIVATE when a creative the row
+	// holds as deliberately paused is ACTIVE on LinkedIn: activating the campaign would let it
+	// serve, so nothing is written; mapped to 409 (cs#982). The operator pauses the creative, or
+	// clears the record by resuming it, through toggle-linkedin-creative-status first.
+	ErrLinkedInHeldCreativeActive = errors.New("a deliberately paused creative of the campaign is ACTIVE on LinkedIn")
+
+	// ErrLinkedInAllCreativesHeld refuses a LinkedIn campaign ACTIVATE whose every creative is held
+	// as deliberately paused: it would be active with nothing to serve. Nothing is written; mapped
+	// to 409 (cs#982).
+	ErrLinkedInAllCreativesHeld = errors.New("every creative of the campaign is deliberately paused")
+
 	// ErrStoredPlatformIDInvalid indicates the campaign row's stored platform campaign id is not a
 	// valid id for its platform, so nothing under it can be addressed. Decided locally — the
 	// platform is never contacted; mapped to 409.

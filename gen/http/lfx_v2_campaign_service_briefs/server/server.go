@@ -60,6 +60,7 @@ type Server struct {
 	ListRedditCampaignEntities       http.Handler
 	ToggleRedditAdGroupStatus        http.Handler
 	ToggleRedditAdStatus             http.Handler
+	ToggleLinkedinCreativeStatus     http.Handler
 	ChangeRedditAdCreative           http.Handler
 	DeleteCampaign                   http.Handler
 	AbandonCampaign                  http.Handler
@@ -155,6 +156,7 @@ func New(
 			{"ListRedditCampaignEntities", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-entities"},
 			{"ToggleRedditAdGroupStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status"},
 			{"ToggleRedditAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status"},
+			{"ToggleLinkedinCreativeStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status"},
 			{"ChangeRedditAdCreative", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative"},
 			{"DeleteCampaign", "DELETE", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}"},
 			{"AbandonCampaign", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon"},
@@ -222,6 +224,7 @@ func New(
 		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesHandler(e.ListRedditCampaignEntities, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusHandler(e.ToggleRedditAdGroupStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusHandler(e.ToggleRedditAdStatus, mux, decoder, encoder, errhandler, formatter),
+		ToggleLinkedinCreativeStatus:     NewToggleLinkedinCreativeStatusHandler(e.ToggleLinkedinCreativeStatus, mux, decoder, encoder, errhandler, formatter),
 		ChangeRedditAdCreative:           NewChangeRedditAdCreativeHandler(e.ChangeRedditAdCreative, mux, decoder, encoder, errhandler, formatter),
 		DeleteCampaign:                   NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
 		AbandonCampaign:                  NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
@@ -296,6 +299,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListRedditCampaignEntities = m(s.ListRedditCampaignEntities)
 	s.ToggleRedditAdGroupStatus = m(s.ToggleRedditAdGroupStatus)
 	s.ToggleRedditAdStatus = m(s.ToggleRedditAdStatus)
+	s.ToggleLinkedinCreativeStatus = m(s.ToggleLinkedinCreativeStatus)
 	s.ChangeRedditAdCreative = m(s.ChangeRedditAdCreative)
 	s.DeleteCampaign = m(s.DeleteCampaign)
 	s.AbandonCampaign = m(s.AbandonCampaign)
@@ -370,6 +374,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListRedditCampaignEntitiesHandler(mux, h.ListRedditCampaignEntities)
 	MountToggleRedditAdGroupStatusHandler(mux, h.ToggleRedditAdGroupStatus)
 	MountToggleRedditAdStatusHandler(mux, h.ToggleRedditAdStatus)
+	MountToggleLinkedinCreativeStatusHandler(mux, h.ToggleLinkedinCreativeStatus)
 	MountChangeRedditAdCreativeHandler(mux, h.ChangeRedditAdCreative)
 	MountDeleteCampaignHandler(mux, h.DeleteCampaign)
 	MountAbandonCampaignHandler(mux, h.AbandonCampaign)
@@ -2543,6 +2548,61 @@ func NewToggleRedditAdStatusHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "toggle-reddit-ad-status")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountToggleLinkedinCreativeStatusHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "toggle-linkedin-creative-status"
+// endpoint.
+func MountToggleLinkedinCreativeStatusHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status", f)
+}
+
+// NewToggleLinkedinCreativeStatusHandler creates a HTTP handler which loads
+// the HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "toggle-linkedin-creative-status" endpoint.
+func NewToggleLinkedinCreativeStatusHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeToggleLinkedinCreativeStatusRequest(mux, decoder)
+		encodeResponse = EncodeToggleLinkedinCreativeStatusResponse(encoder)
+		encodeError    = EncodeToggleLinkedinCreativeStatusError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "toggle-linkedin-creative-status")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

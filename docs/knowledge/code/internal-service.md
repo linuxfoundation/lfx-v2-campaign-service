@@ -3152,6 +3152,16 @@ on a `conflict` one, and reports `targeting` only as `communities` or `keywords`
 `list_reddit_entities` upstream call as an error, so a Reddit outage that still answers 200 is
 visible; a `conflict` is logged but recorded ok, since Reddit answered.
 
+## LinkedIn per-creative pause/resume (`linkedin_creative_status.go`, cs#982)
+
+`ToggleLinkedinCreativeStatus` serves `toggle-linkedin-creative-status` behind
+`LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`, with the Reddit per-entity lever's If-Match, claim, cooldown
+and record contract and the same record machinery (`writeMetaAdSetRecord`, driven by
+`linkedInCreativePauseRecord`; the noun `linkedInCreativeLeverNoun`, `noListRead`). The record is the
+row's `userPausedCreativeIds` (`model.WithLinkedInUserPausedCreative`). `classifyLinkedInCreativeError`
+maps the dispatcher's sentinels, the in-review refusal to a 409. `toggleCampaignStatus` maps the
+held-creative refusals of a LinkedIn ACTIVATE to 409.
+
 ## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
 
 `ForecastLinkedinAdsAudience` serves `POST .../linkedin-ads/audience-forecast` through the
@@ -3164,3 +3174,4 @@ as `forecast_linkedin_audience` only when LinkedIn was reached). Order: the rese
 (`ConnectionService.SetMarketingOpsChecker`, wired by the container), no username or a failed
 check. A dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
 `classifyTargetingLookupError`. Under 300 members is `below_minimum` with `audience_count` absent.
+||||||| 235b10249

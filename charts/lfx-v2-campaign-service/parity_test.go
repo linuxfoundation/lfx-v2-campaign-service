@@ -1057,6 +1057,9 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// campaign_manager rule; these rows fail if a narrowing drops them.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ad-groups/2054937812345678901/status", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ads/2054937812345678999/status", true},
+		// The LinkedIn per-creative pause/resume (cs#982) inherits the same briefs match and
+		// campaign_manager rule; this row fails if a narrowing drops it.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives/412345678/status", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment
 		// below the campaign, inherits the same briefs match and campaign_manager rule as the levers.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-entities", true},

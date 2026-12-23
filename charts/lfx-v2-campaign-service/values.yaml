@@ -1378,6 +1378,18 @@ app:
     LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the LinkedIn per-creative pause/resume lever
+    # (cs#982): POST .../campaigns/{id}/linkedin-creatives/{creativeId}/status,
+    # one intendedStatus PARTIAL_UPDATE on ONE creative of the campaign. Off,
+    # it answers 400. A campaign resume honours a deliberate-pause record
+    # whatever this says, so turning it off never re-activates a creative an
+    # operator paused (but a held creative resumed in Campaign Manager then
+    # blocks a campaign resume until the flag is back on to clear it). Set
+    # exactly "true" in lfx-v2-argocd once a paused probe campaign confirms it.
+    # Any value other than "true" is treated as off.
+    LINKEDIN_ADS_CREATIVE_STATUS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Reddit end-date update lever (#903):
     # PATCH .../campaigns/{campaign_id}/schedule moves end_time on an existing
     # Reddit campaign and on every ad group its create recorded (end_time
