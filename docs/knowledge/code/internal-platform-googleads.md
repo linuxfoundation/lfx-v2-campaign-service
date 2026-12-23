@@ -4991,7 +4991,7 @@ probed; the probe is on #1093.
 under `validateCPMBid`, the CPC bounds) is sent as each group's `cpmBidMicros`; it is REQUIRED on
 every group under `manual-cpm`, and refused under any other strategy, off Display and with the flag
 off (the preflight fence names the flag). The Display resume compares `ad_group.cpm_bid_micros` as
-it does the CPC bid. `PlanBidStrategyChange` keeps `displayBiddingStrategies`, so it is not offered
+it does the CPC bid, and selects that field only when the brief carries a CPM bid. `PlanBidStrategyChange` keeps `displayBiddingStrategies`, so it is not offered
 live. Not probed; the probe is on #1104.
 
 **Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client

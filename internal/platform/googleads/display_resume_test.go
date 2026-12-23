@@ -1084,3 +1084,30 @@ func TestCreateDisplayCampaign_ResumeKeepsAMatchingViewableCPMBid(t *testing.T) 
 		t.Errorf("mutates = %s, want %s", got, want)
 	}
 }
+
+// The resume selects ad_group.cpm_bid_micros only when the brief carries a CPM bid, so every other
+// resume sends the query it sent before C27 part 2.
+func TestCreateDisplayCampaign_ResumeSelectsTheCPMBidOnlyWhenAsked(t *testing.T) {
+	for name, tc := range map[string]struct {
+		input func(string) CampaignInput
+		want  bool
+	}{
+		"automated":    {resumeInput, false},
+		"manual cpc":   {manualCPCResumeInput, false},
+		"viewable cpm": {viewableCPMResumeInput, true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			acct := stuckAccount(t, tc.input)
+			s, c, base := newResumeServer(t, acct, displayImages(t))
+			if _, err := c.CreateDisplayCampaign(context.Background(), tc.input(base)); err != nil {
+				t.Fatalf("resume: %v", err)
+			}
+			if !s.searched("FROM ad_group WHERE") {
+				t.Fatal("the resume read no ad groups")
+			}
+			if got := s.searched("ad_group.cpm_bid_micros"); got != tc.want {
+				t.Errorf("selects cpm_bid_micros = %v, want %v", got, tc.want)
+			}
+		})
+	}
+}

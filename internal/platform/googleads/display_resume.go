@@ -588,10 +588,19 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 
 	plan := &displayResumePlan{campaignID: campaignID, groups: make([]displayResumeGroup, len(pf.displayGroups))}
 
-	// The ad groups: exactly the ones the input names, one for one by name.
+	// The ad groups: exactly the ones the input names, one for one by name. The viewable CPM bid
+	// (C27 part 2) is selected only when the brief carries one, so a resume without it sends the
+	// same query as before (the field is not probed, #1104).
+	cpmColumn := ""
+	for _, g := range pf.displayGroups {
+		if g.cpmBidMicros != 0 {
+			cpmColumn = "ad_group.cpm_bid_micros, "
+			break
+		}
+	}
 	adGroups, err := resumeSearch[resumeAdGroupRow](ctx, c, "ad groups of campaign "+campaignID,
 		"SELECT campaign.id, campaign.geo_target_type_setting.positive_geo_target_type, ad_group.id, ad_group.resource_name, "+
-			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, ad_group.cpm_bid_micros, ad_group.targeting_setting.target_restrictions "+
+			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, "+cpmColumn+"ad_group.targeting_setting.target_restrictions "+
 			"FROM ad_group WHERE campaign.id = "+campaignID+" AND ad_group.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
