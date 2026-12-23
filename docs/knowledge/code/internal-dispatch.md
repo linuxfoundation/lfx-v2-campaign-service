@@ -6567,6 +6567,18 @@ unconfirmed outcome is `unconfirmedScheduleWriteError`, `googleads.ErrScheduleRe
 `recordGoogleAdsDates` sets `EndDate`/`StartDate` and the snapshot's `endDate`/`startDate` through
 `snapshotWithField` (which `snapshotWithEndDate` now wraps).
 
+**Meta end-date update lever (#979).** `meta_schedule_update.go` makes `MetaDispatcher` a
+`service.ScheduleWriter`. `WriteSchedule` refuses (400) while `META_SCHEDULE_UPDATE_ENABLED` is not exactly
+`"true"`, then: provenance, a recorded ad set (`metaAdSetID`; an adopted row records none → 409) and a
+calendar `end_date` (`meta.AdSetEndTime`, 23:59:59 UTC as at create). The create writes the flight on the
+AD SET, so that is the object written. It reads the campaign and the ad set (`GetCampaignSettings`): reported
+under the creating account, the ad set present and this campaign's (409). An end the ad set already has is
+recorded with no write (retry reconciles). Otherwise `metaScheduleGuards`: status reported and not
+DELETED/ARCHIVED, start and end readable, not ended (409), the new end not past and after the start (400).
+One `UpdateAdSetEndDate`; an unconfirmed outcome is `unconfirmedScheduleWriteError`,
+`meta.ErrScheduleRefused` is a 400. Meta's minimum budget for a longer flight varies by account and is left
+to Meta's own refusal. `recordMetaEndDate` sets `EndDate` and the snapshot's `endDate`.
+
 **Google Ads bid strategy lever (G27, #954).** `googleads_bid_strategy.go` makes `GoogleAdsDispatcher`
 a `service.BidStrategyReader` and `service.BidStrategyWriter`. Both run provenance, an addressable id
 and the creating customer first. `ReadBidStrategy` returns `GetCampaignBidStrategy`'s strategy and
