@@ -1383,6 +1383,14 @@ const (
 	// Off, a video is uploaded exactly as before ("uploadThumbnail": false).
 	EnvLinkedInAdsVideoThumbnailEnabled = "LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED"
 
+	// EnvLinkedInAdsVideoCaptionsEnabled opts a deployment IN to
+	// linkedInConfig.variants[].captionsAssetId and the add-creative captions_asset_id (#1068): a
+	// stored SRT file uploaded as the English captions of the variant's video. Only the exact value
+	// "true" enables it; unset or any other value fails closed, and a request naming one is refused
+	// before anything is sent to LinkedIn. Off, a video is uploaded exactly as before
+	// ("uploadCaptions": false).
+	EnvLinkedInAdsVideoCaptionsEnabled = "LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED"
+
 	// EnvLinkedInAdsCarouselEnabled opts a deployment IN to linkedInConfig.format "carousel"
 	// (#665): a SPONSORED_UPDATES campaign of format CAROUSEL whose one creative is a dark post
 	// carrying linkedInConfig.carouselCards (2 to 10 stored images of the brief, each with its own
