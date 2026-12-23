@@ -143,6 +143,9 @@ type UpdateCampaignTargetingRequestBody struct {
 	// REDDIT ONLY (#903): the audience members to replace on a Reddit campaign's
 	// ad groups. Send it INSTEAD of targeting and geo_targets.
 	RedditTargeting *RedditTargetingUpdateRequestBody `form:"reddit_targeting,omitempty" json:"reddit_targeting,omitempty" xml:"reddit_targeting,omitempty"`
+	// META ONLY (#981): the audience members to replace on a Meta campaign's ad
+	// set. Send it INSTEAD of targeting and geo_targets.
+	MetaTargeting *MetaTargetingUpdateRequestBody `form:"meta_targeting,omitempty" json:"meta_targeting,omitempty" xml:"meta_targeting,omitempty"`
 }
 
 // UpdateCampaignScheduleRequestBody is the type of the
@@ -10503,6 +10506,44 @@ type RedditTargetingUpdateRequestBody struct {
 	ExcludedGeolocations []string `json:"excluded_geolocations"`
 }
 
+// MetaTargetingUpdateRequestBody is used to define fields on request body
+// types.
+type MetaTargetingUpdateRequestBody struct {
+	// Lowest age targeted, 18 to 65. 18 is Meta's default.
+	AgeMin *int `form:"age_min,omitempty" json:"age_min,omitempty" xml:"age_min,omitempty"`
+	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
+	AgeMax *int `form:"age_max,omitempty" json:"age_max,omitempty" xml:"age_max,omitempty"`
+	// Genders targeted: male, female. Both, or an empty list, is everyone.
+	Genders []string `json:"genders"`
+	// Custom audience ids of the ad account to include, lookalikes too. Requires
+	// global_marketing_ops, an empty list included.
+	CustomAudiences []string `json:"custom_audiences"`
+	// Custom audience ids of the ad account to exclude. Requires
+	// global_marketing_ops, an empty list included.
+	ExcludedCustomAudiences []string `json:"excluded_custom_audiences"`
+	// Advantage+ audience: true lets Meta reach beyond the audience below; false
+	// keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on
+	// for an ad set that targets custom audiences needs custom_audiences in the
+	// same request.
+	AdvantageAudience *bool `form:"advantage_audience,omitempty" json:"advantage_audience,omitempty" xml:"advantage_audience,omitempty"`
+	// Meta language keys. An empty list is every language.
+	Locales []int `json:"locales"`
+	// Meta interest ids. A person matching any listed interest, behavior or work
+	// position qualifies.
+	Interests []string `json:"interests"`
+	// Meta behavior ids.
+	Behaviors []string `json:"behaviors"`
+	// Meta work position ids.
+	WorkPositions []string `json:"work_positions"`
+	// Countries targeted, ISO 3166-1 alpha-2. An empty list is accepted only while
+	// a region or city remains.
+	Countries []string `json:"countries"`
+	// Meta region keys, none inside a targeted country.
+	Regions []string `json:"regions"`
+	// Meta city keys, none inside a targeted country or region.
+	Cities []string `json:"cities"`
+}
+
 // KeywordActionInputRequestBody is used to define fields on request body types.
 type KeywordActionInputRequestBody struct {
 	// The ad group the criterion belongs to. Digits only, and the canonical
@@ -10762,6 +10803,9 @@ func NewUpdateCampaignTargetingRequestBody(p *lfxv2campaignservicebriefs.UpdateC
 	}
 	if p.RedditTargeting != nil {
 		body.RedditTargeting = marshalLfxv2campaignservicebriefsRedditTargetingUpdateToRedditTargetingUpdateRequestBody(p.RedditTargeting)
+	}
+	if p.MetaTargeting != nil {
+		body.MetaTargeting = marshalLfxv2campaignservicebriefsMetaTargetingUpdateToMetaTargetingUpdateRequestBody(p.MetaTargeting)
 	}
 	return body
 }
@@ -30784,6 +30828,178 @@ func validateRedditTargetingUpdateRequestBody(body *RedditTargetingUpdateRequest
 	}
 	if len(body.ExcludedGeolocations) > 100 {
 		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".excluded_geolocations", body.ExcludedGeolocations, len(body.ExcludedGeolocations), 100, false))
+	}
+	return
+}
+
+// ValidateMetaTargetingUpdateRequestBody runs the validations defined on
+// meta-targeting-update
+func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody) (err error) {
+	if body.AgeMin != nil {
+		if *body.AgeMin < 18 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.age_min", *body.AgeMin, 18, true))
+		}
+		if *body.AgeMin > 65 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.age_min", *body.AgeMin, 65, false))
+		}
+	}
+	if body.AgeMax != nil {
+		if *body.AgeMax < 18 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.age_max", *body.AgeMax, 18, true))
+		}
+		if *body.AgeMax > 65 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.age_max", *body.AgeMax, 65, false))
+		}
+	}
+	if len(body.Genders) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.genders", body.Genders, len(body.Genders), 2, false))
+	}
+	for _, e := range body.Genders {
+		if !(e == "male" || e == "female") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.genders[*]", e, []any{"male", "female"}))
+		}
+	}
+	if len(body.CustomAudiences) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.custom_audiences", body.CustomAudiences, len(body.CustomAudiences), 25, false))
+	}
+	for _, e := range body.CustomAudiences {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.custom_audiences[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.ExcludedCustomAudiences) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.excluded_custom_audiences", body.ExcludedCustomAudiences, len(body.ExcludedCustomAudiences), 25, false))
+	}
+	for _, e := range body.ExcludedCustomAudiences {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.excluded_custom_audiences[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Locales) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.locales", body.Locales, len(body.Locales), 50, false))
+	}
+	for _, e := range body.Locales {
+		if e < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.locales[*]", e, 1, true))
+		}
+	}
+	if len(body.Interests) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.interests", body.Interests, len(body.Interests), 25, false))
+	}
+	for _, e := range body.Interests {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.interests[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Behaviors) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.behaviors", body.Behaviors, len(body.Behaviors), 25, false))
+	}
+	for _, e := range body.Behaviors {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.behaviors[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.WorkPositions) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.work_positions", body.WorkPositions, len(body.WorkPositions), 25, false))
+	}
+	for _, e := range body.WorkPositions {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.work_positions[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Countries) > 300 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.countries", body.Countries, len(body.Countries), 300, false))
+	}
+	for _, e := range body.Countries {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.countries[*]", e, "^[A-Za-z]{2}$"))
+	}
+	if len(body.Regions) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.regions", body.Regions, len(body.Regions), 25, false))
+	}
+	for _, e := range body.Regions {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.regions[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Cities) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.cities", body.Cities, len(body.Cities), 25, false))
+	}
+	for _, e := range body.Cities {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.cities[*]", e, "^[1-9][0-9]*$"))
+	}
+	return
+}
+
+// validateMetaTargetingUpdateRequestBody checks meta-targeting-update and
+// reports errors using the path supplied by its caller
+func validateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody, path string) (err error) {
+	if body.AgeMin != nil {
+		if *body.AgeMin < 18 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".age_min", *body.AgeMin, 18, true))
+		}
+		if *body.AgeMin > 65 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".age_min", *body.AgeMin, 65, false))
+		}
+	}
+	if body.AgeMax != nil {
+		if *body.AgeMax < 18 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".age_max", *body.AgeMax, 18, true))
+		}
+		if *body.AgeMax > 65 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".age_max", *body.AgeMax, 65, false))
+		}
+	}
+	if len(body.Genders) > 2 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".genders", body.Genders, len(body.Genders), 2, false))
+	}
+	for _, e := range body.Genders {
+		if !(e == "male" || e == "female") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".genders[*]", e, []any{"male", "female"}))
+		}
+	}
+	if len(body.CustomAudiences) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".custom_audiences", body.CustomAudiences, len(body.CustomAudiences), 25, false))
+	}
+	for _, e := range body.CustomAudiences {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".custom_audiences[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.ExcludedCustomAudiences) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".excluded_custom_audiences", body.ExcludedCustomAudiences, len(body.ExcludedCustomAudiences), 25, false))
+	}
+	for _, e := range body.ExcludedCustomAudiences {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".excluded_custom_audiences[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Locales) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".locales", body.Locales, len(body.Locales), 50, false))
+	}
+	for _, e := range body.Locales {
+		if e < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".locales[*]", e, 1, true))
+		}
+	}
+	if len(body.Interests) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".interests", body.Interests, len(body.Interests), 25, false))
+	}
+	for _, e := range body.Interests {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".interests[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Behaviors) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".behaviors", body.Behaviors, len(body.Behaviors), 25, false))
+	}
+	for _, e := range body.Behaviors {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".behaviors[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.WorkPositions) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".work_positions", body.WorkPositions, len(body.WorkPositions), 25, false))
+	}
+	for _, e := range body.WorkPositions {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".work_positions[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Countries) > 300 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".countries", body.Countries, len(body.Countries), 300, false))
+	}
+	for _, e := range body.Countries {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".countries[*]", e, "^[A-Za-z]{2}$"))
+	}
+	if len(body.Regions) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".regions", body.Regions, len(body.Regions), 25, false))
+	}
+	for _, e := range body.Regions {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".regions[*]", e, "^[1-9][0-9]*$"))
+	}
+	if len(body.Cities) > 25 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".cities", body.Cities, len(body.Cities), 25, false))
+	}
+	for _, e := range body.Cities {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".cities[*]", e, "^[1-9][0-9]*$"))
 	}
 	return
 }

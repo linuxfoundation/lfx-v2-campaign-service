@@ -353,6 +353,12 @@ such update has been sent to a live Meta ad account. Only exactly `"true"` enabl
 (`metaScheduleUpdateEnabled` in `internal/dispatch/meta_schedule_update.go`); off, the endpoint answers 400
 before Meta is contacted.
 
+`META_TARGETING_UPDATE_ENABLED` defaults to `"false"` (#981): it opts a cluster in to
+`PATCH …/campaigns/{campaign_id}/targeting` for Meta campaigns, which replaces the recorded ad set's audience
+and locations. Each non-empty member also needs the flag create gates it behind. No such update has been sent to a
+live Meta ad account. Only exactly `"true"` enables it, read per call (`metaTargetingUpdateEnabled` in
+`internal/dispatch/meta_targeting_update.go`); off, the endpoint answers 400 before Meta is contacted.
+
 `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` defaults to `"false"` (G27, #954) and gates
 `update-google-bid-strategy`, which sends one `campaigns:mutate` of a live Google Ads campaign's
 bidding strategy field. No such mutate has been sent to a live Google Ads account. Only exactly

@@ -1336,6 +1336,17 @@ openssl rand -base64 32
   chart sets it to `"false"`
   (`app.environment.META_SCHEDULE_UPDATE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `META_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to the Meta arm of `PATCH .../campaigns/{campaign_id}/targeting` (#981),
+  which replaces the audience members and locations named in `meta_targeting`
+  on the ad set the campaign's create recorded. Each non-empty member also
+  needs the flag create gates it behind (`META_AUDIENCE_TARGETING_ENABLED`,
+  `META_LOCALE_TARGETING_ENABLED`, `META_INTEREST_TARGETING_ENABLED`,
+  `META_BEHAVIOR_TARGETING_ENABLED`, `META_REGION_TARGETING_ENABLED`). Only the
+  exact value `true` enables it; anything else fails closed and the endpoint
+  answers 400 for Meta campaigns before Meta is contacted. The chart sets it to
+  `"false"` (`app.environment.META_TARGETING_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Google Ads bid strategy lever (G27, #954):
   `PATCH .../campaigns/{campaign_id}/google-bid-strategy` switches a live
