@@ -16,6 +16,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
@@ -166,6 +167,92 @@ func TestMeta_DispatchVideoAssetBecomesAVideoAd(t *testing.T) {
 	}
 	if !strings.Contains(string(camp.ConfigSnapshot), metaVideoAssetID) || strings.Contains(string(camp.ConfigSnapshot), "FAKEVIDEO") {
 		t.Fatalf("snapshot = %s; want the asset id kept and no bytes", camp.ConfigSnapshot)
+	}
+}
+
+// assetsByID serves a different stored asset per id, for a variant that names two.
+type assetsByID struct {
+	fakeCreativeAssets
+	byID map[string]*model.CreativeAsset
+}
+
+func (f *assetsByID) GetAsset(_ context.Context, _, _, assetID string) (*model.CreativeAsset, error) {
+	if a := f.byID[assetID]; a != nil {
+		return a, nil
+	}
+	return nil, domain.ErrNotFound
+}
+
+func (f *assetsByID) GetAssetSize(_ context.Context, _, _, assetID string) (int64, error) {
+	if a := f.byID[assetID]; a != nil {
+		return int64(len(a.Bytes)), nil
+	}
+	return 0, domain.ErrNotFound
+}
+
+// TestMeta_DispatchVideoThumbnailAssetReachesTheCreative: with both flags on, a video variant's
+// imageAssetId is resolved to its stored image, uploaded to /adimages, and sent as the video's
+// thumbnail (#1031, PR #1042 review).
+func TestMeta_DispatchVideoThumbnailAssetReachesTheCreative(t *testing.T) {
+	t.Setenv(constants.EnvMetaVideoEnabled, "true")
+	t.Setenv(constants.EnvMetaVideoThumbnailEnabled, "true")
+	const thumbnailID = "6f1c2d3e-4a5b-4c7d-8e9f-0a1b2c3d4e5e"
+	thumbnail := []byte("\x89PNG-FAKETHUMB")
+	var (
+		mu              sync.Mutex
+		image, creative string
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		mu.Lock()
+		defer mu.Unlock()
+		b, _ := io.ReadAll(r.Body)
+		switch {
+		case r.Method == http.MethodGet && r.URL.Query().Get("fields") == "status":
+			_, _ = io.WriteString(w, `{"status":{"video_status":"ready"}}`)
+		case r.Method == http.MethodGet && !strings.HasSuffix(r.URL.Path, "/thumbnails"):
+			_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"USD"}`)
+		case strings.HasSuffix(r.URL.Path, "/advideos"):
+			_, _ = io.WriteString(w, `{"id":"9100000000001"}`)
+		case strings.HasSuffix(r.URL.Path, "/adimages"):
+			image = string(b)
+			_, _ = io.WriteString(w, `{"images":{"creative.png":{"hash":"HASH_OK"}}}`)
+		case strings.HasSuffix(r.URL.Path, "/campaigns"):
+			_, _ = io.WriteString(w, `{"id":"120100000000123"}`)
+		case strings.HasSuffix(r.URL.Path, "/adsets"):
+			_, _ = io.WriteString(w, `{"id":"120200000000456"}`)
+		case strings.HasSuffix(r.URL.Path, "/adcreatives"):
+			creative = string(b)
+			_, _ = io.WriteString(w, `{"id":"creative_1"}`)
+		case strings.HasSuffix(r.URL.Path, "/ads"):
+			_, _ = io.WriteString(w, `{"id":"ad_1"}`)
+		default:
+			http.Error(w, "unexpected "+r.Method+" "+r.URL.Path, http.StatusNotFound)
+		}
+	}))
+	defer srv.Close()
+	d := NewMetaDispatcher(fakeConnReader{conn: activeMetaConn(goodMetaCreds)}, identityEncryptor{},
+		meta.WithBaseURL(srv.URL), meta.WithClock(func() time.Time { return time.Date(2098, 1, 1, 0, 0, 0, 0, time.UTC) }),
+		meta.WithVideoPolling(time.Millisecond, 5*time.Millisecond))
+	d.SetCreativeAssetRepo(&assetsByID{byID: map[string]*model.CreativeAsset{
+		metaVideoAssetID: {ID: metaVideoAssetID, Bytes: []byte("\x00\x00\x00\x18ftypisom-FAKEVIDEO"), MimeType: model.MimeTypeMP4},
+		thumbnailID:      {ID: thumbnailID, Bytes: thumbnail, MimeType: model.MimeTypePNG},
+	}})
+	camp, err := d.Dispatch(context.Background(), testBrief(), model.ProviderMetaAds,
+		metaConfigWithVariant(`"videoAssetId":"`+metaVideoAssetID+`","imageAssetId":"`+thumbnailID+`"`))
+	if err != nil {
+		t.Fatalf("Dispatch: %v", err)
+	}
+	if camp.Status != campaignStatusCreated {
+		t.Fatalf("status = %q, want %q; result %s", camp.Status, campaignStatusCreated, camp.Result)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if !strings.Contains(image, string(thumbnail)) {
+		t.Fatal("the /adimages upload does not carry the stored thumbnail's bytes")
+	}
+	if !strings.Contains(creative, `"video_id":"9100000000001"`) || !strings.Contains(creative, `"image_hash":"HASH_OK"`) || strings.Contains(creative, "image_url") {
+		t.Fatalf("creative body = %s; want video_data with the uploaded thumbnail's hash", creative)
 	}
 }
 

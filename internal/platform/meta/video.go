@@ -63,7 +63,8 @@ const MimeTypeVideoMP4 = "video/mp4"
 //
 // videoDeadlineReserve is the part of the caller's remaining deadline the uploads and the readiness
 // wait leave for what follows them: the thumbnail reads and every variant's creative and ad.
-// videoAdReserve is the part the thumbnail reads leave for the creatives and ads. minVideoStatusRead is
+// videoAdReserve is the part the thumbnail reads and a video variant's thumbnail upload leave for the
+// creatives and ads. minVideoStatusRead is
 // the least time the first status read of a poll round is given, however little of the wait is
 // left; later reads in the round start only while the wait has time left.
 const (
@@ -165,6 +166,15 @@ func videoLabel(v AdVariant, i int) string {
 		return id
 	}
 	return "variant-" + strconv.Itoa(i+1)
+}
+
+// beforeAdReserve returns ctx ending videoAdReserve before its deadline, for thumbnail work that must
+// leave time for the creatives and ads. A ctx without a deadline is not bounded.
+func (c *Client) beforeAdReserve(ctx context.Context) (context.Context, context.CancelFunc) {
+	if dl, ok := ctx.Deadline(); ok {
+		return context.WithDeadline(ctx, dl.Add(-c.videoAdReserve))
+	}
+	return ctx, func() {}
 }
 
 // prepareVideos uploads each distinct video of variants once, waits for all of them within one
@@ -316,10 +326,7 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, steps 
 	// videoAdReserve before the caller's deadline, so a slow or throttled read (a 429 with a long
 	// Retry-After) fails only its own video's variants and leaves time for every variant's
 	// creative and ad, instead of running into the caller's deadline (PR #653 review).
-	thumbCtx, cancelThumbs := ctx, context.CancelFunc(func() {})
-	if dl, ok := ctx.Deadline(); ok {
-		thumbCtx, cancelThumbs = context.WithDeadline(ctx, dl.Add(-c.videoAdReserve))
-	}
+	thumbCtx, cancelThumbs := c.beforeAdReserve(ctx)
 	defer cancelThumbs()
 	for _, p := range order {
 		// A variant with its own image needs no thumbnail read, so a failed one cannot fail it.

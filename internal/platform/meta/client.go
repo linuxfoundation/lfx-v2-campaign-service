@@ -4773,10 +4773,18 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 //
 // A VIDEO variant (#550 gap 9) arrives with its video already uploaded and ready (video.videoID,
 // prepareVideos), and the creative carries video_data instead of link_data. Its image, if any, is
-// the video's thumbnail (#1031), uploaded here like any other.
+// the video's thumbnail (#1031), uploaded here like any other but only until videoAdReserve before
+// the caller's deadline: it runs after the video wait, so a slow upload fails its own variant and
+// leaves the other variants the time for their creatives and ads.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
 	if len(variant.ImageBytes) > 0 {
-		if imageHash, err = uploads.upload(ctx, c, variant.ImageBytes, variant.ImageMIME); err != nil {
+		uploadCtx, cancelUpload := ctx, context.CancelFunc(func() {})
+		if video.videoID != "" {
+			uploadCtx, cancelUpload = c.beforeAdReserve(ctx)
+		}
+		imageHash, err = uploads.upload(uploadCtx, c, variant.ImageBytes, variant.ImageMIME)
+		cancelUpload()
+		if err != nil {
 			// No bytes, size, or checksum in the message — only which variant failed.
 			//
 			// Wrapped as an uploadStageError so the caller can tell WHICH stage failed. A 5xx

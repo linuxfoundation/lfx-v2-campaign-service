@@ -6,5 +6,6 @@ thumbnail Meta generates. Behind `META_VIDEO_THUMBNAIL_ENABLED` (default off); w
 variant is refused, as before. An `imageUrl` on a video variant stays refused.
 
 A video whose variants all have their own image skips the thumbnail read, and a failed read no longer
-affects a variant that has one. Details: `architecture/meta-video-ads.md`. Source: Meta's Ad Creative
+affects a variant that has one. The upload ends in time for the creatives and ads, so a slow one fails
+only its own variant. Details: `architecture/meta-video-ads.md`. Source: Meta's Ad Creative
 Video Data reference. Not verified against a live ad account.

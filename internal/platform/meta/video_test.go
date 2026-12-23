@@ -665,6 +665,49 @@ func TestCreateCampaign_VideoThumbnailReadsLeaveTimeForTheAds(t *testing.T) {
 	}
 }
 
+// TestCreateCampaign_VideoThumbnailUploadLeavesTimeForTheAds: a video variant's own thumbnail (#1031)
+// is uploaded under the same budget as the thumbnail reads. An upload that stalls fails only its own
+// variant, and the image variant after it still gets its ad (PR #1042 review).
+func TestCreateCampaign_VideoThumbnailUploadLeavesTimeForTheAds(t *testing.T) {
+	inner := newVideoServer(t, "ready").handler()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/adimages") {
+			_, _ = io.Copy(io.Discard, r.Body) // the server sees the client leave only once the body is read
+			select {
+			case <-r.Context().Done():
+			case <-time.After(5 * time.Second):
+			}
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return
+		}
+		inner.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	var sleeps int32
+	c := videoClient(srv.URL, &sleeps)
+	c.videoWaitReserve, c.videoAdReserve = 2*time.Second, time.Second
+	c.httpClient.Timeout = 0 // no upload gate: the deadline here is far below a request timeout
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+	defer cancel()
+	custom := videoVariant("Keynote")
+	custom.ImageAssetID, custom.ImageBytes, custom.ImageMIME = "6f1c2d3e-4a5b-4c7d-8e9f-0a1b2c3d4e5e", []byte("PNG"), "image/png"
+	in := metaFieldInput()
+	in.Variants = []AdVariant{
+		custom,
+		{PrimaryText: "Join us", Headline: "Image", ImageURL: "https://cdn.example.org/a.png"},
+	}
+	res, err := c.CreateCampaign(ctx, in)
+	if err != nil {
+		t.Fatalf("CreateCampaign: %v (a stalled thumbnail upload is a degraded success)", err)
+	}
+	if res.AdCount != 1 || len(res.Ads) != 1 || res.Ads[0].Variant != 2 {
+		t.Fatalf("AdCount=%d Ads=%+v; want the image variant's ad", res.AdCount, res.Ads)
+	}
+	if steps := strings.Join(res.Steps, "\n"); !strings.Contains(steps, "image upload did not complete, so no creative or ad was created for variant 1") {
+		t.Fatalf("steps %q do not report the thumbnail upload on variant 1", steps)
+	}
+}
+
 // TestCreateCampaign_VideoReadsRefuseUncheckedBodies: the status and thumbnail reads decide a paid
 // creative, so a 2xx body with duplicate or case-folded keys is refused, never read last-wins: a
 // "Status" ready behind a "status" processing does not make the video ready, and a second "Data"
