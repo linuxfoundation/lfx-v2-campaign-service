@@ -203,17 +203,14 @@ func (c *Client) GetAssetResults(ctx context.Context, campaignID string, window 
 		"ad_group_ad_asset_view.field_type, ad_group_ad_asset_view.performance_label, " +
 		"ad_group_ad_asset_view.pinned_field, ad_group_ad_asset_view.enabled, " +
 		"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM ad_group_ad_asset_view "
-	extra := ""
 	if pmax {
 		selectFrom = "SELECT campaign.id, asset_group.id, customer.currency_code, " + assetContentFields + ", " +
 			"asset_group_asset.field_type, asset_group_asset.status, " +
 			"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM asset_group_asset "
-		// A removed asset cannot be acted on, and GetAdStrength reads only live asset groups too.
-		extra = " AND asset_group_asset.status != 'REMOVED'"
 	}
 	rows, err := c.gaqlSearch(ctx, fmt.Sprintf(
-		"%sWHERE segments.date BETWEEN '%s' AND '%s' AND %s%s ORDER BY metrics.impressions DESC LIMIT %d",
-		selectFrom, window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope, extra, maxAssetResultRows+1))
+		"%sWHERE segments.date BETWEEN '%s' AND '%s' AND %s ORDER BY metrics.impressions DESC LIMIT %d",
+		selectFrom, window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope, maxAssetResultRows+1))
 	if err != nil {
 		return nil, fmt.Errorf("google-ads %s: %w", op, err)
 	}
@@ -306,6 +303,8 @@ func (c *Client) GetAssetResults(ctx context.Context, campaignID string, window 
 	}
 	// Google orders by impressions; ties are broken here so the published order does not depend
 	// on Google's.
+	// No status filter on either view: an asset removed partway through the window still had
+	// that window's delivery, and a PMax row's status says REMOVED.
 	slices.SortStableFunc(out.Rows, func(a, b AssetResultRow) int {
 		return cmp.Or(cmp.Compare(b.Impressions, a.Impressions), cmp.Compare(a.AdGroupID+a.AssetGroupID, b.AdGroupID+b.AssetGroupID),
 			cmp.Compare(a.AdID, b.AdID), cmp.Compare(a.AssetID, b.AssetID), cmp.Compare(a.FieldType, b.FieldType))

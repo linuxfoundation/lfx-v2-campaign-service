@@ -141,7 +141,7 @@ func TestGetAssetResults_PMaxReadsAssetGroupAsset(t *testing.T) {
 		"asset.image_asset.full_size.url, asset.youtube_video_asset.youtube_video_id, asset_group_asset.field_type, " +
 		"asset_group_asset.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions " +
 		"FROM asset_group_asset WHERE segments.date BETWEEN '2026-11-20' AND '2026-12-19' AND campaign.id IN (555) " +
-		"AND asset_group_asset.status != 'REMOVED' ORDER BY metrics.impressions DESC LIMIT 201"
+		"ORDER BY metrics.impressions DESC LIMIT 201"
 	if q := queries(); len(q) != 2 || q[1] != want {
 		t.Errorf("queries = %q\nwant %s", q, want)
 	}
@@ -224,5 +224,40 @@ func TestGetAssetResults_RefusesBeforeContactingGoogle(t *testing.T) {
 		if n := len(queries()); n != 0 {
 			t.Errorf("id %q: %d queries sent, want 0", id, n)
 		}
+	}
+}
+
+func TestGetAssetResults_MixedOrNoCurrencyIsAbsent(t *testing.T) {
+	eur := json.RawMessage(strings.Replace(string(adAssetRow("555", "21", "302", "HEADLINE", 4, "")), "USD", "EUR", 1))
+	for name, rows := range map[string][]json.RawMessage{
+		"mixed":   {adAssetRow("555", "21", "301", "HEADLINE", 5, ""), eur},
+		"no rows": {},
+	} {
+		srv, _, _ := assetResultsServer(t, liveCampaignOfType("SEARCH"), rows)
+		got, err := newAccountsTestClient(t, srv).GetAssetResults(context.Background(), "555", searchTermsWindow)
+		if err != nil || got.Currency != "" {
+			t.Errorf("%s: currency = %+v, err = %v; want absent", name, got, err)
+		}
+	}
+}
+
+// Rows with equal impressions are published by ad group, ad, asset and slot, whatever order
+// Google used.
+func TestGetAssetResults_BreaksImpressionTies(t *testing.T) {
+	srv, _, _ := assetResultsServer(t, liveCampaignOfType("SEARCH"), []json.RawMessage{
+		adAssetRow("555", "21", "303", "HEADLINE", 5, ""),
+		adAssetRow("555", "21", "301", "HEADLINE", 5, ""),
+		adAssetRow("555", "21", "302", "DESCRIPTION", 9, ""),
+	})
+	got, err := newAccountsTestClient(t, srv).GetAssetResults(context.Background(), "555", searchTermsWindow)
+	if err != nil {
+		t.Fatalf("GetAssetResults: %v", err)
+	}
+	var order []string
+	for _, r := range got.Rows {
+		order = append(order, r.AssetID)
+	}
+	if strings.Join(order, ",") != "302,301,303" {
+		t.Errorf("order = %v, want 302 then the ties by asset id", order)
 	}
 }

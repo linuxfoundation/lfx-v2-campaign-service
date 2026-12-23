@@ -142,8 +142,8 @@ func TestGetCampaignAssetResults_ClassifiesFailures(t *testing.T) {
 		{domain.ErrCampaignAccountMismatch, "409 reconnect"},
 		{fmt.Errorf("%w: google-ads campaign 777", domain.ErrPlatformCampaignAbsent), "404"},
 		// A Video campaign: refused as unsupported, never read as empty.
-		{fmt.Errorf("%w: campaign 777 is VIDEO", domain.ErrAssetResultsUnsupported), "400"},
-		{fmt.Errorf("%w: campaign 777 is DISPLAY", errors.Join(domain.ErrAssetResultsUnsupported, domain.ErrAssetResultsDisplay)), "400"},
+		{fmt.Errorf("%w: campaign 777 is VIDEO", domain.ErrAssetResultsUnsupported), "400 results per asset apply to Google Ads Search"},
+		{fmt.Errorf("%w: campaign 777 is DISPLAY", errors.Join(domain.ErrAssetResultsUnsupported, domain.ErrAssetResultsDisplay)), "400 Google does not report results per asset for responsive display ads"},
 		{errors.Join(domain.ErrSystemConnectionNotUsable, domain.ErrConnectionNotUsable), "500"},
 		{fmt.Errorf("wrapped: %w", domain.ErrNotFound), "404"},
 		{errors.Join(domain.ErrAccountNotSelected, domain.ErrConnectionNotUsable), "409 no ad account"},
@@ -162,7 +162,7 @@ func TestGetCampaignAssetResults_ClassifiesFailures(t *testing.T) {
 		case *briefs.NotFoundError:
 			got = "404"
 		case *briefs.BadRequestError:
-			got = "400"
+			got = "400 " + e.Message
 		case *briefs.InternalServerError:
 			got = "500"
 		case *briefs.ConnServiceUnavailableError:
