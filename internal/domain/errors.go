@@ -783,6 +783,21 @@ var (
 	// the change needs. Mapped to 409.
 	ErrGoogleLocationsUnwritable = errors.New("the campaign's locations could not be changed")
 
+	// ErrGoogleAdSchedulesUnsupported indicates the campaign's platform has no ad schedule read or
+	// change (C18, #1079: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrGoogleAdSchedulesUnsupported = errors.New("ad schedule changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleAdSchedulesRejected indicates a requested ad schedule change was refused and the
+	// campaign was NOT changed: by the deployment gate, by the create path's ad schedule rules, or
+	// by Google's definite refusal. Mapped to 400.
+	ErrGoogleAdSchedulesRejected = errors.New("the requested ad schedule was rejected")
+
+	// ErrGoogleAdSchedulesUnwritable indicates the campaign's ad schedule cannot be changed through
+	// this service and was NOT changed: it was adopted, is removed, is a channel the create path
+	// does not make, holds an interval that is not ENABLED, or Google did not report what the
+	// change needs. Mapped to 409.
+	ErrGoogleAdSchedulesUnwritable = errors.New("the campaign's ad schedule could not be changed")
+
 	// ErrGoogleAssetsUnsupported indicates the campaign's platform has no sitelink, callout or
 	// snippet read or change (C19, #1069: Google Ads only). The platform is never contacted; 400.
 	ErrGoogleAssetsUnsupported = errors.New("asset changes are supported for Google Ads campaigns only")

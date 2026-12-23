@@ -305,6 +305,14 @@ type Client struct {
 	// the update-google-campaign-assets endpoint.
 	UpdateGoogleCampaignAssetsDoer goahttp.Doer
 
+	// GetGoogleAdSchedules Doer is the HTTP client used to make requests to the
+	// get-google-ad-schedules endpoint.
+	GetGoogleAdSchedulesDoer goahttp.Doer
+
+	// UpdateGoogleAdSchedules Doer is the HTTP client used to make requests to the
+	// update-google-ad-schedules endpoint.
+	UpdateGoogleAdSchedulesDoer goahttp.Doer
+
 	// GetCampaignConversionsByAction Doer is the HTTP client used to make requests
 	// to the get-campaign-conversions-by-action endpoint.
 	GetCampaignConversionsByActionDoer goahttp.Doer
@@ -426,6 +434,8 @@ func NewClient(
 		UpdateGoogleLocationsDoer:            doer,
 		GetGoogleCampaignAssetsDoer:          doer,
 		UpdateGoogleCampaignAssetsDoer:       doer,
+		GetGoogleAdSchedulesDoer:             doer,
+		UpdateGoogleAdSchedulesDoer:          doer,
 		GetCampaignConversionsByActionDoer:   doer,
 		GetCampaignResultsByChannelDoer:      doer,
 		GetCampaignAssetResultsDoer:          doer,
@@ -2174,6 +2184,54 @@ func (c *Client) UpdateGoogleCampaignAssets() goa.Endpoint {
 		resp, err := c.UpdateGoogleCampaignAssetsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleAdSchedules returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-ad-schedules server.
+func (c *Client) GetGoogleAdSchedules() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleAdSchedulesRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleAdSchedulesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleAdSchedulesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleAdSchedulesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-ad-schedules", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleAdSchedules returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-ad-schedules server.
+func (c *Client) UpdateGoogleAdSchedules() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleAdSchedulesRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleAdSchedulesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleAdSchedulesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleAdSchedulesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
 		}
 		return decodeResponse(resp)
 	}

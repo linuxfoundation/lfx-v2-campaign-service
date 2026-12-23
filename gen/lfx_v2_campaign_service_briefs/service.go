@@ -2083,6 +2083,49 @@ type Service interface {
 	// or credentials cannot be decrypted. **503** when Google could not be read or
 	// its answer could not be trusted.
 	UpdateGoogleCampaignAssets(context.Context, *UpdateGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error)
+	// Read a Google Ads campaign's AD SCHEDULE (C18 / G30, #1079): its intervals
+	// and whether update-google-ad-schedules accepts it. Two GAQL reads; nothing
+	// is persisted and nothing is written, so there is no feature flag. Google Ads
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleAdSchedules(context.Context, *GetGoogleAdSchedulesPayload) (res *GoogleAdSchedules, err error)
+	// Set a live Google Ads campaign's AD SCHEDULE (C18 / G30, #1079).
+	// ad_schedules is the full new list; [] over raw HTTP, or clear_ad_schedules
+	// true, removes every interval so the campaign serves around the clock.
+	// Intervals follow the create path (googleAdsConfig.adSchedules): no overlaps
+	// on a day, at most 6 per day and 42 in all, an end after the start, and a
+	// bid_modifier of 0.1..10.0 (none on Demand Gen). The current criteria are
+	// read, and what to remove, which kept intervals change only their bid
+	// modifier, and what to create are sent in ONE atomic campaignCriteria:mutate
+	// (removes first). Search, Display, Performance Max and Demand Gen. Every
+	// other criterion is left as it is. A campaign already serving exactly as
+	// asked is answered with no write; otherwise the schedule is read again after
+	// the write and that read is returned. Nothing is persisted on the campaign
+	// row. **400** for a request fault: an interval that breaks the rules, a bid
+	// modifier on Demand Gen, Google's definite refusal, or while
+	// GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **409** also when the campaign was not created by this service,
+	// is REMOVED in Google Ads, is a channel this service does not create, holds
+	// an interval that is not ENABLED, or Google did not report its status or
+	// channel; nothing was changed. Also **409** while another write to the
+	// campaign is in progress (retry). **503** when the change is unconfirmed,
+	// including when the read after the write does not show it: read the ad
+	// schedule again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, its
+	// recorded Google id cannot address a request, it does not record the customer
+	// it was created under (re-dispatch), it belongs to a different customer than
+	// the project's connection, or the connection has no ad account selected or is
+	// not usable. **404** with no connection, or when Google holds no campaign
+	// with this id. **500** when the LF system connection is missing or unusable
+	// or credentials cannot be decrypted. **503** when Google could not be read or
+	// its answer could not be trusted.
+	UpdateGoogleAdSchedules(context.Context, *UpdateGoogleAdSchedulesPayload) (res *GoogleAdSchedules, err error)
 	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
 	// row G20): per conversion action its id and name, conversions, all
 	// conversions and conversion value, plus the campaign's view-through
@@ -2243,7 +2286,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [79]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [81]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-ad-schedules", "update-google-ad-schedules", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5438,6 +5481,19 @@ type GetEmailConfigurationPayload struct {
 	BriefID string
 }
 
+// GetGoogleAdSchedulesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-ad-schedules method.
+type GetGoogleAdSchedulesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetGoogleBidStrategyPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-google-bid-strategy method.
 type GetGoogleBidStrategyPayload struct {
@@ -5525,6 +5581,53 @@ type GetWizardSessionPayload struct {
 	BriefID string
 	// Wizard session UUID, as returned by plan-start
 	SessionID string
+}
+
+type GoogleAdScheduleInterval struct {
+	// MONDAY..SUNDAY (case-insensitive on input).
+	DayOfWeek string
+	// 0..23
+	StartHour int
+	// 0, 15, 30 or 45
+	StartMinute int
+	// 1..24; 24 is midnight at the end of the day, with end_minute 0.
+	EndHour int
+	// 0, 15, 30 or 45
+	EndMinute int
+	// Optional bid adjustment for the interval, 0.1..10.0. Absent means none. Not
+	// accepted on Demand Gen.
+	BidModifier *float64
+}
+
+// GoogleAdSchedules is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-ad-schedules method.
+type GoogleAdSchedules struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, ...).
+	ChannelType string
+	// The intervals, sorted by day (MONDAY first) then start. Empty means the
+	// campaign serves around the clock. After a change it is the campaign read
+	// again.
+	AdSchedules []*GoogleAdScheduleInterval
+	// Whether update-google-ad-schedules accepts this campaign: false when it was
+	// not created by this service, is removed, is a channel this service does not
+	// create, or holds an interval that is not ENABLED.
+	Editable bool
+	// Whether intervals may carry a bid_modifier: false on Demand Gen.
+	BidModifierAllowed bool
+	// On a change, how many intervals were created. 0 on a read and when nothing
+	// changed.
+	Added int
+	// On a change, how many intervals were removed. 0 on a read and when nothing
+	// changed.
+	Removed int
+	// On a change, how many kept intervals had their bid modifier changed. 0 on a
+	// read and when nothing changed.
+	Updated int
 }
 
 // GoogleAdStatusChange is the result type of the
@@ -7588,6 +7691,25 @@ type UpdateCampaignTargetingPayload struct {
 	// META ONLY (#981): the audience members to replace on a Meta campaign's ad
 	// set. Send it INSTEAD of targeting and geo_targets.
 	MetaTargeting *MetaTargetingUpdate
+}
+
+// UpdateGoogleAdSchedulesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-ad-schedules method.
+type UpdateGoogleAdSchedulesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The full list of intervals.
+	AdSchedules []*GoogleAdScheduleInterval
+	// True to remove every interval so the campaign serves around the clock. Use
+	// it rather than an empty ad_schedules from a generated client, which drops an
+	// empty list. Refused (400) together with a non-empty ad_schedules.
+	ClearAdSchedules bool
 }
 
 // UpdateGoogleBidStrategyPayload is the payload type of the

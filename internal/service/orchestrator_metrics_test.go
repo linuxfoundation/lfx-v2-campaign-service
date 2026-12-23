@@ -774,6 +774,22 @@ func (d upstreamCapableDispatcher) ReadGoogleCampaignAssets(context.Context, str
 	return &model.GoogleCampaignAssets{}, nil
 }
 
+// ReadGoogleAdSchedules (C18, #1079).
+func (d upstreamCapableDispatcher) ReadGoogleAdSchedules(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleAdSchedules, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdSchedules{}, nil
+}
+
+// WriteGoogleAdSchedules (C18, #1079).
+func (d upstreamCapableDispatcher) WriteGoogleAdSchedules(context.Context, string, model.Provider, *model.Campaign, model.GoogleAdSchedulesChange) (*model.GoogleAdSchedules, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdSchedules{}, nil
+}
+
 // WriteGoogleCampaignAssets (C19, #1069).
 func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.GoogleCampaignAssetsChange) (*model.GoogleCampaignAssets, error) {
 	if d.err != nil {
@@ -1390,6 +1406,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteGoogleCampaignAssets,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.WriteCampaignGoogleAssets(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.GoogleCampaignAssetsChange{})
+				return err
+			},
+		},
+		{
+			name: "read google ad schedules",
+			op:   opReadGoogleAdSchedules,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleAdSchedules(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google ad schedules",
+			op:   opWriteGoogleAdSchedules,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleAdSchedules(ctx, "p1", platform, campaign, model.GoogleAdSchedulesChange{})
 				return err
 			},
 		},

@@ -6740,6 +6740,19 @@ sitelinks are sent, and a sitelink that already names its `utm_campaign` keeps i
 passes the brief and holds the write claim across the read, mutate and re-read, and for
 `unconfirmedLockCooldown` after an unconfirmed write. Nothing is persisted.
 
+**Google Ads ad schedule change (C18 / G30, #1079).** `googleads_ad_schedules.go` makes
+`GoogleAdsDispatcher` a `service.GoogleAdSchedulesReader` and `service.GoogleAdSchedulesWriter`, with the
+location change's guards and order. `WriteGoogleAdSchedules` refuses (400) while
+`GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` is not exactly `"true"`; refuses (409) a campaign without
+creation evidence, REMOVED, with no reported status or channel, a channel other than Search, Display,
+Performance Max or Demand Gen, or holding an interval that is not ENABLED; reads the criteria
+(`ListCampaignAdSchedules`) and plans with `googleads.PlanAdScheduleChange` (400 for the create's ad
+schedule rules or a modifier on Demand Gen). No change sends nothing; otherwise one
+`UpdateCampaignAdSchedules` and a re-read, which must show exactly the planned intervals and modifiers
+or the outcome is unconfirmed (503). The service holds the campaign's write claim across the read,
+mutate and re-read, and after an unconfirmed write keeps it for `unconfirmedLockCooldown`. Nothing is
+persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has

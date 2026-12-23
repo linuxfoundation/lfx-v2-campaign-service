@@ -505,6 +505,18 @@ type UpdateGoogleCampaignAssetsRequestBody struct {
 	Clear []string `form:"clear,omitempty" json:"clear,omitempty" xml:"clear,omitempty"`
 }
 
+// UpdateGoogleAdSchedulesRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP request body.
+type UpdateGoogleAdSchedulesRequestBody struct {
+	// The full list of intervals.
+	AdSchedules []*GoogleAdScheduleIntervalRequestBody `form:"ad_schedules,omitempty" json:"ad_schedules,omitempty" xml:"ad_schedules,omitempty"`
+	// True to remove every interval so the campaign serves around the clock. Use
+	// it rather than an empty ad_schedules from a generated client, which drops an
+	// empty list. Refused (400) together with a non-empty ad_schedules.
+	ClearAdSchedules bool `form:"clear_ad_schedules" json:"clear_ad_schedules" xml:"clear_ad_schedules"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -2912,6 +2924,70 @@ type UpdateGoogleCampaignAssetsResponseBody struct {
 	// On a change, how many links were removed. 0 on a read and when nothing
 	// changed.
 	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
+}
+
+// GetGoogleAdSchedulesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body.
+type GetGoogleAdSchedulesResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, ...).
+	ChannelType *string `form:"channel_type,omitempty" json:"channel_type,omitempty" xml:"channel_type,omitempty"`
+	// The intervals, sorted by day (MONDAY first) then start. Empty means the
+	// campaign serves around the clock. After a change it is the campaign read
+	// again.
+	AdSchedules []*GoogleAdScheduleIntervalResponseBody `form:"ad_schedules,omitempty" json:"ad_schedules,omitempty" xml:"ad_schedules,omitempty"`
+	// Whether update-google-ad-schedules accepts this campaign: false when it was
+	// not created by this service, is removed, is a channel this service does not
+	// create, or holds an interval that is not ENABLED.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// Whether intervals may carry a bid_modifier: false on Demand Gen.
+	BidModifierAllowed *bool `form:"bid_modifier_allowed,omitempty" json:"bid_modifier_allowed,omitempty" xml:"bid_modifier_allowed,omitempty"`
+	// On a change, how many intervals were created. 0 on a read and when nothing
+	// changed.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// On a change, how many intervals were removed. 0 on a read and when nothing
+	// changed.
+	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
+	// On a change, how many kept intervals had their bid modifier changed. 0 on a
+	// read and when nothing changed.
+	Updated *int `form:"updated,omitempty" json:"updated,omitempty" xml:"updated,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body.
+type UpdateGoogleAdSchedulesResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, ...).
+	ChannelType *string `form:"channel_type,omitempty" json:"channel_type,omitempty" xml:"channel_type,omitempty"`
+	// The intervals, sorted by day (MONDAY first) then start. Empty means the
+	// campaign serves around the clock. After a change it is the campaign read
+	// again.
+	AdSchedules []*GoogleAdScheduleIntervalResponseBody `form:"ad_schedules,omitempty" json:"ad_schedules,omitempty" xml:"ad_schedules,omitempty"`
+	// Whether update-google-ad-schedules accepts this campaign: false when it was
+	// not created by this service, is removed, is a channel this service does not
+	// create, or holds an interval that is not ENABLED.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// Whether intervals may carry a bid_modifier: false on Demand Gen.
+	BidModifierAllowed *bool `form:"bid_modifier_allowed,omitempty" json:"bid_modifier_allowed,omitempty" xml:"bid_modifier_allowed,omitempty"`
+	// On a change, how many intervals were created. 0 on a read and when nothing
+	// changed.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// On a change, how many intervals were removed. 0 on a read and when nothing
+	// changed.
+	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
+	// On a change, how many kept intervals had their bid modifier changed. 0 on a
+	// read and when nothing changed.
+	Updated *int `form:"updated,omitempty" json:"updated,omitempty" xml:"updated,omitempty"`
 }
 
 // GetCampaignConversionsByActionResponseBody is the type of the
@@ -9190,6 +9266,152 @@ type UpdateGoogleCampaignAssetsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetGoogleAdSchedulesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetGoogleAdSchedulesBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdSchedulesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body for the "Conflict" error.
+type GetGoogleAdSchedulesConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetGoogleAdSchedulesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetGoogleAdSchedulesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdSchedulesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetGoogleAdSchedulesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdSchedulesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body for the "NotFound" error.
+type GetGoogleAdSchedulesNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdSchedulesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetGoogleAdSchedulesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdSchedulesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetGoogleAdSchedulesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body for the "BadRequest" error.
+type UpdateGoogleAdSchedulesBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body for the "Conflict" error.
+type UpdateGoogleAdSchedulesConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type UpdateGoogleAdSchedulesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body for the "InternalServerError" error.
+type UpdateGoogleAdSchedulesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body for the "NotFound" error.
+type UpdateGoogleAdSchedulesNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type UpdateGoogleAdSchedulesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdSchedulesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint HTTP response body for the "Unauthorized" error.
+type UpdateGoogleAdSchedulesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetCampaignConversionsByActionBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint HTTP response body for the
@@ -11101,6 +11323,24 @@ type GoogleStructuredSnippetResponseBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// GoogleAdScheduleIntervalResponseBody is used to define fields on response
+// body types.
+type GoogleAdScheduleIntervalResponseBody struct {
+	// MONDAY..SUNDAY (case-insensitive on input).
+	DayOfWeek *string `form:"day_of_week,omitempty" json:"day_of_week,omitempty" xml:"day_of_week,omitempty"`
+	// 0..23
+	StartHour *int `form:"start_hour,omitempty" json:"start_hour,omitempty" xml:"start_hour,omitempty"`
+	// 0, 15, 30 or 45
+	StartMinute *int `form:"start_minute,omitempty" json:"start_minute,omitempty" xml:"start_minute,omitempty"`
+	// 1..24; 24 is midnight at the end of the day, with end_minute 0.
+	EndHour *int `form:"end_hour,omitempty" json:"end_hour,omitempty" xml:"end_hour,omitempty"`
+	// 0, 15, 30 or 45
+	EndMinute *int `form:"end_minute,omitempty" json:"end_minute,omitempty" xml:"end_minute,omitempty"`
+	// Optional bid adjustment for the interval, 0.1..10.0. Absent means none. Not
+	// accepted on Demand Gen.
+	BidModifier *float64 `form:"bid_modifier,omitempty" json:"bid_modifier,omitempty" xml:"bid_modifier,omitempty"`
+}
+
 // ConversionActionRowResponseBody is used to define fields on response body
 // types.
 type ConversionActionRowResponseBody struct {
@@ -12518,6 +12758,24 @@ type GoogleStructuredSnippetInputRequestBody struct {
 	Values []string `form:"values" json:"values" xml:"values"`
 }
 
+// GoogleAdScheduleIntervalRequestBody is used to define fields on request body
+// types.
+type GoogleAdScheduleIntervalRequestBody struct {
+	// MONDAY..SUNDAY (case-insensitive on input).
+	DayOfWeek string `form:"day_of_week" json:"day_of_week" xml:"day_of_week"`
+	// 0..23
+	StartHour int `form:"start_hour" json:"start_hour" xml:"start_hour"`
+	// 0, 15, 30 or 45
+	StartMinute int `form:"start_minute" json:"start_minute" xml:"start_minute"`
+	// 1..24; 24 is midnight at the end of the day, with end_minute 0.
+	EndHour int `form:"end_hour" json:"end_hour" xml:"end_hour"`
+	// 0, 15, 30 or 45
+	EndMinute int `form:"end_minute" json:"end_minute" xml:"end_minute"`
+	// Optional bid adjustment for the interval, 0.1..10.0. Absent means none. Not
+	// accepted on Demand Gen.
+	BidModifier *float64 `form:"bid_modifier,omitempty" json:"bid_modifier,omitempty" xml:"bid_modifier,omitempty"`
+}
+
 // NewCreateBriefRequestBody builds the HTTP request body from the payload of
 // the "create-brief" endpoint of the "lfx-v2-campaign-service-briefs" service.
 func NewCreateBriefRequestBody(p *lfxv2campaignservicebriefs.CreateBriefPayload) *CreateBriefRequestBody {
@@ -13097,6 +13355,32 @@ func NewUpdateGoogleCampaignAssetsRequestBody(p *lfxv2campaignservicebriefs.Upda
 		body.Clear = make([]string, len(p.Clear))
 		for i, val := range p.Clear {
 			body.Clear[i] = val
+		}
+	}
+	return body
+}
+
+// NewUpdateGoogleAdSchedulesRequestBody builds the HTTP request body from the
+// payload of the "update-google-ad-schedules" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleAdSchedulesRequestBody(p *lfxv2campaignservicebriefs.UpdateGoogleAdSchedulesPayload) *UpdateGoogleAdSchedulesRequestBody {
+	body := &UpdateGoogleAdSchedulesRequestBody{
+		ClearAdSchedules: p.ClearAdSchedules,
+	}
+	if p.AdSchedules != nil {
+		body.AdSchedules = make([]*GoogleAdScheduleIntervalRequestBody, len(p.AdSchedules))
+		for i, val := range p.AdSchedules {
+			if val == nil {
+				body.AdSchedules[i] = nil
+				continue
+			}
+			body.AdSchedules[i] = marshalLfxv2campaignservicebriefsGoogleAdScheduleIntervalToGoogleAdScheduleIntervalRequestBody(val)
+		}
+	}
+	{
+		var zero bool
+		if body.ClearAdSchedules == zero {
+			body.ClearAdSchedules = false
 		}
 	}
 	return body
@@ -21552,6 +21836,223 @@ func NewUpdateGoogleCampaignAssetsUnauthorized(body *UpdateGoogleCampaignAssetsU
 	return v
 }
 
+// NewGetGoogleAdSchedulesGoogleAdSchedulesOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-schedules" endpoint
+// result from a HTTP "OK" response.
+func NewGetGoogleAdSchedulesGoogleAdSchedulesOK(body *GetGoogleAdSchedulesResponseBody) *lfxv2campaignservicebriefs.GoogleAdSchedules {
+	v := &lfxv2campaignservicebriefs.GoogleAdSchedules{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ChannelType:        *body.ChannelType,
+		Editable:           *body.Editable,
+		BidModifierAllowed: *body.BidModifierAllowed,
+		Added:              *body.Added,
+		Removed:            *body.Removed,
+		Updated:            *body.Updated,
+	}
+	v.AdSchedules = make([]*lfxv2campaignservicebriefs.GoogleAdScheduleInterval, len(body.AdSchedules))
+	for i, val := range body.AdSchedules {
+		if val == nil {
+			v.AdSchedules[i] = nil
+			continue
+		}
+		v.AdSchedules[i] = unmarshalGoogleAdScheduleIntervalResponseBodyToLfxv2campaignservicebriefsGoogleAdScheduleInterval(val)
+	}
+
+	return v
+}
+
+// NewGetGoogleAdSchedulesBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-google-ad-schedules endpoint BadRequest error.
+func NewGetGoogleAdSchedulesBadRequest(body *GetGoogleAdSchedulesBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdSchedulesConflict builds a lfx-v2-campaign-service-briefs
+// service get-google-ad-schedules endpoint Conflict error.
+func NewGetGoogleAdSchedulesConflict(body *GetGoogleAdSchedulesConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdSchedulesServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-google-ad-schedules endpoint
+// ServiceUnavailable error.
+func NewGetGoogleAdSchedulesServiceUnavailable(body *GetGoogleAdSchedulesServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdSchedulesInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-google-ad-schedules endpoint
+// InternalServerError error.
+func NewGetGoogleAdSchedulesInternalServerError(body *GetGoogleAdSchedulesInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdSchedulesNotFound builds a lfx-v2-campaign-service-briefs
+// service get-google-ad-schedules endpoint NotFound error.
+func NewGetGoogleAdSchedulesNotFound(body *GetGoogleAdSchedulesNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdSchedulesPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-google-ad-schedules endpoint
+// PayloadTooLarge error.
+func NewGetGoogleAdSchedulesPayloadTooLarge(body *GetGoogleAdSchedulesPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdSchedulesUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-google-ad-schedules endpoint Unauthorized error.
+func NewGetGoogleAdSchedulesUnauthorized(body *GetGoogleAdSchedulesUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesGoogleAdSchedulesOK builds a
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-schedules"
+// endpoint result from a HTTP "OK" response.
+func NewUpdateGoogleAdSchedulesGoogleAdSchedulesOK(body *UpdateGoogleAdSchedulesResponseBody) *lfxv2campaignservicebriefs.GoogleAdSchedules {
+	v := &lfxv2campaignservicebriefs.GoogleAdSchedules{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ChannelType:        *body.ChannelType,
+		Editable:           *body.Editable,
+		BidModifierAllowed: *body.BidModifierAllowed,
+		Added:              *body.Added,
+		Removed:            *body.Removed,
+		Updated:            *body.Updated,
+	}
+	v.AdSchedules = make([]*lfxv2campaignservicebriefs.GoogleAdScheduleInterval, len(body.AdSchedules))
+	for i, val := range body.AdSchedules {
+		if val == nil {
+			v.AdSchedules[i] = nil
+			continue
+		}
+		v.AdSchedules[i] = unmarshalGoogleAdScheduleIntervalResponseBodyToLfxv2campaignservicebriefsGoogleAdScheduleInterval(val)
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesBadRequest builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-schedules endpoint BadRequest error.
+func NewUpdateGoogleAdSchedulesBadRequest(body *UpdateGoogleAdSchedulesBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesConflict builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-schedules endpoint Conflict error.
+func NewUpdateGoogleAdSchedulesConflict(body *UpdateGoogleAdSchedulesConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service update-google-ad-schedules endpoint
+// ServiceUnavailable error.
+func NewUpdateGoogleAdSchedulesServiceUnavailable(body *UpdateGoogleAdSchedulesServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesInternalServerError builds a
+// lfx-v2-campaign-service-briefs service update-google-ad-schedules endpoint
+// InternalServerError error.
+func NewUpdateGoogleAdSchedulesInternalServerError(body *UpdateGoogleAdSchedulesInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesNotFound builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-schedules endpoint NotFound error.
+func NewUpdateGoogleAdSchedulesNotFound(body *UpdateGoogleAdSchedulesNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service update-google-ad-schedules endpoint
+// PayloadTooLarge error.
+func NewUpdateGoogleAdSchedulesPayloadTooLarge(body *UpdateGoogleAdSchedulesPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdSchedulesUnauthorized builds a
+// lfx-v2-campaign-service-briefs service update-google-ad-schedules endpoint
+// Unauthorized error.
+func NewUpdateGoogleAdSchedulesUnauthorized(body *UpdateGoogleAdSchedulesUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetCampaignConversionsByActionCampaignConversionsByActionOK builds a
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint result from a HTTP "OK"
@@ -25115,6 +25616,86 @@ func ValidateUpdateGoogleCampaignAssetsResponseBody(body *UpdateGoogleCampaignAs
 	for _, e := range body.StructuredSnippets {
 		if e != nil {
 			if err2 := validateGoogleStructuredSnippetResponseBody(e, "body.structured_snippets[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleAdSchedulesResponseBody runs the validations defined on
+// GetGoogleAdSchedulesResponseBody
+func ValidateGetGoogleAdSchedulesResponseBody(body *GetGoogleAdSchedulesResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ChannelType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel_type", "body"))
+	}
+	if body.AdSchedules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_schedules", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.BidModifierAllowed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("bid_modifier_allowed", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Removed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
+	}
+	if body.Updated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated", "body"))
+	}
+	for _, e := range body.AdSchedules {
+		if e != nil {
+			if err2 := validateGoogleAdScheduleIntervalResponseBody(e, "body.ad_schedules[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesResponseBody runs the validations defined on
+// UpdateGoogleAdSchedulesResponseBody
+func ValidateUpdateGoogleAdSchedulesResponseBody(body *UpdateGoogleAdSchedulesResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ChannelType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel_type", "body"))
+	}
+	if body.AdSchedules == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_schedules", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.BidModifierAllowed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("bid_modifier_allowed", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Removed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
+	}
+	if body.Updated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated", "body"))
+	}
+	for _, e := range body.AdSchedules {
+		if e != nil {
+			if err2 := validateGoogleAdScheduleIntervalResponseBody(e, "body.ad_schedules[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -32816,6 +33397,184 @@ func ValidateUpdateGoogleCampaignAssetsUnauthorizedResponseBody(body *UpdateGoog
 	return
 }
 
+// ValidateGetGoogleAdSchedulesBadRequestResponseBody runs the validations
+// defined on GetGoogleAdSchedulesBadRequestResponseBody
+func ValidateGetGoogleAdSchedulesBadRequestResponseBody(body *GetGoogleAdSchedulesBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdSchedulesConflictResponseBody runs the validations
+// defined on GetGoogleAdSchedulesConflictResponseBody
+func ValidateGetGoogleAdSchedulesConflictResponseBody(body *GetGoogleAdSchedulesConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleAdSchedulesServiceUnavailableResponseBody runs the
+// validations defined on GetGoogleAdSchedulesServiceUnavailableResponseBody
+func ValidateGetGoogleAdSchedulesServiceUnavailableResponseBody(body *GetGoogleAdSchedulesServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdSchedulesInternalServerErrorResponseBody runs the
+// validations defined on GetGoogleAdSchedulesInternalServerErrorResponseBody
+func ValidateGetGoogleAdSchedulesInternalServerErrorResponseBody(body *GetGoogleAdSchedulesInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdSchedulesNotFoundResponseBody runs the validations
+// defined on GetGoogleAdSchedulesNotFoundResponseBody
+func ValidateGetGoogleAdSchedulesNotFoundResponseBody(body *GetGoogleAdSchedulesNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdSchedulesPayloadTooLargeResponseBody runs the validations
+// defined on GetGoogleAdSchedulesPayloadTooLargeResponseBody
+func ValidateGetGoogleAdSchedulesPayloadTooLargeResponseBody(body *GetGoogleAdSchedulesPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdSchedulesUnauthorizedResponseBody runs the validations
+// defined on GetGoogleAdSchedulesUnauthorizedResponseBody
+func ValidateGetGoogleAdSchedulesUnauthorizedResponseBody(body *GetGoogleAdSchedulesUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesBadRequestResponseBody runs the validations
+// defined on UpdateGoogleAdSchedulesBadRequestResponseBody
+func ValidateUpdateGoogleAdSchedulesBadRequestResponseBody(body *UpdateGoogleAdSchedulesBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesConflictResponseBody runs the validations
+// defined on UpdateGoogleAdSchedulesConflictResponseBody
+func ValidateUpdateGoogleAdSchedulesConflictResponseBody(body *UpdateGoogleAdSchedulesConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesServiceUnavailableResponseBody runs the
+// validations defined on UpdateGoogleAdSchedulesServiceUnavailableResponseBody
+func ValidateUpdateGoogleAdSchedulesServiceUnavailableResponseBody(body *UpdateGoogleAdSchedulesServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesInternalServerErrorResponseBody runs the
+// validations defined on UpdateGoogleAdSchedulesInternalServerErrorResponseBody
+func ValidateUpdateGoogleAdSchedulesInternalServerErrorResponseBody(body *UpdateGoogleAdSchedulesInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesNotFoundResponseBody runs the validations
+// defined on UpdateGoogleAdSchedulesNotFoundResponseBody
+func ValidateUpdateGoogleAdSchedulesNotFoundResponseBody(body *UpdateGoogleAdSchedulesNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesPayloadTooLargeResponseBody runs the
+// validations defined on UpdateGoogleAdSchedulesPayloadTooLargeResponseBody
+func ValidateUpdateGoogleAdSchedulesPayloadTooLargeResponseBody(body *UpdateGoogleAdSchedulesPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdSchedulesUnauthorizedResponseBody runs the validations
+// defined on UpdateGoogleAdSchedulesUnauthorizedResponseBody
+func ValidateUpdateGoogleAdSchedulesUnauthorizedResponseBody(body *UpdateGoogleAdSchedulesUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetCampaignConversionsByActionBadRequestResponseBody runs the
 // validations defined on GetCampaignConversionsByActionBadRequestResponseBody
 func ValidateGetCampaignConversionsByActionBadRequestResponseBody(body *GetCampaignConversionsByActionBadRequestResponseBody) (err error) {
@@ -35968,6 +36727,127 @@ func validateGoogleStructuredSnippetResponseBody(body *GoogleStructuredSnippetRe
 	return
 }
 
+// ValidateGoogleAdScheduleIntervalResponseBody runs the validations defined on
+// google-ad-schedule-interval
+func ValidateGoogleAdScheduleIntervalResponseBody(body *GoogleAdScheduleIntervalResponseBody) (err error) {
+	if body.DayOfWeek == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("day_of_week", "body"))
+	}
+	if body.StartHour == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("start_hour", "body"))
+	}
+	if body.StartMinute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("start_minute", "body"))
+	}
+	if body.EndHour == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("end_hour", "body"))
+	}
+	if body.EndMinute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("end_minute", "body"))
+	}
+	if body.DayOfWeek != nil {
+		if utf8.RuneCountInString(*body.DayOfWeek) > 9 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.day_of_week", *body.DayOfWeek, utf8.RuneCountInString(*body.DayOfWeek), 9, false))
+		}
+	}
+	if body.StartHour != nil {
+		if *body.StartHour < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.start_hour", *body.StartHour, 0, true))
+		}
+		if *body.StartHour > 23 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.start_hour", *body.StartHour, 23, false))
+		}
+	}
+	if body.StartMinute != nil {
+		if !(*body.StartMinute == 0 || *body.StartMinute == 15 || *body.StartMinute == 30 || *body.StartMinute == 45) {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.start_minute", *body.StartMinute, []any{0, 15, 30, 45}))
+		}
+	}
+	if body.EndHour != nil {
+		if *body.EndHour < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.end_hour", *body.EndHour, 1, true))
+		}
+		if *body.EndHour > 24 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.end_hour", *body.EndHour, 24, false))
+		}
+	}
+	if body.EndMinute != nil {
+		if !(*body.EndMinute == 0 || *body.EndMinute == 15 || *body.EndMinute == 30 || *body.EndMinute == 45) {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.end_minute", *body.EndMinute, []any{0, 15, 30, 45}))
+		}
+	}
+	if body.BidModifier != nil {
+		if *body.BidModifier < 0.1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.bid_modifier", *body.BidModifier, 0.1, true))
+		}
+		if *body.BidModifier > 10 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.bid_modifier", *body.BidModifier, 10, false))
+		}
+	}
+	return
+}
+
+// validateGoogleAdScheduleIntervalResponseBody checks
+// google-ad-schedule-interval and reports errors using the path supplied by
+// its caller
+func validateGoogleAdScheduleIntervalResponseBody(body *GoogleAdScheduleIntervalResponseBody, path string) (err error) {
+	if body.DayOfWeek == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("day_of_week", path))
+	}
+	if body.StartHour == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("start_hour", path))
+	}
+	if body.StartMinute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("start_minute", path))
+	}
+	if body.EndHour == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("end_hour", path))
+	}
+	if body.EndMinute == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("end_minute", path))
+	}
+	if body.DayOfWeek != nil {
+		if utf8.RuneCountInString(*body.DayOfWeek) > 9 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".day_of_week", *body.DayOfWeek, utf8.RuneCountInString(*body.DayOfWeek), 9, false))
+		}
+	}
+	if body.StartHour != nil {
+		if *body.StartHour < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".start_hour", *body.StartHour, 0, true))
+		}
+		if *body.StartHour > 23 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".start_hour", *body.StartHour, 23, false))
+		}
+	}
+	if body.StartMinute != nil {
+		if !(*body.StartMinute == 0 || *body.StartMinute == 15 || *body.StartMinute == 30 || *body.StartMinute == 45) {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".start_minute", *body.StartMinute, []any{0, 15, 30, 45}))
+		}
+	}
+	if body.EndHour != nil {
+		if *body.EndHour < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".end_hour", *body.EndHour, 1, true))
+		}
+		if *body.EndHour > 24 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".end_hour", *body.EndHour, 24, false))
+		}
+	}
+	if body.EndMinute != nil {
+		if !(*body.EndMinute == 0 || *body.EndMinute == 15 || *body.EndMinute == 30 || *body.EndMinute == 45) {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".end_minute", *body.EndMinute, []any{0, 15, 30, 45}))
+		}
+	}
+	if body.BidModifier != nil {
+		if *body.BidModifier < 0.1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bid_modifier", *body.BidModifier, 0.1, true))
+		}
+		if *body.BidModifier > 10 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bid_modifier", *body.BidModifier, 10, false))
+		}
+	}
+	return
+}
+
 // ValidateConversionActionRowResponseBody runs the validations defined on
 // conversion-action-row
 func ValidateConversionActionRowResponseBody(body *ConversionActionRowResponseBody) (err error) {
@@ -37128,6 +38008,77 @@ func validateGoogleStructuredSnippetInputRequestBody(body *GoogleStructuredSnipp
 	for _, e := range body.Values {
 		if utf8.RuneCountInString(e) > 100 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".values[*]", e, utf8.RuneCountInString(e), 100, false))
+		}
+	}
+	return
+}
+
+// ValidateGoogleAdScheduleIntervalRequestBody runs the validations defined on
+// google-ad-schedule-interval
+func ValidateGoogleAdScheduleIntervalRequestBody(body *GoogleAdScheduleIntervalRequestBody) (err error) {
+	if utf8.RuneCountInString(body.DayOfWeek) > 9 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.day_of_week", body.DayOfWeek, utf8.RuneCountInString(body.DayOfWeek), 9, false))
+	}
+	if body.StartHour < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.start_hour", body.StartHour, 0, true))
+	}
+	if body.StartHour > 23 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.start_hour", body.StartHour, 23, false))
+	}
+	if !(body.StartMinute == 0 || body.StartMinute == 15 || body.StartMinute == 30 || body.StartMinute == 45) {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.start_minute", body.StartMinute, []any{0, 15, 30, 45}))
+	}
+	if body.EndHour < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.end_hour", body.EndHour, 1, true))
+	}
+	if body.EndHour > 24 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError("body.end_hour", body.EndHour, 24, false))
+	}
+	if !(body.EndMinute == 0 || body.EndMinute == 15 || body.EndMinute == 30 || body.EndMinute == 45) {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.end_minute", body.EndMinute, []any{0, 15, 30, 45}))
+	}
+	if body.BidModifier != nil {
+		if *body.BidModifier < 0.1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.bid_modifier", *body.BidModifier, 0.1, true))
+		}
+		if *body.BidModifier > 10 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.bid_modifier", *body.BidModifier, 10, false))
+		}
+	}
+	return
+}
+
+// validateGoogleAdScheduleIntervalRequestBody checks
+// google-ad-schedule-interval and reports errors using the path supplied by
+// its caller
+func validateGoogleAdScheduleIntervalRequestBody(body *GoogleAdScheduleIntervalRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.DayOfWeek) > 9 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".day_of_week", body.DayOfWeek, utf8.RuneCountInString(body.DayOfWeek), 9, false))
+	}
+	if body.StartHour < 0 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".start_hour", body.StartHour, 0, true))
+	}
+	if body.StartHour > 23 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".start_hour", body.StartHour, 23, false))
+	}
+	if !(body.StartMinute == 0 || body.StartMinute == 15 || body.StartMinute == 30 || body.StartMinute == 45) {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".start_minute", body.StartMinute, []any{0, 15, 30, 45}))
+	}
+	if body.EndHour < 1 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".end_hour", body.EndHour, 1, true))
+	}
+	if body.EndHour > 24 {
+		err = goa.MergeErrors(err, goa.InvalidRangeError(path+".end_hour", body.EndHour, 24, false))
+	}
+	if !(body.EndMinute == 0 || body.EndMinute == 15 || body.EndMinute == 30 || body.EndMinute == 45) {
+		err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".end_minute", body.EndMinute, []any{0, 15, 30, 45}))
+	}
+	if body.BidModifier != nil {
+		if *body.BidModifier < 0.1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bid_modifier", *body.BidModifier, 0.1, true))
+		}
+		if *body.BidModifier > 10 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bid_modifier", *body.BidModifier, 10, false))
 		}
 	}
 	return

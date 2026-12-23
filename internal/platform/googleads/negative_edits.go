@@ -96,6 +96,10 @@ func (c *Client) ListCampaignSharedNegativeKeywordLists(ctx context.Context, cam
 type negativeEditOperation struct {
 	Create any    `json:"create,omitempty"`
 	Remove string `json:"remove,omitempty"`
+	// Update and UpdateMask carry an UPDATE operation (the ad schedule change's bid modifier,
+	// #1079). Both are omitted on a create or a remove, so those payloads are unchanged.
+	Update     any    `json:"update,omitempty"`
+	UpdateMask string `json:"updateMask,omitempty"`
 }
 
 // negativeEditRequest is the :mutate body. partialFailure is not set, so the batch is atomic.

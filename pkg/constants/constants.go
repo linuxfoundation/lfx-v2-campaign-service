@@ -733,6 +733,14 @@ const (
 	// probe on a paused campaign passes.
 	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
 
+	// EnvGoogleAdsAdScheduleUpdateEnabled opts a deployment IN to the Google Ads ad schedule change
+	// (C18 / G30, #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live campaign's
+	// ad schedule in one campaignCriteria:mutate of removes, bid modifier updates and creates. Only
+	// the exact value "true" enables it; otherwise it answers 400 before Google is contacted. The
+	// read (GET of the same path) is not gated. Off by default until a validateOnly probe on a
+	// paused campaign passes.
+	EnvGoogleAdsAdScheduleUpdateEnabled = "GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvGoogleAdsAssetUpdateEnabled opts a deployment IN to the Google Ads sitelink, callout and
 	// structured snippet change (C19 / G32, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
 	// sets a live campaign's links of those types in one googleAds:mutate of asset creates, link
