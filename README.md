@@ -1549,6 +1549,15 @@ openssl rand -base64 32
   chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_LEAD_GEN_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the paused probe passes.
+- `LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `linkedInConfig.campaignGroupId` (#1066), an
+  existing campaign group of the ad account the campaign is created in instead
+  of the event's own, and the picker
+  `GET /projects/{project_id}/linkedin-ads/campaign-groups`. Only the exact
+  value `true` enables them; anything else fails closed: a create naming a
+  group is refused with a 400 before a job exists, and the picker answers 400.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED.value`).
 - `LINKEDIN_ADS_CAROUSEL_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.format: "carousel"` (#665), a LinkedIn
   CAROUSEL campaign whose one creative is a carousel dark post built from
