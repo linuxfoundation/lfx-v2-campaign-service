@@ -170,9 +170,22 @@ func (s *BriefService) UpdateGoogleSearchThemes(ctx context.Context, p *briefs.U
 		}
 		return nil, mapBriefErr(cerr)
 	}
-	defer func() { _ = campaignRepo.ReleaseCampaignLock(context.WithoutCancel(ctx), lockToken) }()
+	releaseNow := true
+	defer func() {
+		if releaseNow {
+			_ = campaignRepo.ReleaseCampaignLock(context.WithoutCancel(ctx), lockToken)
+		}
+	}()
 	st, werr := orch.WriteCampaignGoogleSearchThemes(ctx, p.ProjectID, existing.Platform, existing, change)
 	if werr != nil {
+		// UNCONFIRMED: the mutate may still land. The claim is held for the cooldown, as the asset
+		// change holds it, so a following change cannot plan against a read taken before it lands
+		// (removing the wrong signals, or checking the 50-theme cap against a stale set).
+		var unconfirmed interface{ Unconfirmed() bool }
+		if errors.As(werr, &unconfirmed) && unconfirmed.Unconfirmed() {
+			releaseNow = false
+			campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
+		}
 		return nil, classifyGoogleSearchThemesError(ctx, "write", p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, werr)
 	}
 	msg := "google ads search themes changed"

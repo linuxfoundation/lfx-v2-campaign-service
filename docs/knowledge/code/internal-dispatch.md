@@ -6751,7 +6751,9 @@ PERFORMANCE_MAX; reads the asset groups (`ListSearchThemeAssetGroups`) and refus
 one `UpdateSearchThemes` and a re-read, which must show exactly the planned themes on that group or the
 outcome is unconfirmed (503). The asset group id is a request field so a campaign with several groups
 (C31) needs no new contract. The service holds the campaign's write claim across the read, mutate and
-re-read, as the location change does. Nothing is persisted.
+re-read, as the location change does, and after an unconfirmed write keeps it for
+`unconfirmedLockCooldown`, as the asset change does, so a following change cannot plan against a stale
+read. Nothing is persisted.
 
 ### Newsletter slot lines under the full rebuild
 

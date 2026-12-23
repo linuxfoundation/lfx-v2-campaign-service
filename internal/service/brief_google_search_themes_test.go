@@ -231,3 +231,35 @@ func TestUpdateGoogleSearchThemes_ClaimsTheCampaignFirst(t *testing.T) {
 		})
 	}
 }
+
+// An unconfirmed write keeps the claim for the cooldown, so a following change cannot plan
+// against a read taken before the write lands; any other outcome releases it at once.
+func TestUpdateGoogleSearchThemes_UnconfirmedHoldsTheClaim(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err          error
+		wantCooldown bool
+	}{
+		"unconfirmed": {unconfirmedBidStrategy{}, true},
+		"refused":     {&refusedSearchThemes{reason: "no", err: fmt.Errorf("x: %w", domain.ErrGoogleSearchThemesRejected)}, false},
+		"success":     {nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &googleSearchThemesDispatcher{err: tc.err}
+			camps := &releaseRecordingRepo{fakeCampaignRepo: &fakeCampaignRepo{byID: map[string]*model.Campaign{
+				"c1": {ID: "c1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "555"},
+			}}}
+			jobs := newFakeJobRepo()
+			svc := NewBriefService(newFakeBriefRepo(), camps, jobs, NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: d}))
+			_, _ = svc.UpdateGoogleSearchThemes(context.Background(), themesPayload([]string{"k"}))
+			if tc.wantCooldown {
+				if len(camps.cooldowns) != 1 || camps.cooldowns[0] != unconfirmedLockCooldown || camps.released != 0 {
+					t.Fatalf("cooldowns %v released %d, want one cooldown release and none at once", camps.cooldowns, camps.released)
+				}
+				return
+			}
+			if len(camps.cooldowns) != 0 || camps.released != 1 {
+				t.Fatalf("cooldowns %v released %d, want one release at once", camps.cooldowns, camps.released)
+			}
+		})
+	}
+}
