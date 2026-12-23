@@ -2667,6 +2667,46 @@ type GetCampaignResultsByChannelResponseBody struct {
 	Channels []*ChannelResultRowResponseBody `form:"channels" json:"channels" xml:"channels"`
 }
 
+// GetCampaignPlacementsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body.
+type GetCampaignPlacementsResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string `form:"campaign_type" json:"campaign_type" xml:"campaign_type"`
+	// The Google view read: detail_placement_view (Display, Demand Gen; one row
+	// per ad group and placement) or performance_max_placement_view (Performance
+	// Max; one row per placement, impressions only).
+	Source string `form:"source" json:"source" xml:"source"`
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero. Empty for detail_placement_view; [ad_group_id, clicks,
+	// cost_micros, conversions] for performance_max_placement_view.
+	MissingFields []string `form:"missing_fields" json:"missing_fields" xml:"missing_fields"`
+	// The trailing days read, as requested
+	Days int `form:"days" json:"days" xml:"days"`
+	// First UTC day of the window, inclusive
+	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// when there are no rows, and always for Performance Max (no cost).
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// The campaign's placements with impressions in the window, by impressions
+	// descending; at most 200. Empty when nothing served in the window.
+	Placements []*PlacementRowResponseBody `form:"placements" json:"placements" xml:"placements"`
+	// True when the campaign had more than 200 placements in the window;
+	// `placements` holds the 200 with the most impressions.
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
 // GetGoogleCampaignNegativesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body.
@@ -8307,6 +8347,79 @@ type GetCampaignResultsByChannelUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignPlacementsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetCampaignPlacementsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignPlacementsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "Conflict" error.
+type GetCampaignPlacementsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignPlacementsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignPlacementsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignPlacementsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetCampaignPlacementsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignPlacementsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "NotFound" error.
+type GetCampaignPlacementsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignPlacementsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignPlacementsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignPlacementsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetCampaignPlacementsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -9892,6 +10005,37 @@ type ChannelResultRowResponseBody struct {
 	// Google's conversions on this network over the window. Fractional under
 	// data-driven attribution.
 	Conversions float64 `form:"conversions" json:"conversions" xml:"conversions"`
+}
+
+// PlacementRowResponseBody is used to define fields on response body types.
+type PlacementRowResponseBody struct {
+	// Google's placement as reported: a site, an app id, a YouTube video or
+	// channel id.
+	Placement string `form:"placement" json:"placement" xml:"placement"`
+	// Google's PlacementType as sent: WEBSITE, MOBILE_APPLICATION, YOUTUBE_VIDEO,
+	// YOUTUBE_CHANNEL, MOBILE_APP_CATEGORY, GOOGLE_PRODUCTS, UNKNOWN or
+	// UNSPECIFIED at v26. An open set: a value Google adds later passes through
+	// unchanged.
+	PlacementType string `form:"placement_type" json:"placement_type" xml:"placement_type"`
+	// Google's display name of the placement. ABSENT when Google returned none.
+	DisplayName *string `form:"display_name,omitempty" json:"display_name,omitempty" xml:"display_name,omitempty"`
+	// The placement's URL as Google reports it. ABSENT when Google returned none.
+	TargetURL *string `form:"target_url,omitempty" json:"target_url,omitempty" xml:"target_url,omitempty"`
+	// Google's id of the ad group the placement served in; a placement in two ad
+	// groups is two rows. ABSENT on Performance Max rows (named in the envelope's
+	// `missing_fields`).
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// Impressions on this placement over the window
+	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
+	// Clicks over the window. ABSENT on Performance Max rows:
+	// performance_max_placement_view reports impressions only.
+	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`. ABSENT on Performance Max rows.
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Google's conversions over the window, fractional under data-driven
+	// attribution. ABSENT on Performance Max rows.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 }
 
 // GoogleCampaignNegativeKeywordResponseBody is used to define fields on
@@ -12795,6 +12939,46 @@ func NewGetCampaignResultsByChannelResponseBody(res *lfxv2campaignservicebriefs.
 		}
 	} else {
 		body.Channels = []*ChannelResultRowResponseBody{}
+	}
+	return body
+}
+
+// NewGetCampaignPlacementsResponseBody builds the HTTP response body from the
+// result of the "get-campaign-placements" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsResponseBody(res *lfxv2campaignservicebriefs.CampaignPlacements) *GetCampaignPlacementsResponseBody {
+	body := &GetCampaignPlacementsResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Platform:           res.Platform,
+		CampaignType:       res.CampaignType,
+		Source:             res.Source,
+		Days:               res.Days,
+		WindowStart:        res.WindowStart,
+		WindowEnd:          res.WindowEnd,
+		Currency:           res.Currency,
+		ReadAt:             res.ReadAt,
+		Truncated:          res.Truncated,
+	}
+	if res.MissingFields != nil {
+		body.MissingFields = make([]string, len(res.MissingFields))
+		for i, val := range res.MissingFields {
+			body.MissingFields[i] = val
+		}
+	} else {
+		body.MissingFields = []string{}
+	}
+	if res.Placements != nil {
+		body.Placements = make([]*PlacementRowResponseBody, len(res.Placements))
+		for i, val := range res.Placements {
+			if val == nil {
+				body.Placements[i] = nil
+				continue
+			}
+			body.Placements[i] = marshalLfxv2campaignservicebriefsPlacementRowToPlacementRowResponseBody(val)
+		}
+	} else {
+		body.Placements = []*PlacementRowResponseBody{}
 	}
 	return body
 }
@@ -18778,6 +18962,84 @@ func NewGetCampaignResultsByChannelUnauthorizedResponseBody(res *lfxv2campaignse
 	return body
 }
 
+// NewGetCampaignPlacementsBadRequestResponseBody builds the HTTP response body
+// from the result of the "get-campaign-placements" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignPlacementsBadRequestResponseBody {
+	body := &GetCampaignPlacementsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignPlacementsConflictResponseBody builds the HTTP response body
+// from the result of the "get-campaign-placements" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignPlacementsConflictResponseBody {
+	body := &GetCampaignPlacementsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignPlacementsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-placements" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignPlacementsServiceUnavailableResponseBody {
+	body := &GetCampaignPlacementsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignPlacementsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-campaign-placements" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignPlacementsInternalServerErrorResponseBody {
+	body := &GetCampaignPlacementsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignPlacementsNotFoundResponseBody builds the HTTP response body
+// from the result of the "get-campaign-placements" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignPlacementsNotFoundResponseBody {
+	body := &GetCampaignPlacementsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignPlacementsPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "get-campaign-placements" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignPlacementsPayloadTooLargeResponseBody {
+	body := &GetCampaignPlacementsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignPlacementsUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "get-campaign-placements" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignPlacementsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignPlacementsUnauthorizedResponseBody {
+	body := &GetCampaignPlacementsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleCampaignNegativesBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-google-campaign-negatives" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -20029,6 +20291,19 @@ func NewGetCampaignConversionsByActionPayload(projectID string, briefID string, 
 // endpoint payload.
 func NewGetCampaignResultsByChannelPayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload {
 	v := &lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignPlacementsPayload builds a lfx-v2-campaign-service-briefs
+// service get-campaign-placements endpoint payload.
+func NewGetCampaignPlacementsPayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignPlacementsPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignPlacementsPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
