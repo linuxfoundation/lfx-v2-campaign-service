@@ -2865,8 +2865,8 @@ type CampaignInput struct {
 	HSToken        string
 	Variants       []AdVariant
 	// BidCap is the manual starting bid (LFXV2-2665), in whole units of the ad ACCOUNT's currency
-	// like Budget. ZERO means AUTOMATIC bidding: the ad set is created exactly as before, with
-	// bid_strategy LOWEST_COST_WITHOUT_CAP and billing_event IMPRESSIONS. A positive value creates
+	// like Budget. ZERO means Meta sets every bid: billing_event IMPRESSIONS, with bid_strategy
+	// LOWEST_COST_WITHOUT_CAP, or COST_CAP when CostCap is set. A positive value creates
 	// the ad set as a LINK-CLICK BID CAP — bid_strategy LOWEST_COST_WITH_BID_CAP, billing_event
 	// LINK_CLICKS, bid_amount in minor units — the one shape the bid lever reads as a max cost per
 	// click (AdSetBid.CPCBidCap; see bid_update.go for the cited reasoning). Only an objective that

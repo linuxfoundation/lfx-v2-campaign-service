@@ -193,7 +193,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"each accept an optional `bidding` object, {\"strategy\": "+
 		"\"automatic\" | \"manual\", \"bidAmount\": number}. "+
 		"Omitted means automatic (Microsoft MaxClicks; "+
-		"Meta LOWEST_COST_WITHOUT_CAP; "+
+		"Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with metaConfig.costCap; "+
 		"Reddit BIDLESS; "+
 		"X AUTO). "+
 		"DEFAULT CHANGES: a Microsoft campaign created with no bidding and no cpcBid used to get Microsoft's "+
@@ -4064,7 +4064,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"bid cap, Reddit MANUAL_BIDDING CPC on campaign and ad group, X MAX per link click, LinkedIn CPC " +
 			"with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with " +
 			"AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual " +
-			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, " +
+			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, " +
 			"Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not " +
 			"cover, is the exception: a SEARCH campaign this service creates " +
 			"defaults to MANUAL_CPC, so the guard is expected to pass there without any operator change — " +

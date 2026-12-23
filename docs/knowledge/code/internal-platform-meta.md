@@ -476,7 +476,7 @@ billing_events, the bid amount is for each occurrence, and has a minimum value 1
 AND `billing_event == LINK_CLICKS` AND `optimization_goal == LINK_CLICKS` (`AdSetBid.CPCBidCap`).
 An impression-billed cap is a CPM, `CLICKS` billing is any click rather than a link click,
 `COST_CAP` is a target average. **An AUTOMATIC create sends `billing_event: IMPRESSIONS` and
-`bid_strategy: LOWEST_COST_WITHOUT_CAP`**, which is refused (409) until an operator moves its ad
+`bid_strategy: LOWEST_COST_WITHOUT_CAP`** (`COST_CAP` with a cost cap, #1038), which is refused (409) until an operator moves its ad
 set to a link-click bid cap; a MANUAL create (`CampaignInput.BidCap`, below) produces the bid cap
 this write accepts.
 
@@ -1073,8 +1073,8 @@ distinct review reason keys and issue summaries (sorted, at most 10). Tests: `ad
 
 ## Create-time bidding (`CampaignInput.BidCap`, LFXV2-2665)
 
-`BidCap` zero is AUTOMATIC: the ad set is created exactly as before (`LOWEST_COST_WITHOUT_CAP`,
-`billing_event` `IMPRESSIONS`, no `bid_amount`). A positive `BidCap` is MANUAL: the ad set is
+`BidCap` zero is AUTOMATIC: `billing_event` `IMPRESSIONS` with `LOWEST_COST_WITHOUT_CAP` and no
+`bid_amount`, or `COST_CAP` when `CostCap` is set (see Cost cap below). A positive `BidCap` is MANUAL: the ad set is
 created as a link-click bid cap — `bid_strategy` `LOWEST_COST_WITH_BID_CAP`, `billing_event`
 `LINK_CLICKS`, `bid_amount` in minor units — the one shape `AdSetBid.CPCBidCap` (and so the bid
 lever) reads as a max CPC. Both checks run before the first mutating call: the objective must

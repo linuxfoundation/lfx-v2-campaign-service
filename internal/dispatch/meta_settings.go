@@ -40,8 +40,8 @@ const metaGraphTimeLayout = "2006-01-02T15:04:05-0700"
 //     set).
 //   - upstream-only: status (the campaign's configured status — a different axis from the row's
 //     lifecycle status, exactly as on Google) and bidding_strategy_type (the ad set's
-//     bid_strategy; the create path always sends LOWEST_COST_WITHOUT_CAP and records nothing to
-//     compare it to).
+//     bid_strategy; the row records only automatic or manual, not Meta's own value, so there is
+//     nothing to compare it to).
 //
 // An ADOPTED row records no ad set, and a Campaign Budget Optimization campaign holds no ad-set
 // budget; both leave the ad-set fields ABSENT and `unknown` rather than failing the read. The

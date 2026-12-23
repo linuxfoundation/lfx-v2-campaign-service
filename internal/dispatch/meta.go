@@ -71,7 +71,7 @@ type metaConfig struct {
 	// dispatch failure, not a synchronous 4xx on the campaign request. Left 0 → derived.
 	CurrencyOffset int64 `json:"currencyOffset"`
 	// Bidding is the optional per-campaign bidding choice (bidding.go). Omitted means automatic
-	// (LOWEST_COST_WITHOUT_CAP, unchanged); manual creates a link-click bid cap — see metaBidPlan.
+	// (LOWEST_COST_WITHOUT_CAP, or COST_CAP with CostCap); manual creates a link-click bid cap — see metaBidPlan.
 	Bidding *biddingConfig `json:"bidding,omitempty"`
 	// CallToAction is the button on every ad (#550), meta.NormalizeCallToAction's allow-list;
 	// empty keeps LEARN_MORE. Refused while META_CALL_TO_ACTION_ENABLED is not "true".
