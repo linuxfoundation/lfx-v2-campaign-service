@@ -5141,6 +5141,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 
 	// The Google conversions-by-action read (#952). Same reason.
 	conversionsByActionMethod()
+	// The Google results by channel read (#1026). Same reason.
+	resultsByChannelMethod()
 
 	// The Google negative keyword edits (G29, #955). Same reason.
 	googleNegativesMethods()
