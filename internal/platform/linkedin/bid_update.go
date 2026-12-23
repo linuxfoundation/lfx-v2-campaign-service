@@ -101,6 +101,9 @@ type campaignBiddingPlan struct {
 	// targetCost is the unitCost amount (USD wire string) an automatic create sends as its target
 	// (#674, withTargetCost); "" when none.
 	targetCost string
+	// costCap is the unitCost amount (USD wire string) a cost cap create sends (#1014,
+	// withCostCap); "" when none.
+	costCap string
 }
 
 // campaignBidding returns the campaign-create bidding for a manual bid (> 0) or automatic (0),
