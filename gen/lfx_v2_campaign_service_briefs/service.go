@@ -2173,19 +2173,20 @@ type Service interface {
 	// is missing or unusable or credentials cannot be decrypted. **503** when
 	// Google could not be read or its answer could not be trusted.
 	GetGoogleAdSchedules(context.Context, *GetGoogleAdSchedulesPayload) (res *GoogleAdSchedules, err error)
-	// Set a live Google Ads campaign's AD SCHEDULE (C18 / G30, #1079).
-	// ad_schedules is the full new list; [] over raw HTTP, or clear_ad_schedules
-	// true, removes every interval so the campaign serves around the clock.
-	// Intervals follow the create path (googleAdsConfig.adSchedules): no overlaps
-	// on a day, at most 6 per day and 42 in all, an end after the start, and a
-	// bid_modifier of 0.1..10.0 (none on Demand Gen). The list is the full new
-	// schedule: a kept interval sent without bid_modifier has its adjustment
-	// cleared. The current criteria are read, and what to remove, which kept
-	// intervals change only their bid modifier, and what to create are sent in ONE
-	// atomic campaignCriteria:mutate (removes first). Search, Display, Performance
-	// Max and Demand Gen. Every other criterion is left as it is. A campaign
-	// already serving exactly as asked is answered with no write; otherwise the
-	// schedule is read again after the write and that read is returned. Nothing is
+	// Set a live Google Ads campaign's AD SCHEDULE (C18 / G30, #1079). Days and
+	// times are in the ad account's time zone and are sent unchanged. ad_schedules
+	// is the full new list; [] over raw HTTP, or clear_ad_schedules true, removes
+	// every interval so the campaign serves around the clock. Intervals follow the
+	// create path (googleAdsConfig.adSchedules): no overlaps on a day, at most 6
+	// per day and 42 in all, an end after the start, and a bid_modifier of
+	// 0.1..10.0 (none on Demand Gen). The list is the full new schedule: a kept
+	// interval sent without bid_modifier has its adjustment cleared. The current
+	// criteria are read, and what to remove, which kept intervals change only
+	// their bid modifier, and what to create are sent in ONE atomic
+	// campaignCriteria:mutate (removes first). Search, Display, Performance Max
+	// and Demand Gen. Every other criterion is left as it is. A campaign already
+	// serving exactly as asked is answered with no write; otherwise the schedule
+	// is read again after the write and that read is returned. Nothing is
 	// persisted on the campaign row. **400** for a request fault: an interval that
 	// breaks the rules, a bid modifier on Demand Gen, Google's definite refusal,
 	// or while GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED is not "true" (before Google
@@ -5698,6 +5699,9 @@ type GetWizardSessionPayload struct {
 	SessionID string
 }
 
+// One ad schedule interval. Days and times are in the Google Ads account's
+// time zone, as Google applies them; they are sent unchanged, not converted
+// from the caller's time zone.
 type GoogleAdScheduleInterval struct {
 	// MONDAY..SUNDAY (case-insensitive on input).
 	DayOfWeek string

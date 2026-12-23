@@ -42,6 +42,8 @@ type gSchedulesFake struct {
 	applyWrites bool
 	// failReadAfterMutate answers the criteria read with a 500 once a mutate was accepted.
 	failReadAfterMutate bool
+	// requests counts every request to either server, token included.
+	requests int
 }
 
 func newGSchedulesFake(channel string, scheds ...gSched) *gSchedulesFake {
@@ -56,6 +58,9 @@ func newGSchedulesFake(channel string, scheds ...gSched) *gSchedulesFake {
 func (f *gSchedulesFake) serve(t *testing.T) *GoogleAdsDispatcher {
 	t.Helper()
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		f.mu.Lock()
+		f.requests++
+		f.mu.Unlock()
 		_, _ = io.WriteString(w, `{"access_token":"tok","expires_in":3600,"token_type":"Bearer"}`)
 	}))
 	t.Cleanup(tokenSrv.Close)
@@ -64,6 +69,7 @@ func (f *gSchedulesFake) serve(t *testing.T) *GoogleAdsDispatcher {
 		w.Header().Set("Content-Type", "application/json")
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		f.requests++
 		switch {
 		case strings.Contains(r.URL.Path, "campaignCriteria:mutate"):
 			f.mutates = append(f.mutates, string(body))
@@ -144,6 +150,12 @@ func (f *gSchedulesFake) serve(t *testing.T) *GoogleAdsDispatcher {
 	)
 }
 
+func (f *gSchedulesFake) requestCount() int {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.requests
+}
+
 func (f *gSchedulesFake) sent() []string {
 	f.mu.Lock()
 	defer f.mu.Unlock()
@@ -184,8 +196,8 @@ func TestWriteGoogleAdSchedules_GateOffRefusesBeforeGoogle(t *testing.T) {
 	f := newGSchedulesFake("SEARCH")
 	_, err := f.serve(t).WriteGoogleAdSchedules(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(),
 		model.GoogleAdSchedulesChange{Schedules: []model.GoogleAdSchedule{monday(9, 17, nil)}})
-	if !errors.Is(err, domain.ErrGoogleAdSchedulesRejected) || len(f.sent()) != 0 {
-		t.Fatalf("err = %v, mutates = %d; want ErrGoogleAdSchedulesRejected and none sent", err, len(f.sent()))
+	if !errors.Is(err, domain.ErrGoogleAdSchedulesRejected) || f.requestCount() != 0 {
+		t.Fatalf("err = %v, requests = %d; want ErrGoogleAdSchedulesRejected and Google never contacted", err, f.requestCount())
 	}
 }
 

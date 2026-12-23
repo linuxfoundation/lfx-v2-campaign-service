@@ -186,6 +186,11 @@ func (c *Client) ListCampaignAdSchedules(ctx context.Context, campaignID string)
 			return nil, fmt.Errorf("google-ads campaign ad schedules: row %d for campaign %s reports an interval this client cannot read (%s %d:%s-%d:%s); refusing to trust this response",
 				i, campaignID, capForError(a.DayOfWeek), a.StartHour, capForError(a.StartMinute), a.EndHour, capForError(a.EndMinute))
 		}
+		// The create's window rules too, so a schedule read here can always be sent back.
+		if a.EndHour*60+endMin <= a.StartHour*60+startMin || (a.EndHour == 24 && endMin != 0) {
+			return nil, fmt.Errorf("google-ads campaign ad schedules: row %d for campaign %s reports an impossible interval (%s %02d:%02d-%02d:%02d); refusing to trust this response",
+				i, campaignID, capForError(a.DayOfWeek), a.StartHour, startMin, a.EndHour, endMin)
+		}
 		s := AdSchedule{DayOfWeek: a.DayOfWeek, StartHour: a.StartHour, StartMinute: startMin, EndHour: a.EndHour, EndMinute: endMin,
 			BidModifier: normalisedBidModifier(cr.BidModifier)}
 		key := adScheduleKey(s)

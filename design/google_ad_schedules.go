@@ -13,8 +13,9 @@ import (
 // brief.go), as the location change is.
 
 // GoogleAdScheduleInterval is one ad schedule interval: serve on day_of_week from
-// start_hour:start_minute up to end_hour:end_minute.
+// start_hour:start_minute up to end_hour:end_minute, in the ad account's time zone.
 var GoogleAdScheduleInterval = Type("google-ad-schedule-interval", func() {
+	Description("One ad schedule interval. Days and times are in the Google Ads account's time zone, as Google applies them; they are sent unchanged, not converted from the caller's time zone.")
 	Attribute("day_of_week", String, "MONDAY..SUNDAY (case-insensitive on input).", func() {
 		MaxLength(9)
 		Example("MONDAY")
@@ -91,7 +92,8 @@ func googleAdSchedulesMethods() {
 	})
 
 	Method("update-google-ad-schedules", func() {
-		Description("Set a live Google Ads campaign's AD SCHEDULE (C18 / G30, #1079). ad_schedules is the full new list; " +
+		Description("Set a live Google Ads campaign's AD SCHEDULE (C18 / G30, #1079). Days and times are in the ad account's time " +
+			"zone and are sent unchanged. ad_schedules is the full new list; " +
 			"[] over raw HTTP, or clear_ad_schedules true, removes every interval so the campaign serves around the clock. " +
 			"Intervals follow the create path (googleAdsConfig.adSchedules): no overlaps on a day, at most 6 per day and 42 " +
 			"in all, an end after the start, and a bid_modifier of 0.1..10.0 (none on Demand Gen). The list is the full new schedule: " +
