@@ -2765,7 +2765,8 @@ type GetGoogleLocationsResponseBody struct {
 	ProximityTargets int `form:"proximity_targets" json:"proximity_targets" xml:"proximity_targets"`
 	// Whether update-google-locations accepts this campaign: false when it was not
 	// created by this service, is removed, is Demand Gen (locations sit on its ad
-	// groups) or is a channel this service does not create.
+	// groups), is a channel this service does not create, or holds a location
+	// criterion that is not ENABLED.
 	Editable bool `form:"editable" json:"editable" xml:"editable"`
 	// On a change, how many location criteria were created. 0 on a read and when
 	// nothing changed.
@@ -2796,7 +2797,8 @@ type UpdateGoogleLocationsResponseBody struct {
 	ProximityTargets int `form:"proximity_targets" json:"proximity_targets" xml:"proximity_targets"`
 	// Whether update-google-locations accepts this campaign: false when it was not
 	// created by this service, is removed, is Demand Gen (locations sit on its ad
-	// groups) or is a channel this service does not create.
+	// groups), is a channel this service does not create, or holds a location
+	// criterion that is not ENABLED.
 	Editable bool `form:"editable" json:"editable" xml:"editable"`
 	// On a change, how many location criteria were created. 0 on a read and when
 	// nothing changed.

@@ -140,6 +140,13 @@ func TestReadGoogleLocations_ReportsTargetedAndExcluded(t *testing.T) {
 	if !reflect.DeepEqual(got.Targeted, []string{"2840"}) || !reflect.DeepEqual(got.Excluded, []string{"2250"}) || !got.Editable || got.ChannelType != "SEARCH" {
 		t.Fatalf("got %+v", got)
 	}
+	// A paused location makes the change refuse, so the read says it is not editable.
+	f = newGLocationsFake("SEARCH", gLoc{"2840", false}, gLoc{"2826", false})
+	f.paused["2826"] = true
+	got, err = f.serve(t).ReadGoogleLocations(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign())
+	if err != nil || got.Editable {
+		t.Fatalf("paused location: got %+v err %v, want not editable", got, err)
+	}
 	// Demand Gen keeps its locations on the ad groups: refused, not reported as untargeted.
 	f = newGLocationsFake("DEMAND_GEN")
 	got, err = f.serve(t).ReadGoogleLocations(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign())

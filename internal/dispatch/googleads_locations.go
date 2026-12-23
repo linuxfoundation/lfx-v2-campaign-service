@@ -124,7 +124,8 @@ func (d *GoogleAdsDispatcher) ReadGoogleLocations(ctx context.Context, projectID
 	if err != nil {
 		return nil, fmt.Errorf("read google ads campaign locations: %w", err)
 	}
-	return googleAdsLocationsModel(camp.ChannelType, st, googleAdsLocationsEditable(campaign, camp)), nil
+	// A location that is not ENABLED makes the change refuse, so it is not editable either.
+	return googleAdsLocationsModel(camp.ChannelType, st, googleAdsLocationsEditable(campaign, camp) && len(st.Disabled()) == 0), nil
 }
 
 // WriteGoogleLocations implements service.GoogleLocationsWriter (C18, #1060): it sets a live

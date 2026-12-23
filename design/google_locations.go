@@ -24,7 +24,7 @@ var GoogleLocations = Type("google-locations", func() {
 		Example([]string{"2250"})
 	})
 	Attribute("proximity_targets", Int, "How many radius targets the campaign holds. They are never changed here, and one keeps the campaign bounded when no location is targeted.", func() { Example(0) })
-	Attribute("editable", Boolean, "Whether update-google-locations accepts this campaign: false when it was not created by this service, is removed, is Demand Gen (locations sit on its ad groups) or is a channel this service does not create.", func() { Example(true) })
+	Attribute("editable", Boolean, "Whether update-google-locations accepts this campaign: false when it was not created by this service, is removed, is Demand Gen (locations sit on its ad groups), is a channel this service does not create, or holds a location criterion that is not ENABLED.", func() { Example(true) })
 	Attribute("added", Int, "On a change, how many location criteria were created. 0 on a read and when nothing changed.", func() { Example(1) })
 	Attribute("removed", Int, "On a change, how many location criteria were removed. 0 on a read and when nothing changed.", func() { Example(1) })
 	Required("campaign_id", "platform_campaign_id", "channel_type", "geo_targets", "excluded_geo_targets", "proximity_targets", "editable", "added", "removed")

@@ -37799,7 +37799,7 @@ components:
                     example: SEARCH
                 editable:
                     type: boolean
-                    description: 'Whether update-google-locations accepts this campaign: false when it was not created by this service, is removed, is Demand Gen (locations sit on its ad groups) or is a channel this service does not create.'
+                    description: 'Whether update-google-locations accepts this campaign: false when it was not created by this service, is removed, is Demand Gen (locations sit on its ad groups), is a channel this service does not create, or holds a location criterion that is not ENABLED.'
                     example: true
                 excluded_geo_targets:
                     type: array
