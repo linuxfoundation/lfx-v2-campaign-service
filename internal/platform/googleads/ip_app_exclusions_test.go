@@ -82,6 +82,8 @@ func TestValidateIPExclusions(t *testing.T) {
 		"bad prefix":     {campaignKindSearch, []string{"203.0.113.0/33"}, "is not an IP address or CIDR range"},
 		"host bits set":  {campaignKindSearch, []string{"203.0.113.7/24"}, "has host bits set; give the range's network address (203.0.113.0/24)"},
 		"zone":           {campaignKindSearch, []string{"fe80::1%eth0"}, "is not an IP address or CIDR range"},
+		"every v4":       {campaignKindSearch, []string{"0.0.0.0/0"}, "would exclude every address"},
+		"every v6":       {campaignKindDisplay, []string{"::/0"}, "would exclude every address"},
 		"empty":          {campaignKindSearch, []string{" "}, "is not an IP address or CIDR range"},
 		"over the limit": {campaignKindSearch, tooMany, "at most 500 IP exclusions"},
 	} {
@@ -103,8 +105,10 @@ func TestValidateAppCategoryExclusions(t *testing.T) {
 			t.Errorf("%s: err = %v, want the refusal naming it", kind, err)
 		}
 	}
-	for _, bad := range []string{"", "games", "-1", "60008/x", "mobileAppCategoryConstants/"} {
-		if _, err := validateAppCategoryExclusions(campaignKindDisplay, []string{bad}); err == nil || !strings.Contains(err.Error(), "must be a numeric mobile app category constant id") {
+	for _, bad := range []string{"", "games", "-1", "60008/x", "mobileAppCategoryConstants/",
+		// Not the canonical spelling of a positive int64: refused before the budget, not upstream.
+		"0", "060008", "mobileAppCategoryConstants/060008", "99999999999999999999"} {
+		if _, err := validateAppCategoryExclusions(campaignKindDisplay, []string{bad}); err == nil || !strings.Contains(err.Error(), "must be the canonical spelling of a positive mobile app category constant id") {
 			t.Errorf("%q: err = %v, want the numeric-id refusal", bad, err)
 		}
 	}

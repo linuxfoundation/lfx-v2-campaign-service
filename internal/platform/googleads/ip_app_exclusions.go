@@ -54,6 +54,10 @@ func validateIPExclusions(kind string, in []string) ([]ipBlockInfo, error) {
 			if err != nil {
 				return nil, fmt.Errorf("google-ads: excluded IP address %d (%q) is not an IP address or CIDR range", i, capForError(raw))
 			}
+			// A /0 range excludes every address, so the campaign could never serve.
+			if p.Bits() == 0 {
+				return nil, fmt.Errorf("google-ads: excluded IP range %d (%q) would exclude every address", i, capForError(raw))
+			}
 			if p.Masked() != p {
 				return nil, fmt.Errorf("google-ads: excluded IP range %d (%q) has host bits set; give the range's network address (%s)", i, capForError(raw), p.Masked())
 			}
@@ -90,9 +94,11 @@ func validateAppCategoryExclusions(kind string, in []string) ([]mobileAppCategor
 	out := make([]mobileAppCategoryInfo, 0, len(in))
 	seen := make(map[string]struct{}, len(in))
 	for i, raw := range in {
+		// canonicalCampaignID, as for geo ids: the canonical base-10 spelling of a positive int64,
+		// so 0, a leading zero and an overflow are refused here, before the budget exists.
 		id := strings.TrimPrefix(strings.TrimSpace(raw), "mobileAppCategoryConstants/")
-		if id == "" || strings.Trim(id, "0123456789") != "" {
-			return nil, fmt.Errorf("google-ads: excluded mobile app category %d (%q) must be a numeric mobile app category constant id", i, capForError(raw))
+		if canonicalCampaignID(id) == "" {
+			return nil, fmt.Errorf("google-ads: excluded mobile app category %d (%q) must be the canonical spelling of a positive mobile app category constant id", i, capForError(raw))
 		}
 		if _, dup := seen[id]; dup {
 			continue
