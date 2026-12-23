@@ -12,6 +12,8 @@ import (
 	"strings"
 
 	goahttp "goa.design/goa/v3/http"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // strictBodyRouteSuffixes are the POST routes whose JSON body is decoded strictly: an unknown key
@@ -22,7 +24,19 @@ import (
 // would otherwise be dropped and the campaign created without the caller's exclusions"). A
 // forecast that dropped a misspelled "excldue" would count a wider audience than the caller
 // meant, for targeting the create then refuses.
-var strictBodyRouteSuffixes = []string{"/linkedin-ads/audience-forecast"}
+//
+// Each route also names the top-level keys that may not be an explicit null. Typed decoding
+// cannot tell a null from an omitted key, so a null location_facet would forecast the default
+// locations audience, while the create refuses a null locationFacet (dispatch
+// checkLocationFacetShape) and only an omitted one takes the default.
+var strictBodyRouteSuffixes = []strictBodyRoute{
+	{suffix: "/linkedin-ads/audience-forecast", nonNullKeys: []string{"location_facet"}},
+}
+
+type strictBodyRoute struct {
+	suffix      string
+	nonNullKeys []string
+}
 
 // ConnectionRequestDecoder is goahttp.RequestDecoder, except for the strictBodyRouteSuffixes
 // routes, whose bodies are decoded with DisallowUnknownFields. Goa turns a decode error into a
@@ -31,21 +45,24 @@ var strictBodyRouteSuffixes = []string{"/linkedin-ads/audience-forecast"}
 // message, which would quote the caller's unknown key.
 func ConnectionRequestDecoder(r *http.Request) goahttp.Decoder {
 	if r.Method == http.MethodPost {
-		for _, s := range strictBodyRouteSuffixes {
-			if strings.HasSuffix(r.URL.Path, s) {
-				return strictJSONDecoder{body: r.Body}
+		for _, route := range strictBodyRouteSuffixes {
+			if strings.HasSuffix(r.URL.Path, route.suffix) {
+				return strictJSONDecoder{body: r.Body, nonNullKeys: route.nonNullKeys}
 			}
 		}
 	}
 	return goahttp.RequestDecoder(r)
 }
 
-// strictJSONDecoder decodes one JSON value, refusing unknown keys and anything but whitespace
-// after the value.
-type strictJSONDecoder struct{ body io.Reader }
+// strictJSONDecoder decodes one JSON value, refusing a repeated key, unknown keys, an explicit null
+// for any of nonNullKeys, and anything but whitespace after the value.
+type strictJSONDecoder struct {
+	body        io.Reader
+	nonNullKeys []string
+}
 
 // errBodyShape answers any body that is not one JSON object of the documented keys and types.
-var errBodyShape = errors.New("request body must be one JSON object with only the documented keys, each of its documented type")
+var errBodyShape = errors.New("request body must be one JSON object with only the documented keys, each once and of its documented type")
 
 func (d strictJSONDecoder) Decode(v any) error {
 	if d.body == nil {
@@ -60,6 +77,11 @@ func (d strictJSONDecoder) Decode(v any) error {
 		// Goa reads io.EOF as a missing payload, as goahttp.RequestDecoder answers an empty body.
 		return io.EOF
 	}
+	// encoding/json keeps the last of two repeated keys (matched case-insensitively), so
+	// {"location_facet":"profileLocations","location_facet":null} would hide which one counts.
+	if identityjson.Check(raw) != nil || hasNullKey(raw, d.nonNullKeys) {
+		return errBodyShape
+	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
 	if err := dec.Decode(v); err != nil {
@@ -71,4 +93,27 @@ func (d strictJSONDecoder) Decode(v any) error {
 		return errBodyShape
 	}
 	return nil
+}
+
+// hasNullKey reports whether raw is a JSON object that sets any of keys, matched as encoding/json
+// matches a field (case-insensitively), to null. A body that is not an object is left to the decode.
+func hasNullKey(raw []byte, keys []string) bool {
+	if len(keys) == 0 {
+		return false
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil {
+		return false
+	}
+	for k, v := range obj {
+		if !bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
+			continue
+		}
+		for _, want := range keys {
+			if strings.EqualFold(k, want) {
+				return true
+			}
+		}
+	}
+	return false
 }

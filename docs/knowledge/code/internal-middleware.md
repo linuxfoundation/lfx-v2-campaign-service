@@ -193,7 +193,11 @@ only `linkedin-ads/audience-forecast`, whose body is decoded with `DisallowUnkno
 be one JSON value with nothing but whitespace after it (checked with `Token` returning `io.EOF`:
 `More` reports false before a stray `]` or `}`). The forecast takes `linkedInConfig.targeting`, which the create refuses with an
 unknown key (dispatch `checkTargetingShape`), so a misspelled `exclude` is refused rather than
-dropped into a wider count. Any decode failure returns `errBodyShape`'s fixed sentence: Goa
+dropped into a wider count. A repeated key (`identityjson.Check`, exact or differing in case) is
+refused, and so is an explicit null for any of the route's `nonNullKeys` (the forecast's
+`location_facet`): typed decoding cannot tell a null from an omitted key, and the create refuses a
+null `locationFacet` (`checkLocationFacetShape`) while an omitted one is the default. Any decode
+failure returns `errBodyShape`'s fixed sentence: Goa
 answers it as a `decode_payload` 400 with the error's text, which the non-echoing encoder does not
 rewrite, and `encoding/json`'s own message would quote the caller's key. A read error (the body
 cap) passes through unchanged.

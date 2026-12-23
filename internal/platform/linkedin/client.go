@@ -2100,6 +2100,11 @@ var preEncodedParams = map[string]struct{}{
 	"targetingCriteria": {}, // AudienceCount — the Rest.li criteria literal restliValue renders (#985)
 }
 
+// maxQueryStringBytes is the longest query string doRequest sends on the URL. LinkedIn refuses a
+// query string over 4 KB with 414 (Query Tunneling Migration Guide); 4000 stays under it however
+// "KB" is counted. A longer GET is tunneled over POST.
+const maxQueryStringBytes = 4000
+
 // buildRawQuery renders params as a query string, percent-encoding every value
 // EXCEPT those in preEncodedParams, which are emitted verbatim. Keys are sorted
 // so the resulting URL is deterministic (Go map iteration order is randomized).
@@ -2112,11 +2117,6 @@ var preEncodedParams = map[string]struct{}{
 // option.) An earlier version accepted a url.Values base and read it with Get(),
 // which returns only the FIRST value — a repeated key would have been silently
 // truncated with no way to notice.
-// maxQueryStringBytes is the longest query string doRequest sends on the URL. LinkedIn refuses a
-// query string over 4 KB with 414 (Query Tunneling Migration Guide); 4000 stays under it however
-// "KB" is counted. A longer GET is tunneled over POST.
-const maxQueryStringBytes = 4000
-
 func buildRawQuery(params map[string]string) string {
 	// No capacity hint: params holds a handful of query parameters, so pre-sizing
 	// buys nothing measurable, and a len()+len() sum is an addition CodeQL flags

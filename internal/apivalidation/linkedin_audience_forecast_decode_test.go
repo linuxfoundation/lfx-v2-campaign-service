@@ -60,6 +60,13 @@ func TestLinkedInAudienceForecastDecoder_RefusesWhatTheCreateRefuses(t *testing.
 		"no targeting":           `{"geo_targets":["urn:li:geo:1"]}`,
 		"geo of another shape":   `{"geo_targets":["urn:li:country:us"],` + forecastTargeting + `}`,
 		"location facet unknown": `{"geo_targets":["urn:li:geo:1"],"location_facet":"ip",` + forecastTargeting + `}`,
+		// The create refuses a null locationFacet (checkLocationFacetShape); only an omitted one
+		// takes the default.
+		"location facet null":            `{"geo_targets":["urn:li:geo:1"],"location_facet":null,` + forecastTargeting + `}`,
+		"location facet null, any case":  `{"geo_targets":["urn:li:geo:1"],"Location_Facet":null,` + forecastTargeting + `}`,
+		"location facet repeated":        `{"geo_targets":["urn:li:geo:1"],"location_facet":"profileLocations","location_facet":null,` + forecastTargeting + `}`,
+		"location facet repeated, cased": `{"geo_targets":["urn:li:geo:1"],"location_facet":"profileLocations","LOCATION_FACET":"locations",` + forecastTargeting + `}`,
+		"targeting null":                 `{"geo_targets":["urn:li:geo:1"],"targeting":null}`,
 	} {
 		_, err := decodeLinkedInAudienceForecast(t, body)
 		if err == nil {
@@ -70,6 +77,17 @@ func TestLinkedInAudienceForecastDecoder_RefusesWhatTheCreateRefuses(t *testing.
 		if strings.Contains(err.Error(), "excldue") || strings.Contains(err.Error(), "employer_exclusion\"") {
 			t.Errorf("%s: error %q echoes the caller's key", name, err)
 		}
+	}
+}
+
+// An omitted location_facet is the default, as on the create.
+func TestLinkedInAudienceForecastDecoder_OmittedLocationFacetIsTheDefault(t *testing.T) {
+	p, err := decodeLinkedInAudienceForecast(t, `{"geo_targets":["urn:li:geo:1"],`+forecastTargeting+`}`)
+	if err != nil {
+		t.Fatalf("decode: %v", err)
+	}
+	if p.LocationFacet != nil {
+		t.Errorf("location_facet = %q, want unset", *p.LocationFacet)
 	}
 }
 
