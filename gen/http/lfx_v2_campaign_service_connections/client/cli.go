@@ -2439,7 +2439,7 @@ func BuildListMicrosoftAdsConversionGoalsPayload(lfxV2CampaignServiceConnections
 // BuildGetMetaAdsAudiencePayload builds the payload for the
 // lfx-v2-campaign-service-connections get-meta-ads-audience endpoint from CLI
 // flags.
-func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload, error) {
+func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -2460,6 +2460,26 @@ func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAud
 			}
 		}
 	}
+	var dimensions []string
+	{
+		if lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions != nil {
+			err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions), &dimensions)
+			if err != nil {
+				return nil, fmt.Errorf("invalid JSON for dimensions, \nerror: %s, \nexample of valid JSON:\n%s", err, "'[\n      \"age_gender\",\n      \"placement\"\n   ]'")
+			}
+			if len(dimensions) > 3 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
+			}
+			for _, e := range dimensions {
+				if !(e == "age_gender" || e == "placement" || e == "country" || e == "region" || e == "device" || e == "hour") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"age_gender", "placement", "country", "region", "device", "hour"}))
+				}
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken != nil {
@@ -2469,6 +2489,7 @@ func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAud
 	v := &lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v, nil

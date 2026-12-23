@@ -1649,11 +1649,12 @@ var GoogleAdsAudience = Type("google-ads-audience", func() {
 // then has to split. The dimension values are named attributes instead, set only for the
 // dimension that carries them.
 var MetaAdsAudienceBucket = Type("meta-ads-audience-bucket", func() {
-	Attribute("dimension", String, "Which breakdown this bucket belongs to: age_gender (Meta's combined age,gender breakdown) or placement (publisher_platform,platform_position)", func() { Enum("age_gender", "placement") })
+	Attribute("dimension", String, "Which breakdown this bucket belongs to: age_gender (Meta's combined age,gender breakdown), placement (publisher_platform,platform_position), country, region, device (Meta's device_platform) or hour (hour of day)", func() { Enum("age_gender", "placement", "country", "region", "device", "hour") })
 	Attribute("age", String, "Meta's age bucket, verbatim (e.g. 25-34, 65+, Unknown). Present only on age_gender buckets.", func() { Example("25-34") })
 	Attribute("gender", String, "Meta's gender bucket, verbatim (male, female, unknown). Present only on age_gender buckets.", func() { Example("female") })
 	Attribute("publisher_platform", String, "Meta's publisher platform, verbatim (e.g. facebook, instagram, audience_network, messenger). Present only on placement buckets.", func() { Example("instagram") })
 	Attribute("platform_position", String, "Meta's placement within the publisher platform, verbatim (e.g. feed, instagram_stories). Present only on placement buckets.", func() { Example("feed") })
+	Attribute("value", String, "The segment of a country, region, device or hour bucket (#1003), verbatim from Meta: a country code, a region name, a device platform (e.g. mobile_app, desktop), or an hour of the day in the ad account's time zone (e.g. 09:00:00 - 09:59:59). Present only on those buckets.", func() { Example("US") })
 	Attribute("impressions", Int64, "Impressions over the window", func() { Example(12840) })
 	Attribute("clicks", Int64, "Clicks over the window", func() { Example(742) })
 	Attribute("cost_micros", Int64, "Spend over the window in micro-units of the ad account's native currency (see account_currency). This service performs no FX conversion.", func() { Example(3120000) })
@@ -1664,7 +1665,15 @@ var MetaAdsAudienceBucket = Type("meta-ads-audience-bucket", func() {
 	// placement values at once; each real bucket carries only its own dimension's fields.
 	Example("age_gender bucket", metaAudienceAgeGenderExample)
 	Example("placement bucket", metaAudiencePlacementExample)
+	Example("country bucket", metaAudienceCountryExample)
 })
+
+// metaAudienceCountryExample is the shape of every single-value bucket (country, region, device,
+// hour). It is not in the envelope's example, which shows the default read.
+var metaAudienceCountryExample = map[string]any{
+	"dimension": "country", "value": "US",
+	"impressions": 15200, "clicks": 610, "cost_micros": 2900000, "ctr": 0.0401,
+}
 
 // metaAudienceAgeGenderExample / metaAudiencePlacementExample are the two bucket shapes, shared by
 // the bucket type's examples and the envelope's so the two cannot disagree.
@@ -1692,10 +1701,10 @@ var MetaAdsAudience = Type("meta-ads-audience", func() {
 	// The PROPERTY needs its own example too: left to Goa, the array example repeats the bucket
 	// type's single example (three identical placement buckets), which no response can contain —
 	// rows are merged per segment, and age_gender buckets precede placement ones.
-	Attribute("buckets", ArrayOf(MetaAdsAudienceBucket), "Every bucket across both breakdowns, discriminated by `dimension`. Ordered by dimension (age_gender, then placement) then impressions descending.", func() {
+	Attribute("buckets", ArrayOf(MetaAdsAudienceBucket), "Every bucket across the breakdowns read, discriminated by `dimension`. Ordered by dimension (the requested `dimensions` order; age_gender, then placement, by default) then impressions descending.", func() {
 		Example([]map[string]any{metaAudienceAgeGenderExample, metaAudiencePlacementExample})
 	})
-	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across both dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions double-counts it — total within one dimension only.", func() { Example(24) })
+	Attribute("bucket_count", Int, "How many buckets are in `buckets`, across all dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions double-counts it — total within one dimension only.", func() { Example(24) })
 	Attribute("account_currency", String, "ISO 4217 currency of the ad account that cost_micros is denominated in, as Meta reports it. ABSENT when no bucket was returned.", func() {
 		Pattern("^[A-Z]{3}$")
 		Example("USD")

@@ -17,8 +17,8 @@ import (
 
 var _ service.MetaAudienceReader = (*MetaDispatcher)(nil)
 
-// ReadMetaAudienceInsights implements service.MetaAudienceReader: Meta's age+gender and
-// placement breakdowns over window, confined to the campaigns in scope.
+// ReadMetaAudienceInsights implements service.MetaAudienceReader: the requested Meta breakdowns
+// (age+gender and placement when none is named) over window, confined to the campaigns in scope.
 //
 // It mirrors GoogleAdsDispatcher.ReadAudienceInsights step for step:
 //
@@ -34,7 +34,7 @@ var _ service.MetaAudienceReader = (*MetaDispatcher)(nil)
 //     to. ANY mismatch refuses the whole read (ErrCampaignAccountMismatch, 409) rather than
 //     dropping the entry — see googleAdsScopeForCustomer for why a silently reduced scope is
 //     worse than a refusal.
-func (d *MetaDispatcher) ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.MetaAudienceInsights, error) {
+func (d *MetaDispatcher) ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions ...string) (*model.MetaAudienceInsights, error) {
 	metaWindow, err := metaMetricsWindow(window)
 	if err != nil {
 		return nil, fmt.Errorf("read meta audience insights: %w", errors.Join(domain.ErrMetricsWindowUnsupported, err))
@@ -55,7 +55,7 @@ func (d *MetaDispatcher) ReadMetaAudienceInsights(ctx context.Context, projectID
 		return nil, err
 	}
 	client := d.cachedMetaClient(projectID, platform, res, creds)
-	ai, err := client.GetAudienceInsights(ctx, accountID, metaWindow, campaignIDs)
+	ai, err := client.GetAudienceInsights(ctx, accountID, metaWindow, campaignIDs, dimensions...)
 	if err != nil {
 		switch {
 		case errors.Is(err, meta.ErrAudienceScopeTooLarge):
@@ -73,6 +73,7 @@ func (d *MetaDispatcher) ReadMetaAudienceInsights(ctx context.Context, projectID
 			Gender:            b.Gender,
 			PublisherPlatform: b.PublisherPlatform,
 			PlatformPosition:  b.PlatformPosition,
+			Value:             b.Value,
 			Impressions:       b.Impressions,
 			Clicks:            b.Clicks,
 			CostMicros:        b.CostMicros,

@@ -24257,7 +24257,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: get-meta-ads-audience lfx-v2-campaign-service-connections
-            description: 'Read Meta audience insights — age and gender (one combined breakdown) and placement (publisher_platform and platform_position) — for this project''s own campaigns, live from the Meta Marketing API Insights edge of the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the request filters on those campaign ids and every returned row is checked against them, because the account is shared across foundations. A pure read-through; nothing is persisted. A project with no Meta campaigns of its own receives an empty `buckets` array and Meta is not contacted. Both breakdowns must load or the request fails (503): each covers the same traffic independently, and one presented without the other is a partial picture. Spend is in the account''s own currency (`account_currency`); no FX conversion is performed. There is no conversions counter: Meta reports conversions only as per-action-type entries, not as one scalar.'
+            description: 'Read Meta audience insights — by default age and gender (one combined breakdown) and placement (publisher_platform and platform_position); `dimensions` picks the breakdowns instead (#1003) — for this project''s own campaigns, live from the Meta Marketing API Insights edge of the connected ad account. Scoped to the campaigns this service holds for the project, NOT to the ad account: the request filters on those campaign ids and every returned row is checked against them, because the account is shared across foundations. A pure read-through; nothing is persisted. A project with no Meta campaigns of its own receives an empty `buckets` array and Meta is not contacted. Every breakdown read must load or the request fails (503): each covers the same traffic independently, and one presented without the others is a partial picture. Spend is in the account''s own currency (`account_currency`); no FX conversion is performed. There is no conversions counter: Meta reports conversions only as per-action-type entries, not as one scalar.'
             operationId: lfx-v2-campaign-service-connections#get-meta-ads-audience
             parameters:
                 - name: window
@@ -24277,6 +24277,30 @@ paths:
                         - this_month
                         - last_month
                   example: last_month
+                - name: dimensions
+                  in: query
+                  description: The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age_gender, placement. An empty, repeated or unknown value, or more than 3, is 400 before any credential is looked up. hour is the hour of the day in the ad account's time zone, summed over the window.
+                  allowEmptyValue: true
+                  schema:
+                    type: array
+                    items:
+                        type: string
+                        example: country
+                        enum:
+                            - age_gender
+                            - placement
+                            - country
+                            - region
+                            - device
+                            - hour
+                    description: The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age_gender, placement. An empty, repeated or unknown value, or more than 3, is 400 before any credential is looked up. hour is the hour of the day in the ad account's time zone, summed over the window.
+                    example:
+                        - age_gender
+                        - placement
+                    maxItems: 3
+                  example:
+                    - age_gender
+                    - placement
                 - name: project_id
                   in: path
                   description: Project UUID or slug that scopes the connection
@@ -41358,14 +41382,14 @@ components:
                     pattern: ^[A-Z]{3}$
                 bucket_count:
                     type: integer
-                    description: How many buckets are in `buckets`, across both dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions double-counts it — total within one dimension only.
+                    description: How many buckets are in `buckets`, across all dimensions. Each dimension independently covers the same traffic, so summing any counter across dimensions double-counts it — total within one dimension only.
                     example: 24
                     format: int64
                 buckets:
                     type: array
                     items:
                         $ref: '#/components/schemas/MetaAdsAudienceBucket'
-                    description: Every bucket across both breakdowns, discriminated by `dimension`. Ordered by dimension (age_gender, then placement) then impressions descending.
+                    description: Every bucket across the breakdowns read, discriminated by `dimension`. Ordered by dimension (the requested `dimensions` order; age_gender, then placement, by default) then impressions descending.
                     example:
                         - age: 25-34
                           clicks: 742
@@ -41440,11 +41464,15 @@ components:
                     format: double
                 dimension:
                     type: string
-                    description: 'Which breakdown this bucket belongs to: age_gender (Meta''s combined age,gender breakdown) or placement (publisher_platform,platform_position)'
-                    example: placement
+                    description: 'Which breakdown this bucket belongs to: age_gender (Meta''s combined age,gender breakdown), placement (publisher_platform,platform_position), country, region, device (Meta''s device_platform) or hour (hour of day)'
+                    example: region
                     enum:
                         - age_gender
                         - placement
+                        - country
+                        - region
+                        - device
+                        - hour
                 gender:
                     type: string
                     description: Meta's gender bucket, verbatim (male, female, unknown). Present only on age_gender buckets.
@@ -41462,14 +41490,17 @@ components:
                     type: string
                     description: Meta's publisher platform, verbatim (e.g. facebook, instagram, audience_network, messenger). Present only on placement buckets.
                     example: instagram
+                value:
+                    type: string
+                    description: 'The segment of a country, region, device or hour bucket (#1003), verbatim from Meta: a country code, a region name, a device platform (e.g. mobile_app, desktop), or an hour of the day in the ad account''s time zone (e.g. 09:00:00 - 09:59:59). Present only on those buckets.'
+                    example: US
             example:
-                clicks: 182
-                cost_micros: 1450000
-                ctr: 0.02
-                dimension: placement
-                impressions: 9100
-                platform_position: feed
-                publisher_platform: instagram
+                clicks: 610
+                cost_micros: 2900000
+                ctr: 0.0401
+                dimension: country
+                impressions: 15200
+                value: US
             required:
                 - dimension
                 - impressions
