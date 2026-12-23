@@ -893,6 +893,22 @@ var (
 	// campaign: another platform, never contacted. Mapped to 400.
 	ErrRecommendationsUnsupported = errors.New("recommendations are not supported for this campaign")
 
+	// ErrGoogleRecommendationRejected indicates an apply or dismiss of a Google recommendation
+	// (#1098) was refused and nothing was changed: by the deployment gate, by the type allowlist,
+	// by the keyword add's rules, or by Google's definite refusal. Mapped to 400.
+	ErrGoogleRecommendationRejected = errors.New("the recommendation change was rejected")
+
+	// ErrGoogleRecommendationUnwritable indicates the recommendation cannot be acted on through
+	// this service and nothing was changed: the campaign was adopted or is removed, the
+	// recommendation is already dismissed, names an ad group this service did not create, or its
+	// keyword is already in the ad group. Mapped to 409.
+	ErrGoogleRecommendationUnwritable = errors.New("the recommendation cannot be changed here")
+
+	// ErrGoogleRecommendationGone indicates Google holds no recommendation with that resource
+	// name for the campaign (applied, dismissed elsewhere and expired, or never this campaign's).
+	// Mapped to 404.
+	ErrGoogleRecommendationGone = errors.New("google holds no such recommendation")
+
 	// ErrGoogleNegativesUnsupported indicates the Google negative keyword edits (G29, #955) do not
 	// serve this campaign: another platform, or GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is not
 	// "true" for a write. Google is never contacted; mapped to 400.

@@ -498,6 +498,13 @@ probed. Only exactly `"true"` enables it, read per call (`googleAdsAdTextUpdateE
 `internal/dispatch/googleads_ad_text.go`); off, the PUT answers 400 before Google is contacted. The
 read, `get-google-ad-text`, is not gated.
 
+`GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED` defaults to `"false"` (C30 part 2, #1098) and gates
+`change-google-recommendation`, one `recommendations:apply` (KEYWORD only, no bid, also gated by
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED`) or `recommendations:dismiss` on a live Google Ads campaign. Not yet
+probed. Only exactly `"true"` enables it, read per call (`googleAdsRecommendationsApplyEnabled` in
+`internal/dispatch/googleads_recommendation_change.go`); off, the POST answers 400 before Google is
+contacted. The read, `get-campaign-recommendations`, is not gated.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends

@@ -574,6 +574,17 @@ type UpdateGoogleAdTextRequestBody struct {
 	Path2 *string `form:"path2,omitempty" json:"path2,omitempty" xml:"path2,omitempty"`
 }
 
+// ChangeGoogleRecommendationRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP request body.
+type ChangeGoogleRecommendationRequestBody struct {
+	// customers/{customer}/recommendations/{id}, as the recommendations read
+	// returns it
+	RecommendationResourceName *string `form:"recommendation_resource_name,omitempty" json:"recommendation_resource_name,omitempty" xml:"recommendation_resource_name,omitempty"`
+	// apply or dismiss
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -3396,6 +3407,28 @@ type GetCampaignRecommendationsResponseBody struct {
 	Recommendations []*RecommendationRowResponseBody `form:"recommendations" json:"recommendations" xml:"recommendations"`
 	// True when the campaign had more than 100 recommendations
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
+// ChangeGoogleRecommendationResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body.
+type ChangeGoogleRecommendationResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The recommendation acted on
+	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
+	// Google's RecommendationType as read
+	Type string `form:"type" json:"type" xml:"type"`
+	// The action requested
+	Action string `form:"action" json:"action" xml:"action"`
+	// APPLIED: applied and the keyword read back in the ad group. DISMISSED:
+	// dismissed and read back. ALREADY_DISMISSED: Google already held it
+	// dismissed; nothing was sent.
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// For APPLIED: the keyword added. ABSENT otherwise.
+	Keyword *GoogleRecommendationKeywordResponseBody `form:"keyword,omitempty" json:"keyword,omitempty" xml:"keyword,omitempty"`
 }
 
 // GetGoogleCampaignNegativesResponseBody is the type of the
@@ -10432,6 +10465,79 @@ type GetCampaignRecommendationsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ChangeGoogleRecommendationBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "BadRequest" error.
+type ChangeGoogleRecommendationBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "Conflict" error.
+type ChangeGoogleRecommendationConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ChangeGoogleRecommendationServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ChangeGoogleRecommendationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ChangeGoogleRecommendationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "NotFound" error.
+type ChangeGoogleRecommendationNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ChangeGoogleRecommendationPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ChangeGoogleRecommendationUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -12257,6 +12363,19 @@ type RecommendationMetricsResponseBody struct {
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 	// Estimated weekly conversion value. ABSENT when Google did not estimate it.
 	ConversionsValue *float64 `form:"conversions_value,omitempty" json:"conversions_value,omitempty" xml:"conversions_value,omitempty"`
+}
+
+// GoogleRecommendationKeywordResponseBody is used to define fields on response
+// body types.
+type GoogleRecommendationKeywordResponseBody struct {
+	// The keyword as read back in the ad group
+	Text string `form:"text" json:"text" xml:"text"`
+	// Exact, Phrase or Broad
+	MatchType string `form:"match_type" json:"match_type" xml:"match_type"`
+	// The ad group it was added to, one this service created for the campaign
+	AdGroupID string `form:"ad_group_id" json:"ad_group_id" xml:"ad_group_id"`
+	// Google's criterion id of the keyword
+	CriterionID string `form:"criterion_id" json:"criterion_id" xml:"criterion_id"`
 }
 
 // GoogleCampaignNegativeKeywordResponseBody is used to define fields on
@@ -15845,6 +15964,24 @@ func NewGetCampaignRecommendationsResponseBody(res *lfxv2campaignservicebriefs.C
 		}
 	} else {
 		body.Recommendations = []*RecommendationRowResponseBody{}
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationResponseBody builds the HTTP response body from
+// the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationResponseBody(res *lfxv2campaignservicebriefs.GoogleRecommendationChange) *ChangeGoogleRecommendationResponseBody {
+	body := &ChangeGoogleRecommendationResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		ResourceName:       res.ResourceName,
+		Type:               res.Type,
+		Action:             res.Action,
+		Outcome:            res.Outcome,
+	}
+	if res.Keyword != nil {
+		body.Keyword = marshalLfxv2campaignservicebriefsGoogleRecommendationKeywordToGoogleRecommendationKeywordResponseBody(res.Keyword)
 	}
 	return body
 }
@@ -23320,6 +23457,84 @@ func NewGetCampaignRecommendationsUnauthorizedResponseBody(res *lfxv2campaignser
 	return body
 }
 
+// NewChangeGoogleRecommendationBadRequestResponseBody builds the HTTP response
+// body from the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ChangeGoogleRecommendationBadRequestResponseBody {
+	body := &ChangeGoogleRecommendationBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationConflictResponseBody builds the HTTP response
+// body from the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ChangeGoogleRecommendationConflictResponseBody {
+	body := &ChangeGoogleRecommendationConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ChangeGoogleRecommendationServiceUnavailableResponseBody {
+	body := &ChangeGoogleRecommendationServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ChangeGoogleRecommendationInternalServerErrorResponseBody {
+	body := &ChangeGoogleRecommendationInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationNotFoundResponseBody builds the HTTP response
+// body from the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ChangeGoogleRecommendationNotFoundResponseBody {
+	body := &ChangeGoogleRecommendationNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ChangeGoogleRecommendationPayloadTooLargeResponseBody {
+	body := &ChangeGoogleRecommendationPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ChangeGoogleRecommendationUnauthorizedResponseBody {
+	body := &ChangeGoogleRecommendationUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleCampaignNegativesBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-google-campaign-negatives" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -24934,6 +25149,21 @@ func NewGetCampaignRecommendationsPayload(projectID string, briefID string, camp
 	return v
 }
 
+// NewChangeGoogleRecommendationPayload builds a lfx-v2-campaign-service-briefs
+// service change-google-recommendation endpoint payload.
+func NewChangeGoogleRecommendationPayload(body *ChangeGoogleRecommendationRequestBody, projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload {
+	v := &lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload{
+		RecommendationResourceName: *body.RecommendationResourceName,
+		Action:                     *body.Action,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewGetGoogleCampaignNegativesPayload builds a lfx-v2-campaign-service-briefs
 // service get-google-campaign-negatives endpoint payload.
 func NewGetGoogleCampaignNegativesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload {
@@ -25862,6 +26092,31 @@ func ValidateUpdateGoogleAdTextRequestBody(body *UpdateGoogleAdTextRequestBody) 
 	if body.Path2 != nil {
 		if utf8.RuneCountInString(*body.Path2) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path2", *body.Path2, utf8.RuneCountInString(*body.Path2), 200, false))
+		}
+	}
+	return
+}
+
+// ValidateChangeGoogleRecommendationRequestBody runs the validations defined
+// on ChangeGoogleRecommendationRequestBody
+func ValidateChangeGoogleRecommendationRequestBody(body *ChangeGoogleRecommendationRequestBody) (err error) {
+	if body.RecommendationResourceName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recommendation_resource_name", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.RecommendationResourceName != nil {
+		if utf8.RuneCountInString(*body.RecommendationResourceName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", *body.RecommendationResourceName, utf8.RuneCountInString(*body.RecommendationResourceName), 1, true))
+		}
+		if utf8.RuneCountInString(*body.RecommendationResourceName) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", *body.RecommendationResourceName, utf8.RuneCountInString(*body.RecommendationResourceName), 512, false))
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "apply" || *body.Action == "dismiss") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"apply", "dismiss"}))
 		}
 	}
 	return
