@@ -1007,6 +1007,15 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_SPECIAL_AD_CATEGORIES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.specialAdCategories` and
+  `metaConfig.specialAdCategoryCountries` (#1029): the campaign's
+  `special_ad_categories` (`HOUSING`, `EMPLOYMENT`,
+  `FINANCIAL_PRODUCTS_SERVICES`) and `special_ad_category_country`. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  carrying either field is refused with a 400 before any job exists. The
+  chart sets it to `"false"`; enable it per-environment in the ArgoCD
+  overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
@@ -1427,6 +1436,14 @@ openssl rand -base64 32
   flag must be on too). Only the exact value `true` enables it; otherwise it
   answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_CREATIVE_ADD_ENABLED.value`).
+- `LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to archiving a LinkedIn campaign (cs#1040),
+  `POST .../campaigns/{campaign_id}/linkedin-archive`
+  (`archive-linkedin-campaign`): one status `ARCHIVED` write on a campaign
+  LinkedIn does not report ACTIVE (pause it first), recorded on the row as
+  `linkedInArchivedAt`. Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED.value`).
 - `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of the same end-date lever (#903),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,
@@ -1484,6 +1501,26 @@ openssl rand -base64 32
   before Google is contacted. The list read (`list-google-ads`) and a campaign
   resume's honouring of an existing record are not gated. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_AD_STATUS_ENABLED.value`).
+- `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's locations (C18, #1060):
+  `PUT .../campaigns/{campaign_id}/google-locations` (`update-google-locations`)
+  reads the current location criteria and sends what to remove and what to
+  create in one `campaignCriteria:mutate`. Search, Display, Performance Max and
+  Video; Demand Gen is refused (its locations sit on the ad group). A change
+  that would leave no location is refused. Only the exact value `true` enables
+  it; otherwise the PUT answers 400 before Google is contacted. The GET is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
+- `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn Lead Gen Form create
+  `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn
+  `POST /rest/leadForms`, `rw_ads`): a DRAFT form on the ad account a LinkedIn
+  create uses, whose id then goes into `linkedInConfig.leadGenForm`. A privacy
+  policy link is required and every field is checked against LinkedIn's
+  documented limits before anything is sent. Gated on `global_marketing_ops`
+  at the gateway (`marketing-ops-write-api`) and in the service. Only the exact
+  value `true` enables it; anything else answers 400 before the body is read.
+  Not yet exercised live. The chart sets it to `"false"`.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

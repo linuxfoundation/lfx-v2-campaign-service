@@ -65,8 +65,8 @@ func (o *Orchestrator) AddLinkedInCreative(ctx context.Context, projectID string
 	return res, nil
 }
 
-// creativeAddCallTimeout bounds the SYNCHRONOUS add on the request goroutine: reads, an upload and
-// its processing wait (the dispatcher's linkedInAddImageWait / linkedInAddVideoWait), then up to
+// creativeAddCallTimeout bounds the SYNCHRONOUS add on the request goroutine: reads, the uploads (a
+// video and its thumbnail, #1059) and the processing wait (the dispatcher's linkedInAddImageWait / linkedInAddVideoWait), then up to
 // three single-send writes. Stated as a relationship, like toggleCallTimeout: a replace then runs
 // the creative status lever under toggleCallTimeout, and the two together must stay under
 // constants.DefaultWriteTimeout so the caller still receives the answer.
@@ -138,7 +138,8 @@ func (s *BriefService) AddLinkedinCreative(ctx context.Context, p *briefs.AddLin
 	}()
 	logFields := []any{"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform, "activate", p.Activate, "replaces_creative_id", replaces,
-		"image_asset", derefString(p.ImageAssetID) != "", "video_asset", derefString(p.VideoAssetID) != ""}
+		"image_asset", derefString(p.ImageAssetID) != "", "video_asset", derefString(p.VideoAssetID) != "",
+		"thumbnail_asset", derefString(p.ThumbnailAssetID) != ""}
 
 	add := model.LinkedInCreativeAdd{
 		IntroText:          p.IntroText,
@@ -148,6 +149,7 @@ func (s *BriefService) AddLinkedinCreative(ctx context.Context, p *briefs.AddLin
 		Name:               derefString(p.Name),
 		ImageAssetID:       derefString(p.ImageAssetID),
 		VideoAssetID:       derefString(p.VideoAssetID),
+		ThumbnailAssetID:   derefString(p.ThumbnailAssetID),
 		Activate:           p.Activate,
 		ReplacesCreativeID: replaces,
 	}
@@ -301,7 +303,9 @@ func (s *BriefService) classifyLinkedInCreativeAddError(ctx context.Context, pro
 	case errors.Is(aerr, domain.ErrPlatformCampaignAbsent):
 		return &briefs.ConflictError{Code: "409", Message: "LinkedIn reports no such campaign under the connection's ad account" + nothing}
 	}
-	mapped := s.classifyLinkedInCreativeError(ctx, linkedInCreativeLeverNoun, projectID, briefID, campaignID, platform, aerr)
+	noun := linkedInCreativeLeverNoun
+	noun.op = opAddLinkedInCreative
+	mapped := s.classifyLinkedInCreativeError(ctx, noun, projectID, briefID, campaignID, platform, aerr)
 	var unav *briefs.ConnServiceUnavailableError
 	if errors.As(mapped, &unav) {
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the creative could not be added; nothing was created on LinkedIn"}

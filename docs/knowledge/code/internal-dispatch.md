@@ -1316,6 +1316,9 @@ decodes only the gated keys as raw JSON (so an unrelated wrong-typed field, such
 `marketingImages` entry, cannot stop the decode before the gated list is read), refused through `googleAdsCreateConfigDisabled` (the same
 sentence wrapped in `domain.ErrCreateConfigInvalid`), so the create endpoint answers 400 before any
 job exists; `ErrPreflightNotApplicable` otherwise, and the `Dispatch` guard stays as the backstop.
+A `demandGenChannels` or `excludedContentLabels` value that is not a JSON array at all is refused
+there first, gate on or off, as "must be a list of strings" (`googleAdsPreflightListShape`, #971),
+not with the gate's "disabled" message and not as a 202 whose decode fails into a generic job error.
 Pinned by `TestGoogleAds_DemandGenChannelsGate`, `TestGoogleAds_PreflightCreate` and
 `TestGoogleAds_DemandGenChannelsReachTheAdGroup`.
 
@@ -6713,6 +6716,23 @@ otherwise one `UpdateCampaignBidStrategy` (unconfirmed → `unconfirmedBidStrate
 the plan is unconfirmed (503), so a mask Google accepts without switching is never reported as written.
 Nothing is persisted.
 
+**Google Ads location change (C18 / G30, #1060).** `googleads_locations.go` makes `GoogleAdsDispatcher`
+a `service.GoogleLocationsReader` and `service.GoogleLocationsWriter`, with the bid strategy lever's
+guards and order (`googleAdsLocationsClient`, `googleAdsCampaignCreatedHere`, the campaign read).
+`WriteGoogleLocations` refuses (400) while `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` is not exactly `"true"`;
+refuses (409) a campaign without creation evidence, REMOVED, with no reported status or channel,
+Demand Gen (locations on its ad groups) or another channel; reads the location criteria
+(`ListCampaignLocations`) and plans with `googleads.PlanLocationChange` (400 for the create path's geo
+rules or a change leaving no location). No change sends nothing; otherwise one
+`UpdateCampaignLocations` and a re-read, which must show exactly the planned sets or the outcome is
+unconfirmed (503). A location criterion that is not ENABLED is refused (409) before planning, and the
+re-read must show every location ENABLED. The read refuses Demand Gen (409) rather than report its
+ad-group locations as none. The service holds the campaign's write claim (`ClaimCampaignVersion` at the
+row's current version) across the read, mutate and re-read, so two changes cannot plan against one read
+and together remove every location. Nothing is persisted, so the row's recorded geo criterion ids (the Display
+activation gate's evidence) go stale; an edit never leaves no location, so the gate's answer can only
+err towards refusing a campaign created untargeted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
@@ -6900,9 +6920,25 @@ registration URL and `linkedin.ValidateCreativeAdd` refuse the request (`ErrLink
 `resolveLinkedInImages` loads a stored asset; provenance and the connection's org (the dark post's
 author, so a fresh client with the org, not the cached lever one); `GetCampaignSettings` must pass
 `linkedin.CheckCreativeAddFit`; a replaced creative is read with LC1's rules; the creatives are
-counted for the variant number. Then `AddCreative`, and with `activate` one
+counted for the variant number. A `thumbnail_asset_id` (#1059) goes onto the variant's
+`ThumbnailAssetID`, so `checkLinkedInVideoVariants` gates it and `resolveLinkedInImages` resolves it
+with the video into `CreativeAddInput.VideoThumbnails`. Then `AddCreative`, and with `activate` one
 `SetCreativeIntendedStatus(ACTIVE)`; a failure after the first write is a
 `model.LinkedInCreativeAddWriteError` (`NewLinkedInCreativeAddWriteError`, its cause unexported). A
 lead gen or video campaign whose feature gate is off now is `ErrLinkedInCreativeAddUnfit` (409): the
 campaign's record needs it, the request cannot omit it. The add's client caps the media waits
 (`linkedInAddImageWait`, `linkedInAddVideoWait`) so the writes fit `creativeAddCallTimeout`.
+
+## LinkedIn campaign archive (`linkedin_campaign_archive.go`, cs#1040)
+
+`LinkedInDispatcher.ArchiveLinkedInCampaign` implements `service.LinkedInCampaignArchiver`. Before
+the write: the stored id; an adopted row is `ErrLinkedInArchiveUnwritable`; provenance; then
+`GetCampaignSettings` must report the connection's account, and `linkedin.DecideArchive` decides:
+ACTIVE is `ErrLinkedInArchiveActive`, terminal or no status `ErrLinkedInArchiveUnwritable`, ARCHIVED
+already is ALREADY_IN_STATE with nothing sent. Only then is the service's `beforeWrite` called (it
+records the archive on the row; its error sends nothing). `ArchiveCampaign` sends the one write: nil is APPLIED,
+unconfirmed an `unconfirmedToggleError`, a 400/422 `ErrLinkedInArchiveRefused`. `ToggleStatus`
+on a row recording `linkedInArchivedAt` reads the campaign first, since any status write on an
+ARCHIVED campaign un-archives it: ACTIVATE is refused unless LinkedIn reports a status other than
+ARCHIVED (`ErrLinkedInArchivedActivate`, 409; a failed read changes nothing), and PAUSE on an
+ARCHIVED campaign sends nothing.

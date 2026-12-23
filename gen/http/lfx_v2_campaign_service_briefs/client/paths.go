@@ -219,6 +219,11 @@ func AddLinkedinCreativeLfxV2CampaignServiceBriefsPath(projectID string, briefID
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/linkedin-creatives", projectID, briefID, campaignID)
 }
 
+// ArchiveLinkedinCampaignLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service archive-linkedin-campaign HTTP endpoint.
+func ArchiveLinkedinCampaignLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/linkedin-archive", projectID, briefID, campaignID)
+}
+
 // ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-reddit-ad-creative HTTP endpoint.
 func ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ads/%v/creative", projectID, briefID, campaignID, adID)
@@ -342,6 +347,16 @@ func ListGoogleAdsLfxV2CampaignServiceBriefsPath(projectID string, briefID strin
 // ToggleGoogleAdStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service toggle-google-ad-status HTTP endpoint.
 func ToggleGoogleAdStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adGroupID string, adID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups/%v/ads/%v/status", projectID, briefID, campaignID, adGroupID, adID)
+}
+
+// GetGoogleLocationsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-locations HTTP endpoint.
+func GetGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-locations", projectID, briefID, campaignID)
+}
+
+// UpdateGoogleLocationsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-google-locations HTTP endpoint.
+func UpdateGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-locations", projectID, briefID, campaignID)
 }
 
 // GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action HTTP endpoint.

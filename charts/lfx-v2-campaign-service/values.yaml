@@ -1133,6 +1133,16 @@ app:
     META_SPEND_CAP_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.specialAdCategories and
+    # specialAdCategoryCountries (#1029): the campaign's special_ad_categories
+    # (housing, employment or financial) and special_ad_category_country. Off
+    # by default until the payload is verified against a live ad account; set
+    # exactly "true" in lfx-v2-argocd. While off, a create carrying either
+    # field is refused with a 400 before any job exists. It names no account
+    # resource. Any value other than "true" is treated as off.
+    META_SPECIAL_AD_CATEGORIES_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's
     # targeting brand_safety_content_filter_levels and
     # excluded_publisher_list_ids, and the meta-ads/publisher-block-lists
@@ -1463,6 +1473,13 @@ app:
     # than "true" is treated as off.
     LINKEDIN_ADS_CREATIVE_ADD_ENABLED:
       value: "false"
+    # Opts this deployment IN to archiving a LinkedIn campaign (cs#1040): POST
+    # .../campaigns/{id}/linkedin-archive, one status ARCHIVED PARTIAL_UPDATE on a
+    # campaign LinkedIn does not report ACTIVE (an active one is refused: pause
+    # it first). Off, it answers 400. Set exactly "true" in lfx-v2-argocd once a
+    # paused probe campaign confirms it. Any value other than "true" is off.
+    LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED:
+      value: "false"
 
     # Opts this deployment IN to the Reddit end-date update lever (#903):
     # PATCH .../campaigns/{campaign_id}/schedule moves end_time on an existing
@@ -1527,6 +1544,17 @@ app:
     # "true" in lfx-v2-argocd once a paused probe campaign confirms it. Any
     # value other than "true" is treated as off.
     GOOGLE_ADS_AD_STATUS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads location change (C18, #1060):
+    # PUT .../campaigns/{campaign_id}/google-locations sets a live Search,
+    # Display, Performance Max or Video campaign's targeted (and optionally
+    # excluded) locations in one campaignCriteria:mutate of removes and
+    # creates. Not yet probed. Set exactly "true" in lfx-v2-argocd once a
+    # validateOnly probe on a paused campaign passes. While off, the PUT
+    # answers 400 before Google is contacted; the GET is not gated. Any value
+    # other than "true" is treated as off.
+    GOOGLE_ADS_LOCATION_UPDATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
@@ -1740,6 +1768,17 @@ app:
     # refused before a job exists and the picker answers 400. Any value other
     # than "true" is treated as off.
     LINKEDIN_ADS_LEAD_GEN_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the LinkedIn Lead Gen Form create (#1067),
+    # POST /projects/{project_id}/linkedin-ads/lead-form-drafts (LinkedIn
+    # POST /rest/leadForms, rw_ads): a DRAFT form on the ad account a LinkedIn
+    # create uses, whose id then goes into linkedInConfig.leadGenForm. Gated on
+    # global_marketing_ops at the gateway (marketing-ops-write-api) and in the
+    # service. Built from LinkedIn's docs and NOT exercised against a live
+    # account. While off, the create answers 400 before the body is read. Any
+    # value other than "true" is treated as off.
+    LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.bidding.targetAmount (#674):

@@ -83,7 +83,7 @@ func TestBudgetlessCampaignIsPacingUnknown_AllPlatforms(t *testing.T) {
 		eval   func(rows []model.AccountCampaignMetrics) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem)
 	}{
 		{"google", "enabled", func(r []model.AccountCampaignMetrics) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
-			return EvaluateGoogleMonitor(r, 10, "USD")
+			return EvaluateGoogleMonitor(r, 10, googleTestNow, "USD")
 		}},
 		{"meta", "ACTIVE", func(r []model.AccountCampaignMetrics) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
 			return EvaluateMetaMonitor(withMetaWindow(r, 10, now))
@@ -139,7 +139,7 @@ func TestBudgetlessCampaignIsPacingUnknown_AllPlatforms(t *testing.T) {
 func TestBudgetlessGoogleCampaignStillRaisesThePlaceholderBudget(t *testing.T) {
 	_, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{
 		{PlatformCampaignID: "1", Name: "No Budget", Status: "enabled", Spend: 25},
-	}, 10, "USD")
+	}, 10, googleTestNow, "USD")
 
 	var found bool
 	for _, it := range items {

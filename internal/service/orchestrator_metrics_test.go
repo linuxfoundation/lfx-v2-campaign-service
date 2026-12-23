@@ -23,6 +23,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -460,6 +461,13 @@ func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) CreateLinkedInLeadForm(context.Context, string, model.Provider, linkedin.LeadFormDraft) (*model.LinkedInLeadFormCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInLeadFormCreated{Form: model.LinkedInLeadForm{ID: "1"}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ForecastLinkedInAudience(context.Context, string, model.Provider, model.LinkedInAudienceForecastQuery) (*model.LinkedInAudienceForecast, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -742,6 +750,22 @@ func (d upstreamCapableDispatcher) ListGoogleAds(context.Context, string, model.
 	return &model.GoogleCampaignAds{}, nil
 }
 
+// ReadGoogleLocations (C18, #1060).
+func (d upstreamCapableDispatcher) ReadGoogleLocations(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleLocations, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleLocations{}, nil
+}
+
+// WriteGoogleLocations (C18, #1060).
+func (d upstreamCapableDispatcher) WriteGoogleLocations(context.Context, string, model.Provider, *model.Campaign, model.GoogleLocationsChange) (*model.GoogleLocations, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleLocations{}, nil
+}
+
 // WriteBidStrategy (G27, #954).
 func (d upstreamCapableDispatcher) WriteBidStrategy(context.Context, string, model.Provider, *model.Campaign, model.BidStrategyChange) (*model.GoogleBidStrategy, error) {
 	if d.err != nil {
@@ -919,6 +943,14 @@ func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, 
 	return &model.LinkedInCreativeAddResult{IntendedStatus: "DRAFT"}, nil
 }
 
+// ArchiveLinkedInCampaign implements the LinkedIn campaign archive (cs#1040) for the same reason.
+func (d upstreamCapableDispatcher) ArchiveLinkedInCampaign(context.Context, string, model.Provider, *model.Campaign, MetaAdSetBeforeWrite) (*model.LinkedInCampaignArchiveResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCampaignArchiveResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
 	return d.err
 }
@@ -1078,6 +1110,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListLinkedInLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadLinkedInLeadForms(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "create linkedin lead form",
+			op:   opCreateLinkedInLeadForm,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateLinkedInLeadForm(ctx, "p1", platform, linkedin.LeadFormDraft{})
 				return err
 			},
 		},
@@ -1306,6 +1346,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "read google locations",
+			op:   opReadGoogleLocations,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleLocations(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google locations",
+			op:   opWriteGoogleLocations,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleLocations(ctx, "p1", platform, campaign, model.GoogleLocationsChange{Targeted: []string{"US"}})
+				return err
+			},
+		},
+		{
 			name: "read google negatives",
 			op:   opReadGoogleNegatives,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1430,6 +1486,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opToggleLinkedInCreativeStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ToggleLinkedInCreativeStatus(ctx, "p1", platform, campaign, "901", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			// The LinkedIn campaign archive (cs#1040): a mutation of a campaign's lifecycle.
+			name: "archive linkedin campaign",
+			op:   opArchiveLinkedInCampaign,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ArchiveLinkedInCampaign(ctx, "p1", platform, campaign, nil)
 				return err
 			},
 		},

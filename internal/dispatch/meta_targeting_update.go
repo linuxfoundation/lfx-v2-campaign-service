@@ -60,8 +60,8 @@ var metaUpdateWording = strings.NewReplacer(
 // the rules on the RESULT (meta.PlanTargetingUpdate) and the create's read-only lookups
 // (meta.CheckPlannedTargeting) (400).
 //
-// A targeting the ad set already has is recorded without a write and without the status rule or the
-// lookups, so a retry after a confirmed change whose row update failed reconciles.
+// A targeting the ad set already has is recorded without a write and without the status rule, the
+// special ad category's rules or the lookups, so a retry after a confirmed change whose row update failed reconciles.
 //
 // ONE POST, targeting only, never retried in-call. Meta's definite refusal is a 400 with nothing
 // changed; an unconfirmed outcome is a 503.
@@ -85,10 +85,16 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	if err != nil {
 		return metaTargetingFailure(err)
 	}
-
 	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, opMetaTargetingUpdate, "targeting", metaTargetingUnwritable)
 	if err != nil {
 		return err
+	}
+	// A campaign in a special ad category keeps that category's targeting rules (#1029). The category
+	// is read from Meta: update-campaign can replace the config snapshot, and a category can be added
+	// in Ads Manager.
+	categories, categoryCountries, err := target.client.SpecialAdCategoryOf(ctx, campaign.PlatformCampaignID)
+	if err != nil {
+		return metaTargetingFailure(err)
 	}
 	current, err := target.client.GetAdSetTargeting(ctx, target.adSetID)
 	if err != nil {
@@ -102,10 +108,15 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 		recordMetaTargeting(campaign, req)
 		return nil
 	}
+	if len(categories) > 0 {
+		if err := checkMetaSpecialAdCategoryUpdate(req, planned.LocationsChanged); err != nil {
+			return err
+		}
+	}
 	if reason, cause := metaClosedStatus(target.settings, "targeting"); reason != "" {
 		return metaTargetingUnwritable(reason, cause)
 	}
-	if err := target.client.CheckPlannedTargeting(ctx, target.accountID, current, planned, req); err != nil {
+	if err := target.client.CheckPlannedTargeting(ctx, target.accountID, current, planned, req, categories, categoryCountries); err != nil {
 		return metaTargetingFailure(err)
 	}
 

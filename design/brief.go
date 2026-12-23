@@ -2582,7 +2582,7 @@ var LinkedInCreativeStatusChange = Type("linkedin-creative-status-change", func(
 		Enum("APPLIED", "ALREADY_IN_STATE")
 		Example("APPLIED")
 	})
-	Attribute("deliberately_paused", Boolean, "This service's record after the call: true when the campaign row now holds a DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves it PAUSED; false after a confirmed resume. It is this service's record, not LinkedIn's.", func() { Example(true) })
+	Attribute("deliberately_paused", Boolean, "This service's record after the call: true when the campaign row now holds a DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves it PAUSED; false after a confirmed resume. It is this service's record, written before LinkedIn is, not LinkedIn's.", func() { Example(true) })
 	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES when the call records or clears the deliberate pause; otherwise it is UNCHANGED — the creative's status itself is not stored on the campaign row.")
 	Required("campaign_id", "creative_id", "requested_status", "outcome", "deliberately_paused")
 })
@@ -2604,6 +2604,22 @@ var LinkedInCreativeAdd = Type("linkedin-creative-add", func() {
 	Attribute("deliberately_paused", Boolean, "When replacing: true when the campaign row now holds a DELIBERATE pause of the replaced creative, so toggle-campaign-status ACTIVE leaves it PAUSED. Absent when nothing was replaced.", func() { Example(true) })
 	Attribute("etag", String, "ETag header value: the campaign row's version after this call. Adding a creative records nothing on the row, so it is UNCHANGED unless a replace recorded the old creative's pause.")
 	Required("campaign_id", "creative_id", "post_urn", "intended_status")
+})
+
+// LinkedInCampaignArchive is the outcome of archive-linkedin-campaign (cs#1040).
+var LinkedInCampaignArchive = Type("linkedin-campaign-archive", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("previous_status", String, "The campaign's status on LinkedIn as the pre-write read observed it (PAUSED, DRAFT, COMPLETED or ARCHIVED).", func() { Example("PAUSED") })
+	Attribute("outcome", String, "APPLIED — LinkedIn confirmed the campaign ARCHIVED. ALREADY_IN_STATE — the read showed it ARCHIVED already, so NOTHING WAS SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying the archive is unconfirmed.)", func() {
+		Enum("APPLIED", "ALREADY_IN_STATE")
+		Example("APPLIED")
+	})
+	Attribute("archived_at", String, "When this service recorded the archive (RFC 3339, UTC): the campaign row's linkedInArchivedAt. It is this service's record, not LinkedIn's.", func() {
+		Format(FormatDateTime)
+		Example("2026-12-23T10:00:00Z")
+	})
+	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES when the archive is recorded on the row; an ALREADY_IN_STATE call on a row that already records it leaves it UNCHANGED.")
+	Required("campaign_id", "outcome", "archived_at")
 })
 
 // RedditAdCreativeChange is the outcome of change-reddit-ad-creative (cs#945).
@@ -3467,6 +3483,13 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"\"true\"; on a USD account one under Meta's 100 USD minimum, or one finer than the currency's minor " +
 			"unit, or one at or above Meta's remove-the-cap value 922337203685478 minor units, fails the job before " +
 			"anything is created. " +
+			"So is a metaConfig.specialAdCategories (#1029: HOUSING, EMPLOYMENT or FINANCIAL_PRODUCTS_SERVICES, sent as the " +
+			"campaign's special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as " +
+			"special_ad_category_country; omitted, the targeted countries) with another value, countries without a " +
+			"category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, " +
+			"behaviors, workPositions, cities or advantageAudience true), or either sent while " +
+			"META_SPECIAL_AD_CATEGORIES_ENABLED is not \"true\"; countries that leave out a targeted one, or a lookalike " +
+			"or other audience Meta does not allow for the category, fail the job before anything is created. " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
 			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
 			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
@@ -4166,7 +4189,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts " +
 			"who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the " +
 			"rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without " +
-			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, or Meta's definite refusal. 409: the row " +
+			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign in a special ad " +
+			"category (#1029) any location change or targeting the category does not allow, or Meta's definite refusal. 409: the row " +
 			"does not record its ad account or an ad set (adopted), or records an ad set id that cannot address a Meta request; another ad " +
 			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +
 			"ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting " +
@@ -5071,6 +5095,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("name", String, "Optional creative name; default \"<event> | variant-<n>\".", func() { MaxLength(1000) })
 			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset), uploaded as the article thumbnail. Not on a video campaign.", func() { Format(FormatUUID) })
 			Attribute("video_asset_id", String, "The MP4 stored for THIS brief: required on a video campaign, refused on any other.", func() { Format(FormatUUID) })
+			Attribute("thumbnail_asset_id", String, "Optional PNG or JPEG stored for THIS brief, uploaded as the new video's custom thumbnail (#1059), checked as variants[].thumbnailAssetId is at create: only with video_asset_id, not the video itself, and refused with a 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is off. Absent, LinkedIn picks the thumbnail.", func() { Format(FormatUUID) })
 			Attribute("activate", Boolean, "Send intendedStatus ACTIVE on the new creative once it exists. Default false: it stays DRAFT (a later campaign resume activates it).", func() { Default(false) })
 			// Interpolated into a LinkedIn path, so the Pattern is the transport's half of the
 			// path-injection guard linkedin.ValidateCreativeID repeats.
@@ -5087,6 +5112,34 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("archive-linkedin-campaign", func() {
+		Description("Archive ONE LinkedIn campaign this service created (cs#1040, LinkedIn brief item LC4): set its LinkedIn status to ARCHIVED, which LinkedIn documents as reversible (preferred over deleting; delete-campaign never touches LinkedIn). " +
+			"Refused with 400 before anything else unless the deployment sets LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED to exactly \"true\" (off by default until a paused probe confirms it). A MUTATION guarded like toggle-campaign-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation) and have a valid platform campaign id (409 otherwise). An ADOPTED campaign is 409 (archive it in Campaign Manager), as is one recorded under another ad account than the connection's. The campaign is then READ: one LinkedIn reports ACTIVE is 409 — pause it first with toggle-campaign-status, then archive it; CANCELED, PENDING_DELETION, REMOVED or no status is 409; ARCHIVED already sends NOTHING (ALREADY_IN_STATE). Otherwise (PAUSED, DRAFT, COMPLETED) ONE PARTIAL_UPDATE {status: ARCHIVED} is sent, never retried: 200 APPLIED when LinkedIn confirms it; a definite refusal is 409; a failed read is 503 saying nothing was changed; an unknown outcome is 503 UNCONFIRMED and the write lock is held for a cooldown. " +
+			"Once LinkedIn's read has decided to archive, the campaign row's result records linkedInArchivedAt BEFORE LinkedIn is written (the ETag changes; the row's status is unchanged): if that row write fails nothing is sent (409 when the row was modified meanwhile, 503 otherwise). A refusal the read decides (ACTIVE, terminal, adopted, another account) never touches the row, so the caller's ETag stays valid. The record stays when the archive applied or its outcome is unknown, and is withdrawn when LinkedIn definitely refused the write (that refusal, like any other error, may have changed the ETag: re-read the campaign before retrying). Every success re-checks the row at the version the call left it (409 when it was modified meanwhile). While it stands, toggle-campaign-status reads LinkedIn first: ACTIVE is 409 unless LinkedIn reports a status other than ARCHIVED (resuming would un-archive it: un-archive it in Campaign Manager first), and PAUSED on a campaign LinkedIn reports ARCHIVED sends nothing. No LinkedIn connection is 404; an unusable connection or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but LinkedIn is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			ifMatchAttr()
+			Required("project_id", "brief_id", "campaign_id")
+		})
+		Result(LinkedInCampaignArchive)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-archive")
 			Header("bearer_token:Authorization")
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
@@ -5264,6 +5317,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	// The Google Ads bid strategy read and change (G27, #954). Same reason.
 	googleBidStrategyMethods()
 	googleAdStatusMethods()
+	googleLocationsMethods()
 
 	// The Google conversions-by-action read (#952). Same reason.
 	conversionsByActionMethod()

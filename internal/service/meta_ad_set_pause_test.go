@@ -691,6 +691,8 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		"google held ad enabled":            {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED"},
 		"google every ad held":              {fmt.Errorf("verify: %w", domain.ErrGoogleAllAdsHeld), 409, "every ad of this campaign is deliberately paused"},
 		"google held ads leave no keywords": {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdsLeaveNoKeywords), 409, "every ad in this campaign's ad groups with keywords is deliberately paused"},
+		// A LinkedIn campaign archived through archive-linkedin-campaign (cs#1040).
+		"linkedin archived": {fmt.Errorf("toggle: %w", domain.ErrLinkedInArchivedActivate), 409, "does not report it un-archived"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			row := heldRow(t)
