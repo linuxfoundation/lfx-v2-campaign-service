@@ -13186,6 +13186,7 @@ func marshalLfxv2campaignservicebriefsCampaignMetricsToCampaignMetricsResponseBo
 		Currency:               v.Currency,
 		Leads:                  v.Leads,
 		LeadFormOpens:          v.LeadFormOpens,
+		LandingPageViews:       v.LandingPageViews,
 		Reach:                  v.Reach,
 		Frequency:              v.Frequency,
 		EngagedClicks:          v.EngagedClicks,

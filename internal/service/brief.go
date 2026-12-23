@@ -1516,7 +1516,9 @@ func (s *BriefService) GetCampaignMetrics(ctx context.Context, p *briefs.GetCamp
 		Currency:        optionalString(m.Currency),
 		Leads:           m.Leads,
 		LeadFormOpens:   m.LeadFormOpens,
-		// Reddit only (#868); nil on every other channel and with the flag off.
+		// Reddit (#868) sets all but landing page views; Meta (#987) sets only landing page views,
+		// reach and frequency. Nil on every other channel and with the channel's flag off.
+		LandingPageViews:       m.LandingPageViews,
 		Reach:                  m.Reach,
 		Frequency:              m.Frequency,
 		EngagedClicks:          m.EngagedClicks,
@@ -3387,6 +3389,7 @@ func renderBriefMetrics(briefID string, requested *model.MetricsWindow, rows []b
 				Currency:               optionalString(r.metrics.Currency),
 				Leads:                  r.metrics.Leads,
 				LeadFormOpens:          r.metrics.LeadFormOpens,
+				LandingPageViews:       r.metrics.LandingPageViews,
 				Reach:                  r.metrics.Reach,
 				Frequency:              r.metrics.Frequency,
 				EngagedClicks:          r.metrics.EngagedClicks,

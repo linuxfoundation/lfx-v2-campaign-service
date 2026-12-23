@@ -2990,6 +2990,10 @@ type CampaignResult struct {
 	// persisted result (the conversions metrics read, gap 6) never filters on an event the live ad
 	// set does not optimize for. Set only on the successful result.
 	ConversionEvent string `json:",omitempty"`
+	// LeadFormID is the Instant Form this run's ads carry (#987), "" without one. Set only when this
+	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
+	// record a later config edit cannot change. Rows created before #987 have none.
+	LeadFormID string `json:",omitempty"`
 	// VideoIDs names every video this run uploaded to the ad account (#550 gap 9), keyed by the
 	// variant's video asset id (or "variant-N" without one), whether or not its ad was created —
 	// so a video left unused by a failed or not-yet-ready variant is findable. Empty without
@@ -4170,6 +4174,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	r.BidApplied = adSetCreated
 	if ev, _ := promotedObject["custom_event_type"].(string); adSetCreated {
 		r.ConversionEvent = ev
+		r.LeadFormID = in.LeadFormID
 	}
 	return r, nil
 }

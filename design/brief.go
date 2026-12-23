@@ -1231,7 +1231,7 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 		Pattern(`^[A-Z]{3}$`)
 		Example("USD")
 	})
-	Attribute("leads", Int64, "LinkedIn Ads only (#820): lead gen form submissions over the window (Ad Analytics oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn window with no activity, or a response that omitted the metric for part of the campaign — never a measured 0.", func() {
+	Attribute("leads", Int64, "Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is \"true\"): on-Facebook leads over the window (action onsite_conversion.lead_grouped), only for a campaign whose create recorded an instant form (campaigns created before #987 record none); 0 is a measured zero, and it is ABSENT when the campaign had no delivery. LinkedIn Ads (#820), the rest of this description: lead gen form submissions over the window (Ad Analytics oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn window with no activity, or a response that omitted the metric for part of the campaign — never a measured 0.", func() {
 		Minimum(0)
 		Example(14)
 	})
@@ -1239,13 +1239,18 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 		Minimum(0)
 		Example(52)
 	})
-	// Reddit only (#868), behind REDDIT_EXTENDED_METRICS_ENABLED. All OPTIONAL and omitted from
+	Attribute("landing_page_views", Int64, "Meta Ads only (#987, while META_EXTENDED_METRICS_ENABLED is \"true\"): landing page views over the window (Insights action landing_page_view). ABSENT when Meta lists none, which also happens when the page has no pixel, and on every other channel — never a measured 0.", func() {
+		Minimum(0)
+		Example(310)
+	})
+	// Reddit (#868), behind REDDIT_EXTENDED_METRICS_ENABLED. Meta also sets reach and
+	// frequency (#987, META_EXTENDED_METRICS_ENABLED). All OPTIONAL and omitted from
 	// the pinned EMAIL-shaped object example below, which no Reddit response resembles.
-	Attribute("reach", Int64, "Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is \"true\"): unique users who saw the ad over the window (report field REACH). Unique users do not add up across report rows, so it is present only when Reddit's report was a single row for the campaign over the window. ABSENT otherwise, when Reddit sent null, and on every other channel — never a measured 0.", func() {
+	Attribute("reach", Int64, "Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is \"true\"): Meta's own estimate for the campaign over the window, ABSENT when it had no delivery. Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is \"true\"): unique users who saw the ad over the window (report field REACH). Unique users do not add up across report rows, so it is present only when Reddit's report was a single row for the campaign over the window. ABSENT otherwise, when Reddit sent null, and on every other channel — never a measured 0.", func() {
 		Minimum(0)
 		Example(41000)
 	})
-	Attribute("frequency", Float64, "Reddit Ads only (#868), on the same terms as reach: Reddit's average number of times each user saw the ad over the window (report field FREQUENCY), as Reddit reports it — never derived from impressions and reach. ABSENT whenever reach would be, and when Reddit's value is not a non-negative number.", func() {
+	Attribute("frequency", Float64, "Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is \"true\"): Meta's own estimate for the campaign over the window, ABSENT when it had no delivery. Reddit Ads (#868), on the same terms as reach: Reddit's average number of times each user saw the ad over the window (report field FREQUENCY), as Reddit reports it — never derived from impressions and reach. ABSENT whenever reach would be, and when Reddit's value is not a non-negative number.", func() {
 		Minimum(0)
 		Example(2.5)
 	})
