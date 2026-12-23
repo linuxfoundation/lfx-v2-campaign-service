@@ -3498,7 +3498,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"campaign's special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as " +
 			"special_ad_category_country; omitted, the targeted countries) with another value, countries without a " +
 			"category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, " +
-			"behaviors, workPositions, cities or advantageAudience true), or either sent while " +
+			"behaviors, workPositions, cities, zips, excludedRegions, excludedCities or advantageAudience true), or either sent while " +
 			"META_SPECIAL_AD_CATEGORIES_ENABLED is not \"true\"; countries that leave out a targeted one, or a lookalike " +
 			"or other audience Meta does not allow for the category, fail the job before anything is created. " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
