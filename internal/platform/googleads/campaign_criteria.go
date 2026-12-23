@@ -236,10 +236,6 @@ func deviceTypesFor(kind string) map[string]struct{} {
 	return deviceTypes
 }
 
-// ageRangeTypes maps both the friendly spelling a caller is likely to write and
-// Google's own enum name to the enum. Both spellings are accepted because the
-// config blob is hand-written by whoever builds a brief, and "18-24" failing
-// while "AGE_RANGE_18_24" succeeds is a trap with no upside.
 // numAgeRangeTypes is the number of distinct AGE_RANGE_* values ageRangeTypes maps to: an
 // exclusion list that long, after dedupe, excludes every age range (C10).
 var numAgeRangeTypes = func() int {
@@ -250,6 +246,10 @@ var numAgeRangeTypes = func() int {
 	return len(distinct)
 }()
 
+// ageRangeTypes maps both the friendly spelling a caller is likely to write and
+// Google's own enum name to the enum. Both spellings are accepted because the
+// config blob is hand-written by whoever builds a brief, and "18-24" failing
+// while "AGE_RANGE_18_24" succeeds is a trap with no upside.
 var ageRangeTypes = map[string]string{
 	"18-24": "AGE_RANGE_18_24", "AGE_RANGE_18_24": "AGE_RANGE_18_24",
 	"25-34": "AGE_RANGE_25_34", "AGE_RANGE_25_34": "AGE_RANGE_25_34",
