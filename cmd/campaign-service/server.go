@@ -189,13 +189,15 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 		return nil, fmt.Errorf("buildMux: briefEndpoints is nil (brief routes would be unmounted)")
 	}
 	briefServer := briefsvcsvr.New(briefEndpoints, mux, goahttp.RequestDecoder, nonEchoingResponseEncoder, eh, nil)
-	// The LinkedIn creative and conversion reads (#984): Goa decodes `?start_date=` as omitted, so a
+	// The LinkedIn creative, conversion and daily reads (#984): Goa decodes `?start_date=` as omitted, so a
 	// blank date (a screen with no date picked) would silently read the trailing 30 days, and an
 	// invalid escape would drop the date the same way. Both are the route's typed 400 instead.
 	briefServer.GetCampaignCreativePerformance = refuseBlankReadRange(
 		briefsvcsvr.EncodeGetCampaignCreativePerformanceError(nonEchoingResponseEncoder, nil), briefServer.GetCampaignCreativePerformance)
 	briefServer.GetCampaignConversionPerformance = refuseBlankReadRange(
 		briefsvcsvr.EncodeGetCampaignConversionPerformanceError(nonEchoingResponseEncoder, nil), briefServer.GetCampaignConversionPerformance)
+	briefServer.GetCampaignDailyPerformance = refuseBlankReadRange(
+		briefsvcsvr.EncodeGetCampaignDailyPerformanceError(nonEchoingResponseEncoder, nil), briefServer.GetCampaignDailyPerformance)
 	briefsvcsvr.Mount(mux, briefServer)
 
 	if audienceEndpoints == nil {
