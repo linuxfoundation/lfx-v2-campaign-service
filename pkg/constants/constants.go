@@ -1247,6 +1247,14 @@ const (
 	// keeps an UNVERIFIED request shape off the live ad account until a paused probe confirms it.
 	EnvLinkedInAdsCreativeStatusEnabled = "LINKEDIN_ADS_CREATIVE_STATUS_ENABLED"
 
+	// EnvLinkedInAdsCreativeAddEnabled opts a deployment IN to adding ONE creative to a live LinkedIn
+	// campaign (cs#1035, LinkedIn brief item LC2): add-linkedin-creative, a dark post and a DRAFT
+	// creative built as the create builds a variant, optionally activated, optionally replacing
+	// (pausing) another creative. Only the exact value "true" enables it; otherwise it answers 400
+	// before anything is read or written. It keeps an UNVERIFIED request shape off the live ad
+	// account until a paused probe confirms it.
+	EnvLinkedInAdsCreativeAddEnabled = "LINKEDIN_ADS_CREATIVE_ADD_ENABLED"
+
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.
 	// Only the exact value "true" enables it; unset or any other value fails closed, and a create
