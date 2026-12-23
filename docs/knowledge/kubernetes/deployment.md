@@ -150,6 +150,11 @@ gates `GET /projects/{p}/meta-ads/publisher-block-lists`, the block list picker,
 while it is off. Block list ids name resources of the shared ad account, so they also need
 `global_marketing_ops`; the spend cap names none.
 
+`META_SPECIAL_AD_CATEGORIES_ENABLED` is the same kind of gate, defaulting to `"false"` (#1029), for
+`metaConfig.specialAdCategories` and `metaConfig.specialAdCategoryCountries` (the campaign's
+`special_ad_categories` and `special_ad_category_country`). It gates create only: a campaign Meta
+lists in a category keeps its targeting rules in `update-campaign-targeting` whatever the flag says.
+
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
 resume honours a per-ad deliberate-pause record whatever the flag says.
@@ -424,6 +429,12 @@ resume honours an existing deliberate-pause record whatever the flag says.
 Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call
 (`googleAdsLocationUpdateEnabled` in `internal/dispatch/googleads_locations.go`); off, the PUT
 answers 400 before Google is contacted. The read, `get-google-locations`, is not gated.
+
+`GOOGLE_ADS_ASSET_UPDATE_ENABLED` defaults to `"false"` (C19, #1069) and gates
+`update-google-campaign-assets`, one `googleAds:mutate` of asset creates, campaign asset link creates
+and link removes on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it,
+read per call (`googleAdsAssetUpdateEnabled` in `internal/dispatch/googleads_campaign_assets.go`); off,
+the PUT answers 400 before Google is contacted. The read, `get-google-campaign-assets`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

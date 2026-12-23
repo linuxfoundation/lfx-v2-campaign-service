@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -157,6 +158,14 @@ const marketingOpsWriteRuleID = "rule:lfx:lfx-v2-campaign-service:marketing-ops-
 // audience on the shared LF Reddit ad account, so it is ruled by marketing-ops-write-api only, on
 // POST only, and TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite pins that.
 const redditRetargetingAudiencesPath = "/projects/:projectId/reddit-ads/retargeting-audiences"
+
+// linkedInLeadFormDraftsPath is the LinkedIn Lead Gen Form create (#1067). It writes a form on the
+// account a LinkedIn create uses, the LF system account for every project without its own, so it
+// is ruled by marketing-ops-write-api only, on POST only.
+const linkedInLeadFormDraftsPath = "/projects/:projectId/linkedin-ads/lead-form-drafts"
+
+// marketingOpsWritePaths is every path the marketing-ops-write-api rule must hold, in order.
+var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath}
 
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
@@ -772,21 +781,34 @@ func assertFGARulesAuthz(t *testing.T, ruleset string) {
 // gated on global_marketing_ops; neither project-api nor marketing-ops-api matches it; the path
 // appears once in the RuleSet; and the route forwards it.
 func TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, redditRetargetingAudiencesPath, "/projects/p1/reddit-ads/retargeting-audiences")
+}
+
+// TestLinkedInLeadFormCreateIsAMarketingOpsWrite pins the same for the LinkedIn Lead Gen Form
+// create (#1067).
+func TestLinkedInLeadFormCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, linkedInLeadFormDraftsPath, "/projects/p1/linkedin-ads/lead-form-drafts")
+}
+
+// assertMarketingOpsWrite pins one marketing-ops write: marketing-ops-write-api holds exactly
+// marketingOpsWritePaths, on POST only, gated on global_marketing_ops; neither project-api nor
+// marketing-ops-api matches path; pattern appears once in the RuleSet; and the route forwards it.
+func assertMarketingOpsWrite(t *testing.T, pattern, path string) {
+	t.Helper()
 	ruleset := helmTemplate(t, "templates/ruleset.yaml")
-	const path = "/projects/p1/reddit-ads/retargeting-audiences"
 	assertRuleAuthz(t, ruleset, marketingOpsWriteRuleID, "global_marketing_ops")
-	if got := rulePatterns(t, ruleset, marketingOpsWriteRuleID); len(got) != 1 || got[0] != redditRetargetingAudiencesPath {
-		t.Errorf("%s rule must hold exactly %s, got %v", marketingOpsWriteRuleID, redditRetargetingAudiencesPath, got)
+	if got := rulePatterns(t, ruleset, marketingOpsWriteRuleID); !slices.Equal(got, marketingOpsWritePaths) {
+		t.Errorf("%s rule must hold exactly %v, got %v", marketingOpsWriteRuleID, marketingOpsWritePaths, got)
 	}
 	for _, id := range []string{projectAPIRuleID, marketingOpsRuleID} {
 		for _, p := range rulePatterns(t, ruleset, id) {
 			if ruleMatcher(t, p).MatchString(path) {
-				t.Errorf("%s rule pattern %s matches %s; only global_marketing_ops may create an audience on the shared account", id, p, path)
+				t.Errorf("%s rule pattern %s matches %s; only global_marketing_ops may write to the shared account", id, p, path)
 			}
 		}
 	}
-	if n := strings.Count(ruleset, "- path: "+redditRetargetingAudiencesPath+"\n"); n != 1 {
-		t.Errorf("%s appears %d times in the rendered RuleSet, want once (marketing-ops-write-api only)", redditRetargetingAudiencesPath, n)
+	if n := strings.Count(ruleset, "- path: "+pattern+"\n"); n != 1 {
+		t.Errorf("%s appears %d times in the rendered RuleSet, want once (marketing-ops-write-api only)", pattern, n)
 	}
 	block := ruleBlock(t, ruleset, marketingOpsWriteRuleID)
 	m, r := strings.Index(block, "methods:"), strings.Index(block, "routes:")
@@ -1066,6 +1088,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ads", true},
 		// The Google Ads location read and change (#1060) inherit the same briefs match.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-locations", true},
+		// The Google Ads sitelink, callout and snippet read and change (#1069), the same match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-campaign-assets", true},
 		// The LinkedIn creative add (cs#1035), the collection path of the same family.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
 		// The LinkedIn campaign archive (cs#1040).

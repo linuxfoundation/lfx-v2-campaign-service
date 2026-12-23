@@ -4074,7 +4074,10 @@ bad byte to U+FFFD after the checks passed. At most 8 custom
 parameters with unique alphanumeric keys of 1–16 characters (Google's limits), none of them
 `utmcampaign` in any case (the account template fills utm_campaign from it, #828), and values of
 1–200 bytes of UTF-8 (the Google Ads API's limit, so 100 `é` fit and 101 do not) without
-whitespace, `&`, `=`, `?` or `#` (which would add query keys when substituted). Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
+whitespace, `&`, `=`, `?` or `#` (which would add query keys when substituted). A value whose
+`{_key}` tag sits in an https:// template's authority also may not hold `@`, `/`, `\`, `{` or `}`
+(`inAuthority`, #962): substituted, it would carry userinfo that `hasUserinfo` cannot see in the
+unexpanded template, or end the host early. Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
 and the "campaign tracking set" row of `TestCreateDisplayCampaign_ResumeRefusals`. Accepted, the
 embedded `trackingFields` puts `trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters`
 on all five channel payloads and a `Campaign tracking set:` step follows the campaign step; the
@@ -4598,6 +4601,15 @@ no longer drops a campaign whose name merely begins with those two letters. The
 low-CTR pair is now the named `googleLowCtrPct`/`googleMinImpressions` rather than
 inline literals — same values, same behaviour.
 
+**Campaign flight (#932).** `readFlightDates`, an attribute-only enrichment query beside
+`readPrimaryStatus`, reads `campaign.start_date_time` and `campaign.end_date_time` (the v23+
+names; `start_date`/`end_date` are rejected) for the read's campaigns, and each
+`AccountCampaignRow` carries them as `StartDate`/`EndDate`, the account-local YYYY-MM-DD day
+(`monitorCalendarDay`). It is fail-soft: a refused query leaves the dates absent and the read
+succeeds. Either is `""` when Google sent none (an open-ended campaign has no end)
+or a value that is not a `yyyy-MM-dd HH:mm:ss` date-time. The dispatcher puts them on the
+monitor row's `start_date`/`end_date`, and `EvaluateGoogleMonitor` paces from them (#789).
+
 **Scoped read (#744).** `ListAccountCampaignsIn(ctx, customerID, days, campaignIDs)` is the
 same read for the given campaign ids only, behind `GoogleAdsDispatcher.ReadAccountMonitorIn`
 (`service.ScopedAccountMonitorReader`), which a project-scoped monitor uses. It drops
@@ -4944,6 +4956,21 @@ no-location rule.
 Languages, proximity and the geo target type setting are never touched. Not probed live: the probe
 must confirm a remove and a create in one request, the criterion id of a created location, and a
 polarity flip (remove then create of the same place) in one request.
+
+## Sitelink, callout and snippet read and change (`asset_update.go`, C19 / G32, #1069)
+
+`ListCampaignExtensionAssets` reads the campaign-level SITELINK, CALLOUT and STRUCTURED_SNIPPET
+`campaign_asset` links (not REMOVED) with their asset content and re-checks every row: this campaign, a
+link name naming this campaign, the row's asset and field type, the content the field type needs, no
+link twice. A link whose `source` is reported and is not ADVERTISER is Google's own: counted, never
+removed. `PlanAssetChange` refuses a channel outside `AssetEditableTypes` (Search and Performance Max all
+three, Demand Gen sitelinks only), a type the channel does not take and a type holding a paused link,
+runs `validateAssetPlan` on the full new list of each type sent, and diffs by content (text,
+descriptions, final URLs, header, values). `UpdateCampaignExtensionAssets` sends the new assets by
+temporary id, then their links, then the old links' removes, in ONE atomic `googleAds:mutate` (sent once;
+a definite 400 that is not only CONCURRENT_MODIFICATION wraps `ErrAssetsRefused`). Not probed live: the
+probe must confirm the read's fields on v26, a link remove beside the creates, and that a 20-sitelink
+campaign can replace one in one request.
 
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 

@@ -1097,6 +1097,35 @@ cannot be represented (`bidCapMinor > MaxInt64/5`) before forming the product; u
 bound no encoded bid reaches it, so it is a backstop against a later change to that bound
 (PR #332 review).
 
+## Special ad category (`special_ad_category.go`, #1029)
+
+`CampaignInput.SpecialAdCategories` and `SpecialAdCategoryCountries` are sent as the campaign's
+`special_ad_categories` and `special_ad_category_country`. Without a category the body is unchanged:
+an empty `special_ad_categories` and no country. `NormalizeSpecialAdCategories` accepts `HOUSING`,
+`EMPLOYMENT` and `FINANCIAL_PRODUCTS_SERVICES`; `CREDIT` is refused with its replacement named, and
+`ISSUES_ELECTIONS_POLITICS` because it also needs Page and user authorization and an
+`authorization_category` on every creative.
+
+Meta judges a category's targeting at the ad set POST, after the campaign exists, so
+`CheckSpecialAdCategoryTargeting` applies its rules before any request: default ages only, no single
+gender, no interests (Meta allows only an approved list, which this service does not read), behaviors
+or work positions, and no cities (Meta requires a radius, which this service does not send).
+Advantage+ audience is refused as untested. `checkCustomAudiences` refuses a `LOOKALIKE` audience, included
+or excluded. `checkAudiencesForSpecialAdCategory` then asks Meta about each named audience
+(`is_eligible_for_sac_campaigns`, with the ad account, categories and countries), because some customer
+lists may not be used in a category: false is a refusal, and an answer without true or false stops the
+create. Meta documents the inputs but not the answer's shape; it is read as a boolean, unverified live. The rules apply in every country, which is stricter than Meta outside the US, Canada and
+Europe. Omitted countries become the targeted ones, a region's country included; supplied ones must
+cover them.
+
+A campaign reused by name must already hold the same categories and countries
+(`checkReusedSpecialAdCategories`). `update-campaign-targeting` applies the same rules to a campaign
+Meta lists in a category, and refuses a location change, since the declared countries may not cover the
+new ones; naming the locations the ad set already targets is not a change, and a targeting it already has
+is recorded without a write. `SpecialAdCategoryOf` reads the category and its countries from Meta on every such update, never from the config
+snapshot, which `update-campaign` can replace; it also covers one set in Ads Manager. `NONE` and
+`ISSUES_ELECTIONS_POLITICS` restrict no targeting here, and a failed read stops the update.
+
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 
 `CampaignInput.SpendCap` (whole account-currency units, like `Budget`) is sent as the CAMPAIGN's

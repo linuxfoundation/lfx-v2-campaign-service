@@ -1007,6 +1007,15 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_SPECIAL_AD_CATEGORIES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.specialAdCategories` and
+  `metaConfig.specialAdCategoryCountries` (#1029): the campaign's
+  `special_ad_categories` (`HOUSING`, `EMPLOYMENT`,
+  `FINANCIAL_PRODUCTS_SERVICES`) and `special_ad_category_country`. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  carrying either field is refused with a 400 before any job exists. The
+  chart sets it to `"false"`; enable it per-environment in the ArgoCD
+  overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
@@ -1510,6 +1519,26 @@ openssl rand -base64 32
   it; otherwise the PUT answers 400 before Google is contacted. The GET is not
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_ASSET_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's sitelinks, callouts
+  and structured snippets (C19, #1069): `PUT .../campaigns/{campaign_id}/google-campaign-assets`
+  (`update-google-campaign-assets`) sets each type sent to its full new list in
+  one `googleAds:mutate` (new assets and links first, then the old links'
+  removes), under the create path's asset rules. Search and Performance Max take
+  all three, Demand Gen sitelinks only. Only the exact value `true` enables it;
+  otherwise the PUT answers 400 before Google is contacted. The GET is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_ASSET_UPDATE_ENABLED.value`).
+- `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn Lead Gen Form create
+  `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn
+  `POST /rest/leadForms`, `rw_ads`): a DRAFT form on the ad account a LinkedIn
+  create uses, whose id then goes into `linkedInConfig.leadGenForm`. A privacy
+  policy link is required and every field is checked against LinkedIn's
+  documented limits before anything is sent. Gated on `global_marketing_ops`
+  at the gateway (`marketing-ops-write-api`) and in the service. Only the exact
+  value `true` enables it; anything else answers 400 before the body is read.
+  Not yet exercised live. The chart sets it to `"false"`.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

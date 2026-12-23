@@ -3483,6 +3483,13 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"\"true\"; on a USD account one under Meta's 100 USD minimum, or one finer than the currency's minor " +
 			"unit, or one at or above Meta's remove-the-cap value 922337203685478 minor units, fails the job before " +
 			"anything is created. " +
+			"So is a metaConfig.specialAdCategories (#1029: HOUSING, EMPLOYMENT or FINANCIAL_PRODUCTS_SERVICES, sent as the " +
+			"campaign's special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as " +
+			"special_ad_category_country; omitted, the targeted countries) with another value, countries without a " +
+			"category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, " +
+			"behaviors, workPositions, cities or advantageAudience true), or either sent while " +
+			"META_SPECIAL_AD_CATEGORIES_ENABLED is not \"true\"; countries that leave out a targeted one, or a lookalike " +
+			"or other audience Meta does not allow for the category, fail the job before anything is created. " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
 			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
 			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
@@ -4180,7 +4187,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts " +
 			"who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the " +
 			"rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without " +
-			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, or Meta's definite refusal. 409: the row " +
+			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign in a special ad " +
+			"category (#1029) any location change or targeting the category does not allow, or Meta's definite refusal. 409: the row " +
 			"does not record its ad account or an ad set (adopted), or records an ad set id that cannot address a Meta request; another ad " +
 			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +
 			"ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting " +
@@ -5290,6 +5298,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	googleBidStrategyMethods()
 	googleAdStatusMethods()
 	googleLocationsMethods()
+	googleCampaignAssetsMethods()
 
 	// The Google conversions-by-action read (#952). Same reason.
 	conversionsByActionMethod()

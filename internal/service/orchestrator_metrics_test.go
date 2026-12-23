@@ -23,6 +23,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -460,6 +461,13 @@ func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) CreateLinkedInLeadForm(context.Context, string, model.Provider, linkedin.LeadFormDraft) (*model.LinkedInLeadFormCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInLeadFormCreated{Form: model.LinkedInLeadForm{ID: "1"}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ForecastLinkedInAudience(context.Context, string, model.Provider, model.LinkedInAudienceForecastQuery) (*model.LinkedInAudienceForecast, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -756,6 +764,22 @@ func (d upstreamCapableDispatcher) WriteGoogleLocations(context.Context, string,
 		return nil, d.err
 	}
 	return &model.GoogleLocations{}, nil
+}
+
+// ReadGoogleCampaignAssets (C19, #1069).
+func (d upstreamCapableDispatcher) ReadGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAssets, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAssets{}, nil
+}
+
+// WriteGoogleCampaignAssets (C19, #1069).
+func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.GoogleCampaignAssetsChange) (*model.GoogleCampaignAssets, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAssets{}, nil
 }
 
 // WriteBidStrategy (G27, #954).
@@ -1106,6 +1130,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "create linkedin lead form",
+			op:   opCreateLinkedInLeadForm,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateLinkedInLeadForm(ctx, "p1", platform, linkedin.LeadFormDraft{})
+				return err
+			},
+		},
+		{
 			name: "forecast linkedin audience",
 			op:   opForecastLinkedInAudience,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1342,6 +1374,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteGoogleLocations,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.WriteCampaignGoogleLocations(ctx, "p1", platform, campaign, model.GoogleLocationsChange{Targeted: []string{"US"}})
+				return err
+			},
+		},
+		{
+			name: "read google campaign assets",
+			op:   opReadGoogleCampaignAssets,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleAssets(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google campaign assets",
+			op:   opWriteGoogleCampaignAssets,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleAssets(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.GoogleCampaignAssetsChange{})
 				return err
 			},
 		},

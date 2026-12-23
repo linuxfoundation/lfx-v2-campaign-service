@@ -188,6 +188,10 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.CreateRedditAdsRetargetingAudience = gateRedditAudienceCreate(
 		connsvcsvr.EncodeCreateRedditAdsRetargetingAudienceError(nonEchoingResponseEncoder, nil),
 		connServer.CreateRedditAdsRetargetingAudience)
+	// The LinkedIn lead form create (#1067) answers "not supported" before decoding the same way.
+	connServer.CreateLinkedinAdsLeadForm = gateCreateRoute(service.LinkedInLeadFormCreateEnabled, service.LinkedInLeadFormCreateDisabledError,
+		connsvcsvr.EncodeCreateLinkedinAdsLeadFormError(nonEchoingResponseEncoder, nil),
+		connServer.CreateLinkedinAdsLeadForm)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {
@@ -480,10 +484,17 @@ func shouldTrace(path string) bool {
 // is the route's generated error encoder, so the generated client decodes the answer as the
 // route's BadRequestError.
 func gateRedditAudienceCreate(encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
+	return gateCreateRoute(service.RedditAudienceCreateEnabled, service.RedditAudienceCreateDisabledError, encodeErr, next)
+}
+
+// gateCreateRoute answers a flag-gated create route with disabled() through the route's generated
+// error encoder while enabled() is false, BEFORE next decodes the body, so a disabled deployment
+// gives the same answer whatever the body holds. enabled is read per request.
+func gateCreateRoute(enabled func() bool, disabled func() error, encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if !service.RedditAudienceCreateEnabled() {
+		if !enabled() {
 			// The status line is already written if encoding fails; nothing more can be sent.
-			_ = encodeErr(r.Context(), w, service.RedditAudienceCreateDisabledError())
+			_ = encodeErr(r.Context(), w, disabled())
 			return
 		}
 		next.ServeHTTP(w, r)

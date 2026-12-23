@@ -59,7 +59,7 @@ func exampleCurrency(ex map[string]any) string {
 var accountMonitorExamplePlatforms = map[string]accountMonitorExamplePlatform{
 	"monitor-google-ads-account": {
 		evaluate: func(rows []model.AccountCampaignMetrics, days int, ex map[string]any) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem, error) {
-			r, i := rules.EvaluateGoogleMonitor(rows, days, exampleCurrency(ex))
+			r, i := rules.EvaluateGoogleMonitor(rows, days, time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC), exampleCurrency(ex))
 			return r, i, nil
 		},
 		activeStatus: "ENABLED", campaignURL: true, searchChannel: true, conversions: true, currency: true,

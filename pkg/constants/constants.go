@@ -733,6 +733,14 @@ const (
 	// probe on a paused campaign passes.
 	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
 
+	// EnvGoogleAdsAssetUpdateEnabled opts a deployment IN to the Google Ads sitelink, callout and
+	// structured snippet change (C19 / G32, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
+	// sets a live campaign's links of those types in one googleAds:mutate of asset creates, link
+	// creates and link removes. Only the exact value "true" enables it; otherwise it answers 400
+	// before Google is contacted. The read (GET of the same path) is not gated. Off by default
+	// until a validateOnly probe on a paused campaign passes.
+	EnvGoogleAdsAssetUpdateEnabled = "GOOGLE_ADS_ASSET_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
 	// records a conversion event (the conversions objective, #559), the Insights read also requests
@@ -1020,6 +1028,13 @@ const (
 	// before any job exists, and it is off by default until the payload is verified against a live
 	// ad account. It names no account resource.
 	EnvMetaSpendCapEnabled = "META_SPEND_CAP_ENABLED"
+
+	// EnvMetaSpecialAdCategoriesEnabled opts a deployment IN to metaConfig.specialAdCategories and
+	// specialAdCategoryCountries (#1029): the campaign's special_ad_categories (housing, employment
+	// or financial) and special_ad_category_country. Same rules as EnvMetaFrequencyCapEnabled. It
+	// gates create only: a campaign Meta lists in a category keeps its targeting rules in
+	// update-campaign-targeting whatever the flag says. It names no account resource.
+	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
 
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
@@ -1465,6 +1480,14 @@ const (
 	// is refused before a job exists. It keeps LEAD_GENERATION campaigns and leadgenCallToAction
 	// creatives off the live ad account until the paused probe in the PR passes.
 	EnvLinkedInAdsLeadGenEnabled = "LINKEDIN_ADS_LEAD_GEN_ENABLED"
+
+	// EnvLinkedInAdsLeadFormCreateEnabled opts a deployment IN to the LinkedIn Lead Gen Form create
+	// (#1067), POST /projects/{project_id}/linkedin-ads/lead-form-drafts, which builds a DRAFT form
+	// on the ad account a LinkedIn create for the project uses (LinkedIn POST /rest/leadForms). Only
+	// the exact value "true" enables it; unset or any other value answers 400 before
+	// the body is read, without contacting LinkedIn. The route is global_marketing_ops only, at the
+	// gateway and in the service. Default off until a live create confirms the documented shape.
+	EnvLinkedInAdsLeadFormCreateEnabled = "LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED"
 
 	// EnvLinkedInAdsTargetCostEnabled opts a deployment IN to linkedInConfig.bidding.targetAmount
 	// (#674): automatic bidding with a target, sent as the campaign's unitCost beside the automated

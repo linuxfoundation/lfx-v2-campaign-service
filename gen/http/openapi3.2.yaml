@@ -4329,7 +4329,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: create-campaigns lfx-v2-campaign-service-briefs
-            description: 'Create campaigns across the selected platforms (async -> job). Besides the request-shape 400s (an unknown or duplicate platform, new_version on a platform that does not support it, and the like), two dispatch-time rules are refused synchronously, before any job exists. (1) An email campaign that asks for an A/B test (hubspotConfig.abTestEnabled) from a source email set to send based on recipients'' time zones, which HubSpot does not allow together: 409 with reason=ab_test_unsupported_send_type; the remedy is to pick a different source email or turn the A/B test off. (2) A Reddit config that names a stored creative asset it cannot use, decided from the config alone: redditConfig.imageAssetId together with imageUrl or postUrl, an imageAssetId that is not a UUID, or imageAssetId while signed creative-asset URLs are not configured (''stored creative assets are not enabled for Reddit; supply imageUrl''): 400 with that message. A redditConfig.excludedSubreddits or excludedGeoTargets that breaks its rules, or is sent while REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see the config attribute). So is a redditConfig.excludedSubCountryGeoTargets that breaks its rules, or is sent while REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is off (#865). So is a redditConfig.negativeKeywords that breaks its rules, comes without keywords or with subreddits, or is sent while REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is off (#901). So is a redditConfig.placements, platforms or expandTargeting that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a redditConfig.allowComments that is not a boolean, is sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a redditConfig.bidding with strategy targetCost or costCap that has no bidAmount, has objective video_views, or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off (#854). So is a redditConfig.trafficGoal that is not CLICKS or LANDING_PAGE_VISIT, is sent with an objective other than traffic, or is sent while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off (#856). So is a redditConfig.eventTrackers that is not a non-empty array of CLICK or VIEW trackers with https URLs, or is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with more than 5 variants or a blank or over-long variant headline (#549). So, while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a redditConfig.subreddits entry Reddit''s GET /targeting/communities does not list, or an interests entry that is neither a GET /targeting/interests id nor exactly one interest name: that check reads Reddit, fails open when the read cannot run, and is repeated at dispatch fail-closed, before anything is created; resolved creates send Reddit''s community spelling and interest ids. So is a twitterConfig.geoTargets, languages, keywords, interestIds, conversationTopics, platforms, devices, ageBucket or gender that breaks its rules, or is sent while TWITTER_CREATE_TARGETING_ENABLED is off (#564). So is a twitterConfig.audienceExpansion outside BROAD, DEFINED and EXPANDED, or sent while TWITTER_AUDIENCE_EXPANSION_ENABLED is off (#564 gap 11). So is a twitterConfig.followerLookalikeUserIds that breaks its rules, or is sent while TWITTER_FOLLOWER_LOOKALIKES_ENABLED is off (#564 gap 4c). So is a twitterConfig.variants list that breaks its rules, or is sent while TWITTER_TWEET_VARIANTS_ENABLED is off (#564 gap 10). So is a twitterConfig.card that breaks its rules, or is sent while TWITTER_WEBSITE_CARD_ENABLED is off (#564 gap 6). So is a twitterConfig.videoAssetId that breaks its rules, or is sent while TWITTER_VIDEO_ENABLED is off (#564 gap 7). So is a microsoftConfig.sitelinks or callouts list that breaks its rules, or is sent while MICROSOFT_AD_EXTENSIONS_ENABLED is off (#563). So is a microsoftConfig.negativeKeywords list that breaks its rules or is sent while MICROSOFT_CREATE_NEGATIVE_KEYWORDS_ENABLED is off (see the config attribute). So is a microsoftConfig.headlines, descriptions, path1 or path2 that breaks its rules or is sent while MICROSOFT_AD_COPY_ENABLED is off. GOOGLE ADS SHARED-ACCOUNT INPUTS: a googleAdsConfig that sets any input naming an existing audience, user list, custom segment, shared negative keyword list or conversion action on the Google Ads account (demandGenAudience or an audience on any demandGenAdGroups entry; audienceSegments, customAudiences, customAffinities, excludedAudienceSegments or combinedAudiences, on the campaign or on any displayAdGroups entry; audienceSegments on any adGroups entry; campaignAudienceSegments (Search campaign-level observed user lists); performanceMaxAudienceSignal; sharedNegativeKeywordLists; conversionActions, demandGenDemographics.audienceSegments, demandGenDemographics.customAudiences, and the same two lists in any demandGenAdGroups entry''s demographics; any non-empty value, whitespace included, on any channel, Search audienceSegments included; demandGenDemographics without audienceSegments or customAudiences is not gated, as its Audience is new and names no existing account resource) requires the caller to hold global_marketing_ops on this project, checked once per request before any job exists: 403 naming the gated fields when they do not, 503 when the check cannot be made (project lookup or authorization service unavailable). The gateway admits every campaign_manager, which includes foundation executive directors, and those resources belong to the Google Ads account every foundation shares. The same check, made once with the Google one, covers linkedInConfig.targeting audienceMatchingSegments and dynamicSegments, included or excluded, and linkedInConfig.conversions (#552): they name ad segments and conversion rules on the LinkedIn ad account, and the LF system account is the fallback connection of every project without its own. META CREATIVE OPTIONS: metaConfig.callToAction outside its allow-list, metaConfig.conversionEvent outside its allow-list or on an objective other than conversions, or either one while its deployment flag (META_CALL_TO_ACTION_ENABLED, META_CONVERSION_EVENT_ENABLED) is not "true", is a synchronous 400 "invalid campaign config: metaConfig.callToAction..." or "invalid campaign config: metaConfig.conversionEvent...". Likewise metaConfig.optimizationGoal outside LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic, LANDING_PAGE_VIEWS with manual bidding, or the field while META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not "true". So is a metaConfig.attributionSetting (#964: the conversions ad set''s attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1, engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective other than conversions, with another combination, or while META_ATTRIBUTION_SETTING_ENABLED is not "true". So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account''s time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a metaConfig.spendCap (#835: the campaign''s spend_cap, in whole units of the ad account''s currency like budget) that is not a positive number, or sent while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under Meta''s 100 USD minimum, or one finer than the currency''s minor unit, or one at or above Meta''s remove-the-cap value 922337203685478 minor units, fails the job before anything is created. So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta''s FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, at most 200), sent in the ad set''s targeting, that breaks those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an excluded list id that is not a block list of the ad account fails the job before anything is created. So is a metaConfig.advantageCreative that is not a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on every Meta creative sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser ads OPT_OUT, at create only. So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read before anything is created (another Page''s or an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects reddit-ads requires global_marketing_ops on this project in the same single check, with the same 403 and 503; the custom audiences belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects twitter-ads requires global_marketing_ops on this project in the same single check; those audiences belong to the LF X ad account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups entry (any non-empty list), on a create that selects microsoft-ads requires global_marketing_ops on this project in the same single check; those remarketing lists, negative keyword lists and conversion goals belong to the LF Microsoft Advertising account. A remarketing list input that breaks its rules, or is sent while MICROSOFT_AUDIENCES_ENABLED is not "true", is a synchronous 400 too (see the config attribute). So is a microsoftConfig.excludedGeoTargets, proximityTargets or languages that breaks its rules or is sent while MICROSOFT_CREATE_TARGETING_ENABLED is not "true". So is a microsoftConfig.searchPartners that is not a boolean or is sent while MICROSOFT_SEARCH_NETWORK_ENABLED is not "true". So is a microsoftConfig.adSchedules that breaks its rules or is sent while MICROSOFT_AD_SCHEDULE_ENABLED is not "true". So is a microsoftConfig.deviceBidAdjustments, ageBidAdjustments or genderBidAdjustments that breaks its rules or is sent while MICROSOFT_BID_ADJUSTMENTS_ENABLED is not "true". So is a microsoftConfig.sharedNegativeKeywordListIds that breaks its rules or is sent while MICROSOFT_SHARED_NEGATIVE_LISTS_ENABLED is not "true". So is a microsoftConfig.structuredSnippets that breaks its rules or is sent while MICROSOFT_STRUCTURED_SNIPPETS_ENABLED is not "true". So is a microsoftConfig.logoAssetId or logoBusinessName that breaks its rules or is sent while MICROSOFT_LOGO_EXTENSION_ENABLED is not "true". So is a microsoftConfig.conversionGoalIds, or a microsoftConfig.bidding strategy "maxConversions" or "targetCpa", that breaks its rules or is sent while MICROSOFT_CONVERSION_GOALS_ENABLED is not "true". So is a microsoftConfig.adGroups that breaks its rules (a group''s display URL is checked against the brief) or is sent while MICROSOFT_AD_GROUPS_ENABLED is not "true". An X custom audience list is also refused synchronously with 400 "invalid campaign config: twitterConfig.<field>: ..." when it is not an array of strings, when an id is not 1-32 letters or digits, repeats, or is in both lists, when a list holds more than 60 ids or the X targeting lists together name more than 60 criteria, and when TWITTER_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. When both platforms'' inputs are refused, the 403 names each platform''s fields in its own sentence. A Reddit custom audience list is also refused synchronously with 400 "invalid campaign config: redditConfig.<field>: ..." when it is not an array of strings, when an id is not 1-64 letters, digits, underscores or single dots between them, repeats, or is in both lists, when a list holds more than 100 ids, and when REDDIT_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every foundation shares, and a metaConfig.leadFormId (any value but null or "") names an Instant Form of the connection''s Page, the shared LF Page for every project without its own connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared ad account (#835); each requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); age, gender and advantageAudience are not gated. An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block that sets only targeting.locales, targeting.devicePlatforms, targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, targeting.workPositions or targeting.userOs needs META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, META_BEHAVIOR_TARGETING_ENABLED or META_OS_TARGETING_ENABLED instead, and any of those lists while its flag is not "true", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs value outside Meta''s documented user_os formats, a version of one OS family with the other family, userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous 400 too. Every targeting.regions and targeting.cities key is looked up before anything is created; one whose country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA disclosures fails the job with nothing created. An invalid per-platform `bidding` object (see the config attribute) is also refused synchronously, with 400 "invalid campaign config: <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc) and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are immediately eligible for the bid lever, and eligibility follows the platform''s current strategy. Every other dispatch failure, including an imageAssetId that does not exist for this brief, still arrives later, as the job''s own result. That includes a Search googleAdsConfig.sharedNegativeKeywordLists entry that is not an ENABLED NEGATIVE_KEYWORDS shared set of the connected Google Ads account (#548). One read-only GAQL query reads every named list''s shared_set.type and status before anything is created. A NEGATIVE_PLACEMENTS, BRANDS or other set, a REMOVED set or a set not in the account is refused in the job''s Google Ads error, which names the set id and, for a set of another known type, that type. A read that fails stops the create too, with nothing created.'
+            description: 'Create campaigns across the selected platforms (async -> job). Besides the request-shape 400s (an unknown or duplicate platform, new_version on a platform that does not support it, and the like), two dispatch-time rules are refused synchronously, before any job exists. (1) An email campaign that asks for an A/B test (hubspotConfig.abTestEnabled) from a source email set to send based on recipients'' time zones, which HubSpot does not allow together: 409 with reason=ab_test_unsupported_send_type; the remedy is to pick a different source email or turn the A/B test off. (2) A Reddit config that names a stored creative asset it cannot use, decided from the config alone: redditConfig.imageAssetId together with imageUrl or postUrl, an imageAssetId that is not a UUID, or imageAssetId while signed creative-asset URLs are not configured (''stored creative assets are not enabled for Reddit; supply imageUrl''): 400 with that message. A redditConfig.excludedSubreddits or excludedGeoTargets that breaks its rules, or is sent while REDDIT_TARGETING_EXCLUSIONS_ENABLED is off, is also a synchronous 400 (see the config attribute). So is a redditConfig.excludedSubCountryGeoTargets that breaks its rules, or is sent while REDDIT_SUBCOUNTRY_EXCLUSIONS_ENABLED is off (#865). So is a redditConfig.negativeKeywords that breaks its rules, comes without keywords or with subreddits, or is sent while REDDIT_NEGATIVE_KEYWORDS_AT_CREATE_ENABLED is off (#901). So is a redditConfig.placements, platforms or expandTargeting that breaks its rules, or is sent while REDDIT_PLACEMENT_TARGETING_ENABLED is off (#549). So is a redditConfig.allowComments that is not a boolean, is sent with postUrl, or is sent while REDDIT_ALLOW_COMMENTS_ENABLED is off (#852). So is a redditConfig.bidding with strategy targetCost or costCap that has no bidAmount, has objective video_views, or is sent while REDDIT_BID_STRATEGIES_ENABLED is off (#880). So is a redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off (#854). So is a redditConfig.trafficGoal that is not CLICKS or LANDING_PAGE_VISIT, is sent with an objective other than traffic, or is sent while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). So is a redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent while REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off (#902). So is a redditConfig.displayUrl that is not an absolute http(s) URL, is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off (#856). So is a redditConfig.eventTrackers that is not a non-empty array of CLICK or VIEW trackers with https URLs, or is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender, languages or schedule that breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with more than 5 variants or a blank or over-long variant headline (#549). So, while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a redditConfig.subreddits entry Reddit''s GET /targeting/communities does not list, or an interests entry that is neither a GET /targeting/interests id nor exactly one interest name: that check reads Reddit, fails open when the read cannot run, and is repeated at dispatch fail-closed, before anything is created; resolved creates send Reddit''s community spelling and interest ids. So is a twitterConfig.geoTargets, languages, keywords, interestIds, conversationTopics, platforms, devices, ageBucket or gender that breaks its rules, or is sent while TWITTER_CREATE_TARGETING_ENABLED is off (#564). So is a twitterConfig.audienceExpansion outside BROAD, DEFINED and EXPANDED, or sent while TWITTER_AUDIENCE_EXPANSION_ENABLED is off (#564 gap 11). So is a twitterConfig.followerLookalikeUserIds that breaks its rules, or is sent while TWITTER_FOLLOWER_LOOKALIKES_ENABLED is off (#564 gap 4c). So is a twitterConfig.variants list that breaks its rules, or is sent while TWITTER_TWEET_VARIANTS_ENABLED is off (#564 gap 10). So is a twitterConfig.card that breaks its rules, or is sent while TWITTER_WEBSITE_CARD_ENABLED is off (#564 gap 6). So is a twitterConfig.videoAssetId that breaks its rules, or is sent while TWITTER_VIDEO_ENABLED is off (#564 gap 7). So is a microsoftConfig.sitelinks or callouts list that breaks its rules, or is sent while MICROSOFT_AD_EXTENSIONS_ENABLED is off (#563). So is a microsoftConfig.negativeKeywords list that breaks its rules or is sent while MICROSOFT_CREATE_NEGATIVE_KEYWORDS_ENABLED is off (see the config attribute). So is a microsoftConfig.headlines, descriptions, path1 or path2 that breaks its rules or is sent while MICROSOFT_AD_COPY_ENABLED is off. GOOGLE ADS SHARED-ACCOUNT INPUTS: a googleAdsConfig that sets any input naming an existing audience, user list, custom segment, shared negative keyword list or conversion action on the Google Ads account (demandGenAudience or an audience on any demandGenAdGroups entry; audienceSegments, customAudiences, customAffinities, excludedAudienceSegments or combinedAudiences, on the campaign or on any displayAdGroups entry; audienceSegments on any adGroups entry; campaignAudienceSegments (Search campaign-level observed user lists); performanceMaxAudienceSignal; sharedNegativeKeywordLists; conversionActions, demandGenDemographics.audienceSegments, demandGenDemographics.customAudiences, and the same two lists in any demandGenAdGroups entry''s demographics; any non-empty value, whitespace included, on any channel, Search audienceSegments included; demandGenDemographics without audienceSegments or customAudiences is not gated, as its Audience is new and names no existing account resource) requires the caller to hold global_marketing_ops on this project, checked once per request before any job exists: 403 naming the gated fields when they do not, 503 when the check cannot be made (project lookup or authorization service unavailable). The gateway admits every campaign_manager, which includes foundation executive directors, and those resources belong to the Google Ads account every foundation shares. The same check, made once with the Google one, covers linkedInConfig.targeting audienceMatchingSegments and dynamicSegments, included or excluded, and linkedInConfig.conversions (#552): they name ad segments and conversion rules on the LinkedIn ad account, and the LF system account is the fallback connection of every project without its own. META CREATIVE OPTIONS: metaConfig.callToAction outside its allow-list, metaConfig.conversionEvent outside its allow-list or on an objective other than conversions, or either one while its deployment flag (META_CALL_TO_ACTION_ENABLED, META_CONVERSION_EVENT_ENABLED) is not "true", is a synchronous 400 "invalid campaign config: metaConfig.callToAction..." or "invalid campaign config: metaConfig.conversionEvent...". Likewise metaConfig.optimizationGoal outside LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic, LANDING_PAGE_VIEWS with manual bidding, or the field while META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not "true". So is a metaConfig.attributionSetting (#964: the conversions ad set''s attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1, engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective other than conversions, with another combination, or while META_ATTRIBUTION_SETTING_ENABLED is not "true". So is a metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the ad account''s time zone) on a daily budget (Meta schedules only lifetime budgets), with invalid days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a metaConfig.spendCap (#835: the campaign''s spend_cap, in whole units of the ad account''s currency like budget) that is not a positive number, or sent while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under Meta''s 100 USD minimum, or one finer than the currency''s minor unit, or one at or above Meta''s remove-the-cap value 922337203685478 minor units, fails the job before anything is created. So is a metaConfig.specialAdCategories (#1029: HOUSING, EMPLOYMENT or FINANCIAL_PRODUCTS_SERVICES, sent as the campaign''s special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as special_ad_category_country; omitted, the targeted countries) with another value, countries without a category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, behaviors, workPositions, cities or advantageAudience true), or either sent while META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a targeted one, or a lookalike or other audience Meta does not allow for the category, fail the job before anything is created. So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta''s FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, at most 200), sent in the ad set''s targeting, that breaks those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an excluded list id that is not a block list of the ad account fails the job before anything is created. So is a metaConfig.advantageCreative that is not a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on every Meta creative sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser ads OPT_OUT, at create only. So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read before anything is created (another Page''s or an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects reddit-ads requires global_marketing_ops on this project in the same single check, with the same 403 and 503; the custom audiences belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a create that selects twitter-ads requires global_marketing_ops on this project in the same single check; those audiences belong to the LF X ad account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups entry (any non-empty list), on a create that selects microsoft-ads requires global_marketing_ops on this project in the same single check; those remarketing lists, negative keyword lists and conversion goals belong to the LF Microsoft Advertising account. A remarketing list input that breaks its rules, or is sent while MICROSOFT_AUDIENCES_ENABLED is not "true", is a synchronous 400 too (see the config attribute). So is a microsoftConfig.excludedGeoTargets, proximityTargets or languages that breaks its rules or is sent while MICROSOFT_CREATE_TARGETING_ENABLED is not "true". So is a microsoftConfig.searchPartners that is not a boolean or is sent while MICROSOFT_SEARCH_NETWORK_ENABLED is not "true". So is a microsoftConfig.adSchedules that breaks its rules or is sent while MICROSOFT_AD_SCHEDULE_ENABLED is not "true". So is a microsoftConfig.deviceBidAdjustments, ageBidAdjustments or genderBidAdjustments that breaks its rules or is sent while MICROSOFT_BID_ADJUSTMENTS_ENABLED is not "true". So is a microsoftConfig.sharedNegativeKeywordListIds that breaks its rules or is sent while MICROSOFT_SHARED_NEGATIVE_LISTS_ENABLED is not "true". So is a microsoftConfig.structuredSnippets that breaks its rules or is sent while MICROSOFT_STRUCTURED_SNIPPETS_ENABLED is not "true". So is a microsoftConfig.logoAssetId or logoBusinessName that breaks its rules or is sent while MICROSOFT_LOGO_EXTENSION_ENABLED is not "true". So is a microsoftConfig.conversionGoalIds, or a microsoftConfig.bidding strategy "maxConversions" or "targetCpa", that breaks its rules or is sent while MICROSOFT_CONVERSION_GOALS_ENABLED is not "true". So is a microsoftConfig.adGroups that breaks its rules (a group''s display URL is checked against the brief) or is sent while MICROSOFT_AD_GROUPS_ENABLED is not "true". An X custom audience list is also refused synchronously with 400 "invalid campaign config: twitterConfig.<field>: ..." when it is not an array of strings, when an id is not 1-32 letters or digits, repeats, or is in both lists, when a list holds more than 60 ids or the X targeting lists together name more than 60 criteria, and when TWITTER_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. When both platforms'' inputs are refused, the 403 names each platform''s fields in its own sentence. A Reddit custom audience list is also refused synchronously with 400 "invalid campaign config: redditConfig.<field>: ..." when it is not an array of strings, when an id is not 1-64 letters, digits, underscores or single dots between them, repeats, or is in both lists, when a list holds more than 100 ids, and when REDDIT_CUSTOM_AUDIENCES_ENABLED is not "true" on this deployment. META SHARED-ACCOUNT INPUTS: likewise a metaConfig.targeting that sets customAudiences or excludedCustomAudiences (any non-empty list) names custom audiences of the Meta ad account every foundation shares, and a metaConfig.leadFormId (any value but null or "") names an Instant Form of the connection''s Page, the shared LF Page for every project without its own connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared ad account (#835); each requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); age, gender and advantageAudience are not gated. An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block that sets only targeting.locales, targeting.devicePlatforms, targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, targeting.workPositions or targeting.userOs needs META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, META_BEHAVIOR_TARGETING_ENABLED or META_OS_TARGETING_ENABLED instead, and any of those lists while its flag is not "true", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs value outside Meta''s documented user_os formats, a version of one OS family with the other family, userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous 400 too. Every targeting.regions and targeting.cities key is looked up before anything is created; one whose country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA disclosures fails the job with nothing created. An invalid per-platform `bidding` object (see the config attribute) is also refused synchronously, with 400 "invalid campaign config: <configKey>.bidding: ...". Bidding defaults changed in LFXV2-2665: a Microsoft campaign created without bidding is MaxClicks (it was EnhancedCpc) and a LinkedIn one WEBSITE_VISIT/MAX_CLICK; manual-created campaigns are immediately eligible for the bid lever, and eligibility follows the platform''s current strategy. Every other dispatch failure, including an imageAssetId that does not exist for this brief, still arrives later, as the job''s own result. That includes a Search googleAdsConfig.sharedNegativeKeywordLists entry that is not an ENABLED NEGATIVE_KEYWORDS shared set of the connected Google Ads account (#548). One read-only GAQL query reads every named list''s shared_set.type and status before anything is created. A NEGATIVE_PLACEMENTS, BRANDS or other set, a REMOVED set or a set not in the account is refused in the job''s Google Ads error, which names the set id and, for a set of another known type, that type. A read that fails stops the create too, with nothing created.'
             operationId: lfx-v2-campaign-service-briefs#create-campaigns
             parameters:
                 - name: project_id
@@ -7132,6 +7132,395 @@ paths:
                                 strategy: target-cpa
                                 target_cpa: 25
                                 target_roas: 4
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-campaign-assets:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-campaign-assets lfx-v2-campaign-service-briefs
+            description: 'Read a Google Ads campaign''s campaign-level SITELINKS, CALLOUTS and STRUCTURED SNIPPETS (C19 / G32, #1069), and which of them update-google-campaign-assets accepts. Two GAQL reads; nothing is persisted and nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-campaign-assets
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 4c520876-b735-44b3-838a-15d721be3f53
+                    format: uuid
+                  example: 4c520876-b735-44b3-838a-15d721be3f53
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 37bc2b68-1914-463e-923f-e449cd703673
+                    format: uuid
+                  example: 37bc2b68-1914-463e-923f-e449cd703673
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleCampaignAssets'
+                            example:
+                                added: 1
+                                automatic_links: 0
+                                callouts:
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: SEARCH
+                                editable: true
+                                editable_types:
+                                    - callouts
+                                    - sitelinks
+                                    - structured_snippets
+                                platform_campaign_id: "21345678901"
+                                removed: 1
+                                sitelinks:
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                structured_snippets:
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+        put:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-campaign-assets lfx-v2-campaign-service-briefs
+            description: 'Set a live Google Ads campaign''s campaign-level SITELINKS, CALLOUTS and/or STRUCTURED SNIPPETS (C19 / G32, #1069). Each of sitelinks, callouts and structured_snippets, when sent, is the full new list of that type; a type left out (or null) is kept as it is; a type named in clear has every link removed (use it rather than an empty list from a generated client, which drops one). At least one type must be named. The full new list of each type follows the create path (googleAdsConfig.sitelinks, callouts, structuredSnippets): at most 20 sitelinks and 20 callouts and 10 snippets, the text limits, no duplicates, and the channel''s types (Search and Performance Max all three, Demand Gen sitelinks only). Google treats this content as fixed, so a changed entry is a new asset and link and the old link''s removal, all in ONE atomic googleAds:mutate with the new links first. Unchanged entries are kept; links Google created itself are never removed. A campaign already holding exactly what was asked is answered with no write; otherwise the links are read again after the write and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: a type this channel does not take, a list or entry the create path refuses, a type both sent and cleared, nothing named, Google''s definite refusal, or while GOOGLE_ADS_ASSET_UPDATE_ENABLED is not "true" (before Google is contacted). **409** also when the campaign was not created by this service, is REMOVED in Google Ads, is a channel that takes none of these types, holds a paused link of a type being changed, or Google did not report its status or channel; nothing was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read after the write does not show it: read the assets again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-campaign-assets
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: c63ebd26-30c0-47cc-9c97-f47cba8c8ad4
+                    format: uuid
+                  example: c63ebd26-30c0-47cc-9c97-f47cba8c8ad4
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 4cd481d8-8116-43af-acb3-74480cab08ca
+                    format: uuid
+                  example: 4cd481d8-8116-43af-acb3-74480cab08ca
+            requestBody:
+                description: Request body for update-google-campaign-assets.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateGoogleCampaignAssetsRequestBody'
+                        example:
+                            callouts:
+                                - Free Wi-Fi
+                                - Hands-on labs
+                            clear: []
+                            sitelinks:
+                                - description1: See every session
+                                  description2: Plan your days
+                                  final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                                  text: Agenda
+                                - final_url: https://events.linuxfoundation.org/kubecon/venue/
+                                  text: Venue
+                            structured_snippets:
+                                - header: Topics
+                                  values:
+                                    - Kubernetes
+                                    - Observability
+                                    - Security
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleCampaignAssets'
+                            example:
+                                added: 1
+                                automatic_links: 0
+                                callouts:
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                    - asset_id: "123456790"
+                                      status: ENABLED
+                                      text: Free Wi-Fi
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: SEARCH
+                                editable: true
+                                editable_types:
+                                    - callouts
+                                    - sitelinks
+                                    - structured_snippets
+                                platform_campaign_id: "21345678901"
+                                removed: 1
+                                sitelinks:
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                    - asset_id: "123456789"
+                                      description1: See every session
+                                      description2: Plan your days
+                                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                                      status: ENABLED
+                                      text: Agenda
+                                structured_snippets:
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
+                                    - asset_id: "123456791"
+                                      header: Topics
+                                      status: ENABLED
+                                      values:
+                                        - Kubernetes
+                                        - Observability
+                                        - Security
                 "400":
                     description: 'BadRequest: Bad request'
                     content:
@@ -11875,7 +12264,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: update-campaign-targeting lfx-v2-campaign-service-briefs
-            description: 'REPLACE a campaign''s AUDIENCE TARGETING on its ad platform after create (#666), then record it on the row''s config snapshot. LinkedIn, Reddit (#903, see REDDIT below) and Meta (#981, see META below) only: a campaign on any other platform is refused with 400. A MUTATION on a live paid campaign with update-campaign-bid''s ONE-WAY invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with LinkedIn holding the new targeting, and re-sending the same request reconciles it. THE WHOLE TARGETING, NEVER A DELTA: LinkedIn''s PARTIAL_UPDATE $set replaces targetingCriteria wholesale, so `targeting` and `geo_targets` state the complete audience. `targeting` takes linkedInConfig.targeting''s shape and rules (include 1 to 10 ANDed clauses of ORed facets, exclude ORed, the same facets, URN shapes, caps and refused combinations); the employerExclusions the create recorded in the row''s service-owned result (never the caller-editable config snapshot) are merged into exclude.employers. When no include clause names interfaceLocales the update adds one clause {interfaceLocales: [urn:li:locale:en_US]}, the locale every create sends, so the audience keeps the language it had; ten clauses with no interfaceLocales are refused. Status, budget, bidding and the delivery options are never sent. audienceMatchingSegments and dynamicSegments name resources of the ad account and require global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked). Behind LINKEDIN_ADS_TARGETING_UPDATE_ENABLED, off by default (400 while off). **409** when refused BEFORE LinkedIn is written: the campaign is unprovisioned or still provisioning, was adopted, does not record its ad account or the employer exclusions it was created with (rows created before #666, or whose create reused a same-name campaign), belongs to another ad account than the connection now resolves to, LinkedIn reports it terminal or omits its account or status, or (#837) the row''s result records a locationFacet key that is neither "locations" nor "profileLocations" (null, "", another word or type), with its own message. The update keeps the recorded location facet; an absent key means the default "locations". **400** for a request fault: the gate off, a targeting or geo_targets the rules refuse, a platform without the capability, or LinkedIn''s definite refusal of the targeting — the response names which. **404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or stored credentials cannot be decrypted. **503** when LinkedIn could not be reached or did not confirm (a 429 is never retried in-call); verify the targeting in Campaign Manager before retrying. On success the row''s config snapshot records the targeting, locations and employer exclusions sent and drops targetingProfile, targetingProfiles and jobFunctions, which a custom targeting leaves unread. REDDIT (#903): send reddit_targeting INSTEAD of targeting and geo_targets (a LinkedIn campaign takes only those two, both required; a Reddit campaign only reddit_targeting; mixing them is 400). Everything above this sentence is LinkedIn''s. Each named member REPLACES that member on Reddit; an absent member is left as Reddit holds it. communities and interests go to the subreddit ad group of a split create, or to the single ad group; geolocations and excluded_geolocations to every ad group the create recorded. Each ad group is written by one PATCH /ad_groups/{id} of its whole targeting object, every other member (keywords, excluded keywords, placements, devices, audiences) sent back as read, under the per-ad-group targeting lock the keyword levers use, then re-read to confirm. Behind REDDIT_TARGETING_UPDATE_ENABLED, off by default (400 while off); sub-country geolocations, country exclusions and sub-country exclusions also need the flags create gates them behind. 400: the gate off, a member the rules refuse, a value Reddit does not offer (with REDDIT_TARGETING_RESOLUTION_ENABLED or a sub-country id), a community also in the ad group''s excluded_communities, or Reddit''s definite refusal of the first write. 409: the row does not record the ad account it was created under (re-dispatch first), records no ad group (adopted), or records a campaign or ad group id that cannot address a Reddit request; the campaign was created under, or Reddit reports it under, another ad account than the project''s connection; the connection has no ad account selected or is not usable; ARCHIVED/DELETED or status unreported; an ad group gone, under another campaign or account, or with a targeting that cannot be read; communities or interests with no subreddit ad group, or communities for a single ad group that targets none; another targeting write on the ad group in progress. An empty interests or excluded_geolocations clears it; the generated Go client sends it as [] and an omitted (nil) one as null, which is read as absent. 503: a write unconfirmed, or any failure after a write was applied (partially applied; verify in Reddit Ads Manager before retrying). Values every ad group already holds are recorded without a write. On success the row''s config snapshot records them in redditConfig''s keys (subreddits, interests, geoTargets and subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets). META (#981): send meta_targeting INSTEAD of the other platforms'' members (mixing them is 400). It changes the one ad set the create recorded. Each named member REPLACES that member; an absent one is left as Meta holds it; an empty list clears it. Meta replaces an ad set''s whole targeting on every update, so the ad set is read first and every other member (placements, devices, operating systems, brand safety, anything set in Ads Manager) is sent back as read, in one POST /{ad_set_id} of targeting only, never retried in-call. Meta may restart the ad set''s learning phase after an audience change. custom_audiences and excluded_custom_audiences require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED, off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without both DSA disclosures, an audience of another ad account, an id Meta no longer offers, or Meta''s definite refusal. 409: the row does not record its ad account or an ad set (adopted), or records an ad set id that cannot address a Meta request; another ad account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting narrowed in Ads Manager; when countries, regions or cities are named, locations of a kind this service does not send; a targeting that cannot be read, or changed on Meta during the checks. 503: a read failed (nothing changed) or the write is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the ad set already has is recorded without a write. On success the row''s config snapshot records the members in metaConfig''s keys (targeting and geoTargets).'
+            description: 'REPLACE a campaign''s AUDIENCE TARGETING on its ad platform after create (#666), then record it on the row''s config snapshot. LinkedIn, Reddit (#903, see REDDIT below) and Meta (#981, see META below) only: a campaign on any other platform is refused with 400. A MUTATION on a live paid campaign with update-campaign-bid''s ONE-WAY invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with LinkedIn holding the new targeting, and re-sending the same request reconciles it. THE WHOLE TARGETING, NEVER A DELTA: LinkedIn''s PARTIAL_UPDATE $set replaces targetingCriteria wholesale, so `targeting` and `geo_targets` state the complete audience. `targeting` takes linkedInConfig.targeting''s shape and rules (include 1 to 10 ANDed clauses of ORed facets, exclude ORed, the same facets, URN shapes, caps and refused combinations); the employerExclusions the create recorded in the row''s service-owned result (never the caller-editable config snapshot) are merged into exclude.employers. When no include clause names interfaceLocales the update adds one clause {interfaceLocales: [urn:li:locale:en_US]}, the locale every create sends, so the audience keeps the language it had; ten clauses with no interfaceLocales are refused. Status, budget, bidding and the delivery options are never sent. audienceMatchingSegments and dynamicSegments name resources of the ad account and require global_marketing_ops on the project (403 otherwise, 503 when the role cannot be checked). Behind LINKEDIN_ADS_TARGETING_UPDATE_ENABLED, off by default (400 while off). **409** when refused BEFORE LinkedIn is written: the campaign is unprovisioned or still provisioning, was adopted, does not record its ad account or the employer exclusions it was created with (rows created before #666, or whose create reused a same-name campaign), belongs to another ad account than the connection now resolves to, LinkedIn reports it terminal or omits its account or status, or (#837) the row''s result records a locationFacet key that is neither "locations" nor "profileLocations" (null, "", another word or type), with its own message. The update keeps the recorded location facet; an absent key means the default "locations". **400** for a request fault: the gate off, a targeting or geo_targets the rules refuse, a platform without the capability, or LinkedIn''s definite refusal of the targeting — the response names which. **404** when LinkedIn holds no campaign with the stored id (deleted upstream), or the project has no connection for the channel. **500** when the LF system connection is missing or unusable or stored credentials cannot be decrypted. **503** when LinkedIn could not be reached or did not confirm (a 429 is never retried in-call); verify the targeting in Campaign Manager before retrying. On success the row''s config snapshot records the targeting, locations and employer exclusions sent and drops targetingProfile, targetingProfiles and jobFunctions, which a custom targeting leaves unread. REDDIT (#903): send reddit_targeting INSTEAD of targeting and geo_targets (a LinkedIn campaign takes only those two, both required; a Reddit campaign only reddit_targeting; mixing them is 400). Everything above this sentence is LinkedIn''s. Each named member REPLACES that member on Reddit; an absent member is left as Reddit holds it. communities and interests go to the subreddit ad group of a split create, or to the single ad group; geolocations and excluded_geolocations to every ad group the create recorded. Each ad group is written by one PATCH /ad_groups/{id} of its whole targeting object, every other member (keywords, excluded keywords, placements, devices, audiences) sent back as read, under the per-ad-group targeting lock the keyword levers use, then re-read to confirm. Behind REDDIT_TARGETING_UPDATE_ENABLED, off by default (400 while off); sub-country geolocations, country exclusions and sub-country exclusions also need the flags create gates them behind. 400: the gate off, a member the rules refuse, a value Reddit does not offer (with REDDIT_TARGETING_RESOLUTION_ENABLED or a sub-country id), a community also in the ad group''s excluded_communities, or Reddit''s definite refusal of the first write. 409: the row does not record the ad account it was created under (re-dispatch first), records no ad group (adopted), or records a campaign or ad group id that cannot address a Reddit request; the campaign was created under, or Reddit reports it under, another ad account than the project''s connection; the connection has no ad account selected or is not usable; ARCHIVED/DELETED or status unreported; an ad group gone, under another campaign or account, or with a targeting that cannot be read; communities or interests with no subreddit ad group, or communities for a single ad group that targets none; another targeting write on the ad group in progress. An empty interests or excluded_geolocations clears it; the generated Go client sends it as [] and an omitted (nil) one as null, which is read as absent. 503: a write unconfirmed, or any failure after a write was applied (partially applied; verify in Reddit Ads Manager before retrying). Values every ad group already holds are recorded without a write. On success the row''s config snapshot records them in redditConfig''s keys (subreddits, interests, geoTargets and subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets). META (#981): send meta_targeting INSTEAD of the other platforms'' members (mixing them is 400). It changes the one ad set the create recorded. Each named member REPLACES that member; an absent one is left as Meta holds it; an empty list clears it. Meta replaces an ad set''s whole targeting on every update, so the ad set is read first and every other member (placements, devices, operating systems, brand safety, anything set in Ads Manager) is sent back as read, in one POST /{ad_set_id} of targeting only, never retried in-call. Meta may restart the ad set''s learning phase after an audience change. custom_audiences and excluded_custom_audiences require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED, off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign in a special ad category (#1029) any location change or targeting the category does not allow, or Meta''s definite refusal. 409: the row does not record its ad account or an ad set (adopted), or records an ad set id that cannot address a Meta request; another ad account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting narrowed in Ads Manager; when countries, regions or cities are named, locations of a kind this service does not send; a targeting that cannot be read, or changed on Meta during the checks. 503: a read failed (nothing changed) or the write is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the ad set already has is recorded without a write. On success the row''s config snapshot records the members in metaConfig''s keys (targeting and geoTargets).'
             operationId: lfx-v2-campaign-service-briefs#update-campaign-targeting
             parameters:
                 - name: project_id
@@ -24811,6 +25200,169 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/linkedin-ads/lead-form-drafts:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-linkedin-ads-lead-form lfx-v2-campaign-service-connections
+            description: 'Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn create for this project uses (#1067), with LinkedIn POST /rest/leadForms (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign Manager. A privacy policy link (https) is required. Every input is checked against LinkedIn''s documented limits before anything is sent (headline 1-60, description up to 160, privacy text up to 2,000, up to 5 consents of up to 500, 1-12 questions with at most 3 custom, prompts up to 100, 2-15 options, up to 20 hidden fields with names up to 250, thank-you message up to 300); anything outside is a 400 and nothing is sent. Credentials and account_id resolve as for list-linkedin-ads-lead-forms. The form is made on an ad account shared by every project without its own connection, so the route is gated on global_marketing_ops of {project_id} at the gateway (marketing-ops-write-api), and the service checks the same role itself (403 without it, 503 when it cannot be checked). Off (400, before the body is read) unless LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED is "true". Not idempotent and never retried: an unclear result is a 503 saying the form may have been created; check list-linkedin-ads-lead-forms before trying again. A definite refusal by LinkedIn is a 400 naming only LinkedIn''s status and error code. Nothing is persisted in this service.'
+            operationId: lfx-v2-campaign-service-connections#create-linkedin-ads-lead-form
+            parameters:
+                - name: account_id
+                  in: query
+                  description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                    example: "500928401"
+                    pattern: ^[0-9]+$
+                    maxLength: 64
+                  example: "500928401"
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for create-linkedin-ads-lead-form.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateLinkedinAdsLeadFormRequestBody'
+                        example:
+                            consents:
+                                - required: false
+                                  text: Email me about KubeCon + CloudNativeCon
+                                - required: false
+                                  text: Email me about KubeCon + CloudNativeCon
+                                - required: false
+                                  text: Email me about KubeCon + CloudNativeCon
+                            description: One email when the call for proposals opens.
+                            headline: Hear when the KubeCon CFP opens
+                            hidden_fields:
+                                - name: utm_campaign
+                                  value: '{{CAMPAIGN_NAME}}'
+                                - name: utm_campaign
+                                  value: '{{CAMPAIGN_NAME}}'
+                                - name: utm_campaign
+                                  value: '{{CAMPAIGN_NAME}}'
+                            legal_disclaimer: You can unsubscribe at any time.
+                            locale: en_US
+                            name: KubeCon NA CFP interest
+                            privacy_policy_url: https://www.linuxfoundation.org/legal/privacy-policy
+                            questions:
+                                - max_response_length: 300
+                                  options:
+                                    - "Yes"
+                                    - "No"
+                                  predefined_field: EMAIL
+                                  question: Work email
+                                  response_required: true
+                                  type: text
+                                - max_response_length: 300
+                                  options:
+                                    - "Yes"
+                                    - "No"
+                                  predefined_field: EMAIL
+                                  question: Work email
+                                  response_required: true
+                                  type: text
+                            thank_you:
+                                call_to_action: VISIT_COMPANY_WEBSITE
+                                landing_page_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                                message: Thanks! We'll be in touch.
+            responses:
+                "201":
+                    description: Created response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkedinAdsLeadFormCreated'
+                            example:
+                                account_id: "512345678"
+                                id: "6755260984438374400"
+                                name: KubeCon NA CFP interest
+                                state: DRAFT
+                                urn: urn:li:adForm:6755260984438374400
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/linkedin-ads/lead-forms:
         get:
             tags:
@@ -28039,7 +28591,7 @@ components:
                     format: double
                 pacing_unknown:
                     type: boolean
-                    description: 'True when pacing could not be computed at all: either the flight dates needed for pacing_pct were unavailable, or the campaign has no usable budget to pace against. A renderer MUST NOT treat pacing_pct as meaningful when this is true.'
+                    description: 'True when pacing could not be computed at all: the flight dates needed for pacing_pct were unavailable, the campaign has no usable budget to pace against, or (Google Ads) it is paused or ran less than one full day of the window. A renderer MUST NOT treat pacing_pct as meaningful when this is true.'
                     example: false
                 platform_campaign_id:
                     type: string
@@ -33725,6 +34277,134 @@ components:
             required:
                 - config
                 - credentials
+        CreateLinkedinAdsLeadFormRequestBody:
+            type: object
+            properties:
+                consents:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LinkedinAdsLeadFormConsent'
+                    description: Up to 5 consent checkboxes
+                    example:
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                        - required: false
+                          text: Email me about KubeCon + CloudNativeCon
+                    maxItems: 5
+                description:
+                    type: string
+                    description: 'The offer details: up to 160 characters'
+                    example: One email when the call for proposals opens.
+                headline:
+                    type: string
+                    description: 'The offer headline: 1-60 characters after trimming'
+                    example: Hear when the KubeCon CFP opens
+                hidden_fields:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LinkedinAdsLeadFormHiddenField'
+                    description: Up to 20 hidden tracking fields
+                    example:
+                        - name: utm_campaign
+                          value: '{{CAMPAIGN_NAME}}'
+                        - name: utm_campaign
+                          value: '{{CAMPAIGN_NAME}}'
+                        - name: utm_campaign
+                          value: '{{CAMPAIGN_NAME}}'
+                    maxItems: 20
+                legal_disclaimer:
+                    type: string
+                    description: 'Custom privacy text: 1-2,000 characters'
+                    example: You can unsubscribe at any time.
+                locale:
+                    type: string
+                    description: The form's language and country; omitted, en_US. A non-English form serves only campaigns in that language.
+                    example: en_US
+                    pattern: ^[a-z]{2}_[A-Z]{2}$
+                name:
+                    type: string
+                    description: 'The form''s name in Campaign Manager: 1-256 characters after trimming (this service''s cap)'
+                    example: KubeCon NA CFP interest
+                privacy_policy_url:
+                    type: string
+                    description: 'The privacy policy link: an https URL of up to 2,000 characters'
+                    example: https://www.linuxfoundation.org/legal/privacy-policy
+                questions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LinkedinAdsLeadFormQuestion'
+                    description: 1-12 questions, at most 3 of them custom
+                    example:
+                        - max_response_length: 300
+                          options:
+                            - "Yes"
+                            - "No"
+                          predefined_field: EMAIL
+                          question: Work email
+                          response_required: true
+                          type: text
+                        - max_response_length: 300
+                          options:
+                            - "Yes"
+                            - "No"
+                          predefined_field: EMAIL
+                          question: Work email
+                          response_required: true
+                          type: text
+                    minItems: 1
+                    maxItems: 12
+                thank_you:
+                    $ref: '#/components/schemas/LinkedinAdsLeadFormThankYou'
+            description: Request body for create-linkedin-ads-lead-form.
+            example:
+                consents:
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                    - required: false
+                      text: Email me about KubeCon + CloudNativeCon
+                description: One email when the call for proposals opens.
+                headline: Hear when the KubeCon CFP opens
+                hidden_fields:
+                    - name: utm_campaign
+                      value: '{{CAMPAIGN_NAME}}'
+                    - name: utm_campaign
+                      value: '{{CAMPAIGN_NAME}}'
+                    - name: utm_campaign
+                      value: '{{CAMPAIGN_NAME}}'
+                legal_disclaimer: You can unsubscribe at any time.
+                locale: en_US
+                name: KubeCon NA CFP interest
+                privacy_policy_url: https://www.linuxfoundation.org/legal/privacy-policy
+                questions:
+                    - max_response_length: 300
+                      options:
+                        - "Yes"
+                        - "No"
+                      predefined_field: EMAIL
+                      question: Work email
+                      response_required: true
+                      type: text
+                    - max_response_length: 300
+                      options:
+                        - "Yes"
+                        - "No"
+                      predefined_field: EMAIL
+                      question: Work email
+                      response_required: true
+                      type: text
+                thank_you:
+                    call_to_action: VISIT_COMPANY_WEBSITE
+                    landing_page_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                    message: Thanks! We'll be in touch.
+            required:
+                - name
+                - headline
+                - privacy_policy_url
+                - questions
         CreateLinkedinAdsRequestBody:
             type: object
             properties:
@@ -37723,6 +38403,29 @@ components:
                 - channel_type
                 - portfolio
                 - allowed_strategies
+        GoogleCallout:
+            type: object
+            properties:
+                asset_id:
+                    type: string
+                    description: Google's asset id
+                    example: "123456790"
+                status:
+                    type: string
+                    description: The link's status (ENABLED, PAUSED)
+                    example: ENABLED
+                text:
+                    type: string
+                    description: Callout text
+                    example: Free Wi-Fi
+            example:
+                asset_id: "123456790"
+                status: ENABLED
+                text: Free Wi-Fi
+            required:
+                - asset_id
+                - text
+                - status
         GoogleCampaignAd:
             type: object
             properties:
@@ -37849,6 +38552,205 @@ components:
                 - campaign_id
                 - platform_campaign_id
                 - ads
+        GoogleCampaignAssets:
+            type: object
+            properties:
+                added:
+                    type: integer
+                    description: On a change, how many links were created. 0 on a read and when nothing changed.
+                    example: 1
+                    format: int64
+                automatic_links:
+                    type: integer
+                    description: How many links of these types Google created itself. They are listed nowhere here and never changed.
+                    example: 0
+                    format: int64
+                callouts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleCallout'
+                    description: The advertiser's campaign-level callouts.
+                    example:
+                        - asset_id: "123456790"
+                          status: ENABLED
+                          text: Free Wi-Fi
+                        - asset_id: "123456790"
+                          status: ENABLED
+                          text: Free Wi-Fi
+                        - asset_id: "123456790"
+                          status: ENABLED
+                          text: Free Wi-Fi
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type:
+                    type: string
+                    description: Google's advertising_channel_type (SEARCH, DEMAND_GEN, PERFORMANCE_MAX, ...).
+                    example: SEARCH
+                editable:
+                    type: boolean
+                    description: Whether update-google-campaign-assets accepts this campaign for at least one type.
+                    example: true
+                editable_types:
+                    type: array
+                    items:
+                        type: string
+                        example: Nihil quaerat consequatur accusantium dignissimos eum itaque.
+                    description: 'The types the change accepts on this campaign: Search and Performance Max take sitelinks, callouts and structured_snippets, Demand Gen sitelinks only. A type holding a paused link is left out. Empty when not editable (adopted, removed, or another channel).'
+                    example:
+                        - callouts
+                        - sitelinks
+                        - structured_snippets
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id
+                    example: "21345678901"
+                removed:
+                    type: integer
+                    description: On a change, how many links were removed. 0 on a read and when nothing changed.
+                    example: 1
+                    format: int64
+                sitelinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSitelink'
+                    description: The advertiser's campaign-level sitelinks. After a change, the campaign read again.
+                    example:
+                        - asset_id: "123456789"
+                          description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                          status: ENABLED
+                          text: Agenda
+                        - asset_id: "123456789"
+                          description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                          status: ENABLED
+                          text: Agenda
+                        - asset_id: "123456789"
+                          description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                          status: ENABLED
+                          text: Agenda
+                structured_snippets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleStructuredSnippet'
+                    description: The advertiser's campaign-level structured snippets.
+                    example:
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - asset_id: "123456791"
+                          header: Topics
+                          status: ENABLED
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+            example:
+                added: 1
+                automatic_links: 0
+                callouts:
+                    - asset_id: "123456790"
+                      status: ENABLED
+                      text: Free Wi-Fi
+                    - asset_id: "123456790"
+                      status: ENABLED
+                      text: Free Wi-Fi
+                    - asset_id: "123456790"
+                      status: ENABLED
+                      text: Free Wi-Fi
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type: SEARCH
+                editable: true
+                editable_types:
+                    - callouts
+                    - sitelinks
+                    - structured_snippets
+                platform_campaign_id: "21345678901"
+                removed: 1
+                sitelinks:
+                    - asset_id: "123456789"
+                      description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                      status: ENABLED
+                      text: Agenda
+                    - asset_id: "123456789"
+                      description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                      status: ENABLED
+                      text: Agenda
+                    - asset_id: "123456789"
+                      description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                      status: ENABLED
+                      text: Agenda
+                structured_snippets:
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    - asset_id: "123456791"
+                      header: Topics
+                      status: ENABLED
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - channel_type
+                - sitelinks
+                - callouts
+                - structured_snippets
+                - automatic_links
+                - editable
+                - editable_types
+                - added
+                - removed
         GoogleCampaignNegativeKeyword:
             type: object
             properties:
@@ -38150,6 +39052,145 @@ components:
                 - campaign_id
                 - results
                 - applied_count
+        GoogleSitelink:
+            type: object
+            properties:
+                asset_id:
+                    type: string
+                    description: Google's asset id
+                    example: "123456789"
+                description1:
+                    type: string
+                    description: First description line; empty when none
+                    example: See every session
+                description2:
+                    type: string
+                    description: Second description line; empty when none
+                    example: Plan your days
+                final_url:
+                    type: string
+                    description: Destination URL, as tagged
+                    example: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                status:
+                    type: string
+                    description: The link's status (ENABLED, PAUSED)
+                    example: ENABLED
+                text:
+                    type: string
+                    description: Link text
+                    example: Agenda
+            example:
+                asset_id: "123456789"
+                description1: See every session
+                description2: Plan your days
+                final_url: https://events.linuxfoundation.org/kubecon/?utm_source=google
+                status: ENABLED
+                text: Agenda
+            required:
+                - asset_id
+                - text
+                - description1
+                - description2
+                - final_url
+                - status
+        GoogleSitelinkInput:
+            type: object
+            properties:
+                description1:
+                    type: string
+                    description: First description line, at most 35 characters. Both lines or neither.
+                    example: See every session
+                    maxLength: 200
+                description2:
+                    type: string
+                    description: Second description line, at most 35 characters.
+                    example: Plan your days
+                    maxLength: 200
+                final_url:
+                    type: string
+                    description: Destination URL, at most 2084 bytes once tagged (the create path's limit, so a URL read back fits). Tagged with the campaign's UTM parameters as at create; a utm_campaign, utm_term or utm_content already on it is kept as written.
+                    example: https://events.linuxfoundation.org/kubecon/program/schedule/
+                    maxLength: 2084
+                text:
+                    type: string
+                    description: Link text, at most 25 characters, unique on the campaign (case ignored).
+                    example: Agenda
+                    maxLength: 100
+            example:
+                description1: See every session
+                description2: Plan your days
+                final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                text: Agenda
+            required:
+                - text
+                - final_url
+        GoogleStructuredSnippet:
+            type: object
+            properties:
+                asset_id:
+                    type: string
+                    description: Google's asset id
+                    example: "123456791"
+                header:
+                    type: string
+                    description: Snippet header
+                    example: Topics
+                status:
+                    type: string
+                    description: The link's status (ENABLED, PAUSED)
+                    example: ENABLED
+                values:
+                    type: array
+                    items:
+                        type: string
+                        example: Atque doloribus iure pariatur.
+                    description: Snippet values
+                    example:
+                        - Kubernetes
+                        - Observability
+                        - Security
+            example:
+                asset_id: "123456791"
+                header: Topics
+                status: ENABLED
+                values:
+                    - Kubernetes
+                    - Observability
+                    - Security
+            required:
+                - asset_id
+                - header
+                - values
+                - status
+        GoogleStructuredSnippetInput:
+            type: object
+            properties:
+                header:
+                    type: string
+                    description: One of Google's predefined headers for the campaign's language (Brands, Topics, ...). One snippet per header.
+                    example: Topics
+                    maxLength: 100
+                values:
+                    type: array
+                    items:
+                        type: string
+                        example: "522"
+                        maxLength: 100
+                    description: 3 to 10 distinct values, each at most 25 characters.
+                    example:
+                        - Kubernetes
+                        - Observability
+                        - Security
+                    maxItems: 10
+            example:
+                header: Topics
+                values:
+                    - Kubernetes
+                    - Observability
+                    - Security
+            required:
+                - header
+                - values
         HubspotCampaign:
             type: object
             properties:
@@ -40512,6 +41553,176 @@ components:
                 - urn
                 - name
                 - state
+        LinkedinAdsLeadFormConsent:
+            type: object
+            properties:
+                required:
+                    type: boolean
+                    description: Whether the member must tick it to submit
+                    default: false
+                    example: false
+                text:
+                    type: string
+                    description: 'The checkbox text: 1-500 characters after trimming'
+                    example: Email me about KubeCon + CloudNativeCon
+            example:
+                required: false
+                text: Email me about KubeCon + CloudNativeCon
+            required:
+                - text
+        LinkedinAdsLeadFormCreated:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The LinkedIn ad account the form was created on: the account a LinkedIn create for this project uses'
+                    example: "512345678"
+                id:
+                    type: string
+                    description: The new form's numeric id, in exactly the form linkedInConfig.leadGenForm takes
+                    example: "6755260984438374400"
+                name:
+                    type: string
+                    description: The form's name as sent
+                    example: KubeCon NA CFP interest
+                state:
+                    type: string
+                    description: 'Always DRAFT: a form is published with the campaign that uses it'
+                    example: DRAFT
+                urn:
+                    type: string
+                    description: urn:li:adForm:{id}; linkedInConfig.leadGenForm also accepts it
+                    example: urn:li:adForm:6755260984438374400
+            example:
+                account_id: "512345678"
+                id: "6755260984438374400"
+                name: KubeCon NA CFP interest
+                state: DRAFT
+                urn: urn:li:adForm:6755260984438374400
+            required:
+                - account_id
+                - id
+                - urn
+                - name
+                - state
+        LinkedinAdsLeadFormHiddenField:
+            type: object
+            properties:
+                name:
+                    type: string
+                    description: 'The field name: 1-250 characters after trimming, distinct ignoring case'
+                    example: utm_campaign
+                value:
+                    type: string
+                    description: 'The value: 1-2,000 characters (this service''s cap), static or one of LinkedIn''s {{...}} tracking parameters'
+                    example: '{{CAMPAIGN_NAME}}'
+            example:
+                name: utm_campaign
+                value: '{{CAMPAIGN_NAME}}'
+            required:
+                - name
+                - value
+        LinkedinAdsLeadFormQuestion:
+            type: object
+            properties:
+                max_response_length:
+                    type: integer
+                    description: 'Text questions only: the longest answer accepted, 1-300 (LinkedIn''s default is 300)'
+                    example: 300
+                    format: int64
+                    minimum: 1
+                    maximum: 300
+                options:
+                    type: array
+                    items:
+                        type: string
+                        example: Labore odio ut harum et qui.
+                    description: 'multiple_choice only: 2-15 distinct options of 1-100 characters'
+                    example:
+                        - "Yes"
+                        - "No"
+                    maxItems: 15
+                predefined_field:
+                    type: string
+                    description: A LinkedIn profile field LinkedIn can prefill. Give this or `type`, not both; each field at most once.
+                    example: EMAIL
+                    enum:
+                        - FIRST_NAME
+                        - LAST_NAME
+                        - PHONE_NUMBER
+                        - EMAIL
+                        - CITY
+                        - STATE
+                        - COUNTRY
+                        - ZIP_CODE
+                        - JOB_TITLE
+                        - JOB_FUNCTION
+                        - SENIORITY
+                        - COMPANY_NAME
+                        - COMPANY_SIZE
+                        - INDUSTRY
+                        - DEGREE
+                        - FIELD_OF_STUDY
+                        - SCHOOL
+                        - START_DATE
+                        - GRADUATION_DATE
+                        - GENDER
+                        - WORK_EMAIL
+                        - LINKEDIN_PROFILE_LINK
+                        - WORK_PHONE_NUMBER
+                question:
+                    type: string
+                    description: 'The prompt shown to the member: 1-100 characters after trimming'
+                    example: Work email
+                response_required:
+                    type: boolean
+                    description: Whether an answer is required. LinkedIn's default is true.
+                    example: true
+                type:
+                    type: string
+                    description: 'A custom question: text or multiple_choice. At most 3 custom questions per form.'
+                    example: text
+                    enum:
+                        - text
+                        - multiple_choice
+            example:
+                max_response_length: 300
+                options:
+                    - "Yes"
+                    - "No"
+                predefined_field: EMAIL
+                question: Work email
+                response_required: true
+                type: text
+            required:
+                - question
+        LinkedinAdsLeadFormThankYou:
+            type: object
+            properties:
+                call_to_action:
+                    type: string
+                    description: The button label; omitted, VISIT_COMPANY_WEBSITE
+                    example: VISIT_COMPANY_WEBSITE
+                    enum:
+                        - VISIT_COMPANY_WEBSITE
+                        - LEARN_MORE
+                        - VIEW_NOW
+                        - TRY_NOW
+                landing_page_url:
+                    type: string
+                    description: 'Where the button goes: an https URL of up to 2,000 characters'
+                    example: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                message:
+                    type: string
+                    description: 'The thank-you message: 1-300 characters after trimming'
+                    example: Thanks! We'll be in touch.
+            example:
+                call_to_action: VISIT_COMPANY_WEBSITE
+                landing_page_url: https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/
+                message: Thanks! We'll be in touch.
+            required:
+                - message
+                - landing_page_url
         LinkedinAdsLeadForms:
             type: object
             properties:
@@ -46863,6 +48074,93 @@ components:
                 target_roas: 4
             required:
                 - strategy
+        UpdateGoogleCampaignAssetsRequestBody:
+            type: object
+            properties:
+                callouts:
+                    type: array
+                    items:
+                        type: string
+                        example: 1qj
+                        maxLength: 100
+                    description: The full new list of callouts, each at most 25 characters. Leave it out to keep them.
+                    example:
+                        - Free Wi-Fi
+                        - Hands-on labs
+                    maxItems: 20
+                clear:
+                    type: array
+                    items:
+                        type: string
+                        example: callouts
+                        enum:
+                            - sitelinks
+                            - callouts
+                            - structured_snippets
+                    description: Types to remove every link of. Refused (400) for a type also sent with entries.
+                    example:
+                        - callouts
+                    maxItems: 3
+                sitelinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSitelinkInput'
+                    description: The full new list of sitelinks. Leave it out to keep them.
+                    example:
+                        - description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                          text: Agenda
+                        - description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                          text: Agenda
+                        - description1: See every session
+                          description2: Plan your days
+                          final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                          text: Agenda
+                    maxItems: 20
+                structured_snippets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleStructuredSnippetInput'
+                    description: The full new list of structured snippets. Leave it out to keep them.
+                    example:
+                        - header: Topics
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - header: Topics
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                        - header: Topics
+                          values:
+                            - Kubernetes
+                            - Observability
+                            - Security
+                    maxItems: 10
+            description: Request body for update-google-campaign-assets.
+            example:
+                callouts:
+                    - Free Wi-Fi
+                    - Hands-on labs
+                clear: []
+                sitelinks:
+                    - description1: See every session
+                      description2: Plan your days
+                      final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
+                      text: Agenda
+                    - final_url: https://events.linuxfoundation.org/kubecon/venue/
+                      text: Venue
+                structured_snippets:
+                    - header: Topics
+                      values:
+                        - Kubernetes
+                        - Observability
+                        - Security
         UpdateGoogleLocationsRequestBody:
             type: object
             properties:

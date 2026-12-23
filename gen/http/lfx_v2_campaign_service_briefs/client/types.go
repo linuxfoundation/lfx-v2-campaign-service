@@ -496,6 +496,22 @@ type UpdateGoogleLocationsRequestBody struct {
 	ClearExcludedGeoTargets bool `form:"clear_excluded_geo_targets" json:"clear_excluded_geo_targets" xml:"clear_excluded_geo_targets"`
 }
 
+// UpdateGoogleCampaignAssetsRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP request body.
+type UpdateGoogleCampaignAssetsRequestBody struct {
+	// The full new list of sitelinks. Leave it out to keep them.
+	Sitelinks []*GoogleSitelinkInputRequestBody `form:"sitelinks,omitempty" json:"sitelinks,omitempty" xml:"sitelinks,omitempty"`
+	// The full new list of callouts, each at most 25 characters. Leave it out to
+	// keep them.
+	Callouts []string `form:"callouts,omitempty" json:"callouts,omitempty" xml:"callouts,omitempty"`
+	// The full new list of structured snippets. Leave it out to keep them.
+	StructuredSnippets []*GoogleStructuredSnippetInputRequestBody `form:"structured_snippets,omitempty" json:"structured_snippets,omitempty" xml:"structured_snippets,omitempty"`
+	// Types to remove every link of. Refused (400) for a type also sent with
+	// entries.
+	Clear []string `form:"clear,omitempty" json:"clear,omitempty" xml:"clear,omitempty"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -2832,6 +2848,78 @@ type UpdateGoogleLocationsResponseBody struct {
 	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
 	// On a change, how many location criteria were removed. 0 on a read and when
 	// nothing changed.
+	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
+}
+
+// GetGoogleCampaignAssetsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body.
+type GetGoogleCampaignAssetsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's advertising_channel_type (SEARCH, DEMAND_GEN, PERFORMANCE_MAX, ...).
+	ChannelType *string `form:"channel_type,omitempty" json:"channel_type,omitempty" xml:"channel_type,omitempty"`
+	// The advertiser's campaign-level sitelinks. After a change, the campaign read
+	// again.
+	Sitelinks []*GoogleSitelinkResponseBody `form:"sitelinks,omitempty" json:"sitelinks,omitempty" xml:"sitelinks,omitempty"`
+	// The advertiser's campaign-level callouts.
+	Callouts []*GoogleCalloutResponseBody `form:"callouts,omitempty" json:"callouts,omitempty" xml:"callouts,omitempty"`
+	// The advertiser's campaign-level structured snippets.
+	StructuredSnippets []*GoogleStructuredSnippetResponseBody `form:"structured_snippets,omitempty" json:"structured_snippets,omitempty" xml:"structured_snippets,omitempty"`
+	// How many links of these types Google created itself. They are listed nowhere
+	// here and never changed.
+	AutomaticLinks *int `form:"automatic_links,omitempty" json:"automatic_links,omitempty" xml:"automatic_links,omitempty"`
+	// Whether update-google-campaign-assets accepts this campaign for at least one
+	// type.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// The types the change accepts on this campaign: Search and Performance Max
+	// take sitelinks, callouts and structured_snippets, Demand Gen sitelinks only.
+	// A type holding a paused link is left out. Empty when not editable (adopted,
+	// removed, or another channel).
+	EditableTypes []string `form:"editable_types,omitempty" json:"editable_types,omitempty" xml:"editable_types,omitempty"`
+	// On a change, how many links were created. 0 on a read and when nothing
+	// changed.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// On a change, how many links were removed. 0 on a read and when nothing
+	// changed.
+	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body.
+type UpdateGoogleCampaignAssetsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's advertising_channel_type (SEARCH, DEMAND_GEN, PERFORMANCE_MAX, ...).
+	ChannelType *string `form:"channel_type,omitempty" json:"channel_type,omitempty" xml:"channel_type,omitempty"`
+	// The advertiser's campaign-level sitelinks. After a change, the campaign read
+	// again.
+	Sitelinks []*GoogleSitelinkResponseBody `form:"sitelinks,omitempty" json:"sitelinks,omitempty" xml:"sitelinks,omitempty"`
+	// The advertiser's campaign-level callouts.
+	Callouts []*GoogleCalloutResponseBody `form:"callouts,omitempty" json:"callouts,omitempty" xml:"callouts,omitempty"`
+	// The advertiser's campaign-level structured snippets.
+	StructuredSnippets []*GoogleStructuredSnippetResponseBody `form:"structured_snippets,omitempty" json:"structured_snippets,omitempty" xml:"structured_snippets,omitempty"`
+	// How many links of these types Google created itself. They are listed nowhere
+	// here and never changed.
+	AutomaticLinks *int `form:"automatic_links,omitempty" json:"automatic_links,omitempty" xml:"automatic_links,omitempty"`
+	// Whether update-google-campaign-assets accepts this campaign for at least one
+	// type.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// The types the change accepts on this campaign: Search and Performance Max
+	// take sitelinks, callouts and structured_snippets, Demand Gen sitelinks only.
+	// A type holding a paused link is left out. Empty when not editable (adopted,
+	// removed, or another channel).
+	EditableTypes []string `form:"editable_types,omitempty" json:"editable_types,omitempty" xml:"editable_types,omitempty"`
+	// On a change, how many links were created. 0 on a read and when nothing
+	// changed.
+	Added *int `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
+	// On a change, how many links were removed. 0 on a read and when nothing
+	// changed.
 	Removed *int `form:"removed,omitempty" json:"removed,omitempty" xml:"removed,omitempty"`
 }
 
@@ -8965,6 +9053,152 @@ type UpdateGoogleLocationsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetGoogleCampaignAssetsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetGoogleCampaignAssetsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleCampaignAssetsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body for the "Conflict" error.
+type GetGoogleCampaignAssetsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetGoogleCampaignAssetsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetGoogleCampaignAssetsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleCampaignAssetsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetGoogleCampaignAssetsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleCampaignAssetsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body for the "NotFound" error.
+type GetGoogleCampaignAssetsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleCampaignAssetsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetGoogleCampaignAssetsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleCampaignAssetsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetGoogleCampaignAssetsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body for the "BadRequest" error.
+type UpdateGoogleCampaignAssetsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body for the "Conflict" error.
+type UpdateGoogleCampaignAssetsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type UpdateGoogleCampaignAssetsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body for the "InternalServerError" error.
+type UpdateGoogleCampaignAssetsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body for the "NotFound" error.
+type UpdateGoogleCampaignAssetsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type UpdateGoogleCampaignAssetsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleCampaignAssetsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint HTTP response body for the "Unauthorized" error.
+type UpdateGoogleCampaignAssetsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetCampaignConversionsByActionBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint HTTP response body for the
@@ -10838,6 +11072,45 @@ type GoogleCampaignAdResponseBody struct {
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
 }
 
+// GoogleSitelinkResponseBody is used to define fields on response body types.
+type GoogleSitelinkResponseBody struct {
+	// Google's asset id
+	AssetID *string `form:"asset_id,omitempty" json:"asset_id,omitempty" xml:"asset_id,omitempty"`
+	// Link text
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// First description line; empty when none
+	Description1 *string `form:"description1,omitempty" json:"description1,omitempty" xml:"description1,omitempty"`
+	// Second description line; empty when none
+	Description2 *string `form:"description2,omitempty" json:"description2,omitempty" xml:"description2,omitempty"`
+	// Destination URL, as tagged
+	FinalURL *string `form:"final_url,omitempty" json:"final_url,omitempty" xml:"final_url,omitempty"`
+	// The link's status (ENABLED, PAUSED)
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// GoogleCalloutResponseBody is used to define fields on response body types.
+type GoogleCalloutResponseBody struct {
+	// Google's asset id
+	AssetID *string `form:"asset_id,omitempty" json:"asset_id,omitempty" xml:"asset_id,omitempty"`
+	// Callout text
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// The link's status (ENABLED, PAUSED)
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// GoogleStructuredSnippetResponseBody is used to define fields on response
+// body types.
+type GoogleStructuredSnippetResponseBody struct {
+	// Google's asset id
+	AssetID *string `form:"asset_id,omitempty" json:"asset_id,omitempty" xml:"asset_id,omitempty"`
+	// Snippet header
+	Header *string `form:"header,omitempty" json:"header,omitempty" xml:"header,omitempty"`
+	// Snippet values
+	Values []string `form:"values,omitempty" json:"values,omitempty" xml:"values,omitempty"`
+	// The link's status (ENABLED, PAUSED)
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
 // ConversionActionRowResponseBody is used to define fields on response body
 // types.
 type ConversionActionRowResponseBody struct {
@@ -12229,6 +12502,32 @@ type EmailConfigTemplateInputRequestBody struct {
 	SourceEmailID *string `form:"source_email_id,omitempty" json:"source_email_id,omitempty" xml:"source_email_id,omitempty"`
 }
 
+// GoogleSitelinkInputRequestBody is used to define fields on request body
+// types.
+type GoogleSitelinkInputRequestBody struct {
+	// Link text, at most 25 characters, unique on the campaign (case ignored).
+	Text string `form:"text" json:"text" xml:"text"`
+	// First description line, at most 35 characters. Both lines or neither.
+	Description1 *string `form:"description1,omitempty" json:"description1,omitempty" xml:"description1,omitempty"`
+	// Second description line, at most 35 characters.
+	Description2 *string `form:"description2,omitempty" json:"description2,omitempty" xml:"description2,omitempty"`
+	// Destination URL, at most 2084 bytes once tagged (the create path's limit, so
+	// a URL read back fits). Tagged with the campaign's UTM parameters as at
+	// create; a utm_campaign, utm_term or utm_content already on it is kept as
+	// written.
+	FinalURL string `form:"final_url" json:"final_url" xml:"final_url"`
+}
+
+// GoogleStructuredSnippetInputRequestBody is used to define fields on request
+// body types.
+type GoogleStructuredSnippetInputRequestBody struct {
+	// One of Google's predefined headers for the campaign's language (Brands,
+	// Topics, ...). One snippet per header.
+	Header string `form:"header" json:"header" xml:"header"`
+	// 3 to 10 distinct values, each at most 25 characters.
+	Values []string `form:"values" json:"values" xml:"values"`
+}
+
 // NewCreateBriefRequestBody builds the HTTP request body from the payload of
 // the "create-brief" endpoint of the "lfx-v2-campaign-service-briefs" service.
 func NewCreateBriefRequestBody(p *lfxv2campaignservicebriefs.CreateBriefPayload) *CreateBriefRequestBody {
@@ -12769,6 +13068,46 @@ func NewUpdateGoogleLocationsRequestBody(p *lfxv2campaignservicebriefs.UpdateGoo
 		var zero bool
 		if body.ClearExcludedGeoTargets == zero {
 			body.ClearExcludedGeoTargets = false
+		}
+	}
+	return body
+}
+
+// NewUpdateGoogleCampaignAssetsRequestBody builds the HTTP request body from
+// the payload of the "update-google-campaign-assets" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleCampaignAssetsRequestBody(p *lfxv2campaignservicebriefs.UpdateGoogleCampaignAssetsPayload) *UpdateGoogleCampaignAssetsRequestBody {
+	body := &UpdateGoogleCampaignAssetsRequestBody{}
+	if p.Sitelinks != nil {
+		body.Sitelinks = make([]*GoogleSitelinkInputRequestBody, len(p.Sitelinks))
+		for i, val := range p.Sitelinks {
+			if val == nil {
+				body.Sitelinks[i] = nil
+				continue
+			}
+			body.Sitelinks[i] = marshalLfxv2campaignservicebriefsGoogleSitelinkInputToGoogleSitelinkInputRequestBody(val)
+		}
+	}
+	if p.Callouts != nil {
+		body.Callouts = make([]string, len(p.Callouts))
+		for i, val := range p.Callouts {
+			body.Callouts[i] = val
+		}
+	}
+	if p.StructuredSnippets != nil {
+		body.StructuredSnippets = make([]*GoogleStructuredSnippetInputRequestBody, len(p.StructuredSnippets))
+		for i, val := range p.StructuredSnippets {
+			if val == nil {
+				body.StructuredSnippets[i] = nil
+				continue
+			}
+			body.StructuredSnippets[i] = marshalLfxv2campaignservicebriefsGoogleStructuredSnippetInputToGoogleStructuredSnippetInputRequestBody(val)
+		}
+	}
+	if p.Clear != nil {
+		body.Clear = make([]string, len(p.Clear))
+		for i, val := range p.Clear {
+			body.Clear[i] = val
 		}
 	}
 	return body
@@ -20965,6 +21304,265 @@ func NewUpdateGoogleLocationsUnauthorized(body *UpdateGoogleLocationsUnauthorize
 	return v
 }
 
+// NewGetGoogleCampaignAssetsGoogleCampaignAssetsOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-google-campaign-assets"
+// endpoint result from a HTTP "OK" response.
+func NewGetGoogleCampaignAssetsGoogleCampaignAssetsOK(body *GetGoogleCampaignAssetsResponseBody) *lfxv2campaignservicebriefs.GoogleCampaignAssets {
+	v := &lfxv2campaignservicebriefs.GoogleCampaignAssets{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ChannelType:        *body.ChannelType,
+		AutomaticLinks:     *body.AutomaticLinks,
+		Editable:           *body.Editable,
+		Added:              *body.Added,
+		Removed:            *body.Removed,
+	}
+	v.Sitelinks = make([]*lfxv2campaignservicebriefs.GoogleSitelink, len(body.Sitelinks))
+	for i, val := range body.Sitelinks {
+		if val == nil {
+			v.Sitelinks[i] = nil
+			continue
+		}
+		v.Sitelinks[i] = unmarshalGoogleSitelinkResponseBodyToLfxv2campaignservicebriefsGoogleSitelink(val)
+	}
+	v.Callouts = make([]*lfxv2campaignservicebriefs.GoogleCallout, len(body.Callouts))
+	for i, val := range body.Callouts {
+		if val == nil {
+			v.Callouts[i] = nil
+			continue
+		}
+		v.Callouts[i] = unmarshalGoogleCalloutResponseBodyToLfxv2campaignservicebriefsGoogleCallout(val)
+	}
+	v.StructuredSnippets = make([]*lfxv2campaignservicebriefs.GoogleStructuredSnippet, len(body.StructuredSnippets))
+	for i, val := range body.StructuredSnippets {
+		if val == nil {
+			v.StructuredSnippets[i] = nil
+			continue
+		}
+		v.StructuredSnippets[i] = unmarshalGoogleStructuredSnippetResponseBodyToLfxv2campaignservicebriefsGoogleStructuredSnippet(val)
+	}
+	v.EditableTypes = make([]string, len(body.EditableTypes))
+	for i, val := range body.EditableTypes {
+		v.EditableTypes[i] = val
+	}
+
+	return v
+}
+
+// NewGetGoogleCampaignAssetsBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-google-campaign-assets endpoint BadRequest error.
+func NewGetGoogleCampaignAssetsBadRequest(body *GetGoogleCampaignAssetsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleCampaignAssetsConflict builds a lfx-v2-campaign-service-briefs
+// service get-google-campaign-assets endpoint Conflict error.
+func NewGetGoogleCampaignAssetsConflict(body *GetGoogleCampaignAssetsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetGoogleCampaignAssetsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets endpoint
+// ServiceUnavailable error.
+func NewGetGoogleCampaignAssetsServiceUnavailable(body *GetGoogleCampaignAssetsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleCampaignAssetsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets endpoint
+// InternalServerError error.
+func NewGetGoogleCampaignAssetsInternalServerError(body *GetGoogleCampaignAssetsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleCampaignAssetsNotFound builds a lfx-v2-campaign-service-briefs
+// service get-google-campaign-assets endpoint NotFound error.
+func NewGetGoogleCampaignAssetsNotFound(body *GetGoogleCampaignAssetsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleCampaignAssetsPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets endpoint
+// PayloadTooLarge error.
+func NewGetGoogleCampaignAssetsPayloadTooLarge(body *GetGoogleCampaignAssetsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleCampaignAssetsUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets endpoint
+// Unauthorized error.
+func NewGetGoogleCampaignAssetsUnauthorized(body *GetGoogleCampaignAssetsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsGoogleCampaignAssetsOK builds a
+// "lfx-v2-campaign-service-briefs" service "update-google-campaign-assets"
+// endpoint result from a HTTP "OK" response.
+func NewUpdateGoogleCampaignAssetsGoogleCampaignAssetsOK(body *UpdateGoogleCampaignAssetsResponseBody) *lfxv2campaignservicebriefs.GoogleCampaignAssets {
+	v := &lfxv2campaignservicebriefs.GoogleCampaignAssets{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		ChannelType:        *body.ChannelType,
+		AutomaticLinks:     *body.AutomaticLinks,
+		Editable:           *body.Editable,
+		Added:              *body.Added,
+		Removed:            *body.Removed,
+	}
+	v.Sitelinks = make([]*lfxv2campaignservicebriefs.GoogleSitelink, len(body.Sitelinks))
+	for i, val := range body.Sitelinks {
+		if val == nil {
+			v.Sitelinks[i] = nil
+			continue
+		}
+		v.Sitelinks[i] = unmarshalGoogleSitelinkResponseBodyToLfxv2campaignservicebriefsGoogleSitelink(val)
+	}
+	v.Callouts = make([]*lfxv2campaignservicebriefs.GoogleCallout, len(body.Callouts))
+	for i, val := range body.Callouts {
+		if val == nil {
+			v.Callouts[i] = nil
+			continue
+		}
+		v.Callouts[i] = unmarshalGoogleCalloutResponseBodyToLfxv2campaignservicebriefsGoogleCallout(val)
+	}
+	v.StructuredSnippets = make([]*lfxv2campaignservicebriefs.GoogleStructuredSnippet, len(body.StructuredSnippets))
+	for i, val := range body.StructuredSnippets {
+		if val == nil {
+			v.StructuredSnippets[i] = nil
+			continue
+		}
+		v.StructuredSnippets[i] = unmarshalGoogleStructuredSnippetResponseBodyToLfxv2campaignservicebriefsGoogleStructuredSnippet(val)
+	}
+	v.EditableTypes = make([]string, len(body.EditableTypes))
+	for i, val := range body.EditableTypes {
+		v.EditableTypes[i] = val
+	}
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsBadRequest builds a
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// endpoint BadRequest error.
+func NewUpdateGoogleCampaignAssetsBadRequest(body *UpdateGoogleCampaignAssetsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsConflict builds a
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// endpoint Conflict error.
+func NewUpdateGoogleCampaignAssetsConflict(body *UpdateGoogleCampaignAssetsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// endpoint ServiceUnavailable error.
+func NewUpdateGoogleCampaignAssetsServiceUnavailable(body *UpdateGoogleCampaignAssetsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// endpoint InternalServerError error.
+func NewUpdateGoogleCampaignAssetsInternalServerError(body *UpdateGoogleCampaignAssetsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsNotFound builds a
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// endpoint NotFound error.
+func NewUpdateGoogleCampaignAssetsNotFound(body *UpdateGoogleCampaignAssetsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// endpoint PayloadTooLarge error.
+func NewUpdateGoogleCampaignAssetsPayloadTooLarge(body *UpdateGoogleCampaignAssetsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleCampaignAssetsUnauthorized builds a
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// endpoint Unauthorized error.
+func NewUpdateGoogleCampaignAssetsUnauthorized(body *UpdateGoogleCampaignAssetsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetCampaignConversionsByActionCampaignConversionsByActionOK builds a
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint result from a HTTP "OK"
@@ -24411,6 +25009,126 @@ func ValidateUpdateGoogleLocationsResponseBody(body *UpdateGoogleLocationsRespon
 	}
 	if body.Removed == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleCampaignAssetsResponseBody runs the validations defined on
+// GetGoogleCampaignAssetsResponseBody
+func ValidateGetGoogleCampaignAssetsResponseBody(body *GetGoogleCampaignAssetsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ChannelType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel_type", "body"))
+	}
+	if body.Sitelinks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sitelinks", "body"))
+	}
+	if body.Callouts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("callouts", "body"))
+	}
+	if body.StructuredSnippets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("structured_snippets", "body"))
+	}
+	if body.AutomaticLinks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("automatic_links", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.EditableTypes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable_types", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Removed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
+	}
+	for _, e := range body.Sitelinks {
+		if e != nil {
+			if err2 := validateGoogleSitelinkResponseBody(e, "body.sitelinks[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Callouts {
+		if e != nil {
+			if err2 := validateGoogleCalloutResponseBody(e, "body.callouts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.StructuredSnippets {
+		if e != nil {
+			if err2 := validateGoogleStructuredSnippetResponseBody(e, "body.structured_snippets[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsResponseBody runs the validations defined
+// on UpdateGoogleCampaignAssetsResponseBody
+func ValidateUpdateGoogleCampaignAssetsResponseBody(body *UpdateGoogleCampaignAssetsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.ChannelType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channel_type", "body"))
+	}
+	if body.Sitelinks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("sitelinks", "body"))
+	}
+	if body.Callouts == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("callouts", "body"))
+	}
+	if body.StructuredSnippets == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("structured_snippets", "body"))
+	}
+	if body.AutomaticLinks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("automatic_links", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.EditableTypes == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable_types", "body"))
+	}
+	if body.Added == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
+	}
+	if body.Removed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("removed", "body"))
+	}
+	for _, e := range body.Sitelinks {
+		if e != nil {
+			if err2 := validateGoogleSitelinkResponseBody(e, "body.sitelinks[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Callouts {
+		if e != nil {
+			if err2 := validateGoogleCalloutResponseBody(e, "body.callouts[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.StructuredSnippets {
+		if e != nil {
+			if err2 := validateGoogleStructuredSnippetResponseBody(e, "body.structured_snippets[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
 	}
 	return
 }
@@ -31929,6 +32647,186 @@ func ValidateUpdateGoogleLocationsUnauthorizedResponseBody(body *UpdateGoogleLoc
 	return
 }
 
+// ValidateGetGoogleCampaignAssetsBadRequestResponseBody runs the validations
+// defined on GetGoogleCampaignAssetsBadRequestResponseBody
+func ValidateGetGoogleCampaignAssetsBadRequestResponseBody(body *GetGoogleCampaignAssetsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleCampaignAssetsConflictResponseBody runs the validations
+// defined on GetGoogleCampaignAssetsConflictResponseBody
+func ValidateGetGoogleCampaignAssetsConflictResponseBody(body *GetGoogleCampaignAssetsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleCampaignAssetsServiceUnavailableResponseBody runs the
+// validations defined on GetGoogleCampaignAssetsServiceUnavailableResponseBody
+func ValidateGetGoogleCampaignAssetsServiceUnavailableResponseBody(body *GetGoogleCampaignAssetsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleCampaignAssetsInternalServerErrorResponseBody runs the
+// validations defined on GetGoogleCampaignAssetsInternalServerErrorResponseBody
+func ValidateGetGoogleCampaignAssetsInternalServerErrorResponseBody(body *GetGoogleCampaignAssetsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleCampaignAssetsNotFoundResponseBody runs the validations
+// defined on GetGoogleCampaignAssetsNotFoundResponseBody
+func ValidateGetGoogleCampaignAssetsNotFoundResponseBody(body *GetGoogleCampaignAssetsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleCampaignAssetsPayloadTooLargeResponseBody runs the
+// validations defined on GetGoogleCampaignAssetsPayloadTooLargeResponseBody
+func ValidateGetGoogleCampaignAssetsPayloadTooLargeResponseBody(body *GetGoogleCampaignAssetsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleCampaignAssetsUnauthorizedResponseBody runs the validations
+// defined on GetGoogleCampaignAssetsUnauthorizedResponseBody
+func ValidateGetGoogleCampaignAssetsUnauthorizedResponseBody(body *GetGoogleCampaignAssetsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsBadRequestResponseBody runs the
+// validations defined on UpdateGoogleCampaignAssetsBadRequestResponseBody
+func ValidateUpdateGoogleCampaignAssetsBadRequestResponseBody(body *UpdateGoogleCampaignAssetsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsConflictResponseBody runs the validations
+// defined on UpdateGoogleCampaignAssetsConflictResponseBody
+func ValidateUpdateGoogleCampaignAssetsConflictResponseBody(body *UpdateGoogleCampaignAssetsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsServiceUnavailableResponseBody runs the
+// validations defined on
+// UpdateGoogleCampaignAssetsServiceUnavailableResponseBody
+func ValidateUpdateGoogleCampaignAssetsServiceUnavailableResponseBody(body *UpdateGoogleCampaignAssetsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsInternalServerErrorResponseBody runs the
+// validations defined on
+// UpdateGoogleCampaignAssetsInternalServerErrorResponseBody
+func ValidateUpdateGoogleCampaignAssetsInternalServerErrorResponseBody(body *UpdateGoogleCampaignAssetsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsNotFoundResponseBody runs the validations
+// defined on UpdateGoogleCampaignAssetsNotFoundResponseBody
+func ValidateUpdateGoogleCampaignAssetsNotFoundResponseBody(body *UpdateGoogleCampaignAssetsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsPayloadTooLargeResponseBody runs the
+// validations defined on UpdateGoogleCampaignAssetsPayloadTooLargeResponseBody
+func ValidateUpdateGoogleCampaignAssetsPayloadTooLargeResponseBody(body *UpdateGoogleCampaignAssetsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleCampaignAssetsUnauthorizedResponseBody runs the
+// validations defined on UpdateGoogleCampaignAssetsUnauthorizedResponseBody
+func ValidateUpdateGoogleCampaignAssetsUnauthorizedResponseBody(body *UpdateGoogleCampaignAssetsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetCampaignConversionsByActionBadRequestResponseBody runs the
 // validations defined on GetCampaignConversionsByActionBadRequestResponseBody
 func ValidateGetCampaignConversionsByActionBadRequestResponseBody(body *GetCampaignConversionsByActionBadRequestResponseBody) (err error) {
@@ -34967,6 +35865,120 @@ func validateGoogleCampaignAdResponseBody(body *GoogleCampaignAdResponseBody, pa
 	return
 }
 
+// ValidateGoogleSitelinkResponseBody runs the validations defined on
+// google-sitelink
+func ValidateGoogleSitelinkResponseBody(body *GoogleSitelinkResponseBody) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", "body"))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.Description1 == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("description1", "body"))
+	}
+	if body.Description2 == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("description2", "body"))
+	}
+	if body.FinalURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("final_url", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	return
+}
+
+// validateGoogleSitelinkResponseBody checks google-sitelink and reports errors
+// using the path supplied by its caller
+func validateGoogleSitelinkResponseBody(body *GoogleSitelinkResponseBody, path string) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", path))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", path))
+	}
+	if body.Description1 == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("description1", path))
+	}
+	if body.Description2 == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("description2", path))
+	}
+	if body.FinalURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("final_url", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	return
+}
+
+// ValidateGoogleCalloutResponseBody runs the validations defined on
+// google-callout
+func ValidateGoogleCalloutResponseBody(body *GoogleCalloutResponseBody) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", "body"))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	return
+}
+
+// validateGoogleCalloutResponseBody checks google-callout and reports errors
+// using the path supplied by its caller
+func validateGoogleCalloutResponseBody(body *GoogleCalloutResponseBody, path string) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", path))
+	}
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	return
+}
+
+// ValidateGoogleStructuredSnippetResponseBody runs the validations defined on
+// google-structured-snippet
+func ValidateGoogleStructuredSnippetResponseBody(body *GoogleStructuredSnippetResponseBody) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", "body"))
+	}
+	if body.Header == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("header", "body"))
+	}
+	if body.Values == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("values", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	return
+}
+
+// validateGoogleStructuredSnippetResponseBody checks google-structured-snippet
+// and reports errors using the path supplied by its caller
+func validateGoogleStructuredSnippetResponseBody(body *GoogleStructuredSnippetResponseBody, path string) (err error) {
+	if body.AssetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("asset_id", path))
+	}
+	if body.Header == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("header", path))
+	}
+	if body.Values == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("values", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	return
+}
+
 // ValidateConversionActionRowResponseBody runs the validations defined on
 // conversion-action-row
 func ValidateConversionActionRowResponseBody(body *ConversionActionRowResponseBody) (err error) {
@@ -36042,6 +37054,91 @@ func ValidateEmailConfigTemplateInputRequestBody(body *EmailConfigTemplateInputR
 	if body.SourceEmailID != nil {
 		if utf8.RuneCountInString(*body.SourceEmailID) > 64 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.source_email_id", *body.SourceEmailID, utf8.RuneCountInString(*body.SourceEmailID), 64, false))
+		}
+	}
+	return
+}
+
+// ValidateGoogleSitelinkInputRequestBody runs the validations defined on
+// google-sitelink-input
+func ValidateGoogleSitelinkInputRequestBody(body *GoogleSitelinkInputRequestBody) (err error) {
+	if utf8.RuneCountInString(body.Text) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", body.Text, utf8.RuneCountInString(body.Text), 100, false))
+	}
+	if body.Description1 != nil {
+		if utf8.RuneCountInString(*body.Description1) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.description1", *body.Description1, utf8.RuneCountInString(*body.Description1), 200, false))
+		}
+	}
+	if body.Description2 != nil {
+		if utf8.RuneCountInString(*body.Description2) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.description2", *body.Description2, utf8.RuneCountInString(*body.Description2), 200, false))
+		}
+	}
+	if utf8.RuneCountInString(body.FinalURL) > 2084 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.final_url", body.FinalURL, utf8.RuneCountInString(body.FinalURL), 2084, false))
+	}
+	return
+}
+
+// validateGoogleSitelinkInputRequestBody checks google-sitelink-input and
+// reports errors using the path supplied by its caller
+func validateGoogleSitelinkInputRequestBody(body *GoogleSitelinkInputRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.Text) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", body.Text, utf8.RuneCountInString(body.Text), 100, false))
+	}
+	if body.Description1 != nil {
+		if utf8.RuneCountInString(*body.Description1) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".description1", *body.Description1, utf8.RuneCountInString(*body.Description1), 200, false))
+		}
+	}
+	if body.Description2 != nil {
+		if utf8.RuneCountInString(*body.Description2) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".description2", *body.Description2, utf8.RuneCountInString(*body.Description2), 200, false))
+		}
+	}
+	if utf8.RuneCountInString(body.FinalURL) > 2084 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".final_url", body.FinalURL, utf8.RuneCountInString(body.FinalURL), 2084, false))
+	}
+	return
+}
+
+// ValidateGoogleStructuredSnippetInputRequestBody runs the validations defined
+// on google-structured-snippet-input
+func ValidateGoogleStructuredSnippetInputRequestBody(body *GoogleStructuredSnippetInputRequestBody) (err error) {
+	if body.Values == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("values", "body"))
+	}
+	if utf8.RuneCountInString(body.Header) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.header", body.Header, utf8.RuneCountInString(body.Header), 100, false))
+	}
+	if len(body.Values) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.values", body.Values, len(body.Values), 10, false))
+	}
+	for _, e := range body.Values {
+		if utf8.RuneCountInString(e) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.values[*]", e, utf8.RuneCountInString(e), 100, false))
+		}
+	}
+	return
+}
+
+// validateGoogleStructuredSnippetInputRequestBody checks
+// google-structured-snippet-input and reports errors using the path supplied
+// by its caller
+func validateGoogleStructuredSnippetInputRequestBody(body *GoogleStructuredSnippetInputRequestBody, path string) (err error) {
+	if body.Values == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("values", path))
+	}
+	if utf8.RuneCountInString(body.Header) > 100 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".header", body.Header, utf8.RuneCountInString(body.Header), 100, false))
+	}
+	if len(body.Values) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".values", body.Values, len(body.Values), 10, false))
+	}
+	for _, e := range body.Values {
+		if utf8.RuneCountInString(e) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".values[*]", e, utf8.RuneCountInString(e), 100, false))
 		}
 	}
 	return
