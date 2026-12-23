@@ -585,9 +585,12 @@ the dispatcher boundary.
 
 ## Audience insights read (`audience.go`, LFXV2-2665)
 
-`GetAudienceInsights(ctx, accountID, window, campaignIDs)` issues, per breakdown,
+`GetAudienceInsights(ctx, accountID, window, campaignIDs, dimensions...)` issues, per breakdown,
 `GET /act_<id>/insights?level=campaign&fields=campaign_id,impressions,clicks,spend,account_currency&breakdowns=<b>&date_preset=<p>&filtering=[{"field":"campaign.id","operator":"IN","value":[<ids>]}]&limit=500`
-with `<b>` = `age,gender` then `publisher_platform,platform_position`. The window uses the
+with `<b>` = `age,gender` then `publisher_platform,platform_position` when no dimension is named. Named dimensions
+(#1003) are read instead, in order: also `country`, `region`, `device` (`device_platform`; Meta's reference says
+`impression_device` cannot be requested by itself) and `hour` (`hourly_stats_aggregated_by_advertiser_time_zone`). Those four
+set `Value`. An unknown or repeated token is `ErrAudienceDimensionInvalid` before any request. The window uses the
 metrics read's `datePresetFor` map (Meta resolves it in the account's timezone). Before any
 request: `ValidateAccountID`, a non-empty scope of canonical ids (`ErrAudienceScopeInvalid`),
 de-duplicated, at most `MaxAudienceCampaigns` (250, a local URL bound — not a documented Meta
@@ -599,14 +602,15 @@ at ANY level under the decoder's own folding (case, KELVIN SIGN → `k`, LONG S 
 malformed UTF-8 and unpaired surrogates — so `{"data":[…],"data":[]}` or `"Data":[]` cannot read as
 Meta's authoritative empty answer, and a repeated `paging` cannot end the walk early. Every row is
 then checked: `campaign_id` in the requested scope, `account_currency` a consistent
-ISO 4217 code, each breakdown value present and matching `^[A-Za-z0-9][A-Za-z0-9_+\-]{0,63}$`
+ISO 4217 code, each breakdown value present and matching `^[A-Za-z0-9][A-Za-z0-9_+\-]{0,63}$`, or for a region any printable
+name of at most 200 bytes without angle brackets, or for an hour `HH:00:00 - HH:59:59`
 (kept verbatim, else the read fails — values never echoed), no repeated (campaign, segment),
 counters via `parseMetricInt`/`parseSpendMicros` (spend → micros, the helper the metrics read
 now shares). The counters are decoded RAW: an ABSENT `impressions`/`clicks`/`spend` is a measured
 0, as in the metrics read (Meta omits zero counters), but an explicit JSON `null` or a non-string
 value fails the read rather than publishing an authoritative zero. Rows are summed per segment
 across campaigns with an overflow check; CTR is computed after aggregation; order is impressions
-descending then values. Any failure — including either breakdown's — returns no rows. No
+descending then values. Any failure — including any one breakdown's — returns no rows. No
 conversions: Meta has no scalar conversions metric (the campaign metrics read takes them from a
 recorded event's action type; see below).
 

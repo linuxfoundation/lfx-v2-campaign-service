@@ -9525,19 +9525,30 @@ func DecodeGetMetaAdsAudienceRequest(mux goahttp.Muxer, decoder func(*http.Reque
 		var (
 			projectID   string
 			window      *string
+			dimensions  []string
 			bearerToken *string
 			err         error
 
 			params = mux.Vars(r)
 		)
 		projectID = params["project_id"]
-		windowRaw := r.URL.Query().Get("window")
+		qp := r.URL.Query()
+		windowRaw := qp.Get("window")
 		if windowRaw != "" {
 			window = &windowRaw
 		}
 		if window != nil {
 			if !(*window == "today" || *window == "yesterday" || *window == "last_7_days" || *window == "last_14_days" || *window == "last_30_days" || *window == "this_month" || *window == "last_month") {
 				err = goa.MergeErrors(err, goa.InvalidEnumValueError("window", *window, []any{"today", "yesterday", "last_7_days", "last_14_days", "last_30_days", "this_month", "last_month"}))
+			}
+		}
+		dimensions = qp["dimensions"]
+		if len(dimensions) > 3 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
+		}
+		for _, e := range dimensions {
+			if !(e == "age_gender" || e == "placement" || e == "country" || e == "region" || e == "device" || e == "hour") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"age_gender", "placement", "country", "region", "device", "hour"}))
 			}
 		}
 		bearerTokenRaw := r.Header.Get("Authorization")
@@ -9547,7 +9558,7 @@ func DecodeGetMetaAdsAudienceRequest(mux goahttp.Muxer, decoder func(*http.Reque
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetMetaAdsAudiencePayload(projectID, window, bearerToken)
+		payload = NewGetMetaAdsAudiencePayload(projectID, window, dimensions, bearerToken)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -15843,6 +15854,7 @@ func marshalLfxv2campaignserviceconnectionsMetaAdsAudienceBucketToMetaAdsAudienc
 		Gender:            v.Gender,
 		PublisherPlatform: v.PublisherPlatform,
 		PlatformPosition:  v.PlatformPosition,
+		Value:             v.Value,
 		Impressions:       v.Impressions,
 		Clicks:            v.Clicks,
 		CostMicros:        v.CostMicros,

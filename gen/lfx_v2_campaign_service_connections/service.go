@@ -466,17 +466,18 @@ type Service interface {
 	// an unusable or repeated id, any partial error) is 503 with nothing partial.
 	// A pure read: nothing is persisted.
 	ListMicrosoftAdsConversionGoals(context.Context, *ListMicrosoftAdsConversionGoalsPayload) (res *MicrosoftAdsConversionGoals, err error)
-	// Read Meta audience insights — age and gender (one combined breakdown) and
-	// placement (publisher_platform and platform_position) — for this project's
-	// own campaigns, live from the Meta Marketing API Insights edge of the
-	// connected ad account. Scoped to the campaigns this service holds for the
-	// project, NOT to the ad account: the request filters on those campaign ids
-	// and every returned row is checked against them, because the account is
-	// shared across foundations. A pure read-through; nothing is persisted. A
-	// project with no Meta campaigns of its own receives an empty `buckets` array
-	// and Meta is not contacted. Both breakdowns must load or the request fails
-	// (503): each covers the same traffic independently, and one presented without
-	// the other is a partial picture. Spend is in the account's own currency
+	// Read Meta audience insights — by default age and gender (one combined
+	// breakdown) and placement (publisher_platform and platform_position);
+	// `dimensions` picks the breakdowns instead (#1003) — for this project's own
+	// campaigns, live from the Meta Marketing API Insights edge of the connected
+	// ad account. Scoped to the campaigns this service holds for the project, NOT
+	// to the ad account: the request filters on those campaign ids and every
+	// returned row is checked against them, because the account is shared across
+	// foundations. A pure read-through; nothing is persisted. A project with no
+	// Meta campaigns of its own receives an empty `buckets` array and Meta is not
+	// contacted. Every breakdown read must load or the request fails (503): each
+	// covers the same traffic independently, and one presented without the others
+	// is a partial picture. Spend is in the account's own currency
 	// (`account_currency`); no FX conversion is performed. There is no conversions
 	// counter: Meta reports conversions only as per-action-type entries, not as
 	// one scalar.
@@ -1920,6 +1921,12 @@ type GetMetaAdsAudiencePayload struct {
 	ProjectID string
 	// Platform-agnostic reporting window; defaults to last_30_days when omitted
 	Window *string
+	// The breakdowns to read, 1 to 3 distinct values; repeat the parameter for
+	// several. The buckets come back grouped by dimension in this order. Omitted
+	// means age_gender, placement. An empty, repeated or unknown value, or more
+	// than 3, is 400 before any credential is looked up. hour is the hour of the
+	// day in the ad account's time zone, summed over the window.
+	Dimensions []string
 }
 
 // GetMetaAdsPayload is the payload type of the
@@ -3463,10 +3470,11 @@ type MarketingEmail struct {
 type MetaAdsAudience struct {
 	// The reporting window these counters cover
 	Window string
-	// Every bucket across both breakdowns, discriminated by `dimension`. Ordered
-	// by dimension (age_gender, then placement) then impressions descending.
+	// Every bucket across the breakdowns read, discriminated by `dimension`.
+	// Ordered by dimension (the requested `dimensions` order; age_gender, then
+	// placement, by default) then impressions descending.
 	Buckets []*MetaAdsAudienceBucket
-	// How many buckets are in `buckets`, across both dimensions. Each dimension
+	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing any counter across
 	// dimensions double-counts it — total within one dimension only.
 	BucketCount int
@@ -3477,7 +3485,8 @@ type MetaAdsAudience struct {
 
 type MetaAdsAudienceBucket struct {
 	// Which breakdown this bucket belongs to: age_gender (Meta's combined
-	// age,gender breakdown) or placement (publisher_platform,platform_position)
+	// age,gender breakdown) placement (publisher_platform,platform_position),
+	// country, region, device (Meta's device_platform) or hour (hour of day)
 	Dimension string
 	// Meta's age bucket, verbatim (e.g. 25-34, 65+, Unknown). Present only on
 	// age_gender buckets.
@@ -3491,6 +3500,11 @@ type MetaAdsAudienceBucket struct {
 	// Meta's placement within the publisher platform, verbatim (e.g. feed,
 	// instagram_stories). Present only on placement buckets.
 	PlatformPosition *string
+	// The segment of a country, region, device or hour bucket (#1003), verbatim
+	// from Meta: a country code, a region name, a device platform (e.g.
+	// mobile_app, desktop), or an hour of the day in the ad account's time zone
+	// (e.g. 09:00:00 - 09:59:59). Present only on those buckets.
+	Value *string
 	// Impressions over the window
 	Impressions int64
 	// Clicks over the window

@@ -17,8 +17,9 @@ var (
 	metaAudienceDimensionFields = map[string][]string{
 		"age_gender": {"age", "gender"},
 		"placement":  {"publisher_platform", "platform_position"},
+		"country":    {"value"},
 	}
-	metaAudienceDimensionRank = map[string]int{"age_gender": 0, "placement": 1}
+	metaAudienceDimensionRank = map[string]int{"age_gender": 0, "placement": 1, "country": 2}
 )
 
 // publishedSpecs are every generated OpenAPI document — v2 and v3, in gen/ and in the kodata copy
