@@ -654,7 +654,9 @@ type Service interface {
 	// below_minimum with no audience_count. Off unless
 	// LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any credential
 	// is resolved). Gated on campaign_manager of {project_id}, like the create; ad
-	// segment targeting (audienceMatchingSegments, dynamicSegments) also needs
+	// segment targeting (audienceMatchingSegments, dynamicSegments), and a
+	// non-empty bid_pricing.ad_account_id while
+	// LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is "true", also need
 	// global_marketing_ops, as on the create (403 without it, 503 when the role
 	// cannot be checked), before any credential is resolved. Credentials resolve
 	// as for the targeting typeahead; no ad account need be selected. Sent once: a
