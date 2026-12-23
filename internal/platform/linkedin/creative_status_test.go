@@ -185,7 +185,6 @@ func TestActivateCampaignAndCreativesHolding_RefusesBeforeAnyWrite(t *testing.T)
 		want   error
 	}{
 		"held is active":      {map[string]string{"901": "ACTIVE", "campaign:901": "777"}, []string{"901"}, ErrHeldCreativeActive},
-		"held under another":  {map[string]string{"901": "PAUSED", "campaign:901": "778"}, []string{"901"}, ErrHeldCreativeNotInCampaign},
 		"every creative held": {map[string]string{"900": "PAUSED", "901": "PAUSED", "campaign:900": "777", "campaign:901": "777"}, []string{"900", "901"}, ErrAllCreativesHeld},
 		"held status unknown": {map[string]string{"901": "", "campaign:901": "777"}, []string{"901"}, nil},
 	} {

@@ -134,8 +134,6 @@ func linkedInHeldActivateErr(err error) error {
 	switch {
 	case errors.Is(err, linkedin.ErrHeldCreativeActive):
 		return fmt.Errorf("%w: %w", domain.ErrLinkedInHeldCreativeActive, err)
-	case errors.Is(err, linkedin.ErrHeldCreativeNotInCampaign):
-		return fmt.Errorf("%w: %w", domain.ErrLinkedInCreativeNotInCampaign, err)
 	case errors.Is(err, linkedin.ErrAllCreativesHeld):
 		return fmt.Errorf("%w: %w", domain.ErrLinkedInAllCreativesHeld, err)
 	}

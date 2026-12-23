@@ -686,7 +686,6 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		"reddit held under another campaign": {fmt.Errorf("verify: %w", domain.ErrRedditEntityNotInCampaign), 409, "is reported by Reddit under another campaign, so its pause cannot be confirmed; nothing was changed"},
 		// The LinkedIn sibling (cs#982), mapped by the same toggle.
 		"linkedin held creative active": {fmt.Errorf("verify: %w", domain.ErrLinkedInHeldCreativeActive), 409, "a creative of this campaign is recorded as deliberately paused, but LinkedIn reports it ACTIVE"},
-		"linkedin held under another":   {fmt.Errorf("verify: %w", domain.ErrLinkedInCreativeNotInCampaign), 409, "is reported by LinkedIn under another campaign, so its pause cannot be confirmed; nothing was changed"},
 		"linkedin every creative held":  {fmt.Errorf("verify: %w", domain.ErrLinkedInAllCreativesHeld), 409, "every creative of this campaign is deliberately paused"},
 	} {
 		t.Run(name, func(t *testing.T) {

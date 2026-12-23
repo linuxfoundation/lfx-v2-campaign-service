@@ -582,10 +582,11 @@ type Service interface {
 	// toggle-linkedin-creative-status, which are left as they are while the rest
 	// and the campaign are activated. Each held one is READ first and nothing is
 	// written unless LinkedIn reports it not serving (PAUSED, DRAFT, or
-	// archived/cancelled/removed): one LinkedIn reports ACTIVE is 409, one
-	// reported under another campaign is 409, a campaign whose every creative is
-	// held is 409 (resume one first), and an unreadable one is 503 with the
-	// campaign not modified. PAUSE cascades to every entity as before.
+	// archived/cancelled/removed): one LinkedIn reports ACTIVE is 409, one whose
+	// own read reports another campaign is left as it is (not lifted), a campaign
+	// whose every creative is held is 409 (resume one first), and an unreadable
+	// one is 503 with the campaign not modified. PAUSE cascades to every entity as
+	// before.
 	ToggleCampaignStatus(context.Context, *ToggleCampaignStatusPayload) (res *Campaign, err error)
 	// Change how much a campaign may spend, on its ad platform, then persist the
 	// new amount. A MUTATION on a live paid campaign, dispatched to the platform

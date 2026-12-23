@@ -116,13 +116,34 @@ func TestLinkedInCreativeStatus_PauseSendsOneWriteAfterTheRead(t *testing.T) {
 	d := liCreativeDispatcher(t, api)
 	hooked := 0
 	res, err := d.ToggleLinkedInCreativeStatus(context.Background(), "proj", model.ProviderLinkedInAds, liCreativeRow(""), "901", "PAUSED",
-		func(context.Context) error { hooked++; return nil })
+		func(context.Context) error {
+			hooked++
+			// The record is written AFTER the read and BEFORE the write.
+			if writes, _, gets := api.snapshot(); len(writes) != 0 || gets != 1 {
+				t.Errorf("beforeWrite ran with writes=%v gets=%d, want none sent and one read", writes, gets)
+			}
+			return nil
+		})
 	if err != nil {
 		t.Fatalf("toggle: %v", err)
 	}
 	writes, _, gets := api.snapshot()
 	if res.Outcome != model.MetaAdSetApplied || res.PreviousStatus != "ACTIVE" || hooked != 1 || gets != 1 || len(writes) != 1 || writes[0] != "901=PAUSED" {
 		t.Fatalf("outcome=%s previous=%s hooked=%d gets=%d writes=%v", res.Outcome, res.PreviousStatus, hooked, gets, writes)
+	}
+}
+
+func TestLinkedInCreativeStatus_BeforeWriteFailureSendsNothing(t *testing.T) {
+	api := &liCreativeAPI{creatives: map[string][2]string{"901": {"777", "ACTIVE"}}}
+	d := liCreativeDispatcher(t, api)
+	hookErr := errors.New("record write failed")
+	_, err := d.ToggleLinkedInCreativeStatus(context.Background(), "proj", model.ProviderLinkedInAds, liCreativeRow(""), "901", "PAUSED",
+		func(context.Context) error { return hookErr })
+	if !errors.Is(err, hookErr) {
+		t.Fatalf("err = %v, want the hook's error", err)
+	}
+	if writes, _, _ := api.snapshot(); len(writes) != 0 {
+		t.Fatalf("writes = %v, want none after a failed record", writes)
 	}
 }
 
@@ -225,8 +246,8 @@ func TestLinkedInToggleStatus_ResumeKeepsDeliberatePause(t *testing.T) {
 	}
 }
 
-// TestLinkedInToggleStatus_HeldRefusalsWriteNothing: a held creative ACTIVE on LinkedIn, under
-// another campaign, or every creative held, refuses the resume before any write.
+// TestLinkedInToggleStatus_HeldRefusalsWriteNothing: a held creative ACTIVE on LinkedIn, or every
+// creative held, refuses the resume before any write.
 func TestLinkedInToggleStatus_HeldRefusalsWriteNothing(t *testing.T) {
 	for name, tc := range map[string]struct {
 		creatives map[string][2]string
@@ -235,17 +256,10 @@ func TestLinkedInToggleStatus_HeldRefusalsWriteNothing(t *testing.T) {
 	}{
 		"held is active": {map[string][2]string{"900": {"777", "PAUSED"}, "901": {"777", "ACTIVE"}}, `["901"]`, domain.ErrLinkedInHeldCreativeActive},
 		"all held":       {map[string][2]string{"900": {"777", "PAUSED"}, "901": {"777", "PAUSED"}}, `["900","901"]`, domain.ErrLinkedInAllCreativesHeld},
-		"held elsewhere": {map[string][2]string{"900": {"777", "PAUSED"}, "901": {"777", "PAUSED"}}, `["901"]`, domain.ErrLinkedInCreativeNotInCampaign},
 	} {
 		t.Run(name, func(t *testing.T) {
 			api := &liCreativeAPI{creatives: tc.creatives}
-			srvURL := api.start(t)
-			if name == "held elsewhere" {
-				// The finder lists 901 under 777, but its own read reports another campaign.
-				srvURL = liMisreportingServer(t, api)
-			}
-			d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{},
-				linkedin.WithBaseURL(srvURL), linkedin.WithClock(liScheduleNow))
+			d := liCreativeDispatcher(t, api)
 			row := liCreativeRow(`{"accountId":"123456789","campaignId":"777","userPausedCreativeIds":` + tc.held + `}`)
 			err := d.ToggleStatus(context.Background(), "proj", model.ProviderLinkedInAds, row, model.CampaignRunActive)
 			if !errors.Is(err, tc.want) {
@@ -256,6 +270,23 @@ func TestLinkedInToggleStatus_HeldRefusalsWriteNothing(t *testing.T) {
 				t.Fatalf("writes = %v, campaign writes = %v, want none", writes, campaignWrites)
 			}
 		})
+	}
+}
+
+// TestLinkedInToggleStatus_HeldElsewhereIsLeftAlone: a held creative whose own read reports another
+// campaign neither blocks the resume (the creative lever refuses it too, so a refusal here could
+// never be cleared) nor is lifted.
+func TestLinkedInToggleStatus_HeldElsewhereIsLeftAlone(t *testing.T) {
+	api := &liCreativeAPI{creatives: map[string][2]string{"900": {"777", "PAUSED"}, "901": {"777", "PAUSED"}}}
+	d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{},
+		linkedin.WithBaseURL(liMisreportingServer(t, api)), linkedin.WithClock(liScheduleNow))
+	row := liCreativeRow(`{"accountId":"123456789","campaignId":"777","userPausedCreativeIds":["901"]}`)
+	if err := d.ToggleStatus(context.Background(), "proj", model.ProviderLinkedInAds, row, model.CampaignRunActive); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	writes, campaignWrites, _ := api.snapshot()
+	if strings.Join(writes, ",") != "900=ACTIVE" || strings.Join(campaignWrites, ",") != "ACTIVE" {
+		t.Fatalf("creative writes = %v, campaign writes = %v; want only 900 lifted, then the campaign", writes, campaignWrites)
 	}
 }
 

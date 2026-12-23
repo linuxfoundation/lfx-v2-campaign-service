@@ -57,11 +57,6 @@ var ErrCreativeUnreadable = errors.New("linkedin: the creative could not be read
 // a read before any write.
 var ErrHeldCreativeActive = errors.New("linkedin: a deliberately paused creative of the campaign is ACTIVE on LinkedIn")
 
-// ErrHeldCreativeNotInCampaign refuses a campaign ACTIVATE because a creative the row holds as
-// deliberately paused is reported under another campaign, so its pause cannot be confirmed.
-// Decided by a read before any write.
-var ErrHeldCreativeNotInCampaign = errors.New("linkedin: a deliberately paused creative is reported under another campaign")
-
 // ErrAllCreativesHeld refuses a campaign ACTIVATE whose every creative is held as deliberately
 // paused: the campaign would be ACTIVE with nothing to serve. Decided before any write.
 var ErrAllCreativesHeld = errors.New("linkedin: every creative of the campaign is deliberately paused")
@@ -200,9 +195,12 @@ func heldCreativeCanStay(status string) bool {
 // cascade never addresses it.
 //
 // The record is this service's, not LinkedIn's, so before ANY write each held creative the finder
-// lists is READ: one reported under another campaign is ErrHeldCreativeNotInCampaign, one ACTIVE on
-// LinkedIn (its pause never applied, or it was resumed in Campaign Manager) is ErrHeldCreativeActive,
-// and a failed read or an unrecognised status is an ordinary error. A campaign whose every creative
+// lists is READ: one ACTIVE on LinkedIn (its pause never applied, or it was resumed in Campaign
+// Manager) is ErrHeldCreativeActive, and a failed read or an unrecognised status is an ordinary
+// error. One whose own read reports another campaign is left as it is and not checked further, as
+// a held id the finder does not list is: it is not lifted, and its read says it does not serve
+// under this campaign. Refusing instead would leave the record impossible to clear, since the
+// creative lever refuses a creative reported under another campaign too. A campaign whose every creative
 // is held is ErrAllCreativesHeld. All of those are decided with nothing written.
 func (c *Client) ActivateCampaignAndCreativesHolding(ctx context.Context, campaignID string, held []string) error {
 	campaignID, err := c.validateToggleInput(campaignID, StatusActive)
@@ -244,7 +242,7 @@ func (c *Client) ActivateCampaignAndCreativesHolding(ctx context.Context, campai
 			return fmt.Errorf("linkedin: verify held creative %s before activating campaign %s (nothing was changed): %w", id, campaignID, rerr)
 		}
 		if st.CampaignID != campaignID {
-			return fmt.Errorf("%w: creative %s is reported under campaign %q, not %s; nothing was changed", ErrHeldCreativeNotInCampaign, id, st.CampaignID, campaignID)
+			continue // not this campaign's by its own read: left as it is, never lifted
 		}
 		switch {
 		case heldCreativeCanStay(st.IntendedStatus):

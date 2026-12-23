@@ -922,8 +922,7 @@ var (
 
 	// ErrLinkedInCreativeNotInCampaign indicates LinkedIn reports the creative under another
 	// campaign than the row's. Decided by a read BEFORE any write, so nothing was changed; mapped to
-	// 409 (cs#982). A campaign ACTIVATE whose held creative LinkedIn reports elsewhere is refused
-	// with it too.
+	// 409 (cs#982).
 	ErrLinkedInCreativeNotInCampaign = errors.New("linkedin does not report the creative under this campaign")
 
 	// ErrLinkedInCreativeUnwritable indicates the creative is archived, cancelled, pending deletion

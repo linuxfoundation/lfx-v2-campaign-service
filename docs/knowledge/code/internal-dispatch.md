@@ -6724,6 +6724,6 @@ an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
 
 `ToggleStatus` ACTIVE honours the record: when the row's `userPausedCreativeIds` is not empty
 (`linkedInHeldCreatives`) it calls `ActivateCampaignAndCreativesHolding`, and
-`linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive`,
-`ErrLinkedInCreativeNotInCampaign` and `ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
+`linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
+`ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
 creative as before.

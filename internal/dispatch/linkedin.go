@@ -1518,9 +1518,9 @@ func (d *LinkedInDispatcher) ToggleStatus(ctx context.Context, projectID string,
 		}
 	}
 	if uerr := update(ctx, campaign.PlatformCampaignID, liStatus); uerr != nil {
-		// A held creative ACTIVE on LinkedIn, reported under another campaign, or every creative
-		// held (cs#982): decided by reads before any write, so nothing changed.
-		if errors.Is(uerr, domain.ErrLinkedInHeldCreativeActive) || errors.Is(uerr, domain.ErrLinkedInCreativeNotInCampaign) || errors.Is(uerr, domain.ErrLinkedInAllCreativesHeld) {
+		// A held creative ACTIVE on LinkedIn, or every creative held (cs#982): decided by reads
+		// before any write, so nothing changed.
+		if errors.Is(uerr, domain.ErrLinkedInHeldCreativeActive) || errors.Is(uerr, domain.ErrLinkedInAllCreativesHeld) {
 			return uerr
 		}
 		// An activate refused up front because the campaign has no servable creatives is a

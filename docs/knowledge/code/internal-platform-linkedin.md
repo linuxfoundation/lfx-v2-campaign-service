@@ -1731,8 +1731,8 @@ the group's name. Not probed live.
 (`withSendOnce`): LinkedIn's in-review 400 (`isInReviewPauseRejection`) is `ErrCreativeInReview`, any
 other 400/422 `ErrCreativeStatusRefused`, an ambiguous outcome `IsOutcomeUnconfirmed`.
 `ActivateCampaignAndCreativesHolding` is the ACTIVATE cascade for a row holding deliberately paused
-creatives: it discovers the campaign's creatives, reads each held one first (under another campaign
-`ErrHeldCreativeNotInCampaign`; ACTIVE `ErrHeldCreativeActive`; PAUSED, DRAFT or a terminal status
-may stay), refuses a campaign whose every creative is held (`ErrAllCreativesHeld`), then lifts the
+creatives: it discovers the campaign's creatives, reads each held one first (ACTIVE
+`ErrHeldCreativeActive`; PAUSED, DRAFT, a terminal status, or a read reporting another campaign is
+left as it is, so the record can always be cleared), refuses a campaign whose every creative is held (`ErrAllCreativesHeld`), then lifts the
 rest (`applyCreativesStatus`, the loop `updateCreativesStatus` now shares) and the campaign last.
 Not probed live.
