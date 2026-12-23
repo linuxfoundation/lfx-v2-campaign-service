@@ -3449,7 +3449,10 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 		window = &w
 		rows, lerr = client.ListAccountCampaignsInWindow(ctx, accountID, w)
 	} else {
-		rows, lerr = client.ListAccountCampaignsIn(ctx, accountID, days, only)
+		// Reported too (#789): the rule engine paces over the days this read covered.
+		w := client.MonitorWindow(days)
+		window = &w
+		rows, lerr = client.ListAccountCampaignsInWindowFor(ctx, accountID, w, only)
 	}
 	if lerr != nil {
 		return nil, lerr
@@ -3476,10 +3479,10 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 			SearchImpressionShare:           r.SearchImpressionShare,
 			SearchBudgetLostImpressionShare: r.SearchBudgetLostImpressionShare,
 			SearchRankLostImpressionShare:   r.SearchRankLostImpressionShare,
-			// Google Ads campaigns read by this port are not schedule-bound the way
-			// LinkedIn/Meta/Reddit's are (see model.AccountCampaignMetrics.PacingUnknown's
-			// doc comment); StartDate/EndDate are left empty and PacingUnknown false —
-			// monitor_google.go's pacing formula does not consult flight dates at all.
+			// #932: the campaign's own flight, account-local YYYY-MM-DD, "" when Google sent
+			// none. EvaluateGoogleMonitor clips the pacing window to it (#789).
+			StartDate:   r.StartDate,
+			EndDate:     r.EndDate,
 			FetchFailed: r.FetchFailed,
 			CampaignURL: buildGoogleAdsCampaignURL(r.CampaignID),
 		})
