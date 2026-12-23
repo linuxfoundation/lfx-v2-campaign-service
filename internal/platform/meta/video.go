@@ -228,7 +228,9 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, upload
 			if ctx.Err() != nil {
 				return nil, fmt.Errorf("meta video upload cut short (caller context done): %w", ctx.Err())
 			}
-			if createOutcomeAmbiguous(err) {
+			// The stricter classifier: an accepted upload always creates a new video, so a transient
+			// 400 (code 1 or 2, is_transient) may have left one and is not "NOT uploaded".
+			if ClassifyAdSetWrite(err) == AdSetWriteUnconfirmed {
 				p.err = &videoStageError{ambiguous: true, msg: fmt.Sprintf("video upload outcome UNCONFIRMED (an unused video may exist in the ad account library): %s", truncateErr(err, 300))}
 			} else {
 				p.err = &videoStageError{msg: fmt.Sprintf("video NOT uploaded: %s", truncateErr(err, 300))}
@@ -394,13 +396,14 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, upload
 		}
 	}
 	imageUploads.Wait()
-	if len(ownImage) > 0 && ctx.Err() != nil {
-		return nil, fmt.Errorf("meta video thumbnail upload cut short (caller context done): %w", ctx.Err())
-	}
 	for _, i := range ownImage {
 		v := out[i]
 		v.imageHash, v.imageErr = hashes[i], imageErrs[i]
 		out[i] = v
+	}
+	if len(ownImage) > 0 && ctx.Err() != nil {
+		// With out, so AddAd can tell whether the image may have been uploaded.
+		return out, fmt.Errorf("meta video thumbnail upload cut short (caller context done): %w", ctx.Err())
 	}
 	return out, nil
 }

@@ -323,6 +323,9 @@ type Client struct {
 	// fields only so a test can shrink them.
 	videoWaitReserve time.Duration
 	videoAdReserve   time.Duration
+	// imageUploadRetries is how many times a throttled /adimages upload is sent again: retryMax,
+	// or none with WithSingleImageUpload.
+	imageUploadRetries int
 }
 
 // Option customizes a Client.
@@ -434,6 +437,8 @@ func NewClient(creds Credentials, account AccountConfig, opts ...Option) *Client
 		videoReadyWait:    defaultVideoReadyWait,
 		videoWaitReserve:  videoDeadlineReserve,
 		videoAdReserve:    videoAdReserve,
+
+		imageUploadRetries: retryMax,
 	}
 	for _, o := range opts {
 		o(c)
@@ -914,8 +919,8 @@ func (e *APIError) copyEnvelope(g *graphError) {
 	e.ErrorSubcode = g.ErrorSubcode
 	e.blameFields = g.blameFieldSpecs()
 	e.IsTransient = g.IsTransient
-	// Only an envelope the identity check accepted counts as read (see do() and uploadVideo); the
-	// /adimages upload path never sets trusted, and nothing there consults this field.
+	// Only an envelope the identity check accepted counts as read (see do(), uploadVideo and
+	// uploadImageAttempt).
 	e.EnvelopeParsed = g.trusted
 }
 
@@ -937,7 +942,7 @@ type graphError struct {
 	// IsTransient is Graph's own "retrying may succeed" flag. Read only to CLASSIFY a write.
 	IsTransient bool `json:"is_transient"`
 	// trusted records that the raw body this envelope was decoded from passed
-	// identityjson.Check. Set by do(), never decoded.
+	// identityjson.Check. Set by do() and the two uploads, never decoded.
 	trusted bool
 }
 
@@ -3121,9 +3126,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// input ordering — a surprising mismatch. A partially-specified variant is a
 	// caller error, so fail fast (consistent with every other up-front check here).
 	for i, v := range in.Variants {
-		needsText := !carousel || i == 0
-		if (needsText && strings.TrimSpace(v.PrimaryText) == "") || strings.TrimSpace(v.Headline) == "" {
-			return nil, domain.PreflightRefusalf("variant %d must have non-empty primary text and headline", i+1)
+		if err := checkVariantText(i, v, !carousel || i == 0); err != nil {
+			return nil, err
 		}
 	}
 	validVariants := in.Variants
@@ -3133,36 +3137,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// rejected at (non-fatal) creative creation — after the paid campaign/ad-set
 	// already exist — leaving an orphaned campaign with no ads. Fail fast instead.
 	for i, v := range validVariants {
-		if n := utf8.RuneCountInString(v.PrimaryText); n > maxPrimaryTextChars {
-			return nil, domain.PreflightRefusalf("variant %d primary text is %d characters; Meta allows at most %d", i+1, n, maxPrimaryTextChars)
-		}
-		if n := utf8.RuneCountInString(v.Headline); n > maxHeadlineChars {
-			return nil, domain.PreflightRefusalf("variant %d headline is %d characters; Meta allows at most %d", i+1, n, maxHeadlineChars)
-		}
-		if n := utf8.RuneCountInString(v.Description); n > maxDescriptionChars {
-			return nil, domain.PreflightRefusalf("variant %d description is %d characters; Meta allows at most %d", i+1, n, maxDescriptionChars)
-		}
-		// The ad-creative NAME is composed as "<EventName> - Variant N" and Meta caps
-		// ad-creative names at maxCreativeNameChars. Validate the COMPOSED name up
-		// front too — a long EventName would otherwise pass the copy checks, create
-		// the campaign + ad set, then fail at every creative (orphaning both).
-		creativeName := fmt.Sprintf("%s - Variant %d", strings.TrimSpace(in.EventName), i+1)
-		if n := utf8.RuneCountInString(creativeName); n > maxCreativeNameChars {
-			return nil, domain.PreflightRefusalf("variant %d ad-creative name is %d characters; Meta allows at most %d (shorten the event name)", i+1, n, maxCreativeNameChars)
-		}
-		// The OPTIONAL creative image is validated here, with the rest of the
-		// deterministic per-variant checks, so a malformed URL — or a variant naming
-		// BOTH an image URL and an image asset — fails before any paid resource
-		// exists rather than at the non-fatal per-variant creative create.
-		if err := validateVariantImage(v); err != nil {
-			return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
-		}
-		// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
-		if err := ValidateVideoVariant(i, v); err != nil {
+		if err := checkVariantLimits(i, v, in.EventName, in.LeadFormID); err != nil {
 			return nil, err
-		}
-		if variantHasVideo(v) && strings.TrimSpace(in.LeadFormID) != "" {
-			return nil, videoVariantInvalid(i, "a video variant cannot be combined with leadFormId; video lead ads are not supported")
 		}
 	}
 
@@ -4575,7 +4551,7 @@ func (c *Client) uploadImage(ctx context.Context, image []byte, contentType stri
 
 	for attempt := 0; ; attempt++ {
 		hash, retryIn, rerr := c.uploadImageAttempt(ctx, path, prefix, image, suffix, contentTypeHeader, attempt)
-		if retryIn < 0 || attempt >= retryMax {
+		if retryIn < 0 || attempt >= c.imageUploadRetries {
 			return hash, rerr
 		}
 		if serr := c.sleepFn(ctx, retryIn); serr != nil {
@@ -4727,7 +4703,9 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 		// cannot cover it: a code-4 throttle arrives as a 400.
 		case json.Unmarshal(raw, &env) == nil && env.Error != nil:
 			// Through copyEnvelope like every do() path, so ErrorSubcode and the blamed
-			// fields survive the upload path too.
+			// fields survive the upload path too. Only a body identityjson accepts may read as a
+			// definite refusal (ClassifyAdSetWrite); the rest describes the failure as before.
+			env.Error.trusted = identityjson.Check(raw) == nil
 			apiErr.copyEnvelope(env.Error)
 			apiErr.Message = env.Error.Message
 			// What parsed is trusted to DESCRIBE the failure, but the body was still short:
@@ -4802,6 +4780,11 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBody)}
 	}
 
+	// Duplicate or case-folded keys decode last-wins, so an untrusted body could name another
+	// image's hash. It confirms nothing, as in uploadVideo.
+	if cerr := identityjson.Check(raw); cerr != nil {
+		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: cerr}
+	}
 	var out adImageUploadResponse
 	if uerr := json.Unmarshal(raw, &out); uerr != nil {
 		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("decode response: %w", uerr)}
@@ -4862,6 +4845,18 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 // the video's thumbnail (#1031), which prepareVideos already uploaded or failed to (video.imageHash,
 // video.imageErr); a failure is reported here as an upload-stage failure of this variant.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
+	creativeID, imageHash, err = c.createVariantCreative(ctx, in, variant, utmURL, i, uploads, video)
+	if err != nil {
+		return "", "", imageHash, err
+	}
+	// The creative was already created; return its id alongside an error so the (non-fatal) caller
+	// can record the orphaned creative rather than silently discarding it.
+	adID, err = c.createCreativeAd(ctx, in, adSetID, creativeID, i)
+	return adID, creativeID, imageHash, err
+}
+
+// createVariantCreative is createVariantAd's first half: the image and the adcreative.
+func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, variant AdVariant, utmURL string, i int, uploads *uploadCache, video preparedVideo) (creativeID, imageHash string, err error) {
 	if len(variant.ImageBytes) > 0 {
 		if video.videoID != "" {
 			imageHash, err = video.imageHash, video.imageErr
@@ -4877,7 +4872,7 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 			// generic "it may have been created — verify before recreating" wording would send
 			// an operator to look for an ad that certainly does not exist, and simultaneously
 			// tell them not to recreate the one thing that would make the variant run.
-			return "", "", "", &uploadStageError{variant: i + 1, err: err}
+			return "", "", &uploadStageError{variant: i + 1, err: err}
 		}
 	}
 
@@ -4907,36 +4902,102 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
 	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID != "")
 
-	var creativeResp createResponse
-	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody, &creativeResp); err != nil {
-		return "", "", imageHash, err
+	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
+	if err != nil {
+		return "", imageHash, err
 	}
-	if creativeResp.ID == "" {
+	if createdCreativeID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the creative but we
 		// couldn't read its id. Wrap as transportError so the caller classifies it
 		// as "may exist" (createOutcomeAmbiguous) rather than a definite failure.
-		return "", "", imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: fmt.Errorf("creative creation returned no ID")}
+		return "", imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: fmt.Errorf("creative creation returned no ID")}
 	}
+	return createdCreativeID, imageHash, nil
+}
 
-	var adResp createResponse
-	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/ads", map[string]any{
+// createCreativeAd is createVariantAd's second half: the PAUSED ad carrying creativeID.
+func (c *Client) createCreativeAd(ctx context.Context, in CampaignInput, adSetID, creativeID string, i int) (string, error) {
+	createdAdID, err := c.createForID(ctx, "/"+c.account.AccountID+"/ads", map[string]any{
 		"name":     fmt.Sprintf("%s - Ad %d", in.EventName, i+1),
 		"adset_id": adSetID,
-		"creative": map[string]any{"creative_id": creativeResp.ID},
+		"creative": map[string]any{"creative_id": creativeID},
 		"status":   "PAUSED",
-	}, &adResp); err != nil {
-		// The creative was already created; return its id alongside the error so
-		// the (non-fatal) caller can record the orphaned creative rather than
-		// silently discarding it.
-		return "", creativeResp.ID, imageHash, err
+	})
+	if err != nil {
+		return "", err
 	}
-	if adResp.ID == "" {
+	if createdAdID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the ad but we couldn't
 		// read its id. Wrap as transportError so the caller classifies it as "may
 		// exist" (createOutcomeAmbiguous) rather than a definite failure.
-		return "", creativeResp.ID, imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
+		return "", &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
 	}
-	return adResp.ID, creativeResp.ID, imageHash, nil
+	return createdAdID, nil
+}
+
+// createForID sends one create and returns the id Meta answered with ("" when it named none). The
+// 2xx body is checked as RAW BYTES first: a duplicated or case-folded "id" decodes last-wins, so it
+// could name another object, which the caller would then attach or activate. Such a body confirms
+// nothing, so it is a transportError (UNCONFIRMED).
+func (c *Client) createForID(ctx context.Context, path string, body map[string]any) (string, error) {
+	var raw json.RawMessage
+	if err := c.doCreate(ctx, path, body, &raw); err != nil {
+		return "", err
+	}
+	if err := identityjson.Check(raw); err != nil {
+		return "", &transportError{Method: http.MethodPost, Path: path, Err: err}
+	}
+	var resp createResponse
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return "", &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("decode response: %w", err)}
+	}
+	return resp.ID, nil
+}
+
+// checkVariantText refuses variant i (0-based) without a headline, or without primary text where
+// needsText (every variant but a carousel's later cards).
+func checkVariantText(i int, v AdVariant, needsText bool) error {
+	if (needsText && strings.TrimSpace(v.PrimaryText) == "") || strings.TrimSpace(v.Headline) == "" {
+		return domain.PreflightRefusalf("variant %d must have non-empty primary text and headline", i+1)
+	}
+	return nil
+}
+
+// checkVariantLimits is the rest of the pre-spend check of variant i (0-based), shared by the create
+// and by AddAd: Meta's copy and creative-name limits, and what its image or video may be.
+func checkVariantLimits(i int, v AdVariant, eventName, leadFormID string) error {
+	if n := utf8.RuneCountInString(v.PrimaryText); n > maxPrimaryTextChars {
+		return domain.PreflightRefusalf("variant %d primary text is %d characters; Meta allows at most %d", i+1, n, maxPrimaryTextChars)
+	}
+	if n := utf8.RuneCountInString(v.Headline); n > maxHeadlineChars {
+		return domain.PreflightRefusalf("variant %d headline is %d characters; Meta allows at most %d", i+1, n, maxHeadlineChars)
+	}
+	if n := utf8.RuneCountInString(v.Description); n > maxDescriptionChars {
+		return domain.PreflightRefusalf("variant %d description is %d characters; Meta allows at most %d", i+1, n, maxDescriptionChars)
+	}
+	// The ad-creative NAME is composed as "<EventName> - Variant N" and Meta caps
+	// ad-creative names at maxCreativeNameChars. Validate the COMPOSED name up
+	// front too — a long EventName would otherwise pass the copy checks, create
+	// the campaign + ad set, then fail at every creative (orphaning both).
+	creativeName := fmt.Sprintf("%s - Variant %d", strings.TrimSpace(eventName), i+1)
+	if n := utf8.RuneCountInString(creativeName); n > maxCreativeNameChars {
+		return domain.PreflightRefusalf("variant %d ad-creative name is %d characters; Meta allows at most %d (shorten the event name)", i+1, n, maxCreativeNameChars)
+	}
+	// The OPTIONAL creative image is validated here, with the rest of the
+	// deterministic per-variant checks, so a malformed URL — or a variant naming
+	// BOTH an image URL and an image asset — fails before any paid resource
+	// exists rather than at the non-fatal per-variant creative create.
+	if err := validateVariantImage(v); err != nil {
+		return domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
+	}
+	// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
+	if err := ValidateVideoVariant(i, v); err != nil {
+		return err
+	}
+	if variantHasVideo(v) && strings.TrimSpace(leadFormID) != "" {
+		return videoVariantInvalid(i, "a video variant cannot be combined with leadFormId; video lead ads are not supported")
+	}
+	return nil
 }
 
 func objectiveKeys() []string {

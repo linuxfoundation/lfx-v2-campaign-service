@@ -1243,6 +1243,13 @@ const (
 	// an operator paused.
 	EnvMetaAdPauseEnabled = "META_AD_PAUSE_ENABLED"
 
+	// EnvMetaAdAddEnabled opts a deployment IN to add-meta-ad (#1105): one new ad, PAUSED, in the ad
+	// set this service created for a live Meta campaign, optionally activated, optionally replacing
+	// (pausing) another ad, which also needs EnvMetaAdPauseEnabled. Only the exact value "true"
+	// enables it; otherwise it answers 400 before anything is read or written. Off by default: the
+	// flow has not run against a live ad account.
+	EnvMetaAdAddEnabled = "META_AD_ADD_ENABLED"
+
 	// EnvGoogleAdsPMaxAudienceSignalEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxAudienceSignal (#461): one existing Google Ads Audience
 	// attached to a Performance Max asset group as a signal. Only the exact value "true"

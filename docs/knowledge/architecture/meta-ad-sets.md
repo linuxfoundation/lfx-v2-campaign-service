@@ -299,6 +299,25 @@ per ad of the recorded ad set.
 Gateway: the path nests under `/briefs/**`, so it inherits the HTTPRoute briefs match and the
 `campaign_manager` RuleSet rule like its siblings; `parity_test.go` pins it.
 
+## Adding or replacing an ad (#1105)
+
+`POST …/campaigns/{id}/meta-ads` (`add-meta-ad`, behind `META_AD_ADD_ENABLED`, default off) adds one ad to
+the campaign's recorded ad set, built as the create builds a variant. New copy or media on a live
+campaign is a new ad; an existing creative is not edited. Adopted and carousel campaigns are refused, and
+so is a brief that is not approved, because the brief supplies the landing page.
+
+- The ad is created PAUSED; `activate` sends one ACTIVE. Adding records nothing on the row, so an ad left
+  PAUSED is activated by the next campaign resume like the campaign's other ads.
+- `replaces_ad_id` pauses an ad of the same ad set after the new one is confirmed ACTIVE, through the
+  per-ad lever above, which records the deliberate pause.
+- The button, lead form, Instagram identity and Advantage+ creative setting come from the row's config
+  snapshot. A HubSpot token sent on the create request alone is not in it: the new ad's `utm_campaign`
+  uses the brief's token, else its event slug.
+- `utm_content` is `variant-<n>`, n the ads Meta lists in the ad set plus one. A number can repeat if Meta
+  leaves deleted or archived ads out of that list (not verified live).
+
+The whole flow is unverified against a live ad account.
+
 ## Verified from Meta's docs only (not against a live account)
 
 The `/adsets` edge's default population (whether DELETED/ARCHIVED ad sets are omitted — the

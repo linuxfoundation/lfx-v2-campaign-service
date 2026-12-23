@@ -166,6 +166,10 @@ type Client struct {
 	// toggle-meta-ad-status endpoint.
 	ToggleMetaAdStatusDoer goahttp.Doer
 
+	// AddMetaAd Doer is the HTTP client used to make requests to the add-meta-ad
+	// endpoint.
+	AddMetaAdDoer goahttp.Doer
+
 	// ListRedditCampaignEntities Doer is the HTTP client used to make requests to
 	// the list-reddit-campaign-entities endpoint.
 	ListRedditCampaignEntitiesDoer goahttp.Doer
@@ -427,6 +431,7 @@ func NewClient(
 		ListMetaAdsDoer:                      doer,
 		ToggleMetaAdSetStatusDoer:            doer,
 		ToggleMetaAdStatusDoer:               doer,
+		AddMetaAdDoer:                        doer,
 		ListRedditCampaignEntitiesDoer:       doer,
 		ToggleRedditAdGroupStatusDoer:        doer,
 		ToggleRedditAdStatusDoer:             doer,
@@ -1369,6 +1374,30 @@ func (c *Client) ToggleMetaAdStatus() goa.Endpoint {
 		resp, err := c.ToggleMetaAdStatusDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-meta-ad-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AddMetaAd returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service add-meta-ad server.
+func (c *Client) AddMetaAd() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAddMetaAdRequest(c.encoder)
+		decodeResponse = DecodeAddMetaAdResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAddMetaAdRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AddMetaAdDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "add-meta-ad", err)
 		}
 		return decodeResponse(resp)
 	}

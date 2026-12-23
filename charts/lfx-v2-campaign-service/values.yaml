@@ -1237,6 +1237,15 @@ app:
     META_AD_PAUSE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to add-meta-ad (#1105): one new ad, created PAUSED,
+    # in the ad set LFX created for a live Meta campaign, optionally activated.
+    # Off, the endpoint answers 400. Replacing (pausing) another ad also needs
+    # META_AD_PAUSE_ENABLED. Set exactly "true" in lfx-v2-argocd once a paused add
+    # is verified against a live ad account. Any value other than "true" is
+    # treated as off.
+    META_AD_ADD_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.leadFormId (#550): an existing
     # Instant Form that turns the leads objective into an OUTCOME_LEADS lead ad
     # (LEAD_GENERATION ad set, the form on every creative). The form is read

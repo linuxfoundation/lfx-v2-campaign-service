@@ -171,6 +171,10 @@ func (*readOnlyCampaigns) VerifyClaimedVersion(context.Context, string, string, 
 	return nil, errReadOnly
 }
 
+func (*readOnlyCampaigns) ConfirmBriefApprovedUnderClaim(context.Context, string, string, int64, domain.CampaignLockToken) error {
+	return errReadOnly
+}
+
 func (*readOnlyCampaigns) ClaimCampaignVersion(context.Context, string, string, string, int64) (*model.Campaign, domain.CampaignLockToken, error) {
 	var none domain.CampaignLockToken
 	return nil, none, errReadOnly

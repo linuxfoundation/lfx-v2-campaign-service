@@ -70,6 +70,8 @@ func (d *noAdSetDispatcher) Dispatch(context.Context, *model.CampaignBrief, mode
 // adSetRepo is the toggle fake plus a record of how the claim was released.
 type adSetRepo struct {
 	*toggleCampaignRepo
+	// briefs answers ConfirmBriefApprovedUnderClaim, which needs a held claim's token.
+	briefs    *fakeBriefRepo
 	cooldowns int
 	// verifyErr, when set, is what VerifyClaimedVersion returns after the write.
 	verifyErr error
@@ -153,6 +155,13 @@ func (r *adSetRepo) apply(ctx context.Context, c *model.Campaign, expectedVersio
 	r.got.Result = append(json.RawMessage(nil), c.Result...)
 	r.dataMu.Unlock()
 	return out, nil
+}
+
+func (r *adSetRepo) ConfirmBriefApprovedUnderClaim(ctx context.Context, projectID, briefID string, expectedVersion int64, tok domain.CampaignLockToken) error {
+	if r.briefs == nil || tok.CampaignID == "" {
+		return errors.New("no claim is held, or the test set no briefs")
+	}
+	return r.briefs.ConfirmBriefApproved(ctx, projectID, briefID, expectedVersion)
 }
 
 func (r *adSetRepo) VerifyClaimedVersion(ctx context.Context, projectID, briefID, campaignID string, expectedVersion int64, tok domain.CampaignLockToken) (*model.Campaign, error) {

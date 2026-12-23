@@ -1044,6 +1044,14 @@ func (d upstreamCapableDispatcher) ToggleLinkedInCreativeStatus(context.Context,
 	return &model.LinkedInCreativeStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// AddMetaAd implements the Meta ad add (#1105) for the same reason.
+func (d upstreamCapableDispatcher) AddMetaAd(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.MetaAdAdd) (*model.MetaAdAddResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.MetaAdAddResult{Status: "PAUSED"}, nil
+}
+
 // AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
 func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
 	if d.err != nil {
@@ -1689,6 +1697,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opChangeRedditAdCreative,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
+				return err
+			},
+		},
+		{
+			// The Meta ad add (#1105): creates a creative and an ad on a live campaign.
+			name: "add meta ad",
+			op:   opAddMetaAd,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.AddMetaAd(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.MetaAdAdd{})
 				return err
 			},
 		},

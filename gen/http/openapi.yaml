@@ -7155,6 +7155,130 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ads:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: add-meta-ad lfx-v2-campaign-service-briefs
+            description: 'Add ONE new ad to the ad set this service created for a Meta campaign (#1105), optionally activated and optionally replacing another ad. The creative and the ad are built as the create builds a variant: the same copy limits, the brief''s event name and registration URL with the create''s UTM parameters (utm_content variant-<n>, n the ads Meta lists in the ad set + 1), and a stored image or MP4 of THIS brief uploaded the create''s way. The button, lead form, Instagram identity and Advantage+ creative setting come from the campaign''s recorded configuration, so they are not in the request. Refused with 400 before anything else unless the deployment sets META_AD_ADD_ENABLED to exactly "true" (off by default: it has not run against a live ad account). A MUTATION on a live paid campaign, guarded like toggle-meta-ad-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held for the call. EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create''s limits, a stored asset that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief that is not approved, or has no event name or usable registration URL. 409: a brief whose approval was withdrawn during the call, an ADOPTED or carousel campaign, one whose recorded configuration cannot be used (or needs a feature this deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED, under another ad account than the connection''s, or with another objective than recorded, and an Instant Form that is not ACTIVE or not the connection''s Page''s. The new ad is created PAUSED. `activate` true then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a later toggle-campaign-status ACTIVE activates it with the campaign''s other ads, unless it is paused through toggle-meta-ad-status. REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise) and is READ before anything is created (409 when Meta reports it under another ad set, campaign or account, or DELETED or ARCHIVED). After the new ad is confirmed ACTIVE, the old one is paused exactly as toggle-meta-ad-status pauses it, which records the deliberate pause on the row; a failure of that pause is answered with toggle-meta-ad-status''s status code (409 for a stale row) and a message that says the new ad WAS added and is ACTIVE. Every write is sent once and never retried. Too little time left before the first write, or no memory free for the image or video, is 503 saying nothing was created. After it, a failure on Meta is 503 naming what exists (the uploaded video, the creative, the ad) and saying when an outcome is UNCONFIRMED. A 409 CAN ALSO COME AFTER THE AD EXISTS, when another request modified or deleted the campaign row meanwhile: its message says the new ad WAS added; do not repeat the call. When an outcome is UNCONFIRMED the write lock is held for a cooldown, and Meta Ads Manager must be checked before retrying, because a retry adds another ad. No Meta connection is 404; an unusable connection or one with no ad account or Page is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but Meta is 400.'
+            operationId: lfx-v2-campaign-service-briefs#add-meta-ad
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  required: false
+                  type: string
+                - name: Add-Meta-AdRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsAddMetaAdRequestBody'
+                    required:
+                        - primary_text
+                        - headline
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaAdAdd'
+                        required:
+                            - campaign_id
+                            - ad_set_id
+                            - ad_id
+                            - creative_id
+                            - status
+                    headers:
+                        ETag:
+                            description: 'ETag header value: the campaign row''s version after this call. Adding an ad records nothing on the row, so it is UNCHANGED unless a replace recorded the old ad''s pause.'
+                            type: string
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    schema:
+                        $ref: '#/definitions/PreconditionFailedError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    schema:
+                        $ref: '#/definitions/PreconditionRequiredError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/metrics:
         get:
             tags:
@@ -32830,6 +32954,59 @@ definitions:
         required:
             - intro_text
             - headline
+    LfxV2CampaignServiceBriefsAddMetaAdRequestBody:
+        title: LfxV2CampaignServiceBriefsAddMetaAdRequestBody
+        type: object
+        properties:
+            activate:
+                type: boolean
+                description: 'Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.'
+                default: false
+                example: true
+            description:
+                type: string
+                description: Optional link description, at most 30 characters.
+                example: 4yg
+                maxLength: 30
+            headline:
+                type: string
+                description: 'The headline: required, at most 40 characters.'
+                example: KubeCon + CloudNativeCon Europe
+                minLength: 1
+                maxLength: 40
+            image_asset_id:
+                type: string
+                description: Optional image stored for THIS brief (upload-creative-asset). With `video_asset_id` it is the video's thumbnail. Without either, the ad is a link ad, as at create.
+                example: d32559cc-3afb-4227-85fe-ff3066695ff7
+                format: uuid
+            primary_text:
+                type: string
+                description: 'The ad''s primary text: required, at most 125 characters.'
+                example: Join the cloud native community in Amsterdam.
+                minLength: 1
+                maxLength: 125
+            replaces_ad_id:
+                type: string
+                description: Optional id of an ad of the campaign's recorded ad set to pause once the new ad is ACTIVE.
+                example: "120210000000000999"
+                pattern: ^[1-9][0-9]*$
+                maxLength: 32
+            video_asset_id:
+                type: string
+                description: Optional MP4 stored for THIS brief. Not on a lead form campaign.
+                example: 2eef034a-24b1-4c82-9f9f-6e50909811cd
+                format: uuid
+        example:
+            activate: true
+            description: 4yg
+            headline: KubeCon + CloudNativeCon Europe
+            image_asset_id: d32559cc-3afb-4227-85fe-ff3066695ff7
+            primary_text: Join the cloud native community in Amsterdam.
+            replaces_ad_id: "120210000000000999"
+            video_asset_id: 2eef034a-24b1-4c82-9f9f-6e50909811cd
+        required:
+            - primary_text
+            - headline
     LfxV2CampaignServiceBriefsAddNegativeKeywordsRequestBody:
         title: LfxV2CampaignServiceBriefsAddNegativeKeywordsRequestBody
         type: object
@@ -37289,6 +37466,63 @@ definitions:
             - cost_micros
             - ctr
             - deliberately_paused
+    MetaAdAdd:
+        title: MetaAdAdd
+        type: object
+        properties:
+            ad_id:
+                type: string
+                description: 'The NEW ad''s id: the id toggle-meta-ad-status takes.'
+                example: "120210000000001001"
+            ad_set_id:
+                type: string
+                description: The campaign's recorded ad set, which the new ad is in
+                example: "120210000000000888"
+            campaign_id:
+                type: string
+                description: Campaign UUID
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            creative_id:
+                type: string
+                description: The new ad's creative.
+                example: "120210000000001002"
+            replaced_ad_id:
+                type: string
+                description: The ad `replaces_ad_id` named, now PAUSED. Absent when nothing was replaced.
+                example: "120210000000000999"
+            replaced_outcome:
+                type: string
+                description: 'The pause of the replaced ad, as toggle-meta-ad-status reports it: APPLIED, or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when nothing was replaced.'
+                example: APPLIED
+                enum:
+                    - APPLIED
+                    - ALREADY_IN_STATE
+            status:
+                type: string
+                description: 'The new ad''s configured status: PAUSED, or ACTIVE when `activate` was true and Meta confirmed it.'
+                example: PAUSED
+                enum:
+                    - PAUSED
+                    - ACTIVE
+            video_id:
+                type: string
+                description: The video uploaded for the new ad. Absent without `video_asset_id`.
+                example: "9100000000001"
+        example:
+            ad_id: "120210000000001001"
+            ad_set_id: "120210000000000888"
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            creative_id: "120210000000001002"
+            replaced_ad_id: "120210000000000999"
+            replaced_outcome: APPLIED
+            status: PAUSED
+            video_id: "9100000000001"
+        required:
+            - campaign_id
+            - ad_set_id
+            - ad_id
+            - creative_id
+            - status
     MetaAdReviewReason:
         title: MetaAdReviewReason
         type: object
