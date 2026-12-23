@@ -240,6 +240,16 @@ func deviceTypesFor(kind string) map[string]struct{} {
 // Google's own enum name to the enum. Both spellings are accepted because the
 // config blob is hand-written by whoever builds a brief, and "18-24" failing
 // while "AGE_RANGE_18_24" succeeds is a trap with no upside.
+// numAgeRangeTypes is the number of distinct AGE_RANGE_* values ageRangeTypes maps to: an
+// exclusion list that long, after dedupe, excludes every age range (C10).
+var numAgeRangeTypes = func() int {
+	distinct := make(map[string]struct{}, len(ageRangeTypes))
+	for _, enum := range ageRangeTypes {
+		distinct[enum] = struct{}{}
+	}
+	return len(distinct)
+}()
+
 var ageRangeTypes = map[string]string{
 	"18-24": "AGE_RANGE_18_24", "AGE_RANGE_18_24": "AGE_RANGE_18_24",
 	"25-34": "AGE_RANGE_25_34", "AGE_RANGE_25_34": "AGE_RANGE_25_34",
@@ -448,10 +458,10 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 			return criteriaPlan{}, fmt.Errorf("google-ads: device bid modifiers exclude every device (DESKTOP, MOBILE, TABLET and CONNECTED_TV) on %s, so the campaign could not serve anywhere; keep at least one device unexcluded", kind)
 		}
 		if len(in.ExcludedGenders) > 0 {
-			return criteriaPlan{}, fmt.Errorf("google-ads: gender exclusions are not supported on %s (this client attaches no gender exclusion there; an audience signal can carry demographics, but as a hint, not an exclusion); omit ExcludedGenders, or create a Search campaign to exclude genders", kind)
+			return criteriaPlan{}, fmt.Errorf("google-ads: gender exclusions are not supported on %s (this client attaches no gender exclusion there; an audience signal can carry demographics, but as a hint, not an exclusion); omit ExcludedGenders, or use a Search, Video or Display campaign to exclude genders", kind)
 		}
 		if len(in.ExcludedAgeRanges) > 0 && !in.PMaxAgeExclusions {
-			return criteriaPlan{}, fmt.Errorf("google-ads: campaign-level age exclusions are not supported on %s on this deployment (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is off); omit ExcludedAgeRanges, or create a Search campaign to exclude demographics", kind)
+			return criteriaPlan{}, fmt.Errorf("google-ads: campaign-level age exclusions are not supported on %s on this deployment (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is off); omit ExcludedAgeRanges, or use a Search, Video or Display campaign to exclude demographics", kind)
 		}
 	}
 
@@ -493,7 +503,7 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	}
 	// Excluding every age range, UNDETERMINED included, leaves a Performance Max campaign no one
 	// to serve, so it is refused before the budget rather than created dark (C10).
-	if kind == campaignKindPerformanceMax && len(ageRanges) == len(allAgeRangeTypes()) {
+	if kind == campaignKindPerformanceMax && len(ageRanges) == numAgeRangeTypes {
 		return criteriaPlan{}, fmt.Errorf("google-ads: ExcludedAgeRanges excludes every age range (UNDETERMINED included) on %s, so the campaign could not serve anyone; keep at least one age range unexcluded", kind)
 	}
 	plan.ageRanges = ageRanges
@@ -796,15 +806,6 @@ func validateBidModifier(noun string, modifier float64, allowZero bool) error {
 // this client sends them only for an observed Search dimension (ObservedDemographics,
 // #497) and as Display targeting (DisplayDemographics, #499), so a field named
 // "ExcludedAgeRanges" cannot be mistaken for one that targets.
-// allAgeRangeTypes is the distinct AGE_RANGE_* enum values ageRangeTypes maps to.
-func allAgeRangeTypes() map[string]struct{} {
-	out := make(map[string]struct{}, len(ageRangeTypes))
-	for _, enum := range ageRangeTypes {
-		out[enum] = struct{}{}
-	}
-	return out
-}
-
 func validateExcludedAgeRanges(ageRanges []string) ([]ageRangeInfo, error) {
 	if len(ageRanges) == 0 {
 		return nil, nil

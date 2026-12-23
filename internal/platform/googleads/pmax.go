@@ -485,9 +485,10 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 
 	// Step 4: the remaining campaign criteria. On this channel the preflight has
 	// already narrowed these to languages, ad schedules, device EXCLUSIONS (#500) and, behind
-	// GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED, negative age ranges (C10) — a non-zero device bid
-	// modifier and gender exclusions are refused. The device exclusions are updates (bidModifier 0) of the four device rows
-	// Google created with the campaign above, which is why they can only come after it;
+	// GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED, negative age ranges (C10) — a non-zero device
+	// bid modifier and gender exclusions are refused. The device exclusions are updates
+	// (bidModifier 0) of the four device rows Google created with the campaign above, which
+	// is why they can only come after it;
 	// they ride in the same atomic campaignCriteria:mutate as the language and schedule
 	// creates. A failure here returns the PAUSED campaign alongside the error, like every
 	// step past the campaign create. On a definite rejection the error says which kinds did

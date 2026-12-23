@@ -92,3 +92,29 @@ func TestPreflight_PMaxAgeExclusionRefusals(t *testing.T) {
 		t.Errorf("err = %v, want every-age refusal after dedupe", err)
 	}
 }
+
+// PMaxAgeExclusions is ignored off Performance Max, and the all-ages refusal is PMax-only: a
+// Search or Video create excluding all seven age ranges is still accepted.
+func TestPreflight_AgeExclusionRulesStayOnPMax(t *testing.T) {
+	c := &Client{account: AccountConfig{CustomerID: "1234567890"}}
+	every := []string{"18-24", "25-34", "35-44", "45-54", "55-64", "65+", "UNDETERMINED"}
+	for _, flag := range []bool{false, true} {
+		in := demandGenInput()
+		in.PMaxAgeExclusions, in.ExcludedAgeRanges = flag, every
+		pf, err := c.preflightCampaignKind(campaignKindSearch, in)
+		if err != nil {
+			t.Fatalf("Search, flag %v: %v", flag, err)
+		}
+		if len(pf.criteria.ageRanges) != 7 {
+			t.Errorf("Search, flag %v: planned age ranges = %d, want 7", flag, len(pf.criteria.ageRanges))
+		}
+	}
+}
+
+// A failed Step 4 on an age-only PMax plan names the demographic kind it did not apply.
+func TestCriteriaFailureKinds_PMaxAgeOnly(t *testing.T) {
+	kinds, effect := criteriaFailureKinds(criteriaPlan{ageRanges: []ageRangeInfo{{Type: "AGE_RANGE_18_24"}}})
+	if !strings.Contains(kinds, "demographic") || !strings.Contains(effect, "demographics") {
+		t.Errorf("failure kinds = %q / %q, want the demographic exclusion named", kinds, effect)
+	}
+}

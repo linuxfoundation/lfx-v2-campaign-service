@@ -1758,7 +1758,8 @@ func (c *Client) ValidateCampaignInput(in CampaignInput) error {
 // asset but sitelinks, the ad-group list, the CPC bid, keywords, audience segments, and
 // Display's custom audiences, custom affinities, user interests, placement and audience
 // exclusions and ad-group list. Performance Max refuses only the half it genuinely cannot
-// carry — device bid modifiers and campaign-level demographic exclusions, plus the
+// carry — non-zero device bid modifiers, gender exclusions, and age exclusions unless
+// PMaxAgeExclusions (C10), plus the
 // Search-only and Display-only targeting fields — and accepts proximity, languages, ad
 // schedules, the sitelink, callout and structured-snippet extensions at the campaign
 // level like Search (#461), and campaign negative keywords (C7). Video refuses the Search targeting fields (keywords, audience
