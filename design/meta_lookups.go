@@ -135,6 +135,18 @@ var MetaPublisherBlockLists = Type("meta-publisher-block-lists", func() {
 	})
 })
 
+// MetaAccountSpendingLimit is the ad account spending limit read.
+var MetaAccountSpendingLimit = Type("meta-account-spending-limit", func() {
+	Attribute("account_id", String, "The Meta ad account the limit was read from: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("currency", String, "The account's ISO 4217 currency. Every amount is in whole units of it.", func() { Example("USD") })
+	Attribute("spending_limit", Float64, "The most the account may spend before Meta stops all its ads. Absent when the account has no limit.", func() { Example(50000.0) })
+	Attribute("amount_spent", Float64, "What the account has spent towards the limit; without a limit, its total spend", func() { Example(41250.5) })
+	Attribute("amount_remaining", Float64, "The limit less the amount spent, never below 0. Absent when the account has no limit.", func() { Example(8749.5) })
+	Required("account_id", "currency", "amount_spent")
+})
+
 // MetaPixel is one pixel (AdsPixel) of the Meta ad account.
 var MetaPixel = Type("meta-pixel", func() {
 	Attribute("id", String, "The pixel id, exactly what metaConfig.pixelId takes", func() { Example("1234567890123456") })
@@ -349,6 +361,36 @@ func metaAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/meta-ads/pixels")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("get-meta-account-spending-limit", func() {
+		Description("Read the spending limit of the Meta ad account a Meta create for this project uses (#1036), live from " +
+			"the ad account's spend_cap and amount_spent: the limit, what was spent towards it and what is left, in whole " +
+			"units of the account's currency. At the limit Meta stops every campaign on the account. No limit set leaves " +
+			"spending_limit and amount_remaining out. Credentials resolve as for a create. 503 when Meta's answer is not " +
+			"usable, a currency this service does not convert included. The Meta ad account is shared by every foundation, " +
+			"so the figures cover EVERY foundation's campaigns; like list-meta-custom-audiences it is gated on " +
+			"global_marketing_ops of {project_id}, not campaign_manager. A pure read: nothing is persisted, and the limit " +
+			"can only be changed in Meta Ads Manager.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaAccountSpendingLimit)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/spending-limit")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)

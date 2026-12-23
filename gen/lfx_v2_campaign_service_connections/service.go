@@ -319,6 +319,18 @@ type Service interface {
 	// global_marketing_ops of {project_id}, not campaign_manager. A pure read:
 	// nothing is persisted.
 	ListMetaPixels(context.Context, *ListMetaPixelsPayload) (res *MetaPixels, err error)
+	// Read the spending limit of the Meta ad account a Meta create for this
+	// project uses (#1036), live from the ad account's spend_cap and amount_spent:
+	// the limit, what was spent towards it and what is left, in whole units of the
+	// account's currency. At the limit Meta stops every campaign on the account.
+	// No limit set leaves spending_limit and amount_remaining out. Credentials
+	// resolve as for a create. 503 when Meta's answer is not usable, a currency
+	// this service does not convert included. The Meta ad account is shared by
+	// every foundation, so the figures cover EVERY foundation's campaigns; like
+	// list-meta-custom-audiences it is gated on global_marketing_ops of
+	// {project_id}, not campaign_manager. A pure read: nothing is persisted, and
+	// the limit can only be changed in Meta Ads Manager.
+	GetMetaAccountSpendingLimit(context.Context, *GetMetaAccountSpendingLimitPayload) (res *MetaAccountSpendingLimit, err error)
 	// List the custom audiences on the Reddit ad account a Reddit create for this
 	// project uses, live from Reddit Ads API v3 GET
 	// /ad_accounts/{ad_account_id}/custom_audiences, for picking
@@ -1313,7 +1325,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [101]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [102]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -2061,6 +2073,16 @@ type GetLinkedinAdsCreateAccountPayload struct {
 // GetLinkedinAdsPayload is the payload type of the
 // lfx-v2-campaign-service-connections service get-linkedin-ads method.
 type GetLinkedinAdsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// GetMetaAccountSpendingLimitPayload is the payload type of the
+// lfx-v2-campaign-service-connections service get-meta-account-spending-limit
+// method.
+type GetMetaAccountSpendingLimitPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
@@ -3771,6 +3793,26 @@ type MarketingEmail struct {
 	State *string
 	// Last-modified timestamp (ISO-8601)
 	UpdatedAt *string
+}
+
+// MetaAccountSpendingLimit is the result type of the
+// lfx-v2-campaign-service-connections service get-meta-account-spending-limit
+// method.
+type MetaAccountSpendingLimit struct {
+	// The Meta ad account the limit was read from: the account a Meta create for
+	// this project uses
+	AccountID string
+	// The account's ISO 4217 currency. Every amount is in whole units of it.
+	Currency string
+	// The most the account may spend before Meta stops all its ads. Absent when
+	// the account has no limit.
+	SpendingLimit *float64
+	// What the account has spent towards the limit; without a limit, its total
+	// spend
+	AmountSpent float64
+	// The limit less the amount spent, never below 0. Absent when the account has
+	// no limit.
+	AmountRemaining *float64
 }
 
 // MetaAdsAudience is the result type of the
