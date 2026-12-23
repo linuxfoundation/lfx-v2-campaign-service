@@ -25,3 +25,14 @@ type LinkedInLeadFormCreated struct {
 	AccountID string
 	Form      LinkedInLeadForm
 }
+
+// LinkedInConversionRuleCreated is a conversion rule the create made (#1073), on the ad account a
+// LinkedIn create for the project uses.
+type LinkedInConversionRuleCreated struct {
+	AccountID string
+	ID        string
+	URN       string
+	Name      string
+	Type      string
+	Enabled   bool
+}

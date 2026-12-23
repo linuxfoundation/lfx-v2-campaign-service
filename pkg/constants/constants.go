@@ -1489,6 +1489,15 @@ const (
 	// gateway and in the service. Default off until a live create confirms the documented shape.
 	EnvLinkedInAdsLeadFormCreateEnabled = "LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED"
 
+	// EnvLinkedInAdsConversionCreateEnabled opts a deployment IN to the LinkedIn conversion rule
+	// create (#1073), POST /projects/{project_id}/linkedin-ads/conversion-rules, which creates an
+	// Insight Tag conversion rule on the ad account a LinkedIn create for the project uses
+	// (LinkedIn POST /rest/conversions). Only the exact value "true" enables it; unset or any other
+	// value answers 400 before the body is read, without contacting LinkedIn. The route is
+	// global_marketing_ops only, at the gateway and in the service. Default off until the token's
+	// scope is verified and a live create confirms the documented shape.
+	EnvLinkedInAdsConversionCreateEnabled = "LINKEDIN_ADS_CONVERSION_CREATE_ENABLED"
+
 	// EnvLinkedInAdsTargetCostEnabled opts a deployment IN to linkedInConfig.bidding.targetAmount
 	// (#674): automatic bidding with a target, sent as the campaign's unitCost beside the automated
 	// optimizationTargetType (MAX_CLICK or MAX_CONVERSION) and costType CPM — the shape the
