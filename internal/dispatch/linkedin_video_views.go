@@ -6,6 +6,7 @@ package dispatch
 import (
 	"fmt"
 	"os"
+	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
@@ -29,8 +30,9 @@ func linkedinVideoViewsEnabled() bool {
 
 // linkedinVideoViewsObjective resolves objective "video_views": refused while the gate is off, then
 // by linkedin.ValidateVideoViews (a video create, automatic bidding, no target cost). A video create
-// names a videoAssetId on its first variant; a mix of video and image variants is refused later by
-// the variant checks. A format the service does not know is left to linkedinFormat.
+// names a videoAssetId on its first variant (trimmed, as the variant checks read it, so a blank id
+// is an image create here too); a mix of video and image variants is refused by the variant
+// checks. A format the service does not know is left to linkedinFormat.
 func linkedinVideoViewsObjective(cfg linkedinConfig, plan bidPlan) (string, error) {
 	if !linkedinVideoViewsEnabled() {
 		env := constants.EnvLinkedInAdsVideoViewsEnabled
@@ -42,7 +44,7 @@ func linkedinVideoViewsObjective(cfg linkedinConfig, plan bidPlan) (string, erro
 	if err != nil {
 		return linkedin.ObjectiveVideoView, nil
 	}
-	video := len(cfg.Variants) > 0 && cfg.Variants[0].VideoAssetID != ""
+	video := len(cfg.Variants) > 0 && strings.TrimSpace(cfg.Variants[0].VideoAssetID) != ""
 	if err := linkedin.ValidateVideoViews(format, video, plan.amount, plan.targetCost); err != nil {
 		return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective \"video_views\": %w", domain.ErrCreateConfigInvalid, err))
 	}

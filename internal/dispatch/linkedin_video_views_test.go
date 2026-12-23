@@ -60,14 +60,13 @@ func TestLinkedIn_VideoViewsReachesTheWire(t *testing.T) {
 func TestLinkedIn_VideoViewsPreflight(t *testing.T) {
 	t.Setenv(constants.EnvLinkedInAdsVideoEnabled, "true")
 	const manual = `"bidding":{"strategy":"manual","bidAmount":4.5}`
-	video := `"variants":[{"introText":"Join us — it's great and long enough","headline":"KubeCon 2099","videoAssetId":"` + msAssetID + `"}]`
 	for _, tc := range []struct{ name, flag, extra, want string }{
 		{"flag off", "", `"objective":"video_views"`, constants.EnvLinkedInAdsVideoViewsEnabled},
 		{"flag TRUE (wrong case)", "TRUE", `"objective":"video_views"`, constants.EnvLinkedInAdsVideoViewsEnabled},
 		{"image create", "true", `"objective":"video_views"`, "video ads only"},
 		{"text", "true", `"objective":"video_views","format":"text",` + manual, "video ads only"},
 		{"boost", "true", `"objective":"video_views","format":"boost","boostPost":"urn:li:share:1"`, "video ads only"},
-		{"manual bid", "true", `"objective":"video_views",` + manual, "video ads only"},
+		{"carousel", "true", `"objective":"video_views","format":"carousel"`, "video ads only"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvLinkedInAdsVideoViewsEnabled, tc.flag)
@@ -79,19 +78,27 @@ func TestLinkedIn_VideoViewsPreflight(t *testing.T) {
 			}
 		})
 	}
-	// The bidding rules, on a video create (the fixture's image variant replaced by a video one).
-	videoCfg := func(extra string) []byte {
+	// The bidding and variant rules, on the fixture with its image variant replaced by variants.
+	const imageVariant = `{"introText":"Join us — it's great and long enough","headline":"KubeCon 2099"}`
+	videoVariant := `{"introText":"Join us — it's great and long enough","headline":"KubeCon 2099","videoAssetId":"` + msAssetID + `"}`
+	blankVariant := `{"introText":"Join us — it's great and long enough","headline":"KubeCon 2099","videoAssetId":" "}`
+	withVariants := func(extra, variants string) []byte {
 		cfg := string(linkedInObjectiveConfig(extra))
-		return []byte(strings.Replace(cfg, `"variants":[{"introText":"Join us — it's great and long enough","headline":"KubeCon 2099"}]`, video, 1))
+		return []byte(strings.Replace(cfg, `"variants":[`+imageVariant+`]`, `"variants":[`+variants+`]`, 1))
 	}
 	t.Setenv(constants.EnvLinkedInAdsVideoViewsEnabled, "true")
+	t.Setenv(constants.EnvLinkedInAdsTargetCostEnabled, "true")
 	d := NewLinkedInDispatcher(fakeConnReader{}, identityEncryptor{})
-	for _, tc := range []struct{ name, extra, want string }{
-		{"video automatic", `"objective":"video_views"`, ""},
-		{"video manual", `"objective":"video_views",` + manual, "automatic bidding (MAX_VIDEO_VIEW) only"},
+	for _, tc := range []struct{ name, extra, variants, want string }{
+		{"video automatic", `"objective":"video_views"`, videoVariant, ""},
+		{"video manual", `"objective":"video_views",` + manual, videoVariant, "automatic bidding (MAX_VIDEO_VIEW) only"},
+		{"video target cost", `"objective":"video_views","bidding":{"strategy":"automatic","targetAmount":10}`, videoVariant, "video views"},
+		{"blank videoAssetId", `"objective":"video_views"`, blankVariant, "video ads only"},
+		{"image first, then video", `"objective":"video_views"`, imageVariant + "," + videoVariant, "video ads only"},
+		{"video first, then image", `"objective":"video_views"`, videoVariant + "," + imageVariant, "mixes"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			err := d.PreflightCreate(context.Background(), "cncf", model.ProviderLinkedInAds, videoCfg(tc.extra))
+			err := d.PreflightCreate(context.Background(), "cncf", model.ProviderLinkedInAds, withVariants(tc.extra, tc.variants))
 			if tc.want == "" {
 				if errors.Is(err, domain.ErrCreateConfigInvalid) {
 					t.Fatalf("PreflightCreate = %v, want no config refusal", err)
