@@ -58,10 +58,13 @@ var ErrTypeaheadInvalid = errors.New("linkedin-ads: invalid targeting entity sea
 // their shape from targetingFacets itself, so a URN offered here is one ValidateTargeting
 // accepts. seniorities, jobFunctions, staffCountRanges and interfaceLocales are short fixed
 // lists LinkedIn serves only by its adTargetingFacet finder, not typeahead; the segment facets
-// are account resources, picked from GET .../linkedin-ads/audiences.
+// are account resources, picked from GET .../linkedin-ads/audiences. The search-gated facets
+// (#1015) are served whatever their deployment gate: the search is a read, and the gate refuses
+// them at create and update.
 var typeaheadFacets = func() map[string]*regexp.Regexp {
 	m := map[string]*regexp.Regexp{FacetLocations: geoURNRE}
-	for _, k := range []string{"skills", "groups", "titles", "interests", "industries", "employers"} {
+	for _, k := range []string{"skills", "groups", "titles", "interests", "industries", "employers",
+		FacetSchools, FacetDegrees, FacetFieldsOfStudy, FacetTitlesPast, FacetEmployersPast, FacetFollowedCompanies} {
 		f, ok := targetingFacets[k]
 		if !ok || f.pattern == nil {
 			panic("linkedin: typeahead facet " + k + " is not a pattern facet of targetingFacets")

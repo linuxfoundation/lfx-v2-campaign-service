@@ -903,6 +903,14 @@ func (d upstreamCapableDispatcher) ToggleLinkedInCreativeStatus(context.Context,
 	return &model.LinkedInCreativeStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
+func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCreativeAddResult{IntendedStatus: "DRAFT"}, nil
+}
+
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
 	return d.err
 }
@@ -1388,6 +1396,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opChangeRedditAdCreative,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
+				return err
+			},
+		},
+		{
+			// The LinkedIn creative add (cs#1035): creates a dark post and a creative on a live campaign.
+			name: "add linkedin creative",
+			op:   opAddLinkedInCreative,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.AddLinkedInCreative(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.LinkedInCreativeAdd{})
 				return err
 			},
 		},

@@ -1291,6 +1291,13 @@ openssl rand -base64 32
   (`app.environment.LINKEDIN_ADS_VIDEO_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the live probe passes,
   including a measurement of real processing time for a 20-30 MiB MP4.
+- `LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.variants[].thumbnailAssetId` (#1044), a
+  stored PNG or JPEG (at most 2,000,000 bytes) uploaded as the thumbnail of
+  the variant's video. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming one is refused with a 400 before a job
+  exists. Without one, a video is uploaded exactly as before. The chart sets
+  it to `"false"` (`app.environment.LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED.value`).
 - `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.variants[].callToAction` (#588), the
   dark post's call-to-action button. Only the exact value `true` enables it;
@@ -1350,6 +1357,15 @@ openssl rand -base64 32
   naming any of them is refused with a 400 before a job exists. The targeting
   update lever never accepts them. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED.value`).
+- `LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets `schools`,
+  `degrees`, `fieldsOfStudy`, `titlesPast`, `employersPast` and
+  `followedCompanies` (#1015), at create and on the targeting update lever.
+  Only the exact value `true` enables them; anything else fails closed, and a
+  create or an update naming any of them is refused with a 400 before
+  anything is sent to LinkedIn. The targeting typeahead serves them either
+  way (it is a read). The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,
@@ -1378,6 +1394,15 @@ openssl rand -base64 32
   answers 400 before LinkedIn is contacted. A campaign resume honours an
   existing record whatever the flag says. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_CREATIVE_STATUS_ENABLED.value`).
+- `LINKEDIN_ADS_CREATIVE_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to adding ONE creative to a live LinkedIn campaign (cs#1035),
+  `POST .../campaigns/{campaign_id}/linkedin-creatives` (`add-linkedin-creative`):
+  a dark post and a DRAFT creative built as the create builds a variant,
+  matching the campaign's format, optionally activated, optionally replacing
+  another creative (paused through `toggle-linkedin-creative-status`, so that
+  flag must be on too). Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CREATIVE_ADD_ENABLED.value`).
 - `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of the same end-date lever (#903),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,

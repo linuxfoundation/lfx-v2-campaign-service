@@ -338,6 +338,10 @@ posts it in a `SINGLE_VIDEO` campaign, none of which has been exercised against 
 account. Only exactly `"true"` enables it; off, a create naming one is refused with a 400 before
 a job exists. Not role-gated.
 
+`LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` defaults to `"false"` (#1044) and gates
+`linkedInConfig.variants[].thumbnailAssetId`, a stored PNG or JPEG sent as the video's thumbnail:
+off, a create naming one is refused with a 400 before a job exists.
+
 `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` defaults to `"false"` (#588) and is the same kind of gate for
 `linkedInConfig.variants[].callToAction`: a call to action on an article dark post has not been
 sent to a live LinkedIn account. Only exactly `"true"` enables it; off, a create naming one is
@@ -358,6 +362,11 @@ before LinkedIn is contacted.
 the endpoint is a 400. Read per call (`linkedInCreativeStatusEnabled` in
 `internal/service/linkedin_creative_status.go`). A campaign resume honours a deliberate-pause record
 whatever the flag says.
+
+`LINKEDIN_ADS_CREATIVE_ADD_ENABLED` defaults to `"false"` (cs#1035) and opts a cluster in to
+`add-linkedin-creative`, which adds one creative to a live LinkedIn campaign; off, the endpoint is a
+400. Read per call (`linkedInCreativeAddEnabled` in `internal/service/linkedin_creative_add.go`). A
+replace also needs `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`.
 
 `REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
 cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
@@ -423,6 +432,11 @@ them is refused with a 400 before a job exists; every other create is unchanged.
 gate for the `linkedInConfig.targeting` facets `ageRanges`, `genders` and
 `yearsOfExperienceRanges`. Off, targeting accepts the facets it always has; a create naming any of
 them is refused with a 400 before a job exists.
+
+`LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` defaults to `"false"` (#1015) and gates the
+`linkedInConfig.targeting` facets `schools`, `degrees`, `fieldsOfStudy`, `titlesPast`,
+`employersPast` and `followedCompanies`, at create and on the targeting update: off, either naming
+one is refused with a 400 before anything is sent to LinkedIn.
 
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and

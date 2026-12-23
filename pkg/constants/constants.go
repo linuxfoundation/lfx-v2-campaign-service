@@ -1255,6 +1255,14 @@ const (
 	// keeps an UNVERIFIED request shape off the live ad account until a paused probe confirms it.
 	EnvLinkedInAdsCreativeStatusEnabled = "LINKEDIN_ADS_CREATIVE_STATUS_ENABLED"
 
+	// EnvLinkedInAdsCreativeAddEnabled opts a deployment IN to adding ONE creative to a live LinkedIn
+	// campaign (cs#1035, LinkedIn brief item LC2): add-linkedin-creative, a dark post and a DRAFT
+	// creative built as the create builds a variant, optionally activated, optionally replacing
+	// (pausing) another creative. Only the exact value "true" enables it; otherwise it answers 400
+	// before anything is read or written. It keeps an UNVERIFIED request shape off the live ad
+	// account until a paused probe confirms it.
+	EnvLinkedInAdsCreativeAddEnabled = "LINKEDIN_ADS_CREATIVE_ADD_ENABLED"
+
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.
 	// Only the exact value "true" enables it; unset or any other value fails closed, and a create
@@ -1316,6 +1324,13 @@ const (
 	// inside the two-minute provider call and must not be lengthened); if routinely slow, decouple
 	// the upload from create first. See docs/knowledge/architecture/linkedin-video-ads.md.
 	EnvLinkedInAdsVideoEnabled = "LINKEDIN_ADS_VIDEO_ENABLED"
+
+	// EnvLinkedInAdsVideoThumbnailEnabled opts a deployment IN to
+	// linkedInConfig.variants[].thumbnailAssetId (#1044): a stored PNG or JPEG uploaded as the
+	// thumbnail of the variant's video. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create naming one is refused before anything is sent to LinkedIn.
+	// Off, a video is uploaded exactly as before ("uploadThumbnail": false).
+	EnvLinkedInAdsVideoThumbnailEnabled = "LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED"
 
 	// EnvLinkedInAdsCarouselEnabled opts a deployment IN to linkedInConfig.format "carousel"
 	// (#665): a SPONSORED_UPDATES campaign of format CAROUSEL whose one creative is a dark post
@@ -1390,6 +1405,13 @@ const (
 	// exact value "true" enables them; unset or any other value fails closed, and a create naming any
 	// of them is refused before a job exists. Off, targeting accepts the facets it always has.
 	EnvLinkedInAdsExtraTargetingFacetsEnabled = "LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED"
+
+	// EnvLinkedInAdsSearchTargetingFacetsEnabled opts a deployment IN to the linkedInConfig.targeting
+	// facets schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies
+	// (#1015), at create and on the targeting update. Only the exact value "true" enables them;
+	// unset or any other value fails closed, and a create or an update naming any of them is
+	// refused before anything is sent to LinkedIn. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsSearchTargetingFacetsEnabled = "LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED"
 
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional

@@ -261,6 +261,11 @@ type CreativeVariant struct {
 	// CampaignInput.Videos, is MUTUALLY EXCLUSIVE with ImageURN and ImageAssetID, and is
 	// all-or-none across a campaign's variants: a video campaign has format SINGLE_VIDEO.
 	VideoAssetID string
+	// ThumbnailAssetID optionally names a stored PNG or JPEG creative asset (#1044) uploaded as the
+	// thumbnail of this variant's video (videos.go). It is a key into CampaignInput.VideoThumbnails,
+	// is refused without VideoAssetID, and variants sharing a video must name the same one: the
+	// thumbnail belongs to the video upload. Empty uploads the video as before.
+	ThumbnailAssetID string
 	// Name optionally names this variant's creative (#589); empty keeps "<event> | variant-N".
 	// See creativeName. No two variants of one campaign may share a name (ValidateVariantFields).
 	Name string
@@ -335,6 +340,9 @@ type CampaignInput struct {
 	// Videos holds the stored video for every VideoAssetID a variant names, keyed by that id
 	// (#586). Each distinct key is uploaded ONCE per CreateCampaign.
 	Videos map[string]VideoUpload
+	// VideoThumbnails holds the stored image for every ThumbnailAssetID a variant names, keyed by
+	// that id (#1044). Each is sent with the video it belongs to.
+	VideoThumbnails map[string]ImageUpload
 	// StageToken, Tactic and SlotToken name a LABELLED or later-slot campaign (multi-campaign
 	// cs-4). The dispatcher reads all three from the CLAIMED campaign row (its stored labels and
 	// slot version), never from a request. All empty is an unlabelled slot-1 campaign
@@ -3624,54 +3632,30 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// collapses away — is caught here rather than upstream. Both the article
 	// headline (title) and the primary/commentary text (introText) are required
 	// for the article dark post, so both are validated.
+	videoThumb := map[string]string{} // video asset -> the thumbnail asset its variants name (#1044)
 	for i, variant := range in.Variants {
-		if normalizeCreativeText(variant.Headline) == "" {
-			return nil, domain.PreflightRefusalf("variant-%d headline is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
+		if err := validateVariantContent(i, variant, in); err != nil {
+			return nil, err
 		}
-		if normalizeCreativeText(variant.IntroText) == "" {
-			return nil, domain.PreflightRefusalf("variant-%d intro text is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
-		}
-		// ImageURN is optional public/AI-derived input. When non-empty it is sent
-		// verbatim as the article thumbnail by createDarkPost, so validate its
-		// digital-asset URN shape up front: unlike geo URNs, an unchecked malformed
-		// value would otherwise reach LinkedIn only AFTER the campaign group and
-		// campaign (permanent resources) already exist. An empty ImageURN stays
-		// allowed.
-		if variant.ImageURN != "" && !imageURNRE.MatchString(variant.ImageURN) {
-			return nil, domain.PreflightRefusalf("variant-%d image URN %s is malformed: expected an Images-API urn:li:image:<id> (the legacy urn:li:digitalmediaAsset form is not accepted by the Posts API)", i+1, domain.CallerValue(variant.ImageURN))
-		}
-		// A stored image is validated here too, so it is refused before any POST however the
-		// client is called (images.go).
-		if variant.ImageAssetID != "" {
-			if variant.ImageURN != "" {
-				return nil, domain.PreflightRefusalf("variant-%d names both an image URN and a stored image asset; supply one", i+1)
+		// A stored thumbnail (#1044) belongs to the video upload, so it needs a video, and every
+		// variant sharing that video must name the same one.
+		if variant.ThumbnailAssetID != "" {
+			if variant.VideoAssetID == "" {
+				return nil, domain.PreflightRefusalf("variant-%d names a video thumbnail without a video; a thumbnail is only for a video variant", i+1)
 			}
-			img, ok := in.Images[variant.ImageAssetID]
+			img, ok := in.VideoThumbnails[variant.ThumbnailAssetID]
 			if !ok {
-				return nil, domain.PreflightRefusalf("variant-%d names stored image asset %s, which was not supplied", i+1, domain.CallerValue(variant.ImageAssetID))
+				return nil, domain.PreflightRefusalf("variant-%d names stored thumbnail asset %s, which was not supplied", i+1, domain.CallerValue(variant.ThumbnailAssetID))
 			}
-			if err := ValidateImage(img); err != nil {
-				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d image asset %s: %w", i+1, domain.CallerValue(variant.ImageAssetID), err))
+			if err := ValidateVideoThumbnail(img); err != nil {
+				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d thumbnail asset %s: %w", i+1, domain.CallerValue(variant.ThumbnailAssetID), err))
 			}
 		}
-		// A stored video (#586) is validated here too. A video campaign is created with format
-		// SINGLE_VIDEO, which takes only video creatives, so every variant must carry a video or
-		// none may; the first variant decides which (isVideoInput).
 		if variant.VideoAssetID != "" {
-			if variant.ImageURN != "" || variant.ImageAssetID != "" {
-				return nil, domain.PreflightRefusalf("variant-%d names both a video and an image; a video variant carries no image", i+1)
+			if prev, ok := videoThumb[variant.VideoAssetID]; ok && prev != variant.ThumbnailAssetID {
+				return nil, domain.PreflightRefusalf("variant-%d names video asset %s with a different thumbnail from an earlier variant; a video has one thumbnail, so variants sharing it must name the same one or none", i+1, domain.CallerValue(variant.VideoAssetID))
 			}
-			// The description is the ARTICLE's (#588); a video post has no article to carry it.
-			if strings.TrimSpace(variant.Description) != "" {
-				return nil, domain.PreflightRefusalf("variant-%d names a video and a description; the description is an article field and a video post has none", i+1)
-			}
-			vid, ok := in.Videos[variant.VideoAssetID]
-			if !ok {
-				return nil, domain.PreflightRefusalf("variant-%d names stored video asset %s, which was not supplied", i+1, domain.CallerValue(variant.VideoAssetID))
-			}
-			if err := ValidateVideo(vid); err != nil {
-				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d video asset %s: %w", i+1, domain.CallerValue(variant.VideoAssetID), err))
-			}
+			videoThumb[variant.VideoAssetID] = variant.ThumbnailAssetID
 		}
 		if (variant.VideoAssetID != "") != isVideoInput(in) {
 			return nil, domain.PreflightRefusalf("variant-%d mixes video and non-video variants; a LinkedIn video campaign (format SINGLE_VIDEO) takes only video creatives, so give every variant a videoAssetId or none", i+1)
@@ -4328,6 +4312,62 @@ func (c *Client) validateCredentialShape() error {
 	}
 	if strings.TrimSpace(c.creds.AccessToken) == "" && !c.creds.CanRefresh() {
 		return fmt.Errorf("linkedin: access token is required")
+	}
+	return nil
+}
+
+// validateVariantContent is the create's up-front check of ONE variant's content (i is its zero-based
+// position): the headline and intro text must survive normalisation, an image URN must have the
+// Images API shape, and a stored image or video must be supplied and pass LinkedIn's limits. The
+// create runs it on every variant before any POST; AddCreative (cs#1035) runs it on the one it adds.
+func validateVariantContent(i int, variant CreativeVariant, in CampaignInput) error {
+	if normalizeCreativeText(variant.Headline) == "" {
+		return domain.PreflightRefusalf("variant-%d headline is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
+	}
+	if normalizeCreativeText(variant.IntroText) == "" {
+		return domain.PreflightRefusalf("variant-%d intro text is required and must not be empty, whitespace-only, or dash-only after normalization", i+1)
+	}
+	// ImageURN is optional public/AI-derived input. When non-empty it is sent
+	// verbatim as the article thumbnail by createDarkPost, so validate its
+	// digital-asset URN shape up front: unlike geo URNs, an unchecked malformed
+	// value would otherwise reach LinkedIn only AFTER the campaign group and
+	// campaign (permanent resources) already exist. An empty ImageURN stays
+	// allowed.
+	if variant.ImageURN != "" && !imageURNRE.MatchString(variant.ImageURN) {
+		return domain.PreflightRefusalf("variant-%d image URN %s is malformed: expected an Images-API urn:li:image:<id> (the legacy urn:li:digitalmediaAsset form is not accepted by the Posts API)", i+1, domain.CallerValue(variant.ImageURN))
+	}
+	// A stored image is validated here too, so it is refused before any POST however the
+	// client is called (images.go).
+	if variant.ImageAssetID != "" {
+		if variant.ImageURN != "" {
+			return domain.PreflightRefusalf("variant-%d names both an image URN and a stored image asset; supply one", i+1)
+		}
+		img, ok := in.Images[variant.ImageAssetID]
+		if !ok {
+			return domain.PreflightRefusalf("variant-%d names stored image asset %s, which was not supplied", i+1, domain.CallerValue(variant.ImageAssetID))
+		}
+		if err := ValidateImage(img); err != nil {
+			return domain.WrapPreflightRefusal(fmt.Errorf("variant-%d image asset %s: %w", i+1, domain.CallerValue(variant.ImageAssetID), err))
+		}
+	}
+	// A stored video (#586) is validated here too. A video campaign is created with format
+	// SINGLE_VIDEO, which takes only video creatives, so every variant must carry a video or
+	// none may; the first variant decides which (isVideoInput).
+	if variant.VideoAssetID != "" {
+		if variant.ImageURN != "" || variant.ImageAssetID != "" {
+			return domain.PreflightRefusalf("variant-%d names both a video and an image; a video variant carries no image", i+1)
+		}
+		// The description is the ARTICLE's (#588); a video post has no article to carry it.
+		if strings.TrimSpace(variant.Description) != "" {
+			return domain.PreflightRefusalf("variant-%d names a video and a description; the description is an article field and a video post has none", i+1)
+		}
+		vid, ok := in.Videos[variant.VideoAssetID]
+		if !ok {
+			return domain.PreflightRefusalf("variant-%d names stored video asset %s, which was not supplied", i+1, domain.CallerValue(variant.VideoAssetID))
+		}
+		if err := ValidateVideo(vid); err != nil {
+			return domain.WrapPreflightRefusal(fmt.Errorf("variant-%d video asset %s: %w", i+1, domain.CallerValue(variant.VideoAssetID), err))
+		}
 	}
 	return nil
 }

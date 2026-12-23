@@ -990,6 +990,24 @@ var (
 	// Decided before any request; mapped to 409 (cs#982).
 	ErrLinkedInCreativeAdopted = errors.New("the campaign was adopted; its creatives are changed in LinkedIn Campaign Manager")
 
+	// ErrLinkedInCreativeAddUnsupported indicates add-linkedin-creative (cs#1035) on a platform
+	// whose dispatcher cannot add a creative.
+	ErrLinkedInCreativeAddUnsupported = errors.New("adding a creative is supported for LinkedIn campaigns only")
+
+	// ErrLinkedInCreativeAddInvalid indicates a new creative refused because of the REQUEST (its copy,
+	// its image or video, its call to action) before anything was sent.
+	ErrLinkedInCreativeAddInvalid = errors.New("the new linkedin creative is not valid")
+
+	// ErrLinkedInCreativeAddUnfit indicates a campaign that cannot take a new creative here,
+	// whatever the request: its format is one this lever does not build (text ad, carousel,
+	// document, boost), LinkedIn reports one that does not match the row, or it has ended. Decided
+	// before anything was sent.
+	ErrLinkedInCreativeAddUnfit = errors.New("the linkedin campaign cannot take a new creative here")
+
+	// ErrLinkedInCreativeAddNoTime indicates an add whose media took so long to process that too
+	// little of the request's deadline was left to write; nothing was created. Mapped to 503.
+	ErrLinkedInCreativeAddNoTime = errors.New("the new creative's media took too long to process; nothing was created")
+
 	// ErrLinkedInHeldCreativeActive refuses a LinkedIn campaign ACTIVATE when a creative the row
 	// holds as deliberately paused is ACTIVE on LinkedIn: activating the campaign would let it
 	// serve, so nothing is written; mapped to 409 (cs#982). The operator pauses the creative, or
