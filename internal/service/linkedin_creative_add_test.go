@@ -203,3 +203,19 @@ func TestAddLinkedinCreative_RefusalsAreTheRequestsOrTheCampaigns(t *testing.T) 
 		})
 	}
 }
+
+// The video and its custom thumbnail (#1059) reach the dispatcher as sent.
+func TestAddLinkedinCreative_PassesTheVideoThumbnail(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsCreativeAddEnabled, "true")
+	d := &liAddDispatcher{add: liAdded("DRAFT")}
+	s, _ := liAddService(d)
+	video, thumb := "6f1c2a3b-4d5e-4f60-8a7b-9c0d1e2f3a4b", "0b9e8d7c-6a5b-4c3d-8e2f-1a0b9c8d7e6f"
+	if _, err := s.AddLinkedinCreative(context.Background(), liAddPayload(func(p *briefs.AddLinkedinCreativePayload) {
+		p.VideoAssetID, p.ThumbnailAssetID = &video, &thumb
+	})); err != nil {
+		t.Fatalf("AddLinkedinCreative: %v", err)
+	}
+	if d.gotAdd.VideoAssetID != video || d.gotAdd.ThumbnailAssetID != thumb {
+		t.Fatalf("dispatcher add = %+v, want the video and its thumbnail", d.gotAdd)
+	}
+}

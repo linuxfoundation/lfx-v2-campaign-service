@@ -6907,7 +6907,9 @@ registration URL and `linkedin.ValidateCreativeAdd` refuse the request (`ErrLink
 `resolveLinkedInImages` loads a stored asset; provenance and the connection's org (the dark post's
 author, so a fresh client with the org, not the cached lever one); `GetCampaignSettings` must pass
 `linkedin.CheckCreativeAddFit`; a replaced creative is read with LC1's rules; the creatives are
-counted for the variant number. Then `AddCreative`, and with `activate` one
+counted for the variant number. A `thumbnail_asset_id` (#1059) goes onto the variant's
+`ThumbnailAssetID`, so `checkLinkedInVideoVariants` gates it and `resolveLinkedInImages` resolves it
+with the video into `CreativeAddInput.VideoThumbnails`. Then `AddCreative`, and with `activate` one
 `SetCreativeIntendedStatus(ACTIVE)`; a failure after the first write is a
 `model.LinkedInCreativeAddWriteError` (`NewLinkedInCreativeAddWriteError`, its cause unexported). A
 lead gen or video campaign whose feature gate is off now is `ErrLinkedInCreativeAddUnfit` (409): the

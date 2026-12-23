@@ -5050,6 +5050,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("name", String, "Optional creative name; default \"<event> | variant-<n>\".", func() { MaxLength(1000) })
 			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset), uploaded as the article thumbnail. Not on a video campaign.", func() { Format(FormatUUID) })
 			Attribute("video_asset_id", String, "The MP4 stored for THIS brief: required on a video campaign, refused on any other.", func() { Format(FormatUUID) })
+			Attribute("thumbnail_asset_id", String, "Optional PNG or JPEG stored for THIS brief, uploaded as the new video's custom thumbnail (#1059), checked as variants[].thumbnailAssetId is at create: only with video_asset_id, not the video itself, and refused with a 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is off. Absent, LinkedIn picks the thumbnail.", func() { Format(FormatUUID) })
 			Attribute("activate", Boolean, "Send intendedStatus ACTIVE on the new creative once it exists. Default false: it stays DRAFT (a later campaign resume activates it).", func() { Default(false) })
 			// Interpolated into a LinkedIn path, so the Pattern is the transport's half of the
 			// path-injection guard linkedin.ValidateCreativeID repeats.

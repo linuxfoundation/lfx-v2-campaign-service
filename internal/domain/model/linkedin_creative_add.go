@@ -14,7 +14,9 @@ type LinkedInCreativeAdd struct {
 	Name         string
 	ImageAssetID string
 	VideoAssetID string
-	Activate     bool
+	// ThumbnailAssetID optionally names a stored PNG or JPEG as the video's thumbnail (#1059).
+	ThumbnailAssetID string
+	Activate         bool
 	// ReplacesCreativeID is the creative the caller will pause once the new one is ACTIVE; the
 	// dispatcher only READS it, before anything is created, to refuse one that is not this
 	// campaign's.
