@@ -124,7 +124,8 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 			domain.PreflightRefusalf("this campaign is not a video campaign, so it cannot take a video creative; supply an image instead")))
 	}
 
-	images, videos, release, err := d.resolveLinkedInImages(ctx, brief, &cfg)
+	// The add request carries no thumbnailAssetId, so the thumbnail map (#1044) is always nil here.
+	images, videos, _, release, err := d.resolveLinkedInImages(ctx, brief, &cfg)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, linkedInAddAssetErr(err))
 	}
