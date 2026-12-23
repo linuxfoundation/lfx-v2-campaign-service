@@ -8699,6 +8699,159 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/placements:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-placements lfx-v2-campaign-service-briefs
+            description: 'Read the PLACEMENTS of one Google Ads Display, Demand Gen or Performance Max campaign (#1028, C21): where its ads were shown (sites, apps, YouTube videos and channels), over the same trailing `days` window as the account monitor (UTC days, today included). After a check that Google still holds the campaign ENABLED or PAUSED and reads its type, one GAQL query on detail_placement_view (Display, Demand Gen: per ad group, with impressions, clicks, cost and conversions) or performance_max_placement_view (Performance Max: impressions only, which `missing_fields` names), filtered on the campaign''s Google id. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the reads is sent to Google, so there is no feature flag. **400** for a campaign on any other platform, or one Google holds as another type. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a campaign with no type, a row for another campaign, a row with no placement or no canonical ad group id, the same placement twice in one ad group, or an unreadable or negative metric).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-placements
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 3ea89109-c2f8-4555-890b-e6330d7994e6
+                    format: uuid
+                  example: 3ea89109-c2f8-4555-890b-e6330d7994e6
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: d1044fa4-4fca-4bf8-b22e-9f477ddcd7e1
+                    format: uuid
+                  example: d1044fa4-4fca-4bf8-b22e-9f477ddcd7e1
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignPlacements'
+                            example:
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                campaign_type: DISPLAY
+                                currency: USD
+                                days: 30
+                                missing_fields: []
+                                placements:
+                                    - ad_group_id: "176216228"
+                                      clicks: 41
+                                      conversions: 1.5
+                                      cost_micros: 18300000
+                                      display_name: example.com
+                                      impressions: 5200
+                                      placement: example.com
+                                      placement_type: WEBSITE
+                                      target_url: https://example.com
+                                platform: google-ads
+                                platform_campaign_id: "21345678901"
+                                read_at: "2026-12-19T10:00:00Z"
+                                source: detail_placement_view
+                                truncated: false
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status:
         post:
             tags:
@@ -31122,6 +31275,125 @@ components:
                 pct: 94.2
             required:
                 - label
+        CampaignPlacements:
+            type: object
+            properties:
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_type:
+                    type: string
+                    description: The campaign's type as Google holds it (campaign.advertising_channel_type)
+                    example: DISPLAY
+                    enum:
+                        - DISPLAY
+                        - DEMAND_GEN
+                        - PERFORMANCE_MAX
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `cost_micros`, the customer's own (customer.currency_code). ABSENT when Google did not name one on every row, when there are no rows, and always for Performance Max (no cost).
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                missing_fields:
+                    type: array
+                    items:
+                        type: string
+                        example: Animi est ducimus reiciendis.
+                    description: Row fields `source` does not report, so they are absent from every row rather than zero. Empty for detail_placement_view; [ad_group_id, clicks, cost_micros, conversions] for performance_max_placement_view.
+                    example: []
+                placements:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PlacementRow'
+                    description: The campaign's placements with impressions in the window, by impressions descending; at most 200. Empty when nothing served in the window.
+                    example:
+                        - ad_group_id: "176216228"
+                          clicks: 41
+                          conversions: 1.5
+                          cost_micros: 18300000
+                          display_name: example.com
+                          impressions: 5200
+                          placement: example.com
+                          placement_type: WEBSITE
+                          target_url: https://example.com
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: google-ads
+                    enum:
+                        - google-ads
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "21345678901"
+                read_at:
+                    type: string
+                    description: When Google was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                source:
+                    type: string
+                    description: 'The Google view read: detail_placement_view (Display, Demand Gen; one row per ad group and placement) or performance_max_placement_view (Performance Max; one row per placement, impressions only).'
+                    example: detail_placement_view
+                    enum:
+                        - detail_placement_view
+                        - performance_max_placement_view
+                truncated:
+                    type: boolean
+                    description: True when the campaign had more than 200 placements in the window; `placements` holds the 200 with the most impressions.
+                    example: false
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_type: DISPLAY
+                currency: USD
+                days: 30
+                missing_fields: []
+                placements:
+                    - ad_group_id: "176216228"
+                      clicks: 41
+                      conversions: 1.5
+                      cost_micros: 18300000
+                      display_name: example.com
+                      impressions: 5200
+                      placement: example.com
+                      placement_type: WEBSITE
+                      target_url: https://example.com
+                platform: google-ads
+                platform_campaign_id: "21345678901"
+                read_at: "2026-12-19T10:00:00Z"
+                source: detail_placement_view
+                truncated: false
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - campaign_type
+                - source
+                - missing_fields
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - placements
+                - truncated
         CampaignRef:
             type: object
             properties:
@@ -42043,6 +42315,64 @@ components:
             required:
                 - code
                 - message
+        PlacementRow:
+            type: object
+            properties:
+                ad_group_id:
+                    type: string
+                    description: Google's id of the ad group the placement served in; a placement in two ad groups is two rows. ABSENT on Performance Max rows (named in the envelope's `missing_fields`).
+                    example: "176216228"
+                    pattern: ^[1-9][0-9]{0,18}$
+                clicks:
+                    type: integer
+                    description: 'Clicks over the window. ABSENT on Performance Max rows: performance_max_placement_view reports impressions only.'
+                    example: 41
+                    format: int64
+                conversions:
+                    type: number
+                    description: Google's conversions over the window, fractional under data-driven attribution. ABSENT on Performance Max rows.
+                    example: 1.5
+                    format: double
+                cost_micros:
+                    type: integer
+                    description: Cost over the window in micro-units of the customer's currency, named by `currency`. ABSENT on Performance Max rows.
+                    example: 18300000
+                    format: int64
+                display_name:
+                    type: string
+                    description: Google's display name of the placement. ABSENT when Google returned none.
+                    example: example.com
+                impressions:
+                    type: integer
+                    description: Impressions on this placement over the window
+                    example: 5200
+                    format: int64
+                placement:
+                    type: string
+                    description: 'Google''s placement as reported: a site, an app id, a YouTube video or channel id.'
+                    example: example.com
+                placement_type:
+                    type: string
+                    description: 'Google''s PlacementType as sent: WEBSITE, MOBILE_APPLICATION, YOUTUBE_VIDEO, YOUTUBE_CHANNEL, MOBILE_APP_CATEGORY, GOOGLE_PRODUCTS, UNKNOWN or UNSPECIFIED at v26. An open set: a value Google adds later passes through unchanged.'
+                    example: WEBSITE
+                target_url:
+                    type: string
+                    description: The placement's URL as Google reports it. ABSENT when Google returned none.
+                    example: https://example.com
+            example:
+                ad_group_id: "176216228"
+                clicks: 41
+                conversions: 1.5
+                cost_micros: 18300000
+                display_name: example.com
+                impressions: 5200
+                placement: example.com
+                placement_type: WEBSITE
+                target_url: https://example.com
+            required:
+                - placement
+                - placement_type
+                - impressions
         PlanEmailWizardRequestBody:
             type: object
             properties:

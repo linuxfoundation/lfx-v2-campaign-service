@@ -82,6 +82,7 @@ type Endpoints struct {
 	UpdateGoogleBidStrategy          goa.Endpoint
 	GetCampaignConversionsByAction   goa.Endpoint
 	GetCampaignResultsByChannel      goa.Endpoint
+	GetCampaignPlacements            goa.Endpoint
 	GetGoogleCampaignNegatives       goa.Endpoint
 	RemoveGoogleNegativeKeywords     goa.Endpoint
 	ChangeGoogleSharedNegativeLists  goa.Endpoint
@@ -159,6 +160,7 @@ func NewEndpoints(s Service) *Endpoints {
 		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyEndpoint(s, a.JWTAuth),
 		GetCampaignConversionsByAction:   NewGetCampaignConversionsByActionEndpoint(s, a.JWTAuth),
 		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelEndpoint(s, a.JWTAuth),
+		GetCampaignPlacements:            NewGetCampaignPlacementsEndpoint(s, a.JWTAuth),
 		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesEndpoint(s, a.JWTAuth),
 		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsEndpoint(s, a.JWTAuth),
 		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsEndpoint(s, a.JWTAuth),
@@ -234,6 +236,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.UpdateGoogleBidStrategy = m(e.UpdateGoogleBidStrategy)
 	e.GetCampaignConversionsByAction = m(e.GetCampaignConversionsByAction)
 	e.GetCampaignResultsByChannel = m(e.GetCampaignResultsByChannel)
+	e.GetCampaignPlacements = m(e.GetCampaignPlacements)
 	e.GetGoogleCampaignNegatives = m(e.GetGoogleCampaignNegatives)
 	e.RemoveGoogleNegativeKeywords = m(e.RemoveGoogleNegativeKeywords)
 	e.ChangeGoogleSharedNegativeLists = m(e.ChangeGoogleSharedNegativeLists)
@@ -1774,6 +1777,29 @@ func NewGetCampaignResultsByChannelEndpoint(s Service, authJWTFn security.AuthJW
 			return nil, err
 		}
 		return s.GetCampaignResultsByChannel(ctx, p)
+	}
+}
+
+// NewGetCampaignPlacementsEndpoint returns an endpoint function that calls the
+// method "get-campaign-placements" of service "lfx-v2-campaign-service-briefs".
+func NewGetCampaignPlacementsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*GetCampaignPlacementsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.GetCampaignPlacements(ctx, p)
 	}
 }
 
