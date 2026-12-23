@@ -6432,6 +6432,13 @@ while `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` is off, then runs
 (not-created refusal) both run them; the result reaches the client as
 `CampaignInput.CreativeSelection`.
 
+**LinkedIn brand awareness (#983).** `linkedin_brand_awareness.go`. `linkedInConfig.objective`
+`"brand_awareness"` resolves in `linkedinObjective` through `linkedinBrandAwarenessObjective`: refused
+while `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` is off, then by `linkedin.ValidateBrandAwareness`.
+`checkAwarenessGoalShape` refuses a non-string `awarenessGoal`; `linkedinAwarenessGoal` refuses a goal
+with another objective or while the gate is off. Both `PreflightCreate` and `Dispatch` run them; the
+goal reaches the client as `CampaignInput.AwarenessGoal`.
+
 **LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
 `linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or
 `yearsOfExperienceRanges` (`linkedin.ExtraTargetingFacetsUsed`) while

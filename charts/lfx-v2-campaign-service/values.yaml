@@ -1588,6 +1588,14 @@ app:
     LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.objective "brand_awareness"
+    # with linkedInConfig.awarenessGoal "reach" or "impressions" (#983):
+    # LinkedIn's Brand awareness objective (MAX_REACH or MAX_IMPRESSION, CPM,
+    # automatic). While off, a create naming either is refused before a job
+    # exists. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_BRAND_AWARENESS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the create-only linkedInConfig.targeting facets
     # ageRanges, genders and yearsOfExperienceRanges (#975). Off, targeting
     # accepts the facets it always has. While off, a create naming any of them

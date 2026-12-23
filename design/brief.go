@@ -337,7 +337,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"project (403; "+
 		"503 when the check cannot be made). "+
 		"LINKEDIN OBJECTIVE (#582): linkedInConfig takes an optional `objective`, \"traffic\" or "+
-		"\"conversions\" (exact, lowercase), \"lead_generation\" (#664, see LINKEDIN LEAD GEN FORMS), or \"engagement\" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy decides as before (automatic: "+
+		"\"conversions\" (exact, lowercase), \"lead_generation\" (#664, see LINKEDIN LEAD GEN FORMS), \"engagement\" (#836, see LINKEDIN ENGAGEMENT), or \"brand_awareness\" (#983, see LINKEDIN BRAND AWARENESS). Omitted, the bidding strategy decides as before (automatic: "+
 		"objectiveType WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a "+
 		"manual CPC). \"traffic\" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered with automatic "+
 		"bidding only. \"conversions\" is objectiveType WEBSITE_CONVERSION: with manual bidding it is the "+
@@ -351,7 +351,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"activating. Both conversions shapes have the Conversions name segment; a same-name campaign of the "+
 		"other bidding mode (manual NONE / ENHANCED_CONVERSION versus automated) is never reused. "+
 		"update-campaign-bid answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has no "+
-		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the four "+
+		"manual bid. Refused with a 400 before any job exists: an objective that is not one of the five "+
 		"strings above (an explicit null, \"\", a number, another word or casing), \"traffic\" with manual "+
 		"bidding, and \"conversions\" with automatic bidding and no conversions. "+
 		"LINKEDIN TARGET COST (#674): linkedInConfig.bidding alone also takes an optional `targetAmount` "+
@@ -415,6 +415,12 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"(OPTIMIZED), as every create always has. Refused with a 400 before any job exists: a value that is not "+
 		"a string, any other value (spelled exactly as above), and any value while the deployment has not set "+
 		"LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to \"true\". "+
+		"LINKEDIN BRAND AWARENESS (#983): linkedInConfig.objective \"brand_awareness\" with the required "+
+		"linkedInConfig.awarenessGoal, \"reach\" (MAX_REACH) or \"impressions\" (MAX_IMPRESSION), creates a "+
+		"BRAND_AWARENESS campaign, costType CPM, automatic bidding, name segment Awareness. Image and video take "+
+		"either goal, carousel impressions only. Refused with a 400 before any job exists: either field while the "+
+		"deployment has not set LINKEDIN_ADS_BRAND_AWARENESS_ENABLED to \"true\", a missing, misspelled or "+
+		"non-string goal, a goal with another objective, text, document or boost, a manual bid and targetAmount. "+
 		"REDDIT CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event a conversions "+
 		"campaign optimizes toward, sent as the campaign's and the ad group's optimization_goal: "+
 		"PURCHASE, SIGN_UP, LEAD, PAGE_VISIT, VIEW_CONTENT, ADD_TO_CART, ADD_TO_WISHLIST or SEARCH, "+
@@ -2069,7 +2075,7 @@ var KeywordActions = Type("keyword-actions", func() {
 // 400 before it is contacted:
 //   - Google Ads: Broad, Phrase, Exact — a negative campaign_criterion of type KEYWORD whose
 //     keyword.match_type is BROAD, PHRASE or EXACT
-//     (https://developers.google.com/google-ads/api/reference/rpc/v23/KeywordMatchType).
+//     (https://developers.google.com/google-ads/api/reference/rpc/v26/KeywordMatchType).
 //   - Microsoft Advertising: Exact, Phrase — "The supported values for a negative keyword are
 //     Exact and Phrase." (https://learn.microsoft.com/en-us/advertising/campaign-management-service/negativekeyword).
 //   - X: Broad, Phrase, Exact — a targeting criterion of type BROAD_KEYWORD, PHRASE_KEYWORD or
@@ -2174,7 +2180,7 @@ var KeywordTargeting = Type("keyword-targeting", func() {
 	Required("campaign_id", "platform", "targeting_entity_id", "keywords")
 })
 
-// adStrengthEnum is Google's AdStrengthEnum (v23). The platform client reports any value
+// adStrengthEnum is Google's AdStrengthEnum (v23; unchanged at v26). The platform client reports any value
 // outside it as UNKNOWN, so the closed enum cannot fail a response when Google adds one.
 var adStrengthEnum = []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}
 

@@ -339,7 +339,7 @@ func TestCreateCampaign_ObjectiveRefusalsSendNothing(t *testing.T) {
 		want      string
 	}{
 		"automatic conversions without a conversion": {0, ObjectiveWebsiteConversion, "requires at least one conversion rule"},
-		"unknown objective":                          {0, "BRAND_AWARENESS", "is not one this service creates"},
+		"unknown objective":                          {0, "JOB_APPLICANT", "is not one this service creates"},
 	} {
 		t.Run(label, func(t *testing.T) {
 			srv, _, posts := biddingCreateServer(t)
