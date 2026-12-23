@@ -72,6 +72,10 @@ type ConnectionService struct {
 	repo domain.ConnectionRepository
 	enc  domain.Encryptor
 	orch *Orchestrator
+	// marketingOps checks global_marketing_ops for the LinkedIn audience forecast's ad segment
+	// targeting (#985), as BriefService checks it for the create's. Nil refuses those inputs with
+	// 503; guarded by mu like the other injected values.
+	marketingOps MarketingOpsChecker
 }
 
 var (

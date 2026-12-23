@@ -1329,6 +1329,15 @@ app:
     GOOGLE_ADS_COUNTDOWN_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to googleAdsConfig.negativeKeywords on a Performance
+    # Max create (C7, #999): campaign-level negative keywords, the same criteria
+    # Search already sends. Search is not gated. Off until a validateOnly probe on
+    # a PMax campaign accepts them; while off, a PMax create naming them is refused
+    # before anything upstream exists. Any value other than "true" is treated as
+    # off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads demographic inputs not yet
     # exercised by a live (persisted) create: googleAdsConfig.observedDemographics
     # (#497), displayDemographics (#499) and demandGenDemographics (#498: its create
@@ -1658,6 +1667,17 @@ app:
     # names. While off, the read makes no extra call. Any value other than
     # "true" is treated as off.
     LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the LinkedIn audience forecast (#985):
+    # POST /projects/{id}/linkedin-ads/audience-forecast checks the targeting a
+    # create would send by the create's own rules and makes one read-only
+    # audienceCounts call. Under 300 members is answered below_minimum, never
+    # 0. Off, the endpoint answers 400 before any credential is resolved. Set it
+    # to exactly "true" in lfx-v2-argocd once one live forecast shows LinkedIn
+    # answering the criteria a create sends. Any value other than "true" is
+    # treated as off.
+    LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Reddit account monitor's ad review read

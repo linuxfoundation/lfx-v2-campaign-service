@@ -1,0 +1,119 @@
+// Copyright The Linux Foundation and each contributor to LFX.
+// SPDX-License-Identifier: MIT
+
+package middleware
+
+import (
+	"bytes"
+	"encoding/json"
+	"errors"
+	"io"
+	"net/http"
+	"strings"
+
+	goahttp "goa.design/goa/v3/http"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
+)
+
+// strictBodyRouteSuffixes are the POST routes whose JSON body is decoded strictly: an unknown key
+// anywhere in the body is refused instead of dropped.
+//
+// linkedin-ads/audience-forecast (#985) forecasts the audience of linkedInConfig.targeting, which
+// the create refuses with an unknown key (dispatch checkTargetingShape: "a misspelled exclude
+// would otherwise be dropped and the campaign created without the caller's exclusions"). A
+// forecast that dropped a misspelled "excldue" would count a wider audience than the caller
+// meant, for targeting the create then refuses.
+//
+// Each route also names the top-level keys that may not be an explicit null. Typed decoding
+// cannot tell a null from an omitted key, so a null location_facet would forecast the default
+// locations audience, while the create refuses a null locationFacet (dispatch
+// checkLocationFacetShape) and only an omitted one takes the default.
+var strictBodyRouteSuffixes = []strictBodyRoute{
+	{suffix: "/linkedin-ads/audience-forecast", nonNullKeys: []string{"location_facet"}},
+}
+
+type strictBodyRoute struct {
+	suffix      string
+	nonNullKeys []string
+}
+
+// ConnectionRequestDecoder is goahttp.RequestDecoder, except for the strictBodyRouteSuffixes
+// routes, whose bodies are decoded with DisallowUnknownFields. Goa turns a decode error into a
+// decode_payload 400 carrying the error's text, which the non-echoing encoder does not rewrite,
+// so a malformed body is answered with errBodyShape's fixed sentence, never encoding/json's
+// message, which would quote the caller's unknown key.
+func ConnectionRequestDecoder(r *http.Request) goahttp.Decoder {
+	if r.Method == http.MethodPost {
+		for _, route := range strictBodyRouteSuffixes {
+			if strings.HasSuffix(r.URL.Path, route.suffix) {
+				return strictJSONDecoder{body: r.Body, nonNullKeys: route.nonNullKeys}
+			}
+		}
+	}
+	return goahttp.RequestDecoder(r)
+}
+
+// strictJSONDecoder decodes one JSON value, refusing a repeated key, unknown keys, an explicit null
+// for any of nonNullKeys, and anything but whitespace after the value.
+type strictJSONDecoder struct {
+	body        io.Reader
+	nonNullKeys []string
+}
+
+// errBodyShape answers any body that is not one JSON object of the documented keys and types.
+var errBodyShape = errors.New("request body must be one JSON object with only the documented keys, each once and of its documented type")
+
+func (d strictJSONDecoder) Decode(v any) error {
+	if d.body == nil {
+		return io.EOF
+	}
+	// MaxBodyBytes bounds this read.
+	raw, err := io.ReadAll(d.body)
+	if err != nil {
+		return err
+	}
+	if len(bytes.TrimSpace(raw)) == 0 {
+		// Goa reads io.EOF as a missing payload, as goahttp.RequestDecoder answers an empty body.
+		return io.EOF
+	}
+	// encoding/json keeps the last of two repeated keys (matched case-insensitively), so
+	// {"location_facet":"profileLocations","location_facet":null} would hide which one counts.
+	if identityjson.Check(raw) != nil || hasNullKey(raw, d.nonNullKeys) {
+		return errBodyShape
+	}
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.DisallowUnknownFields()
+	if err := dec.Decode(v); err != nil {
+		return errBodyShape
+	}
+	// Nothing but whitespace may follow the value. dec.More is not an end-of-input check: it
+	// reports false before a stray ] or }, so a body ending "}]" would pass it.
+	if _, err := dec.Token(); !errors.Is(err, io.EOF) {
+		return errBodyShape
+	}
+	return nil
+}
+
+// hasNullKey reports whether raw is a JSON object that sets any of keys, matched as encoding/json
+// matches a field (case-insensitively), to null. A body that is not an object is left to the decode.
+func hasNullKey(raw []byte, keys []string) bool {
+	if len(keys) == 0 {
+		return false
+	}
+	var obj map[string]json.RawMessage
+	if json.Unmarshal(raw, &obj) != nil {
+		return false
+	}
+	for k, v := range obj {
+		if !bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
+			continue
+		}
+		for _, want := range keys {
+			if strings.EqualFold(k, want) {
+				return true
+			}
+		}
+	}
+	return false
+}

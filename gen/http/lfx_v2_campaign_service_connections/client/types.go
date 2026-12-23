@@ -190,6 +190,26 @@ type CreateRedditAdsRetargetingAudienceRequestBody struct {
 	CampaignIds []string `form:"campaign_ids,omitempty" json:"campaign_ids,omitempty" xml:"campaign_ids,omitempty"`
 }
 
+// ForecastLinkedinAdsAudienceRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP request body.
+type ForecastLinkedinAdsAudienceRequestBody struct {
+	// The urn of each linkedInConfig.geoTargets entry (urn:li:geo:<id>, as the
+	// locations typeahead returns). Repeats are dropped.
+	GeoTargets []string `form:"geo_targets" json:"geo_targets" xml:"geo_targets"`
+	// linkedInConfig.locationFacet: locations (recent or permanent location, the
+	// default) or profileLocations (permanent location only)
+	LocationFacet *string `form:"location_facet,omitempty" json:"location_facet,omitempty" xml:"location_facet,omitempty"`
+	// linkedInConfig.targeting, exactly as the create will send it
+	Targeting *LinkedinTargetingUpdateRequestBody `form:"targeting" json:"targeting" xml:"targeting"`
+	// linkedInConfig.employerExclusions, exactly as the create will send it (the
+	// self-serve ConfigMap list), so the count leaves out the same employers. A
+	// null or empty entry is refused, as the create refuses it. Unknown keys
+	// anywhere in the body are refused, as the create refuses them in
+	// linkedInConfig.targeting.
+	EmployerExclusions []string `form:"employer_exclusions,omitempty" json:"employer_exclusions,omitempty" xml:"employer_exclusions,omitempty"`
+}
+
 // CreateHubspotCampaignRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service "create-hubspot-campaign"
 // endpoint HTTP request body.
@@ -1304,6 +1324,21 @@ type SearchLinkedinAdsTargetingEntitiesResponseBody struct {
 	Entities []*LinkedinAdsTargetingEntityResponseBody `form:"entities,omitempty" json:"entities,omitempty" xml:"entities,omitempty"`
 	// How many entities are in `entities`
 	EntityCount *int `form:"entity_count,omitempty" json:"entity_count,omitempty" xml:"entity_count,omitempty"`
+}
+
+// ForecastLinkedinAdsAudienceResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body.
+type ForecastLinkedinAdsAudienceResponseBody struct {
+	// true when LinkedIn reports fewer than minimum_audience members (it answers 0
+	// then, to protect member privacy, and a campaign under it does not run): show
+	// "under 300", not a count
+	BelowMinimum *bool `form:"below_minimum,omitempty" json:"below_minimum,omitempty" xml:"below_minimum,omitempty"`
+	// LinkedIn's estimate of the members the targeting matches, a rounded
+	// approximation (Audience Counts total). Absent when below_minimum: never 0.
+	AudienceCount *int64 `form:"audience_count,omitempty" json:"audience_count,omitempty" xml:"audience_count,omitempty"`
+	// LinkedIn's documented minimum audience for a campaign to run
+	MinimumAudience *int `form:"minimum_audience,omitempty" json:"minimum_audience,omitempty" xml:"minimum_audience,omitempty"`
 }
 
 // GetMicrosoftAdsKeywordsResponseBody is the type of the
@@ -6265,6 +6300,83 @@ type SearchLinkedinAdsTargetingEntitiesUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ForecastLinkedinAdsAudienceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "BadRequest" error.
+type ForecastLinkedinAdsAudienceBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ForecastLinkedinAdsAudienceServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type ForecastLinkedinAdsAudienceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ForecastLinkedinAdsAudienceForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "Forbidden" error.
+type ForecastLinkedinAdsAudienceForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ForecastLinkedinAdsAudienceInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "InternalServerError" error.
+type ForecastLinkedinAdsAudienceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ForecastLinkedinAdsAudienceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "NotFound" error.
+type ForecastLinkedinAdsAudienceNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ForecastLinkedinAdsAudienceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "Unauthorized" error.
+type ForecastLinkedinAdsAudienceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetMicrosoftAdsKeywordsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "get-microsoft-ads-keywords"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -9775,6 +9887,19 @@ type HubspotCredentialsRequestBody struct {
 	PrivateAppToken string `form:"private_app_token" json:"private_app_token" xml:"private_app_token"`
 }
 
+// LinkedinTargetingUpdateRequestBody is used to define fields on request body
+// types.
+type LinkedinTargetingUpdateRequestBody struct {
+	// ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets:
+	// skills, groups, industries, titles, seniorities, jobFunctions, employers,
+	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
+	// dynamicSegments.
+	Include []map[string][]string `form:"include" json:"include" xml:"include"`
+	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
+	// include-only.
+	Exclude map[string][]string `form:"exclude,omitempty" json:"exclude,omitempty" xml:"exclude,omitempty"`
+}
+
 // NewCreateGoogleAdsRequestBody builds the HTTP request body from the payload
 // of the "create-google-ads" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -10052,6 +10177,33 @@ func NewCreateRedditAdsRetargetingAudienceRequestBody(p *lfxv2campaignservicecon
 		body.CampaignIds = make([]string, len(p.CampaignIds))
 		for i, val := range p.CampaignIds {
 			body.CampaignIds[i] = val
+		}
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceRequestBody builds the HTTP request body from
+// the payload of the "forecast-linkedin-ads-audience" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceRequestBody(p *lfxv2campaignserviceconnections.ForecastLinkedinAdsAudiencePayload) *ForecastLinkedinAdsAudienceRequestBody {
+	body := &ForecastLinkedinAdsAudienceRequestBody{
+		LocationFacet: p.LocationFacet,
+	}
+	if p.GeoTargets != nil {
+		body.GeoTargets = make([]string, len(p.GeoTargets))
+		for i, val := range p.GeoTargets {
+			body.GeoTargets[i] = val
+		}
+	} else {
+		body.GeoTargets = []string{}
+	}
+	if p.Targeting != nil {
+		body.Targeting = marshalLfxv2campaignserviceconnectionsLinkedinTargetingUpdateToLinkedinTargetingUpdateRequestBody(p.Targeting)
+	}
+	if p.EmployerExclusions != nil {
+		body.EmployerExclusions = make([]string, len(p.EmployerExclusions))
+		for i, val := range p.EmployerExclusions {
+			body.EmployerExclusions[i] = val
 		}
 	}
 	return body
@@ -16469,6 +16621,104 @@ func NewSearchLinkedinAdsTargetingEntitiesUnauthorized(body *SearchLinkedinAdsTa
 	return v
 }
 
+// NewForecastLinkedinAdsAudienceLinkedinAdsAudienceForecastOK builds a
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint result from a HTTP "OK" response.
+func NewForecastLinkedinAdsAudienceLinkedinAdsAudienceForecastOK(body *ForecastLinkedinAdsAudienceResponseBody) *lfxv2campaignserviceconnections.LinkedinAdsAudienceForecast {
+	v := &lfxv2campaignserviceconnections.LinkedinAdsAudienceForecast{
+		BelowMinimum:    *body.BelowMinimum,
+		AudienceCount:   body.AudienceCount,
+		MinimumAudience: *body.MinimumAudience,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudienceBadRequest builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint BadRequest error.
+func NewForecastLinkedinAdsAudienceBadRequest(body *ForecastLinkedinAdsAudienceBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudienceServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint ServiceUnavailable error.
+func NewForecastLinkedinAdsAudienceServiceUnavailable(body *ForecastLinkedinAdsAudienceServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudienceForbidden builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint Forbidden error.
+func NewForecastLinkedinAdsAudienceForbidden(body *ForecastLinkedinAdsAudienceForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
+	v := &lfxv2campaignserviceconnections.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudienceInternalServerError builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint InternalServerError error.
+func NewForecastLinkedinAdsAudienceInternalServerError(body *ForecastLinkedinAdsAudienceInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudienceNotFound builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint NotFound error.
+func NewForecastLinkedinAdsAudienceNotFound(body *ForecastLinkedinAdsAudienceNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudiencePayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint PayloadTooLarge error.
+func NewForecastLinkedinAdsAudiencePayloadTooLarge(body *ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudienceUnauthorized builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint Unauthorized error.
+func NewForecastLinkedinAdsAudienceUnauthorized(body *ForecastLinkedinAdsAudienceUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetMicrosoftAdsKeywordsMicrosoftAdsKeywordsOK builds a
 // "lfx-v2-campaign-service-connections" service "get-microsoft-ads-keywords"
 // endpoint result from a HTTP "OK" response.
@@ -20484,6 +20734,18 @@ func ValidateSearchLinkedinAdsTargetingEntitiesResponseBody(body *SearchLinkedin
 				err = goa.MergeErrors(err, err2)
 			}
 		}
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudienceResponseBody runs the validations defined
+// on ForecastLinkedinAdsAudienceResponseBody
+func ValidateForecastLinkedinAdsAudienceResponseBody(body *ForecastLinkedinAdsAudienceResponseBody) (err error) {
+	if body.BelowMinimum == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("below_minimum", "body"))
+	}
+	if body.MinimumAudience == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("minimum_audience", "body"))
 	}
 	return
 }
@@ -26732,6 +26994,92 @@ func ValidateSearchLinkedinAdsTargetingEntitiesUnauthorizedResponseBody(body *Se
 	return
 }
 
+// ValidateForecastLinkedinAdsAudienceBadRequestResponseBody runs the
+// validations defined on ForecastLinkedinAdsAudienceBadRequestResponseBody
+func ValidateForecastLinkedinAdsAudienceBadRequestResponseBody(body *ForecastLinkedinAdsAudienceBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudienceServiceUnavailableResponseBody runs the
+// validations defined on
+// ForecastLinkedinAdsAudienceServiceUnavailableResponseBody
+func ValidateForecastLinkedinAdsAudienceServiceUnavailableResponseBody(body *ForecastLinkedinAdsAudienceServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudienceForbiddenResponseBody runs the
+// validations defined on ForecastLinkedinAdsAudienceForbiddenResponseBody
+func ValidateForecastLinkedinAdsAudienceForbiddenResponseBody(body *ForecastLinkedinAdsAudienceForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudienceInternalServerErrorResponseBody runs the
+// validations defined on
+// ForecastLinkedinAdsAudienceInternalServerErrorResponseBody
+func ValidateForecastLinkedinAdsAudienceInternalServerErrorResponseBody(body *ForecastLinkedinAdsAudienceInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudienceNotFoundResponseBody runs the validations
+// defined on ForecastLinkedinAdsAudienceNotFoundResponseBody
+func ValidateForecastLinkedinAdsAudienceNotFoundResponseBody(body *ForecastLinkedinAdsAudienceNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudiencePayloadTooLargeResponseBody runs the
+// validations defined on ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody
+func ValidateForecastLinkedinAdsAudiencePayloadTooLargeResponseBody(body *ForecastLinkedinAdsAudiencePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudienceUnauthorizedResponseBody runs the
+// validations defined on ForecastLinkedinAdsAudienceUnauthorizedResponseBody
+func ValidateForecastLinkedinAdsAudienceUnauthorizedResponseBody(body *ForecastLinkedinAdsAudienceUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetMicrosoftAdsKeywordsBadRequestResponseBody runs the validations
 // defined on GetMicrosoftAdsKeywordsBadRequestResponseBody
 func ValidateGetMicrosoftAdsKeywordsBadRequestResponseBody(body *GetMicrosoftAdsKeywordsBadRequestResponseBody) (err error) {
@@ -31968,6 +32316,36 @@ func validateMicrosoftAdsConnectionConfigRequestBody(body *MicrosoftAdsConnectio
 		if utf8.RuneCountInString(*body.CustomerID) > 18 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".customer_id", *body.CustomerID, utf8.RuneCountInString(*body.CustomerID), 18, false))
 		}
+	}
+	return
+}
+
+// ValidateLinkedinTargetingUpdateRequestBody runs the validations defined on
+// linkedin-targeting-update
+func ValidateLinkedinTargetingUpdateRequestBody(body *LinkedinTargetingUpdateRequestBody) (err error) {
+	if body.Include == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("include", "body"))
+	}
+	if len(body.Include) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include", body.Include, len(body.Include), 1, true))
+	}
+	if len(body.Include) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.include", body.Include, len(body.Include), 10, false))
+	}
+	return
+}
+
+// validateLinkedinTargetingUpdateRequestBody checks linkedin-targeting-update
+// and reports errors using the path supplied by its caller
+func validateLinkedinTargetingUpdateRequestBody(body *LinkedinTargetingUpdateRequestBody, path string) (err error) {
+	if body.Include == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("include", path))
+	}
+	if len(body.Include) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include", body.Include, len(body.Include), 1, true))
+	}
+	if len(body.Include) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".include", body.Include, len(body.Include), 10, false))
 	}
 	return
 }

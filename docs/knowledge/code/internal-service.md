@@ -3161,3 +3161,16 @@ and record contract and the same record machinery (`writeMetaAdSetRecord`, drive
 row's `userPausedCreativeIds` (`model.WithLinkedInUserPausedCreative`). `classifyLinkedInCreativeError`
 maps the dispatcher's sentinels, the in-review refusal to a 409. `toggleCampaignStatus` maps the
 held-creative refusals of a LinkedIn ACTIVATE to 409.
+
+## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
+
+`ForecastLinkedinAdsAudience` serves `POST .../linkedin-ads/audience-forecast` through the
+`LinkedInAudienceForecaster` dispatcher capability (`ReadLinkedInAudienceForecast`, 10 s, recorded
+as `forecast_linkedin_audience` only when LinkedIn was reached). Order: the reserved LF scope, the
+`LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED` gate (400), a required `targeting`, then, when any
+`targeting.include[i]` or `targeting.exclude` sets `audienceMatchingSegments` or `dynamicSegments`,
+`requireMarketingOpsForSegments`: the create's fail-closed `global_marketing_ops` check
+(`LinkedInMarketingOpsInputs`), 403 on a denial, 503 with no checker
+(`ConnectionService.SetMarketingOpsChecker`, wired by the container), no username or a failed
+check. A dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
+`classifyTargetingLookupError`. Under 300 members is `below_minimum` with `audience_count` absent.
