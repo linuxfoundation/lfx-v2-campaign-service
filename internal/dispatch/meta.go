@@ -127,6 +127,11 @@ type metaConfig struct {
 	// or absent sends no category.
 	SpecialAdCategories        []string `json:"specialAdCategories,omitempty"`
 	SpecialAdCategoryCountries []string `json:"specialAdCategoryCountries,omitempty"`
+	// CostCap is the average cost per result to aim for (#1038), in whole units of the ad ACCOUNT's
+	// currency like Budget: the ad set is created with bid_strategy COST_CAP. Null or absent keeps
+	// the bidding object's choice. Refused by meta.CheckCostCap's rules, and while
+	// META_COST_CAP_ENABLED is not "true" (checkMetaCostCap).
+	CostCap *float64 `json:"costCap,omitempty"`
 	// BrandSafety is the ad set's brand-safety content filter levels and excluded Publisher Block
 	// Lists (#835), sent in its targeting spec; meta.NormalizeBrandSafety's rules. Refused while
 	// META_BRAND_SAFETY_ENABLED is not "true" (checkMetaBrandSafety). The block list ids name
@@ -1152,6 +1157,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaSpecialAdCategories(cfg.SpecialAdCategories, cfg.SpecialAdCategoryCountries, cfg.Targeting); err != nil {
 		return nil, notCreated(err)
 	}
+	// The cost cap gate and its rules (#1038), before any Meta request.
+	if err := checkMetaCostCap(cfg, cfg.CostCap, cfg.AdSchedule, plan.manual()); err != nil {
+		return nil, notCreated(err)
+	}
 	// The Advantage+ creative opt-in gate (#831), before any Meta request.
 	if err := checkMetaAdvantageCreative(cfg); err != nil {
 		return nil, notCreated(err)
@@ -1260,6 +1269,7 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		// The campaign spend cap and the ad set's brand-safety block; the client checks both again
 		// (#835). Gated above.
 		SpendCap:    cfg.SpendCap,
+		CostCap:     cfg.CostCap, // checked again by the client (#1038); gated above
 		BrandSafety: cfg.BrandSafety,
 		// The special ad category; the client checks it again (#1029). Gated above.
 		SpecialAdCategories:        cfg.SpecialAdCategories,
@@ -2170,7 +2180,8 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	// stays "not applicable" — only bidding is promised as a synchronous 400.
 	var cfg metaConfig
 	_ = unmarshalPlatformConfig(config, "metaConfig", &cfg)
-	if _, err := metaBidPlan(cfg); err != nil {
+	plan, err := metaBidPlan(cfg)
+	if err != nil {
 		return err
 	}
 	// Launch readiness: a config whose ads Meta would create but never publish (an EU target with
@@ -2229,7 +2240,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	// The spend cap and brand-safety block (#835): each decoded on its own for the same reason.
-	spendCap, err := decodeMetaSpendCap(config)
+	spendCap, err := decodeMetaAmount(config, "spendCap")
 	if err != nil {
 		return err
 	}
@@ -2253,6 +2264,15 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	if err := checkMetaSpecialAdCategories(categories, categoryCountries, t); err != nil {
+		return err
+	}
+	// The cost cap (#1038): decoded on its own for the same reason, then checked against the
+	// best-effort objective and budget.
+	costCap, err := decodeMetaAmount(config, "costCap")
+	if err != nil {
+		return err
+	}
+	if err := checkMetaCostCap(cfg, costCap, sched, plan.manual()); err != nil {
 		return err
 	}
 	// The Advantage+ creative opt-in (#831). A wrong-typed one is refused on its type by

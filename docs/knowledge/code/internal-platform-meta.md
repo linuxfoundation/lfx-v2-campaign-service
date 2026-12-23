@@ -1141,6 +1141,20 @@ ad account is shared by every foundation.
 default ones. `CheckAutomaticPlacements` refuses it beside a chosen placement, on or off. It counts as
 Instagram (`UsesInstagram`), so `instagramUserId` is still sent.
 
+## Cost cap (`cost_cap.go`, #1038)
+
+`CampaignInput.CostCap` (whole account-currency units) creates the ad set with `bid_strategy:
+COST_CAP` and `bid_amount` in minor units, still billed on `IMPRESSIONS`. Meta aims for that
+AVERAGE cost per result; it is not a maximum bid, so `CPCBidCap` is false and the bid lever refuses
+the ad set, and the campaign row records `automatic`. `CheckCostCap` refuses, before any request, an
+amount not above zero, over 1,000,000 or above the budget, and one beside a manual bid, an ad
+schedule (Meta requires standard pacing; a schedule sends `day_parting`) or the awareness objective
+(reach is not on Meta's list of compatible objectives). `costCapMinorUnits` refuses one finer than
+the currency's minor unit after the account read and before the first write. Meta does not document
+which optimization goals are compatible, nor a budget minimum, so a paused live create must confirm
+each objective before the flag is turned on. Minimum ROAS is not built: it needs the `VALUE` goal,
+purchase values from the pixel and an eligible account.
+
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 
 `CampaignInput.SpendCap` (whole account-currency units, like `Budget`) is sent as the CAMPAIGN's

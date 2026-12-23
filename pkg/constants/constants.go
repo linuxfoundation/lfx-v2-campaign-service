@@ -1051,6 +1051,13 @@ const (
 	// gates create only: a campaign Meta lists in a category keeps its targeting rules in
 	// update-campaign-targeting whatever the flag says. It names no account resource.
 	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
+	// EnvMetaCostCapEnabled opts a deployment IN to metaConfig.costCap (#1038): the average cost per
+	// result to aim for, in whole units of the ad account's currency; the service creates the ad set
+	// with bid_strategy COST_CAP and sends it as bid_amount in minor units. Same rules as
+	// EnvMetaFrequencyCapEnabled: only the exact value "true" enables it, a create carrying the field
+	// while it is off is a 400 before any job exists, and it is off by default until the payload is
+	// verified against a live ad account. It names no account resource.
+	EnvMetaCostCapEnabled = "META_COST_CAP_ENABLED"
 
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the

@@ -5097,6 +5097,21 @@ specialAdCategoryCountries?:    — OPTIONAL ISO alpha-2 codes → `special_ad_c
                                   a category, is a synchronous 400; a list that leaves out a
                                   targeted country fails the job before anything is created.
                                   Same flag.
+costCap?: number                — OPTIONAL average cost per result to aim for (#1038), in whole
+                                  units of the AD ACCOUNT's currency like `budget` → the AD
+                                  SET's `bid_strategy: "COST_CAP"` and `bid_amount` in minor
+                                  units, billed on impressions. A result is what the objective
+                                  optimizes for (a link click for traffic). It is an average
+                                  Meta aims for, not a maximum bid, so update-campaign-bid
+                                  refuses the campaign. Not a number, not positive, above
+                                  1,000,000 or above `budget`, or sent with manual `bidding`, an
+                                  `adSchedule` (Meta requires standard pacing) or the awareness
+                                  objective is a synchronous 400. Finer than the currency's
+                                  minor unit, the job fails before anything is created. An ad
+                                  set reused by name keeps its own bidding. The campaign is
+                                  recorded with bidding_strategy "automatic". Refused with a 400
+                                  unless META_COST_CAP_ENABLED is exactly "true". null/absent →
+                                  the `bidding` choice.
 brandSafety?:                   — OPTIONAL ad set brand safety (#835), sent in the ad set's
   {contentFilterLevels?:          `targeting`: `contentFilterLevels` →
      string[],                    `brand_safety_content_filter_levels` (FACEBOOK_, AN_ or FEED_

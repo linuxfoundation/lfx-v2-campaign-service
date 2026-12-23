@@ -270,6 +270,12 @@ type Service interface {
 	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a
 	// targeted one, or a lookalike or other audience Meta does not allow for the
 	// category, fail the job before anything is created. So is a
+	// metaConfig.costCap (#1038: the average cost per result to aim for, in whole
+	// units of the ad account's currency, sent as the ad set's COST_CAP bid
+	// strategy) that is not a positive number, is above the budget, is sent with
+	// manual bidding, an adSchedule or the awareness objective, or while
+	// META_COST_CAP_ENABLED is not "true"; one finer than the currency's minor
+	// unit fails the job before anything is created. So is a
 	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
 	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
 	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
