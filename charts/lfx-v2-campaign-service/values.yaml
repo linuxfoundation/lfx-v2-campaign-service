@@ -806,6 +806,15 @@ app:
     META_CONVERSIONS_METRICS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the extended Meta metrics read (#987): the
+    # Insights request also asks for reach, frequency and actions, reported as
+    # reach, frequency, landing_page_views and, for a campaign created with an
+    # instant form, leads. Off by default: the action types are from Meta's
+    # reference and have not been read against a live account. Any value other
+    # than "true" is treated as off.
+    META_EXTENDED_METRICS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to microsoftConfig.sitelinks and
     # microsoftConfig.callouts (#563), created at create time as sitelink and
     # callout ad extensions associated with the new Search campaign. Default
