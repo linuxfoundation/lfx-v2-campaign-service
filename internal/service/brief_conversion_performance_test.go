@@ -23,15 +23,17 @@ type conversionPerfDispatcher struct {
 	read    *model.CampaignConversionPerformance
 	reached bool
 	days    int
+	window  model.ReadWindow
 }
 
 func (d *conversionPerfDispatcher) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
 	return nil, errors.New("unused")
 }
 
-func (d *conversionPerfDispatcher) ReadConversionPerformance(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, days int) (*model.CampaignConversionPerformance, error) {
+func (d *conversionPerfDispatcher) ReadConversionPerformance(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, window model.ReadWindow) (*model.CampaignConversionPerformance, error) {
 	d.reached = true
-	d.days = days
+	d.days = window.Days
+	d.window = window
 	if d.err != nil {
 		return nil, d.err
 	}

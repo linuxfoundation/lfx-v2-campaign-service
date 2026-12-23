@@ -201,3 +201,52 @@ func TestCampaignCreativePerformance_NullSpendIsUnmeasured(t *testing.T) {
 		t.Errorf("creative 2 (omitted spend) = %+v, want a measured 0", byID["2"])
 	}
 }
+
+// #984: the Range reads ask LinkedIn for exactly the caller's UTC days, whatever the clock says,
+// and report that window; a start after the end is refused before any request.
+func TestCampaignPerformanceRange_AsksForTheGivenDays(t *testing.T) {
+	start := time.Date(2026, 9, 3, 18, 0, 0, 0, time.UTC)
+	end := time.Date(2026, 10, 1, 0, 0, 0, 0, time.UTC)
+	wantRange := "dateRange=(start:(day:3,month:9,year:2026),end:(day:1,month:10,year:2026))"
+	srv, urls := creativePerfServer(t, http.StatusOK, `{"elements":[]}`)
+	c := creativePerfClient(srv.URL)
+	creatives, err := c.CampaignCreativePerformanceRange(context.Background(), "512345678", "777", start, end)
+	if err != nil {
+		t.Fatalf("CampaignCreativePerformanceRange: %v", err)
+	}
+	conversions, err := c.CampaignConversionPerformanceRange(context.Background(), "512345678", "777", start, end)
+	if err != nil {
+		t.Fatalf("CampaignConversionPerformanceRange: %v", err)
+	}
+	got := urls()
+	if len(got) != 2 {
+		t.Fatalf("requests = %d, want 2", len(got))
+	}
+	for i, pivot := range []string{"pivot=CREATIVE", "pivot=CONVERSION"} {
+		if !strings.Contains(got[i], wantRange) || !strings.Contains(got[i], pivot) || !strings.Contains(got[i], "timeGranularity=ALL") {
+			t.Errorf("request %d %s\nwant %s and %s", i, got[i], pivot, wantRange)
+		}
+	}
+	day := func(y int, m time.Month, d int) time.Time { return time.Date(y, m, d, 0, 0, 0, 0, time.UTC) }
+	for name, w := range map[string][2]time.Time{
+		"creative":   {creatives.WindowStart, creatives.WindowEnd},
+		"conversion": {conversions.WindowStart, conversions.WindowEnd},
+	} {
+		if !w[0].Equal(day(2026, 9, 3)) || !w[1].Equal(day(2026, 10, 1)) {
+			t.Errorf("%s window = %v..%v, want 2026-09-03..2026-10-01", name, w[0], w[1])
+		}
+	}
+
+	if _, err := c.CampaignCreativePerformanceRange(context.Background(), "512345678", "777", end, start); err == nil {
+		t.Error("creative: a start after the end was not refused")
+	}
+	if _, err := c.CampaignConversionPerformanceRange(context.Background(), "512345678", "777", end, start); err == nil {
+		t.Error("conversion: a start after the end was not refused")
+	}
+	if _, err := c.CampaignCreativePerformanceRange(context.Background(), "512345678", "777", end, end); err == nil {
+		t.Error("creative: a one-day range (end not after start) was not refused")
+	}
+	if n := len(urls()); n != 2 {
+		t.Errorf("requests after the refusals = %d, want still 2", n)
+	}
+}

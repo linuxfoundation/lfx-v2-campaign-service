@@ -671,7 +671,7 @@ func (d upstreamCapableDispatcher) ReadConversionsByAction(context.Context, stri
 }
 
 // ReadCreativePerformance (#917).
-func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignCreativePerformance, error) {
+func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignCreativePerformance, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -679,7 +679,7 @@ func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, stri
 }
 
 // ReadConversionPerformance (#938).
-func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignConversionPerformance, error) {
+func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignConversionPerformance, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -1157,7 +1157,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "read creative performance",
 			op:   opReadCreativePerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ReadCampaignCreativePerformance(ctx, "p1", platform, campaign, 30)
+				_, err := o.ReadCampaignCreativePerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
 				return err
 			},
 		},
@@ -1181,7 +1181,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "read conversion performance",
 			op:   opReadConversionPerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, 30)
+				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
 				return err
 			},
 		},
