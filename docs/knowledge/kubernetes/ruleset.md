@@ -105,6 +105,7 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `GET /projects/:projectId/linkedin-ads/audiences`,
    `GET /projects/:projectId/linkedin-ads/conversions` (#552),
    `GET /projects/:projectId/linkedin-ads/lead-forms` (#664),
+   `GET /projects/:projectId/linkedin-ads/campaign-groups` (#1066),
    `GET /projects/:projectId/meta-ads/custom-audiences` (#550),
    `GET /projects/:projectId/meta-ads/lead-forms` (#550),
    `GET /projects/:projectId/meta-ads/pixels` (#834) and
