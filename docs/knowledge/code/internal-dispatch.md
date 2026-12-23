@@ -7022,6 +7022,22 @@ only the groups left with an ad (`googleAdsServableTargets`), so it refuses with
 `ErrCampaignNotProvisioned`. PAUSE cascades to every ad as before. `googleads_ad_status_test.go` pins
 each case.
 
+## Google Ads per-ad-group pause/resume (`googleads_adgroup_status.go`, C17 #1111)
+
+`GoogleAdsDispatcher.ToggleGoogleAdGroupStatus` implements `service.GoogleAdGroupStatusToggler` with the
+per-ad lever's guards in its order (numeric id, `googleAdsCampaignCreatedHere`, `googleAdsAdClient`),
+then reads the campaign's ads and `ListCampaignAdGroups`: the group must be listed under the campaign,
+and a REMOVED group or campaign, or Performance Max, is `ErrGoogleAdUnwritable`. A RESUME first passes
+`googleAdGroupResumeGate`, the campaign resume's gates for one group: `googleAdsActivationGate`, the
+geo gate (live when `googleAdsActivationNeedsLiveGeo`), and on Search an ENABLED keyword in that
+group (`ListAdGroupKeywords`); a refusal is `ErrGoogleAdGroupNotServable` with a reason
+(`AdGroupRefusalReason`). One `UpdateAdGroupStatus`, then a re-read of the groups: a re-read that
+fails or disagrees is unconfirmed. `googleAdsCampaignActiveAfter` says whether a pause leaves the
+campaign with no active group. `ToggleStatus` ACTIVE also honours `userPausedAdGroupIds`
+(`googleAdsHeldAdGroups`): `googleAdsHoldTargets` reads the groups, a held group ENABLED on Google is
+`ErrGoogleHeldAdGroupActive`, every group held is `ErrGoogleAllAdGroupsHeld` (409), and held groups
+are dropped from the cascade with their ads. `googleads_adgroup_status_test.go` pins each case.
+
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 
 `LinkedInDispatcher.AddLinkedInCreative` implements `service.LinkedInCreativeAdder`. Before any

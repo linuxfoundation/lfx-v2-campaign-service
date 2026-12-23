@@ -30,8 +30,13 @@ type gAdAPI struct {
 	ads            []googleads.CampaignAd
 	keywordGroups  map[string]bool // ad groups whose live keyword read returns one ENABLED keyword
 	adMutateStatus int
-	paths          []string
-	bodies         []string
+	// groups, when set, answer the ad group read (#1111); an adGroups:mutate applies its status to
+	// them unless groupStuck. groupMutateStatus is a fixed error status for adGroups:mutate.
+	groups            []googleads.CampaignAdGroup
+	groupStuck        bool
+	groupMutateStatus int
+	paths             []string
+	bodies            []string
 }
 
 func (a *gAdAPI) seen() ([]string, []string) {
@@ -70,10 +75,16 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 				_, _ = io.WriteString(w, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`)
 				return
 			}
+			if strings.Contains(r.URL.Path, "adGroups:mutate") && api.groupMutateStatus != 0 {
+				w.WriteHeader(api.groupMutateStatus)
+				_, _ = io.WriteString(w, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`)
+				return
+			}
 			var req struct {
 				Operations []struct {
 					Update struct {
 						ResourceName string `json:"resourceName"`
+						Status       string `json:"status"`
 					} `json:"update"`
 				} `json:"operations"`
 			}
@@ -81,6 +92,15 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 			results := make([]map[string]string, 0, len(req.Operations))
 			for _, op := range req.Operations {
 				results = append(results, map[string]string{"resourceName": op.Update.ResourceName})
+				if strings.Contains(r.URL.Path, "adGroups:mutate") && !api.groupStuck {
+					api.mu.Lock()
+					for i := range api.groups {
+						if strings.HasSuffix(op.Update.ResourceName, "/adGroups/"+api.groups[i].ID) {
+							api.groups[i].Status = op.Update.Status
+						}
+					}
+					api.mu.Unlock()
+				}
 			}
 			out, _ := json.Marshal(map[string]any{"results": results})
 			_, _ = w.Write(out)
@@ -110,6 +130,13 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 					"adGroupAd": map[string]any{"status": ad.Status, "ad": map[string]any{"id": ad.AdID, "type": "RESPONSIVE_SEARCH_AD"}},
 				})
 			}
+		case strings.Contains(q.Query, "FROM ad_group WHERE"):
+			api.mu.Lock()
+			for _, g := range api.groups {
+				rows = append(rows, map[string]any{"campaign": map[string]any{"id": "777"},
+					"adGroup": map[string]any{"id": g.ID, "name": g.Name, "status": g.Status}})
+			}
+			api.mu.Unlock()
 		case strings.Contains(q.Query, "FROM campaign"):
 			rows = append(rows, map[string]any{"campaign": map[string]any{"id": "777", "status": api.campaignStatus, "advertisingChannelType": api.channel}})
 		}

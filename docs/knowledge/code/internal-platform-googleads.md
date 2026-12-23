@@ -5072,3 +5072,12 @@ operation the campaign cascade already sends per ad: a definite 400 wraps `ErrAd
 retried 429, transport failure, 5xx or a 2xx that does not name the ad is unconfirmed. An
 `AdGroupStatusTarget` with `NoAds` toggles the group alone, and `UpdateAdGroupsAndAdsStatus` sends no
 ad mutate when no ad remains. Not probed live; the probe is on #1021.
+
+## One ad group's status, and a campaign's ad groups (`adgroup_status.go`, C17 #1111)
+
+`ListCampaignAdGroups` reads every `ad_group` of a campaign (REMOVED included, by id, at most 1000;
+more is refused), including groups with no ad, under the same row guards as `ListCampaignAds`.
+`UpdateAdGroupStatus` sends one `adGroups:mutate` with mask `status` for one group, the first stage
+of the campaign cascade: a definite 400 wraps `ErrAdGroupStatusRefused`; a retried 429, transport
+failure, 5xx or a 2xx that does not name the group is unconfirmed. Not probed live; the probe is on
+#1111.

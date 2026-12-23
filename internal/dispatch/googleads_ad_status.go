@@ -242,13 +242,16 @@ func googleAdsHeldAds(campaign *model.Campaign) map[string]bool {
 	return held
 }
 
-// googleAdsHoldTargets is a campaign ACTIVATE's answer to deliberate per-ad pauses (#1021), as
-// LinkedIn's ActivateCampaignAndCreativesHolding is: every held ad is READ first, and nothing is
-// written unless Google reports it not serving. A held ad ENABLED on Google is
-// ErrGoogleHeldAdActive; one Google no longer lists, or reports REMOVED, is left alone; an
-// unreadable list fails closed. The held ads are removed from targets, a group left with none is
-// toggled alone (NoAds), and a campaign left with no ad at all is ErrGoogleAllAdsHeld. Reads only.
-func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaign *model.Campaign, targets []googleads.AdGroupStatusTarget, held map[string]bool) ([]googleads.AdGroupStatusTarget, error) {
+// googleAdsHoldTargets is a campaign ACTIVATE's answer to deliberate per-ad pauses (#1021) and
+// per-ad-group pauses (#1111), as LinkedIn's ActivateCampaignAndCreativesHolding is: every held ad
+// and ad group is READ first, and nothing is written unless Google reports it not serving. A held
+// ad ENABLED on Google is ErrGoogleHeldAdActive, a held ad group ENABLED is
+// ErrGoogleHeldAdGroupActive; one Google no longer lists, or reports REMOVED, is left alone; an
+// unreadable list fails closed. Held ad groups are removed from targets with their ads; held ads
+// are removed from their group, and a group left with none is toggled alone (NoAds). A campaign
+// left with no ad group is ErrGoogleAllAdGroupsHeld, and one left with no ad ErrGoogleAllAdsHeld.
+// Reads only.
+func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaign *model.Campaign, targets []googleads.AdGroupStatusTarget, held, heldGroups map[string]bool) ([]googleads.AdGroupStatusTarget, error) {
 	const op = "toggle google ads campaign status"
 	ads, err := client.ListCampaignAds(ctx, campaign.PlatformCampaignID)
 	if err != nil {
@@ -271,9 +274,32 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 			return nil, fmt.Errorf("%s: held ad %s reports a status this service does not recognise (nothing was changed)", op, k)
 		}
 	}
+	if len(heldGroups) > 0 {
+		groups, gerr := client.ListCampaignAdGroups(ctx, campaign.PlatformCampaignID)
+		if gerr != nil {
+			return nil, fmt.Errorf("%s: read the deliberately paused ad groups: %v (nothing was changed)", op, gerr)
+		}
+		groupStatus := make(map[string]string, len(groups))
+		for _, g := range groups {
+			groupStatus[g.ID] = g.Status
+		}
+		for id := range heldGroups {
+			st, listed := groupStatus[id]
+			switch {
+			case !listed, st == googleads.StatusPaused, st == googleads.StatusRemoved:
+			case st == googleads.StatusEnabled:
+				return nil, fmt.Errorf("%s: held ad group %s is ENABLED on Google Ads: %w", op, id, domain.ErrGoogleHeldAdGroupActive)
+			default:
+				return nil, fmt.Errorf("%s: held ad group %s reports a status this service does not recognise (nothing was changed)", op, id)
+			}
+		}
+	}
 	out := make([]googleads.AdGroupStatusTarget, 0, len(targets))
 	remaining := 0
 	for _, t := range targets {
+		if heldGroups[t.AdGroupID] {
+			continue
+		}
 		kept := make([]string, 0, len(t.AdIDs))
 		for _, id := range t.AdIDs {
 			if !held[model.GoogleAdKey(t.AdGroupID, id)] {
@@ -282,6 +308,9 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 		}
 		remaining += len(kept)
 		out = append(out, googleads.AdGroupStatusTarget{AdGroupID: t.AdGroupID, AdIDs: kept, NoAds: len(kept) == 0})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%s: every recorded ad group of campaign %s is held: %w", op, campaign.PlatformCampaignID, domain.ErrGoogleAllAdGroupsHeld)
 	}
 	if remaining == 0 {
 		return nil, fmt.Errorf("%s: every recorded ad of campaign %s is held: %w", op, campaign.PlatformCampaignID, domain.ErrGoogleAllAdsHeld)

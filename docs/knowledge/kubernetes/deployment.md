@@ -452,6 +452,12 @@ The read, `get-google-bid-strategy`, is not gated.
 answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
 resume honours an existing deliberate-pause record whatever the flag says.
 
+`GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` defaults to `"false"` (C17, #1111) and gates
+`toggle-google-ad-group-status`, one `adGroups:mutate` of ONE ad group's status. Not yet probed. Only
+exactly `"true"` enables it (`googleAdGroupStatusEnabled` in
+`internal/service/google_ad_group_status.go`); off, it answers 400 before Google is contacted. A
+campaign resume honours an existing ad group pause record whatever the flag says.
+
 `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` defaults to `"false"` (C18, #1060) and gates
 `update-google-locations`, one `campaignCriteria:mutate` of location removes and creates on a live
 Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call

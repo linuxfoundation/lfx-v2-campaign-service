@@ -1605,6 +1605,16 @@ app:
     GOOGLE_ADS_AD_STATUS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Google Ads per-ad-group pause/resume lever
+    # (C17, #1111): POST .../campaigns/{id}/google-ad-groups/{adGroupId}/status,
+    # one adGroups:mutate of ONE ad group's status. Off, it answers 400. A resume
+    # passes the campaign resume's activation gates. A campaign resume honours a
+    # deliberate ad group pause whatever this says. Set exactly "true" in
+    # lfx-v2-argocd once a paused probe campaign confirms it. Any value other
+    # than "true" is treated as off.
+    GOOGLE_ADS_AD_GROUP_STATUS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads location change (C18, #1060):
     # PUT .../campaigns/{campaign_id}/google-locations sets a live Search,
     # Display, Performance Max or Video campaign's targeted (and optionally

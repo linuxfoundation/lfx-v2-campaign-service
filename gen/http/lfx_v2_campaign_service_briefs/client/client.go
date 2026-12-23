@@ -289,6 +289,10 @@ type Client struct {
 	// toggle-google-ad-status endpoint.
 	ToggleGoogleAdStatusDoer goahttp.Doer
 
+	// ToggleGoogleAdGroupStatus Doer is the HTTP client used to make requests to
+	// the toggle-google-ad-group-status endpoint.
+	ToggleGoogleAdGroupStatusDoer goahttp.Doer
+
 	// GetGoogleLocations Doer is the HTTP client used to make requests to the
 	// get-google-locations endpoint.
 	GetGoogleLocationsDoer goahttp.Doer
@@ -446,6 +450,7 @@ func NewClient(
 		UpdateGoogleBidStrategyDoer:          doer,
 		ListGoogleAdsDoer:                    doer,
 		ToggleGoogleAdStatusDoer:             doer,
+		ToggleGoogleAdGroupStatusDoer:        doer,
 		GetGoogleLocationsDoer:               doer,
 		UpdateGoogleLocationsDoer:            doer,
 		GetGoogleCampaignAssetsDoer:          doer,
@@ -2107,6 +2112,31 @@ func (c *Client) ToggleGoogleAdStatus() goa.Endpoint {
 		resp, err := c.ToggleGoogleAdStatusDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ToggleGoogleAdGroupStatus returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service toggle-google-ad-group-status
+// server.
+func (c *Client) ToggleGoogleAdGroupStatus() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeToggleGoogleAdGroupStatusRequest(c.encoder)
+		decodeResponse = DecodeToggleGoogleAdGroupStatusResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildToggleGoogleAdGroupStatusRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ToggleGoogleAdGroupStatusDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
 		}
 		return decodeResponse(resp)
 	}

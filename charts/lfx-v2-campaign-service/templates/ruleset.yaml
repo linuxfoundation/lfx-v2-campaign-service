@@ -226,7 +226,8 @@ spec:
           # pause/resume /campaigns/{id}/linkedin-creatives/{creativeId}/status (cs#982) and its
           # add /campaigns/{id}/linkedin-creatives (cs#1035), the
           # Google Ads per-ad pause/resume /campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status
-          # with its list /campaigns/{id}/google-ads (#1021), and the LinkedIn campaign archive
+          # with its list /campaigns/{id}/google-ads (#1021) and the per-ad-group pause/resume
+          # /campaigns/{id}/google-ad-groups/{adGroupId}/status (#1111), and the LinkedIn campaign archive
           # /campaigns/{id}/linkedin-archive (cs#1040);
           # parity_test.go pins each so a narrowing of ** fails loudly.
           # Event-page pre-fill (LFXV2-3043). A campaign_manager read that creates

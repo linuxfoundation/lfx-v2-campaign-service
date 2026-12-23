@@ -21,7 +21,8 @@ var GoogleCampaignAd = Type("google-campaign-ad", func() {
 	Attribute("ad_type", String, "Google's ad type, verbatim (RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, ...)", func() { Example("RESPONSIVE_SEARCH_AD") })
 	Attribute("status", String, "The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)", func() { Example("ENABLED") })
 	Attribute("deliberately_paused", Boolean, "True when this service holds a DELIBERATE pause of the ad (toggle-google-ad-status), so toggle-campaign-status ACTIVE leaves it PAUSED. This service's record, not Google's.", func() { Example(false) })
-	Required("ad_group_id", "ad_group_status", "ad_id", "status", "deliberately_paused")
+	Attribute("ad_group_deliberately_paused", Boolean, "True when this service holds a DELIBERATE pause of the ad's ad group (toggle-google-ad-group-status, #1111), so toggle-campaign-status ACTIVE leaves the group PAUSED. This service's record, not Google's.", func() { Example(false) })
+	Required("ad_group_id", "ad_group_status", "ad_id", "status", "deliberately_paused", "ad_group_deliberately_paused")
 })
 
 // GoogleCampaignAds is the result of list-google-ads.

@@ -725,6 +725,14 @@ const (
 	// list read (GET .../google-ads) is not gated. Off by default until a paused probe confirms it.
 	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
 
+	// EnvGoogleAdsAdGroupStatusEnabled opts a deployment IN to the Google Ads per-ad-group
+	// pause/resume lever (C17, G31, #1111): POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status,
+	// one adGroups:mutate of ONE ad group's status. Only the exact value "true" enables it;
+	// otherwise it answers 400 before anything is read or written. A campaign resume honours a
+	// deliberate-pause record whatever this says, so turning it off never re-activates an ad group
+	// an operator paused. Off by default until a paused probe confirms it.
+	EnvGoogleAdsAdGroupStatusEnabled = "GOOGLE_ADS_AD_GROUP_STATUS_ENABLED"
+
 	// EnvGoogleAdsLocationUpdateEnabled opts a deployment IN to the Google Ads location change
 	// (C18 / G30, #1060): PUT .../campaigns/{campaign_id}/google-locations sets a live campaign's
 	// targeted (and optionally excluded) locations in one campaignCriteria:mutate of removes and
