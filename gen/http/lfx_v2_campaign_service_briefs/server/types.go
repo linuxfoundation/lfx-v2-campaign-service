@@ -3366,6 +3366,38 @@ type GetCampaignPlacementsResponseBody struct {
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
 }
 
+// GetCampaignRecommendationsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body.
+type GetCampaignRecommendationsResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type),
+	// as sent
+	CampaignType string `form:"campaign_type" json:"campaign_type" xml:"campaign_type"`
+	// Google's optimization score for the campaign, 0 to 1
+	// (campaign.optimization_score). ABSENT when Google did not compute one.
+	OptimizationScore *float64 `form:"optimization_score,omitempty" json:"optimization_score,omitempty" xml:"optimization_score,omitempty"`
+	// The campaign's weight in the account's optimization score
+	// (campaign.optimization_score_weight). ABSENT when Google did not compute one.
+	OptimizationScoreWeight *float64 `form:"optimization_score_weight,omitempty" json:"optimization_score_weight,omitempty" xml:"optimization_score_weight,omitempty"`
+	// ISO 4217 currency of every `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google named none.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// The campaign's recommendations, by type then resource name; at most 100.
+	// Empty when Google has none. When `truncated`, these are the first 100 Google
+	// returned, not the first 100 in this order.
+	Recommendations []*RecommendationRowResponseBody `form:"recommendations" json:"recommendations" xml:"recommendations"`
+	// True when the campaign had more than 100 recommendations
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
 // GetGoogleCampaignNegativesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body.
@@ -10327,6 +10359,79 @@ type GetCampaignPlacementsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignRecommendationsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignRecommendationsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignRecommendationsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignRecommendationsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignRecommendationsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetCampaignRecommendationsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignRecommendationsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignRecommendationsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignRecommendationsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -12108,6 +12213,50 @@ type PlacementRowResponseBody struct {
 	// Google's conversions over the window, fractional under data-driven
 	// attribution. ABSENT on Performance Max rows.
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+}
+
+// RecommendationRowResponseBody is used to define fields on response body
+// types.
+type RecommendationRowResponseBody struct {
+	// Google's resource name of the recommendation,
+	// customers/{customer}/recommendations/{id}; the handle an apply or dismiss
+	// names.
+	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
+	// Google's RecommendationType as sent (for example KEYWORD, CAMPAIGN_BUDGET,
+	// TARGET_CPA_OPT_IN, RESPONSIVE_SEARCH_AD). An open set: a value Google adds
+	// later passes through unchanged; UNSPECIFIED when Google sent none.
+	Type string `form:"type" json:"type" xml:"type"`
+	// Whether the recommendation was dismissed
+	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
+	// Google's impact estimate. ABSENT when Google gave none.
+	Impact *RecommendationImpactResponseBody `form:"impact,omitempty" json:"impact,omitempty" xml:"impact,omitempty"`
+}
+
+// RecommendationImpactResponseBody is used to define fields on response body
+// types.
+type RecommendationImpactResponseBody struct {
+	// The campaign's estimate as it is (recommendation.impact.base_metrics).
+	// ABSENT when Google gave none.
+	Base *RecommendationMetricsResponseBody `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
+	// The estimate with the recommendation applied
+	// (recommendation.impact.potential_metrics). ABSENT when Google gave none.
+	Potential *RecommendationMetricsResponseBody `form:"potential,omitempty" json:"potential,omitempty" xml:"potential,omitempty"`
+}
+
+// RecommendationMetricsResponseBody is used to define fields on response body
+// types.
+type RecommendationMetricsResponseBody struct {
+	// Estimated weekly impressions. ABSENT when Google did not estimate it.
+	Impressions *float64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Estimated weekly clicks. ABSENT when Google did not estimate it.
+	Clicks *float64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Estimated weekly cost in micro-units of `currency`. ABSENT when Google did
+	// not estimate it.
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Estimated weekly conversions. ABSENT when Google did not estimate it.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// Estimated weekly conversion value. ABSENT when Google did not estimate it.
+	ConversionsValue *float64 `form:"conversions_value,omitempty" json:"conversions_value,omitempty" xml:"conversions_value,omitempty"`
 }
 
 // GoogleCampaignNegativeKeywordResponseBody is used to define fields on
@@ -15665,6 +15814,36 @@ func NewGetCampaignPlacementsResponseBody(res *lfxv2campaignservicebriefs.Campai
 		}
 	} else {
 		body.Placements = []*PlacementRowResponseBody{}
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsResponseBody builds the HTTP response body from
+// the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsResponseBody(res *lfxv2campaignservicebriefs.CampaignRecommendations) *GetCampaignRecommendationsResponseBody {
+	body := &GetCampaignRecommendationsResponseBody{
+		CampaignID:              res.CampaignID,
+		PlatformCampaignID:      res.PlatformCampaignID,
+		Platform:                res.Platform,
+		CampaignType:            res.CampaignType,
+		OptimizationScore:       res.OptimizationScore,
+		OptimizationScoreWeight: res.OptimizationScoreWeight,
+		Currency:                res.Currency,
+		ReadAt:                  res.ReadAt,
+		Truncated:               res.Truncated,
+	}
+	if res.Recommendations != nil {
+		body.Recommendations = make([]*RecommendationRowResponseBody, len(res.Recommendations))
+		for i, val := range res.Recommendations {
+			if val == nil {
+				body.Recommendations[i] = nil
+				continue
+			}
+			body.Recommendations[i] = marshalLfxv2campaignservicebriefsRecommendationRowToRecommendationRowResponseBody(val)
+		}
+	} else {
+		body.Recommendations = []*RecommendationRowResponseBody{}
 	}
 	return body
 }
@@ -23062,6 +23241,84 @@ func NewGetCampaignPlacementsUnauthorizedResponseBody(res *lfxv2campaignserviceb
 	return body
 }
 
+// NewGetCampaignRecommendationsBadRequestResponseBody builds the HTTP response
+// body from the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignRecommendationsBadRequestResponseBody {
+	body := &GetCampaignRecommendationsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsConflictResponseBody builds the HTTP response
+// body from the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignRecommendationsConflictResponseBody {
+	body := &GetCampaignRecommendationsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignRecommendationsServiceUnavailableResponseBody {
+	body := &GetCampaignRecommendationsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignRecommendationsInternalServerErrorResponseBody {
+	body := &GetCampaignRecommendationsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsNotFoundResponseBody builds the HTTP response
+// body from the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignRecommendationsNotFoundResponseBody {
+	body := &GetCampaignRecommendationsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignRecommendationsPayloadTooLargeResponseBody {
+	body := &GetCampaignRecommendationsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignRecommendationsUnauthorizedResponseBody {
+	body := &GetCampaignRecommendationsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleCampaignNegativesBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-google-campaign-negatives" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -24659,6 +24916,18 @@ func NewGetCampaignPlacementsPayload(projectID string, briefID string, campaignI
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignRecommendationsPayload builds a lfx-v2-campaign-service-briefs
+// service get-campaign-recommendations endpoint payload.
+func NewGetCampaignRecommendationsPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 
 	return v

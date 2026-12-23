@@ -7567,6 +7567,101 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-recommendations lfx-v2-campaign-service-briefs
+            description: 'Read Google''s RECOMMENDATIONS and the OPTIMIZATION SCORE of one Google Ads campaign of any type (#1098, C30 part 1). One GAQL query on `campaign` (only ENABLED or PAUSED; its type, optimization_score, optimization_score_weight and the customer''s currency), then one on `recommendation` filtered on recommendation.campaign: each row''s resource name, type, dismissed flag and impact estimate. Every row must name this campaign and customer, because the Google Ads customer is shared across foundations. A figure Google did not give is absent, never zero. A pure read: nothing is persisted and nothing but the reads is sent to Google, so there is no feature flag. **400** for a campaign on any other platform. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a campaign with no type, a score outside 0..1, a row for another campaign or customer, a repeated recommendation, or an unusable figure).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-recommendations
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/CampaignRecommendations'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - platform
+                            - campaign_type
+                            - read_at
+                            - recommendations
+                            - truncated
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status:
         post:
             tags:
@@ -24539,6 +24634,108 @@ definitions:
             - read_at
             - placements
             - truncated
+    CampaignRecommendations:
+        title: CampaignRecommendations
+        type: object
+        properties:
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_type:
+                type: string
+                description: The campaign's type as Google holds it (campaign.advertising_channel_type), as sent
+                example: SEARCH
+            currency:
+                type: string
+                description: ISO 4217 currency of every `cost_micros`, the customer's own (customer.currency_code). ABSENT when Google named none.
+                example: USD
+                pattern: ^[A-Z]{3}$
+            optimization_score:
+                type: number
+                description: Google's optimization score for the campaign, 0 to 1 (campaign.optimization_score). ABSENT when Google did not compute one.
+                example: 0.82
+                format: double
+                minimum: 0
+                maximum: 1
+            optimization_score_weight:
+                type: number
+                description: The campaign's weight in the account's optimization score (campaign.optimization_score_weight). ABSENT when Google did not compute one.
+                example: 12.5
+                format: double
+                minimum: 0
+            platform:
+                type: string
+                description: The campaign's platform
+                example: google-ads
+                enum:
+                    - google-ads
+            platform_campaign_id:
+                type: string
+                description: Google's campaign id that was read
+                example: "21345678901"
+            read_at:
+                type: string
+                description: When Google was read (RFC 3339, UTC)
+                example: "2026-12-23T10:00:00Z"
+                format: date-time
+            recommendations:
+                type: array
+                items:
+                    $ref: '#/definitions/RecommendationRow'
+                description: The campaign's recommendations, by type then resource name; at most 100. Empty when Google has none. When `truncated`, these are the first 100 Google returned, not the first 100 in this order.
+                example:
+                    - dismissed: false
+                      impact:
+                        base:
+                            clicks: 48
+                            conversions: 2.5
+                            cost_micros: 52000000
+                            impressions: 1200
+                        potential:
+                            clicks: 61
+                            conversions: 3.1
+                            cost_micros: 64000000
+                            impressions: 1500
+                      resource_name: customers/1234567890/recommendations/0123456789
+                      type: KEYWORD
+            truncated:
+                type: boolean
+                description: True when the campaign had more than 100 recommendations
+                example: false
+        example:
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            campaign_type: SEARCH
+            currency: USD
+            optimization_score: 0.82
+            optimization_score_weight: 12.5
+            platform: google-ads
+            platform_campaign_id: "21345678901"
+            read_at: "2026-12-23T10:00:00Z"
+            recommendations:
+                - dismissed: false
+                  impact:
+                    base:
+                        clicks: 48
+                        conversions: 2.5
+                        cost_micros: 52000000
+                        impressions: 1200
+                    potential:
+                        clicks: 61
+                        conversions: 3.1
+                        cost_micros: 64000000
+                        impressions: 1500
+                  resource_name: customers/1234567890/recommendations/0123456789
+                  type: KEYWORD
+            truncated: false
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - platform
+            - campaign_type
+            - read_at
+            - recommendations
+            - truncated
     CampaignRef:
         title: CampaignRef
         type: object
@@ -39643,6 +39840,96 @@ definitions:
         required:
             - code
             - message
+    RecommendationImpact:
+        title: RecommendationImpact
+        type: object
+        properties:
+            base:
+                $ref: '#/definitions/RecommendationMetrics'
+            potential:
+                $ref: '#/definitions/RecommendationMetrics'
+        example:
+            base:
+                clicks: 48
+                conversions: 2.5
+                cost_micros: 52000000
+                impressions: 1200
+            potential:
+                clicks: 48
+                conversions: 2.5
+                cost_micros: 52000000
+                impressions: 1200
+    RecommendationMetrics:
+        title: RecommendationMetrics
+        type: object
+        properties:
+            clicks:
+                type: number
+                description: Estimated weekly clicks. ABSENT when Google did not estimate it.
+                example: 48
+                format: double
+            conversions:
+                type: number
+                description: Estimated weekly conversions. ABSENT when Google did not estimate it.
+                example: 2.5
+                format: double
+            conversions_value:
+                type: number
+                description: Estimated weekly conversion value. ABSENT when Google did not estimate it.
+                example: 0
+                format: double
+            cost_micros:
+                type: integer
+                description: Estimated weekly cost in micro-units of `currency`. ABSENT when Google did not estimate it.
+                example: 52000000
+                format: int64
+            impressions:
+                type: number
+                description: Estimated weekly impressions. ABSENT when Google did not estimate it.
+                example: 1200
+                format: double
+        example:
+            clicks: 48
+            conversions: 2.5
+            cost_micros: 52000000
+            impressions: 1200
+    RecommendationRow:
+        title: RecommendationRow
+        type: object
+        properties:
+            dismissed:
+                type: boolean
+                description: Whether the recommendation was dismissed
+                example: false
+            impact:
+                $ref: '#/definitions/RecommendationImpact'
+            resource_name:
+                type: string
+                description: Google's resource name of the recommendation, customers/{customer}/recommendations/{id}; the handle an apply or dismiss names.
+                example: customers/1234567890/recommendations/0123456789
+            type:
+                type: string
+                description: 'Google''s RecommendationType as sent (for example KEYWORD, CAMPAIGN_BUDGET, TARGET_CPA_OPT_IN, RESPONSIVE_SEARCH_AD). An open set: a value Google adds later passes through unchanged; UNSPECIFIED when Google sent none.'
+                example: KEYWORD
+        example:
+            dismissed: false
+            impact:
+                base:
+                    clicks: 48
+                    conversions: 2.5
+                    cost_micros: 52000000
+                    impressions: 1200
+                potential:
+                    clicks: 61
+                    conversions: 3.1
+                    cost_micros: 64000000
+                    impressions: 1500
+            resource_name: customers/1234567890/recommendations/0123456789
+            type: KEYWORD
+        required:
+            - resource_name
+            - type
+            - dismissed
     ReconcileIdentifier:
         title: ReconcileIdentifier
         type: object

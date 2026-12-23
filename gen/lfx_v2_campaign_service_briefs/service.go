@@ -2408,6 +2408,26 @@ type Service interface {
 	// or no canonical ad group id, the same placement twice in one ad group, or an
 	// unreadable or negative metric).
 	GetCampaignPlacements(context.Context, *GetCampaignPlacementsPayload) (res *CampaignPlacements, err error)
+	// Read Google's RECOMMENDATIONS and the OPTIMIZATION SCORE of one Google Ads
+	// campaign of any type (#1098, C30 part 1). One GAQL query on `campaign` (only
+	// ENABLED or PAUSED; its type, optimization_score, optimization_score_weight
+	// and the customer's currency), then one on `recommendation` filtered on
+	// recommendation.campaign: each row's resource name, type, dismissed flag and
+	// impact estimate. Every row must name this campaign and customer, because the
+	// Google Ads customer is shared across foundations. A figure Google did not
+	// give is absent, never zero. A pure read: nothing is persisted and nothing
+	// but the reads is sent to Google, so there is no feature flag. **400** for a
+	// campaign on any other platform. **409** when the campaign is not
+	// provisioned, does not record the customer it was created under
+	// (re-dispatch), belongs to a different customer than the project's
+	// connection, or the connection has no ad account selected or is not usable.
+	// **404** with no connection, or when Google holds no ENABLED or PAUSED
+	// campaign with this id. **500** when the LF system connection is missing or
+	// unusable or credentials cannot be decrypted. **503** when Google could not
+	// be read or its answer could not be trusted (a campaign with no type, a score
+	// outside 0..1, a row for another campaign or customer, a repeated
+	// recommendation, or an unusable figure).
+	GetCampaignRecommendations(context.Context, *GetCampaignRecommendationsPayload) (res *CampaignRecommendations, err error)
 	// Read the negatives of a Google Ads campaign this service created (G29,
 	// #955): its campaign-level negative keyword criteria and the shared negative
 	// keyword lists attached to it, read live from GAQL and never persisted.
@@ -2477,7 +2497,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [86]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [87]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -4362,6 +4382,37 @@ type CampaignPlacements struct {
 	Truncated bool
 }
 
+// CampaignRecommendations is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations method.
+type CampaignRecommendations struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The campaign's type as Google holds it (campaign.advertising_channel_type),
+	// as sent
+	CampaignType string
+	// Google's optimization score for the campaign, 0 to 1
+	// (campaign.optimization_score). ABSENT when Google did not compute one.
+	OptimizationScore *float64
+	// The campaign's weight in the account's optimization score
+	// (campaign.optimization_score_weight). ABSENT when Google did not compute one.
+	OptimizationScoreWeight *float64
+	// ISO 4217 currency of every `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google named none.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// The campaign's recommendations, by type then resource name; at most 100.
+	// Empty when Google has none. When `truncated`, these are the first 100 Google
+	// returned, not the first 100 in this order.
+	Recommendations []*RecommendationRow
+	// True when the campaign had more than 100 recommendations
+	Truncated bool
+}
+
 // CampaignResultsByChannel is the result type of the
 // lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
 // method.
@@ -5609,6 +5660,19 @@ type GetCampaignPlacementsPayload struct {
 	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
 	// when omitted.
 	Days *int
+}
+
+// GetCampaignRecommendationsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations method.
+type GetCampaignRecommendationsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
 }
 
 // GetCampaignResultsByChannelPayload is the payload type of the
@@ -7372,6 +7436,44 @@ type PreconditionRequiredError struct {
 	Code string
 	// Error message
 	Message string
+}
+
+type RecommendationImpact struct {
+	// The campaign's estimate as it is (recommendation.impact.base_metrics).
+	// ABSENT when Google gave none.
+	Base *RecommendationMetrics
+	// The estimate with the recommendation applied
+	// (recommendation.impact.potential_metrics). ABSENT when Google gave none.
+	Potential *RecommendationMetrics
+}
+
+type RecommendationMetrics struct {
+	// Estimated weekly impressions. ABSENT when Google did not estimate it.
+	Impressions *float64
+	// Estimated weekly clicks. ABSENT when Google did not estimate it.
+	Clicks *float64
+	// Estimated weekly cost in micro-units of `currency`. ABSENT when Google did
+	// not estimate it.
+	CostMicros *int64
+	// Estimated weekly conversions. ABSENT when Google did not estimate it.
+	Conversions *float64
+	// Estimated weekly conversion value. ABSENT when Google did not estimate it.
+	ConversionsValue *float64
+}
+
+type RecommendationRow struct {
+	// Google's resource name of the recommendation,
+	// customers/{customer}/recommendations/{id}; the handle an apply or dismiss
+	// names.
+	ResourceName string
+	// Google's RecommendationType as sent (for example KEYWORD, CAMPAIGN_BUDGET,
+	// TARGET_CPA_OPT_IN, RESPONSIVE_SEARCH_AD). An open set: a value Google adds
+	// later passes through unchanged; UNSPECIFIED when Google sent none.
+	Type string
+	// Whether the recommendation was dismissed
+	Dismissed bool
+	// Google's impact estimate. ABSENT when Google gave none.
+	Impact *RecommendationImpact
 }
 
 type ReconcileIdentifier struct {

@@ -3366,6 +3366,38 @@ type GetCampaignPlacementsResponseBody struct {
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
 }
 
+// GetCampaignRecommendationsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body.
+type GetCampaignRecommendationsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type),
+	// as sent
+	CampaignType *string `form:"campaign_type,omitempty" json:"campaign_type,omitempty" xml:"campaign_type,omitempty"`
+	// Google's optimization score for the campaign, 0 to 1
+	// (campaign.optimization_score). ABSENT when Google did not compute one.
+	OptimizationScore *float64 `form:"optimization_score,omitempty" json:"optimization_score,omitempty" xml:"optimization_score,omitempty"`
+	// The campaign's weight in the account's optimization score
+	// (campaign.optimization_score_weight). ABSENT when Google did not compute one.
+	OptimizationScoreWeight *float64 `form:"optimization_score_weight,omitempty" json:"optimization_score_weight,omitempty" xml:"optimization_score_weight,omitempty"`
+	// ISO 4217 currency of every `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google named none.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// The campaign's recommendations, by type then resource name; at most 100.
+	// Empty when Google has none. When `truncated`, these are the first 100 Google
+	// returned, not the first 100 in this order.
+	Recommendations []*RecommendationRowResponseBody `form:"recommendations,omitempty" json:"recommendations,omitempty" xml:"recommendations,omitempty"`
+	// True when the campaign had more than 100 recommendations
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
 // GetGoogleCampaignNegativesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body.
@@ -10327,6 +10359,79 @@ type GetCampaignPlacementsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignRecommendationsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignRecommendationsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignRecommendationsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignRecommendationsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignRecommendationsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignRecommendationsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignRecommendationsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetCampaignRecommendationsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignRecommendationsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignRecommendationsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignRecommendationsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignRecommendationsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignRecommendationsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignRecommendationsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -12108,6 +12213,50 @@ type PlacementRowResponseBody struct {
 	// Google's conversions over the window, fractional under data-driven
 	// attribution. ABSENT on Performance Max rows.
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+}
+
+// RecommendationRowResponseBody is used to define fields on response body
+// types.
+type RecommendationRowResponseBody struct {
+	// Google's resource name of the recommendation,
+	// customers/{customer}/recommendations/{id}; the handle an apply or dismiss
+	// names.
+	ResourceName *string `form:"resource_name,omitempty" json:"resource_name,omitempty" xml:"resource_name,omitempty"`
+	// Google's RecommendationType as sent (for example KEYWORD, CAMPAIGN_BUDGET,
+	// TARGET_CPA_OPT_IN, RESPONSIVE_SEARCH_AD). An open set: a value Google adds
+	// later passes through unchanged; UNSPECIFIED when Google sent none.
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// Whether the recommendation was dismissed
+	Dismissed *bool `form:"dismissed,omitempty" json:"dismissed,omitempty" xml:"dismissed,omitempty"`
+	// Google's impact estimate. ABSENT when Google gave none.
+	Impact *RecommendationImpactResponseBody `form:"impact,omitempty" json:"impact,omitempty" xml:"impact,omitempty"`
+}
+
+// RecommendationImpactResponseBody is used to define fields on response body
+// types.
+type RecommendationImpactResponseBody struct {
+	// The campaign's estimate as it is (recommendation.impact.base_metrics).
+	// ABSENT when Google gave none.
+	Base *RecommendationMetricsResponseBody `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
+	// The estimate with the recommendation applied
+	// (recommendation.impact.potential_metrics). ABSENT when Google gave none.
+	Potential *RecommendationMetricsResponseBody `form:"potential,omitempty" json:"potential,omitempty" xml:"potential,omitempty"`
+}
+
+// RecommendationMetricsResponseBody is used to define fields on response body
+// types.
+type RecommendationMetricsResponseBody struct {
+	// Estimated weekly impressions. ABSENT when Google did not estimate it.
+	Impressions *float64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Estimated weekly clicks. ABSENT when Google did not estimate it.
+	Clicks *float64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Estimated weekly cost in micro-units of `currency`. ABSENT when Google did
+	// not estimate it.
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Estimated weekly conversions. ABSENT when Google did not estimate it.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// Estimated weekly conversion value. ABSENT when Google did not estimate it.
+	ConversionsValue *float64 `form:"conversions_value,omitempty" json:"conversions_value,omitempty" xml:"conversions_value,omitempty"`
 }
 
 // GoogleCampaignNegativeKeywordResponseBody is used to define fields on
@@ -23836,6 +23985,119 @@ func NewGetCampaignPlacementsUnauthorized(body *GetCampaignPlacementsUnauthorize
 	return v
 }
 
+// NewGetCampaignRecommendationsCampaignRecommendationsOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint result from a HTTP "OK" response.
+func NewGetCampaignRecommendationsCampaignRecommendationsOK(body *GetCampaignRecommendationsResponseBody) *lfxv2campaignservicebriefs.CampaignRecommendations {
+	v := &lfxv2campaignservicebriefs.CampaignRecommendations{
+		CampaignID:              *body.CampaignID,
+		PlatformCampaignID:      *body.PlatformCampaignID,
+		Platform:                *body.Platform,
+		CampaignType:            *body.CampaignType,
+		OptimizationScore:       body.OptimizationScore,
+		OptimizationScoreWeight: body.OptimizationScoreWeight,
+		Currency:                body.Currency,
+		ReadAt:                  *body.ReadAt,
+		Truncated:               *body.Truncated,
+	}
+	v.Recommendations = make([]*lfxv2campaignservicebriefs.RecommendationRow, len(body.Recommendations))
+	for i, val := range body.Recommendations {
+		if val == nil {
+			v.Recommendations[i] = nil
+			continue
+		}
+		v.Recommendations[i] = unmarshalRecommendationRowResponseBodyToLfxv2campaignservicebriefsRecommendationRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignRecommendationsBadRequest builds a
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations endpoint
+// BadRequest error.
+func NewGetCampaignRecommendationsBadRequest(body *GetCampaignRecommendationsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignRecommendationsConflict builds a
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations endpoint
+// Conflict error.
+func NewGetCampaignRecommendationsConflict(body *GetCampaignRecommendationsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignRecommendationsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations endpoint
+// ServiceUnavailable error.
+func NewGetCampaignRecommendationsServiceUnavailable(body *GetCampaignRecommendationsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignRecommendationsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations endpoint
+// InternalServerError error.
+func NewGetCampaignRecommendationsInternalServerError(body *GetCampaignRecommendationsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignRecommendationsNotFound builds a
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations endpoint
+// NotFound error.
+func NewGetCampaignRecommendationsNotFound(body *GetCampaignRecommendationsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignRecommendationsPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations endpoint
+// PayloadTooLarge error.
+func NewGetCampaignRecommendationsPayloadTooLarge(body *GetCampaignRecommendationsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignRecommendationsUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-campaign-recommendations endpoint
+// Unauthorized error.
+func NewGetCampaignRecommendationsUnauthorized(body *GetCampaignRecommendationsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetGoogleCampaignNegativesGoogleCampaignNegativesOK builds a
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint result from a HTTP "OK" response.
@@ -27503,6 +27765,64 @@ func ValidateGetCampaignPlacementsResponseBody(body *GetCampaignPlacementsRespon
 	for _, e := range body.Placements {
 		if e != nil {
 			if err2 := validatePlacementRowResponseBody(e, "body.placements[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignRecommendationsResponseBody runs the validations defined
+// on GetCampaignRecommendationsResponseBody
+func ValidateGetCampaignRecommendationsResponseBody(body *GetCampaignRecommendationsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.CampaignType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_type", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Recommendations == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recommendations", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "google-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"google-ads"}))
+		}
+	}
+	if body.OptimizationScore != nil {
+		if *body.OptimizationScore < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.optimization_score", *body.OptimizationScore, 0, true))
+		}
+		if *body.OptimizationScore > 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.optimization_score", *body.OptimizationScore, 1, false))
+		}
+	}
+	if body.OptimizationScoreWeight != nil {
+		if *body.OptimizationScoreWeight < 0 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.optimization_score_weight", *body.OptimizationScoreWeight, 0, true))
+		}
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Recommendations {
+		if e != nil {
+			if err2 := validateRecommendationRowResponseBody(e, "body.recommendations[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -35943,6 +36263,97 @@ func ValidateGetCampaignPlacementsUnauthorizedResponseBody(body *GetCampaignPlac
 	return
 }
 
+// ValidateGetCampaignRecommendationsBadRequestResponseBody runs the
+// validations defined on GetCampaignRecommendationsBadRequestResponseBody
+func ValidateGetCampaignRecommendationsBadRequestResponseBody(body *GetCampaignRecommendationsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignRecommendationsConflictResponseBody runs the validations
+// defined on GetCampaignRecommendationsConflictResponseBody
+func ValidateGetCampaignRecommendationsConflictResponseBody(body *GetCampaignRecommendationsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignRecommendationsServiceUnavailableResponseBody runs the
+// validations defined on
+// GetCampaignRecommendationsServiceUnavailableResponseBody
+func ValidateGetCampaignRecommendationsServiceUnavailableResponseBody(body *GetCampaignRecommendationsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignRecommendationsInternalServerErrorResponseBody runs the
+// validations defined on
+// GetCampaignRecommendationsInternalServerErrorResponseBody
+func ValidateGetCampaignRecommendationsInternalServerErrorResponseBody(body *GetCampaignRecommendationsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignRecommendationsNotFoundResponseBody runs the validations
+// defined on GetCampaignRecommendationsNotFoundResponseBody
+func ValidateGetCampaignRecommendationsNotFoundResponseBody(body *GetCampaignRecommendationsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignRecommendationsPayloadTooLargeResponseBody runs the
+// validations defined on GetCampaignRecommendationsPayloadTooLargeResponseBody
+func ValidateGetCampaignRecommendationsPayloadTooLargeResponseBody(body *GetCampaignRecommendationsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignRecommendationsUnauthorizedResponseBody runs the
+// validations defined on GetCampaignRecommendationsUnauthorizedResponseBody
+func ValidateGetCampaignRecommendationsUnauthorizedResponseBody(body *GetCampaignRecommendationsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetGoogleCampaignNegativesBadRequestResponseBody runs the
 // validations defined on GetGoogleCampaignNegativesBadRequestResponseBody
 func ValidateGetGoogleCampaignNegativesBadRequestResponseBody(body *GetGoogleCampaignNegativesBadRequestResponseBody) (err error) {
@@ -39142,6 +39553,36 @@ func validatePlacementRowResponseBody(body *PlacementRowResponseBody, path strin
 	}
 	if body.AdGroupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// ValidateRecommendationRowResponseBody runs the validations defined on
+// recommendation-row
+func ValidateRecommendationRowResponseBody(body *RecommendationRowResponseBody) (err error) {
+	if body.ResourceName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_name", "body"))
+	}
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if body.Dismissed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed", "body"))
+	}
+	return
+}
+
+// validateRecommendationRowResponseBody checks recommendation-row and reports
+// errors using the path supplied by its caller
+func validateRecommendationRowResponseBody(body *RecommendationRowResponseBody, path string) (err error) {
+	if body.ResourceName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("resource_name", path))
+	}
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", path))
+	}
+	if body.Dismissed == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("dismissed", path))
 	}
 	return
 }

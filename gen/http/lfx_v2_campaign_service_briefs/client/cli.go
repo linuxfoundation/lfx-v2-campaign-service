@@ -5912,6 +5912,55 @@ func BuildGetCampaignPlacementsPayload(lfxV2CampaignServiceBriefsGetCampaignPlac
 	return v, nil
 }
 
+// BuildGetCampaignRecommendationsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-recommendations endpoint from
+// CLI flags.
+func BuildGetCampaignRecommendationsPayload(lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetGoogleCampaignNegativesPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-google-campaign-negatives endpoint from
 // CLI flags.
