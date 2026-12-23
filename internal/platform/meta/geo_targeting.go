@@ -127,6 +127,7 @@ func (c *Client) checkGeoLocations(ctx context.Context, t *AudienceTargeting, co
 	}
 	var parents []string
 	seen := map[string]bool{}
+	cityCountries := map[string]bool{}   // countries of the listed cities, filled before any postal code is read
 	regionCountries := map[string]bool{} // countries of the listed regions, filled before any city or postal code is read
 	for _, l := range []struct {
 		kind string
@@ -151,13 +152,20 @@ func (c *Client) checkGeoLocations(ctx context.Context, t *AudienceTargeting, co
 				return nil, fmt.Errorf("meta targeting: the geo-location lookup named no region for %s %s in %s, where targeting.regions lists a region, so their overlap cannot be checked; nothing was created", l.kind, domain.CallerValue(key), cc)
 			case l.kind != "region" && regions[strings.TrimSpace(string(loc.RegionID))]:
 				return nil, domain.PreflightRefusalf("meta targeting: %s %s is in region %s, which targeting.regions already targets; Meta refuses overlapping locations, so remove one; nothing was created", l.kind, domain.CallerValue(key), domain.CallerValue(string(loc.RegionID)))
+			case l.kind == "zip" && !zipInCountry(key, cc):
+				return nil, fmt.Errorf("meta targeting: the geo-location lookup placed zip %s in %s, not the country its key names, so nothing was created", domain.CallerValue(key), cc)
+			case l.kind == "zip" && cityCountries[cc] && strings.TrimSpace(string(loc.CityID)) == "":
+				return nil, fmt.Errorf("meta targeting: the geo-location lookup named no main city for zip %s in %s, where targeting.cities lists a city, so their overlap cannot be checked; nothing was created", domain.CallerValue(key), cc)
 			case l.kind == "zip" && cities[strings.TrimSpace(string(loc.CityID))]:
 				return nil, domain.PreflightRefusalf("meta targeting: zip %s is in city %s, which targeting.cities already targets; Meta refuses overlapping locations, so remove one; nothing was created", domain.CallerValue(key), domain.CallerValue(string(loc.CityID)))
 			case dsaTerritories[cc] && !dsaDisclosed:
 				return nil, domain.PreflightRefusalf("meta targeting: %s %s is in %s, an EU territory, so dsaBeneficiary and dsaPayor are required; nothing was created", l.kind, domain.CallerValue(key), cc)
 			}
-			if l.kind == "region" {
+			switch l.kind {
+			case "region":
 				regionCountries[cc] = true
+			case "city":
+				cityCountries[cc] = true
 			}
 			if !seen[cc] {
 				seen[cc] = true
@@ -169,6 +177,12 @@ func (c *Client) checkGeoLocations(ctx context.Context, t *AudienceTargeting, co
 		return nil, err
 	}
 	return parents, nil
+}
+
+// zipInCountry reports whether a postal code key ("US:94304") names country cc.
+func zipInCountry(key, cc string) bool {
+	prefix, _, _ := strings.Cut(key, ":")
+	return prefix == cc
 }
 
 // answeredLocation returns the lookup's answer for one key and its ISO country. A key Meta did not

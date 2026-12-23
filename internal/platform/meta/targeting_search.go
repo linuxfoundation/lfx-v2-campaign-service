@@ -57,7 +57,8 @@ func TargetingSearchKinds() []string {
 	return []string{TargetingSearchInterest, TargetingSearchBehavior, TargetingSearchWorkPosition, TargetingSearchLocale, TargetingSearchLocation, TargetingSearchPostalCode}
 }
 
-// keyedTargetingKind reports whether kind's rows carry their identifier in `key` (locale, location).
+// keyedTargetingKind reports whether kind's rows carry their identifier in `key` (locale, location, postal
+// code).
 func keyedTargetingKind(kind string) bool {
 	return kind == TargetingSearchLocale || kind == TargetingSearchLocation || kind == TargetingSearchPostalCode
 }

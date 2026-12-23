@@ -104,6 +104,8 @@ func TestPlanTargetingUpdate_Refuses(t *testing.T) {
 		{"other detailed targeting outside flexible_spec", `{` + us + `,"industries":[{"id":"1"}]}`, TargetingUpdate{Interests: []string{"3"}}, ErrTargetingNarrowed, ""},
 		{"advantage on over held audiences", `{` + us + `,"custom_audiences":[{"id":"9"}],"targeting_automation":{"advantage_audience":0}}`, TargetingUpdate{AdvantageAudience: boolp(true)}, nil, "send customAudiences"},
 		{"postal codes", `{"geo_locations":{"zips":[{"key":"US:94304"}]}}`, TargetingUpdate{Countries: []string{"US"}}, ErrTargetingOtherLocations, ""},
+		{"excluded places", `{` + us + `,"excluded_geo_locations":{"regions":[{"key":"3847"}]}}`, TargetingUpdate{Regions: []string{"3847"}}, ErrTargetingOtherLocations, ""},
+		{"unreadable excluded places", `{` + us + `,"excluded_geo_locations":"x"}`, TargetingUpdate{Countries: []string{"CA"}}, ErrTargetingUnreadable, ""},
 		{"suggested ages", `{` + us + `,"age_range":[25,45]}`, TargetingUpdate{AgeMin: intp(20)}, ErrTargetingUnreadable, ""},
 		{"unreadable list", `{` + us + `,"custom_audiences":"x"}`, TargetingUpdate{CustomAudiences: []string{"9"}}, ErrTargetingUnreadable, ""},
 	} {

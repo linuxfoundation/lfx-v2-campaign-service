@@ -97,6 +97,8 @@ func TestCreateCampaign_UnusableZipOrExclusionCreatesNothing(t *testing.T) {
 		{"zip in a listed region", answer("US", region, "", "US", "US", ""), nil, AudienceTargeting{Zips: []string{zip}, Regions: []string{region}}, `zip "US:94304" is in region`, true},
 		{"zip in a listed city", answer("US", "9", city, "US", "US", "9"), nil, AudienceTargeting{Zips: []string{zip}, Cities: []string{city}}, `zip "US:94304" is in city`, true},
 		{"zip with no region beside one", answer("US", "", "", "US", "US", ""), nil, AudienceTargeting{Zips: []string{zip}, Regions: []string{region}}, "named no region for zip", false},
+		{"zip with no main city beside a city", answer("US", "9", "", "US", "US", "9"), nil, AudienceTargeting{Zips: []string{zip}, Cities: []string{city}}, "named no main city for zip", false},
+		{"zip answered in another country", answer("CA", "9", "8", "US", "US", "9"), nil, AudienceTargeting{Zips: []string{zip}}, "not the country its key names", false},
 		{"zip unanswered", `{"data":{}}`, nil, AudienceTargeting{Zips: []string{zip}}, "did not answer for zip", false},
 		{"excluded region elsewhere", answer("US", "", "", "CA", "US", ""), []string{"US"}, AudienceTargeting{ExcludedRegions: []string{region}}, "is in CA, which geoTargets does not target", true},
 		{"excluded region also targeted", answer("US", "", "", "US", "US", ""), nil, AudienceTargeting{Regions: []string{region}, ExcludedRegions: []string{region}}, "is in US, which geoTargets does not target", true},
@@ -163,5 +165,21 @@ func TestCheckSpecialAdCategoryTargeting_LocationOptions(t *testing.T) {
 		if err := CheckSpecialAdCategoryTargeting(targeting); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("%+v: err = %v, want %q", targeting, err, want)
 		}
+	}
+}
+
+// TestPlanTargetingUpdate_KeepsExcludedPlaces: an update that names no location keeps them, and an
+// empty exclusion does not stop a location change.
+func TestPlanTargetingUpdate_KeepsExcludedPlaces(t *testing.T) {
+	const cur = `{"geo_locations":{"countries":["US"]},"excluded_geo_locations":{"regions":[{"key":"3847"}]}}`
+	p, err := planFrom(t, cur, TargetingUpdate{Locales: []int{6}})
+	if err != nil {
+		t.Fatalf("plan: %v", err)
+	}
+	if got := string(p.members["excluded_geo_locations"]); got != `{"regions":[{"key":"3847"}]}` {
+		t.Errorf("excluded_geo_locations = %s, want it kept", got)
+	}
+	if _, err := planFrom(t, `{"geo_locations":{"countries":["US"]},"excluded_geo_locations":{"regions":[],"location_types":["home"]}}`, TargetingUpdate{Countries: []string{"CA"}}); err != nil {
+		t.Errorf("empty exclusion: %v, want no refusal", err)
 	}
 }
