@@ -468,6 +468,13 @@ func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) CreateLinkedInConversionRule(context.Context, string, model.Provider, linkedin.ConversionRuleDraft) (*model.LinkedInConversionRuleCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInConversionRuleCreated{ID: "1"}, true, nil
+}
+
 func (d upstreamCapableDispatcher) CreateLinkedInLeadForm(context.Context, string, model.Provider, linkedin.LeadFormDraft) (*model.LinkedInLeadFormCreated, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1156,6 +1163,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListLinkedInLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadLinkedInLeadForms(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "create linkedin conversion rule",
+			op:   opCreateLinkedInConversionRule,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateLinkedInConversionRule(ctx, "p1", platform, linkedin.ConversionRuleDraft{})
 				return err
 			},
 		},

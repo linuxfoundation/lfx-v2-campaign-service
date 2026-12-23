@@ -133,11 +133,11 @@ matching Heimdall rule is rejected. The RuleSet's `project-api` rule covers ever
 routed project-nested family except `google-ads/conversion-actions`,
 `google-ads/audiences`, `google-ads/user-lists`, `google-ads/shared-negative-keyword-lists`,
 `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
-`linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`, `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, which its
-`marketing-ops-api` rule covers, and `reddit-ads/retargeting-audiences` and `linkedin-ads/lead-form-drafts`, which its
-`marketing-ops-write-api` rule covers (#947, #1067) (`linkedin-ads/targeting-entities`, #585, and
+`linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `linkedin-ads/campaign-groups`, `meta-ads/custom-audiences`, `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, which its
+`marketing-ops-api` rule covers, and `reddit-ads/retargeting-audiences`, `linkedin-ads/lead-form-drafts` and `linkedin-ads/conversion-rules`, which its
+`marketing-ops-write-api` rule covers (#947, #1067, #1073) (`linkedin-ads/targeting-entities`, #585, and
 `linkedin-ads/audience-forecast`, #985, share the
-`linkedin-ads/(audiences|conversions|lead-forms|lead-form-drafts|adoptable-campaigns|create-account|targeting-entities|audience-forecast)` branch
+`linkedin-ads/(audiences|conversions|lead-forms|lead-form-drafts|conversion-rules|adoptable-campaigns|create-account|targeting-entities|audience-forecast)` branch
 of the regex but are `project-api` paths); its
 `campaigns-placeholder` rule covers the reserved prefixes, so chart↔route parity holds.
 

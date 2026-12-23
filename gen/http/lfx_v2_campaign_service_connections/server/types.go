@@ -243,6 +243,36 @@ type CreateLinkedinAdsLeadFormRequestBody struct {
 	ThankYou *LinkedinAdsLeadFormThankYouRequestBody `form:"thank_you,omitempty" json:"thank_you,omitempty" xml:"thank_you,omitempty"`
 }
 
+// CreateLinkedinAdsConversionRuleRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP request body.
+type CreateLinkedinAdsConversionRuleRequestBody struct {
+	// The rule's name in Campaign Manager: 1-256 characters after trimming (this
+	// service's cap)
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The conversion type
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// Omitted, LAST_TOUCH_BY_CAMPAIGN (LinkedIn's default)
+	AttributionType *string `form:"attribution_type,omitempty" json:"attribution_type,omitempty" xml:"attribution_type,omitempty"`
+	// 1, 7 or 30; omitted, 30 (LinkedIn's default)
+	PostClickWindowDays *int `form:"post_click_window_days,omitempty" json:"post_click_window_days,omitempty" xml:"post_click_window_days,omitempty"`
+	// 1, 7 or 30; omitted, 7 (LinkedIn's default)
+	ViewThroughWindowDays *int `form:"view_through_window_days,omitempty" json:"view_through_window_days,omitempty" xml:"view_through_window_days,omitempty"`
+	// NO_VALUE, FIXED (value required) or DYNAMIC (value optional, the fallback
+	// when an event carries none)
+	ValueType *string `form:"value_type,omitempty" json:"value_type,omitempty" xml:"value_type,omitempty"`
+	// The value counted per conversion; see value_type
+	Value *LinkedinAdsConversionValueRequestBody `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+	// Page URL rules: any group matches (OR), all rules in a group must match
+	// (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty
+	// list sent over HTTP is refused by the service (Goa would apply a minimum to
+	// an absent list too); the generated Go client omits an empty list, which then
+	// reads as absent
+	URLMatchRules [][]*LinkedinAdsConversionURLRuleRequestBody `form:"url_match_rules,omitempty" json:"url_match_rules,omitempty" xml:"url_match_rules,omitempty"`
+	// Omitted, true (LinkedIn's default)
+	Enabled *bool `form:"enabled,omitempty" json:"enabled,omitempty" xml:"enabled,omitempty"`
+}
+
 // CreateHubspotCampaignRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service "create-hubspot-campaign"
 // endpoint HTTP request body.
@@ -1430,6 +1460,26 @@ type CreateLinkedinAdsLeadFormResponseBody struct {
 	Name string `form:"name" json:"name" xml:"name"`
 	// Always DRAFT: a form is published with the campaign that uses it
 	State string `form:"state" json:"state" xml:"state"`
+}
+
+// CreateLinkedinAdsConversionRuleResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body.
+type CreateLinkedinAdsConversionRuleResponseBody struct {
+	// The LinkedIn ad account the rule was created on: the account a LinkedIn
+	// create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// The new rule's numeric id, in exactly the form linkedInConfig.conversions
+	// takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// urn:lla:llaPartnerConversion:{id}
+	Urn string `form:"urn" json:"urn" xml:"urn"`
+	// The rule's name as sent
+	Name string `form:"name" json:"name" xml:"name"`
+	// The conversion type as sent
+	Type string `form:"type" json:"type" xml:"type"`
+	// Whether the rule was created enabled
+	Enabled bool `form:"enabled" json:"enabled" xml:"enabled"`
 }
 
 // GetMicrosoftAdsKeywordsResponseBody is the type of the
@@ -6677,6 +6727,83 @@ type CreateLinkedinAdsLeadFormUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// CreateLinkedinAdsConversionRuleBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body for the
+// "BadRequest" error.
+type CreateLinkedinAdsConversionRuleBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsConversionRuleServiceUnavailableResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type CreateLinkedinAdsConversionRuleServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsConversionRuleForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body for the
+// "Forbidden" error.
+type CreateLinkedinAdsConversionRuleForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsConversionRuleInternalServerErrorResponseBody is the type
+// of the "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body for the
+// "InternalServerError" error.
+type CreateLinkedinAdsConversionRuleInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsConversionRuleNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body for the
+// "NotFound" error.
+type CreateLinkedinAdsConversionRuleNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsConversionRulePayloadTooLargeResponseBody is the type of
+// the "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type CreateLinkedinAdsConversionRulePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsConversionRuleUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint HTTP response body for the
+// "Unauthorized" error.
+type CreateLinkedinAdsConversionRuleUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetMicrosoftAdsKeywordsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "get-microsoft-ads-keywords"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -10359,6 +10486,24 @@ type LinkedinAdsLeadFormThankYouRequestBody struct {
 	CallToAction *string `form:"call_to_action,omitempty" json:"call_to_action,omitempty" xml:"call_to_action,omitempty"`
 }
 
+// LinkedinAdsConversionValueRequestBody is used to define fields on request
+// body types.
+type LinkedinAdsConversionValueRequestBody struct {
+	// A positive decimal, such as 25.00
+	Amount *string `form:"amount,omitempty" json:"amount,omitempty" xml:"amount,omitempty"`
+	// ISO 4217; must be the ad account's own currency
+	CurrencyCode *string `form:"currency_code,omitempty" json:"currency_code,omitempty" xml:"currency_code,omitempty"`
+}
+
+// LinkedinAdsConversionURLRuleRequestBody is used to define fields on request
+// body types.
+type LinkedinAdsConversionURLRuleRequestBody struct {
+	// How the page URL is matched
+	MatchType *string `form:"match_type,omitempty" json:"match_type,omitempty" xml:"match_type,omitempty"`
+	// The URL without its protocol: 1-500 characters (this service's cap)
+	MatchValue *string `form:"match_value,omitempty" json:"match_value,omitempty" xml:"match_value,omitempty"`
+}
+
 // NewCreateGoogleAdsResponseBody builds the HTTP response body from the result
 // of the "create-google-ads" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -11546,6 +11691,21 @@ func NewCreateLinkedinAdsLeadFormResponseBody(res *lfxv2campaignserviceconnectio
 		Urn:       res.Urn,
 		Name:      res.Name,
 		State:     res.State,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsConversionRuleResponseBody builds the HTTP response body
+// from the result of the "create-linkedin-ads-conversion-rule" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRuleResponseBody(res *lfxv2campaignserviceconnections.LinkedinAdsConversionRuleCreated) *CreateLinkedinAdsConversionRuleResponseBody {
+	body := &CreateLinkedinAdsConversionRuleResponseBody{
+		AccountID: res.AccountID,
+		ID:        res.ID,
+		Urn:       res.Urn,
+		Name:      res.Name,
+		Type:      res.Type,
+		Enabled:   res.Enabled,
 	}
 	return body
 }
@@ -17486,6 +17646,86 @@ func NewCreateLinkedinAdsLeadFormUnauthorizedResponseBody(res *lfxv2campaignserv
 	return body
 }
 
+// NewCreateLinkedinAdsConversionRuleBadRequestResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-conversion-rule"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRuleBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *CreateLinkedinAdsConversionRuleBadRequestResponseBody {
+	body := &CreateLinkedinAdsConversionRuleBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsConversionRuleServiceUnavailableResponseBody builds the
+// HTTP response body from the result of the
+// "create-linkedin-ads-conversion-rule" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRuleServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *CreateLinkedinAdsConversionRuleServiceUnavailableResponseBody {
+	body := &CreateLinkedinAdsConversionRuleServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsConversionRuleForbiddenResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-conversion-rule"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRuleForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *CreateLinkedinAdsConversionRuleForbiddenResponseBody {
+	body := &CreateLinkedinAdsConversionRuleForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsConversionRuleInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the
+// "create-linkedin-ads-conversion-rule" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRuleInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *CreateLinkedinAdsConversionRuleInternalServerErrorResponseBody {
+	body := &CreateLinkedinAdsConversionRuleInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsConversionRuleNotFoundResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-conversion-rule"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRuleNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *CreateLinkedinAdsConversionRuleNotFoundResponseBody {
+	body := &CreateLinkedinAdsConversionRuleNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsConversionRulePayloadTooLargeResponseBody builds the
+// HTTP response body from the result of the
+// "create-linkedin-ads-conversion-rule" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRulePayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *CreateLinkedinAdsConversionRulePayloadTooLargeResponseBody {
+	body := &CreateLinkedinAdsConversionRulePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsConversionRuleUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-conversion-rule"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsConversionRuleUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *CreateLinkedinAdsConversionRuleUnauthorizedResponseBody {
+	body := &CreateLinkedinAdsConversionRuleUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetMicrosoftAdsKeywordsBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-microsoft-ads-keywords" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -20230,6 +20470,46 @@ func NewCreateLinkedinAdsLeadFormPayload(body *CreateLinkedinAdsLeadFormRequestB
 	return v
 }
 
+// NewCreateLinkedinAdsConversionRulePayload builds a
+// lfx-v2-campaign-service-connections service
+// create-linkedin-ads-conversion-rule endpoint payload.
+func NewCreateLinkedinAdsConversionRulePayload(body *CreateLinkedinAdsConversionRuleRequestBody, projectID string, accountID *string, bearerToken *string) *lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload {
+	v := &lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload{
+		Name:                  *body.Name,
+		Type:                  *body.Type,
+		AttributionType:       body.AttributionType,
+		PostClickWindowDays:   body.PostClickWindowDays,
+		ViewThroughWindowDays: body.ViewThroughWindowDays,
+		ValueType:             *body.ValueType,
+		Enabled:               body.Enabled,
+	}
+	if body.Value != nil {
+		v.Value = unmarshalLinkedinAdsConversionValueRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionValue(body.Value)
+	}
+	if body.URLMatchRules != nil {
+		v.URLMatchRules = make([][]*lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule, len(body.URLMatchRules))
+		for i, val := range body.URLMatchRules {
+			if val == nil {
+				v.URLMatchRules[i] = nil
+				continue
+			}
+			v.URLMatchRules[i] = make([]*lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule, len(val))
+			for j, val := range val {
+				if val == nil {
+					v.URLMatchRules[i][j] = nil
+					continue
+				}
+				v.URLMatchRules[i][j] = unmarshalLinkedinAdsConversionURLRuleRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionURLRule(val)
+			}
+		}
+	}
+	v.ProjectID = projectID
+	v.AccountID = accountID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewGetMicrosoftAdsKeywordsPayload builds a
 // lfx-v2-campaign-service-connections service get-microsoft-ads-keywords
 // endpoint payload.
@@ -21048,6 +21328,69 @@ func ValidateCreateLinkedinAdsLeadFormRequestBody(body *CreateLinkedinAdsLeadFor
 	return
 }
 
+// ValidateCreateLinkedinAdsConversionRuleRequestBody runs the validations
+// defined on CreateLinkedinAdsConversionRuleRequestBody
+func ValidateCreateLinkedinAdsConversionRuleRequestBody(body *CreateLinkedinAdsConversionRuleRequestBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Type == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("type", "body"))
+	}
+	if body.ValueType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value_type", "body"))
+	}
+	if body.Type != nil {
+		if !(*body.Type == "ADD_TO_CART" || *body.Type == "DOWNLOAD" || *body.Type == "INSTALL" || *body.Type == "KEY_PAGE_VIEW" || *body.Type == "LEAD" || *body.Type == "PURCHASE" || *body.Type == "SIGN_UP" || *body.Type == "OTHER") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"ADD_TO_CART", "DOWNLOAD", "INSTALL", "KEY_PAGE_VIEW", "LEAD", "PURCHASE", "SIGN_UP", "OTHER"}))
+		}
+	}
+	if body.AttributionType != nil {
+		if !(*body.AttributionType == "LAST_TOUCH_BY_CAMPAIGN" || *body.AttributionType == "LAST_TOUCH_BY_CONVERSION") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attribution_type", *body.AttributionType, []any{"LAST_TOUCH_BY_CAMPAIGN", "LAST_TOUCH_BY_CONVERSION"}))
+		}
+	}
+	if body.PostClickWindowDays != nil {
+		if !(*body.PostClickWindowDays == 1 || *body.PostClickWindowDays == 7 || *body.PostClickWindowDays == 30) {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.post_click_window_days", *body.PostClickWindowDays, []any{1, 7, 30}))
+		}
+	}
+	if body.ViewThroughWindowDays != nil {
+		if !(*body.ViewThroughWindowDays == 1 || *body.ViewThroughWindowDays == 7 || *body.ViewThroughWindowDays == 30) {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.view_through_window_days", *body.ViewThroughWindowDays, []any{1, 7, 30}))
+		}
+	}
+	if body.ValueType != nil {
+		if !(*body.ValueType == "NO_VALUE" || *body.ValueType == "FIXED" || *body.ValueType == "DYNAMIC") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.value_type", *body.ValueType, []any{"NO_VALUE", "FIXED", "DYNAMIC"}))
+		}
+	}
+	if body.Value != nil {
+		if err2 := validateLinkedinAdsConversionValueRequestBody(body.Value, "body.value"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	if len(body.URLMatchRules) > 10 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules", body.URLMatchRules, len(body.URLMatchRules), 10, false))
+	}
+	for _, e := range body.URLMatchRules {
+		if len(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules[*]", e, len(e), 1, true))
+		}
+		if len(e) > 10 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules[*]", e, len(e), 10, false))
+		}
+		for _, e := range e {
+			if e != nil {
+				if err2 := validateLinkedinAdsConversionURLRuleRequestBody(e, "body.url_match_rules[*][*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+	}
+	return
+}
+
 // ValidateCreateHubspotCampaignRequestBody runs the validations defined on
 // CreateHubspotCampaignRequestBody
 func ValidateCreateHubspotCampaignRequestBody(body *CreateHubspotCampaignRequestBody) (err error) {
@@ -21788,6 +22131,66 @@ func validateLinkedinAdsLeadFormThankYouRequestBody(body *LinkedinAdsLeadFormTha
 	if body.CallToAction != nil {
 		if !(*body.CallToAction == "VISIT_COMPANY_WEBSITE" || *body.CallToAction == "LEARN_MORE" || *body.CallToAction == "VIEW_NOW" || *body.CallToAction == "TRY_NOW") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".call_to_action", *body.CallToAction, []any{"VISIT_COMPANY_WEBSITE", "LEARN_MORE", "VIEW_NOW", "TRY_NOW"}))
+		}
+	}
+	return
+}
+
+// ValidateLinkedinAdsConversionValueRequestBody runs the validations defined
+// on linkedin-ads-conversion-value
+func ValidateLinkedinAdsConversionValueRequestBody(body *LinkedinAdsConversionValueRequestBody) (err error) {
+	if body.Amount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("amount", "body"))
+	}
+	if body.CurrencyCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("currency_code", "body"))
+	}
+	return
+}
+
+// validateLinkedinAdsConversionValueRequestBody checks
+// linkedin-ads-conversion-value and reports errors using the path supplied by
+// its caller
+func validateLinkedinAdsConversionValueRequestBody(body *LinkedinAdsConversionValueRequestBody, path string) (err error) {
+	if body.Amount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("amount", path))
+	}
+	if body.CurrencyCode == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("currency_code", path))
+	}
+	return
+}
+
+// ValidateLinkedinAdsConversionURLRuleRequestBody runs the validations defined
+// on linkedin-ads-conversion-url-rule
+func ValidateLinkedinAdsConversionURLRuleRequestBody(body *LinkedinAdsConversionURLRuleRequestBody) (err error) {
+	if body.MatchType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("match_type", "body"))
+	}
+	if body.MatchValue == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("match_value", "body"))
+	}
+	if body.MatchType != nil {
+		if !(*body.MatchType == "EXACT" || *body.MatchType == "STARTS_WITH" || *body.MatchType == "CONTAINS") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.match_type", *body.MatchType, []any{"EXACT", "STARTS_WITH", "CONTAINS"}))
+		}
+	}
+	return
+}
+
+// validateLinkedinAdsConversionURLRuleRequestBody checks
+// linkedin-ads-conversion-url-rule and reports errors using the path supplied
+// by its caller
+func validateLinkedinAdsConversionURLRuleRequestBody(body *LinkedinAdsConversionURLRuleRequestBody, path string) (err error) {
+	if body.MatchType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("match_type", path))
+	}
+	if body.MatchValue == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("match_value", path))
+	}
+	if body.MatchType != nil {
+		if !(*body.MatchType == "EXACT" || *body.MatchType == "STARTS_WITH" || *body.MatchType == "CONTAINS") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".match_type", *body.MatchType, []any{"EXACT", "STARTS_WITH", "CONTAINS"}))
 		}
 	}
 	return
