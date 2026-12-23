@@ -283,6 +283,10 @@ exists.
 keyword criteria as on Search. Search is not gated. Not yet probed. Only exactly `"true"` enables
 it; off, a PMax create naming them is refused before anything upstream exists.
 
+`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` defaults to `"false"` (C28, #974) and gates user
+interests, life events and detailed demographics in a Demand Gen demographic Audience. Not yet
+probed. Only exactly `"true"` enables it; off, they are refused before anything upstream exists.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` defaults to `"false"` (C8, #1002) and adds target ROAS to
 Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`), at create and on
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
@@ -317,6 +321,10 @@ is refused before anything upstream exists. Gender exclusions stay refused on PM
 `googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
 refused before anything upstream exists.
+
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` defaults to `"false"` (C11 part 2, #1092) and gates
+`googleAdsConfig.performanceMaxPageFeed` on a Performance Max create: PAGE_FEED assets in one
+asset set linked to the campaign. Not yet probed. Only exactly `"true"` enables it.
 
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
@@ -472,6 +480,12 @@ gated.
 and creates on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per
 call (`googleAdsAdScheduleUpdateEnabled` in `internal/dispatch/googleads_ad_schedules.go`); off, the
 PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`, is not gated.
+
+`GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` defaults to `"false"` (C17 step 2, #1101) and gates
+`update-google-ad-text`, one `ads:mutate` that changes one live Google ad's text in place. Not yet
+probed. Only exactly `"true"` enables it, read per call (`googleAdsAdTextUpdateEnabled` in
+`internal/dispatch/googleads_ad_text.go`); off, the PUT answers 400 before Google is contacted. The
+read, `get-google-ad-text`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
