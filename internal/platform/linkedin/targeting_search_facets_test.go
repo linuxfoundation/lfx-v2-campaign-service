@@ -65,7 +65,9 @@ func TestSearchFacets_GatedByScope(t *testing.T) {
 			in := &Targeting{Include: []map[string][]string{{k: {v}}}}
 			_, cerr := ValidateCreateTargeting(in, nil, true, false)
 			_, uerr := PrepareGatedTargetingUpdate(in, []string{"urn:li:geo:1"}, nil, false)
-			for name, err := range map[string]error{"create": cerr, "update": uerr} {
+			// The ungated entry point fails closed.
+			_, derr := PrepareTargetingUpdate(in, []string{"urn:li:geo:1"}, nil)
+			for name, err := range map[string]error{"create": cerr, "update": uerr, "default update": derr} {
 				if !errors.Is(err, ErrTargetingInvalid) || !strings.Contains(err.Error(), "unknown facet") {
 					t.Fatalf("%s: got %v, want an unknown facet refusal", name, err)
 				}

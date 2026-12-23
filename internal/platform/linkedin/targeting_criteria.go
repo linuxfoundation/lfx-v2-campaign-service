@@ -417,8 +417,8 @@ func ValidateCreateTargeting(t *Targeting, employerExclusions []string, extraFac
 	return validateTargeting(t, employerExclusions, facetScope{create: extraFacets, search: searchFacets})
 }
 
-// validateTargeting is ValidateTargeting over the facets scope accepts; PrepareTargetingUpdate's
-// call (create false) refuses the createOnly facets (#975) as unknown.
+// validateTargeting is ValidateTargeting over the facets scope accepts; an update's scope
+// (scope.create false) refuses the createOnly facets (#975) as unknown.
 func validateTargeting(t *Targeting, employerExclusions []string, scope facetScope) (*Targeting, error) {
 	if t == nil {
 		return nil, nil

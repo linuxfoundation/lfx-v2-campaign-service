@@ -6473,7 +6473,8 @@ the update lever does not carry them.
 (`linkedin.SearchTargetingFacetsUsed`) are refused by name while
 `LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` is off: at create by
 `linkedinSearchTargetingFacetsGate` in `linkedinTargeting`, and on the update lever in
-`WriteTargeting` before `linkedin.PrepareGatedTargetingUpdate`, so neither sends anything.
+`WriteTargeting` before `linkedin.PrepareGatedTargetingUpdate`, so neither sends anything; the
+targeting read checks editability with the same gate.
 Validation takes the gate too, so an unknown-facet refusal lists them only while it is on.
 `linkedinTargetingNotEditable` reports a campaign carrying any of them as not editable while the
 gate is off.

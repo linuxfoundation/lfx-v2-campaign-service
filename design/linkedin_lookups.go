@@ -348,7 +348,9 @@ func linkedInAdsLookupMethods() {
 	Method("search-linkedin-ads-targeting-entities", func() {
 		Description("Search LinkedIn's targeting taxonomy by name, live from LinkedIn's Ad Targeting Entities " +
 			"typeahead finder (GET /rest/adTargetingEntities?q=typeahead), for picking linkedInConfig.targeting " +
-			"values (skills, groups, titles, interests, industries, employers) and linkedInConfig.geoTargets " +
+			"values (skills, groups, titles, interests, industries, employers, and with #1015 schools, degrees, " +
+			"fieldsOfStudy, titlesPast, employersPast and followedCompanies, whatever their deployment gate) " +
+			"and linkedInConfig.geoTargets " +
 			"(locations) by name instead of by URN (#585). Only URNs of the shape a create accepts for the facet " +
 			"are returned. The answer is LinkedIn's own taxonomy, the same for every token, and names nothing any " +
 			"ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, " +
