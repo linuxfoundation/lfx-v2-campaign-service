@@ -80,9 +80,14 @@ func newLIVideoAPI(t *testing.T) *liVideoAPI {
 			}
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodPost && r.URL.Path == "/videos" && r.URL.Query().Get("action") == "initializeUpload":
+			// A thumbnail upload URL only when one is asked for (#1044), as LinkedIn documents.
+			thumb := ""
+			if bytes.Contains(body, []byte(`"uploadThumbnail":true`)) {
+				thumb = `,"thumbnailUploadUrl":"` + a.srv.URL + `/dms-uploads/THUMB/1?sig=t"`
+			}
 			_, _ = io.WriteString(w, `{"value":{"uploadUrlsExpireAt":1,"video":"urn:li:video:VID1","uploadToken":"tok-1","uploadInstructions":[`+
 				`{"uploadUrl":"`+a.srv.URL+`/dms-uploads/VID1/1?sig=x","firstByte":0,"lastByte":59999},`+
-				`{"uploadUrl":"`+a.srv.URL+`/dms-uploads/VID1/2?sig=y","firstByte":60000,"lastByte":99999}]}}`)
+				`{"uploadUrl":"`+a.srv.URL+`/dms-uploads/VID1/2?sig=y","firstByte":60000,"lastByte":99999}]`+thumb+`}}`)
 		case r.Method == http.MethodPost && r.URL.Path == "/videos" && r.URL.Query().Get("action") == "finalizeUpload":
 			w.WriteHeader(http.StatusOK)
 		case r.Method == http.MethodGet && strings.HasPrefix(r.URL.Path, "/videos/"):

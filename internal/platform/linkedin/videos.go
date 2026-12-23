@@ -47,6 +47,22 @@ import (
 // orchestrator never re-dispatches a retained row, so a retry can never upload a video twice or
 // post a second dark post for it. Every minted URN is recorded on the result (VideoURNs).
 //
+// THUMBNAIL (#1044). A variant may name a stored PNG or JPEG (CreativeVariant.ThumbnailAssetID,
+// resolved by the dispatcher into CampaignInput.VideoThumbnails) as its video's thumbnail. The
+// thumbnail belongs to the video upload, not the post, so every variant sharing a video names
+// the same thumbnail (CreateCampaign refuses otherwise). With one, initializeUpload sends
+// "uploadThumbnail": true and must answer with value.thumbnailUploadUrl ("URL for uploading
+// thumbnail. This value is present only if initializeUploadRequest.uploadThumbnail is true"),
+// checked like every part URL before any byte is sent. The image is PUT there as
+// application/octet-stream with "media-type-family: STILLIMAGE" (the docs' "Upload Thumbnail"
+// sample) AFTER the parts and BEFORE finalizeUpload, so a failed thumbnail leaves the video
+// unfinalized: never AVAILABLE, never referenced. Like any video-upload failure, a missing or
+// off-LinkedIn thumbnailUploadUrl or a refused thumbnail PUT fails the create AFTER the campaign
+// exists (a partial result with zero creatives, the claim retained). Without one the request is unchanged
+// ("uploadThumbnail": false). Neither sample response shows thumbnailUploadUrl, so the key, the
+// ordering and the limits below are the documented shape, still to be confirmed by a probe
+// (#1044).
+//
 // Scopes: the same as the dark post this video decorates (rw_ads / w_organization_social, ADMIN
 // or DSC on the organization page — "For videos with company URN owners, the caller needs to
 // have ADMIN or DSC permissions for the company page").
@@ -59,6 +75,15 @@ const (
 	MinVideoBytes = 75 * 1024
 	MaxVideoBytes = 500_000_000
 )
+
+// MaxVideoThumbnailBytes is the largest stored image sent as a video's thumbnail (#1044).
+// LinkedIn's video ads specification caps the thumbnail at 2 MB; the DECIMAL reading is used so
+// that no file LinkedIn could count as over 2 MB is sent.
+const MaxVideoThumbnailBytes = 2_000_000
+
+// mediaTypeFamilyStillImage is the media-type-family header the Videos API's thumbnail upload
+// sample sends.
+const mediaTypeFamilyStillImage = "STILLIMAGE"
 
 // Defaults for the video availability poll. A video takes longer than an image to process, so
 // its shared wait is longer — but the whole dispatch is still bounded by the orchestrator's
@@ -130,6 +155,15 @@ func ValidateVideo(in VideoUpload) error {
 	return nil
 }
 
+// ValidateVideoThumbnail reports whether in can be uploaded as a video's thumbnail (#1044): a PNG
+// or JPEG of at most MaxVideoThumbnailBytes whose header decodes as the recorded type. LinkedIn
+// asks for the video's aspect ratio, which this service does not know, so the dimensions are
+// LinkedIn's to judge. The bytes are never quoted in the error.
+func ValidateVideoThumbnail(in ImageUpload) error {
+	_, err := decodeImageHeader(in, MaxVideoThumbnailBytes, "video thumbnails")
+	return err
+}
+
 // isVideoInput reports whether in's variants carry videos. CreateCampaign has already refused a
 // mix, so the first variant decides.
 func isVideoInput(in CampaignInput) bool {
@@ -146,6 +180,8 @@ type videoInitResponse struct {
 			FirstByte int64  `json:"firstByte"`
 			LastByte  int64  `json:"lastByte"`
 		} `json:"uploadInstructions"`
+		// ThumbnailUploadURL is present only when the request set uploadThumbnail (#1044).
+		ThumbnailUploadURL string `json:"thumbnailUploadUrl"`
 	} `json:"value"`
 }
 
@@ -156,12 +192,20 @@ type videoInitResponse struct {
 func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in CampaignInput) (map[string]string, []string, error) {
 	var order []string
 	seen := map[string]bool{}
+	// thumbs holds each video's thumbnail (#1044); CreateCampaign has refused variants sharing a
+	// video with different thumbnails, so the first variant naming the video decides.
+	thumbs := map[string]*ImageUpload{}
 	for _, v := range in.Variants {
 		if v.VideoAssetID == "" || seen[v.VideoAssetID] {
 			continue
 		}
 		seen[v.VideoAssetID] = true
 		order = append(order, v.VideoAssetID)
+		if v.ThumbnailAssetID != "" {
+			if img, ok := in.VideoThumbnails[v.ThumbnailAssetID]; ok {
+				thumbs[v.VideoAssetID] = &img
+			}
+		}
 	}
 	if len(order) == 0 {
 		return nil, nil, nil
@@ -175,7 +219,7 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 	urns := make(map[string]string, len(order))
 	var steps []string
 	for _, assetID := range order {
-		urn, uerr := c.uploadVideo(ctx, owner, in.Videos[assetID])
+		urn, uerr := c.uploadVideo(ctx, owner, in.Videos[assetID], thumbs[assetID])
 		if urn != "" {
 			urns[assetID] = urn
 		}
@@ -188,6 +232,10 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 			}
 			return urns, steps, uerr
 		}
+		if thumbs[assetID] != nil {
+			steps = append(steps, fmt.Sprintf("Video uploaded for asset %s with its thumbnail: %s", assetID, urn))
+			continue
+		}
 		steps = append(steps, fmt.Sprintf("Video uploaded for asset %s: %s", assetID, urn))
 	}
 
@@ -199,11 +247,17 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 	return urns, steps, nil
 }
 
-// uploadVideo runs initializeUpload, the part PUTs and finalizeUpload for one video, returning
-// the minted URN (empty when none is known). No call is retried.
-func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload) (string, error) {
+// uploadVideo runs initializeUpload, the part PUTs, the thumbnail PUT when thumb is non-nil
+// (#1044) and finalizeUpload for one video, returning the minted URN (empty when none is known).
+// No call is retried.
+func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload, thumb *ImageUpload) (string, error) {
 	if err := ValidateVideo(v); err != nil {
 		return "", &imageUploadError{err: err}
+	}
+	if thumb != nil {
+		if err := ValidateVideoThumbnail(*thumb); err != nil {
+			return "", &imageUploadError{err: err}
+		}
 	}
 	size := int64(len(v.Data))
 	const initPath = "videos?action=initializeUpload"
@@ -211,7 +265,7 @@ func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload) (
 		"owner":           owner,
 		"fileSizeBytes":   size,
 		"uploadCaptions":  false,
-		"uploadThumbnail": false,
+		"uploadThumbnail": thumb != nil,
 	}})
 	if err != nil {
 		return "", &imageUploadError{err: fmt.Errorf("marshal initializeUpload: %w", err)}
@@ -246,6 +300,10 @@ func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload) (
 	if next != size {
 		return urn, &imageUploadError{err: fmt.Errorf("video upload: upload instructions for %s cover %d of %d bytes; nothing was uploaded", urn, next, size)}
 	}
+	if thumb != nil && !c.trustedUploadURL(resp.Value.ThumbnailUploadURL) {
+		// Absent or off LinkedIn: either way the thumbnail cannot be sent, so nothing is.
+		return urn, &imageUploadError{err: fmt.Errorf("video upload: initializeUpload returned no LinkedIn thumbnail upload URL for %s; nothing was uploaded", urn)}
+	}
 
 	etags := make([]string, 0, len(parts))
 	for i, p := range parts {
@@ -265,6 +323,15 @@ func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload) (
 			return urn, &imageUploadError{err: fmt.Errorf("video upload: part %d of %d of %s returned no ETag; the upload cannot be finalized", i+1, len(parts), urn)}
 		}
 		etags = append(etags, etag)
+	}
+
+	// The thumbnail goes up before finalizeUpload, so a failed one leaves the video unfinalized:
+	// it can never be AVAILABLE or referenced.
+	if thumb != nil {
+		hdr := http.Header{"Media-Type-Family": []string{mediaTypeFamilyStillImage}}
+		if _, _, terr := c.mediaRequestWithHeaders(ctx, http.MethodPut, resp.Value.ThumbnailUploadURL, "video thumbnail upload URL", thumb.Data, "application/octet-stream", false, hdr); terr != nil {
+			return urn, &imageUploadError{err: fmt.Errorf("video upload: the thumbnail of %s failed: %w; the video was not finalized", urn, terr)}
+		}
 	}
 
 	const finPath = "videos?action=finalizeUpload"

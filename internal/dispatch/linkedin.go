@@ -535,7 +535,8 @@ func linkedinCallToActionEnabled() bool {
 // variantStringFields are the optional per-variant strings checkVariantsShape type-checks.
 // videoAssetId (#586) is one too: a wrong-typed one would decode to "" in the best-effort
 // pre-flight decode, skip the video gate and its 400, and fail the job in Dispatch's strict decode.
-var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId"}
+// thumbnailAssetId (#1044) likewise.
+var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId", "thumbnailAssetId"}
 
 // checkVariantsShape refuses a linkedInConfig.variants entry whose name, callToAction or description
 // (#588, #589) is not a JSON string, explicit null included. encoding/json skips a wrong-typed field
@@ -1320,7 +1321,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	}
 	// Stored variant images are resolved and validated BEFORE anything is created; the
 	// reservation is held until the upload inside CreateCampaign is done.
-	images, videos, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
+	images, videos, thumbnails, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
 	if err != nil {
 		return nil, notCreated(err)
 	}
@@ -1384,6 +1385,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		AdAccountID:      adAccountID,
 		Images:           images,
 		Videos:           videos,
+		VideoThumbnails:  thumbnails,
 		ManualCPCBid:     plan.amount,
 		TargetCost:       plan.targetCost,
 		Objective:        objective,
