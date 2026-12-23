@@ -32,6 +32,7 @@ func TestMeta_ReadMetrics_Extended(t *testing.T) {
 		{"null values", "true", form, row(`,"reach":null,"frequency":null,"actions":null`), "- - - -"},
 		{"a fractional count is no count", "true", form, row(`,"reach":"400","frequency":"2.5","actions":[{"action_type":"onsite_conversion.lead_grouped","value":"1.5"}]`), "400 2.5 - -"},
 		{"no delivery", "true", form, `{"data":[]}`, "- - - -"},
+		{"a zero-delivery row", "true", form, `{"data":[{"impressions":"0","clicks":"0","spend":"0","reach":"0","frequency":"0"}]}`, "- - - -"},
 		{"flag off", "TRUE", form, row(`,"reach":"400","frequency":"2.5"` + actions), "- - - -"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -399,7 +399,8 @@ func (c *Client) ReadCampaignMetrics(ctx context.Context, campaignID string, win
 		}
 		m.Conversions = &conv
 	}
-	if opts.Extended {
+	// A row without impressions is no delivery, the same as an empty list.
+	if opts.Extended && impressions > 0 {
 		extendedMetrics(m, row.Reach, row.Frequency, row.Actions)
 	}
 	return m, nil
