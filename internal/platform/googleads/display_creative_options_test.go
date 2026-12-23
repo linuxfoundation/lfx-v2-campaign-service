@@ -142,6 +142,25 @@ func TestValidateDisplayCreative_OptionAloneIsNotEmpty(t *testing.T) {
 	}
 }
 
+// Colours without allowFlexibleColor send it as true, Google's default, so the ad reads back with
+// the value present and a resume can compare it.
+func TestValidateDisplayCreativeOptions_ColoursSendTheFlexibility(t *testing.T) {
+	o, err := validateDisplayCreativeOptions(DisplayCreative{MainColor: "#003366", AccentColor: "#FFCC00"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.allowFlexibleColor == nil || !*o.allowFlexibleColor {
+		t.Errorf("allowFlexibleColor = %v, want an explicit true with colours", o.allowFlexibleColor)
+	}
+	o, err = validateDisplayCreativeOptions(DisplayCreative{FormatSetting: "NATIVE"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if o.allowFlexibleColor != nil {
+		t.Errorf("allowFlexibleColor = %v, want none without colours", *o.allowFlexibleColor)
+	}
+}
+
 func TestDisplayOptionsDiffer(t *testing.T) {
 	want := displayCreativeOptions{mainColor: "#003366", accentColor: "#FFCC00", allowFlexibleColor: boolPtr(false), formatSetting: "NATIVE"}
 	same := responsiveDisplayAdInfo{MainColor: "#003366", AccentColor: "#ffcc00", AllowFlexibleColor: boolPtr(false), FormatSetting: "NATIVE"}
@@ -157,6 +176,12 @@ func TestDisplayOptionsDiffer(t *testing.T) {
 	other.AllowFlexibleColor = nil
 	if displayOptionsDiffer(other, want) == "" {
 		t.Error("flexible colours were not reported")
+	}
+	// With colours, an absent flexibility cannot be read either way, even for a flexible brief.
+	flexible := want
+	flexible.allowFlexibleColor = boolPtr(true)
+	if why := displayOptionsDiffer(other, flexible); why == "" || !strings.Contains(why, "does not report whether its colours are flexible") {
+		t.Errorf("absent flexibility with colours: %q, want refused", why)
 	}
 	// A brief with no colour or format options compares nothing.
 	if why := displayOptionsDiffer(other, displayCreativeOptions{videoIDs: []string{"x"}}); why != "" {

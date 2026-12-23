@@ -4454,7 +4454,8 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
    accentColor?: string,          on each `displayAdGroups[].creative`): `youtubeVideoIds` bare ids,
    allowFlexibleColor?: boolean,  at most 5, no repeats; `mainColor` and `accentColor` "#RRGGBB",
    formatSetting?: string}        both or neither; `allowFlexibleColor` false only with both
-                                  colours; `formatSetting` ALL_FORMATS, NON_NATIVE or NATIVE.
+                                  colours, and sent as true when colours are set without it;
+                                  `formatSetting` ALL_FORMATS, NON_NATIVE or NATIVE.
 
                                   FOUR image slots, and they are neither Demand Gen's five nor
                                   Performance Max's five — there is no portrait shape here, and

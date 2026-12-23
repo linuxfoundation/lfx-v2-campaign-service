@@ -70,6 +70,9 @@ func TestGoogleAds_DisplayCreativeOptionsAbsentPassThePreflight(t *testing.T) {
 	for _, cfg := range []string{
 		`{"googleAdsConfig":{"budget":50,"channel":"display","displayCreative":{"businessName":"LF"}}}`,
 		`{"googleAdsConfig":{"budget":50,"channel":"display","displayCreative":{"youtubeVideoIds":[],"mainColor":"","allowFlexibleColor":null}}}`,
+		// Spaced empties decode as unset in Dispatch, so the preflight must read them so too.
+		`{"googleAdsConfig":{"budget":50,"channel":"display","displayCreative":{"youtubeVideoIds":[ ],"formatSetting":null},` +
+			`"displayAdGroups":[{"name":"a","creative":{"youtubeVideoIds":[` + "\n" + `]}}]}}`,
 	} {
 		if err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, json.RawMessage(cfg)); !errors.Is(err, domain.ErrPreflightNotApplicable) {
 			t.Errorf("PreflightCreate(%s) = %v, want ErrPreflightNotApplicable", cfg, err)

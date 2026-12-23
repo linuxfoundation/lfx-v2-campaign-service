@@ -7,3 +7,7 @@ in the images' `assets:mutate` (`display_creative.go`, `display_creative_options
 resume compares the colours and format when the brief sets them. Behind
 `GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED`, off by default. A `validateOnly` probe, listed on
 #1096, is still needed before the flag goes on.
+
+**Update** — With colours, `allowFlexibleColor` is always sent, so a resume never has to read an
+absent value. An ad with colours that reads back without it is refused. `PreflightCreate` decodes
+each option value instead of matching its text, so `[ ]` counts as unset.

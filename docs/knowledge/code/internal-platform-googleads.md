@@ -3397,7 +3397,11 @@ or neither, as Google requires), `AllowFlexibleColor` (false only with both colo
 `FormatSetting` (ALL_FORMATS, NON_NATIVE or NATIVE), validated in
 `display_creative_options.go`. The videos are created in the images' `assets:mutate`, after them,
 and referenced as `youtubeVideos`; with no option set the payload is unchanged. The Display resume
-reads and compares the colours and format only when the brief sets them. The dispatcher gates
+reads and compares the colours and format only when the brief sets them. With colours,
+`allowFlexibleColor` is always sent, true when the caller left it out. A resumed ad that reads
+back colours without it is refused, because an absent boolean cannot be told from false. The
+preflight decodes each option value, so `[ ]` and `""` read as unset as they do in Dispatch.
+The dispatcher gates
 them behind GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED. Not yet probed.
 
 **Performance Max URL exclusions (C11, #1085).** `CampaignInput.PerformanceMaxURLExclusions`

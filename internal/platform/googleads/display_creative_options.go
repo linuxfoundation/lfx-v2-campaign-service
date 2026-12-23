@@ -78,6 +78,12 @@ func validateDisplayCreativeOptions(d DisplayCreative) (displayCreativeOptions, 
 		}
 		v := *d.AllowFlexibleColor
 		o.allowFlexibleColor = &v
+	} else if main != "" {
+		// With colours, the flexibility is always sent, true when the caller left it out (Google's
+		// default). An ad created with it set reads back with it present, so a resume never has to
+		// guess what an absent value meant (displayOptionsDiffer).
+		v := true
+		o.allowFlexibleColor = &v
 	}
 	if f := strings.ToUpper(strings.TrimSpace(d.FormatSetting)); f != "" {
 		if !displayFormatSettings[f] {
@@ -101,6 +107,12 @@ func displayOptionsDiffer(got responsiveDisplayAdInfo, want displayCreativeOptio
 			return "ALL_FORMATS"
 		}
 		return s
+	}
+	// With colours, the create always sends allowFlexibleColor, so an ad that reads back without
+	// it was not made by this brief, or its value cannot be told: a search may omit a false
+	// boolean. Refusing is the safe reading either way.
+	if want.mainColor != "" && got.AllowFlexibleColor == nil {
+		return "does not report whether its colours are flexible, so it cannot be matched to this brief's creative"
 	}
 	if !strings.EqualFold(got.MainColor, want.mainColor) || !strings.EqualFold(got.AccentColor, want.accentColor) ||
 		flex(got.AllowFlexibleColor) != flex(want.allowFlexibleColor) || format(got.FormatSetting) != format(want.formatSetting) {

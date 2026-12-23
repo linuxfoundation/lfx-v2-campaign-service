@@ -143,6 +143,26 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 // slipping past it. Each group is decoded on its own, so one malformed entry does not hide
 // another's options.
 func googleAdsPreflightDisplayOptionsSet(campaign, groups json.RawMessage) []string {
+	// displayOptionValueSet decodes the value rather than matching its text, so `[ ]` and `""`
+	// read as unset exactly as Dispatch's decode does; anything else, a wrong type included, is set.
+	displayOptionValueSet := func(v json.RawMessage) bool {
+		if len(v) == 0 {
+			return false
+		}
+		var x any
+		if json.Unmarshal(v, &x) != nil {
+			return true
+		}
+		switch t := x.(type) {
+		case nil:
+			return false
+		case string:
+			return t != ""
+		case []any:
+			return len(t) > 0
+		}
+		return true
+	}
 	optionsIn := func(raw json.RawMessage) bool {
 		var c struct {
 			YouTubeVideoIDs    json.RawMessage `json:"youtubeVideoIds"`
@@ -155,7 +175,7 @@ func googleAdsPreflightDisplayOptionsSet(campaign, groups json.RawMessage) []str
 			return false
 		}
 		for _, v := range []json.RawMessage{c.YouTubeVideoIDs, c.MainColor, c.AccentColor, c.AllowFlexibleColor, c.FormatSetting} {
-			if t := strings.TrimSpace(string(v)); t != "" && t != "null" && t != `""` && t != "[]" {
+			if displayOptionValueSet(v) {
 				return true
 			}
 		}
