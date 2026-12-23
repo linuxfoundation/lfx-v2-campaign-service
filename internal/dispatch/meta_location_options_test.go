@@ -4,9 +4,12 @@
 package dispatch
 
 import (
+	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
@@ -40,4 +43,25 @@ func TestMeta_PreflightCreate_LocationOptionsFlag(t *testing.T) {
 				want: `excludedRegions entry "California" is not a Meta region key`},
 		})
 	})
+}
+
+// TestRecordMetaTargeting_CityRadius: the recorded radius stands for every recorded city, so it goes
+// when an update adds a city (sent without one) or leaves none, and stays otherwise (#1048).
+func TestRecordMetaTargeting_CityRadius(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		u    meta.TargetingUpdate
+		keep bool
+	}{
+		{"a city removed", meta.TargetingUpdate{Cities: []string{"2"}}, true},
+		{"cities not named", meta.TargetingUpdate{Locales: []int{6}}, true},
+		{"a city added", meta.TargetingUpdate{Cities: []string{"1", "2", "3"}}, false},
+		{"cities cleared", meta.TargetingUpdate{Cities: []string{}, Countries: []string{"US"}}, false},
+	} {
+		c := &model.Campaign{ConfigSnapshot: json.RawMessage(`{"targeting":{"cities":["1","2"],"cityRadius":{"distance":25,"unit":"mile"}}}`)}
+		recordMetaTargeting(c, tc.u)
+		if got := strings.Contains(string(c.ConfigSnapshot), "cityRadius"); got != tc.keep {
+			t.Errorf("%s: snapshot = %s, want cityRadius kept: %v", tc.name, c.ConfigSnapshot, tc.keep)
+		}
+	}
 }

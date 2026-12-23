@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -205,9 +206,24 @@ func metaTargetingUpdateGates(u meta.TargetingUpdate) error {
 	return nil
 }
 
+// radiusStillCovers reports whether a recorded cityRadius, which stands for every recorded city, is
+// still true of cities: an update sends an added city without a radius, and an empty list has none.
+func radiusStillCovers(recorded json.RawMessage, cities []string) bool {
+	var held []string
+	if json.Unmarshal(recorded, &held) != nil || len(cities) == 0 {
+		return false
+	}
+	for _, c := range cities {
+		if !slices.Contains(held, c) {
+			return false
+		}
+	}
+	return true
+}
+
 // recordMetaTargeting records a confirmed targeting on the row's config snapshot in metaConfig's
 // keys: geoTargets for the countries, and every other member under targeting. A snapshot that
-// cannot be read is left alone.
+// cannot be read is left alone. A recorded cityRadius goes when it no longer holds for every city.
 func recordMetaTargeting(campaign *model.Campaign, u meta.TargetingUpdate) {
 	fields, ok := snapshotFields(campaign.ConfigSnapshot)
 	if !ok {
@@ -216,6 +232,9 @@ func recordMetaTargeting(campaign *model.Campaign, u meta.TargetingUpdate) {
 	targeting := map[string]json.RawMessage{}
 	if raw, held := fields["targeting"]; held && (json.Unmarshal(raw, &targeting) != nil || targeting == nil) {
 		targeting = map[string]json.RawMessage{}
+	}
+	if u.Cities != nil && !radiusStillCovers(targeting["cities"], u.Cities) {
+		delete(targeting, "cityRadius")
 	}
 	for _, m := range []struct {
 		key  string

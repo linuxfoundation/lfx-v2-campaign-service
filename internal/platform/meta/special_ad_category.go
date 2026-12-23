@@ -101,7 +101,7 @@ func CheckSpecialAdCategoryTargeting(t *AudienceTargeting) error {
 
 // specialAdCategoryCountries returns the countries to declare: the caller's when sent, which must
 // then cover every targeted country, else the targeted countries themselves. targeted holds the
-// country targets and the parent countries of any region.
+// country targets and the parent countries of any region or city.
 func specialAdCategoryCountries(declared, targeted []string) ([]string, error) {
 	if len(declared) == 0 {
 		out := slices.Clone(targeted)

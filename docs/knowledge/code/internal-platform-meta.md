@@ -1115,7 +1115,7 @@ or excluded. `checkAudiencesForSpecialAdCategory` then asks Meta about each name
 (`is_eligible_for_sac_campaigns`, with the ad account, categories and countries), because some customer
 lists may not be used in a category: false is a refusal, and an answer without true or false stops the
 create. Meta documents the inputs but not the answer's shape; it is read as a boolean, unverified live. The rules apply in every country, which is stricter than Meta outside the US, Canada and
-Europe. Omitted countries become the targeted ones, a region's country included; supplied ones must
+Europe. Omitted countries become the targeted ones, a region's or city's country included; supplied ones must
 cover them.
 
 A campaign reused by name must already hold the same categories and countries
@@ -1497,8 +1497,11 @@ readback does not report them. Not verified live: that Meta takes `cities` in
 as `radius` / `distance_unit` on every listed city; without it Meta's default applies.
 `normalizeCityRadius` holds Meta's range per unit (10 to 50 miles, 17 to 80 kilometers) and refuses a
 radius with no city. Also behind `META_LOCATION_OPTIONS_ENABLED`. The targeting update keeps the radius
-of a city that stays and sends an added one without, and the settings readback does not report it. The
-overlap checks compare the city itself, not the area its radius covers. Not built: a radius around a
+of a city that stays and sends an added one without (`recordMetaTargeting` then drops the recorded
+radius, which stands for every city), and the settings readback does not report it. The
+overlap and country checks (sanctions, DSA, special ad category countries) look at the city itself, not
+the area its radius covers, so a border city can reach into a country they would refuse; check what Meta
+does there before the flag goes on. Not built: a radius around a
 point or an address (`custom_locations`), because the lookup that proves a place's country does not
 cover them.
 
