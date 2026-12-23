@@ -44,12 +44,12 @@ var CampaignConversionPerformance = Type("campaign-conversion-performance", func
 		Enum("linkedin-ads")
 		Example("linkedin-ads")
 	})
-	Attribute("days", Int, "The trailing days read, as requested", func() { Example(30) })
-	Attribute("window_start", String, "First UTC day of the window, inclusive", func() {
+	Attribute("days", Int, "The trailing days read, as requested; with start_date/end_date, the number of days in that range", func() { Example(30) })
+	Attribute("window_start", String, "First UTC day of the window, inclusive (the requested start_date when one was given)", func() {
 		Format(FormatDate)
 		Example("2026-11-20")
 	})
-	Attribute("window_end", String, "Last UTC day of the window (today), inclusive", func() {
+	Attribute("window_end", String, "Last UTC day of the window, inclusive: today, or the requested end_date", func() {
 		Format(FormatDate)
 		Example("2026-12-19")
 	})
@@ -76,7 +76,7 @@ func conversionPerformanceMethod() {
 	Method("get-campaign-conversion-performance", func() {
 		Description("Read a LinkedIn campaign's conversions PER CONVERSION RULE (#938): conversions, post-click and " +
 			"post-view conversions and conversion value for each rule, with the rule's name, over the same trailing `days` " +
-			"window as the account monitor (UTC days, today included), live from LinkedIn's Ad Analytics API with one " +
+			"window as the account monitor (UTC days, today included), or the UTC days start_date..end_date when both are given (#984; at most 6 months back), live from LinkedIn's Ad Analytics API with one " +
 			"pivot=CONVERSION request filtered by this campaign and its ad account. Rule names come from one best-effort " +
 			"read of the ad account's conversion rules and the currency from the ad account; neither failing fails the read. " +
 			"A pure read: nothing is persisted and nothing but the reads is sent to LinkedIn, so it has no feature flag. " +
@@ -93,11 +93,12 @@ func conversionPerformanceMethod() {
 			briefIDAttr()
 			campaignIDAttr()
 			// No Default(), for get-campaign-creative-performance's reason: the service applies it.
-			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.", func() {
+			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. Not with start_date/end_date.", func() {
 				Minimum(monitorDaysMin)
 				Maximum(monitorDaysMax)
 				Example(30)
 			})
+			linkedInReadRangeAttrs()
 			Required("project_id", "brief_id", "campaign_id")
 		})
 		Result(CampaignConversionPerformance)
@@ -106,6 +107,8 @@ func conversionPerformanceMethod() {
 			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/conversion-performance")
 			Header("bearer_token:Authorization")
 			Param("days")
+			Param("start_date")
+			Param("end_date")
 			Response(StatusOK)
 			briefErrorResponses()
 		})

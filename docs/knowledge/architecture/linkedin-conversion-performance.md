@@ -46,3 +46,7 @@ Provenance is `get-campaign-creative-performance`'s: canonical platform id, a re
 account (else 409, re-dispatch), and the connection's account must be that account (else 409), all
 before LinkedIn is contacted. Any platform but LinkedIn is 400 before the orchestrator. No feature
 flag: nothing but reads is sent to LinkedIn.
+
+**Custom range (#984):** `start_date` and `end_date` replace `days` with the same rules as the
+creative read ([linkedin-creative-performance](linkedin-creative-performance.md)), through
+`CampaignConversionPerformanceRange`.

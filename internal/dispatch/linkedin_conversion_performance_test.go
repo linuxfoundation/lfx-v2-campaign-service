@@ -32,7 +32,7 @@ func TestLinkedIn_ReadConversionPerformance_ReadsTheCampaignsRules(t *testing.T)
 		"/conversions": {status: 200, body: liConversionRulesJSON},
 		liAccountPath:  {status: 200, body: `{"id":123456789,"currency":"EUR"}`},
 	})
-	perf, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
+	perf, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
 	if err != nil {
 		t.Fatalf("ReadConversionPerformance: %v", err)
 	}
@@ -67,7 +67,7 @@ func TestLinkedIn_ReadConversionPerformance_NameAndCurrencyFailuresKeepTheRows(t
 		"/conversions": {status: 500, body: `{}`},
 		liAccountPath:  {status: 500, body: `{}`},
 	})
-	perf, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 7)
+	perf, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(7))
 	if err != nil || perf.Currency != "" || len(perf.Rules) != 2 || perf.Rules[0].RuleName != "" {
 		t.Fatalf("got %+v, %v; want both rows, no names and no currency", perf, err)
 	}
@@ -76,7 +76,7 @@ func TestLinkedIn_ReadConversionPerformance_NameAndCurrencyFailuresKeepTheRows(t
 // No rule reported: no name or currency read follows.
 func TestLinkedIn_ReadConversionPerformance_EmptyMakesOneRequest(t *testing.T) {
 	d, api := liLeverDispatcher(t, map[string]settingsRoute{"/adAnalytics": {status: 200, body: `{"elements":[]}`}})
-	perf, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
+	perf, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
 	if err != nil || perf == nil || perf.Rules == nil || len(perf.Rules) != 0 {
 		t.Fatalf("got %+v, %v; want a non-nil empty list", perf, err)
 	}
@@ -103,7 +103,7 @@ func TestLinkedIn_ReadConversionPerformance_ProvenanceRefusedBeforeAnyRequest(t 
 	} {
 		t.Run(name, func(t *testing.T) {
 			d, api := liLeverDispatcher(t, map[string]settingsRoute{"/adAnalytics": {status: 200, body: liConversionAnalyticsJSON}})
-			_, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, tc.row, 30)
+			_, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, tc.row, model.TrailingDays(30))
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
@@ -119,7 +119,7 @@ func TestLinkedIn_ReadConversionPerformance_ProvenanceRefusedBeforeAnyRequest(t 
 // An upstream failure is an error the service answers 503 (it matches none of the domain arms).
 func TestLinkedIn_ReadConversionPerformance_UpstreamFailure(t *testing.T) {
 	d, _ := liLeverDispatcher(t, map[string]settingsRoute{"/adAnalytics": {status: 502, body: `{}`}})
-	_, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), 30)
+	_, err := d.ReadConversionPerformance(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), model.TrailingDays(30))
 	if err == nil || errors.Is(err, domain.ErrConnectionNotUsable) || errors.Is(err, domain.ErrNotFound) {
 		t.Fatalf("err = %v, want a plain upstream error", err)
 	}

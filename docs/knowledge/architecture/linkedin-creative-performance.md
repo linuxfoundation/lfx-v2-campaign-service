@@ -23,7 +23,13 @@ One Analytics-finder call, no pagination (the finder documents none):
 `q=analytics&pivot=CREATIVE&timeGranularity=ALL&dateRange=(start:…,end:…)&campaigns=List(urn:li:sponsoredCampaign:<id>)&accounts=List(urn:li:sponsoredAccount:<id>)&fields=<monitorAnalyticsFields>`
 
 - **Window:** the account monitor's — the trailing `days` UTC days ending today
-  (`ListAccountCampaignsWithTotals`), `days` 7..90, default 30.
+  (`ListAccountCampaignsWithTotals`), `days` 7..90, default 30. Or, with `start_date` and
+  `end_date` instead of `days` (#984), exactly those UTC days (`CampaignCreativePerformanceRange`).
+  The service refuses one date alone, dates with `days`, a start after the end, an end after today,
+  and a start not inside the last 6 months, all 400 before LinkedIn is read: with
+  `timeGranularity=ALL` LinkedIn rounds a date outside its 6-month daily retention to the month,
+  so it would answer for other days (`resolveLinkedInReadWindow`). Reach is still read only for a
+  window of up to 92 days. The conversion-performance read takes the same range.
 - **Fields:** `monitorAnalyticsFields`, the constant the account monitor's pivot=CAMPAIGN read
   projects (impressions, clicks, costInLocalCurrency, externalWebsiteConversions, oneClickLeads,
   oneClickLeadFormOpens, the engagement counts of #931, pivotValues), decoded by the same
