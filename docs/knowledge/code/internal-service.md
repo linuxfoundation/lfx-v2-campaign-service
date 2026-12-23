@@ -2509,7 +2509,9 @@ did not name renders UNCONFIRMED. The orchestrator's `ReadKeywordTargeting` /
 
 `GetMetaAdsAudience` (`GET .../meta-ads/audience`) is `GetGoogleAdsAudience`'s Meta sibling:
 system scope refused (404), `resolveInsightsWindow` (all seven windows, default
-`last_30_days`), backend check, then `Orchestrator.ReadMetaAudienceInsights`, which type-asserts
+`last_30_days`), `resolveMetaAudienceDimensions` (optional `dimensions`, 1 to 3 distinct known
+values, else 400; omitted means `age_gender` and `placement`), backend check, then
+`Orchestrator.ReadMetaAudienceInsights`, which type-asserts
 `MetaAudienceReader` (absent → `ErrKeywordInsightsUnsupported`, 400), reads the project's scope
 from `ListProjectPlatformCampaignIDs`, answers an EMPTY scope with an empty result and no
 upstream call, times the call under `metricsCallTimeout`/`read_audience`, and rejects a nil
@@ -2517,7 +2519,7 @@ result / normalises nil buckets. Errors go through `classifyInsightsErrorFor` wi
 `metaAdsAudienceInsights` descriptor; two arms were added there for the Meta-only sentinels
 `domain.ErrAudienceScopeTooLarge` and `ErrAudienceScopeInvalid` (409, fixed text). Upstream
 failures (transport, 5xx, 429 after retry, 401/403, malformed rows) take the default 503 arm.
-Both audience reads share `readScopedAudience`, a small generic helper holding the scope, empty-scope, timeout, metrics, nil-result and normalise steps; only the capability assertion differs. The account-mismatch 409 text is route-neutral ("…to read this data…") since it is reached by the keyword, Google audience and Meta audience reads alike. Upstream calls run under `metricsCallTimeout` (20s). Buckets carry `dimension` (`age_gender` | `placement`) plus only that dimension's value fields
+Both audience reads share `readScopedAudience`, a small generic helper holding the scope, empty-scope, timeout, metrics, nil-result and normalise steps; only the capability assertion differs. The account-mismatch 409 text is route-neutral ("…to read this data…") since it is reached by the keyword, Google audience and Meta audience reads alike. Upstream calls run under `metricsCallTimeout` (20s). Buckets carry `dimension` (`age_gender` | `placement` | `country` | `region` | `device` | `hour`) plus only that dimension's value fields: `age` and `gender`, `publisher_platform` and `platform_position`, or the single `value` for the other four
 (others absent via `optionalString`), and the envelope adds `account_currency`. Tests:
 `meta_audience_test.go`.
 
@@ -2995,12 +2997,16 @@ Since #903 it also takes `reddit_targeting` for Reddit rows (`targetingPayloadSh
 `targeting` plus `geo_targets`, or `reddit_targeting`, never both; `reddit_targeting` on a non-Reddit
 row → 400), passed on as `TargetingChange.Reddit`; an adapter refusal carrying
 `TargetingUnwritableReason` is a 409 in the adapter's own words.
+Since #981 it also takes `meta_targeting` for Meta rows: exactly one of the three shapes (else 400),
+`meta_targeting` on a non-Meta row → 400, passed on as `TargetingChange.Meta`.
+`MetaTargetingUpdateMarketingOpsInputs` is its own `global_marketing_ops` check, before the row is loaded,
+when either custom audience list is named, an empty list included.
 Since #912 `GetCampaignTargeting` also reads Reddit rows: a readback with `Reddit` set renders through
 `redditTargetingReadbackResult` (`reddit_targeting` only, each member's `*_editable`; `editable` and
 its reason are the dispatcher's, true when any member is; the row-status check
 `rowTargetingNotEditable` makes every member not editable). A Reddit row skips the
 global_marketing_ops check, because `UpdateCampaignTargeting` applies none to `reddit_targeting` (its
-only check is `TargetingUpdateMarketingOpsInputs`, over LinkedIn's `targeting`).
+checks are over LinkedIn's `targeting` and Meta's custom audience lists).
 `geo_targets`, `location_facet` and `targeting` are optional in the schema since then, and a LinkedIn
 response is byte-identical (`TestGetCampaignTargeting_LinkedInResponseBytesUnchanged`).
 `targetingReadError` maps an adapter refusal carrying `TargetingRejectedReason` to 400 and
@@ -3120,6 +3126,24 @@ own outcome is unknown (`errMetaAdSetRecordUnknown`), the pause is still sent (p
 the record is settled after Reddit answers, so a 503 on that path can follow a change Reddit applied:
 read the entity before retrying. All of this is documented on the two levers' design descriptions (#910).
 
+## Reddit ad creative lever (`reddit_ad_creative.go`, cs#945)
+
+`ChangeRedditAdCreative` serves `change-reddit-ad-creative` through the optional
+`RedditAdCreativeChanger` (`Orchestrator.ChangeRedditAdCreative` under `toggleCallTimeout`, upstream
+op `change_reddit_ad_creative`). It answers 400 first unless `REDDIT_AD_CREATIVE_UPDATE_ENABLED` is
+exactly `"true"`, then takes If-Match and the claim like the status levers (a toggleable or
+`created_degraded` campaign with a platform campaign id). It records nothing new: on success, only
+when the row's `variantAds` records the ad (`model.WithRedditVariantAdPost`) is that entry's
+`postId` moved to the new post with one `ReplaceCampaign`; otherwise the claimed version is verified.
+A failed write after Reddit applied the change is a 409/503 that says the creative WAS changed; a
+`ReplaceCampaign` whose commit was not acknowledged (`domain.ErrWriteOutcomeUnknown`) may have
+landed, so its 503 says the record and the ETag may or may not have moved and sends the caller to
+re-read the campaign for a fresh ETag rather than repeat the change.
+`redditAdCreativeWriteErr` answers a `model.RedditAdCreativeWriteError` with a 503 naming the new
+post (the ad still shows its old post, or may — then the claim is held for the cooldown);
+`classifyRedditAdCreativeError` maps the rest, an `ErrRedditAdCreativeInvalid` 400 carrying the
+refusal's operator message.
+
 ## Reddit entity list (`reddit_entity_list.go`, cs#911)
 
 `ListRedditCampaignEntities` serves `list-reddit-campaign-entities` (`GET
@@ -3137,3 +3161,84 @@ on a `conflict` one, and reports `targeting` only as `communities` or `keywords`
 `safeErrSummary` of the entry's `Err`; never Reddit's name), and any `unknown` entry records the
 `list_reddit_entities` upstream call as an error, so a Reddit outage that still answers 200 is
 visible; a `conflict` is logged but recorded ok, since Reddit answered.
+
+## LinkedIn per-creative pause/resume (`linkedin_creative_status.go`, cs#982)
+
+`ToggleLinkedinCreativeStatus` serves `toggle-linkedin-creative-status` behind
+`LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`, with the Reddit per-entity lever's If-Match, claim, cooldown
+and record contract and the same record machinery (`writeMetaAdSetRecord`, driven by
+`linkedInCreativePauseRecord`; the noun `linkedInCreativeLeverNoun`, `noListRead`). The record is the
+row's `userPausedCreativeIds` (`model.WithLinkedInUserPausedCreative`). `classifyLinkedInCreativeError`
+maps the dispatcher's sentinels, the in-review refusal to a 409. `toggleCampaignStatus` maps the
+held-creative refusals of a LinkedIn ACTIVATE to 409.
+
+## Google Ads per-ad pause/resume (`google_ad_status.go`, C17 #1021)
+
+`ToggleGoogleAdStatus` serves `toggle-google-ad-status` behind `GOOGLE_ADS_AD_STATUS_ENABLED`, with the
+LinkedIn creative lever's If-Match, claim, cooldown and record contract and the same record machinery
+(`writeMetaAdSetRecord`, driven by `googleAdPauseRecord`; the noun `googleAdLeverNoun`, whose list
+read is `list-google-ads`). The record is the row's `userPausedAdGroupAdIds`, composite
+`{adGroupId}~{adId}` keys (`model.WithGoogleUserPausedAd`). The 200 carries
+`ad_group_left_without_active_ad` and a `warning` when the ad group serves nothing after the call.
+`ListGoogleAds` serves `list-google-ads` (not gated) with each ad's `deliberately_paused` and the row
+ETag. `classifyGoogleAdError` maps both; `toggleCampaignStatus` maps the held-ad refusals of a Google
+ACTIVATE to 409.
+
+## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
+
+`AddLinkedinCreative` serves `add-linkedin-creative` behind `LINKEDIN_ADS_CREATIVE_ADD_ENABLED`
+through the `LinkedInCreativeAdder` dispatcher capability (`add_linkedin_creative`), with the
+per-creative lever's If-Match, claim and cooldown; it loads the brief for the dispatcher (landing
+page, assets). Adding records nothing on the row (`VerifyClaimedVersion`). A replace
+(`replaces_creative_id`, which needs `activate` and `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`) releases
+the claim and then calls `ToggleLinkedinCreativeStatus` itself at the verified ETag, so the old
+creative's pause is recorded by LC1's machinery; a failed pause keeps its status code and says the
+new creative WAS added (`linkedInReplacePauseErr`). `linkedInCreativeAddWriteErr` names what exists
+after a write failed, holding the claim for the cooldown when an outcome is unknown. The dispatch
+runs under `creativeAddCallTimeout` (65 s), which with a replace's `toggleCallTimeout` stays under
+`constants.DefaultWriteTimeout`; media that took too long (`ErrLinkedInCreativeAddNoTime`) is 503
+saying nothing was created.
+
+## LinkedIn campaign archive (`linkedin_campaign_archive.go`, cs#1040)
+
+`ArchiveLinkedinCampaign` serves `archive-linkedin-campaign` behind
+`LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` through the `LinkedInCampaignArchiver` dispatcher capability
+(`archive_linkedin_campaign`), with the campaign levers' If-Match, claim and cooldown. It writes
+`linkedInArchivedAt` into the row's Result (`writeLinkedInArchiveRecord`) in the `beforeWrite`
+callback the dispatcher calls once its reads decide to send and before the write, so a refusal never
+touches the row or its ETag and a failed row write sends nothing. It keeps the record when the archive
+applied or is unconfirmed, and withdraws it (`withdrawLinkedInArchiveRecord`) when LinkedIn definitely
+refused. ALREADY_IN_STATE with no record writes it after the read; every other success re-checks the
+row with `VerifyClaimedVersion` at the version the call left it. The row's status column is left alone. An unconfirmed write holds the claim for the cooldown. `classifyLinkedInArchiveError` maps the archive's own sentinels and
+delegates the connection classes to `classifyLinkedInCreativeError`.
+
+## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
+
+`ForecastLinkedinAdsAudience` serves `POST .../linkedin-ads/audience-forecast` through the
+`LinkedInAudienceForecaster` dispatcher capability (`ReadLinkedInAudienceForecast`, 10 s, recorded
+as `forecast_linkedin_audience` only when LinkedIn was reached). Order: the reserved LF scope, the
+`LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED` gate (400), a required `targeting`, then, when any
+`targeting.include[i]` or `targeting.exclude` sets `audienceMatchingSegments` or `dynamicSegments`,
+`requireMarketingOpsForSegments`: the create's fail-closed `global_marketing_ops` check
+(`LinkedInMarketingOpsInputs`), 403 on a denial, 503 with no checker
+(`ConnectionService.SetMarketingOpsChecker`, wired by the container), no username or a failed
+check. A dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
+`classifyTargetingLookupError`. Under 300 members is `below_minimum` with `audience_count` absent.
+A `bid_pricing` (#1005) is refused with 400 unless `LINKEDIN_ADS_SUGGESTED_BID_ENABLED` is
+`"true"`, before any credential is resolved. While `LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED` is on, a
+non-empty `bid_pricing.ad_account_id` joins the segment inputs in `requireMarketingOpsForSegments`
+(`global_marketing_ops`, as the create gates `adAccountId`). It passes down as `model.LinkedInBidPricingQuery`
+(`linkedInBidPricingQuery`) and the answer goes out as `bid_pricing`, each amount absent when
+LinkedIn left it out (`linkedInAdsMoney`).
+
+## LinkedIn Lead Gen Form create (`linkedin_lead_form_create.go`, #1067)
+
+`CreateLinkedinAdsLeadForm` serves `POST .../linkedin-ads/lead-form-drafts` through the
+`LinkedInLeadFormCreator` dispatcher capability (`Orchestrator.CreateLinkedInLeadForm`, 30 s,
+recorded as `create_linkedin_lead_form` only when LinkedIn was reached). Order: the reserved LF
+scope, the `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` gate (400), `requireGlobalMarketingOps` (403 on
+a denial, 503 with no checker, no username or a failed check; the shared helper
+`requireMarketingOpsForSegments` also calls), then `linkedin.NormalizeLeadFormDraft` (400, a null
+list element included). `classifyLeadFormCreateError`: an unconfirmed outcome is a 503 saying the
+form may exist, before anything else; a definite 4xx other than 401/403/429 is a 400 with only
+LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.

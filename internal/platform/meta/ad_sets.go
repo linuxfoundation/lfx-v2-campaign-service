@@ -43,7 +43,7 @@ const (
 // adSetListFields is the field set the listing asks for. campaign_id and account_id are not
 // displayed: they are the per-row proof that the edge answered about THIS campaign in THIS
 // account, which the caller checks.
-const adSetListFields = "id,name,status,effective_status,issues_info,daily_budget,lifetime_budget,bid_strategy,campaign_id,account_id"
+const adSetListFields = "id,name,status,effective_status,issues_info,learning_stage_info,daily_budget,lifetime_budget,bid_strategy,campaign_id,account_id"
 
 // adSetStateFields is the field set the pre-write read asks for.
 const adSetStateFields = "id,campaign_id,account_id,status"
@@ -96,6 +96,39 @@ type AdSetSummary struct {
 	// Issues is the ad set's issues_info (Meta brief E4): what Meta says keeps it from
 	// delivering. nil when Meta reported none or an unreadable shape (ad_review.go).
 	Issues []DeliveryIssue
+	// Learning is the ad set's learning phase (#993). nil when Meta sent none or no readable status.
+	Learning *LearningPhase
+}
+
+// LearningPhase is an ad set's learning_stage_info (Marketing API v27.0 reference, read
+// 2026-12-23). Meta returns it only for active ad sets, not for Dynamic Creative ones, and not for
+// every ad account. last_sig_edit_ts is not read: the reference does not state its unit.
+type LearningPhase struct {
+	// Status is LEARNING, SUCCESS (left the phase) or FAIL (not enough results to leave it).
+	Status string
+	// Conversions is the count since the last significant edit. nil when absent or unreadable, and
+	// on SUCCESS, where Meta documents a constant 0 that is not a measurement.
+	Conversions *int64
+}
+
+// decodeLearningPhase reads learning_stage_info; anything without an enum-shaped status is nil.
+func decodeLearningPhase(raw json.RawMessage) *LearningPhase {
+	var w struct {
+		Status      json.RawMessage `json:"status"`
+		Conversions json.RawMessage `json:"conversions"`
+	}
+	if len(raw) == 0 || json.Unmarshal(raw, &w) != nil {
+		return nil
+	}
+	status := enumToken(w.Status)
+	if status == nil {
+		return nil
+	}
+	lp := &LearningPhase{Status: *status}
+	if n, err := strconv.ParseInt(string(w.Conversions), 10, 64); err == nil && n >= 0 && lp.Status != "SUCCESS" {
+		lp.Conversions = &n
+	}
+	return lp
 }
 
 // CampaignAdSets is the ad-set read for one campaign.
@@ -126,6 +159,8 @@ type adSetListWire struct {
 	AccountID       *string `json:"account_id"`
 	// Raw: a malformed value drops the issues, never the ad set.
 	IssuesInfo json.RawMessage `json:"issues_info"`
+	// Raw for the same reason.
+	LearningStageInfo json.RawMessage `json:"learning_stage_info"`
 }
 
 // adSetInsightsWire is one level=adset Insights row. The counters are RAW so an ABSENT counter
@@ -415,7 +450,7 @@ func decodeListedAdSet(raw json.RawMessage, campaignID, accountID string) (AdSet
 	as := AdSetSummary{
 		ID: *w.ID, Listed: true, Name: w.Name, Status: w.Status,
 		EffectiveStatus: w.EffectiveStatus, BidStrategy: w.BidStrategy,
-		Issues: decodeIssues(w.IssuesInfo),
+		Issues: decodeIssues(w.IssuesInfo), Learning: decodeLearningPhase(w.LearningStageInfo),
 	}
 	var bad bool
 	as.DailyMinor = parseOptionalMinorUnits(w.DailyBudget, &bad)

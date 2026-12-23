@@ -166,7 +166,7 @@ func TestCreateSponsoredCampaign_EEAGroupsRefusal(t *testing.T) {
 				context.Background(),
 				"123456789", "100", "Name", "2099-01-01", endMs,
 				100, []string{"urn:li:geo:101282230"}, tc.facet, tc.profile, nil, tc.custom,
-				false, campaignBiddingPlan{}, "", campaignTypeSponsoredUpdates, "", DeliveryOptions{},
+				false, campaignBiddingPlan{}, "", campaignTypeSponsoredUpdates, "", DeliveryOptions{}, "",
 			)
 			if id != tc.wantID || omitted != tc.wantOmitted || (err == nil) != (tc.wantID != "") {
 				t.Fatalf("id=%q omitted=%v err=%v, want id=%q omitted=%v", id, omitted, err, tc.wantID, tc.wantOmitted)

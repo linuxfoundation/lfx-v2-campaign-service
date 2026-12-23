@@ -531,7 +531,12 @@ func TestGetAudienceInsights_QuerySelectsCampaignIDForEveryDimension(t *testing.
 		_, _ = io.WriteString(w, `{"results":[]}`)
 	})
 
-	if _, err := c.GetAudienceInsights(context.Background(), WindowLast7Days, []string{"555"}); err != nil {
+	// Every dimension named, so the opt-in ones (#1043) are pinned too.
+	all := make([]string, 0, len(audienceQueries))
+	for _, aq := range audienceQueries {
+		all = append(all, aq.dimension)
+	}
+	if _, err := c.GetAudienceInsights(context.Background(), WindowLast7Days, []string{"555"}, all...); err != nil {
 		t.Fatalf("GetAudienceInsights: %v", err)
 	}
 	mu.Lock()

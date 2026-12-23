@@ -47,9 +47,9 @@ var campaignBidStrategies = []string{BidStrategyTargetCost, BidStrategyCostCap}
 func CampaignBidStrategies() []string { return slices.Clone(campaignBidStrategies) }
 
 // campaignBidStrategyObjectives are the objectives a target cost or cost cap may be created on.
-// video_views is left out: Reddit's spec says the VIDEO_VIEW_15S goal "requires a bid_type of
-// CPV15" while this service sends a video campaign's bid type as CPM, so what a video target
-// would be measured in is not settled.
+// video_views is left out: a VIDEO_VIEW_15S campaign bids CPV15 (#882) and a VIDEO_VIEW_6S one CPM,
+// and no live create has sent a target cost on either, so what a video target is measured in is
+// not settled.
 var campaignBidStrategyObjectives = []string{"awareness", "traffic", "conversions"}
 
 // CampaignBidStrategyObjectives returns the objectives ResolveCampaignBidStrategy accepts.

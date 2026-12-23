@@ -11,6 +11,7 @@ import (
 	"log/slog"
 	"net/url"
 	"os"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -99,6 +100,10 @@ type metaConfig struct {
 	// meta.NormalizeFrequencyCap's rules. Refused on any other objective and while
 	// META_FREQUENCY_CAP_ENABLED is not "true". Null or absent sends nothing.
 	FrequencyCap *meta.FrequencyCap `json:"frequencyCap,omitempty"`
+	// AttributionSetting is the conversions ad set's attribution window (#964), sent as its
+	// attribution_spec; meta.NormalizeAttributionSetting's rules. Refused on any other objective and
+	// while META_ATTRIBUTION_SETTING_ENABLED is not "true". Null or absent keeps Meta's default.
+	AttributionSetting *meta.AttributionSetting `json:"attributionSetting,omitempty"`
 	// LeadFormID is an existing Instant Form of the connection's Page (#550, gap 8). With the leads
 	// objective it makes the campaign a real lead ad (OUTCOME_LEADS, the form on every creative);
 	// empty keeps leads' interim traffic mapping. Refused on any other objective, with manual
@@ -115,6 +120,13 @@ type metaConfig struct {
 	// Refused when not positive, and while META_SPEND_CAP_ENABLED is not "true" (checkMetaSpendCap);
 	// the client refuses one under 100 USD on a USD account before its first write.
 	SpendCap *float64 `json:"spendCap,omitempty"`
+	// SpecialAdCategories declares a housing, employment or financial campaign (#1029),
+	// meta.NormalizeSpecialAdCategories' rules, and SpecialAdCategoryCountries the countries it is
+	// declared for (empty declares the targeted ones). A category restricts Targeting. Refused while
+	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true" (checkMetaSpecialAdCategories). Null, empty
+	// or absent sends no category.
+	SpecialAdCategories        []string `json:"specialAdCategories,omitempty"`
+	SpecialAdCategoryCountries []string `json:"specialAdCategoryCountries,omitempty"`
 	// BrandSafety is the ad set's brand-safety content filter levels and excluded Publisher Block
 	// Lists (#835), sent in its targeting spec; meta.NormalizeBrandSafety's rules. Refused while
 	// META_BRAND_SAFETY_ENABLED is not "true" (checkMetaBrandSafety). The block list ids name
@@ -223,6 +235,20 @@ func checkMetaFrequencyCap(objective string, f *meta.FrequencyCap) error {
 	return meta.NormalizeFrequencyCap(objective, f)
 }
 
+// checkMetaAttributionSetting refuses a metaConfig.attributionSetting while
+// META_ATTRIBUTION_SETTING_ENABLED is not exactly "true", and otherwise one
+// meta.NormalizeAttributionSetting refuses. Nil is Meta's default. Like checkMetaFrequencyCap,
+// PreflightCreate passes the setting decodeMetaAttributionSetting read.
+func checkMetaAttributionSetting(objective string, a *meta.AttributionSetting) error {
+	if a == nil {
+		return nil
+	}
+	if os.Getenv(constants.EnvMetaAttributionSettingEnabled) != "true" {
+		return metaCreativeOptionDisabled("attributionSetting", constants.EnvMetaAttributionSettingEnabled)
+	}
+	return meta.NormalizeAttributionSetting(objective, a)
+}
+
 // checkMetaAdSchedule refuses a metaConfig.adSchedule while META_AD_SCHEDULE_ENABLED is not exactly
 // "true", and otherwise one meta.NormalizeAdSchedule refuses (a daily budget included). Nil is no
 // schedule. Like checkMetaFrequencyCap, PreflightCreate passes the schedule decodeMetaAdSchedule read.
@@ -239,12 +265,12 @@ func checkMetaAdSchedule(lifetimeBudget bool, s *meta.AdSchedule) error {
 
 // checkMetaVideoVariants refuses a variant's videoAssetId the create cannot send (#550 gap 9): any
 // while META_VIDEO_ENABLED is not exactly "true" (read per call), one that is not a uuid, one
-// alongside an image (imageUrl or imageAssetId) — Meta uses the video's auto-generated thumbnail —
-// and one on a lead form create (leadFormId): the form is attached to link_data only, and the
+// alongside an imageUrl, one alongside an imageAssetId (the video's thumbnail, #1031) that is not a
+// uuid or is sent while META_VIDEO_THUMBNAIL_ENABLED is not exactly "true", and one on a lead form create (leadFormId): the form is attached to link_data only, and the
 // video_data lead-ad shape is not verified.
 // Every refusal wraps domain.ErrCreateConfigInvalid and is a PreflightRefusal, so PreflightCreate
-// answers 400 and Dispatch fails the job before any Meta request. The client re-checks the image
-// exclusion and the resolved MP4 (meta.ValidateVideoVariant).
+// answers 400 and Dispatch fails the job before any Meta request. The client re-checks the imageUrl
+// exclusion, the resolved thumbnail and the resolved MP4 (meta.ValidateVideoVariant).
 func checkMetaVideoVariants(cfg metaConfig) error {
 	for i, v := range cfg.Variants {
 		id := strings.TrimSpace(v.VideoAssetID)
@@ -257,8 +283,17 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 		if _, err := uuid.Parse(id); err != nil {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: %s is not a valid asset id", domain.ErrCreateConfigInvalid, i, domain.CallerValue(id)))
 		}
-		if strings.TrimSpace(v.ImageURL) != "" || strings.TrimSpace(v.ImageAssetID) != "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant carries no imageUrl or imageAssetId; Meta uses one of the video's auto-generated thumbnails", domain.ErrCreateConfigInvalid, i))
+		if strings.TrimSpace(v.ImageURL) != "" {
+			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant carries no imageUrl", domain.ErrCreateConfigInvalid, i))
+		}
+		// A stored image on a video variant is its thumbnail (#1031).
+		if thumb := strings.TrimSpace(v.ImageAssetID); thumb != "" {
+			if os.Getenv(constants.EnvMetaVideoThumbnailEnabled) != "true" {
+				return metaCreativeOptionDisabled("variants[].imageAssetId on a video variant", constants.EnvMetaVideoThumbnailEnabled)
+			}
+			if _, err := uuid.Parse(thumb); err != nil {
+				return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId: %s is not a valid asset id", domain.ErrCreateConfigInvalid, i, domain.CallerValue(thumb)))
+			}
 		}
 		if strings.TrimSpace(cfg.LeadFormID) != "" {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant cannot be combined with leadFormId; video lead ads are not supported", domain.ErrCreateConfigInvalid, i))
@@ -270,8 +305,12 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 // checkMetaFormat refuses a metaConfig.format the create cannot build (#550 gap 10): any value but
 // blank or single while META_CAROUSEL_ENABLED is not exactly "true" (read per call), a value other
 // than single or carousel, a carousel on a leadFormId create (meta.CheckCarouselLeadForm), and a carousel whose
-// variants are not 2-10 image cards with one message (meta.ValidateCarousel). A blank format is single. The client re-checks all but the gate.
+// variants are not 2-10 image cards with one message (meta.ValidateCarousel), after a linkUrl
+// checkMetaCardLinks refuses. A blank format is single. The client re-checks all but the gate.
 func checkMetaFormat(cfg metaConfig) error {
+	if err := checkMetaCardLinks(cfg); err != nil {
+		return err
+	}
 	// The gate comes first, so that while it is off no message advertises carousel as a valid
 	// value: any format other than blank or single is refused as the disabled option.
 	if v := strings.ToLower(strings.TrimSpace(cfg.Format)); v != "" && v != meta.FormatSingle &&
@@ -286,6 +325,26 @@ func checkMetaFormat(cfg metaConfig) error {
 		return err
 	}
 	return meta.ValidateCarousel(cfg.Variants)
+}
+
+// checkMetaCardLinks refuses a variant's linkUrl (#1032) while META_CAROUSEL_CARD_LINKS_ENABLED or
+// META_CAROUSEL_ENABLED is not exactly "true" (read per call), so that no message advertises carousel
+// while carousels are off, and otherwise one meta.CheckCardLinks refuses. An unknown format is left to
+// checkMetaFormat.
+func checkMetaCardLinks(cfg metaConfig) error {
+	if !slices.ContainsFunc(cfg.Variants, func(v meta.AdVariant) bool { return strings.TrimSpace(v.LinkURL) != "" }) {
+		return nil
+	}
+	if os.Getenv(constants.EnvMetaCarouselCardLinksEnabled) != "true" {
+		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselCardLinksEnabled)
+	}
+	if os.Getenv(constants.EnvMetaCarouselEnabled) != "true" {
+		return metaCreativeOptionDisabled("variants[].linkUrl", constants.EnvMetaCarouselEnabled)
+	}
+	if _, err := meta.NormalizeFormat(cfg.Format); err != nil {
+		return nil
+	}
+	return meta.CheckCardLinks(cfg.Format, cfg.Variants)
 }
 
 // metaRequestedAds is the number of ads a create asks for: one per variant, or one for a carousel.
@@ -1051,6 +1110,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaFrequencyCap(cfg.Objective, cfg.FrequencyCap); err != nil {
 		return nil, notCreated(err)
 	}
+	// The conversions attribution window gate and its rules (#964), before any Meta request.
+	if err := checkMetaAttributionSetting(cfg.Objective, cfg.AttributionSetting); err != nil {
+		return nil, notCreated(err)
+	}
 	// The ad schedule gate and its rules (#550), before any Meta request.
 	if err := checkMetaAdSchedule(cfg.LifetimeBudget, cfg.AdSchedule); err != nil {
 		return nil, notCreated(err)
@@ -1060,6 +1123,11 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		return nil, notCreated(err)
 	}
 	if err := checkMetaBrandSafety(cfg.BrandSafety); err != nil {
+		return nil, notCreated(err)
+	}
+	// The special ad category gate, its values and the targeting it allows (#1029), before any Meta
+	// request.
+	if err := checkMetaSpecialAdCategories(cfg.SpecialAdCategories, cfg.SpecialAdCategoryCountries, cfg.Targeting); err != nil {
 		return nil, notCreated(err)
 	}
 	// The Advantage+ creative opt-in gate (#831), before any Meta request.
@@ -1157,6 +1225,8 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		OptimizationGoal: cfg.OptimizationGoal,
 		// The awareness frequency cap; the client checks it again (#550). Gated above.
 		FrequencyCap: cfg.FrequencyCap,
+		// The conversions attribution window; the client checks it again (#964). Gated above.
+		AttributionSetting: cfg.AttributionSetting,
 		// The Instant Form as the caller sent it; the client checks it again and reads it (#550). Gated above.
 		LeadFormID: cfg.LeadFormID,
 		// The ad schedule; the client checks it again (#550). Gated above.
@@ -1165,6 +1235,9 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		// (#835). Gated above.
 		SpendCap:    cfg.SpendCap,
 		BrandSafety: cfg.BrandSafety,
+		// The special ad category; the client checks it again (#1029). Gated above.
+		SpecialAdCategories:        cfg.SpecialAdCategories,
+		SpecialAdCategoryCountries: cfg.SpecialAdCategoryCountries,
 		// The Advantage+ creative and multi-advertiser settings (#831): none while the flag is off.
 		CreativeEnrollment: metaCreativeEnrollment(cfg),
 		// The creative format as the caller sent it (#550 gap 10); gated above.
@@ -1455,41 +1528,50 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// in the `actions` list as {action_type, value}, and which action type counts is a per-campaign
 	// choice. That choice IS recorded for a campaign this service created with the conversions
 	// objective (CampaignResult.ConversionEvent, #559), so only such a campaign, and only while
-	// META_CONVERSIONS_METRICS_ENABLED is "true", has its actions read; every other campaign
-	// reports conversions as unavailable, as before. Never a guessed action type: a wrong one
+	// META_CONVERSIONS_METRICS_ENABLED is "true", has its conversions counted; every other campaign
+	// reports them as unavailable, even when the extended read (#987) requests actions. Never a guessed action type: a wrong one
 	// would publish a false zero, which the no_conversions rule would flag.
 	actionType := metaConversionActionType(campaign)
-	if actionType == "" {
-		m, err := client.GetCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow)
-		if err != nil {
-			return nil, err
-		}
-		return &model.CampaignMetrics{
-			CampaignID:        m.CampaignID,
-			Window:            window,
-			Impressions:       m.Impressions,
-			Clicks:            m.Clicks,
-			CostMicros:        m.CostMicros,
-			Ctr:               m.Ctr,
-			ConversionsStatus: model.ConversionsUnavailable,
-		}, nil
-	}
-	m, err := client.GetCampaignMetricsWithConversions(ctx, campaign.PlatformCampaignID, metaWindow, actionType)
+	extended := os.Getenv(constants.EnvMetaExtendedMetricsEnabled) == "true"
+	m, err := client.ReadCampaignMetrics(ctx, campaign.PlatformCampaignID, metaWindow, meta.MetricsOptions{ConversionActionType: actionType, Extended: extended})
 	if err != nil {
 		return nil, err
 	}
-	// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
-	// clicks into no_conversions, as for every other channel.
-	return &model.CampaignMetrics{
+	out := &model.CampaignMetrics{
 		CampaignID:        m.CampaignID,
 		Window:            window,
 		Impressions:       m.Impressions,
 		Clicks:            m.Clicks,
 		CostMicros:        m.CostMicros,
 		Ctr:               m.Ctr,
-		Conversions:       m.Conversions,
-		ConversionsStatus: model.ConversionsReported,
-	}, nil
+		ConversionsStatus: model.ConversionsUnavailable,
+		// #987; nil unless META_EXTENDED_METRICS_ENABLED is "true".
+		Reach:            m.Reach,
+		Frequency:        m.Frequency,
+		LandingPageViews: m.LandingPageViews,
+	}
+	if actionType != "" {
+		// Reported with the measured count; ResolvedConversionsStatus turns a zero against zero
+		// clicks into no_conversions, as for every other channel.
+		out.Conversions, out.ConversionsStatus = m.Conversions, model.ConversionsReported
+	}
+	// Leads only where the ads carry an instant form: on any other campaign a 0 would read as a
+	// form nobody filled in.
+	if metaUsesLeadForm(campaign) {
+		out.Leads = m.OnFacebookLeads
+	}
+	return out, nil
+}
+
+// metaUsesLeadForm reports whether the row's create result records the instant form its ads carry
+// (meta.CampaignResult.LeadFormID). The config snapshot is not used: a caller can replace it, which
+// would hide real leads or publish a false zero. A row created before #987 records no form.
+func metaUsesLeadForm(campaign *model.Campaign) bool {
+	if campaign == nil || len(campaign.Result) == 0 {
+		return false
+	}
+	var blob meta.CampaignResult
+	return json.Unmarshal(campaign.Result, &blob) == nil && blob.LeadFormID != ""
 }
 
 // metaConversionActionType returns the Insights action_type whose count is this campaign's
@@ -1689,6 +1771,8 @@ func metaRunStatus(status string) (string, error) {
 func metaSnapshotConfig(cfg metaConfig) metaConfig {
 	snapshot := cfg
 	snapshot.GeoTargets = sanitizeSnapshotTexts(cfg.GeoTargets)
+	snapshot.SpecialAdCategories = sanitizeSnapshotTexts(cfg.SpecialAdCategories)
+	snapshot.SpecialAdCategoryCountries = sanitizeSnapshotTexts(cfg.SpecialAdCategoryCountries)
 	snapshot.PixelID = sanitizeSnapshotText(cfg.PixelID)
 	snapshot.DSABeneficiary = sanitizeSnapshotText(cfg.DSABeneficiary)
 	snapshot.DSAPayor = sanitizeSnapshotText(cfg.DSAPayor)
@@ -1698,6 +1782,7 @@ func metaSnapshotConfig(cfg metaConfig) metaConfig {
 		for i := range snapshot.Variants {
 			v := &snapshot.Variants[i]
 			v.ImageURL = sanitizeSnapshotURL(cfg.Variants[i].ImageURL)
+			v.LinkURL = sanitizeSnapshotURL(cfg.Variants[i].LinkURL)
 			v.PrimaryText = sanitizeSnapshotText(cfg.Variants[i].PrimaryText)
 			v.Headline = sanitizeSnapshotText(cfg.Variants[i].Headline)
 			v.Description = sanitizeSnapshotText(cfg.Variants[i].Description)
@@ -2073,7 +2158,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return err
 	}
-	// The video variants (#550 gap 9): the gate, the id shape and no image alongside.
+	// The video variants (#550 gap 9): the gates, the ids' shape and no imageUrl alongside.
 	if err := checkMetaVideoVariants(cfg); err != nil {
 		return err
 	}
@@ -2099,6 +2184,15 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaFrequencyCap(cfg.Objective, fc); err != nil {
 		return err
 	}
+	// The attribution window (#964): decoded on its own for the same reason, then checked against
+	// the best-effort objective.
+	attr, err := decodeMetaAttributionSetting(config)
+	if err != nil {
+		return err
+	}
+	if err := checkMetaAttributionSetting(cfg.Objective, attr); err != nil {
+		return err
+	}
 	// The ad schedule (#550): decoded on its own for the same reason, then checked against the
 	// best-effort lifetimeBudget.
 	sched, err := decodeMetaAdSchedule(config)
@@ -2121,6 +2215,18 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 		return err
 	}
 	if err := checkMetaBrandSafety(bs); err != nil {
+		return err
+	}
+	// The special ad category (#1029): both lists decoded on their own for the same reason.
+	categories, err := decodeMetaStringList(config, "specialAdCategories")
+	if err != nil {
+		return err
+	}
+	categoryCountries, err := decodeMetaStringList(config, "specialAdCategoryCountries")
+	if err != nil {
+		return err
+	}
+	if err := checkMetaSpecialAdCategories(categories, categoryCountries, t); err != nil {
 		return err
 	}
 	// The Advantage+ creative opt-in (#831). A wrong-typed one is refused on its type by
@@ -2193,6 +2299,12 @@ func decodeMetaFrequencyCap(config json.RawMessage) (*meta.FrequencyCap, error) 
 	return decodeMetaConfigObject[meta.FrequencyCap](config, "frequencyCap", "maxImpressions and intervalDays (integers)")
 }
 
+// decodeMetaAttributionSetting decodes metaConfig.attributionSetting on its own, for the same reason
+// as decodeMetaTargeting.
+func decodeMetaAttributionSetting(config json.RawMessage) (*meta.AttributionSetting, error) {
+	return decodeMetaConfigObject[meta.AttributionSetting](config, "attributionSetting", "clickThroughDays, viewThroughDays and engagedViewDays (integers)")
+}
+
 // decodeMetaAdSchedule decodes metaConfig.adSchedule on its own, for the same reason as
 // decodeMetaTargeting.
 func decodeMetaAdSchedule(config json.RawMessage) (*meta.AdSchedule, error) {
@@ -2263,7 +2375,7 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 			}
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s must be a string", domain.ErrCreateConfigInvalid, quoteKey(k)))
 		}
-		// variants[].videoAssetId (#550 gap 9): a wrong-typed one would decode to "" here, skip the
+		// variants[].videoAssetId (#550 gap 9) and linkUrl (#1032): a wrong-typed one would decode to "" here, skip the
 		// video gate and its 400, and fail the job only in Dispatch's strict decode.
 		if strings.EqualFold(k, "variants") {
 			var variants []map[string]json.RawMessage
@@ -2271,11 +2383,27 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 				continue
 			}
 			for i, v := range variants {
+				hasVideo, badImage := false, false
 				for vk, vraw := range v {
 					var str string
-					if strings.EqualFold(vk, "videoAssetId") && !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil {
-						return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+					wrongType := !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil
+					switch {
+					case strings.EqualFold(vk, "videoAssetId"):
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+						}
+						hasVideo = hasVideo || strings.TrimSpace(str) != ""
+					case strings.EqualFold(vk, "linkUrl"):
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].linkUrl must be a string", domain.ErrCreateConfigInvalid, i))
+						}
+					case strings.EqualFold(vk, "imageAssetId"):
+						badImage = badImage || wrongType
 					}
+				}
+				// The same hole for a video's thumbnail (#1031).
+				if hasVideo && badImage {
+					return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId must be a string", domain.ErrCreateConfigInvalid, i))
 				}
 			}
 		}

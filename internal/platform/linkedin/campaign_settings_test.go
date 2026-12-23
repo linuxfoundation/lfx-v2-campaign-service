@@ -159,6 +159,23 @@ func TestGetCampaignSettings_ReadsEveryReportedField(t *testing.T) {
 	}
 }
 
+// cs#1035: the add reads the campaign's type and format; absent stays nil.
+func TestGetCampaignSettings_ReadsTypeAndFormat(t *testing.T) {
+	s, c := newLeverStub(t)
+	s.campaignBody = strings.Replace(fullCampaignJSON, `"name":`, `"type":"SPONSORED_UPDATES","format":"SINGLE_VIDEO","name":`, 1)
+	got, err := c.GetCampaignSettings(context.Background(), "777")
+	if err != nil {
+		t.Fatalf("GetCampaignSettings: %v", err)
+	}
+	if got.Type == nil || *got.Type != "SPONSORED_UPDATES" || got.Format == nil || *got.Format != "SINGLE_VIDEO" {
+		t.Fatalf("type/format = %v/%v", got.Type, got.Format)
+	}
+	s.campaignBody = fullCampaignJSON
+	if got, err = c.GetCampaignSettings(context.Background(), "777"); err != nil || got.Type != nil || got.Format != nil {
+		t.Fatalf("unreported type/format = %v/%v (%v), want nil", got.Type, got.Format, err)
+	}
+}
+
 func TestGetCampaignSettings_AbsenceIsProvenOnlyByAReadableAccount(t *testing.T) {
 	cases := []struct {
 		name        string

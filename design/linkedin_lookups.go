@@ -85,10 +85,43 @@ var LinkedInAdsLeadForms = Type("linkedin-ads-lead-forms", func() {
 	Required("account_id", "forms", "form_count")
 })
 
+// LinkedInAdsCampaignGroup is one campaign group of the campaign group picker read (#1066).
+var LinkedInAdsCampaignGroup = Type("linkedin-ads-campaign-group", func() {
+	Attribute("id", String, "The group's numeric id, in exactly the form linkedInConfig.campaignGroupId takes", func() { Example("635427866") })
+	Attribute("urn", String, "urn:li:sponsoredCampaignGroup:{id}; linkedInConfig.campaignGroupId also accepts it", func() {
+		Example("urn:li:sponsoredCampaignGroup:635427866")
+	})
+	Attribute("name", String, "The group's name in Campaign Manager. Not an identifier.", func() { Example("KubeCon NA 2026 | Always on") })
+	Attribute("status", String, "LinkedIn's group status, verbatim: ACTIVE, PAUSED or DRAFT (no other is listed, and a create refuses any other)", func() {
+		Example("ACTIVE")
+	})
+	Attribute("start", String, "The group's run schedule start, RFC 3339 UTC. A create refuses a group starting after the campaign. Absent when LinkedIn sent none.", func() {
+		Format(FormatDateTime)
+		Example("2026-11-01T00:00:00Z")
+	})
+	Attribute("end", String, "The group's run schedule end, RFC 3339 UTC. Absent for a group with no end. A create ending later widens it, which also lets the group's other campaigns without their own end run longer.", func() {
+		Format(FormatDateTime)
+		Example("2027-03-31T00:00:00Z")
+	})
+	Required("id", "urn", "name", "status")
+})
+
+// LinkedInAdsCampaignGroups is the campaign group picker read (#1066).
+var LinkedInAdsCampaignGroups = Type("linkedin-ads-campaign-groups", func() {
+	Attribute("account_id", String, "The LinkedIn ad account the groups were read from: the account a LinkedIn create for this project uses", func() { Example("512345678") })
+	Attribute("campaign_groups", ArrayOf(LinkedInAdsCampaignGroup), "The account's ACTIVE, PAUSED and DRAFT campaign groups, sorted by name (ignoring case), then id")
+	Attribute("campaign_group_count", Int, "How many groups are in `campaign_groups`", func() { Example(1) })
+	Required("account_id", "campaign_groups", "campaign_group_count")
+})
+
 // linkedInTypeaheadFacets are the facets search-linkedin-ads-targeting-entities serves: the
 // linkedInConfig.targeting facets LinkedIn's typeahead finder supports, plus locations for
-// linkedInConfig.geoTargets. Mirrors linkedin.TypeaheadFacetKeys, which a service test pins.
-var linkedInTypeaheadFacets = []any{"employers", "groups", "industries", "interests", "locations", "skills", "titles"}
+// linkedInConfig.geoTargets, then (#1047) the list facets served by LinkedIn's adTargetingFacet
+// finder. Mirrors linkedin.TypeaheadFacetKeys and linkedin.ListTargetingFacetKeys, which a service
+// test pins.
+var linkedInTypeaheadFacets = []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries",
+	"interests", "locations", "schools", "skills", "titles", "titlesPast",
+	"buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}
 
 // linkedInTypeaheadQueryMax mirrors linkedin.MaxTypeaheadQueryLen, and linkedInTypeaheadQueryMin
 // linkedin.MinTypeaheadQueryLen. Goa applies both to the raw parameter; the service applies them
@@ -119,7 +152,7 @@ var LinkedInAdsTargetingEntities = Type("linkedin-ads-targeting-entities", func(
 		Enum(linkedInTypeaheadFacets...)
 		Example("skills")
 	})
-	Attribute("entities", ArrayOf(LinkedInAdsTargetingEntity), "The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when nothing matches.")
+	Attribute("entities", ArrayOf(LinkedInAdsTargetingEntity), "The matches, in LinkedIn's order (relevance for a typeahead facet), de-duplicated by urn. Empty when nothing matches.")
 	Attribute("entity_count", Int, "How many entities are in `entities`", func() { Example(1) })
 	Required("facet", "entities", "entity_count")
 })
@@ -272,6 +305,35 @@ func linkedInAdsLookupMethods() {
 		})
 	})
 
+	Method("list-linkedin-ads-campaign-groups", func() {
+		Description("List the campaign groups on the LinkedIn ad account a create for this project uses, live from " +
+			"LinkedIn's campaign group search finder, for picking linkedInConfig.campaignGroupId (#1066). Only ACTIVE, " +
+			"PAUSED and DRAFT groups are listed. Off (400) unless the deployment sets " +
+			"LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED to \"true\", the flag that gates " +
+			"linkedInConfig.campaignGroupId. " + linkedInLookupCommon)
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			linkedInLookupAccountAttr()
+			Required("project_id")
+		})
+		Result(LinkedInAdsCampaignGroups)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/linkedin-ads/campaign-groups")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Param("account_id")
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
 	Method("list-linkedin-ads-adoptable-campaigns", func() {
 		Description("List the ACTIVE and PAUSED campaigns in one of the LF system LinkedIn account's addressable ad " +
 			"accounts (its default account or an operator-installed grant), as candidates for adopt-campaign with " +
@@ -347,13 +409,19 @@ func linkedInAdsLookupMethods() {
 	Method("search-linkedin-ads-targeting-entities", func() {
 		Description("Search LinkedIn's targeting taxonomy by name, live from LinkedIn's Ad Targeting Entities " +
 			"typeahead finder (GET /rest/adTargetingEntities?q=typeahead), for picking linkedInConfig.targeting " +
-			"values (skills, groups, titles, interests, industries, employers) and linkedInConfig.geoTargets " +
-			"(locations) by name instead of by URN (#585). Only URNs of the shape a create accepts for the facet " +
+			"values (skills, groups, titles, interests, industries, employers, and with #1015 schools, degrees, " +
+			"fieldsOfStudy, titlesPast, employersPast and followedCompanies, whatever their deployment gate) " +
+			"and linkedInConfig.geoTargets " +
+			"(locations) by name instead of by URN (#585). The list facets memberBehaviors, buyerGroups, " +
+			"companyCategory and growthRate (#1047) are read whole from the adTargetingFacet finder " +
+			"(q=adTargetingFacet), which LinkedIn recommends for them: query is optional for them and, when " +
+			"given, filters the cached list by name locally; every other facet requires query. Only URNs of the shape a create accepts for the facet " +
 			"are returned. The answer is LinkedIn's own taxonomy, the same for every token, and names nothing any " +
 			"ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, " +
 			"and a project with no LinkedIn connection of its own reads through the shared LF system credential, " +
-			"as a create would. No ad account need be selected. Answers are cached for up to six hours by facet " +
-			"and query, which serves a repeated identical search, not a new prefix. A 429 from LinkedIn is not " +
+			"as a create would. No ad account need be selected. Typeahead answers are cached for up to six hours by " +
+			"facet and query, which serves a repeated identical search, not a new prefix; a list facet is read " +
+			"once per six hours and filtered from the cache. A 429 from LinkedIn is not " +
 			"retried and answers 503. A pure read: nothing is persisted.")
 		Payload(func() {
 			bearerToken()
@@ -363,16 +431,19 @@ func linkedInAdsLookupMethods() {
 				Example("skills")
 			})
 			Attribute("query", String, "Text to match against entity names: 2 to 100 characters, no control "+
-				"characters. The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
-				"trimmed text must still be at least 2 characters. Every distinct query is a LinkedIn call on a "+
-				"shared rate limit (only a repeated identical search is served from cache), so callers should "+
-				"debounce keystrokes rather than search on each one.", func() {
+				"characters. Required for every facet but the list facets (memberBehaviors, buyerGroups, "+
+				"companyCategory, growthRate), where it is optional and filters the whole list by name. "+
+				"The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
+				"trimmed text must still be at least 2 characters. For a typeahead facet every distinct query "+
+				"is a LinkedIn call on a shared rate limit (only a repeated identical search is served from "+
+				"cache), so callers should debounce keystrokes rather than search on each one; a list facet's "+
+				"query never calls LinkedIn.", func() {
 				MinLength(linkedInTypeaheadQueryMin)
 				MaxLength(linkedInTypeaheadQueryMax)
 				Pattern(linkedInTypeaheadQueryPattern)
 				Example("kubernetes")
 			})
-			Required("project_id", "facet", "query")
+			Required("project_id", "facet")
 		})
 		Result(LinkedInAdsTargetingEntities)
 		Error("NotFound", NotFoundError, "Resource not found")
@@ -396,7 +467,7 @@ func linkedInAdsLookupMethods() {
 // LinkedInTargetingUpdate is update-campaign-targeting's targeting (#666): linkedInConfig.targeting's
 // shape, validated by the same rules (linkedin.ValidateTargeting) in the service.
 var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
-	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments.", func() {
+	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) also schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047) also memberBehaviors, buyerGroups, companyCategory and growthRate.", func() {
 		MinLength(1)
 		MaxLength(10)
 	})
@@ -443,6 +514,109 @@ var RedditTargetingUpdate = Type("reddit-targeting-update", func() {
 	Example(map[string]any{
 		"communities":  []string{"kubernetes", "golang"},
 		"geolocations": []string{"US", "CA"},
+	})
+})
+
+// MetaTargetingUpdate is update-campaign-targeting's meta_targeting (#981). A nil member is absent
+// (left as Meta holds it); an empty list clears one.
+var MetaTargetingUpdate = Type("meta-targeting-update", func() {
+	Attribute("age_min", Int, "Lowest age targeted, 18 to 65. 18 is Meta's default.", func() {
+		Minimum(18)
+		Maximum(65)
+		Example(25)
+	})
+	Attribute("age_max", Int, "Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.", func() {
+		Minimum(18)
+		Maximum(65)
+		Example(54)
+	})
+	Attribute("genders", ArrayOf(String, func() {
+		Enum("male", "female")
+	}), "Genders targeted: male, female. Both, or an empty list, is everyone.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "genders")
+		MaxLength(2)
+		Example([]string{"female"})
+	})
+	Attribute("custom_audiences", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Custom audience ids of the ad account to include, lookalikes too. Requires global_marketing_ops, an empty list included.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "custom_audiences")
+		MaxLength(25)
+		Example([]string{"120210000000001"})
+	})
+	Attribute("excluded_custom_audiences", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Custom audience ids of the ad account to exclude. Requires global_marketing_ops, an empty list included.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "excluded_custom_audiences")
+		MaxLength(25)
+		Example([]string{"120210000000002"})
+	})
+	Attribute("advantage_audience", Boolean, "Advantage+ audience: true lets Meta reach beyond the audience below; false keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on for an ad set that targets custom audiences needs custom_audiences in the same request.", func() {
+		Example(false)
+	})
+	Attribute("locales", ArrayOf(Int, func() {
+		Minimum(1)
+	}), "Meta language keys. An empty list is every language.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "locales")
+		MaxLength(50)
+		Example([]int{6, 24})
+	})
+	Attribute("interests", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta interest ids. A person matching any listed interest, behavior or work position qualifies.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "interests")
+		MaxLength(25)
+		Example([]string{"6003107902433"})
+	})
+	Attribute("behaviors", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta behavior ids.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "behaviors")
+		MaxLength(25)
+		Example([]string{"6002714895372"})
+	})
+	Attribute("work_positions", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta work position ids.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "work_positions")
+		MaxLength(25)
+		Example([]string{"105763692790962"})
+	})
+	Attribute("countries", ArrayOf(String, func() {
+		Pattern(`^[A-Za-z]{2}$`)
+	}), "Countries targeted, ISO 3166-1 alpha-2. An empty list is accepted only while a region or city remains.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "countries")
+		MaxLength(300)
+		Example([]string{"US", "CA"})
+	})
+	Attribute("regions", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta region keys, none inside a targeted country.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "regions")
+		MaxLength(25)
+		Example([]string{"3847"})
+	})
+	Attribute("cities", ArrayOf(String, func() {
+		Pattern(`^[1-9][0-9]*$`)
+	}), "Meta city keys, none inside a targeted country or region.", func() {
+		// No omitempty: an empty list is a clear and must be sent as [].
+		Meta("struct:tag:json", "cities")
+		MaxLength(25)
+		Example([]string{"2418779"})
+	})
+	Example(map[string]any{
+		"age_min":   25,
+		"interests": []string{"6003107902433"},
+		"countries": []string{"US", "CA"},
 	})
 })
 

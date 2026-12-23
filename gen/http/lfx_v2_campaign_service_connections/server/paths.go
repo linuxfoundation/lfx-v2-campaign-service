@@ -294,6 +294,11 @@ func ListRedditAdsPixelsLfxV2CampaignServiceConnectionsPath(projectID string) st
 	return fmt.Sprintf("/projects/%v/reddit-ads/pixels", projectID)
 }
 
+// CreateRedditAdsRetargetingAudienceLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-reddit-ads-retargeting-audience HTTP endpoint.
+func CreateRedditAdsRetargetingAudienceLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/reddit-ads/retargeting-audiences", projectID)
+}
+
 // SearchRedditAdsTargetingLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service search-reddit-ads-targeting HTTP endpoint.
 func SearchRedditAdsTargetingLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/reddit-ads/targeting-search", projectID)
@@ -344,6 +349,11 @@ func ListLinkedinAdsLeadFormsLfxV2CampaignServiceConnectionsPath(projectID strin
 	return fmt.Sprintf("/projects/%v/linkedin-ads/lead-forms", projectID)
 }
 
+// ListLinkedinAdsCampaignGroupsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-linkedin-ads-campaign-groups HTTP endpoint.
+func ListLinkedinAdsCampaignGroupsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/linkedin-ads/campaign-groups", projectID)
+}
+
 // ListLinkedinAdsAdoptableCampaignsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-linkedin-ads-adoptable-campaigns HTTP endpoint.
 func ListLinkedinAdsAdoptableCampaignsLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/adoptable-campaigns", projectID)
@@ -357,6 +367,16 @@ func GetLinkedinAdsCreateAccountLfxV2CampaignServiceConnectionsPath(projectID st
 // SearchLinkedinAdsTargetingEntitiesLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service search-linkedin-ads-targeting-entities HTTP endpoint.
 func SearchLinkedinAdsTargetingEntitiesLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/targeting-entities", projectID)
+}
+
+// ForecastLinkedinAdsAudienceLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience HTTP endpoint.
+func ForecastLinkedinAdsAudienceLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/linkedin-ads/audience-forecast", projectID)
+}
+
+// CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form HTTP endpoint.
+func CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/linkedin-ads/lead-form-drafts", projectID)
 }
 
 // GetMicrosoftAdsKeywordsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service get-microsoft-ads-keywords HTTP endpoint.

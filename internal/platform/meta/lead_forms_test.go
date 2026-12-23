@@ -76,8 +76,8 @@ func TestCreateCampaign_LeadFormMakesAnOutcomeLeadsAd(t *testing.T) {
 	in := metaFieldInput()
 	in.Objective, in.LeadFormID, in.CallToAction = "leads", " 5550001 ", "sign_up"
 	res, err := biddingClient(ls.URL, 100).CreateCampaign(context.Background(), in)
-	if err != nil || res == nil || res.AdCount != 1 {
-		t.Fatalf("CreateCampaign = %+v, %v", res, err)
+	if err != nil || res == nil || res.AdCount != 1 || res.LeadFormID != "5550001" {
+		t.Fatalf("CreateCampaign = %+v, %v; want one ad and the form recorded", res, err)
 	}
 	reads, posts, bodies := ls.snapshot()
 	if !reflect.DeepEqual(reads, []string{"id,page,status"}) {
@@ -111,8 +111,8 @@ func TestCreateCampaign_LeadsWithoutAFormKeepsTheTrafficMapping(t *testing.T) {
 	defer ls.Close()
 	in := metaFieldInput()
 	in.Objective = "leads"
-	if _, err := biddingClient(ls.URL, 100).CreateCampaign(context.Background(), in); err != nil {
-		t.Fatalf("CreateCampaign: %v", err)
+	if res, err := biddingClient(ls.URL, 100).CreateCampaign(context.Background(), in); err != nil || res.LeadFormID != "" {
+		t.Fatalf("CreateCampaign = %+v, %v; want no form recorded", res, err)
 	}
 	reads, _, bodies := ls.snapshot()
 	if len(reads) != 0 {

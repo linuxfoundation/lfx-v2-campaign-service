@@ -17,6 +17,7 @@ import (
 var creativePerformanceRowExample = map[string]any{
 	"creative_id": "1234567", "impressions": 9000, "clicks": 270, "ctr": 3.0,
 	"spend": 412.5, "conversions": 4, "leads": 12, "lead_form_opens": 30,
+	"engagement": linkedInEngagementExample,
 }
 
 // CreativePerformanceRow is one creative's delivery over the window.
@@ -32,6 +33,7 @@ var CreativePerformanceRow = Type("creative-performance-row", func() {
 	Attribute("conversions", Int64, "LinkedIn's externalWebsiteConversions over the window. ABSENT when LinkedIn did not report it: not measured, never 0.", func() { Example(4) })
 	Attribute("leads", Int64, "Lead gen form submissions (oneClickLeads). ABSENT when LinkedIn did not report it.", func() { Example(12) })
 	Attribute("lead_form_opens", Int64, "Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not report it.", func() { Example(30) })
+	Attribute("engagement", LinkedInEngagement, "The creative's engagement counts, reach and frequency (#931). ABSENT when nothing was measured.")
 	Required("creative_id", "impressions", "clicks", "ctr")
 	Example(creativePerformanceRowExample)
 })
@@ -44,12 +46,12 @@ var CampaignCreativePerformance = Type("campaign-creative-performance", func() {
 		Enum("linkedin-ads")
 		Example("linkedin-ads")
 	})
-	Attribute("days", Int, "The trailing days read, as requested", func() { Example(30) })
-	Attribute("window_start", String, "First UTC day of the window, inclusive", func() {
+	Attribute("days", Int, "The trailing days read, as requested; with start_date/end_date, the number of days in that range", func() { Example(30) })
+	Attribute("window_start", String, "First UTC day of the window, inclusive (the requested start_date when one was given)", func() {
 		Format(FormatDate)
 		Example("2026-11-20")
 	})
-	Attribute("window_end", String, "Last UTC day of the window (today), inclusive", func() {
+	Attribute("window_end", String, "Last UTC day of the window, inclusive: today, or the requested end_date", func() {
 		Format(FormatDate)
 		Example("2026-12-19")
 	})
@@ -75,10 +77,13 @@ var CampaignCreativePerformance = Type("campaign-creative-performance", func() {
 func creativePerformanceMethod() {
 	Method("get-campaign-creative-performance", func() {
 		Description("Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, " +
-			"conversions, leads and lead form opens, over the same trailing `days` window as the account monitor " +
-			"(UTC days, today included), live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request " +
+			"conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `days` window as the account monitor " +
+			"(UTC days, today included), or the UTC days start_date..end_date when both are given (#984; at most 6 months back, and reach is then read only for a range of up to 92 days), live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request " +
 			"filtered by this campaign and its ad account, projecting the account monitor's own metrics. A pure " +
-			"read: nothing is persisted and nothing but the read is sent to LinkedIn, so it has no feature flag. " +
+			"read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; " +
+			"engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment " +
+			"sets LINKEDIN_ADS_REACH_ENABLED to \"true\", and are absent otherwise; engagement.member_follows and " +
+			"engagement.member_profile_clicks (#1008) likewise, behind LINKEDIN_ADS_MEMBER_METRICS_ENABLED. " +
 			"LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not " +
 			"provisioned, does not record the ad account it was created under, belongs to another ad account than " +
 			"the connection, or the connection has no ad account selected or is not usable. **404** when the " +
@@ -94,11 +99,12 @@ func creativePerformanceMethod() {
 			// No Default(): with one, Goa makes the field a non-pointer and its generated client
 			// always sends days, so an unset Days goes out as days=0 and is refused. The service
 			// applies the default instead (design/google_ads_lookups.go's limit).
-			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.", func() {
+			Attribute("days", Int, "Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted. With start_date/end_date, leave it out; days, which stays 7-90, is accepted there only when it equals the range's length (400 otherwise).", func() {
 				Minimum(monitorDaysMin)
 				Maximum(monitorDaysMax)
 				Example(30)
 			})
+			linkedInReadRangeAttrs()
 			Required("project_id", "brief_id", "campaign_id")
 		})
 		Result(CampaignCreativePerformance)
@@ -107,8 +113,26 @@ func creativePerformanceMethod() {
 			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/creative-performance")
 			Header("bearer_token:Authorization")
 			Param("days")
+			Param("start_date")
+			Param("end_date")
 			Response(StatusOK)
 			briefErrorResponses()
 		})
+	})
+}
+
+// linkedInReadRangeAttrs declares the optional custom range (#984) the per-campaign LinkedIn reads
+// accept instead of `days`. The service enforces the pairing and the bounds (a range Goa cannot
+// express), so a refusal there is the same 400 whichever read is asked.
+func linkedInReadRangeAttrs() {
+	Attribute("start_date", String, "First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days (or with days equal to the range's length, for a range of 7-90 days), "+
+		"for a custom range instead of the trailing days. 400 when it is not before end_date (LinkedIn needs the end after the start, so a range covers at least 2 days), or on or before the same day 6 months ago (UTC): "+
+		"LinkedIn rounds an older date to its month, so it would answer for other days.", func() {
+		Format(FormatDate)
+		Example("2026-11-01")
+	})
+	Attribute("end_date", String, "Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.", func() {
+		Format(FormatDate)
+		Example("2026-11-30")
 	})
 }

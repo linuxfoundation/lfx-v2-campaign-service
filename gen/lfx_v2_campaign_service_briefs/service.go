@@ -159,20 +159,23 @@ type Service interface {
 	// redditConfig.attributionWindow that is not SEVEN_DAY_CLICKS or
 	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW, is sent with an objective other than
 	// conversions, or is sent while REDDIT_ATTRIBUTION_WINDOW_ENABLED is off
-	// (#854). So is a redditConfig.adGroupBudgets or spendCap that breaks its
-	// rules, or is sent while REDDIT_ADGROUP_BUDGETS_ENABLED or
-	// REDDIT_SPEND_CAP_ENABLED is off (#902). So is a redditConfig.displayUrl that
-	// is not an absolute http(s) URL, is sent with postUrl, or is sent while
-	// REDDIT_DISPLAY_URL_ENABLED is off (#856). So is a redditConfig.eventTrackers
-	// that is not a non-empty array of CLICK or VIEW trackers with https URLs, or
-	// is sent while REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a
-	// redditConfig.budgetType that is not lifetime or daily, or is sent while
-	// REDDIT_DAILY_BUDGET_ENABLED is off (#549). So is a redditConfig.gender,
-	// languages or schedule that breaks its rules or is sent while
-	// REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED is off (#549). So is, while
-	// REDDIT_AD_PER_VARIANT_ENABLED is on, an authored-post Reddit create with
-	// more than 5 variants or a blank or over-long variant headline (#549). So,
-	// while REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
+	// (#854). So is a redditConfig.trafficGoal that is not CLICKS or
+	// LANDING_PAGE_VISIT, is sent with an objective other than traffic, or is sent
+	// while REDDIT_TRAFFIC_GOAL_ENABLED is off (#942). So is a
+	// redditConfig.adGroupBudgets or spendCap that breaks its rules, or is sent
+	// while REDDIT_ADGROUP_BUDGETS_ENABLED or REDDIT_SPEND_CAP_ENABLED is off
+	// (#902). So is a redditConfig.displayUrl that is not an absolute http(s) URL,
+	// is sent with postUrl, or is sent while REDDIT_DISPLAY_URL_ENABLED is off
+	// (#856). So is a redditConfig.eventTrackers that is not a non-empty array of
+	// CLICK or VIEW trackers with https URLs, or is sent while
+	// REDDIT_EVENT_TRACKERS_ENABLED is off (#861). So is a redditConfig.budgetType
+	// that is not lifetime or daily, or is sent while REDDIT_DAILY_BUDGET_ENABLED
+	// is off (#549). So is a redditConfig.gender, languages or schedule that
+	// breaks its rules or is sent while REDDIT_GENDER_LANGUAGE_DAYPARTING_ENABLED
+	// is off (#549). So is, while REDDIT_AD_PER_VARIANT_ENABLED is on, an
+	// authored-post Reddit create with more than 5 variants or a blank or
+	// over-long variant headline (#549). So, while
+	// REDDIT_TARGETING_RESOLUTION_ENABLED is "true" (#549), is a
 	// redditConfig.subreddits entry Reddit's GET /targeting/communities does not
 	// list, or an interests entry that is neither a GET /targeting/interests id
 	// nor exactly one interest name: that check reads Reddit, fails open when the
@@ -201,11 +204,11 @@ type Service interface {
 	// naming an existing audience, user list, custom segment, shared negative
 	// keyword list or conversion action on the Google Ads account
 	// (demandGenAudience or an audience on any demandGenAdGroups entry;
-	// audienceSegments, customAudiences, customAffinities or
-	// excludedAudienceSegments, on the campaign or on any displayAdGroups entry;
-	// audienceSegments on any adGroups entry; campaignAudienceSegments (Search
-	// campaign-level observed user lists); performanceMaxAudienceSignal;
-	// sharedNegativeKeywordLists; conversionActions,
+	// audienceSegments, customAudiences, customAffinities,
+	// excludedAudienceSegments or combinedAudiences, on the campaign or on any
+	// displayAdGroups entry; audienceSegments on any adGroups entry;
+	// campaignAudienceSegments (Search campaign-level observed user lists);
+	// performanceMaxAudienceSignal; sharedNegativeKeywordLists; conversionActions,
 	// demandGenDemographics.audienceSegments,
 	// demandGenDemographics.customAudiences, and the same two lists in any
 	// demandGenAdGroups entry's demographics; any non-empty value, whitespace
@@ -234,42 +237,58 @@ type Service interface {
 	// META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a
 	// metaConfig.frequencyCap on an objective other than awareness, with
 	// maxImpressions or intervalDays outside 1-90, or while
-	// META_FREQUENCY_CAP_ENABLED is not "true". So is a metaConfig.adSchedule
-	// (days 0-6 and whole-hour startMinute/endMinute in the ad account's time
-	// zone) on a daily budget (Meta schedules only lifetime budgets), with invalid
-	// days or minutes, or while META_AD_SCHEDULE_ENABLED is not "true". So is a
-	// metaConfig.spendCap (#835: the campaign's spend_cap, in whole units of the
-	// ad account's currency like budget) that is not a positive number, or sent
-	// while META_SPEND_CAP_ENABLED is not "true"; on a USD account one under
-	// Meta's 100 USD minimum, or one finer than the currency's minor unit, or one
-	// at or above Meta's remove-the-cap value 922337203685478 minor units, fails
-	// the job before anything is created. So is a metaConfig.brandSafety (#835:
-	// contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or
-	// STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher
-	// Block List ids, at most 200), sent in the ad set's targeting, that breaks
-	// those rules or is sent while META_BRAND_SAFETY_ENABLED is not "true"; an
-	// excluded list id that is not a block list of the ad account fails the job
-	// before anything is created. So is a metaConfig.advantageCreative that is not
-	// a boolean, or true while META_ADVANTAGE_CREATIVE_ENABLED is not "true"
-	// (#831); while the flag is on every Meta creative sets each Advantage+
-	// creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or
-	// absent) and multi-advertiser ads OPT_OUT, at create only. So is a
-	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
-	// than leads, that is not a numeric id, with manual bidding, with a
-	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
-	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
-	// before anything is created (another Page's or an inactive form fails the job
-	// with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig
-	// that sets customAudienceIds or excludedCustomAudienceIds (any non-empty
-	// list) on a create that selects reddit-ads requires global_marketing_ops on
-	// this project in the same single check, with the same 403 and 503; the custom
-	// audiences belong to the LF Reddit ad account every foundation shares. X
-	// SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig that sets
-	// customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a
-	// create that selects twitter-ads requires global_marketing_ops on this
-	// project in the same single check; those audiences belong to the LF X ad
-	// account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig
-	// that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
+	// META_FREQUENCY_CAP_ENABLED is not "true". So is a
+	// metaConfig.attributionSetting (#964: the conversions ad set's
+	// attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1,
+	// engagedViewDays 0 or 1 and only with viewThroughDays 1) on an objective
+	// other than conversions, with another combination, or while
+	// META_ATTRIBUTION_SETTING_ENABLED is not "true". So is a
+	// metaConfig.adSchedule (days 0-6 and whole-hour startMinute/endMinute in the
+	// ad account's time zone) on a daily budget (Meta schedules only lifetime
+	// budgets), with invalid days or minutes, or while META_AD_SCHEDULE_ENABLED is
+	// not "true". So is a metaConfig.spendCap (#835: the campaign's spend_cap, in
+	// whole units of the ad account's currency like budget) that is not a positive
+	// number, or sent while META_SPEND_CAP_ENABLED is not "true"; on a USD account
+	// one under Meta's 100 USD minimum, or one finer than the currency's minor
+	// unit, or one at or above Meta's remove-the-cap value 922337203685478 minor
+	// units, fails the job before anything is created. So is a
+	// metaConfig.specialAdCategories (#1029: HOUSING, EMPLOYMENT or
+	// FINANCIAL_PRODUCTS_SERVICES, sent as the campaign's special_ad_categories)
+	// or specialAdCategoryCountries (ISO alpha-2 codes, sent as
+	// special_ad_category_country; omitted, the targeted countries) with another
+	// value, countries without a category, a category beside targeting it does not
+	// allow (ages other than 18 to 65, one gender, interests, behaviors,
+	// workPositions, cities or advantageAudience true), or either sent while
+	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a
+	// targeted one, or a lookalike or other audience Meta does not allow for the
+	// category, fail the job before anything is created. So is a
+	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
+	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
+	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
+	// sent in the ad set's targeting, that breaks those rules or is sent while
+	// META_BRAND_SAFETY_ENABLED is not "true"; an excluded list id that is not a
+	// block list of the ad account fails the job before anything is created. So is
+	// a metaConfig.advantageCreative that is not a boolean, or true while
+	// META_ADVANTAGE_CREATIVE_ENABLED is not "true" (#831); while the flag is on
+	// every Meta creative sets each Advantage+ creative feature OPT_IN
+	// (advantageCreative true) or OPT_OUT (false or absent) and multi-advertiser
+	// ads OPT_OUT, at create only. So is a metaConfig.leadFormId (an existing
+	// Instant Form, #550) on an objective other than leads, that is not a numeric
+	// id, with manual bidding, with a callToAction a form cannot carry, or while
+	// META_LEAD_FORMS_ENABLED is not "true"; with leads it makes an OUTCOME_LEADS
+	// lead ad, and the form is read before anything is created (another Page's or
+	// an inactive form fails the job with nothing created). REDDIT SHARED-ACCOUNT
+	// INPUTS (#549): a redditConfig that sets customAudienceIds or
+	// excludedCustomAudienceIds (any non-empty list) on a create that selects
+	// reddit-ads requires global_marketing_ops on this project in the same single
+	// check, with the same 403 and 503; the custom audiences belong to the LF
+	// Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564):
+	// likewise a twitterConfig that sets customAudienceIds or
+	// excludedCustomAudienceIds (any non-empty list) on a create that selects
+	// twitter-ads requires global_marketing_ops on this project in the same single
+	// check; those audiences belong to the LF X ad account. MICROSOFT
+	// SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets
+	// audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
 	// conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups
 	// entry (any non-empty list), on a create that selects microsoft-ads requires
 	// global_marketing_ops on this project in the same single check; those
@@ -569,6 +588,24 @@ type Service interface {
 	// one Reddit reports under another campaign is 409 (its pause cannot be
 	// confirmed, and that lever refuses it for the same reason, so the record
 	// cannot be cleared there; recreate the campaign), and an unreadable one is
+	// 503 with the campaign not modified. LINKEDIN (cs#982): ACTIVE lifts every
+	// creative EXCEPT those deliberately paused through
+	// toggle-linkedin-creative-status, which are left as they are while the rest
+	// and the campaign are activated. Each held one is READ first and nothing is
+	// written unless LinkedIn reports it not serving (PAUSED, DRAFT, or
+	// archived/cancelled/removed): one LinkedIn reports ACTIVE is 409, one whose
+	// own read reports another campaign is left as it is (not lifted), a campaign
+	// whose every creative is held is 409 (resume one first), and an unreadable
+	// one is 503 with the campaign not modified. GOOGLE ADS (#1021): ACTIVE
+	// enables every recorded ad EXCEPT those deliberately paused through
+	// toggle-google-ad-status, which are left PAUSED while the rest, their ad
+	// groups and the campaign are enabled. The held ads are READ first (one
+	// ad_group_ad read) and nothing is written unless Google reports each one not
+	// serving (PAUSED, REMOVED, or no longer listed): one Google reports ENABLED
+	// is 409, a campaign whose every recorded ad is held is 409 (resume one
+	// first), on Search a resume whose held ads leave no ad group with both an ad
+	// and a keyword is 409 (with GOOGLE_ADS_KEYWORD_ADD_ENABLED on, keywords added
+	// after create count once a read finds one ENABLED), and an unreadable read is
 	// 503 with the campaign not modified. PAUSE cascades to every entity as before.
 	ToggleCampaignStatus(context.Context, *ToggleCampaignStatusPayload) (res *Campaign, err error)
 	// Change how much a campaign may spend, on its ad platform, then persist the
@@ -729,50 +766,51 @@ type Service interface {
 	// but verify the bid in the ad platform before retrying.
 	UpdateCampaignBid(context.Context, *UpdateCampaignBidPayload) (res *Campaign, err error)
 	// REPLACE a campaign's AUDIENCE TARGETING on its ad platform after create
-	// (#666), then record it on the row's config snapshot. LinkedIn and Reddit
-	// (#903, see REDDIT below) only: a campaign on any other platform is refused
-	// with 400. A MUTATION on a live paid campaign with update-campaign-bid's
-	// ONE-WAY invariant: nothing is recorded before LinkedIn confirms; a failed
-	// row write after that answers 500 with LinkedIn holding the new targeting,
-	// and re-sending the same request reconciles it. THE WHOLE TARGETING, NEVER A
-	// DELTA: LinkedIn's PARTIAL_UPDATE $set replaces targetingCriteria wholesale,
-	// so `targeting` and `geo_targets` state the complete audience. `targeting`
-	// takes linkedInConfig.targeting's shape and rules (include 1 to 10 ANDed
-	// clauses of ORed facets, exclude ORed, the same facets, URN shapes, caps and
-	// refused combinations); the employerExclusions the create recorded in the
-	// row's service-owned result (never the caller-editable config snapshot) are
-	// merged into exclude.employers. When no include clause names interfaceLocales
-	// the update adds one clause {interfaceLocales: [urn:li:locale:en_US]}, the
-	// locale every create sends, so the audience keeps the language it had; ten
-	// clauses with no interfaceLocales are refused. Status, budget, bidding and
-	// the delivery options are never sent. audienceMatchingSegments and
-	// dynamicSegments name resources of the ad account and require
-	// global_marketing_ops on the project (403 otherwise, 503 when the role cannot
-	// be checked). Behind LINKEDIN_ADS_TARGETING_UPDATE_ENABLED, off by default
-	// (400 while off). **409** when refused BEFORE LinkedIn is written: the
-	// campaign is unprovisioned or still provisioning, was adopted, does not
-	// record its ad account or the employer exclusions it was created with (rows
-	// created before #666, or whose create reused a same-name campaign), belongs
-	// to another ad account than the connection now resolves to, LinkedIn reports
-	// it terminal or omits its account or status, or (#837) the row's result
-	// records a locationFacet key that is neither "locations" nor
-	// "profileLocations" (null, "", another word or type), with its own message.
-	// The update keeps the recorded location facet; an absent key means the
-	// default "locations". **400** for a request fault: the gate off, a targeting
-	// or geo_targets the rules refuse, a platform without the capability, or
-	// LinkedIn's definite refusal of the targeting — the response names which.
-	// **404** when LinkedIn holds no campaign with the stored id (deleted
-	// upstream), or the project has no connection for the channel. **500** when
-	// the LF system connection is missing or unusable or stored credentials cannot
-	// be decrypted. **503** when LinkedIn could not be reached or did not confirm
-	// (a 429 is never retried in-call); verify the targeting in Campaign Manager
-	// before retrying. On success the row's config snapshot records the targeting,
-	// locations and employer exclusions sent and drops targetingProfile,
-	// targetingProfiles and jobFunctions, which a custom targeting leaves unread.
-	// REDDIT (#903): send reddit_targeting INSTEAD of targeting and geo_targets (a
-	// LinkedIn campaign takes only those two, both required; a Reddit campaign
-	// only reddit_targeting; mixing them is 400). Everything above this sentence
-	// is LinkedIn's. Each named member REPLACES that member on Reddit; an absent
+	// (#666), then record it on the row's config snapshot. LinkedIn, Reddit (#903,
+	// see REDDIT below) and Meta (#981, see META below) only: a campaign on any
+	// other platform is refused with 400. A MUTATION on a live paid campaign with
+	// update-campaign-bid's ONE-WAY invariant: nothing is recorded before LinkedIn
+	// confirms; a failed row write after that answers 500 with LinkedIn holding
+	// the new targeting, and re-sending the same request reconciles it. THE WHOLE
+	// TARGETING, NEVER A DELTA: LinkedIn's PARTIAL_UPDATE $set replaces
+	// targetingCriteria wholesale, so `targeting` and `geo_targets` state the
+	// complete audience. `targeting` takes linkedInConfig.targeting's shape and
+	// rules (include 1 to 10 ANDed clauses of ORed facets, exclude ORed, the same
+	// facets, URN shapes, caps and refused combinations); the employerExclusions
+	// the create recorded in the row's service-owned result (never the
+	// caller-editable config snapshot) are merged into exclude.employers. When no
+	// include clause names interfaceLocales the update adds one clause
+	// {interfaceLocales: [urn:li:locale:en_US]}, the locale every create sends, so
+	// the audience keeps the language it had; ten clauses with no interfaceLocales
+	// are refused. Status, budget, bidding and the delivery options are never
+	// sent. audienceMatchingSegments and dynamicSegments name resources of the ad
+	// account and require global_marketing_ops on the project (403 otherwise, 503
+	// when the role cannot be checked). Behind
+	// LINKEDIN_ADS_TARGETING_UPDATE_ENABLED, off by default (400 while off).
+	// **409** when refused BEFORE LinkedIn is written: the campaign is
+	// unprovisioned or still provisioning, was adopted, does not record its ad
+	// account or the employer exclusions it was created with (rows created before
+	// #666, or whose create reused a same-name campaign), belongs to another ad
+	// account than the connection now resolves to, LinkedIn reports it terminal or
+	// omits its account or status, or (#837) the row's result records a
+	// locationFacet key that is neither "locations" nor "profileLocations" (null,
+	// "", another word or type), with its own message. The update keeps the
+	// recorded location facet; an absent key means the default "locations".
+	// **400** for a request fault: the gate off, a targeting or geo_targets the
+	// rules refuse, a platform without the capability, or LinkedIn's definite
+	// refusal of the targeting — the response names which. **404** when LinkedIn
+	// holds no campaign with the stored id (deleted upstream), or the project has
+	// no connection for the channel. **500** when the LF system connection is
+	// missing or unusable or stored credentials cannot be decrypted. **503** when
+	// LinkedIn could not be reached or did not confirm (a 429 is never retried
+	// in-call); verify the targeting in Campaign Manager before retrying. On
+	// success the row's config snapshot records the targeting, locations and
+	// employer exclusions sent and drops targetingProfile, targetingProfiles and
+	// jobFunctions, which a custom targeting leaves unread. REDDIT (#903): send
+	// reddit_targeting INSTEAD of targeting and geo_targets (a LinkedIn campaign
+	// takes only those two, both required; a Reddit campaign only
+	// reddit_targeting; mixing them is 400). Everything above this sentence is
+	// LinkedIn's. Each named member REPLACES that member on Reddit; an absent
 	// member is left as Reddit holds it. communities and interests go to the
 	// subreddit ad group of a split create, or to the single ad group;
 	// geolocations and excluded_geolocations to every ad group the create
@@ -805,7 +843,36 @@ type Service interface {
 	// every ad group already holds are recorded without a write. On success the
 	// row's config snapshot records them in redditConfig's keys (subreddits,
 	// interests, geoTargets and subCountryGeoTargets, excludedGeoTargets and
-	// excludedSubCountryGeoTargets).
+	// excludedSubCountryGeoTargets). META (#981): send meta_targeting INSTEAD of
+	// the other platforms' members (mixing them is 400). It changes the one ad set
+	// the create recorded. Each named member REPLACES that member; an absent one
+	// is left as Meta holds it; an empty list clears it. Meta replaces an ad set's
+	// whole targeting on every update, so the ad set is read first and every other
+	// member (placements, devices, operating systems, brand safety, anything set
+	// in Ads Manager) is sent back as read, in one POST /{ad_set_id} of targeting
+	// only, never retried in-call. Meta may restart the ad set's learning phase
+	// after an audience change. custom_audiences and excluded_custom_audiences
+	// require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED,
+	// off by default (400 while off); each non-empty member also needs the flag
+	// create gates it behind. When the result restricts who is reached and the ad
+	// set has no Advantage+ audience setting, it is set to off, as at create. 400:
+	// a gate off, a member the rules refuse, a country Meta does not allow, no
+	// location left, overlapping locations, an EU location on an ad set without
+	// both DSA disclosures, an audience of another ad account, an id Meta no
+	// longer offers, on a campaign in a special ad category (#1029) any location
+	// change or targeting the category does not allow, or Meta's definite refusal.
+	// 409: the row does not record its ad account or an ad set (adopted), or
+	// records an ad set id that cannot address a Meta request; another ad account;
+	// the connection has no ad account selected or is not usable; the ad set gone
+	// or under another campaign; the campaign or ad set DELETED or ARCHIVED, or a
+	// status not reported; when interests, behaviors or work_positions are named,
+	// detailed targeting narrowed in Ads Manager; when countries, regions or
+	// cities are named, locations of a kind this service does not send; a
+	// targeting that cannot be read, or changed on Meta during the checks. 503: a
+	// read failed (nothing changed) or the write is unconfirmed (verify in Meta
+	// Ads Manager before retrying). A targeting the ad set already has is recorded
+	// without a write. On success the row's config snapshot records the members in
+	// metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -863,14 +930,14 @@ type Service interface {
 	// editable.
 	GetCampaignTargeting(context.Context, *GetCampaignTargetingPayload) (res *LinkedinCampaignTargeting, err error)
 	// Change a campaign's END DATE on its ad platform after create (#873, LinkedIn
-	// brief row L20; #903, Reddit; #925, Google Ads), then record it on the row
-	// (end_date and the config snapshot's endDate). LinkedIn, Reddit and Google
-	// Ads only: a campaign on any other platform is refused with 400. `start_date`
-	// is Google Ads only (400 on any other platform). GOOGLE ADS (#925): one
-	// campaigns:mutate of end_date_time, 23:59:59 of end_date in the ad account's
-	// time zone (customer.time_zone), as at create; with start_date, also
-	// start_date_time (00:00:00 of it), allowed only while the campaign has not
-	// started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400
+	// brief row L20; #903, Reddit; #925, Google Ads; #979, Meta), then record it
+	// on the row (end_date and the config snapshot's endDate). LinkedIn, Reddit,
+	// Google Ads and Meta only: a campaign on any other platform is refused with
+	// 400. `start_date` is Google Ads only (400 on any other platform). GOOGLE ADS
+	// (#925): one campaigns:mutate of end_date_time, 23:59:59 of end_date in the
+	// ad account's time zone (customer.time_zone), as at create; with start_date,
+	// also start_date_time (00:00:00 of it), allowed only while the campaign has
+	// not started. Behind GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400
 	// while off). 400: the gate off, not a calendar date, an end before the start,
 	// an end or new start already past in the account's time zone, or Google's
 	// definite 400 refusal. 409: the campaign is unprovisioned or still
@@ -900,49 +967,60 @@ type Service interface {
 	// budget that is unreported or not positive. 503: a write unconfirmed, a 2xx
 	// response that declares a key twice or echoes an explicitly null end_time, or
 	// any failure after a write was applied (partially applied; verify before
-	// retrying). An end every entity already has is recorded without a write. The
-	// rest of this description is LinkedIn's. A MUTATION on a live paid campaign
-	// with update-campaign-bid's ONE-WAY invariant: nothing is recorded before
-	// LinkedIn confirms; a failed row write after that answers 500 with LinkedIn
-	// holding the new end, and re-sending the same request reconciles it (a
-	// campaign already ending there is recorded without a write). `end_date` is a
-	// YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as
-	// at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's
-	// own start, which LinkedIn makes immutable, and the new end; status, budget,
-	// bidding and targeting are never sent. When the new end is later than the
-	// campaign group's end, the group's end is widened to it first (the create
-	// path's widening: it never moves a group's end earlier). A shorter end leaves
-	// the group alone. Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default
-	// (400 while off). **400** for a request fault: the gate off, an end_date that
-	// is not a calendar date, already past, or not after the campaign's start, a
-	// lifetime budget the longer flight would put under LinkedIn's $10-a-day
-	// fixed-schedule floor, a platform without the capability, or LinkedIn's
-	// definite refusal — the response names which. **409** when refused BEFORE
-	// LinkedIn is written: the project's own LinkedIn connection has no ad account
-	// selected or is not usable (inactive or otherwise; an LF system connection
-	// fault is a 500 instead), the campaign is unprovisioned or still
-	// provisioning, was adopted, does not record its ad account, belongs to
-	// another ad account than the connection now resolves to, has ended, is
-	// ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime
-	// campaign (LinkedIn runs a total plus a daily budget only on a continuous
-	// schedule, so its group's end bounds it), LinkedIn omits its account, status,
-	// start, group or a readable budget (or reports no budget), its lifetime
-	// budget is not in USD (the floor checked for a longer flight is USD-only),
-	// the group would need widening but the campaign has no end of its own (the
-	// group's end is what stops it) or LinkedIn reports the group without a name,
-	// or its campaign group ends earlier and holds another campaign that can still
-	// serve with no end of its own or one later than the group's (any budgets, a
-	// daily-only one included), whose flight widening the group would lengthen, or
-	// the campaign's own end is later than its group's end. An end the campaign
-	// already has is recorded without a write and without these campaign checks,
-	// so a retry after a confirmed change reconciles. **404** when LinkedIn holds
-	// no campaign with the stored id (deleted upstream), or the project has no
-	// connection for the channel. **500** when the LF system connection is missing
-	// or unusable or stored credentials cannot be decrypted. **503** when LinkedIn
-	// could not be reached, the campaign group could not be confirmed to cover the
-	// new end (the campaign was not modified), or the campaign write was not
-	// confirmed (sent once; a 429 is never retried in-call): verify the end date
-	// in Campaign Manager before retrying.
+	// retrying). An end every entity already has is recorded without a write. META
+	// (#979): end_time is moved on the ad set the create recorded, where the
+	// create puts the flight, as 23:59:59 UTC of end_date exactly as at create.
+	// One update carrying end_time only, never retried. Behind
+	// META_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate
+	// off, not a calendar date, past, not after the start, or Meta's definite
+	// refusal (for example a lifetime budget too small for the longer flight).
+	// 409: no recorded ad set (adopted), the ad set gone or not reported under
+	// this campaign, the campaign or the ad set DELETED or ARCHIVED, ended, or
+	// Meta omits a status or a readable start. 503: Meta could not be reached or
+	// the write is unconfirmed (verify before retrying). An end the ad set already
+	// has is recorded without a write. The rest of this description is LinkedIn's.
+	// A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY
+	// invariant: nothing is recorded before LinkedIn confirms; a failed row write
+	// after that answers 500 with LinkedIn holding the new end, and re-sending the
+	// same request reconciles it (a campaign already ending there is recorded
+	// without a write). `end_date` is a YYYY-MM-DD date; the campaign runs through
+	// 23:59:59.999 UTC of that day, as at create. Sent as one PARTIAL_UPDATE of
+	// runSchedule carrying the campaign's own start, which LinkedIn makes
+	// immutable, and the new end; status, budget, bidding and targeting are never
+	// sent. When the new end is later than the campaign group's end, the group's
+	// end is widened to it first (the create path's widening: it never moves a
+	// group's end earlier). A shorter end leaves the group alone. Behind
+	// LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off).
+	// **400** for a request fault: the gate off, an end_date that is not a
+	// calendar date, already past, or not after the campaign's start, a lifetime
+	// budget the longer flight would put under LinkedIn's $10-a-day fixed-schedule
+	// floor, a platform without the capability, or LinkedIn's definite refusal —
+	// the response names which. **409** when refused BEFORE LinkedIn is written:
+	// the project's own LinkedIn connection has no ad account selected or is not
+	// usable (inactive or otherwise; an LF system connection fault is a 500
+	// instead), the campaign is unprovisioned or still provisioning, was adopted,
+	// does not record its ad account, belongs to another ad account than the
+	// connection now resolves to, has ended, is ARCHIVED, COMPLETED or terminal on
+	// LinkedIn, is a daily-capped lifetime campaign (LinkedIn runs a total plus a
+	// daily budget only on a continuous schedule, so its group's end bounds it),
+	// LinkedIn omits its account, status, start, group or a readable budget (or
+	// reports no budget), its lifetime budget is not in USD (the floor checked for
+	// a longer flight is USD-only), the group would need widening but the campaign
+	// has no end of its own (the group's end is what stops it) or LinkedIn reports
+	// the group without a name, or its campaign group ends earlier and holds
+	// another campaign that can still serve with no end of its own or one later
+	// than the group's (any budgets, a daily-only one included), whose flight
+	// widening the group would lengthen, or the campaign's own end is later than
+	// its group's end. An end the campaign already has is recorded without a write
+	// and without these campaign checks, so a retry after a confirmed change
+	// reconciles. **404** when LinkedIn holds no campaign with the stored id
+	// (deleted upstream), or the project has no connection for the channel.
+	// **500** when the LF system connection is missing or unusable or stored
+	// credentials cannot be decrypted. **503** when LinkedIn could not be reached,
+	// the campaign group could not be confirmed to cover the new end (the campaign
+	// was not modified), or the campaign write was not confirmed (sent once; a 429
+	// is never retried in-call): verify the end date in Campaign Manager before
+	// retrying.
 	UpdateCampaignSchedule(context.Context, *UpdateCampaignSchedulePayload) (res *Campaign, err error)
 	// Pause or remove Google Ads or Microsoft Advertising keywords on one
 	// campaign. A MUTATION on a live paid campaign: pausing or removing a keyword
@@ -1142,38 +1220,62 @@ type Service interface {
 	// campaign with no keyword-targeted ad group is **409** — none is created;
 	// over Reddit's 1000 keywords on the ad group is **409**. OFF until
 	// REDDIT_KEYWORD_ADD_ENABLED and REDDIT_KEYWORD_TARGETING_WRITES_ENABLED are
-	// both "true". Any other platform is **400**. The rest of this description is
-	// X's. A MUTATION on a live paid campaign that can WIDEN delivery, guarded
-	// like the removal, all before X is mutated: the batch, the campaign's
-	// provisioning, its recorded ad account (a row that records none is refused,
-	// never assumed) and the account's match with the project's connection; then
-	// the line item is read and must report THIS campaign, and its targeting
-	// criteria are listed completely. It persists nothing, so it takes no
-	// If-Match. KEYWORDS follow the create-time rules: each is trimmed, must be
-	// 1-80 characters with no control character, and a case-insensitive repeat is
-	// dropped (first spelling kept); 1 to 20 distinct keywords per request (each
-	// is its own paced POST). THE LINE ITEM IS CAPPED AT 60 TARGETING CRITERIA,
-	// the per-create cap, counting every live criterion it already holds
-	// (locations, languages, keywords, negatives, audiences …) plus the keywords
-	// this request would send: over it is **409** with nothing sent. IDEMPOTENT: a
-	// keyword the line item already targets as a live broad keyword (compared
-	// ignoring case and repeated whitespace) is ALREADY_PRESENT, reports that
-	// criterion's id, and is not sent again. One POST per remaining keyword, in
-	// order, paced and sent ONCE (never retried on a 429), each APPLIED (+
-	// criterion id), FAILED (NOT_SENT, REJECTED) or UNCONFIRMED. A per-line-item
-	// lock shared by every replica is held from the criteria read through the last
-	// POST, so two LFX adds to one line item never both pass the cap or both send
-	// the same keyword; after an UNCONFIRMED POST it is kept a further 15 seconds.
-	// OFF until TWITTER_KEYWORD_ADD_ENABLED is "true" (answered 400 like an
-	// unsupported platform), because no positive criterion has yet been added to a
-	// live line item. **400** for a malformed batch, an unsupported platform or
-	// the gate off. **409** as for the removal (unprovisioned, a different or
-	// unrecorded ad account, an unusable connection, a line item this service did
-	// not record or X no longer reports under this campaign, unreadable
-	// targeting), the 60-criterion cap, or another LFX add to the same line item
-	// still in progress after a short wait. **503** only when no keyword got a
-	// definite answer; its MESSAGE separates a DEFINITE failure (nothing was added
-	// — retry) from an UNCONFIRMED one (read the targeting again).
+	// both "true". GOOGLE ADS (G28, #926): send `keyword_entries` ({text,
+	// match_type, cpc_bid?}) instead of `keywords`, and `ad_group_id` naming an ad
+	// group the campaign row records (optional when it records exactly one;
+	// several without one is **409**; one it does not record is **400**). The
+	// campaign must be a live SEARCH campaign (otherwise **409**; gone or REMOVED
+	// in Google Ads is **404**) and a cpc_bid needs Manual CPC bidding (otherwise
+	// **409**). Before Google is contacted, a campaign with no platform campaign
+	// id (or one that is not a Google Ads campaign id) or no recorded ad group,
+	// one that does not record the customer it was created under, and one whose
+	// project connection now resolves to another customer are each **409**. The
+	// connection is the project's own, or the LF system one it falls back to: a
+	// project connection that cannot be used as configured (including a stored
+	// account id that is not digits only) is **409**, an unusable LF system
+	// connection is **500**. The create path's keyword rules apply (1-80
+	// characters, the negative add's characters, a case-insensitive repeat of text
+	// and match type dropped, the same keyword with two bids 400). The ad group's
+	// live keywords are read first: one already there with the same match type is
+	// ALREADY_PRESENT with its criterion_id and not sent (a cpc_bid sent with it
+	// is not applied), and one there PAUSED is FAILED with error_code PAUSED, also
+	// not sent. Each other keyword is its own adGroupCriteria:mutate, sent once,
+	// in order: APPLIED (+ criterion_id), FAILED REJECTED (the next keyword is
+	// still sent), or UNCONFIRMED, after which the rest are FAILED NOT_SENT.
+	// Results carry match_type and the response carries ad_group_id. OFF until
+	// GOOGLE_ADS_KEYWORD_ADD_ENABLED is "true". Any other platform is **400**. The
+	// rest of this description is X's. A MUTATION on a live paid campaign that can
+	// WIDEN delivery, guarded like the removal, all before X is mutated: the
+	// batch, the campaign's provisioning, its recorded ad account (a row that
+	// records none is refused, never assumed) and the account's match with the
+	// project's connection; then the line item is read and must report THIS
+	// campaign, and its targeting criteria are listed completely. It persists
+	// nothing, so it takes no If-Match. KEYWORDS follow the create-time rules:
+	// each is trimmed, must be 1-80 characters with no control character, and a
+	// case-insensitive repeat is dropped (first spelling kept); 1 to 20 distinct
+	// keywords per request (each is its own paced POST). THE LINE ITEM IS CAPPED
+	// AT 60 TARGETING CRITERIA, the per-create cap, counting every live criterion
+	// it already holds (locations, languages, keywords, negatives, audiences …)
+	// plus the keywords this request would send: over it is **409** with nothing
+	// sent. IDEMPOTENT: a keyword the line item already targets as a live broad
+	// keyword (compared ignoring case and repeated whitespace) is ALREADY_PRESENT,
+	// reports that criterion's id, and is not sent again. One POST per remaining
+	// keyword, in order, paced and sent ONCE (never retried on a 429), each
+	// APPLIED (+ criterion id), FAILED (NOT_SENT, REJECTED) or UNCONFIRMED. A
+	// per-line-item lock shared by every replica is held from the criteria read
+	// through the last POST, so two LFX adds to one line item never both pass the
+	// cap or both send the same keyword; after an UNCONFIRMED POST it is kept a
+	// further 15 seconds. OFF until TWITTER_KEYWORD_ADD_ENABLED is "true"
+	// (answered 400 like an unsupported platform), because no positive criterion
+	// has yet been added to a live line item. **400** for a malformed batch, an
+	// unsupported platform or the gate off. **409** as for the removal
+	// (unprovisioned, a different or unrecorded ad account, an unusable
+	// connection, a line item this service did not record or X no longer reports
+	// under this campaign, unreadable targeting), the 60-criterion cap, or another
+	// LFX add to the same line item still in progress after a short wait. **503**
+	// only when no keyword got a definite answer; its MESSAGE separates a DEFINITE
+	// failure (nothing was added — retry) from an UNCONFIRMED one (read the
+	// targeting again).
 	AddKeywordTargeting(context.Context, *AddKeywordTargetingPayload) (res *KeywordTargetingAdditions, err error)
 	// Read the AD SETS of a Meta campaign live (LFXV2-2665): each ad set's name,
 	// configured and effective status, bid strategy and own budget, with its
@@ -1440,6 +1542,186 @@ type Service interface {
 	// while still setting (pause) or clearing (resume) the record. The 200 reports
 	// the record as `deliberately_paused`. Any platform but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
+	// Pause or resume ONE creative of a LinkedIn campaign (cs#982), the LinkedIn
+	// counterpart of toggle-reddit-ad-status. Refused with 400 before anything
+	// else unless the deployment sets LINKEDIN_ADS_CREATIVE_STATUS_ENABLED to
+	// exactly "true" (off by default until a live pause and resume are verified).
+	// A MUTATION on a live paid campaign, guarded like toggle-campaign-status:
+	// If-Match carries the campaign row's ETag (428 when missing, 412 when stale)
+	// and the campaign's write lock is held for the call. The campaign must be in
+	// a toggleable state (409 while it is still provisioning or needs
+	// reconciliation; a 'created_degraded' campaign may still be PAUSED here,
+	// never ACTIVATED), must have a platform campaign id (409 when it has none
+	// yet), and its stored LinkedIn campaign id must be valid (409 otherwise). An
+	// ADOPTED campaign is 409: its creatives are changed in Campaign Manager. A
+	// campaign recorded as created under another ad account than the connection's
+	// is 409. The creative is then READ (GET
+	// /adAccounts/{account}/creatives/{urn}) and must be reported under THIS
+	// campaign and, when LinkedIn names one, the connection's ad account (409
+	// otherwise); a creative LinkedIn reports ARCHIVED, CANCELED, PENDING_DELETION
+	// or REMOVED is 409 — all before anything is written. When the read shows the
+	// requested intendedStatus already, NOTHING is sent and the outcome is
+	// ALREADY_IN_STATE. Otherwise ONE PARTIAL_UPDATE {intendedStatus} is sent,
+	// never retried: 200 APPLIED when LinkedIn confirms it; LinkedIn refuses to
+	// pause a creative it is still reviewing, and that refusal is 409 saying so
+	// (wait for the review, or pause the campaign); a failed pre-write read or any
+	// other write LinkedIn definitely refused is 503 saying nothing was changed; a
+	// write whose outcome is unknown (a transport failure, a 5xx, a throttle) is
+	// 503 saying the change is UNCONFIRMED and the campaign's write lock is held
+	// for a cooldown. No LinkedIn connection is 404; an unusable connection or one
+	// with no ad account is 409; a problem with the LF system connection,
+	// stored-credential decryption or this service itself is 500. If the write was
+	// APPLIED but the campaign row changed or was deleted concurrently, the answer
+	// is 409 stating that the status WAS changed on LinkedIn. A DELIBERATE PAUSE
+	// SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row
+	// BEFORE it is sent (withdrawn if LinkedIn definitely refused it; kept after
+	// an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status
+	// ACTIVE then leaves the creative PAUSED while activating the others and the
+	// campaign, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE)
+	// clears the record — the Reddit and Meta levers' record rules. After any 503
+	// or 409 do not assume the record: re-read the campaign for a fresh ETag and
+	// repeat this call — its 200 reports `deliberately_paused`, and a call that
+	// finds the creative already in the requested state sends nothing to LinkedIn
+	// while still setting (pause) or clearing (resume) the record. Any platform
+	// but LinkedIn is 400.
+	ToggleLinkedinCreativeStatus(context.Context, *ToggleLinkedinCreativeStatusPayload) (res *LinkedinCreativeStatusChange, err error)
+	// Add ONE new creative to a LinkedIn campaign this service created (cs#1035,
+	// LinkedIn brief item LC2). LinkedIn cannot change an existing creative's
+	// content (only its status, name and lead form button), so new copy or a new
+	// image is a NEW creative: a dark post and a DRAFT creative built exactly as
+	// the create builds a variant (the same text normalisation, headline, intro
+	// text, description, call-to-action and name rules, the brief's registration
+	// URL with the create's UTM parameters, utm_content variant-<n> with n the
+	// campaign's creative count + 1, and a stored image or MP4 of THIS brief
+	// uploaded the create's way). Refused with 400 before anything else unless the
+	// deployment sets LINKEDIN_ADS_CREATIVE_ADD_ENABLED to exactly "true" (off by
+	// default until a paused probe confirms it). A MUTATION on a live paid
+	// campaign, guarded like toggle-linkedin-creative-status: If-Match carries the
+	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
+	// write lock is held for the call. THE NEW CREATIVE MUST MATCH THE CAMPAIGN'S
+	// FORMAT, decided before anything is created: the campaign's recorded create
+	// must be a single image / article one (or a video one, whose new creative
+	// must be a video; 409 while LINKEDIN_ADS_VIDEO_ENABLED is off); text ad,
+	// carousel, document and boost campaigns are 409. The campaign is then READ:
+	// one LinkedIn reports ARCHIVED, COMPLETED or terminal, as another type than
+	// Sponsored Content, or with a format or objective that does not match its
+	// record is 409. A lead generation campaign's creative gets the Lead Gen Form
+	// button its create recorded (call_to_action is then 400; 409 while
+	// LINKEDIN_ADS_LEAD_GEN_ENABLED is off). ADOPTED campaigns are 409. A campaign
+	// under another ad account than the connection's is 409. `activate` true sends
+	// ONE intendedStatus ACTIVE on the new creative after it is created. REPLACE:
+	// `replaces_creative_id` names a creative of this campaign to pause once the
+	// new one is ACTIVE; it needs `activate` true and
+	// LINKEDIN_ADS_CREATIVE_STATUS_ENABLED (400 otherwise), and is READ before
+	// anything is created (409 when LinkedIn reports it under another campaign, or
+	// archived, cancelled or removed). After the new creative is confirmed ACTIVE,
+	// the old one is paused exactly as toggle-linkedin-creative-status pauses it,
+	// which records the deliberate pause on the row; a failure of that pause is
+	// answered with toggle-linkedin-creative-status's status code and a message
+	// that says the new creative WAS added and is ACTIVE. So the campaign is never
+	// left with no active creative; note LinkedIn reviews the new creative before
+	// it serves. Every write is sent once and never retried. An image or video
+	// LinkedIn is still processing too close to the request's deadline is 503
+	// saying nothing was created (no write is started without time to finish it).
+	// A dark post LinkedIn definitely refused is 503 saying nothing was created. A
+	// dark post or creative whose outcome is unknown is 503 saying it may exist
+	// (no idempotency lookup: check Campaign Manager before retrying) and the
+	// write lock is held for a cooldown; a creative LinkedIn refused after its
+	// dark post exists is 503 naming the post; an ACTIVE write that failed is 503
+	// naming the new DRAFT creative (UNCONFIRMED when it may have applied). No
+	// LinkedIn connection is 404; an unusable connection or one with no ad account
+	// or org is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but LinkedIn is 400.
+	AddLinkedinCreative(context.Context, *AddLinkedinCreativePayload) (res *LinkedinCreativeAdd, err error)
+	// Archive ONE LinkedIn campaign this service created (cs#1040, LinkedIn brief
+	// item LC4): set its LinkedIn status to ARCHIVED, which LinkedIn documents as
+	// reversible (preferred over deleting; delete-campaign never touches
+	// LinkedIn). Refused with 400 before anything else unless the deployment sets
+	// LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED to exactly "true" (off by default
+	// until a paused probe confirms it). A MUTATION guarded like
+	// toggle-campaign-status: If-Match carries the campaign row's ETag (428 when
+	// missing, 412 when stale) and the campaign's write lock is held for the call.
+	// The campaign must be in a toggleable state (409 while it is still
+	// provisioning or needs reconciliation) and have a valid platform campaign id
+	// (409 otherwise). An ADOPTED campaign is 409 (archive it in Campaign
+	// Manager), as is one recorded under another ad account than the connection's.
+	// The campaign is then READ: one LinkedIn reports ACTIVE is 409 — pause it
+	// first with toggle-campaign-status, then archive it; CANCELED,
+	// PENDING_DELETION, REMOVED or no status is 409; ARCHIVED already sends
+	// NOTHING (ALREADY_IN_STATE). Otherwise (PAUSED, DRAFT, COMPLETED) ONE
+	// PARTIAL_UPDATE {status: ARCHIVED} is sent, never retried: 200 APPLIED when
+	// LinkedIn confirms it; a definite refusal is 409; a failed read is 503 saying
+	// nothing was changed; an unknown outcome is 503 UNCONFIRMED and the write
+	// lock is held for a cooldown. Once LinkedIn's read has decided to archive,
+	// the campaign row's result records linkedInArchivedAt BEFORE LinkedIn is
+	// written (the ETag changes; the row's status is unchanged): if that row write
+	// fails nothing is sent (409 when the row was modified meanwhile, 503
+	// otherwise). A refusal the read decides (ACTIVE, terminal, adopted, another
+	// account) never touches the row, so the caller's ETag stays valid. The record
+	// stays when the archive applied or its outcome is unknown, and is withdrawn
+	// when LinkedIn definitely refused the write (that refusal, like any other
+	// error, may have changed the ETag: re-read the campaign before retrying).
+	// Every success re-checks the row at the version the call left it (409 when it
+	// was modified meanwhile). While it stands, toggle-campaign-status reads
+	// LinkedIn first: ACTIVE is 409 unless LinkedIn reports a status other than
+	// ARCHIVED (resuming would un-archive it: un-archive it in Campaign Manager
+	// first), and PAUSED on a campaign LinkedIn reports ARCHIVED sends nothing. No
+	// LinkedIn connection is 404; an unusable connection or one with no ad account
+	// is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but LinkedIn is 400.
+	ArchiveLinkedinCampaign(context.Context, *ArchiveLinkedinCampaignPayload) (res *LinkedinCampaignArchive, err error)
+	// Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW
+	// promoted post the way the create authors an image post (always an IMAGE
+	// post, with this headline, call to action and image, from a stored image
+	// asset of this brief or an image URL; comments are off and no display URL is
+	// sent, whatever the original create set) and point the ad at it with ONE
+	// PATCH /ads/{id} {post_id} — plus click_url when `click_url` is supplied. The
+	// ad's previous post is not deleted, and other ads may still use it: a split
+	// create points the ads of every ad group at the same post. Refused with 400
+	// before anything else unless the deployment sets
+	// REDDIT_AD_CREATIVE_UPDATE_ENABLED to exactly "true" (off by default until a
+	// live change is verified on a paused test campaign). A MUTATION on a live
+	// paid campaign, guarded like toggle-reddit-ad-status: If-Match carries the
+	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
+	// write lock is held for the call. EVERY INPUT IS VALIDATED BEFORE ANY
+	// REQUEST, with the create path's rules (400, nothing sent): `headline` is
+	// required, at most 300 characters; `call_to_action` is one of Reddit's labels
+	// (default Learn More); exactly one of `image_url` (a public absolute http(s)
+	// URL with no embedded credentials) or `image_asset_id` (an image stored for
+	// THIS brief through upload-creative-asset, which needs the stored-asset path
+	// enabled); `click_url`, when given, is an absolute http(s) URL with a
+	// well-formed query and no embedded credentials, sent as given (no UTM
+	// parameters are added). The campaign must be in a toggleable state or
+	// 'created_degraded' (409 otherwise), must have a platform campaign id (409
+	// when it has none yet), and its stored Reddit campaign id must be valid (409
+	// otherwise). The ad must be one this service RECORDED for the campaign when
+	// it created it (the ads toggle-reddit-ad-status accepts); any other id, and
+	// anything on an ADOPTED campaign (which records none), is 409 with nothing
+	// sent. A campaign recorded as created under another ad account than the
+	// connection's is 409. The ad is then READ (GET /ads/{id}) and must be
+	// reported under the connection's ad account, THIS campaign and the ad group
+	// the campaign records it in (409 otherwise); an ad Reddit reports ARCHIVED or
+	// DELETED is 409. Without `click_url` the new post points at the ad's current
+	// click URL, and an ad that reports none usable is 400 — all before anything
+	// is written. Then the post is authored and the ad PATCHed: 200 when Reddit
+	// confirms the PATCH. A post Reddit definitely refused is 503 saying nothing
+	// was changed. A post whose creation is unconfirmed is 503 saying a post MAY
+	// exist and the ad was not changed. A PATCH Reddit refused after the post was
+	// authored is 503 naming the new post, which exists attached to no ad, and
+	// saying the ad STILL SHOWS its old post; a PATCH whose outcome is unknown is
+	// 503 naming the new post and saying the ad may show either — read the ad in
+	// Reddit Ads Manager before retrying — and the campaign's write lock is held
+	// for a cooldown. A retry after any of these authors another post. When the
+	// campaign row records the ad's post (`variantAds` of a one-ad-per-variant
+	// create), that record is updated to the new post and the ETag changes; if
+	// that write fails the answer is 409 (row changed or deleted concurrently) or
+	// 503, both stating that the creative WAS changed on Reddit; when the database
+	// did not confirm the write, the 503 says the record and the ETag may or may
+	// not have changed, so read the campaign for a fresh ETag before changing it
+	// again. No Reddit connection is 404; an unusable connection or one with no ad
+	// account is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but Reddit is 400.
+	ChangeRedditAdCreative(context.Context, *ChangeRedditAdCreativePayload) (res *RedditAdCreativeChange, err error)
 	// Delete a campaign (soft delete, requires If-Match). LOCAL ONLY: this removes
 	// the campaign from this service and frees its (brief, platform) slot so the
 	// brief can be re-dispatched to that platform. It does NOT delete, pause, or
@@ -1533,12 +1815,20 @@ type Service interface {
 	// sends in HubSpot. 409 unless approved at config_version.
 	StageEmailConfiguration(context.Context, *StageEmailConfigurationPayload) (res *EmailConfigStaged, err error)
 	// Read a LinkedIn campaign's delivery PER CREATIVE (#917): impressions,
-	// clicks, CTR, spend, conversions, leads and lead form opens, over the same
-	// trailing `days` window as the account monitor (UTC days, today included),
-	// live from LinkedIn's Ad Analytics API with one pivot=CREATIVE request
-	// filtered by this campaign and its ad account, projecting the account
-	// monitor's own metrics. A pure read: nothing is persisted and nothing but the
-	// read is sent to LinkedIn, so it has no feature flag. LinkedIn only: a
+	// clicks, CTR, spend, conversions, leads, lead form opens and engagement
+	// (video, landing page, document and total engagement counts, reach and
+	// frequency; #931), over the same trailing `days` window as the account
+	// monitor (UTC days, today included), or the UTC days start_date..end_date
+	// when both are given (#984; at most 6 months back, and reach is then read
+	// only for a range of up to 92 days), live from LinkedIn's Ad Analytics API
+	// with one pivot=CREATIVE request filtered by this campaign and its ad
+	// account, projecting the account monitor's own metrics. A pure read: nothing
+	// is persisted and nothing but the read is sent to LinkedIn, so the read
+	// itself has no feature flag; engagement.reach and engagement.frequency come
+	// from one more best-effort call made only where the deployment sets
+	// LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise;
+	// engagement.member_follows and engagement.member_profile_clicks (#1008)
+	// likewise, behind LINKEDIN_ADS_MEMBER_METRICS_ENABLED. LinkedIn only: a
 	// campaign on any other platform is **400**. **409** when the campaign is not
 	// provisioned, does not record the ad account it was created under, belongs to
 	// another ad account than the connection, or the connection has no ad account
@@ -1549,6 +1839,410 @@ type Service interface {
 	// creative, more than one, or one twice, a null or negative count or clicks
 	// without impressions, a next page, or 15,000 elements).
 	GetCampaignCreativePerformance(context.Context, *GetCampaignCreativePerformancePayload) (res *CampaignCreativePerformance, err error)
+	// Read the SEARCH TERMS of one Google Ads campaign (#935, row G21): the
+	// queries that triggered its ads, each (except on Performance Max) with its ad
+	// group, Google's targeting status (already a keyword, already excluded, both
+	// or neither), impressions, clicks, cost and conversions, over the same
+	// trailing `days` window as the account monitor (UTC days, today included).
+	// One GAQL search_term_view query filtered on the campaign's Google id, after
+	// a check that Google still holds the campaign ENABLED or PAUSED. A
+	// Performance Max campaign is read from campaign_search_term_view instead
+	// (#1022): its rows have no ad group and no status, which `missing_fields`
+	// names. Every returned row must name this campaign, because the Google Ads
+	// customer is shared across foundations. A pure read: nothing is persisted and
+	// nothing but the read is sent to Google, so there is no feature flag. To stop
+	// the campaign serving on a term, add it with add-negative-keywords. Google
+	// Ads only: a campaign on any other platform is **400**. **409** when the
+	// campaign is not provisioned, does not record the customer it was created
+	// under (re-dispatch), belongs to a different customer than the project's
+	// connection, or the connection has no ad account selected or is not usable.
+	// **404** with no connection, or when Google holds no ENABLED or PAUSED
+	// campaign with this id. **500** when the LF system connection is missing or
+	// unusable or credentials cannot be decrypted. **503** when Google could not
+	// be read or its answer could not be trusted (a campaign with no channel type,
+	// a row for another campaign, a row missing its term or a canonical ad group
+	// id, the same term twice in one ad group or twice in a Performance Max
+	// campaign, or an unreadable or negative metric).
+	GetCampaignSearchTerms(context.Context, *GetCampaignSearchTermsPayload) (res *CampaignSearchTerms, err error)
+	// Read a LinkedIn campaign's conversions PER CONVERSION RULE (#938):
+	// conversions, post-click and post-view conversions and conversion value for
+	// each rule, with the rule's name, over the same trailing `days` window as the
+	// account monitor (UTC days, today included), or the UTC days
+	// start_date..end_date when both are given (#984; at most 6 months back), live
+	// from LinkedIn's Ad Analytics API with one pivot=CONVERSION request filtered
+	// by this campaign and its ad account. Rule names come from one best-effort
+	// read of the ad account's conversion rules and the currency from the ad
+	// account; neither failing fails the read. A pure read: nothing is persisted
+	// and nothing but the reads is sent to LinkedIn, so it has no feature flag.
+	// LinkedIn only: a campaign on any other platform is **400**. **409** when the
+	// campaign is not provisioned, does not record the ad account it was created
+	// under, belongs to another ad account than the connection, or the connection
+	// has no ad account selected or is not usable. **404** when the project has no
+	// connection for the channel. **500** when the LF system connection is missing
+	// or unusable or credentials cannot be decrypted. **503** when LinkedIn could
+	// not be read or its answer could not be trusted (a repeated key, an element
+	// naming no conversion rule, more than one, or one twice, a count that is not
+	// a whole non-negative number, a next page, or 15,000 elements).
+	GetCampaignConversionPerformance(context.Context, *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error)
+	// Read a LinkedIn or Meta campaign's delivery PER DAY (#984, #1009), the daily
+	// trend: impressions, clicks, CTR, spend, conversions, leads and lead form
+	// opens for each day, over the trailing `days` (today, UTC, included) or the
+	// days start_date..end_date. **LinkedIn**: live from the Ad Analytics API with
+	// one pivot=CAMPAIGN, timeGranularity=DAILY request filtered by this campaign
+	// and its ad account. LinkedIn keeps daily data for 6 months, so a start on or
+	// before the same day 6 months ago is refused (400), as are the other range
+	// refusals of the creative and conversion reads. **Meta** (#1009): live from
+	// the Insights API with time_range and time_increment=1 on the campaign; the
+	// days are the ad account's own (its time zone), a range may be a single day,
+	// and a start on or before the same day 37 months ago is refused (400). A pure
+	// read: nothing is persisted and nothing but the read is sent to the platform,
+	// so it has no feature flag. A campaign on any other platform is **400**.
+	// **409** when the campaign is not provisioned, does not record the ad account
+	// it was created under, belongs to another ad account than the connection,
+	// when its stored platform campaign id is not a valid Meta campaign id or Meta
+	// reports the campaign under another ad account (re-dispatch it), or the
+	// connection has no ad account selected or is not usable. **404** when the
+	// project has no connection for the channel. **500** when the LF system
+	// connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when the platform could not be read or its answer could not be
+	// trusted (a repeated key, an element naming another campaign or none, a day
+	// outside the window, not a single day, or twice, a null or negative count; on
+	// LinkedIn also clicks without impressions, a next page, or 15,000 elements:
+	// LinkedIn caps a response there with no paging, so a cut-off answer is
+	// refused rather than returned in part).
+	GetCampaignDailyPerformance(context.Context, *GetCampaignDailyPerformancePayload) (res *CampaignDailyPerformance, err error)
+	// Read a Google Ads campaign's BID STRATEGY and target (G27, #954): Google's
+	// bidding_strategy_type, the create path's name for it, the target CPA or
+	// ROAS, whether a portfolio strategy governs it, and the strategies
+	// update-google-bid-strategy accepts on its channel. One GAQL read; nothing is
+	// persisted and nothing is written, so there is no feature flag. Google Ads
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleBidStrategy(context.Context, *GetGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error)
+	// Change a live Google Ads campaign's BID STRATEGY and/or its target (G27,
+	// #954) in ONE campaigns:mutate that writes the strategy field and nothing
+	// else. The strategies and targets are the create path's
+	// (googleAdsConfig.biddingStrategy, targetCpa, targetRoas) for the campaign's
+	// channel, which is read from Google: Search takes all six; Display all but
+	// manual-cpc; Performance Max the four conversion strategies; Demand Gen
+	// maximize-clicks, maximize-conversions, target-cpa and
+	// maximize-conversion-value (no target ROAS); Video maximize-conversions and
+	// target-cpa. target-cpa and target-roas REQUIRE their target, a target on a
+	// strategy that carries none is refused, and the bounds are the create path's
+	// (target CPA 0.01 to 1000000 in the account currency, target ROAS 0.01 to
+	// 1000 as a ratio). A maximize-conversions or maximize-conversion-value change
+	// with no target clears the campaign's target. An ad group's stored CPC bid is
+	// left as it is (Google bids it only under manual-cpc; set it with
+	// update-campaign-bid). A campaign already bidding exactly as asked is
+	// answered with no write; otherwise the campaign is read again after the write
+	// and that read is returned. Nothing is persisted on the campaign row. **400**
+	// for a request fault: an unknown strategy or one the channel does not take, a
+	// missing, misplaced or out-of-range target, Google's definite refusal, or
+	// while GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **409** also when the campaign was not created by this service
+	// (it was adopted, or its row records no budget this service made), is REMOVED
+	// in Google Ads, is on a portfolio strategy, or Google did not report its
+	// status or channel; nothing was changed. **503** when the change is
+	// unconfirmed, including when the read after the write does not show the
+	// change: read the strategy again before retrying. Google Ads only: a campaign
+	// on any other platform is **400**. **409** when the campaign is not
+	// provisioned, its recorded Google id cannot address a request, it does not
+	// record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	UpdateGoogleBidStrategy(context.Context, *UpdateGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error)
+	// List a Google Ads campaign's ADS (C17, #1021): each ad's id, type and
+	// status, its ad group's id, name and status, and whether this service holds a
+	// deliberate pause of it. One campaign read and one ad_group_ad read; nothing
+	// is written, so there is no feature flag. The ETag is the campaign row's, for
+	// toggle-google-ad-status. Google Ads only: any other platform is **400**.
+	// **409** when the campaign is not provisioned, its recorded Google id cannot
+	// address a request, it does not record the customer it was created under
+	// (re-dispatch), or it belongs to a different customer than the project's
+	// connection; an unusable connection or one with no ad account is 409. **404**
+	// with no connection, or when Google holds no campaign with this id. **500**
+	// when the LF system connection is missing or unusable or credentials cannot
+	// be decrypted. **503** when Google could not be read.
+	ListGoogleAds(context.Context, *ListGoogleAdsPayload) (res *GoogleCampaignAds, err error)
+	// Pause or resume ONE ad of a Google Ads campaign (C17 step 1, G31, #1021),
+	// the Google counterpart of toggle-linkedin-creative-status. Refused with 400
+	// before anything else unless the deployment sets GOOGLE_ADS_AD_STATUS_ENABLED
+	// to exactly "true". A MUTATION on a live paid campaign, guarded like
+	// toggle-campaign-status: If-Match carries the campaign row's ETag (428 when
+	// missing, 412 when stale) and the campaign's write lock is held for the call.
+	// The campaign must be in a toggleable state (409 while provisioning or
+	// needing reconciliation; a 'created_degraded' campaign may still be PAUSED
+	// here, never ACTIVATED) and must have been created by this service (409 for
+	// an adopted campaign or one with no recorded budget: its ads are changed in
+	// Google Ads). The campaign and its ads are then READ: a REMOVED or
+	// Performance Max campaign (which has no ads) is 409, the ad must be listed
+	// under the named ad group of this campaign (409 otherwise), and a REMOVED ad
+	// or ad group is 409 — all before anything is written. When the read shows the
+	// requested status already, NOTHING is sent and the outcome is
+	// ALREADY_IN_STATE. Otherwise ONE adGroupAds:mutate of the ad's status is
+	// sent: 200 APPLIED when Google confirms it; Google's definite refusal or a
+	// failed read is 503 saying nothing was changed; a write whose outcome is
+	// unknown is 503 saying the change is UNCONFIRMED and the campaign's write
+	// lock is held for a cooldown. The 200 says whether the ad group is left with
+	// no active ad (ad_group_left_without_active_ad, with a warning sentence);
+	// pausing the last active ad is allowed, not refused. A DELIBERATE PAUSE
+	// SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row
+	// BEFORE it is sent (withdrawn if Google definitely refused it; kept after an
+	// UNCONFIRMED outcome), toggle-campaign-status ACTIVE then leaves the ad
+	// PAUSED, and only a CONFIRMED resume here clears the record. After any 503 or
+	// 409 re-read list-google-ads (deliberately_paused, fresh ETag) and repeat
+	// this call. Google Ads only: any other platform is **400**. **409** when the
+	// campaign is not provisioned, its recorded Google id cannot address a
+	// request, it does not record the customer it was created under (re-dispatch),
+	// or it belongs to a different customer than the project's connection; an
+	// unusable connection or one with no ad account is 409. **404** with no
+	// connection, or when Google holds no campaign with this id. **500** when the
+	// LF system connection is missing or unusable or credentials cannot be
+	// decrypted. **503** when Google could not be read.
+	ToggleGoogleAdStatus(context.Context, *ToggleGoogleAdStatusPayload) (res *GoogleAdStatusChange, err error)
+	// Read a Google Ads campaign's LOCATIONS (C18 / G30, #1060): its targeted and
+	// excluded geo target constants, how many radius targets it holds, and whether
+	// update-google-locations accepts it. Demand Gen is **409** (its locations sit
+	// on its ad groups, which this read does not cover). Two GAQL reads; nothing
+	// is persisted and nothing is written, so there is no feature flag. Google Ads
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleLocations(context.Context, *GetGoogleLocationsPayload) (res *GoogleLocations, err error)
+	// Set a live Google Ads campaign's LOCATIONS (C18 / G30, #1060). geo_targets
+	// is the full new targeted list and excluded_geo_targets, when sent, the full
+	// new excluded list (leave it out to keep the current exclusions; send
+	// clear_excluded_geo_targets true, or [] over raw HTTP, to clear them).
+	// Entries follow the create path (googleAdsConfig.geoTargets): ISO country
+	// codes from its map or numeric geo target constant ids, at most 500 per list,
+	// never one place both targeted and excluded. The current criteria are read,
+	// and what to remove and what to create are sent in ONE atomic
+	// campaignCriteria:mutate. Search, Display, Performance Max and Video only.
+	// Languages, radius targets and the presence setting are left as they are. A
+	// campaign already targeting exactly as asked is answered with no write;
+	// otherwise the locations are read again after the write and that read is
+	// returned. Nothing is persisted on the campaign row. **400** for a request
+	// fault: an unknown country code or malformed id, a place both targeted and
+	// excluded, a change that would leave the campaign with no location (no
+	// targeted location and no radius target), Google's definite refusal, or while
+	// GOOGLE_ADS_LOCATION_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **409** also when the campaign was not created by this service,
+	// is REMOVED in Google Ads, is Demand Gen (its locations sit on its ad
+	// groups), is a channel this service does not create, holds a location
+	// criterion that is not ENABLED, or Google did not report its status or
+	// channel; nothing was changed. Also **409** while another write to the
+	// campaign is in progress (retry). **503** when the change is unconfirmed,
+	// including when the read after the write does not show it: read the locations
+	// again before retrying. Google Ads only: a campaign on any other platform is
+	// **400**. **409** when the campaign is not provisioned, its recorded Google
+	// id cannot address a request, it does not record the customer it was created
+	// under (re-dispatch), it belongs to a different customer than the project's
+	// connection, or the connection has no ad account selected or is not usable.
+	// **404** with no connection, or when Google holds no campaign with this id.
+	// **500** when the LF system connection is missing or unusable or credentials
+	// cannot be decrypted. **503** when Google could not be read or its answer
+	// could not be trusted.
+	UpdateGoogleLocations(context.Context, *UpdateGoogleLocationsPayload) (res *GoogleLocations, err error)
+	// Read a Google Ads campaign's campaign-level SITELINKS, CALLOUTS and
+	// STRUCTURED SNIPPETS (C19 / G32, #1069), and which of them
+	// update-google-campaign-assets accepts. Two GAQL reads; nothing is persisted
+	// and nothing is written, so there is no feature flag. Google Ads only: a
+	// campaign on any other platform is **400**. **409** when the campaign is not
+	// provisioned, its recorded Google id cannot address a request, it does not
+	// record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleCampaignAssets(context.Context, *GetGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error)
+	// Set a live Google Ads campaign's campaign-level SITELINKS, CALLOUTS and/or
+	// STRUCTURED SNIPPETS (C19 / G32, #1069). Each of sitelinks, callouts and
+	// structured_snippets, when sent, is the full new list of that type; a type
+	// left out (or null) is kept as it is; a type named in clear has every link
+	// removed (use it rather than an empty list from a generated client, which
+	// drops one). At least one type must be named. The full new list of each type
+	// follows the create path (googleAdsConfig.sitelinks, callouts,
+	// structuredSnippets): at most 20 sitelinks and 20 callouts and 10 snippets,
+	// the text limits, no duplicates, and the channel's types (Search and
+	// Performance Max all three, Demand Gen sitelinks only). Google treats this
+	// content as fixed, so a changed entry is a new asset and link and the old
+	// link's removal, all in ONE atomic googleAds:mutate with the new links first.
+	// Unchanged entries are kept; links Google created itself are never removed. A
+	// campaign already holding exactly what was asked is answered with no write;
+	// otherwise the links are read again after the write and that read is
+	// returned. Nothing is persisted on the campaign row. **400** for a request
+	// fault: a type this channel does not take, a list or entry the create path
+	// refuses, a type both sent and cleared, nothing named, Google's definite
+	// refusal, or while GOOGLE_ADS_ASSET_UPDATE_ENABLED is not "true" (before
+	// Google is contacted). **409** also when the campaign was not created by this
+	// service, is REMOVED in Google Ads, is a channel that takes none of these
+	// types, holds a paused link of a type being changed, or Google did not report
+	// its status or channel; nothing was changed. Also **409** while another write
+	// to the campaign is in progress (retry). **503** when the change is
+	// unconfirmed, including when the read after the write does not show it: read
+	// the assets again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, its
+	// recorded Google id cannot address a request, it does not record the customer
+	// it was created under (re-dispatch), it belongs to a different customer than
+	// the project's connection, or the connection has no ad account selected or is
+	// not usable. **404** with no connection, or when Google holds no campaign
+	// with this id. **500** when the LF system connection is missing or unusable
+	// or credentials cannot be decrypted. **503** when Google could not be read or
+	// its answer could not be trusted.
+	UpdateGoogleCampaignAssets(context.Context, *UpdateGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error)
+	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
+	// row G20): per conversion action its id and name, conversions, all
+	// conversions and conversion value, plus the campaign's view-through
+	// conversions (Google cannot segment those by action, so they are
+	// campaign-level), over the same trailing `days` window as the account monitor
+	// (UTC days, today included). After a check that Google still holds the
+	// campaign ENABLED or PAUSED, one GAQL query on `campaign` segmented by
+	// segments.conversion_action and one unsegmented query for view-through
+	// conversions, both filtered on the campaign's Google id. Every returned row
+	// must name this campaign, because the Google Ads customer is shared across
+	// foundations. A pure read: nothing is persisted and nothing but the reads is
+	// sent to Google, so there is no feature flag. Google Ads only: a campaign on
+	// any other platform is **400**. **409** when the campaign is not provisioned,
+	// does not record the customer it was created under (re-dispatch), belongs to
+	// a different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF
+	// system connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// row for another campaign, a row missing a canonical conversion action, the
+	// same action twice, more than one view-through row, or an unreadable or
+	// negative metric).
+	GetCampaignConversionsByAction(context.Context, *GetCampaignConversionsByActionPayload) (res *CampaignConversionsByAction, err error)
+	// Read the RESULTS BY CHANNEL of one Google Ads Performance Max or Demand Gen
+	// campaign (#1026): per Google network (segments.ad_network_type: Search,
+	// Search partners, Display, YouTube, Discover, Gmail, Maps, Google TV,
+	// Cross-network and so on) its impressions, clicks, cost and conversions, over
+	// the same trailing `days` window as the account monitor (UTC days, today
+	// included). After a check that Google still holds the campaign ENABLED or
+	// PAUSED and reads its type, one GAQL query on `campaign` segmented by
+	// segments.ad_network_type and filtered on the campaign's Google id. Every
+	// returned row must name this campaign, because the Google Ads customer is
+	// shared across foundations. A pure read: nothing is persisted and nothing but
+	// the reads is sent to Google, so there is no feature flag. **400** for a
+	// campaign on any other platform, or one Google holds as a type other than
+	// Performance Max or Demand Gen. **409** when the campaign is not provisioned,
+	// does not record the customer it was created under (re-dispatch), belongs to
+	// a different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF
+	// system connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// campaign with no type, a row for another campaign, the same network twice,
+	// more than 50 rows, or an unreadable or negative metric).
+	GetCampaignResultsByChannel(context.Context, *GetCampaignResultsByChannelPayload) (res *CampaignResultsByChannel, err error)
+	// Read the RESULTS PER ASSET of one Google Ads Search, Demand Gen or
+	// Performance Max campaign (#1034, C22): each headline, description, image,
+	// logo and video with its slot, impressions, clicks, cost and conversions over
+	// the same trailing `days` window as the account monitor (UTC days, today
+	// included). Search and Demand Gen are read from ad_group_ad_asset_view (per
+	// ad, with Google's performance label, pin and enabled flag); Performance Max
+	// from asset_group_asset (per asset group, with its status; no performance
+	// label, ad or pin, which `missing_fields` names). Ad Strength is
+	// get-campaign-ad-strength's. Every returned row must name this campaign,
+	// because the Google Ads customer is shared across foundations. A pure read:
+	// nothing is persisted and nothing but the reads is sent to Google, so there
+	// is no feature flag. **400** for a campaign on any other platform, a Display
+	// campaign (Google does not report responsive display ads per asset) or
+	// another type. **409** when the campaign is not provisioned, does not record
+	// the customer it was created under (re-dispatch), belongs to a different
+	// customer than the project's connection, or the connection has no ad account
+	// selected or is not usable. **404** with no connection, or when Google holds
+	// no ENABLED or PAUSED campaign with this id. **500** when the LF system
+	// connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// campaign with no type, a row for another campaign, a row without canonical
+	// ids, the same asset twice in one slot, or an unreadable or negative metric).
+	GetCampaignAssetResults(context.Context, *GetCampaignAssetResultsPayload) (res *CampaignAssetResults, err error)
+	// Read the PLACEMENTS of one Google Ads Display, Demand Gen or Performance Max
+	// campaign (#1028, C21): where its ads were shown (sites, apps, YouTube videos
+	// and channels), over the same trailing `days` window as the account monitor
+	// (UTC days, today included). After a check that Google still holds the
+	// campaign ENABLED or PAUSED and reads its type, one GAQL query on
+	// detail_placement_view (Display, Demand Gen: per ad group, with impressions,
+	// clicks, cost and conversions) or performance_max_placement_view (Performance
+	// Max: impressions only, which `missing_fields` names), filtered on the
+	// campaign's Google id. Every returned row must name this campaign, because
+	// the Google Ads customer is shared across foundations. A pure read: nothing
+	// is persisted and nothing but the reads is sent to Google, so there is no
+	// feature flag. **400** for a campaign on any other platform, or one Google
+	// holds as another type. **409** when the campaign is not provisioned, does
+	// not record the customer it was created under (re-dispatch), belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF
+	// system connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// campaign with no type, a row for another campaign, a row with no placement
+	// or no canonical ad group id, the same placement twice in one ad group, or an
+	// unreadable or negative metric).
+	GetCampaignPlacements(context.Context, *GetCampaignPlacementsPayload) (res *CampaignPlacements, err error)
+	// Read the negatives of a Google Ads campaign this service created (G29,
+	// #955): its campaign-level negative keyword criteria and the shared negative
+	// keyword lists attached to it, read live from GAQL and never persisted.
+	// Provenance fails closed and the campaign's customer must match the project's
+	// connection before Google is read; every row must name this campaign. A pure
+	// read, so no flag. It does not check that the campaign still exists or is not
+	// REMOVED in Google Ads: a campaign id Google returns no rows for reads as
+	// empty lists, not an error. Any other platform is **400**. **409** when the
+	// campaign is unprovisioned, does not record which customer it was created
+	// under (re-dispatch), belongs to a different customer than the project's
+	// connection, or the connection is unusable. **404** with no connection.
+	// **500** when the LF system connection is unusable. **503** when Google could
+	// not be read or its answer could not be trusted.
+	GetGoogleCampaignNegatives(context.Context, *GetGoogleCampaignNegativesPayload) (res *GoogleCampaignNegatives, err error)
+	// Remove negative keyword criteria from a live Google Ads campaign this
+	// service created (G29, #955). A MUTATION that WIDENS delivery, so OFF until
+	// GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before
+	// Google is contacted). Guards, all before the mutate: the batch (1 to 60
+	// distinct criterion ids), provisioning, provenance (fails closed), the
+	// customer against the project's connection, then a read of the campaign's
+	// live negatives: every id must be a negative KEYWORD criterion of THIS
+	// campaign, or the request is **400** with nothing removed. One
+	// campaignCriteria:mutate of REMOVE operations, sent once and atomic, so every
+	// item shares one outcome: APPLIED, FAILED (REJECTED or NOT_SENT) or
+	// UNCONFIRMED. Persists nothing, so no If-Match. **409** as for the read.
+	// **503** when the read failed, or when the outcome is unconfirmed (read the
+	// negatives again before retrying).
+	RemoveGoogleNegativeKeywords(context.Context, *RemoveGoogleNegativeKeywordsPayload) (res *GoogleNegativeKeywordRemovals, err error)
+	// Attach or detach shared negative keyword lists on a live Google Ads campaign
+	// this service created (G29, #955). OFF until
+	// GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is "true" (off is **400** before
+	// Google is contacted). The lists live on the Google Ads customer every
+	// foundation shares, so, as at create, the caller must hold
+	// global_marketing_ops on the project (**403**; **503** when that cannot be
+	// checked). Guards, all before the mutate: the lists (each customers/{this
+	// customer}/sharedSets/{id}, no list twice, at least one in all, at most 20
+	// each way), provisioning, provenance (fails closed), the customer against the
+	// project's connection, then reads: an attached list must be an ENABLED
+	// NEGATIVE_KEYWORDS shared set of the customer, and a detached list must be
+	// attached to THIS campaign, or the request is **400** with nothing changed.
+	// An attach of a list already attached is ALREADY_PRESENT and not sent. More
+	// than 20 lists on the campaign afterwards is **409**. One
+	// campaignSharedSets:mutate carrying every create and remove, sent once and
+	// atomic, so every sent item shares one outcome. Persists nothing, so no
+	// If-Match. **409** otherwise as for the read. **503** when a read failed, or
+	// when the outcome is unconfirmed (read the negatives again before retrying).
+	ChangeGoogleSharedNegativeLists(context.Context, *ChangeGoogleSharedNegativeListsPayload) (res *GoogleSharedNegativeListChanges, err error)
 }
 
 // Auther defines the authorization functions to be implemented by the service.
@@ -1571,7 +2265,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [57]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance"}
+var MethodNames = [79]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -1644,9 +2338,65 @@ type AddKeywordTargetingPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
-	// The keywords to add (broad keywords on X): 1-80 characters each after
-	// trimming, no control character.
+	// X and Reddit: the keywords to add (broad keywords on X): 1-80 characters
+	// each after trimming, no control character. Required there; refused on Google
+	// Ads, which takes keyword_entries. No schema minimum: the field is absent on
+	// Google Ads, so the 1-20 rule is the service's.
 	Keywords []string
+	// Google Ads only (G28): the keywords to add, each with its match type and
+	// optional CPC bid. Required there; refused on X and Reddit. No schema
+	// minimum: the field is absent on X and Reddit, so the 1-20 rule is the
+	// service's.
+	KeywordEntries []*KeywordAdditionInput
+	// Google Ads only (G28): the ad group to add to, one this service created for
+	// the campaign. Optional when the campaign records exactly one ad group.
+	AdGroupID *string
+}
+
+// AddLinkedinCreativePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service add-linkedin-creative method.
+type AddLinkedinCreativePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// The post commentary: required, cut to 600 characters after normalisation, as
+	// at create.
+	IntroText string
+	// The headline: required, cut to 200 characters after normalisation, as at
+	// create.
+	Headline string
+	// Optional article description (not on a video), cut to 300 characters.
+	Description *string
+	// Optional call-to-action label, one of the create's. Not on a lead generation
+	// campaign.
+	CallToAction *string
+	// Optional creative name; default "<event> | variant-<n>".
+	Name *string
+	// Optional image stored for THIS brief (upload-creative-asset), uploaded as
+	// the article thumbnail. Not on a video campaign.
+	ImageAssetID *string
+	// The MP4 stored for THIS brief: required on a video campaign, refused on any
+	// other.
+	VideoAssetID *string
+	// Optional PNG or JPEG stored for THIS brief, uploaded as the new video's
+	// custom thumbnail (#1059), checked as variants[].thumbnailAssetId is at
+	// create: only with video_asset_id, not the video itself, and refused with a
+	// 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is
+	// off. Absent, LinkedIn picks the thumbnail.
+	ThumbnailAssetID *string
+	// Send intendedStatus ACTIVE on the new creative once it exists. Default
+	// false: it stays DRAFT (a later campaign resume activates it).
+	Activate bool
+	// Optional LinkedIn creative id of this campaign to pause once the new
+	// creative is ACTIVE.
+	ReplacesCreativeID *string
 }
 
 // AddNegativeKeywordsPayload is the payload type of the
@@ -1748,6 +2498,71 @@ type ApproveEmailConfigurationPayload struct {
 	// The configuration version the caller read; a different current version is
 	// refused with 409
 	ConfigVersion int64
+}
+
+// ArchiveLinkedinCampaignPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign method.
+type ArchiveLinkedinCampaignPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+}
+
+type AssetResultRow struct {
+	// Google's asset id
+	AssetID string
+	// Google's AssetType as sent (TEXT, IMAGE, YOUTUBE_VIDEO, ...). An open set.
+	AssetType string
+	// The slot the asset serves in, Google's AssetFieldType as sent (HEADLINE,
+	// DESCRIPTION, LONG_HEADLINE, MARKETING_IMAGE, LOGO, YOUTUBE_VIDEO,
+	// BUSINESS_NAME, ...). An open set.
+	FieldType string
+	// The text of a text asset. ABSENT for other assets.
+	Text *string
+	// The asset's name. ABSENT when Google returned none.
+	Name *string
+	// The full-size URL of an image asset. ABSENT for other assets.
+	ImageURL *string
+	// The video id of a YouTube video asset. ABSENT for other assets.
+	YoutubeVideoID *string
+	// Google's id of the ad group. ABSENT on Performance Max rows (named in
+	// `missing_fields`).
+	AdGroupID *string
+	// Google's id of the ad the asset serves in. ABSENT on Performance Max rows.
+	AdID *string
+	// Google's id of the Performance Max asset group. ABSENT on Search and Demand
+	// Gen rows.
+	AssetGroupID *string
+	// Google's performance label for the asset in this ad (BEST, GOOD, LOW,
+	// LEARNING, PENDING, NOT_APPLICABLE, UNKNOWN, UNSPECIFIED; an open set).
+	// ABSENT on Performance Max rows: asset_group_asset has none at v26.
+	PerformanceLabel *string
+	// Where the asset is pinned (Google's ServedAssetFieldType, e.g. HEADLINE_1).
+	// ABSENT when it is not pinned, and on Performance Max rows.
+	PinnedField *string
+	// Whether the asset is enabled in this ad. ABSENT on Performance Max rows (see
+	// `status`).
+	Enabled *bool
+	// The asset's status in the asset group (ENABLED, PAUSED, ...). Performance
+	// Max only.
+	Status *string
+	// Impressions over the window
+	Impressions int64
+	// Clicks over the window
+	Clicks int64
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`
+	CostMicros int64
+	// Google's conversions over the window. Fractional under data-driven
+	// attribution.
+	Conversions float64
 }
 
 type BadRequestError struct {
@@ -1907,11 +2722,13 @@ type Campaign struct {
 	// `bidding` object is recorded as `manual` (that bid is a manual starting
 	// bid), so this does not always echo an explicit `bidding.strategy`:
 	// `automatic` (the default — the platform sets every bid) or `manual` (a
-	// manual max cost-per-click bid the update-campaign-bid endpoint can change).
-	// A record of the request, not an observation: an operator may switch the
-	// strategy in the ad platform afterwards. ABSENT when not recorded — a
-	// campaign created before this field existed, an adopted campaign, or a Google
-	// Ads or email campaign — never read as `automatic`.
+	// manual max cost-per-click bid the update-campaign-bid endpoint can change; a
+	// Reddit manual CPM or CPV15 bid, #943, is recorded `manual` with no
+	// max_cpc_bid and cannot be changed there). A record of the request, not an
+	// observation: an operator may switch the strategy in the ad platform
+	// afterwards. ABSENT when not recorded — a campaign created before this field
+	// existed, an adopted campaign, or a Google Ads or email campaign — never read
+	// as `automatic`.
 	BiddingStrategy *string
 	// The manual max cost-per-click bid this service most recently set, in the
 	// currency the provider expects: the ad account's own currency for Microsoft
@@ -1988,6 +2805,111 @@ type CampaignAdStrength struct {
 	Truncated bool
 }
 
+// CampaignAssetResults is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results method.
+type CampaignAssetResults struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string
+	// The Google view read: ad_group_ad_asset_view (Search, Demand Gen; one row
+	// per ad, asset and slot) or asset_group_asset (Performance Max; one row per
+	// asset group, asset and slot).
+	Source string
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. [asset_group_id, status] for
+	// ad_group_ad_asset_view; [ad_group_id, ad_id, performance_label,
+	// pinned_field, enabled] for asset_group_asset.
+	MissingFields []string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// The campaign's assets with activity in the window, by impressions
+	// descending; at most 200. Empty when nothing served.
+	Assets []*AssetResultRow
+	// True when the campaign had more than 200 rows in the window; `assets` holds
+	// the 200 with the most impressions.
+	Truncated bool
+}
+
+// CampaignConversionPerformance is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// method.
+type CampaignConversionPerformance struct {
+	// This service's campaign id
+	CampaignID string
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
+	Days int
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
+	WindowStart string
+	// Last UTC day of the window, inclusive: today, or the requested end_date
+	WindowEnd string
+	// ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when
+	// it could not be read; a failed currency read never fails the rules.
+	Currency *string
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt string
+	// Every conversion rule LinkedIn reported for the campaign in the window, by
+	// conversions (an unreported count last), then value, both descending, then
+	// rule id. A rule with nothing to report is ABSENT (LinkedIn omits it), so
+	// read a rule associated with the campaign but missing here as no conversions.
+	ConversionRules []*ConversionRulePerformanceRow
+}
+
+// CampaignConversionsByAction is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action
+// method.
+type CampaignConversionsByAction struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `conversions_value`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// metrics.view_through_conversions for the whole campaign over the window.
+	// Campaign-level only: Google cannot segment view-through conversions by
+	// conversion action.
+	ViewThroughConversions int64
+	// Every conversion action Google reported for the campaign in the window, by
+	// conversions, then all conversions, both descending, then id; at most 100. An
+	// action with nothing to report is ABSENT (Google omits it).
+	Actions []*ConversionActionRow
+	// True when the campaign had more than 100 conversion actions in the window;
+	// `actions` holds the first 100 by conversions.
+	Truncated bool
+}
+
 type CampaignCreateInput struct {
 	// Platforms to create campaigns on (binding selection)
 	Platforms []string
@@ -2020,12 +2942,14 @@ type CampaignCreateInput struct {
 	// omitted or equal bidAmount); Meta at most two decimals, a whole minor unit
 	// of the account currency (checked against the currency at dispatch), and only
 	// for the traffic or leads objective; Reddit only for the traffic objective (a
-	// target cost or cost cap: see REDDIT BID STRATEGIES); LinkedIn whole cents; X
-	// at most the campaign's daily budget (X does not accept a line item bid above
-	// it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds`
-	// and `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
-	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
-	// sent as the ad group's targeting.custom_audience_ids and
+	// target cost or cost cap: see REDDIT BID STRATEGIES; with adGroupBudgets and
+	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
+	// video_views with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn
+	// whole cents; X at most the campaign's daily budget (X does not accept a line
+	// item bid above it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes
+	// `customAudienceIds` and `excludedCustomAudienceIds`, arrays of Reddit custom
+	// audience ids (list-reddit-ads-custom-audiences offers them) to target and to
+	// exclude, sent as the ad group's targeting.custom_audience_ids and
 	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
 	// the retry that drops communities and interests. Each id is 1-64 letters,
 	// digits, underscores or single dots between them, sent exactly as given; at
@@ -2112,7 +3036,25 @@ type CampaignCreateInput struct {
 	// employers, staffCountRanges, interfaceLocales, interests,
 	// audienceMatchingSegments and dynamicSegments, with LinkedIn's URN values
 	// (urn:li:skill:<id>, urn:li:interest:<id>, urn:li:adSegment:<id>, ...);
-	// groups and interfaceLocales only under include. Set, it replaces
+	// groups and interfaceLocales only under include. With
+	// LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED (#975) a create also takes
+	// ageRanges (urn:li:ageRange:(18,24), (25,34), (35,54) or (55,2147483647)) and
+	// genders (urn:li:gender:FEMALE or MALE), both only under include, and
+	// yearsOfExperienceRanges (at most two of urn:li:yearsOfExperience:1 to 12, a
+	// lower and an optional upper limit); while that flag is off, a targeting
+	// naming any of them is refused with a 400 before any job exists. With
+	// LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) a create and
+	// update-campaign-targeting also take schools, employersPast and
+	// followedCompanies (urn:li:organization:<id>), degrees (urn:li:degree:<id>),
+	// fieldsOfStudy (urn:li:fieldOfStudy:<id>) and titlesPast (urn:li:title:<id>),
+	// under include or exclude; while that flag is off, a targeting naming any of
+	// them is refused with a 400. With LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED
+	// (#1047) they also take memberBehaviors (urn:li:memberBehavior:<id>),
+	// buyerGroups (urn:li:standardizedProductCategory:<id>), companyCategory
+	// (urn:li:organizationRankingList:<id>) and growthRate
+	// (urn:li:growthRate:(-2147483647,0), (0,3), (3,10), (10,20) or
+	// (20,2147483647)), under include or exclude; while that flag is off, a
+	// targeting naming any of them is refused with a 400. Set, it replaces
 	// targetingProfile and the fixed job-function and seniority targeting; the
 	// config's employerExclusions still join exclude.employers. Refused with a 400
 	// before any job exists: a targeting with an unknown key (a misspelled
@@ -2150,42 +3092,44 @@ type CampaignCreateInput struct {
 	// so conversions also require global_marketing_ops on the project (403; 503
 	// when the check cannot be made). LINKEDIN OBJECTIVE (#582): linkedInConfig
 	// takes an optional `objective`, "traffic" or "conversions" (exact,
-	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS), or
-	// "engagement" (#836, see LINKEDIN ENGAGEMENT). Omitted, the bidding strategy
-	// decides as before (automatic: objectiveType WEBSITE_VISIT,
-	// optimizationTargetType MAX_CLICK; manual: WEBSITE_CONVERSION with a manual
-	// CPC). "traffic" is WEBSITE_VISIT / MAX_CLICK / costType CPM and is offered
-	// with automatic bidding only. "conversions" is objectiveType
-	// WEBSITE_CONVERSION: with manual bidding it is the manual create unchanged
-	// (optimizationTargetType NONE, costType CPC, unitCost = bidAmount); with
-	// automatic bidding (LinkedIn's Maximum delivery) it is optimizationTargetType
-	// MAX_CONVERSION with costType CPM and no unitCost, and REQUIRES a non-empty
-	// linkedInConfig.conversions, because LinkedIn will not activate a
-	// MAX_CONVERSION campaign until a conversion is associated with it: the
-	// campaign is created PAUSED and the conversions associated right after it, so
-	// it inherits the conversions gates (LINKEDIN_ADS_CONVERSIONS_ENABLED and
-	// global_marketing_ops). If an association then fails the campaign is
-	// created_degraded with the step to associate the conversion in Campaign
-	// Manager before activating. Both conversions shapes have the Conversions name
-	// segment; a same-name campaign of the other bidding mode (manual NONE /
-	// ENHANCED_CONVERSION versus automated) is never reused. update-campaign-bid
-	// answers 409 for an automatic conversions campaign, as for MAX_CLICK: it has
-	// no manual bid. Refused with a 400 before any job exists: an objective that
-	// is not one of the four strings above (an explicit null, "", a number,
-	// another word or casing), "traffic" with manual bidding, and "conversions"
-	// with automatic bidding and no conversions. LINKEDIN TARGET COST (#674):
-	// linkedInConfig.bidding alone also takes an optional `targetAmount` (USD,
-	// whole cents, greater than zero, at most 1,000,000), automatic bidding's
-	// target: it is sent as the campaign's unitCost beside the automated
-	// optimizationTargetType (MAX_CLICK, or MAX_CONVERSION with objective
-	// "conversions"), with costType CPM. Omitted, nothing changes. The campaign is
-	// recorded as automatic, so update-campaign-bid answers 409 for it and never
-	// rewrites the target. Refused with a 400 before any job exists: targetAmount
-	// while LINKEDIN_ADS_TARGET_COST_ENABLED is not "true", with strategy
-	// "manual", null or not a number, or an amount that is not a whole number of
-	// cents above zero. It is an unknown bidding field on every other platform.
-	// LINKEDIN DAILY CAP (#584): with lifetimeBudget true, linkedInConfig takes an
-	// optional `dailyCapUsd` (USD), sent as the campaign's dailyBudget beside its
+	// lowercase), "lead_generation" (#664, see LINKEDIN LEAD GEN FORMS),
+	// "engagement" (#836, see LINKEDIN ENGAGEMENT), "brand_awareness" (#983, see
+	// LINKEDIN BRAND AWARENESS), or "video_views" (#1000, see LINKEDIN VIDEO
+	// VIEWS). Omitted, the bidding strategy decides as before (automatic:
+	// objectiveType WEBSITE_VISIT, optimizationTargetType MAX_CLICK; manual:
+	// WEBSITE_CONVERSION with a manual CPC). "traffic" is WEBSITE_VISIT /
+	// MAX_CLICK / costType CPM and is offered with automatic bidding only.
+	// "conversions" is objectiveType WEBSITE_CONVERSION: with manual bidding it is
+	// the manual create unchanged (optimizationTargetType NONE, costType CPC,
+	// unitCost = bidAmount); with automatic bidding (LinkedIn's Maximum delivery)
+	// it is optimizationTargetType MAX_CONVERSION with costType CPM and no
+	// unitCost, and REQUIRES a non-empty linkedInConfig.conversions, because
+	// LinkedIn will not activate a MAX_CONVERSION campaign until a conversion is
+	// associated with it: the campaign is created PAUSED and the conversions
+	// associated right after it, so it inherits the conversions gates
+	// (LINKEDIN_ADS_CONVERSIONS_ENABLED and global_marketing_ops). If an
+	// association then fails the campaign is created_degraded with the step to
+	// associate the conversion in Campaign Manager before activating. Both
+	// conversions shapes have the Conversions name segment; a same-name campaign
+	// of the other bidding mode (manual NONE / ENHANCED_CONVERSION versus
+	// automated) is never reused. update-campaign-bid answers 409 for an automatic
+	// conversions campaign, as for MAX_CLICK: it has no manual bid. Refused with a
+	// 400 before any job exists: an objective that is not one of the six strings
+	// above (an explicit null, "", a number, another word or casing), "traffic"
+	// with manual bidding, and "conversions" with automatic bidding and no
+	// conversions. LINKEDIN TARGET COST (#674): linkedInConfig.bidding alone also
+	// takes an optional `targetAmount` (USD, whole cents, greater than zero, at
+	// most 1,000,000), automatic bidding's target: it is sent as the campaign's
+	// unitCost beside the automated optimizationTargetType (MAX_CLICK, or
+	// MAX_CONVERSION with objective "conversions"), with costType CPM. Omitted,
+	// nothing changes. The campaign is recorded as automatic, so
+	// update-campaign-bid answers 409 for it and never rewrites the target.
+	// Refused with a 400 before any job exists: targetAmount while
+	// LINKEDIN_ADS_TARGET_COST_ENABLED is not "true", with strategy "manual", null
+	// or not a number, or an amount that is not a whole number of cents above
+	// zero. It is an unknown bidding field on every other platform. LINKEDIN DAILY
+	// CAP (#584): with lifetimeBudget true, linkedInConfig takes an optional
+	// `dailyCapUsd` (USD), sent as the campaign's dailyBudget beside its
 	// totalBudget, on LinkedIn's continuous schedule (no campaign end; the event's
 	// campaign group carries it, and a create that cannot keep the shared group
 	// ending at the campaign's end is refused). Refused with a 400 before any job
@@ -2245,9 +3189,61 @@ type CampaignCreateInput struct {
 	// included, while the deployment has not set
 	// LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED to "true". The settings readback
 	// reports both as audience_expansion_enabled and offsite_delivery_enabled.
-	// REDDIT CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel
-	// event a conversions campaign optimizes toward, sent as the campaign's and
-	// the ad group's optimization_goal: PURCHASE, SIGN_UP, LEAD, PAGE_VISIT,
+	// LINKEDIN CHOSEN CAMPAIGN GROUP (#1066): linkedInConfig.campaignGroupId is
+	// optional, an existing campaign group of the ad account (its id, or
+	// urn:li:sponsoredCampaignGroup:<id>) the campaign is created in instead of
+	// the event's own group; its campaign name ends with the brief's short id.
+	// Requires global_marketing_ops of the project (403; 503 when the check cannot
+	// be made). Refused with a 400 before any job exists: a value that is not a
+	// string or not an id or group URN, and any value while the deployment has not
+	// set LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED to "true". Before anything
+	// is created the group is read and the create refused unless it is in the ad
+	// account, ACTIVE, PAUSED or DRAFT, and starts no later than the campaign. A
+	// campaign ending after the group widens the group's end, which also lets the
+	// group's other campaigns without an end of their own run longer; a
+	// daily-capped lifetime campaign is refused in a group it cannot bound, as in
+	// the event's group. Omitted, the event's group is found or created as before.
+	// LINKEDIN CREATIVE ROTATION (#963): linkedInConfig.creativeSelection is
+	// optional, "OPTIMIZED" (LinkedIn shows the best-performing creatives more) or
+	// "ROUND_ROBIN" (rotates them evenly), sent as the campaign's
+	// creativeSelection on a campaign the create makes (a campaign reused by name
+	// keeps its own, with a warning step). Omitted, null or empty, none is sent
+	// and LinkedIn applies its default (OPTIMIZED), as every create always has.
+	// Refused with a 400 before any job exists: a value that is not a string, any
+	// other value (spelled exactly as above), and any value while the deployment
+	// has not set LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED to "true". LINKEDIN VIDEO
+	// VIEWS (#1000): linkedInConfig.objective "video_views" creates a video
+	// campaign (every variant a videoAssetId, format SINGLE_VIDEO) under
+	// objectiveType VIDEO_VIEW, optimizationTargetType MAX_VIDEO_VIEW, costType
+	// CPV, automatic bidding, name segment Video Views. Refused with a 400 before
+	// any job exists: while the deployment has not set
+	// LINKEDIN_ADS_VIDEO_VIEWS_ENABLED to "true", an image, carousel, text,
+	// document or boost create, a manual bid and targetAmount. LINKEDIN BIDDING
+	// OPTIONS (#1014): linkedInConfig.manualCostType "CPM" charges a manual bid
+	// (strategy manual with bidAmount) per 1,000 impressions (costType CPM,
+	// optimizationTargetType NONE) for objective "traffic" or "conversions" (or
+	// omitted). linkedInConfig.costCapUsd (USD, whole cents, above zero) makes
+	// automatic bidding cost cap bidding, costType CPM, unitCost the cap:
+	// CAP_COST_AND_MAXIMIZE_CLICKS for website visits and image, video or carousel
+	// engagement, _IMPRESSIONS for brand awareness with goal impressions,
+	// _VIDEO_VIEWS for video views. linkedInConfig.leadOptimization
+	// "qualified_leads" (MAX_QUALIFIED_LEAD) is always refused: qualified-lead
+	// setup cannot be confirmed before the create. Refused with a 400 before any
+	// job exists: any of them while the deployment has not set
+	// LINKEDIN_ADS_BID_OPTIONS_ENABLED to "true", a wrong type or null, costCapUsd
+	// with a manual bid or targetAmount or where LinkedIn allows no cost cap, and
+	// manualCostType without a manual bid or under another objective. LINKEDIN
+	// BRAND AWARENESS (#983): linkedInConfig.objective "brand_awareness" with the
+	// required linkedInConfig.awarenessGoal, "reach" (MAX_REACH) or "impressions"
+	// (MAX_IMPRESSION), creates a BRAND_AWARENESS campaign, costType CPM,
+	// automatic bidding, name segment Awareness. Image and video take either goal,
+	// carousel impressions only. Refused with a 400 before any job exists: either
+	// field while the deployment has not set LINKEDIN_ADS_BRAND_AWARENESS_ENABLED
+	// to "true", a missing, misspelled or non-string goal, a goal with another
+	// objective, text, document or boost, a manual bid and targetAmount. REDDIT
+	// CONVERSION EVENT (#549): redditConfig.conversionEvent names the pixel event
+	// a conversions campaign optimizes toward, sent as the campaign's and the ad
+	// group's optimization_goal: PURCHASE, SIGN_UP, LEAD, PAGE_VISIT,
 	// VIEW_CONTENT, ADD_TO_CART, ADD_TO_WISHLIST or SEARCH, case-insensitive.
 	// Omitted means PURCHASE, as before. It is accepted only with objective
 	// conversions (also the default when objective is omitted) and only while the
@@ -2336,18 +3332,31 @@ type CampaignCreateInput struct {
 	// REDDIT_BID_STRATEGIES_ENABLED is exactly "true". Either strategy while the
 	// flag is off, without bidAmount, with objective video_views, or an amount
 	// breaking the rules above is refused with 400 "invalid campaign config:
-	// redditConfig.bidding: ..." before any job exists. REDDIT ATTRIBUTION WINDOW
-	// (#854): redditConfig.attributionWindow (string, objective "conversions"
-	// only) is "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW",
-	// case-insensitive, sent as the campaign's view_through_conversion_type;
-	// omitted keeps SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change
-	// after publish. It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly
-	// "true". A value that is not one of the two (null and blank included), any
-	// other objective, a case variant of the key, or the field set while the flag
-	// is off (either value) is refused with 400 "invalid campaign config:
-	// redditConfig.attributionWindow: ..." before any job exists. REDDIT AD-GROUP
-	// BUDGETS (#902): redditConfig.adGroupBudgets turns campaign budget
-	// optimization OFF: the campaign is created with
+	// redditConfig.bidding: ..." before any job exists. REDDIT LEAD GENERATION
+	// (#946): redditConfig.objective also takes "lead_generation", Reddit's
+	// LEAD_GENERATION objective as an offsite lead campaign (no lead form):
+	// optimization_goal LEAD on the account pixel, bid type CPM. It is OFF unless
+	// REDDIT_LEAD_GENERATION_ENABLED is exactly "true"; while off that objective
+	// is refused with 400 "invalid campaign config: redditConfig.objective: ..."
+	// before any job exists. REDDIT ATTRIBUTION WINDOW (#854):
+	// redditConfig.attributionWindow (string, objective "conversions" only) is
+	// "SEVEN_DAY_CLICKS" or "SEVEN_DAY_CLICKS_ONE_DAY_VIEW", case-insensitive,
+	// sent as the campaign's view_through_conversion_type; omitted keeps
+	// SEVEN_DAY_CLICKS_ONE_DAY_VIEW. Reddit does not let it change after publish.
+	// It is OFF unless REDDIT_ATTRIBUTION_WINDOW_ENABLED is exactly "true". A
+	// value that is not one of the two (null and blank included), any other
+	// objective, a case variant of the key, or the field set while the flag is off
+	// (either value) is refused with 400 "invalid campaign config:
+	// redditConfig.attributionWindow: ..." before any job exists. REDDIT TRAFFIC
+	// GOAL (#942): redditConfig.trafficGoal (string, objective "traffic" only) is
+	// "CLICKS" or "LANDING_PAGE_VISIT", case-insensitive, sent as the campaign's
+	// and the ad group's optimization_goal; omitted keeps CLICKS. It is OFF unless
+	// REDDIT_TRAFFIC_GOAL_ENABLED is exactly "true". A value that is not one of
+	// the two (null and blank included), any other objective, a case variant of
+	// the key, or the field set while the flag is off (either value) is refused
+	// with 400 "invalid campaign config: redditConfig.trafficGoal: ..." before any
+	// job exists. REDDIT AD-GROUP BUDGETS (#902): redditConfig.adGroupBudgets
+	// turns campaign budget optimization OFF: the campaign is created with
 	// is_campaign_budget_optimization false and no goal_type, goal_value,
 	// bid_strategy or bid_type, and each ad group carries its own goal_type
 	// (budgetType's pacing) and goal_value (micro-units). It is an object of
@@ -2875,11 +3884,13 @@ type CampaignCreativePerformance struct {
 	PlatformCampaignID string
 	// The campaign's platform
 	Platform string
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days int
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart string
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd string
 	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
 	// account. ABSENT when it could not be read; a failed currency read never
@@ -2892,6 +3903,35 @@ type CampaignCreativePerformance struct {
 	// deliver in the window is ABSENT (LinkedIn omits it), so match rows to the
 	// campaign's creatives by creative_id and read a missing one as no delivery.
 	Creatives []*CreativePerformanceRow
+}
+
+// CampaignDailyPerformance is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance method.
+type CampaignDailyPerformance struct {
+	// This service's campaign id
+	CampaignID string
+	// The platform's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The number of days in the window: the trailing days requested, or the days
+	// in start_date..end_date
+	Days int
+	// First day of the window, inclusive (the requested start_date when one was
+	// given)
+	WindowStart string
+	// Last day of the window, inclusive: today (UTC), or the requested end_date
+	WindowEnd string
+	// ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not
+	// be read; a failed currency read never fails the days. On Meta it comes with
+	// the days, so it is ABSENT when no day had delivery.
+	Currency *string
+	// When the platform was read (RFC 3339, UTC)
+	ReadAt string
+	// Every day the platform reported activity for the campaign in the window,
+	// oldest first. A day with no delivery is ABSENT (the platform omits it), so
+	// read a missing day as no delivery.
+	Daily []*DailyPerformanceRow
 }
 
 // CampaignMetrics is the result type of the lfx-v2-campaign-service-briefs
@@ -2992,22 +4032,36 @@ type CampaignMetrics struct {
 	// every other channel, and on LinkedIn when the ad account's currency could
 	// not be read; absence says nothing about the currency.
 	Currency *string
-	// LinkedIn Ads only (#820): lead gen form submissions over the window (Ad
-	// Analytics oneClickLeads). ABSENT when not measured — every other channel, a
-	// LinkedIn window with no activity, or a response that omitted the metric for
-	// part of the campaign — never a measured 0.
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): on-Facebook
+	// leads over the window (action onsite_conversion.lead_grouped), only for a
+	// campaign whose create recorded an instant form (campaigns created before
+	// #987 record none); 0 is a measured zero, and it is ABSENT when the campaign
+	// had no delivery. LinkedIn Ads (#820), the rest of this description: lead gen
+	// form submissions over the window (Ad Analytics oneClickLeads). ABSENT when
+	// not measured — every other channel, a LinkedIn window with no activity, or a
+	// response that omitted the metric for part of the campaign — never a measured
+	// 0.
 	Leads *int64
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
 	LeadFormOpens *int64
-	// Reddit Ads only (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"):
-	// unique users who saw the ad over the window (report field REACH). Unique
-	// users do not add up across report rows, so it is present only when Reddit's
-	// report was a single row for the campaign over the window. ABSENT otherwise,
-	// when Reddit sent null, and on every other channel — never a measured 0.
+	// Meta Ads only (#987, while META_EXTENDED_METRICS_ENABLED is "true"): landing
+	// page views over the window (Insights action landing_page_view). ABSENT when
+	// Meta lists none, which also happens when the page has no pixel, and on every
+	// other channel — never a measured 0.
+	LandingPageViews *int64
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
+	// estimate for the campaign over the window, ABSENT when it had no delivery.
+	// Reddit Ads (#868, while REDDIT_EXTENDED_METRICS_ENABLED is "true"): unique
+	// users who saw the ad over the window (report field REACH). Unique users do
+	// not add up across report rows, so it is present only when Reddit's report
+	// was a single row for the campaign over the window. ABSENT otherwise, when
+	// Reddit sent null, and on every other channel — never a measured 0.
 	Reach *int64
-	// Reddit Ads only (#868), on the same terms as reach: Reddit's average number
-	// of times each user saw the ad over the window (report field FREQUENCY), as
+	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): Meta's own
+	// estimate for the campaign over the window, ABSENT when it had no delivery.
+	// Reddit Ads (#868), on the same terms as reach: Reddit's average number of
+	// times each user saw the ad over the window (report field FREQUENCY), as
 	// Reddit reports it — never derived from impressions and reach. ABSENT
 	// whenever reach would be, and when Reddit's value is not a non-negative
 	// number.
@@ -3048,6 +4102,114 @@ type CampaignPacing struct {
 	// The band pct falls into. `unknown` means no pacing could be derived, which
 	// is NOT the same as being on plan.
 	Label string
+}
+
+// CampaignPlacements is the result type of the lfx-v2-campaign-service-briefs
+// service get-campaign-placements method.
+type CampaignPlacements struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string
+	// The Google view read: detail_placement_view (Display, Demand Gen; one row
+	// per ad group and placement) or performance_max_placement_view (Performance
+	// Max; one row per placement, impressions only).
+	Source string
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero. Empty for detail_placement_view; [ad_group_id, clicks,
+	// cost_micros, conversions] for performance_max_placement_view.
+	MissingFields []string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// when there are no rows, and always for Performance Max (no cost).
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// The campaign's placements with impressions in the window, by impressions
+	// descending; at most 200. Empty when nothing served in the window.
+	Placements []*PlacementRow
+	// True when the campaign had more than 200 placements in the window;
+	// `placements` holds the 200 with the most impressions.
+	Truncated bool
+}
+
+// CampaignResultsByChannel is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// method.
+type CampaignResultsByChannel struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// One row per network Google reported for the campaign in the window, by
+	// impressions descending. A network with no delivery is absent (Google returns
+	// no row for it). Empty when the campaign delivered nothing in the window.
+	Channels []*ChannelResultRow
+}
+
+// CampaignSearchTerms is the result type of the lfx-v2-campaign-service-briefs
+// service get-campaign-search-terms method.
+type CampaignSearchTerms struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// The Google view read: search_term_view (one row per ad group and term), or
+	// campaign_search_term_view for a Performance Max campaign (one row per term;
+	// search_term_view holds no Performance Max data).
+	Source string
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. Empty for search_term_view; [ad_group_id, status,
+	// added, excluded] for campaign_search_term_view.
+	MissingFields []string
+	// The campaign's search terms with activity in the window, by impressions
+	// descending; at most 200. Google does not report every query (it withholds
+	// low-volume ones), so these need not add up to the campaign's totals. Empty
+	// for a campaign type that has no search terms (Display, Demand Gen).
+	Terms []*SearchTermRow
+	// True when the campaign had more than 200 search terms in the window; `terms`
+	// holds the 200 with the most impressions.
+	Truncated bool
 }
 
 type CampaignSettingsField struct {
@@ -3169,6 +4331,80 @@ type CampaignUpdateInput struct {
 	Config any
 }
 
+// ChangeGoogleSharedNegativeListsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// method.
+type ChangeGoogleSharedNegativeListsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Shared negative keyword lists to attach, as
+	// list-google-ads-shared-negative-keyword-lists returns them
+	Attach []string
+	// Shared negative keyword lists to detach, as get-google-campaign-negatives
+	// returns them
+	Detach []string
+}
+
+// ChangeRedditAdCreativePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service change-reddit-ad-creative method.
+type ChangeRedditAdCreativePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Reddit ad id: letters, digits and underscores, at most 64.
+	AdID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// The new promoted post's headline: required, at most 300 characters.
+	Headline string
+	// The post's call-to-action button label, one of Reddit's labels
+	// (case-insensitive, e.g. "Learn More", "Sign Up", "Buy Tickets"). Default
+	// Learn More.
+	CallToAction *string
+	// The post's image as a public absolute http(s) URL Reddit fetches and
+	// re-hosts. Supply exactly one of image_url or image_asset_id.
+	ImageURL *string
+	// The post's image as a creative asset stored for THIS brief
+	// (upload-creative-asset): a PNG or JPEG, served to Reddit at a short-lived
+	// signed URL. Supply exactly one of image_url or image_asset_id.
+	ImageAssetID *string
+	// Optional new destination: the new post's destination URL AND the ad's new
+	// click URL, sent as given. Omit to keep the ad's current click URL.
+	ClickURL *string
+}
+
+type ChannelResultRow struct {
+	// Google's network (segments.ad_network_type) as sent: SEARCH,
+	// SEARCH_PARTNERS, CONTENT, YOUTUBE, DISCOVER, GMAIL, MAPS, GOOGLE_TV, MIXED,
+	// GOOGLE_OWNED_CHANNELS (historical), UNKNOWN or UNSPECIFIED at v26. An open
+	// set: a value Google adds later passes through unchanged.
+	Network string
+	// A readable name for `network` (CONTENT is Display, MIXED is Cross-network).
+	// The `network` value itself when this service does not know it.
+	Label string
+	// Impressions on this network over the window
+	Impressions int64
+	// Clicks on this network over the window
+	Clicks int64
+	// Cost on this network over the window in micro-units of the Google Ads
+	// customer's own currency, named by `currency`
+	CostMicros int64
+	// Google's conversions on this network over the window. Fractional under
+	// data-driven attribution.
+	Conversions float64
+}
+
 // ChatWizardTurnPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service chat-wizard-turn method.
 type ChatWizardTurnPayload struct {
@@ -3224,6 +4460,47 @@ type ConnServiceUnavailableError struct {
 	Code string
 	// Error message
 	Message string
+}
+
+type ConversionActionRow struct {
+	// Google's id of the conversion action (segments.conversion_action), the tail
+	// of customers/<customer>/conversionActions/<id>.
+	ConversionActionID string
+	// The conversion action's name (segments.conversion_action_name), as Google
+	// reported it. ABSENT when Google returned none.
+	ConversionActionName *string
+	// metrics.conversions for this action over the window: the conversions Google
+	// counts toward bidding. Fractional under data-driven attribution.
+	Conversions float64
+	// metrics.all_conversions for this action: every conversion, including ones
+	// not counted in `conversions`.
+	AllConversions float64
+	// metrics.conversions_value for this action, in the Google Ads customer's own
+	// currency, named by `currency`.
+	ConversionsValue float64
+}
+
+type ConversionRulePerformanceRow struct {
+	// LinkedIn's numeric conversion rule id, the tail of
+	// urn:lla:llaPartnerConversion:<id> — the id linkedInConfig.conversions and
+	// the conversion-rule picker name.
+	RuleID string
+	// The rule's name on the ad account. ABSENT when the account's conversion
+	// rules could not be read, or the rule is not among them; a failed name read
+	// never fails the read.
+	RuleName *string
+	// LinkedIn's externalWebsiteConversions for this rule over the window:
+	// post-click and post-view together. ABSENT when LinkedIn did not report it:
+	// not measured, never 0.
+	Conversions *int64
+	// externalWebsitePostClickConversions. ABSENT when LinkedIn did not report it.
+	PostClickConversions *int64
+	// externalWebsitePostViewConversions. ABSENT when LinkedIn did not report it.
+	PostViewConversions *int64
+	// conversionValueInLocalCurrency, in the ad account's own currency (named by
+	// `currency`). ABSENT when LinkedIn did not report it or it would not parse:
+	// not measured, never 0.
+	ConversionValue *float64
 }
 
 // CreateBriefPayload is the payload type of the lfx-v2-campaign-service-briefs
@@ -3371,6 +4648,9 @@ type CreativePerformanceRow struct {
 	// Lead gen form opens (oneClickLeadFormOpens). ABSENT when LinkedIn did not
 	// report it.
 	LeadFormOpens *int64
+	// The creative's engagement counts, reach and frequency (#931). ABSENT when
+	// nothing was measured.
+	Engagement *LinkedinEngagement
 }
 
 type CreativeSlotAssignment struct {
@@ -3427,6 +4707,34 @@ type CreativeSlotGap struct {
 	// just one, so an either-or requirement does not send someone to produce an
 	// image they did not need.
 	Reason string
+}
+
+type DailyPerformanceRow struct {
+	// The day these counters cover: a UTC day on LinkedIn, a day in the ad
+	// account's time zone on Meta
+	Date string
+	// Impressions that day
+	Impressions int64
+	// Clicks that day
+	Clicks int64
+	// clicks / impressions, in percent; 0 when there were no impressions
+	Ctr float64
+	// Spend in the ad account's own currency (named by `currency`): LinkedIn's
+	// costInLocalCurrency, Meta's spend. ABSENT when LinkedIn's value was null or
+	// would not parse: not measured, never 0. A Meta value like that fails the
+	// read (503).
+	Spend *float64
+	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
+	// it. Meta: the count of the campaign's recorded conversion event, as on
+	// get-campaign-metrics; ABSENT when no event is recorded, conversions
+	// reporting is off, or Meta's count that day is not a whole number.
+	Conversions *int64
+	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
+	// not report it, and always on Meta.
+	Leads *int64
+	// LinkedIn's oneClickLeadFormOpens. ABSENT when LinkedIn did not report it,
+	// and always on Meta.
+	LeadFormOpens *int64
 }
 
 // DeleteBriefPayload is the payload type of the lfx-v2-campaign-service-briefs
@@ -3914,6 +5222,70 @@ type GetCampaignAdStrengthPayload struct {
 	CampaignID string
 }
 
+// GetCampaignAssetResultsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results method.
+type GetCampaignAssetResultsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
+}
+
+// GetCampaignConversionPerformancePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
+// method.
+type GetCampaignConversionPerformancePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted. With start_date/end_date, leave it out; days, which stays
+	// 7-90, is accepted there only when it equals the range's length (400
+	// otherwise).
+	Days *int
+	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// end_date and without days (or with days equal to the range's length, for a
+	// range of 7-90 days), for a custom range instead of the trailing days. 400
+	// when it is not before end_date (LinkedIn needs the end after the start, so a
+	// range covers at least 2 days), or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
+	StartDate *string
+	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
+	EndDate *string
+}
+
+// GetCampaignConversionsByActionPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action
+// method.
+type GetCampaignConversionsByActionPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
+}
+
 // GetCampaignCreativePerformancePayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-campaign-creative-performance
 // method.
@@ -3927,8 +5299,50 @@ type GetCampaignCreativePerformancePayload struct {
 	// Campaign UUID
 	CampaignID string
 	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
-	// when omitted.
+	// when omitted. With start_date/end_date, leave it out; days, which stays
+	// 7-90, is accepted there only when it equals the range's length (400
+	// otherwise).
 	Days *int
+	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// end_date and without days (or with days equal to the range's length, for a
+	// range of 7-90 days), for a custom range instead of the trailing days. 400
+	// when it is not before end_date (LinkedIn needs the end after the start, so a
+	// range covers at least 2 days), or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
+	StartDate *string
+	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
+	EndDate *string
+}
+
+// GetCampaignDailyPerformancePayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance method.
+type GetCampaignDailyPerformancePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90). Defaults to 30 when omitted. With
+	// start_date/end_date, leave it out; days, which stays 7-90, is accepted there
+	// only when it equals the range's length (400 otherwise).
+	Days *int
+	// First calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// end_date and without days (or with days equal to the range's length, for a
+	// range of 7-90 days), for a custom range instead of the trailing days.
+	// LinkedIn: 400 when it is not before end_date (a range covers at least 2
+	// days), or on or before the same day 6 months ago (UTC). Meta: 400 when it is
+	// after end_date, or on or before the same day 37 months ago (UTC).
+	StartDate *string
+	// Last calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
+	EndDate *string
 }
 
 // GetCampaignMetricsPayload is the payload type of the
@@ -3959,6 +5373,55 @@ type GetCampaignPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
+}
+
+// GetCampaignPlacementsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-placements method.
+type GetCampaignPlacementsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
+}
+
+// GetCampaignResultsByChannelPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// method.
+type GetCampaignResultsByChannelPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
+}
+
+// GetCampaignSearchTermsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms method.
+type GetCampaignSearchTermsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
 }
 
 // GetCampaignSettingsPayload is the payload type of the
@@ -4011,6 +5474,58 @@ type GetEmailConfigurationPayload struct {
 	BriefID string
 }
 
+// GetGoogleBidStrategyPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-bid-strategy method.
+type GetGoogleBidStrategyPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
+// GetGoogleCampaignAssetsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets method.
+type GetGoogleCampaignAssetsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
+// GetGoogleCampaignNegativesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-negatives method.
+type GetGoogleCampaignNegativesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
+// GetGoogleLocationsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-locations method.
+type GetGoogleLocationsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service get-job method.
 type GetJobPayload struct {
@@ -4046,6 +5561,321 @@ type GetWizardSessionPayload struct {
 	BriefID string
 	// Wizard session UUID, as returned by plan-start
 	SessionID string
+}
+
+// GoogleAdStatusChange is the result type of the
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status method.
+type GoogleAdStatusChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The ad's ad group id
+	AdGroupID string
+	// The ad id whose status was addressed
+	AdID string
+	// The status requested
+	RequestedStatus string
+	// The ad's status the pre-write read observed, in Google's vocabulary (ENABLED
+	// or PAUSED).
+	PreviousStatus *string
+	// The ad group's status the pre-write read observed (ENABLED or PAUSED). A
+	// PAUSED ad group serves no ad, whatever the ad's own status.
+	AdGroupStatus *string
+	// APPLIED — Google confirmed the change. ALREADY_IN_STATE — the pre-write read
+	// showed the ad already at the requested status, so NOTHING WAS SENT. (A write
+	// whose outcome is unknown is never a 200: it is a 503 saying the change is
+	// unconfirmed.)
+	Outcome string
+	// How many OTHER ads of the same ad group Google reported ENABLED before the
+	// change.
+	OtherEnabledAdsInAdGroup int
+	// True when, after this change, the ad group has no ad that is ENABLED on
+	// Google or, while the campaign is PAUSED, that its next resume would enable:
+	// it serves nothing. Always false on a resume.
+	AdGroupLeftWithoutActiveAd bool
+	// A sentence for the operator when ad_group_left_without_active_ad is true;
+	// absent otherwise.
+	Warning *string
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad, so toggle-campaign-status ACTIVE leaves it
+	// PAUSED; false after a confirmed resume.
+	DeliberatelyPaused bool
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// when the call records or clears the deliberate pause; otherwise it is
+	// UNCHANGED.
+	Etag *string
+}
+
+// GoogleBidStrategy is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-bid-strategy method.
+type GoogleBidStrategy struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, VIDEO, ...).
+	ChannelType string
+	// Google's bidding_strategy_type, verbatim. Absent when Google did not report
+	// one. After a change it is the campaign read again.
+	GoogleType *string
+	// The create path's name for the strategy: target-cpa for maximize conversions
+	// with a target CPA, target-roas for maximize conversion value with a target
+	// ROAS. Absent for a strategy the create path does not offer, or a portfolio
+	// strategy.
+	Strategy *string
+	// True when a portfolio (shared) bid strategy governs the campaign; it cannot
+	// be changed here.
+	Portfolio bool
+	// Target CPA in whole units of the ad account's currency. Absent when none.
+	TargetCpa *float64
+	// Target ROAS as a ratio (4.0 means 400%). Absent when none.
+	TargetRoas *float64
+	// The strategies the create path sends on this campaign's channel, sorted: the
+	// ones update-google-bid-strategy accepts. Empty when the campaign cannot be
+	// changed here (not created by this service, removed, portfolio, or a channel
+	// this service does not create).
+	AllowedStrategies []string
+}
+
+type GoogleCallout struct {
+	// Google's asset id
+	AssetID string
+	// Callout text
+	Text string
+	// The link's status (ENABLED, PAUSED)
+	Status string
+}
+
+type GoogleCampaignAd struct {
+	// Google's ad group id
+	AdGroupID string
+	// The ad group's name as Google reports it
+	AdGroupName *string
+	// The ad group's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	AdGroupStatus string
+	// Google's ad id (unique together with its ad group)
+	AdID string
+	// Google's ad type, verbatim (RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, ...)
+	AdType *string
+	// The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	Status string
+	// True when this service holds a DELIBERATE pause of the ad
+	// (toggle-google-ad-status), so toggle-campaign-status ACTIVE leaves it
+	// PAUSED. This service's record, not Google's.
+	DeliberatelyPaused bool
+}
+
+// GoogleCampaignAds is the result type of the lfx-v2-campaign-service-briefs
+// service list-google-ads method.
+type GoogleCampaignAds struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty
+	// on Performance Max, which has no ads.
+	Ads []*GoogleCampaignAd
+	// ETag header value: the campaign row's version, for toggle-google-ad-status's
+	// If-Match.
+	Etag *string
+}
+
+// GoogleCampaignAssets is the result type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets method.
+type GoogleCampaignAssets struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DEMAND_GEN, PERFORMANCE_MAX, ...).
+	ChannelType string
+	// The advertiser's campaign-level sitelinks. After a change, the campaign read
+	// again.
+	Sitelinks []*GoogleSitelink
+	// The advertiser's campaign-level callouts.
+	Callouts []*GoogleCallout
+	// The advertiser's campaign-level structured snippets.
+	StructuredSnippets []*GoogleStructuredSnippet
+	// How many links of these types Google created itself. They are listed nowhere
+	// here and never changed.
+	AutomaticLinks int
+	// Whether update-google-campaign-assets accepts this campaign for at least one
+	// type.
+	Editable bool
+	// The types the change accepts on this campaign: Search and Performance Max
+	// take sitelinks, callouts and structured_snippets, Demand Gen sitelinks only.
+	// A type holding a paused link is left out. Empty when not editable (adopted,
+	// removed, or another channel).
+	EditableTypes []string
+	// On a change, how many links were created. 0 on a read and when nothing
+	// changed.
+	Added int
+	// On a change, how many links were removed. 0 on a read and when nothing
+	// changed.
+	Removed int
+}
+
+type GoogleCampaignNegativeKeyword struct {
+	// Google's criterion id: what remove-google-negative-keywords takes
+	CriterionID string
+	// The keyword text as Google holds it
+	Text string
+	// The match type
+	MatchType string
+}
+
+// GoogleCampaignNegatives is the result type of the
+// lfx-v2-campaign-service-briefs service get-google-campaign-negatives method.
+type GoogleCampaignNegatives struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign-level negative keyword criteria the campaign holds now, in
+	// Google's order
+	NegativeKeywords []*GoogleCampaignNegativeKeyword
+	// The shared negative keyword lists attached to the campaign now
+	SharedNegativeLists []*GoogleCampaignSharedNegativeList
+}
+
+type GoogleCampaignSharedNegativeList struct {
+	// customers/{customerId}/sharedSets/{id}: what
+	// change-google-shared-negative-lists takes
+	ResourceName string
+	// The shared set id
+	ID string
+	// The list's display name. Not an identifier.
+	Name string
+}
+
+// GoogleLocations is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-locations method.
+type GoogleLocations struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, VIDEO, ...).
+	ChannelType string
+	// The targeted locations, as Google geo target constant ids, sorted. After a
+	// change it is the campaign read again.
+	GeoTargets []string
+	// The excluded locations, as Google geo target constant ids, sorted.
+	ExcludedGeoTargets []string
+	// How many radius targets the campaign holds. They are never changed here, and
+	// one keeps the campaign bounded when no location is targeted.
+	ProximityTargets int
+	// Whether update-google-locations accepts this campaign: false when it was not
+	// created by this service, is removed, is Demand Gen (locations sit on its ad
+	// groups), is a channel this service does not create, or holds a location
+	// criterion that is not ENABLED.
+	Editable bool
+	// On a change, how many location criteria were created. 0 on a read and when
+	// nothing changed.
+	Added int
+	// On a change, how many location criteria were removed. 0 on a read and when
+	// nothing changed.
+	Removed int
+}
+
+type GoogleNegativeKeywordRemovalResult struct {
+	// The criterion id as requested
+	CriterionID string
+	// APPLIED — removed by this request; FAILED — definitely not removed (see
+	// error_code); UNCONFIRMED — may have been removed, read the negatives again
+	// before retrying. Every item shares one outcome: the mutate is atomic.
+	Outcome string
+	// Set when FAILED: NOT_SENT (the request never left this service) or REJECTED
+	// (Google refused it)
+	ErrorCode *string
+}
+
+// GoogleNegativeKeywordRemovals is the result type of the
+// lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// method.
+type GoogleNegativeKeywordRemovals struct {
+	// This service's campaign id
+	CampaignID string
+	// One entry per requested criterion id, in request order
+	Results []*GoogleNegativeKeywordRemovalResult
+	// How many results are APPLIED
+	RemovedCount int
+}
+
+type GoogleSharedNegativeListChangeResult struct {
+	// The shared set as requested
+	ResourceName string
+	// attach or detach
+	Action string
+	// APPLIED — done by this request; ALREADY_PRESENT — an attach of a list the
+	// campaign already has, not sent; FAILED — definitely not done (see
+	// error_code); UNCONFIRMED — may have been done, read the negatives again
+	// before retrying. Every sent item shares one outcome: the mutate is atomic.
+	Outcome string
+	// Set when FAILED: NOT_SENT or REJECTED
+	ErrorCode *string
+}
+
+// GoogleSharedNegativeListChanges is the result type of the
+// lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
+// method.
+type GoogleSharedNegativeListChanges struct {
+	// This service's campaign id
+	CampaignID string
+	// One entry per requested list: the attaches in request order, then the
+	// detaches
+	Results []*GoogleSharedNegativeListChangeResult
+	// How many results are APPLIED or ALREADY_PRESENT
+	AppliedCount int
+}
+
+type GoogleSitelink struct {
+	// Google's asset id
+	AssetID string
+	// Link text
+	Text string
+	// First description line; empty when none
+	Description1 string
+	// Second description line; empty when none
+	Description2 string
+	// Destination URL, as tagged
+	FinalURL string
+	// The link's status (ENABLED, PAUSED)
+	Status string
+}
+
+type GoogleSitelinkInput struct {
+	// Link text, at most 25 characters, unique on the campaign (case ignored).
+	Text string
+	// First description line, at most 35 characters. Both lines or neither.
+	Description1 *string
+	// Second description line, at most 35 characters.
+	Description2 *string
+	// Destination URL, at most 2084 bytes once tagged (the create path's limit, so
+	// a URL read back fits). Tagged with the campaign's UTM parameters as at
+	// create; a utm_campaign, utm_term or utm_content already on it is kept as
+	// written.
+	FinalURL string
+}
+
+type GoogleStructuredSnippet struct {
+	// Google's asset id
+	AssetID string
+	// Snippet header
+	Header string
+	// Snippet values
+	Values []string
+	// The link's status (ENABLED, PAUSED)
+	Status string
+}
+
+type GoogleStructuredSnippetInput struct {
+	// One of Google's predefined headers for the campaign's language (Brands,
+	// Topics, ...). One snippet per header.
+	Header string
+	// 3 to 10 distinct values, each at most 25 characters.
+	Values []string
 }
 
 type IndexPendingError struct {
@@ -4154,6 +5984,19 @@ type KeywordActions struct {
 	AppliedCount int
 }
 
+type KeywordAdditionInput struct {
+	// The keyword text. Letters, digits, spaces and & ' - . only (the negative
+	// add's rule); 1-80 characters after trimming, internal whitespace collapsed.
+	Text string
+	// Exact, Phrase or Broad.
+	MatchType string
+	// Optional: the keyword's own max CPC in whole units of the ad account's
+	// currency (the create path's googleAdsConfig.keywords[].cpcBid, #869): 0.01
+	// to 100000, 0 or absent for none (the ad group's bid applies). Only on a
+	// Manual CPC campaign; otherwise 409.
+	CpcBid *float64
+}
+
 // KeywordTargeting is the result type of the lfx-v2-campaign-service-briefs
 // service get-keyword-targeting method.
 type KeywordTargeting struct {
@@ -4180,20 +6023,27 @@ type KeywordTargetingAdditionResult struct {
 	// The keyword this result answers, as normalized: trimmed, first spelling of a
 	// case-insensitive duplicate kept.
 	Keyword string
-	// The X targeting criterion that holds the keyword: the one this request
-	// created (APPLIED), or the one the line item already had (ALREADY_PRESENT).
-	// Absent for FAILED and UNCONFIRMED, and always absent on Reddit, whose
-	// keywords have no id.
+	// The X targeting criterion, or the Google Ads ad group criterion, that holds
+	// the keyword: the one this request created (APPLIED), or the one the line
+	// item or ad group already had (ALREADY_PRESENT). Absent for FAILED and
+	// UNCONFIRMED, and always absent on Reddit, whose keywords have no id.
 	CriterionID *string
 	// APPLIED — added by this request; ALREADY_PRESENT — the line item (X, as a
-	// broad keyword) or ad group (Reddit) already targets it, so nothing was sent;
-	// FAILED — definitely not added (see error_code); UNCONFIRMED — may have been
-	// added, read the keyword targeting again before retrying.
+	// broad keyword) or ad group (Reddit; Google Ads with the same match type,
+	// ENABLED) already targets it, so nothing was sent (on Google Ads a cpc_bid
+	// sent with it is not applied); FAILED — definitely not added (see
+	// error_code); UNCONFIRMED — may have been added, read the keyword targeting
+	// again before retrying.
 	Outcome string
-	// Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent)
-	// or REJECTED (the platform refused it). The platform's own text is never
-	// returned.
+	// Why a keyword is FAILED: NOT_SENT (the request carrying it was never sent),
+	// REJECTED (the platform refused it) or, on Google Ads, PAUSED (the ad group
+	// already holds it with that match type but PAUSED, so nothing was sent and it
+	// does not serve; remove it with apply-keyword-actions and add it again). The
+	// platform's own text is never returned.
 	ErrorCode *string
+	// Google Ads only (G28): the keyword's match type, since one text may be added
+	// under two. Absent on X and Reddit.
+	MatchType *string
 }
 
 // KeywordTargetingAdditions is the result type of the
@@ -4201,13 +6051,18 @@ type KeywordTargetingAdditionResult struct {
 type KeywordTargetingAdditions struct {
 	// The campaign whose targeting was changed
 	CampaignID string
+	// Google Ads only (G28): the ad group the keywords were added to. Absent on X
+	// and Reddit.
+	AdGroupID *string
 	// Exactly one entry per DISTINCT requested keyword after normalization
-	// (trimmed; a case-insensitive repeat is dropped, first spelling kept), in
-	// request order. On X one POST per keyword sent, each with its own outcome; on
-	// Reddit one PATCH carries every new keyword, which share its outcome.
+	// (trimmed; a case-insensitive repeat is dropped, first spelling kept; on
+	// Google Ads per text and match type), in request order. On X one POST per
+	// keyword sent, each with its own outcome; on Reddit one PATCH carries every
+	// new keyword, which share its outcome; on Google Ads one mutate per keyword,
+	// each with its own outcome.
 	Results []*KeywordTargetingAdditionResult
-	// How many requested keywords the line item now targets: results whose outcome
-	// is APPLIED or ALREADY_PRESENT.
+	// How many requested keywords the line item or ad group now targets: results
+	// whose outcome is APPLIED or ALREADY_PRESENT.
 	AppliedCount int
 }
 
@@ -4265,6 +6120,27 @@ type KeywordTargetingRemovals struct {
 	AppliedCount int
 }
 
+// LinkedinCampaignArchive is the result type of the
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign method.
+type LinkedinCampaignArchive struct {
+	// Campaign UUID
+	CampaignID string
+	// The campaign's status on LinkedIn as the pre-write read observed it (PAUSED,
+	// DRAFT, COMPLETED or ARCHIVED).
+	PreviousStatus *string
+	// APPLIED — LinkedIn confirmed the campaign ARCHIVED. ALREADY_IN_STATE — the
+	// read showed it ARCHIVED already, so NOTHING WAS SENT. (A write whose outcome
+	// is unknown is never a 200: it is a 503 saying the archive is unconfirmed.)
+	Outcome string
+	// When this service recorded the archive (RFC 3339, UTC): the campaign row's
+	// linkedInArchivedAt. It is this service's record, not LinkedIn's.
+	ArchivedAt string
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// when the archive is recorded on the row; an ALREADY_IN_STATE call on a row
+	// that already records it leaves it UNCHANGED.
+	Etag *string
+}
+
 // LinkedinCampaignTargeting is the result type of the
 // lfx-v2-campaign-service-briefs service get-campaign-targeting method.
 type LinkedinCampaignTargeting struct {
@@ -4312,6 +6188,114 @@ type LinkedinCampaignTargeting struct {
 	RedditTargeting *RedditTargetingRead
 }
 
+// LinkedinCreativeAdd is the result type of the lfx-v2-campaign-service-briefs
+// service add-linkedin-creative method.
+type LinkedinCreativeAdd struct {
+	// Campaign UUID
+	CampaignID string
+	// The NEW LinkedIn creative's id (the tail of urn:li:sponsoredCreative:{id}):
+	// the id toggle-linkedin-creative-status takes.
+	CreativeID string
+	// The dark post the new creative sponsors.
+	PostUrn string
+	// The new creative's intendedStatus: DRAFT, or ACTIVE when `activate` was true
+	// and LinkedIn confirmed it. LinkedIn reviews a new creative before it serves.
+	IntendedStatus string
+	// The creative `replaces_creative_id` named, now PAUSED. Absent when nothing
+	// was replaced.
+	ReplacedCreativeID *string
+	// The pause of the replaced creative, as toggle-linkedin-creative-status
+	// reports it: APPLIED, or ALREADY_IN_STATE when it was already paused (nothing
+	// sent). Absent when nothing was replaced.
+	ReplacedOutcome *string
+	// When replacing: true when the campaign row now holds a DELIBERATE pause of
+	// the replaced creative, so toggle-campaign-status ACTIVE leaves it PAUSED.
+	// Absent when nothing was replaced.
+	DeliberatelyPaused *bool
+	// ETag header value: the campaign row's version after this call. Adding a
+	// creative records nothing on the row, so it is UNCHANGED unless a replace
+	// recorded the old creative's pause.
+	Etag *string
+}
+
+// LinkedinCreativeStatusChange is the result type of the
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// method.
+type LinkedinCreativeStatusChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The LinkedIn creative id whose status was addressed (the tail of
+	// urn:li:sponsoredCreative:{id}, as the creative performance read reports it)
+	CreativeID string
+	// The status requested
+	RequestedStatus string
+	// The creative's intendedStatus the pre-write read observed (ACTIVE, PAUSED or
+	// DRAFT).
+	PreviousStatus *string
+	// APPLIED — LinkedIn confirmed the change. ALREADY_IN_STATE — the pre-write
+	// read showed the creative already at the requested status, so NOTHING WAS
+	// SENT. (A write whose outcome is unknown is never a 200: it is a 503 saying
+	// the change is unconfirmed.)
+	Outcome string
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves
+	// it PAUSED; false after a confirmed resume. It is this service's record,
+	// written before LinkedIn is, not LinkedIn's.
+	DeliberatelyPaused bool
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// when the call records or clears the deliberate pause; otherwise it is
+	// UNCHANGED — the creative's status itself is not stored on the campaign row.
+	Etag *string
+}
+
+// LinkedIn Ads only (#931): engagement over the window, from the same Ad
+// Analytics read as the row's other metrics, except reach and the member
+// counts, each read in its own call where the deployment enables it. Every
+// field is ABSENT when LinkedIn did not report it (or reported a negative
+// count): not measured, never 0. Which fields mean anything depends on the
+// ad's format — the video counts on a video ad, the document counts on a
+// document ad — and LinkedIn may report 0 for the others, so pick the columns
+// by format.
+type LinkedinEngagement struct {
+	// Ad Analytics videoViews.
+	VideoViews *int64
+	// Ad Analytics videoCompletions: views watched to the end.
+	VideoCompletions *int64
+	// Ad Analytics landingPageClicks: clicks that took the member to the ad's
+	// landing page.
+	LandingPageClicks *int64
+	// Ad Analytics totalEngagements: every member interaction with the ad.
+	TotalEngagements *int64
+	// Ad Analytics documentFirstQuartileCompletions: document ad reads to 25%.
+	// LinkedIn's API has no "document opened" metric; this is the nearest.
+	DocumentFirstQuartileCompletions *int64
+	// Ad Analytics documentCompletions: document ad reads to the end.
+	DocumentCompletions *int64
+	// Ad Analytics approximateMemberReach: LinkedIn's estimate of the unique
+	// members with at least one impression, read in a separate best-effort call
+	// made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED).
+	// ABSENT when that call was not made (the flag is off, or the window is over
+	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
+	// reach read never fails the row. Unique members do not add up across rows.
+	Reach *int64
+	// Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER's
+	// profile (not a company page) from the ad. LinkedIn reports it only for
+	// Sponsored Updates such as Thought Leader Ads, and member follower ads. Read
+	// in a separate best-effort call made only where the deployment enables it
+	// (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made,
+	// failed or could not be trusted, or LinkedIn reported no count. Never 0 for
+	// missing.
+	MemberFollows *int64
+	// Ad Analytics memberProfileClicks (#1008): clicks on the profile of the
+	// member whose post the ad sponsors (not a company page). LinkedIn reports it
+	// only for Sponsored Updates such as Thought Leader Ads. Otherwise on
+	// member_follows' terms.
+	MemberProfileClicks *int64
+	// Average impressions per member reached: the row's impressions / reach over
+	// the same window. ABSENT whenever reach is absent or 0.
+	Frequency *float64
+}
+
 type LinkedinTargetingRead struct {
 	// ANDed clauses other than the location clause, in LinkedIn's order, each an
 	// object of ORed facets: {<facet>: [urn, ...]}. Includes any interfaceLocales
@@ -4327,7 +6311,10 @@ type LinkedinTargetingUpdate struct {
 	// ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets:
 	// skills, groups, industries, titles, seniorities, jobFunctions, employers,
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
-	// dynamicSegments.
+	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
+	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
@@ -4343,6 +6330,19 @@ type ListCreativeAssetsPayload struct {
 	ProjectID string
 	// Brief UUID
 	BriefID string
+}
+
+// ListGoogleAdsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service list-google-ads method.
+type ListGoogleAdsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
 }
 
 // ListMetaAdSetsPayload is the payload type of the
@@ -4525,6 +6525,10 @@ type MetaAdSet struct {
 	// Meta brief E4: the ad set's issues_info, what Meta says keeps it from
 	// delivering, in Meta's order, at most 10. Absent when Meta reported none.
 	Issues []*MetaDeliveryIssue
+	// The ad set's learning phase (#993, Meta's learning_stage_info). Absent when
+	// Meta reported none: it does so only for ACTIVE ad sets, not for Dynamic
+	// Creative ones, and not for every ad account.
+	LearningPhase *MetaLearningPhase
 }
 
 // MetaAdSetStatusChange is the result type of the
@@ -4640,6 +6644,52 @@ type MetaDeliveryIssue struct {
 	Level *string
 }
 
+type MetaLearningPhase struct {
+	// LEARNING (delivery is still being optimized, so results are less stable),
+	// SUCCESS (the ad set left the learning phase) or FAIL (it is not getting
+	// enough results to leave it). Reported verbatim.
+	Status string
+	// Conversions since the ad set's last significant edit, which restarts the
+	// phase. Absent when Meta sent none, and on SUCCESS, where Meta always sends 0.
+	Conversions *int64
+}
+
+type MetaTargetingUpdate struct {
+	// Lowest age targeted, 18 to 65. 18 is Meta's default.
+	AgeMin *int
+	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
+	AgeMax *int
+	// Genders targeted: male, female. Both, or an empty list, is everyone.
+	Genders []string `json:"genders"`
+	// Custom audience ids of the ad account to include, lookalikes too. Requires
+	// global_marketing_ops, an empty list included.
+	CustomAudiences []string `json:"custom_audiences"`
+	// Custom audience ids of the ad account to exclude. Requires
+	// global_marketing_ops, an empty list included.
+	ExcludedCustomAudiences []string `json:"excluded_custom_audiences"`
+	// Advantage+ audience: true lets Meta reach beyond the audience below; false
+	// keeps to it. While true, age_min is at most 25 and age_max 65. Turning it on
+	// for an ad set that targets custom audiences needs custom_audiences in the
+	// same request.
+	AdvantageAudience *bool
+	// Meta language keys. An empty list is every language.
+	Locales []int `json:"locales"`
+	// Meta interest ids. A person matching any listed interest, behavior or work
+	// position qualifies.
+	Interests []string `json:"interests"`
+	// Meta behavior ids.
+	Behaviors []string `json:"behaviors"`
+	// Meta work position ids.
+	WorkPositions []string `json:"work_positions"`
+	// Countries targeted, ISO 3166-1 alpha-2. An empty list is accepted only while
+	// a region or city remains.
+	Countries []string `json:"countries"`
+	// Meta region keys, none inside a targeted country.
+	Regions []string `json:"regions"`
+	// Meta city keys, none inside a targeted country or region.
+	Cities []string `json:"cities"`
+}
+
 type NegativeKeywordInput struct {
 	// The negative keyword text. Letters, digits, spaces and & ' - . only; at most
 	// 100 characters — at most 80 on Google Ads, its own keyword text limit.
@@ -4701,6 +6751,36 @@ type PayloadTooLargeError struct {
 	Code string
 	// Error message
 	Message string
+}
+
+type PlacementRow struct {
+	// Google's placement as reported: a site, an app id, a YouTube video or
+	// channel id.
+	Placement string
+	// Google's PlacementType as sent: WEBSITE, MOBILE_APPLICATION, YOUTUBE_VIDEO,
+	// YOUTUBE_CHANNEL, MOBILE_APP_CATEGORY, GOOGLE_PRODUCTS, UNKNOWN or
+	// UNSPECIFIED at v26. An open set: a value Google adds later passes through
+	// unchanged.
+	PlacementType string
+	// Google's display name of the placement. ABSENT when Google returned none.
+	DisplayName *string
+	// The placement's URL as Google reports it. ABSENT when Google returned none.
+	TargetURL *string
+	// Google's id of the ad group the placement served in; a placement in two ad
+	// groups is two rows. ABSENT on Performance Max rows (named in the envelope's
+	// `missing_fields`).
+	AdGroupID *string
+	// Impressions on this placement over the window
+	Impressions int64
+	// Clicks over the window. ABSENT on Performance Max rows:
+	// performance_max_placement_view reports impressions only.
+	Clicks *int64
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`. ABSENT on Performance Max rows.
+	CostMicros *int64
+	// Google's conversions over the window, fractional under data-driven
+	// attribution. ABSENT on Performance Max rows.
+	Conversions *float64
 }
 
 // PlanEmailWizardPayload is the payload type of the
@@ -4846,6 +6926,29 @@ type ReconcileIdentifier struct {
 	Entries map[string]string
 	// True when a value was longer than the 1024-character cap and was cut
 	Truncated *bool
+}
+
+// RedditAdCreativeChange is the result type of the
+// lfx-v2-campaign-service-briefs service change-reddit-ad-creative method.
+type RedditAdCreativeChange struct {
+	// Campaign UUID
+	CampaignID string
+	// The Reddit id of the ad whose creative was changed
+	AdID string
+	// The NEW promoted post this call authored, which the ad now shows.
+	PostID string
+	// The post the ad showed before, as the pre-write read observed it. That post
+	// is NOT deleted, and other ads may still use it: a split create points the
+	// ads of every ad group at the same post. Absent when Reddit reported none.
+	PreviousPostID *string
+	// true when `click_url` was supplied and sent as the ad's new click URL; false
+	// when the ad kept its click URL (the new post then points at it).
+	ClickURLChanged bool
+	// ETag header value: the campaign row's version after this call. It CHANGES
+	// only when the campaign row records the ad's post (a one-ad-per-variant
+	// create's `variantAds`), which is updated to the new post; otherwise it is
+	// UNCHANGED.
+	Etag *string
 }
 
 // RedditCampaignEntities is the result type of the
@@ -5014,6 +7117,23 @@ type RedditTargetingUpdate struct {
 	ExcludedGeolocations []string `json:"excluded_geolocations"`
 }
 
+// RemoveGoogleNegativeKeywordsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// method.
+type RemoveGoogleNegativeKeywordsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The negative keyword criteria to remove, as get-google-campaign-negatives
+	// returned them
+	CriterionIds []string
+}
+
 // RemoveKeywordTargetingPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service remove-keyword-targeting method.
 type RemoveKeywordTargetingPayload struct {
@@ -5058,6 +7178,40 @@ type ReusedCampaign struct {
 	BudgetType *string
 	// When the platform created the campaign, RFC 3339. Absent when it did not say.
 	CreatedAt *string
+}
+
+type SearchTermRow struct {
+	// The query a person searched that triggered the campaign's ad
+	// (search_term_view.search_term, or campaign_search_term_view.search_term for
+	// Performance Max), as Google reported it.
+	SearchTerm string
+	// Google's id of the ad group the term triggered an ad in. A term that
+	// triggered ads in two ad groups is two rows. ABSENT on Performance Max rows,
+	// which Google reports per campaign (named in the envelope's `missing_fields`).
+	AdGroupID *string
+	// Google's targeting status of the term (search_term_view.status): ADDED
+	// (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED
+	// (both), NONE (neither). UNKNOWN when Google returned no status or one
+	// outside this list. ABSENT on Performance Max rows: campaign_search_term_view
+	// reports no status (named in `missing_fields`).
+	Status *string
+	// True when the term is already a targeted keyword (status ADDED or
+	// ADDED_EXCLUDED). ABSENT when `status` is.
+	Added *bool
+	// True when the term already matches a negative keyword (status EXCLUDED or
+	// ADDED_EXCLUDED); adding it as a negative again changes nothing. ABSENT when
+	// `status` is.
+	Excluded *bool
+	// Impressions over the window
+	Impressions int64
+	// Clicks over the window
+	Clicks int64
+	// Cost over the window in micro-units of the Google Ads customer's own
+	// currency, named by `currency`
+	CostMicros int64
+	// Google's conversions over the window. Fractional under data-driven
+	// attribution.
+	Conversions float64
 }
 
 type SendWorkflowInput struct {
@@ -5183,6 +7337,47 @@ type ToggleCampaignStatusPayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
 	// Desired run state
+	Status string
+}
+
+// ToggleGoogleAdStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status method.
+type ToggleGoogleAdStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The ad's Google ad group id: digits, at most 19.
+	AdGroupID string
+	// The Google ad id: digits, at most 19.
+	AdID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// Desired status: ACTIVE (Google ENABLED) or PAUSED
+	Status string
+}
+
+// ToggleLinkedinCreativeStatusPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// method.
+type ToggleLinkedinCreativeStatusPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The LinkedIn creative id: digits, no leading zero, at most 19.
+	CreativeID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// Desired intendedStatus, in LinkedIn's vocabulary
 	Status string
 }
 
@@ -5388,7 +7583,8 @@ type UpdateCampaignSchedulePayload struct {
 	// If-Match header carrying the current ETag/version
 	IfMatch *string
 	// The new end date, YYYY-MM-DD; a LinkedIn campaign runs through the end of
-	// that day, UTC, a Reddit campaign until 00:00 UTC of it (as at create)
+	// that day, UTC, a Reddit campaign until 00:00 UTC of it, a Meta campaign
+	// through 23:59:59 UTC of it (as at create)
 	EndDate string
 	// Google Ads only: a new start date, YYYY-MM-DD, for a campaign that has not
 	// started; the campaign starts at 00:00 of that day in the ad account's time
@@ -5425,6 +7621,77 @@ type UpdateCampaignTargetingPayload struct {
 	// REDDIT ONLY (#903): the audience members to replace on a Reddit campaign's
 	// ad groups. Send it INSTEAD of targeting and geo_targets.
 	RedditTargeting *RedditTargetingUpdate
+	// META ONLY (#981): the audience members to replace on a Meta campaign's ad
+	// set. Send it INSTEAD of targeting and geo_targets.
+	MetaTargeting *MetaTargetingUpdate
+}
+
+// UpdateGoogleBidStrategyPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-bid-strategy method.
+type UpdateGoogleBidStrategyPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The strategy to set, in the create path's vocabulary.
+	Strategy string
+	// Target CPA in whole units of the ad account's currency, for target-cpa
+	// (required) or maximize-conversions (optional).
+	TargetCpa *float64
+	// Target ROAS as a ratio (4.0 means 400%), for target-roas (required) or
+	// maximize-conversion-value (optional).
+	TargetRoas *float64
+}
+
+// UpdateGoogleCampaignAssetsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-campaign-assets method.
+type UpdateGoogleCampaignAssetsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The full new list of sitelinks. Leave it out to keep them.
+	Sitelinks []*GoogleSitelinkInput
+	// The full new list of callouts, each at most 25 characters. Leave it out to
+	// keep them.
+	Callouts []string
+	// The full new list of structured snippets. Leave it out to keep them.
+	StructuredSnippets []*GoogleStructuredSnippetInput
+	// Types to remove every link of. Refused (400) for a type also sent with
+	// entries.
+	Clear []string
+}
+
+// UpdateGoogleLocationsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-locations method.
+type UpdateGoogleLocationsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The full list of locations to target: ISO country codes (US, GB, ...) or
+	// numeric geo target constant ids.
+	GeoTargets []string
+	// The full list of locations to exclude, in the same vocabulary. Leave it out
+	// (or send null) to keep the current exclusions; to clear them send
+	// clear_excluded_geo_targets true (or [] over raw HTTP).
+	ExcludedGeoTargets []string
+	// True to remove every exclusion. Use it rather than an empty
+	// excluded_geo_targets from a generated client, which drops an empty list.
+	// Refused (400) together with a non-empty excluded_geo_targets.
+	ClearExcludedGeoTargets bool
 }
 
 // UpdateWizardSectionsPayload is the payload type of the

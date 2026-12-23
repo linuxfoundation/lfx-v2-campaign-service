@@ -81,6 +81,20 @@ after-create write is involved), read per call (`redditNegativeKeywordsAtCreateE
 `internal/dispatch/reddit_negative_keywords_create.go`); off, a create naming the field is a 400
 before any job exists.
 
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED` defaults to `"false"` (G28, #926): it opts a cluster in to the
+positive keyword add on a live Google Ads Search campaign (`add-keyword-targeting` with
+`keyword_entries`), which creates keyword criteria in an ad group this service created. Only
+exactly `"true"` enables it, read per call (`googleAdsKeywordAddEnabled` in
+`internal/dispatch/googleads_keyword_add.go`); off, the endpoint answers 400 before Google is
+contacted.
+
+`GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` defaults to `"false"` (G29, #955): it opts a cluster
+in to removing negative keyword criteria from, and attaching or detaching shared negative keyword
+lists on, a live Google Ads campaign this service created. Only exactly `"true"` enables it, read
+per call (`googleAdsNegativeKeywordRemoveEnabled` in
+`internal/dispatch/googleads_negative_edits.go`); off, both writes answer 400 before Google is
+contacted.
+
 `GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED` is a plain feature gate, defaulting to `"false"`
 (#459): it opts a cluster in to `googleAdsConfig.demandGenAudience`, one existing Google Ads
 Audience on a Demand Gen ad group. It is a per-deployment opt-in, turned on by setting it to
@@ -125,12 +139,21 @@ a 400 before any job exists. It names no account resource, so it is not behind
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.
 
+`META_ATTRIBUTION_SETTING_ENABLED` is the same kind of gate, defaulting to `"false"` (#964), for
+`metaConfig.attributionSetting` (the conversions ad set's `attribution_spec`). Only exactly `"true"`
+enables it; off, a create carrying the field is refused with a 400 before any job exists.
+
 `META_SPEND_CAP_ENABLED` and `META_BRAND_SAFETY_ENABLED` are the same kind of gate, defaulting to
 `"false"` (#835), for `metaConfig.spendCap` (the campaign's `spend_cap`) and `metaConfig.brandSafety`
 (the ad set's content filter levels and excluded Publisher Block Lists). The brand-safety flag also
 gates `GET /projects/{p}/meta-ads/publisher-block-lists`, the block list picker, which answers 400
 while it is off. Block list ids name resources of the shared ad account, so they also need
 `global_marketing_ops`; the spend cap names none.
+
+`META_SPECIAL_AD_CATEGORIES_ENABLED` is the same kind of gate, defaulting to `"false"` (#1029), for
+`metaConfig.specialAdCategories` and `metaConfig.specialAdCategoryCountries` (the campaign's
+`special_ad_categories` and `special_ad_category_country`). It gates create only: a campaign Meta
+lists in a category keeps its targeting rules in `update-campaign-targeting` whatever the flag says.
 
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
@@ -142,6 +165,12 @@ ad group or ad of a Reddit campaign, and to their read-only list `list-reddit-ca
 (cs#911); off, all three endpoints are a 400. Read per call
 (`redditEntityStatusEnabled` in `internal/service/reddit_entity_status.go`). A campaign resume
 honours a deliberate-pause record whatever the flag says.
+
+`REDDIT_AD_CREATIVE_UPDATE_ENABLED` defaults to `"false"` (cs#945) and opts a cluster in to
+`change-reddit-ad-creative`, which authors a new promoted post and points one recorded ad of a
+Reddit campaign at it; off, that endpoint is a 400. Read per call
+(`redditAdCreativeUpdateEnabled` in `internal/service/reddit_ad_creative.go`). Turn it on only
+after a probe on a paused test campaign confirms Reddit applies the PATCH.
 
 `META_AD_SCHEDULE_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.adSchedule` (days and whole hours in the ad account's time zone, lifetime budgets
@@ -165,10 +194,18 @@ cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta v
 create naming one is refused with a 400 before any job exists. See
 [Meta Video Ads](../architecture/meta-video-ads.md).
 
+`META_VIDEO_THUMBNAIL_ENABLED` is the same kind of gate, defaulting to `"false"` (#1031): it opts a
+cluster in to an `imageAssetId` on a video variant, sent as the video's thumbnail. It adds to
+`META_VIDEO_ENABLED`. Off, such a variant is refused with a 400 before any job exists.
+
 `META_CAROUSEL_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 10): it opts a
 cluster in to `metaConfig.format: "carousel"` (one ad whose cards are the variants). Off, a carousel
 create is refused with a 400 before any job exists. See
 [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+
+`META_CAROUSEL_CARD_LINKS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1032): it opts a
+cluster in to `metaConfig.variants[].linkUrl`, a carousel card's own link. It adds to
+`META_CAROUSEL_ENABLED`. Off, a create carrying one is refused with a 400 before any job exists.
 
 `META_AUDIENCE_TARGETING_ENABLED` is the same kind of gate for Meta, defaulting to `"false"`
 (#550): it opts a cluster in to `metaConfig.targeting` (age, gender, custom audiences to include
@@ -238,6 +275,25 @@ keeps a request shape no validateOnly probe has yet accepted off the shared acco
 `"true"` enables it; off, a create naming one, on any channel, is refused before anything upstream
 exists.
 
+`GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` defaults to `"false"` (C7, #999) and gates
+`googleAdsConfig.negativeKeywords` on a Performance Max create, sent as campaign-level negative
+keyword criteria as on Search. Search is not gated. Not yet probed. Only exactly `"true"` enables
+it; off, a PMax create naming them is refused before anything upstream exists.
+
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` defaults to `"false"` (C8, #1002) and adds target ROAS to
+Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`), at create and on
+`update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
+exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
+
+`GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` defaults to `"false"` (C9, #1006) and gates manual CPC on a
+Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
+`"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
+
+`GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
+`googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
+campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
+is refused before anything upstream exists. Gender exclusions stay refused on PMax.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and
@@ -295,6 +351,10 @@ posts it in a `SINGLE_VIDEO` campaign, none of which has been exercised against 
 account. Only exactly `"true"` enables it; off, a create naming one is refused with a 400 before
 a job exists. Not role-gated.
 
+`LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` defaults to `"false"` (#1044) and gates
+`linkedInConfig.variants[].thumbnailAssetId`, a stored PNG or JPEG sent as the video's thumbnail:
+off, a create naming one is refused with a 400 before a job exists.
+
 `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` defaults to `"false"` (#588) and is the same kind of gate for
 `linkedInConfig.variants[].callToAction`: a call to action on an article dark post has not been
 sent to a live LinkedIn account. Only exactly `"true"` enables it; off, a create naming one is
@@ -310,6 +370,22 @@ the end-date update lever (`PATCH .../campaigns/{id}/schedule`): a `runSchedule`
 been sent to a live LinkedIn account. Only exactly `"true"` enables it; off, the endpoint answers 400
 before LinkedIn is contacted.
 
+`LINKEDIN_ADS_CREATIVE_STATUS_ENABLED` defaults to `"false"` (cs#982) and opts a cluster in to
+`toggle-linkedin-creative-status`, which pauses or resumes one creative of a LinkedIn campaign; off,
+the endpoint is a 400. Read per call (`linkedInCreativeStatusEnabled` in
+`internal/service/linkedin_creative_status.go`). A campaign resume honours a deliberate-pause record
+whatever the flag says.
+
+`LINKEDIN_ADS_CREATIVE_ADD_ENABLED` defaults to `"false"` (cs#1035) and opts a cluster in to
+`add-linkedin-creative`, which adds one creative to a live LinkedIn campaign; off, the endpoint is a
+400. Read per call (`linkedInCreativeAddEnabled` in `internal/service/linkedin_creative_add.go`). A
+replace also needs `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`.
+
+`LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` defaults to `"false"` (cs#1040) and opts a cluster in to
+`archive-linkedin-campaign`, which sets a LinkedIn campaign that is not ACTIVE to ARCHIVED; off, the
+endpoint is a 400. Read per call (`linkedInCampaignArchiveEnabled` in
+`internal/service/linkedin_campaign_archive.go`).
+
 `REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
 cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
 every recorded ad group. No such PATCH has been sent to a live Reddit account. Only exactly `"true"`
@@ -323,17 +399,88 @@ been sent to a live Google Ads account. Only exactly `"true"` enables it, read p
 (`googleAdsScheduleUpdateEnabled` in `internal/dispatch/googleads_schedule_update.go`); off, the endpoint
 answers 400 before Google is contacted.
 
+`META_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#979) and is the Meta counterpart: it opts a cluster
+in to the same endpoint for Meta campaigns, which sends one `end_time` update to the recorded ad set. No
+such update has been sent to a live Meta ad account. Only exactly `"true"` enables it, read per call
+(`metaScheduleUpdateEnabled` in `internal/dispatch/meta_schedule_update.go`); off, the endpoint answers 400
+before Meta is contacted.
+
+`META_TARGETING_UPDATE_ENABLED` defaults to `"false"` (#981): it opts a cluster in to
+`PATCH …/campaigns/{campaign_id}/targeting` for Meta campaigns, which replaces the recorded ad set's audience
+and locations. Each non-empty member also needs the flag create gates it behind. No such update has been sent to a
+live Meta ad account. Only exactly `"true"` enables it, read per call (`metaTargetingUpdateEnabled` in
+`internal/dispatch/meta_targeting_update.go`); off, the endpoint answers 400 before Meta is contacted.
+
+`GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` defaults to `"false"` (G27, #954) and gates
+`update-google-bid-strategy`, which sends one `campaigns:mutate` of a live Google Ads campaign's
+bidding strategy field. No such mutate has been sent to a live Google Ads account. Only exactly
+`"true"` enables it, read per call (`googleAdsBidStrategyUpdateEnabled` in
+`internal/dispatch/googleads_bid_strategy.go`); off, the PATCH answers 400 before Google is contacted.
+The read, `get-google-bid-strategy`, is not gated.
+
+`GOOGLE_ADS_AD_STATUS_ENABLED` defaults to `"false"` (C17, #1021) and gates
+`toggle-google-ad-status`, one `adGroupAds:mutate` of ONE ad's status. Not yet probed. Only exactly
+`"true"` enables it (`googleAdStatusEnabled` in `internal/service/google_ad_status.go`); off, it
+answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
+resume honours an existing deliberate-pause record whatever the flag says.
+
+`GOOGLE_ADS_LOCATION_UPDATE_ENABLED` defaults to `"false"` (C18, #1060) and gates
+`update-google-locations`, one `campaignCriteria:mutate` of location removes and creates on a live
+Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call
+(`googleAdsLocationUpdateEnabled` in `internal/dispatch/googleads_locations.go`); off, the PUT
+answers 400 before Google is contacted. The read, `get-google-locations`, is not gated.
+
+`GOOGLE_ADS_ASSET_UPDATE_ENABLED` defaults to `"false"` (C19, #1069) and gates
+`update-google-campaign-assets`, one `googleAds:mutate` of asset creates, campaign asset link creates
+and link removes on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it,
+read per call (`googleAdsAssetUpdateEnabled` in `internal/dispatch/googleads_campaign_assets.go`); off,
+the PUT answers 400 before Google is contacted. The read, `get-google-campaign-assets`, is not gated.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends
 `offsiteDeliveryEnabled: false` and no `audienceExpansionEnabled`, as before; a create naming
 either (`false` included) is refused with a 400 before a job exists.
 
+`LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` defaults to `"false"` (#963) and is the same kind of gate
+for `linkedInConfig.creativeSelection`, the campaign's creative rotation. Off, every create sends no
+`creativeSelection`, as before; a create naming one is refused with a 400 before a job exists.
+
+`LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` defaults to `"false"` (#983) and is the same kind of gate for
+`linkedInConfig.objective` `"brand_awareness"` and `linkedInConfig.awarenessGoal`. Off, a create
+naming either is refused with a 400 before a job exists; every other create is unchanged.
+
+`LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` defaults to `"false"` (#1000) and is the same kind of gate for
+`linkedInConfig.objective` `"video_views"`. Off, a create naming it is refused with a 400 before a
+job exists; every other create is unchanged.
+
+`LINKEDIN_ADS_BID_OPTIONS_ENABLED` defaults to `"false"` (#1014) and is the same kind of gate for
+`linkedInConfig.manualCostType`, `costCapUsd` and `leadOptimization`. Off, a create naming any of
+them is refused with a 400 before a job exists; every other create is unchanged.
+
+`LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` defaults to `"false"` (#975) and is the same kind of
+gate for the `linkedInConfig.targeting` facets `ageRanges`, `genders` and
+`yearsOfExperienceRanges`. Off, targeting accepts the facets it always has; a create naming any of
+them is refused with a 400 before a job exists.
+
+`LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` defaults to `"false"` (#1015) and gates the
+`linkedInConfig.targeting` facets `schools`, `degrees`, `fieldsOfStudy`, `titlesPast`,
+`employersPast` and `followedCompanies`, at create and on the targeting update: off, either naming
+one is refused with a 400 before anything is sent to LinkedIn.
+
+`LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED` defaults to `"false"` (#1047) and gates the
+`linkedInConfig.targeting` facets `memberBehaviors`, `buyerGroups`, `companyCategory` and
+`growthRate` the same way.
+
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and
 `linkedInConfig.leadGenCallToAction`, and the `linkedin-ads/lead-forms` picker. Off, a create
 naming any of them is refused with a 400 before a job exists and the picker answers 400; nothing
 else changes.
+
+`LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` defaults to `"false"` (#1066) and gates
+`linkedInConfig.campaignGroupId` and the `linkedin-ads/campaign-groups` picker. Off, a create
+naming a group is refused with a 400 before a job exists and the picker answers 400.
 
 `LINKEDIN_ADS_CAROUSEL_ENABLED` defaults to `"false"` (#665) and gates `linkedInConfig.format`
 `"carousel"` with `linkedInConfig.carouselCards` and `carouselIntroText`: a CAROUSEL campaign whose
@@ -365,11 +512,32 @@ item. It stays off until one live monitor read shows the finder attributing each
 campaign; a listing that does not is unknown and raises nothing. Only exactly `"true"` enables it;
 off, the monitor makes no creatives call.
 
+`LINKEDIN_ADS_REACH_ENABLED` defaults to `"false"` (#931) and gates LinkedIn reach and frequency:
+one more read-only Ad Analytics call (`approximateMemberReach`) on the account monitor and the
+per-creative read, after the main read succeeds. A failed or untrusted answer leaves reach and
+frequency absent and never fails the read. Only exactly `"true"` enables it; off, no reach call is
+made. The engagement counts (video, landing page, document, total engagements) are not gated.
+
+`LINKEDIN_ADS_MEMBER_METRICS_ENABLED` defaults to `"false"` (#1008) and gates LinkedIn new follows
+and profile clicks: one more read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`)
+on the account monitor and the per-creative read, after the main read succeeds. A rejected field,
+a failed or an untrusted answer leaves both counts absent and never fails the read. Only exactly
+`"true"` enables it; off, no call is made.
+
 `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` defaults to `"false"` (#887) and gates naming the
 LinkedIn audience read's industry and country values: after the read succeeds, one read-only
 `adTargetingEntities?q=urns` call per 50 uncached URNs fills each bucket's `value_name` (names
 cached 6 hours per process). A lookup that fails leaves `value_name` absent and never fails the
 read. Only exactly `"true"` enables it; off, the read makes no extra call.
+
+`LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED` defaults to `"false"` (#985) and gates the LinkedIn
+audience forecast (`POST .../linkedin-ads/audience-forecast`): the create's targeting pre-flight,
+then one read-only `audienceCounts` call. Off, the endpoint answers 400 before any credential is
+resolved. Only exactly `"true"` enables it.
+
+`LINKEDIN_ADS_SUGGESTED_BID_ENABLED` defaults to `"false"` (#1005) and gates the forecast's
+`bid_pricing`: one read-only `adBudgetPricing` call on the create's ad account. Off, a forecast
+naming `bid_pricing` answers 400 before any credential is resolved. Only exactly `"true"` enables it.
 
 `SURVEY_SEQUENCE_WORKFLOW_ID` is a plain value defaulting to `""`, which selects the in-code
 default `1841232183`: the LF Research survey-promo workflow a survey send series

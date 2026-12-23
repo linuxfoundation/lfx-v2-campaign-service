@@ -16,7 +16,7 @@ import (
 // ---------------------------------------------------------------------------
 //
 // A Display campaign used to get exactly one ad group, built from the campaign-level
-// DisplayCreative and the four audience lists, and could not exclude anyone.
+// DisplayCreative and the campaign-level audience lists, and could not exclude anyone.
 // CampaignInput.DisplayAdGroups lets a caller name several, each with its own responsive
 // display ad and its own audience lists — the shape of a live Display campaign split into
 // Retargeting and Prospecting. ExcludedAudienceSegments, on the campaign and on each named
@@ -69,19 +69,28 @@ type DisplayAdGroup struct {
 	CustomAudiences  []string
 	CustomAffinities []string
 	UserInterests    []string
+	// CombinedAudiences are this group's existing combined audiences (#972), under the rules
+	// of CampaignInput.CombinedAudiences. Optional.
+	CombinedAudiences []string
 	// ExcludedAudienceSegments are user lists excluded from THIS group only, as negative
 	// ad-group criteria. Optional. A list excluded from every group belongs in
 	// CampaignInput.ExcludedAudienceSegments instead, and naming it in both is refused.
 	ExcludedAudienceSegments []string
+	// CPCBid is this group's manual CPC bid (C9), under the rules of CampaignInput.CPCBid;
+	// 0 inherits the campaign-level CPCBid. Only under `manual-cpc` (DisplayManualCPC);
+	// refused under any automated strategy.
+	CPCBid float64
 }
 
-// displayGroupPlan is one validated Display ad group. targeting carries the group's four
+// displayGroupPlan is one validated Display ad group. targeting carries the group's five
 // audience lists and its own exclusions; its excludedPlacements is always empty, because
 // placements are excluded at the campaign level.
 type displayGroupPlan struct {
 	name      string
 	targeting displayTargetingPlan
 	creative  displayCreativePlan
+	// cpcBidMicros is the group's manual CPC bid (C9), its own or the campaign's; 0 sends none.
+	cpcBidMicros int64
 }
 
 // displaySingleGroupName is the single Display ad group's name: the caller's
@@ -143,8 +152,8 @@ func validateDisplayAdGroups(kind, customerID string, in CampaignInput, base dis
 	// replaces; with a list there is no single group for them to go on, and guessing would put
 	// an ad or an audience on a group the caller did not name.
 	if !in.DisplayCreative.empty() || len(in.AudienceSegments) > 0 || len(in.CustomAudiences) > 0 ||
-		len(in.CustomAffinities) > 0 || len(in.UserInterests) > 0 {
-		return nil, fmt.Errorf("google-ads: DisplayAdGroups replaces the single ad group, so DisplayCreative, AudienceSegments, CustomAudiences, CustomAffinities and UserInterests must be empty; set the creative and audiences on each ad group instead (ExcludedAudienceSegments and ExcludedPlacements stay campaign-level and cover every group)")
+		len(in.CustomAffinities) > 0 || len(in.UserInterests) > 0 || len(in.CombinedAudiences) > 0 {
+		return nil, fmt.Errorf("google-ads: DisplayAdGroups replaces the single ad group, so DisplayCreative, AudienceSegments, CustomAudiences, CustomAffinities, UserInterests and CombinedAudiences must be empty; set the creative and audiences on each ad group instead (ExcludedAudienceSegments and ExcludedPlacements stay campaign-level and cover every group)")
 	}
 	if len(in.DisplayAdGroups) > maxDisplayAdGroups {
 		return nil, fmt.Errorf("google-ads: %d Display ad groups requested, limit %d", len(in.DisplayAdGroups), maxDisplayAdGroups)
@@ -168,7 +177,14 @@ func validateDisplayAdGroups(kind, customerID string, in CampaignInput, base dis
 		seen[key] = struct{}{}
 
 		owner := fmt.Sprintf("Display ad group %q", name)
-		plan := displayGroupPlan{name: name}
+		plan := displayGroupPlan{name: name, cpcBidMicros: base.cpcBidMicros}
+		if g.CPCBid != 0 {
+			bid, err := validateCPCBid(g.CPCBid)
+			if err != nil {
+				return nil, fmt.Errorf("google-ads: %s: %w", owner, err)
+			}
+			plan.cpcBidMicros = bid
+		}
 		// The same checks as the campaign-level lists: shape and THIS account's customer id.
 		// The dispatch adapter refuses a group's user lists, custom audiences, custom affinities
 		// and exclusions under the campaign-level lists' per-deployment opt-in
@@ -183,6 +199,7 @@ func validateDisplayAdGroups(kind, customerID string, in CampaignInput, base dis
 			{"CustomAudiences", "customAudiences", g.CustomAudiences, &plan.targeting.customAudiences},
 			{"CustomAffinities", "customInterests", g.CustomAffinities, &plan.targeting.customAffinities},
 			{"UserInterests", "userInterests", g.UserInterests, &plan.targeting.userInterests},
+			{"CombinedAudiences", "combinedAudiences", g.CombinedAudiences, &plan.targeting.combinedAudiences},
 		} {
 			if *l.dst, err = validateDisplayAudienceList(l.field, l.collection, customerID, l.names); err != nil {
 				return nil, fmt.Errorf("google-ads: %s: %w", owner, err)

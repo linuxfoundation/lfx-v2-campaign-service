@@ -11,7 +11,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-// redditExtendedFixture gives each of the nine #868 fields a distinct value, so a dropped or
+// redditExtendedFixture gives each of the nine #868 fields, and the two Meta adds (#987), a distinct value, so a dropped or
 // swapped line in either mapper fails.
 func redditExtendedFixture() *model.CampaignMetrics {
 	i := func(v int64) *int64 { return &v }
@@ -21,6 +21,7 @@ func redditExtendedFixture() *model.CampaignMetrics {
 		Reach: i(400), Frequency: &f, EngagedClicks: i(7), VideoStarted: i(300),
 		VideoWatched3Seconds: i(250), VideoWatched25Percent: i(200), VideoWatched50Percent: i(150),
 		VideoWatched75Percent: i(100), VideoWatched100Percent: i(50),
+		LandingPageViews: i(31), Leads: i(4), // Meta (#987)
 	}
 }
 
@@ -33,7 +34,7 @@ func checkRedditExtendedWire(t *testing.T, path string, got *briefs.CampaignMetr
 		"reach": {got.Reach, 400}, "engaged_clicks": {got.EngagedClicks, 7}, "video_started": {got.VideoStarted, 300},
 		"video_watched_3_seconds": {got.VideoWatched3Seconds, 250}, "video_watched_25_percent": {got.VideoWatched25Percent, 200},
 		"video_watched_50_percent": {got.VideoWatched50Percent, 150}, "video_watched_75_percent": {got.VideoWatched75Percent, 100},
-		"video_watched_100_percent": {got.VideoWatched100Percent, 50},
+		"video_watched_100_percent": {got.VideoWatched100Percent, 50}, "landing_page_views": {got.LandingPageViews, 31}, "leads": {got.Leads, 4},
 	}
 	for name, c := range ints {
 		if c.got == nil || *c.got != c.want {

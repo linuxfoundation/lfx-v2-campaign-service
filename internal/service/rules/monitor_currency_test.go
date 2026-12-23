@@ -21,7 +21,7 @@ func TestMonitorMoneyRules_SizedInAccountCurrency(t *testing.T) {
 	}
 	platforms := []platform{
 		{"google", "ENABLED", func(rows []model.AccountCampaignMetrics, currency string) []model.AccountMonitorActionItem {
-			_, items := EvaluateGoogleMonitor(rows, 7, currency)
+			_, items := EvaluateGoogleMonitor(rows, 7, googleTestNow, currency)
 			return items
 		}},
 		{"microsoft", "Active", func(rows []model.AccountCampaignMetrics, currency string) []model.AccountMonitorActionItem {
@@ -180,7 +180,7 @@ func TestMoneyRulesSkipped_IsVisible(t *testing.T) {
 	}
 	platforms := []platform{
 		{"google", "ENABLED", func(rows []model.AccountCampaignMetrics, c string) []model.AccountMonitorActionItem {
-			_, items := EvaluateGoogleMonitor(rows, 7, c)
+			_, items := EvaluateGoogleMonitor(rows, 7, googleTestNow, c)
 			return items
 		}},
 		{"microsoft", "Active", func(rows []model.AccountCampaignMetrics, c string) []model.AccountMonitorActionItem {
@@ -239,7 +239,7 @@ func TestMoneyRulesSkipped_IsVisible(t *testing.T) {
 // so the skipped item must not claim the placeholder check was skipped outright (#454 review).
 func TestMoneyRulesSkipped_NamesTheZeroBudgetException(t *testing.T) {
 	zeroBudget := model.AccountCampaignMetrics{PlatformCampaignID: "1", Name: "c", Status: "ENABLED", Impressions: 400, Clicks: 20, Ctr: 5}
-	_, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{zeroBudget}, 7, "")
+	_, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{zeroBudget}, 7, googleTestNow, "")
 	var placeholder, skipped bool
 	for _, it := range items {
 		placeholder = placeholder || strings.HasPrefix(it.Issue, "Daily budget is ")

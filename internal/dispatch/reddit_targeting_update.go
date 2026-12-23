@@ -546,8 +546,8 @@ func upperAll(in []string) []string {
 // empty object, as linkedinTargetingSnapshot does (#910), so a confirmed update is never left
 // unrecorded; false only when a value cannot be encoded.
 func redditSnapshotWithTargeting(raw json.RawMessage, req reddit.TargetingUpdateRequest) (json.RawMessage, bool) {
-	var fields map[string]json.RawMessage
-	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil {
+	fields, ok := snapshotFields(raw)
+	if !ok {
 		fields = map[string]json.RawMessage{}
 	}
 	put := func(key string, v []string) bool {
@@ -609,6 +609,16 @@ func redditSnapshotWithTargeting(raw json.RawMessage, req reddit.TargetingUpdate
 		return nil, false
 	}
 	return out, true
+}
+
+// snapshotFields decodes a config snapshot that is a JSON object; false when it is missing or not
+// one (a caller may have replaced it).
+func snapshotFields(raw json.RawMessage) (map[string]json.RawMessage, bool) {
+	var fields map[string]json.RawMessage
+	if len(raw) == 0 || json.Unmarshal(raw, &fields) != nil || fields == nil {
+		return nil, false
+	}
+	return fields, true
 }
 
 // jsonMarshalNoEscape is json.Marshal without HTML escaping or the Encoder's trailing newline, so

@@ -33,6 +33,8 @@ type resumeFakeAdGroup struct {
 	id, name, typ string
 	optimized     bool
 	restrictions  []targetRestriction
+	// bid is the group's cpcBidMicros as Google renders it (a string), "" for none (C9).
+	bid string
 }
 
 // resumeFakeAd is an ad on a group; body is its "ad" object as the create sent it (final URLs
@@ -56,6 +58,7 @@ var criterionTypeByField = map[string]string{
 	"device": "DEVICE", "ageRange": "AGE_RANGE", "gender": "GENDER", "incomeRange": "INCOME_RANGE",
 	"parentalStatus": "PARENTAL_STATUS", "placement": "PLACEMENT", "userList": "USER_LIST",
 	"customAudience": "CUSTOM_AUDIENCE", "customAffinity": "CUSTOM_AFFINITY", "userInterest": "USER_INTEREST",
+	"contentLabel": "CONTENT_LABEL", "combinedAudience": "COMBINED_AUDIENCE",
 }
 
 func (cr resumeFakeCriterion) rowJSON(id int) string {
@@ -120,6 +123,13 @@ func (a *resumeAccount) placedAd(t *testing.T, adGroupID, adID string) resumeFak
 // pinned in the orchestrator and repository tests, and here only whether the resume asks first.
 func acceptReservation(context.Context, string) error { return nil }
 
+// manualCPCResumeInput is resumeInput bidding manual CPC (C9), 1.50 on its one group.
+func manualCPCResumeInput(base string) CampaignInput {
+	in := resumeInput(base)
+	in.DisplayManualCPC, in.BiddingStrategy, in.CPCBid = true, biddingManualCPC, 1.5
+	return in
+}
+
 // resumeInput is a Display input whose targeting reaches every criteria step the check counts:
 // a geo target, a placement exclusion and a campaign-level user-list exclusion on the campaign,
 // and an audience on the ad group.
@@ -135,7 +145,8 @@ func resumeInput(base string) CampaignInput {
 }
 
 // richResumeInput adds every other criterion a Display create sends: a proximity, a
-// language, an ad schedule, a device opt-out, the
+// language, an ad schedule, a device opt-out, a content label exclusion (G15), a combined
+// audience (#972), the
 // ad-group demographic exclusions and targeting, and presence-or-interest location targeting.
 func richResumeInput(base string) CampaignInput {
 	in := resumeInput(base)
@@ -145,6 +156,8 @@ func richResumeInput(base string) CampaignInput {
 	in.AdSchedules = []AdSchedule{{DayOfWeek: "MONDAY", StartHour: 9, EndHour: 17}}
 	in.DeviceBidModifiers = []DeviceBidModifier{{Device: "TABLET", BidModifier: 0}}
 	in.ExcludedAgeRanges = []string{"65+"}
+	in.ExcludedContentLabels = []string{"TRAGEDY"}
+	in.CombinedAudiences = []string{"customers/1234567890/combinedAudiences/55"}
 	in.ExcludedIncomeRanges = []string{"INCOME_RANGE_0_50"}
 	in.DisplayDemographics = DisplayDemographics{AgeRanges: []string{"25-34", "35-44"}}
 	return in
@@ -252,6 +265,9 @@ func stuckAccount(t *testing.T, in func(string) CampaignInput) *resumeAccount {
 		fg.name, _ = g["name"].(string)
 		fg.typ, _ = g["type"].(string)
 		fg.optimized, _ = g["optimizedTargetingEnabled"].(bool)
+		if bid, ok := g["cpcBidMicros"].(float64); ok {
+			fg.bid = fmt.Sprint(int64(bid))
+		}
 		if ts, ok := g["targetingSetting"]; ok {
 			b, _ := json.Marshal(ts)
 			var setting targetingSetting
@@ -359,7 +375,7 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 				s.mu.Unlock()
 				if acct.adStatus != 0 && adCalls > acct.adStatusAfter {
 					w.WriteHeader(acct.adStatus)
-					_, _ = io.WriteString(w, `{"error":{"code":400,"message":"refused","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure","errors":[{"errorCode":{"policyFindingError":"POLICY_FINDING"},"message":"refused"}]}]}}`)
+					_, _ = io.WriteString(w, `{"error":{"code":400,"message":"refused","status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure","errors":[{"errorCode":{"policyFindingError":"POLICY_FINDING"},"message":"refused"}]}]}}`)
 					return
 				}
 				m := resumeRowAdGroupRe.FindSubmatch(body)
@@ -416,6 +432,7 @@ func newResumeServer(t *testing.T, acct *resumeAccount, images map[string][]byte
 				out = append(out, `{"campaign":{"id":"`+cid+`","geoTargetTypeSetting":{"positiveGeoTargetType":"`+acct.geoTargetType+`"}},`+
 					`"adGroup":{"id":"`+g.id+`","resourceName":"customers/1234567890/adGroups/`+g.id+
 					`","name":`+jsonQuote(g.name)+`,"status":"PAUSED","type":"`+g.typ+`","optimizedTargetingEnabled":`+fmt.Sprint(g.optimized)+
+					dateField("cpcBidMicros", g.bid)+
 					`,"targetingSetting":{"targetRestrictions":`+string(restrictions)+`}}}`)
 			}
 			rows(w, out)
@@ -543,7 +560,7 @@ func TestCreateDisplayCampaign_ResumeAddsOnlyTheMissingGroupsAd(t *testing.T) {
 // types the other tests exercise.
 func TestCreateDisplayCampaign_ResumeMatchesEveryCriterionTheCreateWrites(t *testing.T) {
 	acct := stuckAccount(t, richResumeInput)
-	want := map[string]bool{"PROXIMITY": false, "LANGUAGE": false, "AD_SCHEDULE": false, "DEVICE": false, "AGE_RANGE": false, "INCOME_RANGE": false}
+	want := map[string]bool{"PROXIMITY": false, "LANGUAGE": false, "AD_SCHEDULE": false, "DEVICE": false, "AGE_RANGE": false, "INCOME_RANGE": false, "CONTENT_LABEL": false, "COMBINED_AUDIENCE": false}
 	for _, cr := range append(slices.Clone(acct.campaignCriteria), acct.adGroupCriteria...) {
 		if _, ok := want[cr.typ]; ok {
 			want[cr.typ] = true
@@ -700,6 +717,9 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 		{name: "proximity radius changed", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
 			editField(t, a.campaignCriteria, "proximity", "radius", 25)
 		}, why: "PROXIMITY 40700000,-74000000 r25 MILES 1"},
+		{name: "content label exclusion changed", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			editField(t, a.campaignCriteria, "contentLabel", "type", "PROFANITY")
+		}, why: "-CONTENT_LABEL PROFANITY 1"},
 		{name: "schedule bid added", input: richResumeInput, edit: func(t *testing.T, a *resumeAccount) {
 			editTop(t, a.campaignCriteria, "AD_SCHEDULE", "bidModifier", 1.5)
 		}, why: "AD_SCHEDULE MONDAY 9:ZERO-17:ZERO bid 1.5 1"},
@@ -765,10 +785,25 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 			ad.body["finalMobileUrls"] = []string{"https://example.org/old-mobile"}
 			a.ads = []resumeFakeAd{ad}
 		}, why: "existing ad 444 points at another landing page"},
+		// C9: the resume writes no ad group, so a manual CPC bid that changed since the first
+		// attempt, or a group created with none, would finish a group bidding the wrong number.
+		{name: "manual CPC bid changed", input: manualCPCResumeInput, edit: func(t *testing.T, a *resumeAccount) {
+			if a.adGroups[0].bid != "1500000" {
+				t.Fatalf("the create sent bid %q, want 1500000", a.adGroups[0].bid)
+			}
+			a.adGroups[0].bid = "900000"
+		}, why: "CPC bid is not this brief's"},
+		{name: "manual CPC bid missing", input: manualCPCResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups[0].bid = "" }, why: "CPC bid is not this brief's"},
 		{name: "budget amount changed", edit: func(t *testing.T, a *resumeAccount) { a.amountMicros += 1_000_000 }, why: "daily amount is not this brief's"},
 		{name: "ad group read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group WHERE" }, why: "could not read the ad groups"},
 		{name: "criteria read fails", edit: func(t *testing.T, a *resumeAccount) { a.failSearch = "FROM ad_group_criterion" }, why: "could not read the ad group criteria"},
 		{name: "a named group missing", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) { a.adGroups = a.adGroups[:1] }, why: "has 1 ad group(s) and this brief names 2"},
+		// G34: the resume writes no campaign field, so a brief with tracking is refused outright.
+		{name: "campaign tracking set", input: func(base string) CampaignInput {
+			in := resumeInput(base)
+			in.Tracking = URLTracking{FinalURLSuffix: "ref=lfx"}
+			return in
+		}, edit: func(*testing.T, *resumeAccount) {}, why: "cannot be resumed with campaign tracking set"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			input := tc.input
@@ -1004,5 +1039,17 @@ func TestBidValueComparesAtFloat32Precision(t *testing.T) {
 	}
 	if one, zero := 1.0, 0.0; bidValue(nil) != bidValue(&one) || bidValue(&zero) == bidValue(nil) {
 		t.Error("no modifier and 1.0 must render alike, and the 0 opt-out apart")
+	}
+}
+
+// C9: a manual-CPC group whose bid is this brief's resumes, and the ad lands on it.
+func TestCreateDisplayCampaign_ResumeKeepsAMatchingManualCPCBid(t *testing.T) {
+	acct := stuckAccount(t, manualCPCResumeInput)
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	if _, err := c.CreateDisplayCampaign(context.Background(), manualCPCResumeInput(base)); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if got, want := strings.Join(s.mutated(), ","), "assets:mutate,adGroupAds:mutate"; got != want {
+		t.Errorf("mutates = %s, want %s", got, want)
 	}
 }

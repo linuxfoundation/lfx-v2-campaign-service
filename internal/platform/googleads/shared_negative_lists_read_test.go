@@ -57,7 +57,7 @@ func TestListSharedNegativeKeywordLists_QueryAndParse(t *testing.T) {
 		t.Fatalf("ListSharedNegativeKeywordLists: %v", err)
 	}
 	requests, queries := recorded()
-	if len(requests) != 1 || requests[0] != "POST /v23/customers/1234567890/googleAds:search" {
+	if len(requests) != 1 || requests[0] != "POST /v26/customers/1234567890/googleAds:search" {
 		t.Fatalf("requests = %v, want exactly one googleAds:search on the client's customer", requests)
 	}
 	for _, f := range []string{

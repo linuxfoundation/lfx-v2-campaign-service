@@ -178,6 +178,22 @@ type Client struct {
 	// toggle-reddit-ad-status endpoint.
 	ToggleRedditAdStatusDoer goahttp.Doer
 
+	// ToggleLinkedinCreativeStatus Doer is the HTTP client used to make requests
+	// to the toggle-linkedin-creative-status endpoint.
+	ToggleLinkedinCreativeStatusDoer goahttp.Doer
+
+	// AddLinkedinCreative Doer is the HTTP client used to make requests to the
+	// add-linkedin-creative endpoint.
+	AddLinkedinCreativeDoer goahttp.Doer
+
+	// ArchiveLinkedinCampaign Doer is the HTTP client used to make requests to the
+	// archive-linkedin-campaign endpoint.
+	ArchiveLinkedinCampaignDoer goahttp.Doer
+
+	// ChangeRedditAdCreative Doer is the HTTP client used to make requests to the
+	// change-reddit-ad-creative endpoint.
+	ChangeRedditAdCreativeDoer goahttp.Doer
+
 	// DeleteCampaign Doer is the HTTP client used to make requests to the
 	// delete-campaign endpoint.
 	DeleteCampaignDoer goahttp.Doer
@@ -245,6 +261,78 @@ type Client struct {
 	// to the get-campaign-creative-performance endpoint.
 	GetCampaignCreativePerformanceDoer goahttp.Doer
 
+	// GetCampaignSearchTerms Doer is the HTTP client used to make requests to the
+	// get-campaign-search-terms endpoint.
+	GetCampaignSearchTermsDoer goahttp.Doer
+
+	// GetCampaignConversionPerformance Doer is the HTTP client used to make
+	// requests to the get-campaign-conversion-performance endpoint.
+	GetCampaignConversionPerformanceDoer goahttp.Doer
+
+	// GetCampaignDailyPerformance Doer is the HTTP client used to make requests to
+	// the get-campaign-daily-performance endpoint.
+	GetCampaignDailyPerformanceDoer goahttp.Doer
+
+	// GetGoogleBidStrategy Doer is the HTTP client used to make requests to the
+	// get-google-bid-strategy endpoint.
+	GetGoogleBidStrategyDoer goahttp.Doer
+
+	// UpdateGoogleBidStrategy Doer is the HTTP client used to make requests to the
+	// update-google-bid-strategy endpoint.
+	UpdateGoogleBidStrategyDoer goahttp.Doer
+
+	// ListGoogleAds Doer is the HTTP client used to make requests to the
+	// list-google-ads endpoint.
+	ListGoogleAdsDoer goahttp.Doer
+
+	// ToggleGoogleAdStatus Doer is the HTTP client used to make requests to the
+	// toggle-google-ad-status endpoint.
+	ToggleGoogleAdStatusDoer goahttp.Doer
+
+	// GetGoogleLocations Doer is the HTTP client used to make requests to the
+	// get-google-locations endpoint.
+	GetGoogleLocationsDoer goahttp.Doer
+
+	// UpdateGoogleLocations Doer is the HTTP client used to make requests to the
+	// update-google-locations endpoint.
+	UpdateGoogleLocationsDoer goahttp.Doer
+
+	// GetGoogleCampaignAssets Doer is the HTTP client used to make requests to the
+	// get-google-campaign-assets endpoint.
+	GetGoogleCampaignAssetsDoer goahttp.Doer
+
+	// UpdateGoogleCampaignAssets Doer is the HTTP client used to make requests to
+	// the update-google-campaign-assets endpoint.
+	UpdateGoogleCampaignAssetsDoer goahttp.Doer
+
+	// GetCampaignConversionsByAction Doer is the HTTP client used to make requests
+	// to the get-campaign-conversions-by-action endpoint.
+	GetCampaignConversionsByActionDoer goahttp.Doer
+
+	// GetCampaignResultsByChannel Doer is the HTTP client used to make requests to
+	// the get-campaign-results-by-channel endpoint.
+	GetCampaignResultsByChannelDoer goahttp.Doer
+
+	// GetCampaignAssetResults Doer is the HTTP client used to make requests to the
+	// get-campaign-asset-results endpoint.
+	GetCampaignAssetResultsDoer goahttp.Doer
+
+	// GetCampaignPlacements Doer is the HTTP client used to make requests to the
+	// get-campaign-placements endpoint.
+	GetCampaignPlacementsDoer goahttp.Doer
+
+	// GetGoogleCampaignNegatives Doer is the HTTP client used to make requests to
+	// the get-google-campaign-negatives endpoint.
+	GetGoogleCampaignNegativesDoer goahttp.Doer
+
+	// RemoveGoogleNegativeKeywords Doer is the HTTP client used to make requests
+	// to the remove-google-negative-keywords endpoint.
+	RemoveGoogleNegativeKeywordsDoer goahttp.Doer
+
+	// ChangeGoogleSharedNegativeLists Doer is the HTTP client used to make
+	// requests to the change-google-shared-negative-lists endpoint.
+	ChangeGoogleSharedNegativeListsDoer goahttp.Doer
+
 	// RestoreResponseBody controls whether the response bodies are reset after
 	// decoding so they can be read again.
 	RestoreResponseBody bool
@@ -266,68 +354,90 @@ func NewClient(
 	restoreBody bool,
 ) *Client {
 	return &Client{
-		CreateBriefDoer:                    doer,
-		FindBriefDoer:                      doer,
-		GetBriefDoer:                       doer,
-		UpdateBriefDoer:                    doer,
-		ApproveBriefDoer:                   doer,
-		DeleteBriefDoer:                    doer,
-		FetchEventURLDoer:                  doer,
-		UploadCreativeAssetDoer:            doer,
-		ListCreativeAssetsDoer:             doer,
-		GetCreativeAssetDoer:               doer,
-		GetAssetPlanDoer:                   doer,
-		DeleteCreativeAssetDoer:            doer,
-		CreateCampaignsDoer:                doer,
-		CreateSendWorkflowDoer:             doer,
-		AdoptCampaignDoer:                  doer,
-		GetCampaignDoer:                    doer,
-		GetCampaignMetricsDoer:             doer,
-		GetCampaignSettingsDoer:            doer,
-		GetBriefMetricsDoer:                doer,
-		GenerateEmailCopyDoer:              doer,
-		UpdateCampaignDoer:                 doer,
-		ToggleCampaignStatusDoer:           doer,
-		UpdateCampaignBudgetDoer:           doer,
-		UpdateCampaignBidDoer:              doer,
-		UpdateCampaignTargetingDoer:        doer,
-		GetCampaignTargetingDoer:           doer,
-		UpdateCampaignScheduleDoer:         doer,
-		ApplyKeywordActionsDoer:            doer,
-		AddNegativeKeywordsDoer:            doer,
-		GetKeywordTargetingDoer:            doer,
-		GetCampaignAdStrengthDoer:          doer,
-		RemoveKeywordTargetingDoer:         doer,
-		AddKeywordTargetingDoer:            doer,
-		ListMetaAdSetsDoer:                 doer,
-		ListMetaAdsDoer:                    doer,
-		ToggleMetaAdSetStatusDoer:          doer,
-		ToggleMetaAdStatusDoer:             doer,
-		ListRedditCampaignEntitiesDoer:     doer,
-		ToggleRedditAdGroupStatusDoer:      doer,
-		ToggleRedditAdStatusDoer:           doer,
-		DeleteCampaignDoer:                 doer,
-		AbandonCampaignDoer:                doer,
-		GetJobDoer:                         doer,
-		StartEmailWizardPlanDoer:           doer,
-		PlanEmailWizardDoer:                doer,
-		GenerateWizardContentDoer:          doer,
-		UpdateWizardSectionsDoer:           doer,
-		CloneWizardEmailDoer:               doer,
-		SetWizardSendListDoer:              doer,
-		ChatWizardTurnDoer:                 doer,
-		GetWizardSessionDoer:               doer,
-		GetEmailConfigurationDoer:          doer,
-		ResolveEmailConfigurationDoer:      doer,
-		ValidateEmailConfigurationDoer:     doer,
-		ApproveEmailConfigurationDoer:      doer,
-		StageEmailConfigurationDoer:        doer,
-		GetCampaignCreativePerformanceDoer: doer,
-		RestoreResponseBody:                restoreBody,
-		scheme:                             scheme,
-		host:                               host,
-		decoder:                            dec,
-		encoder:                            enc,
+		CreateBriefDoer:                      doer,
+		FindBriefDoer:                        doer,
+		GetBriefDoer:                         doer,
+		UpdateBriefDoer:                      doer,
+		ApproveBriefDoer:                     doer,
+		DeleteBriefDoer:                      doer,
+		FetchEventURLDoer:                    doer,
+		UploadCreativeAssetDoer:              doer,
+		ListCreativeAssetsDoer:               doer,
+		GetCreativeAssetDoer:                 doer,
+		GetAssetPlanDoer:                     doer,
+		DeleteCreativeAssetDoer:              doer,
+		CreateCampaignsDoer:                  doer,
+		CreateSendWorkflowDoer:               doer,
+		AdoptCampaignDoer:                    doer,
+		GetCampaignDoer:                      doer,
+		GetCampaignMetricsDoer:               doer,
+		GetCampaignSettingsDoer:              doer,
+		GetBriefMetricsDoer:                  doer,
+		GenerateEmailCopyDoer:                doer,
+		UpdateCampaignDoer:                   doer,
+		ToggleCampaignStatusDoer:             doer,
+		UpdateCampaignBudgetDoer:             doer,
+		UpdateCampaignBidDoer:                doer,
+		UpdateCampaignTargetingDoer:          doer,
+		GetCampaignTargetingDoer:             doer,
+		UpdateCampaignScheduleDoer:           doer,
+		ApplyKeywordActionsDoer:              doer,
+		AddNegativeKeywordsDoer:              doer,
+		GetKeywordTargetingDoer:              doer,
+		GetCampaignAdStrengthDoer:            doer,
+		RemoveKeywordTargetingDoer:           doer,
+		AddKeywordTargetingDoer:              doer,
+		ListMetaAdSetsDoer:                   doer,
+		ListMetaAdsDoer:                      doer,
+		ToggleMetaAdSetStatusDoer:            doer,
+		ToggleMetaAdStatusDoer:               doer,
+		ListRedditCampaignEntitiesDoer:       doer,
+		ToggleRedditAdGroupStatusDoer:        doer,
+		ToggleRedditAdStatusDoer:             doer,
+		ToggleLinkedinCreativeStatusDoer:     doer,
+		AddLinkedinCreativeDoer:              doer,
+		ArchiveLinkedinCampaignDoer:          doer,
+		ChangeRedditAdCreativeDoer:           doer,
+		DeleteCampaignDoer:                   doer,
+		AbandonCampaignDoer:                  doer,
+		GetJobDoer:                           doer,
+		StartEmailWizardPlanDoer:             doer,
+		PlanEmailWizardDoer:                  doer,
+		GenerateWizardContentDoer:            doer,
+		UpdateWizardSectionsDoer:             doer,
+		CloneWizardEmailDoer:                 doer,
+		SetWizardSendListDoer:                doer,
+		ChatWizardTurnDoer:                   doer,
+		GetWizardSessionDoer:                 doer,
+		GetEmailConfigurationDoer:            doer,
+		ResolveEmailConfigurationDoer:        doer,
+		ValidateEmailConfigurationDoer:       doer,
+		ApproveEmailConfigurationDoer:        doer,
+		StageEmailConfigurationDoer:          doer,
+		GetCampaignCreativePerformanceDoer:   doer,
+		GetCampaignSearchTermsDoer:           doer,
+		GetCampaignConversionPerformanceDoer: doer,
+		GetCampaignDailyPerformanceDoer:      doer,
+		GetGoogleBidStrategyDoer:             doer,
+		UpdateGoogleBidStrategyDoer:          doer,
+		ListGoogleAdsDoer:                    doer,
+		ToggleGoogleAdStatusDoer:             doer,
+		GetGoogleLocationsDoer:               doer,
+		UpdateGoogleLocationsDoer:            doer,
+		GetGoogleCampaignAssetsDoer:          doer,
+		UpdateGoogleCampaignAssetsDoer:       doer,
+		GetCampaignConversionsByActionDoer:   doer,
+		GetCampaignResultsByChannelDoer:      doer,
+		GetCampaignAssetResultsDoer:          doer,
+		GetCampaignPlacementsDoer:            doer,
+		GetGoogleCampaignNegativesDoer:       doer,
+		RemoveGoogleNegativeKeywordsDoer:     doer,
+		ChangeGoogleSharedNegativeListsDoer:  doer,
+		RestoreResponseBody:                  restoreBody,
+		scheme:                               scheme,
+		host:                                 host,
+		decoder:                              dec,
+		encoder:                              enc,
 	}
 }
 
@@ -1293,6 +1403,103 @@ func (c *Client) ToggleRedditAdStatus() goa.Endpoint {
 	}
 }
 
+// ToggleLinkedinCreativeStatus returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status
+// server.
+func (c *Client) ToggleLinkedinCreativeStatus() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeToggleLinkedinCreativeStatusRequest(c.encoder)
+		decodeResponse = DecodeToggleLinkedinCreativeStatusResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildToggleLinkedinCreativeStatusRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ToggleLinkedinCreativeStatusDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// AddLinkedinCreative returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service add-linkedin-creative server.
+func (c *Client) AddLinkedinCreative() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeAddLinkedinCreativeRequest(c.encoder)
+		decodeResponse = DecodeAddLinkedinCreativeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildAddLinkedinCreativeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.AddLinkedinCreativeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ArchiveLinkedinCampaign returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign server.
+func (c *Client) ArchiveLinkedinCampaign() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeArchiveLinkedinCampaignRequest(c.encoder)
+		decodeResponse = DecodeArchiveLinkedinCampaignResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildArchiveLinkedinCampaignRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ArchiveLinkedinCampaignDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ChangeRedditAdCreative returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service change-reddit-ad-creative server.
+func (c *Client) ChangeRedditAdCreative() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeChangeRedditAdCreativeRequest(c.encoder)
+		decodeResponse = DecodeChangeRedditAdCreativeResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildChangeRedditAdCreativeRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ChangeRedditAdCreativeDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // DeleteCampaign returns an endpoint that makes HTTP requests to the
 // lfx-v2-campaign-service-briefs service delete-campaign server.
 func (c *Client) DeleteCampaign() goa.Endpoint {
@@ -1700,6 +1907,446 @@ func (c *Client) GetCampaignCreativePerformance() goa.Endpoint {
 		resp, err := c.GetCampaignCreativePerformanceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-creative-performance", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignSearchTerms returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-campaign-search-terms server.
+func (c *Client) GetCampaignSearchTerms() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignSearchTermsRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignSearchTermsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignSearchTermsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignSearchTermsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignConversionPerformance returns an endpoint that makes HTTP
+// requests to the lfx-v2-campaign-service-briefs service
+// get-campaign-conversion-performance server.
+func (c *Client) GetCampaignConversionPerformance() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignConversionPerformanceRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignConversionPerformanceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignConversionPerformanceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignConversionPerformanceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignDailyPerformance returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// server.
+func (c *Client) GetCampaignDailyPerformance() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignDailyPerformanceRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignDailyPerformanceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignDailyPerformanceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignDailyPerformanceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleBidStrategy returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-bid-strategy server.
+func (c *Client) GetGoogleBidStrategy() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleBidStrategyRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleBidStrategyResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleBidStrategyRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleBidStrategyDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleBidStrategy returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-bid-strategy server.
+func (c *Client) UpdateGoogleBidStrategy() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleBidStrategyRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleBidStrategyResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleBidStrategyRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleBidStrategyDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListGoogleAds returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service list-google-ads server.
+func (c *Client) ListGoogleAds() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListGoogleAdsRequest(c.encoder)
+		decodeResponse = DecodeListGoogleAdsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListGoogleAdsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListGoogleAdsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ToggleGoogleAdStatus returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status server.
+func (c *Client) ToggleGoogleAdStatus() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeToggleGoogleAdStatusRequest(c.encoder)
+		decodeResponse = DecodeToggleGoogleAdStatusResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildToggleGoogleAdStatusRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ToggleGoogleAdStatusDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleLocations returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-locations server.
+func (c *Client) GetGoogleLocations() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleLocationsRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleLocationsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleLocationsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleLocationsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleLocations returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-locations server.
+func (c *Client) UpdateGoogleLocations() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleLocationsRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleLocationsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleLocationsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleLocationsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleCampaignAssets returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-campaign-assets server.
+func (c *Client) GetGoogleCampaignAssets() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleCampaignAssetsRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleCampaignAssetsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleCampaignAssetsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleCampaignAssetsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleCampaignAssets returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service update-google-campaign-assets
+// server.
+func (c *Client) UpdateGoogleCampaignAssets() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleCampaignAssetsRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleCampaignAssetsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleCampaignAssetsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleCampaignAssetsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignConversionsByAction returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-briefs service
+// get-campaign-conversions-by-action server.
+func (c *Client) GetCampaignConversionsByAction() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignConversionsByActionRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignConversionsByActionResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignConversionsByActionRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignConversionsByActionDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignResultsByChannel returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// server.
+func (c *Client) GetCampaignResultsByChannel() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignResultsByChannelRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignResultsByChannelResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignResultsByChannelRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignResultsByChannelDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignAssetResults returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-campaign-asset-results server.
+func (c *Client) GetCampaignAssetResults() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignAssetResultsRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignAssetResultsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignAssetResultsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignAssetResultsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetCampaignPlacements returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-campaign-placements server.
+func (c *Client) GetCampaignPlacements() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetCampaignPlacementsRequest(c.encoder)
+		decodeResponse = DecodeGetCampaignPlacementsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetCampaignPlacementsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetCampaignPlacementsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleCampaignNegatives returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service get-google-campaign-negatives
+// server.
+func (c *Client) GetGoogleCampaignNegatives() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleCampaignNegativesRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleCampaignNegativesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleCampaignNegativesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleCampaignNegativesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// RemoveGoogleNegativeKeywords returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service remove-google-negative-keywords
+// server.
+func (c *Client) RemoveGoogleNegativeKeywords() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeRemoveGoogleNegativeKeywordsRequest(c.encoder)
+		decodeResponse = DecodeRemoveGoogleNegativeKeywordsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildRemoveGoogleNegativeKeywordsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.RemoveGoogleNegativeKeywordsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ChangeGoogleSharedNegativeLists returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-briefs service
+// change-google-shared-negative-lists server.
+func (c *Client) ChangeGoogleSharedNegativeLists() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeChangeGoogleSharedNegativeListsRequest(c.encoder)
+		decodeResponse = DecodeChangeGoogleSharedNegativeListsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildChangeGoogleSharedNegativeListsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ChangeGoogleSharedNegativeListsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
 		}
 		return decodeResponse(resp)
 	}

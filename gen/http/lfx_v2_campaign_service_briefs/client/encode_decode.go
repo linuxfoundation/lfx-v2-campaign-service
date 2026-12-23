@@ -9799,6 +9799,1059 @@ func DecodeToggleRedditAdStatusResponse(decoder func(*http.Response) goahttp.Dec
 	}
 }
 
+// BuildToggleLinkedinCreativeStatusRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "toggle-linkedin-creative-status" endpoint
+func (c *Client) BuildToggleLinkedinCreativeStatusRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		creativeID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", "*lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		creativeID = p.CreativeID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToggleLinkedinCreativeStatusLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, creativeID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeToggleLinkedinCreativeStatusRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-briefs toggle-linkedin-creative-status
+// server.
+func EncodeToggleLinkedinCreativeStatusRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", "*lfxv2campaignservicebriefs.ToggleLinkedinCreativeStatusPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewToggleLinkedinCreativeStatusRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+		}
+		return nil
+	}
+}
+
+// DecodeToggleLinkedinCreativeStatusResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs
+// toggle-linkedin-creative-status endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeToggleLinkedinCreativeStatusResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeToggleLinkedinCreativeStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ToggleLinkedinCreativeStatusResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewToggleLinkedinCreativeStatusLinkedinCreativeStatusChangeOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ToggleLinkedinCreativeStatusBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ToggleLinkedinCreativeStatusConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ToggleLinkedinCreativeStatusServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ToggleLinkedinCreativeStatusInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ToggleLinkedinCreativeStatusNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ToggleLinkedinCreativeStatusPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ToggleLinkedinCreativeStatusPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ToggleLinkedinCreativeStatusPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ToggleLinkedinCreativeStatusUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			err = ValidateToggleLinkedinCreativeStatusUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, NewToggleLinkedinCreativeStatusUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "toggle-linkedin-creative-status", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildAddLinkedinCreativeRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "add-linkedin-creative" endpoint
+func (c *Client) BuildAddLinkedinCreativeRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.AddLinkedinCreativePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "add-linkedin-creative", "*lfxv2campaignservicebriefs.AddLinkedinCreativePayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: AddLinkedinCreativeLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "add-linkedin-creative", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeAddLinkedinCreativeRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs add-linkedin-creative server.
+func EncodeAddLinkedinCreativeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.AddLinkedinCreativePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "add-linkedin-creative", "*lfxv2campaignservicebriefs.AddLinkedinCreativePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewAddLinkedinCreativeRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+		}
+		return nil
+	}
+}
+
+// DecodeAddLinkedinCreativeResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs add-linkedin-creative endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeAddLinkedinCreativeResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeAddLinkedinCreativeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body AddLinkedinCreativeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewAddLinkedinCreativeLinkedinCreativeAddOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body AddLinkedinCreativeBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativeBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativeBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body AddLinkedinCreativeConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativeConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativeConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body AddLinkedinCreativeServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativeServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativeServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body AddLinkedinCreativeInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativeInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativeInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body AddLinkedinCreativeNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativeNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativeNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body AddLinkedinCreativePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativePayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body AddLinkedinCreativePreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativePreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativePreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body AddLinkedinCreativePreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativePreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativePreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body AddLinkedinCreativeUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			err = ValidateAddLinkedinCreativeUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, NewAddLinkedinCreativeUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "add-linkedin-creative", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildArchiveLinkedinCampaignRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "archive-linkedin-campaign" endpoint
+func (c *Client) BuildArchiveLinkedinCampaignRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", "*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ArchiveLinkedinCampaignLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeArchiveLinkedinCampaignRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs archive-linkedin-campaign server.
+func EncodeArchiveLinkedinCampaignRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", "*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		return nil
+	}
+}
+
+// DecodeArchiveLinkedinCampaignResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs archive-linkedin-campaign
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeArchiveLinkedinCampaignResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeArchiveLinkedinCampaignResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ArchiveLinkedinCampaignResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewArchiveLinkedinCampaignLinkedinCampaignArchiveOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ArchiveLinkedinCampaignBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ArchiveLinkedinCampaignConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ArchiveLinkedinCampaignServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ArchiveLinkedinCampaignInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ArchiveLinkedinCampaignNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ArchiveLinkedinCampaignPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ArchiveLinkedinCampaignPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ArchiveLinkedinCampaignPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ArchiveLinkedinCampaignUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildChangeRedditAdCreativeRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "change-reddit-ad-creative" endpoint
+func (c *Client) BuildChangeRedditAdCreativeRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adID       string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", "*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adID = p.AdID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeChangeRedditAdCreativeRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs change-reddit-ad-creative server.
+func EncodeChangeRedditAdCreativeRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", "*lfxv2campaignservicebriefs.ChangeRedditAdCreativePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewChangeRedditAdCreativeRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+		}
+		return nil
+	}
+}
+
+// DecodeChangeRedditAdCreativeResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs change-reddit-ad-creative
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeChangeRedditAdCreativeResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeChangeRedditAdCreativeResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ChangeRedditAdCreativeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewChangeRedditAdCreativeRedditAdCreativeChangeOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ChangeRedditAdCreativeBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ChangeRedditAdCreativeConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ChangeRedditAdCreativeServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ChangeRedditAdCreativeInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ChangeRedditAdCreativeNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ChangeRedditAdCreativePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativePayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ChangeRedditAdCreativePreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativePreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativePreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ChangeRedditAdCreativePreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativePreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativePreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ChangeRedditAdCreativeUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			err = ValidateChangeRedditAdCreativeUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, NewChangeRedditAdCreativeUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "change-reddit-ad-creative", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildDeleteCampaignRequest instantiates a HTTP request object with method
 // and path set to call the "lfx-v2-campaign-service-briefs" service
 // "delete-campaign" endpoint
@@ -13471,6 +14524,12 @@ func EncodeGetCampaignCreativePerformanceRequest(encoder func(*http.Request) goa
 		if p.Days != nil {
 			values.Add("days", strconv.Itoa(*p.Days))
 		}
+		if p.StartDate != nil {
+			values.Add("start_date", *p.StartDate)
+		}
+		if p.EndDate != nil {
+			values.Add("end_date", *p.EndDate)
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -13640,6 +14699,4075 @@ func DecodeGetCampaignCreativePerformanceResponse(decoder func(*http.Response) g
 				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-creative-performance", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-creative-performance", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetCampaignSearchTermsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-search-terms" endpoint
+func (c *Client) BuildGetCampaignSearchTermsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", "*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignSearchTermsRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-campaign-search-terms server.
+func EncodeGetCampaignSearchTermsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", "*lfxv2campaignservicebriefs.GetCampaignSearchTermsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignSearchTermsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs get-campaign-search-terms
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeGetCampaignSearchTermsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignSearchTermsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignSearchTermsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			res := NewGetCampaignSearchTermsCampaignSearchTermsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignSearchTermsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignSearchTermsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignSearchTermsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignSearchTermsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignSearchTermsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignSearchTermsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignSearchTermsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			err = ValidateGetCampaignSearchTermsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, NewGetCampaignSearchTermsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-search-terms", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetCampaignConversionPerformanceRequest instantiates a HTTP request
+// object with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "get-campaign-conversion-performance" endpoint
+func (c *Client) BuildGetCampaignConversionPerformanceRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", "*lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignConversionPerformanceLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignConversionPerformanceRequest returns an encoder for
+// requests sent to the lfx-v2-campaign-service-briefs
+// get-campaign-conversion-performance server.
+func EncodeGetCampaignConversionPerformanceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", "*lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		if p.StartDate != nil {
+			values.Add("start_date", *p.StartDate)
+		}
+		if p.EndDate != nil {
+			values.Add("end_date", *p.EndDate)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignConversionPerformanceResponse returns a decoder for
+// responses returned by the lfx-v2-campaign-service-briefs
+// get-campaign-conversion-performance endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeGetCampaignConversionPerformanceResponse may return the following
+// errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignConversionPerformanceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignConversionPerformanceResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformanceResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			res := NewGetCampaignConversionPerformanceCampaignConversionPerformanceOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignConversionPerformanceBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformanceBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, NewGetCampaignConversionPerformanceBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignConversionPerformanceConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformanceConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, NewGetCampaignConversionPerformanceConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignConversionPerformanceServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformanceServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, NewGetCampaignConversionPerformanceServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignConversionPerformanceInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformanceInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, NewGetCampaignConversionPerformanceInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignConversionPerformanceNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformanceNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, NewGetCampaignConversionPerformanceNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignConversionPerformancePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformancePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, NewGetCampaignConversionPerformancePayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignConversionPerformanceUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			err = ValidateGetCampaignConversionPerformanceUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, NewGetCampaignConversionPerformanceUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-conversion-performance", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetCampaignDailyPerformanceRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "get-campaign-daily-performance" endpoint
+func (c *Client) BuildGetCampaignDailyPerformanceRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignDailyPerformancePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", "*lfxv2campaignservicebriefs.GetCampaignDailyPerformancePayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignDailyPerformanceLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignDailyPerformanceRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-briefs get-campaign-daily-performance
+// server.
+func EncodeGetCampaignDailyPerformanceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignDailyPerformancePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", "*lfxv2campaignservicebriefs.GetCampaignDailyPerformancePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		if p.StartDate != nil {
+			values.Add("start_date", *p.StartDate)
+		}
+		if p.EndDate != nil {
+			values.Add("end_date", *p.EndDate)
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignDailyPerformanceResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs
+// get-campaign-daily-performance endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeGetCampaignDailyPerformanceResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignDailyPerformanceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignDailyPerformanceResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformanceResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			res := NewGetCampaignDailyPerformanceCampaignDailyPerformanceOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignDailyPerformanceBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformanceBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, NewGetCampaignDailyPerformanceBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignDailyPerformanceConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformanceConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, NewGetCampaignDailyPerformanceConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignDailyPerformanceServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformanceServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, NewGetCampaignDailyPerformanceServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignDailyPerformanceInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformanceInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, NewGetCampaignDailyPerformanceInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignDailyPerformanceNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformanceNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, NewGetCampaignDailyPerformanceNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignDailyPerformancePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformancePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, NewGetCampaignDailyPerformancePayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignDailyPerformanceUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			err = ValidateGetCampaignDailyPerformanceUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, NewGetCampaignDailyPerformanceUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-daily-performance", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetGoogleBidStrategyRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-google-bid-strategy" endpoint
+func (c *Client) BuildGetGoogleBidStrategyRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", "*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleBidStrategyRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-google-bid-strategy server.
+func EncodeGetGoogleBidStrategyRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", "*lfxv2campaignservicebriefs.GetGoogleBidStrategyPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleBidStrategyResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs get-google-bid-strategy endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetGoogleBidStrategyResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleBidStrategyResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleBidStrategyResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			res := NewGetGoogleBidStrategyGoogleBidStrategyOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleBidStrategyBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleBidStrategyConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleBidStrategyServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleBidStrategyInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleBidStrategyNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleBidStrategyPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleBidStrategyUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			err = ValidateGetGoogleBidStrategyUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, NewGetGoogleBidStrategyUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-bid-strategy", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateGoogleBidStrategyRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "update-google-bid-strategy" endpoint
+func (c *Client) BuildUpdateGoogleBidStrategyRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", "*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("PATCH", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateGoogleBidStrategyRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs update-google-bid-strategy server.
+func EncodeUpdateGoogleBidStrategyRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", "*lfxv2campaignservicebriefs.UpdateGoogleBidStrategyPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUpdateGoogleBidStrategyRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateGoogleBidStrategyResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs update-google-bid-strategy
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeUpdateGoogleBidStrategyResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUpdateGoogleBidStrategyResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateGoogleBidStrategyResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			res := NewUpdateGoogleBidStrategyGoogleBidStrategyOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateGoogleBidStrategyBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateGoogleBidStrategyConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateGoogleBidStrategyServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateGoogleBidStrategyInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateGoogleBidStrategyNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UpdateGoogleBidStrategyPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UpdateGoogleBidStrategyUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			err = ValidateUpdateGoogleBidStrategyUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, NewUpdateGoogleBidStrategyUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildListGoogleAdsRequest instantiates a HTTP request object with method and
+// path set to call the "lfx-v2-campaign-service-briefs" service
+// "list-google-ads" endpoint
+func (c *Client) BuildListGoogleAdsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ListGoogleAdsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "list-google-ads", "*lfxv2campaignservicebriefs.ListGoogleAdsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListGoogleAdsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "list-google-ads", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListGoogleAdsRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs list-google-ads server.
+func EncodeListGoogleAdsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ListGoogleAdsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "list-google-ads", "*lfxv2campaignservicebriefs.ListGoogleAdsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListGoogleAdsResponse returns a decoder for responses returned by the
+// lfx-v2-campaign-service-briefs list-google-ads endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListGoogleAdsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListGoogleAdsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListGoogleAdsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewListGoogleAdsGoogleCampaignAdsOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListGoogleAdsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, NewListGoogleAdsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ListGoogleAdsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, NewListGoogleAdsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListGoogleAdsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, NewListGoogleAdsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListGoogleAdsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, NewListGoogleAdsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListGoogleAdsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, NewListGoogleAdsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListGoogleAdsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, NewListGoogleAdsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListGoogleAdsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			err = ValidateListGoogleAdsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, NewListGoogleAdsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "list-google-ads", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildToggleGoogleAdStatusRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "toggle-google-ad-status" endpoint
+func (c *Client) BuildToggleGoogleAdStatusRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adGroupID  string
+		adID       string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", "*lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adGroupID = p.AdGroupID
+		adID = p.AdID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToggleGoogleAdStatusLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adGroupID, adID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeToggleGoogleAdStatusRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs toggle-google-ad-status server.
+func EncodeToggleGoogleAdStatusRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", "*lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewToggleGoogleAdStatusRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+		}
+		return nil
+	}
+}
+
+// DecodeToggleGoogleAdStatusResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs toggle-google-ad-status endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeToggleGoogleAdStatusResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeToggleGoogleAdStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ToggleGoogleAdStatusResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewToggleGoogleAdStatusGoogleAdStatusChangeOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ToggleGoogleAdStatusBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ToggleGoogleAdStatusConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ToggleGoogleAdStatusServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ToggleGoogleAdStatusInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ToggleGoogleAdStatusNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ToggleGoogleAdStatusPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ToggleGoogleAdStatusPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ToggleGoogleAdStatusPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ToggleGoogleAdStatusUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			err = ValidateToggleGoogleAdStatusUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, NewToggleGoogleAdStatusUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetGoogleLocationsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-google-locations" endpoint
+func (c *Client) BuildGetGoogleLocationsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleLocationsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-locations", "*lfxv2campaignservicebriefs.GetGoogleLocationsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-locations", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleLocationsRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs get-google-locations server.
+func EncodeGetGoogleLocationsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleLocationsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-locations", "*lfxv2campaignservicebriefs.GetGoogleLocationsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleLocationsResponse returns a decoder for responses returned by
+// the lfx-v2-campaign-service-briefs get-google-locations endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetGoogleLocationsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleLocationsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleLocationsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			res := NewGetGoogleLocationsGoogleLocationsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleLocationsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, NewGetGoogleLocationsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleLocationsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, NewGetGoogleLocationsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleLocationsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, NewGetGoogleLocationsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleLocationsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, NewGetGoogleLocationsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleLocationsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, NewGetGoogleLocationsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleLocationsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, NewGetGoogleLocationsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleLocationsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			err = ValidateGetGoogleLocationsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, NewGetGoogleLocationsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-locations", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-locations", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateGoogleLocationsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "update-google-locations" endpoint
+func (c *Client) BuildUpdateGoogleLocationsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-locations", "*lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "update-google-locations", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateGoogleLocationsRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs update-google-locations server.
+func EncodeUpdateGoogleLocationsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-locations", "*lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUpdateGoogleLocationsRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateGoogleLocationsResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs update-google-locations endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeUpdateGoogleLocationsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUpdateGoogleLocationsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateGoogleLocationsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			res := NewUpdateGoogleLocationsGoogleLocationsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateGoogleLocationsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, NewUpdateGoogleLocationsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateGoogleLocationsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, NewUpdateGoogleLocationsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateGoogleLocationsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, NewUpdateGoogleLocationsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateGoogleLocationsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, NewUpdateGoogleLocationsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateGoogleLocationsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, NewUpdateGoogleLocationsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UpdateGoogleLocationsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, NewUpdateGoogleLocationsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UpdateGoogleLocationsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			err = ValidateUpdateGoogleLocationsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, NewUpdateGoogleLocationsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-locations", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "update-google-locations", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetGoogleCampaignAssetsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-google-campaign-assets" endpoint
+func (c *Client) BuildGetGoogleCampaignAssetsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleCampaignAssetsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", "*lfxv2campaignservicebriefs.GetGoogleCampaignAssetsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleCampaignAssetsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleCampaignAssetsRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-google-campaign-assets server.
+func EncodeGetGoogleCampaignAssetsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleCampaignAssetsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", "*lfxv2campaignservicebriefs.GetGoogleCampaignAssetsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleCampaignAssetsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs get-google-campaign-assets
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeGetGoogleCampaignAssetsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleCampaignAssetsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleCampaignAssetsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			res := NewGetGoogleCampaignAssetsGoogleCampaignAssetsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleCampaignAssetsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, NewGetGoogleCampaignAssetsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleCampaignAssetsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, NewGetGoogleCampaignAssetsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleCampaignAssetsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, NewGetGoogleCampaignAssetsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleCampaignAssetsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, NewGetGoogleCampaignAssetsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleCampaignAssetsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, NewGetGoogleCampaignAssetsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleCampaignAssetsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, NewGetGoogleCampaignAssetsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleCampaignAssetsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			err = ValidateGetGoogleCampaignAssetsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, NewGetGoogleCampaignAssetsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-campaign-assets", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateGoogleCampaignAssetsRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "update-google-campaign-assets" endpoint
+func (c *Client) BuildUpdateGoogleCampaignAssetsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleCampaignAssetsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", "*lfxv2campaignservicebriefs.UpdateGoogleCampaignAssetsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateGoogleCampaignAssetsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateGoogleCampaignAssetsRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs update-google-campaign-assets server.
+func EncodeUpdateGoogleCampaignAssetsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleCampaignAssetsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", "*lfxv2campaignservicebriefs.UpdateGoogleCampaignAssetsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUpdateGoogleCampaignAssetsRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateGoogleCampaignAssetsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs update-google-campaign-assets
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeUpdateGoogleCampaignAssetsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUpdateGoogleCampaignAssetsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateGoogleCampaignAssetsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			res := NewUpdateGoogleCampaignAssetsGoogleCampaignAssetsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateGoogleCampaignAssetsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, NewUpdateGoogleCampaignAssetsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateGoogleCampaignAssetsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, NewUpdateGoogleCampaignAssetsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateGoogleCampaignAssetsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, NewUpdateGoogleCampaignAssetsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateGoogleCampaignAssetsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, NewUpdateGoogleCampaignAssetsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateGoogleCampaignAssetsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, NewUpdateGoogleCampaignAssetsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UpdateGoogleCampaignAssetsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, NewUpdateGoogleCampaignAssetsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UpdateGoogleCampaignAssetsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			err = ValidateUpdateGoogleCampaignAssetsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, NewUpdateGoogleCampaignAssetsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "update-google-campaign-assets", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetCampaignConversionsByActionRequest instantiates a HTTP request
+// object with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "get-campaign-conversions-by-action" endpoint
+func (c *Client) BuildGetCampaignConversionsByActionRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", "*lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignConversionsByActionRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-briefs
+// get-campaign-conversions-by-action server.
+func EncodeGetCampaignConversionsByActionRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", "*lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignConversionsByActionResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs
+// get-campaign-conversions-by-action endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeGetCampaignConversionsByActionResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignConversionsByActionResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignConversionsByActionResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			res := NewGetCampaignConversionsByActionCampaignConversionsByActionOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignConversionsByActionBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, NewGetCampaignConversionsByActionBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignConversionsByActionConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, NewGetCampaignConversionsByActionConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignConversionsByActionServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, NewGetCampaignConversionsByActionServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignConversionsByActionInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, NewGetCampaignConversionsByActionInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignConversionsByActionNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, NewGetCampaignConversionsByActionNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignConversionsByActionPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, NewGetCampaignConversionsByActionPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignConversionsByActionUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			err = ValidateGetCampaignConversionsByActionUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, NewGetCampaignConversionsByActionUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-conversions-by-action", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetCampaignResultsByChannelRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "get-campaign-results-by-channel" endpoint
+func (c *Client) BuildGetCampaignResultsByChannelRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", "*lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignResultsByChannelLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignResultsByChannelRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-briefs get-campaign-results-by-channel
+// server.
+func EncodeGetCampaignResultsByChannelRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", "*lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignResultsByChannelResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs
+// get-campaign-results-by-channel endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeGetCampaignResultsByChannelResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignResultsByChannelResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignResultsByChannelResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			res := NewGetCampaignResultsByChannelCampaignResultsByChannelOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignResultsByChannelBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, NewGetCampaignResultsByChannelBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignResultsByChannelConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, NewGetCampaignResultsByChannelConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignResultsByChannelServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, NewGetCampaignResultsByChannelServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignResultsByChannelInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, NewGetCampaignResultsByChannelInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignResultsByChannelNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, NewGetCampaignResultsByChannelNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignResultsByChannelPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, NewGetCampaignResultsByChannelPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignResultsByChannelUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			err = ValidateGetCampaignResultsByChannelUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, NewGetCampaignResultsByChannelUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-results-by-channel", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetCampaignAssetResultsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-asset-results" endpoint
+func (c *Client) BuildGetCampaignAssetResultsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", "*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignAssetResultsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignAssetResultsRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-campaign-asset-results server.
+func EncodeGetCampaignAssetResultsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", "*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignAssetResultsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs get-campaign-asset-results
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeGetCampaignAssetResultsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignAssetResultsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignAssetResultsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			res := NewGetCampaignAssetResultsCampaignAssetResultsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignAssetResultsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignAssetResultsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignAssetResultsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignAssetResultsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignAssetResultsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignAssetResultsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignAssetResultsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetCampaignPlacementsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-placements" endpoint
+func (c *Client) BuildGetCampaignPlacementsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignPlacementsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-placements", "*lfxv2campaignservicebriefs.GetCampaignPlacementsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignPlacementsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-placements", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignPlacementsRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-campaign-placements server.
+func EncodeGetCampaignPlacementsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignPlacementsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-placements", "*lfxv2campaignservicebriefs.GetCampaignPlacementsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignPlacementsResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-briefs get-campaign-placements endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeGetCampaignPlacementsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignPlacementsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignPlacementsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			res := NewGetCampaignPlacementsCampaignPlacementsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignPlacementsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, NewGetCampaignPlacementsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignPlacementsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, NewGetCampaignPlacementsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignPlacementsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, NewGetCampaignPlacementsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignPlacementsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, NewGetCampaignPlacementsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignPlacementsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, NewGetCampaignPlacementsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignPlacementsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, NewGetCampaignPlacementsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignPlacementsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			err = ValidateGetCampaignPlacementsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, NewGetCampaignPlacementsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-placements", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-placements", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildGetGoogleCampaignNegativesRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "get-google-campaign-negatives" endpoint
+func (c *Client) BuildGetGoogleCampaignNegativesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", "*lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleCampaignNegativesRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs get-google-campaign-negatives server.
+func EncodeGetGoogleCampaignNegativesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", "*lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleCampaignNegativesResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs get-google-campaign-negatives
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeGetGoogleCampaignNegativesResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleCampaignNegativesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleCampaignNegativesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			res := NewGetGoogleCampaignNegativesGoogleCampaignNegativesOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleCampaignNegativesBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, NewGetGoogleCampaignNegativesBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleCampaignNegativesConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, NewGetGoogleCampaignNegativesConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleCampaignNegativesServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, NewGetGoogleCampaignNegativesServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleCampaignNegativesInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, NewGetGoogleCampaignNegativesInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleCampaignNegativesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, NewGetGoogleCampaignNegativesNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleCampaignNegativesPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, NewGetGoogleCampaignNegativesPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleCampaignNegativesUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			err = ValidateGetGoogleCampaignNegativesUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, NewGetGoogleCampaignNegativesUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-campaign-negatives", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildRemoveGoogleNegativeKeywordsRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "remove-google-negative-keywords" endpoint
+func (c *Client) BuildRemoveGoogleNegativeKeywordsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.RemoveGoogleNegativeKeywordsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", "*lfxv2campaignservicebriefs.RemoveGoogleNegativeKeywordsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: RemoveGoogleNegativeKeywordsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeRemoveGoogleNegativeKeywordsRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-briefs remove-google-negative-keywords
+// server.
+func EncodeRemoveGoogleNegativeKeywordsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.RemoveGoogleNegativeKeywordsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", "*lfxv2campaignservicebriefs.RemoveGoogleNegativeKeywordsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewRemoveGoogleNegativeKeywordsRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+		}
+		return nil
+	}
+}
+
+// DecodeRemoveGoogleNegativeKeywordsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs
+// remove-google-negative-keywords endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeRemoveGoogleNegativeKeywordsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeRemoveGoogleNegativeKeywordsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body RemoveGoogleNegativeKeywordsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			res := NewRemoveGoogleNegativeKeywordsGoogleNegativeKeywordRemovalsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body RemoveGoogleNegativeKeywordsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, NewRemoveGoogleNegativeKeywordsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body RemoveGoogleNegativeKeywordsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, NewRemoveGoogleNegativeKeywordsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body RemoveGoogleNegativeKeywordsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, NewRemoveGoogleNegativeKeywordsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body RemoveGoogleNegativeKeywordsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, NewRemoveGoogleNegativeKeywordsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body RemoveGoogleNegativeKeywordsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, NewRemoveGoogleNegativeKeywordsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body RemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, NewRemoveGoogleNegativeKeywordsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body RemoveGoogleNegativeKeywordsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			err = ValidateRemoveGoogleNegativeKeywordsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, NewRemoveGoogleNegativeKeywordsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "remove-google-negative-keywords", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildChangeGoogleSharedNegativeListsRequest instantiates a HTTP request
+// object with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "change-google-shared-negative-lists" endpoint
+func (c *Client) BuildChangeGoogleSharedNegativeListsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeGoogleSharedNegativeListsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", "*lfxv2campaignservicebriefs.ChangeGoogleSharedNegativeListsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ChangeGoogleSharedNegativeListsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeChangeGoogleSharedNegativeListsRequest returns an encoder for requests
+// sent to the lfx-v2-campaign-service-briefs
+// change-google-shared-negative-lists server.
+func EncodeChangeGoogleSharedNegativeListsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ChangeGoogleSharedNegativeListsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", "*lfxv2campaignservicebriefs.ChangeGoogleSharedNegativeListsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewChangeGoogleSharedNegativeListsRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+		}
+		return nil
+	}
+}
+
+// DecodeChangeGoogleSharedNegativeListsResponse returns a decoder for
+// responses returned by the lfx-v2-campaign-service-briefs
+// change-google-shared-negative-lists endpoint. restoreBody controls whether
+// the response body should be restored after having been read.
+// DecodeChangeGoogleSharedNegativeListsResponse may return the following
+// errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignservicebriefs.ForbiddenError): http.StatusForbidden
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeChangeGoogleSharedNegativeListsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ChangeGoogleSharedNegativeListsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			res := NewChangeGoogleSharedNegativeListsGoogleSharedNegativeListChangesOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ChangeGoogleSharedNegativeListsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ChangeGoogleSharedNegativeListsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ChangeGoogleSharedNegativeListsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ChangeGoogleSharedNegativeListsForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ChangeGoogleSharedNegativeListsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ChangeGoogleSharedNegativeListsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ChangeGoogleSharedNegativeListsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			err = ValidateChangeGoogleSharedNegativeListsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, NewChangeGoogleSharedNegativeListsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "change-google-shared-negative-lists", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -13945,6 +19073,7 @@ func unmarshalCampaignMetricsResponseBodyToLfxv2campaignservicebriefsCampaignMet
 		Currency:               v.Currency,
 		Leads:                  v.Leads,
 		LeadFormOpens:          v.LeadFormOpens,
+		LandingPageViews:       v.LandingPageViews,
 		Reach:                  v.Reach,
 		Frequency:              v.Frequency,
 		EngagedClicks:          v.EngagedClicks,
@@ -14111,6 +19240,79 @@ func marshalLfxv2campaignservicebriefsRedditTargetingUpdateToRedditTargetingUpda
 	return res
 }
 
+// marshalLfxv2campaignservicebriefsMetaTargetingUpdateToMetaTargetingUpdateRequestBody
+// builds a value of type *MetaTargetingUpdateRequestBody from a value of type
+// *lfxv2campaignservicebriefs.MetaTargetingUpdate.
+func marshalLfxv2campaignservicebriefsMetaTargetingUpdateToMetaTargetingUpdateRequestBody(v *lfxv2campaignservicebriefs.MetaTargetingUpdate) *MetaTargetingUpdateRequestBody {
+	res := &MetaTargetingUpdateRequestBody{
+		AgeMin:            v.AgeMin,
+		AgeMax:            v.AgeMax,
+		AdvantageAudience: v.AdvantageAudience,
+	}
+	if v.Genders != nil {
+		res.Genders = make([]string, len(v.Genders))
+		for i, val := range v.Genders {
+			res.Genders[i] = val
+		}
+	}
+	if v.CustomAudiences != nil {
+		res.CustomAudiences = make([]string, len(v.CustomAudiences))
+		for i, val := range v.CustomAudiences {
+			res.CustomAudiences[i] = val
+		}
+	}
+	if v.ExcludedCustomAudiences != nil {
+		res.ExcludedCustomAudiences = make([]string, len(v.ExcludedCustomAudiences))
+		for i, val := range v.ExcludedCustomAudiences {
+			res.ExcludedCustomAudiences[i] = val
+		}
+	}
+	if v.Locales != nil {
+		res.Locales = make([]int, len(v.Locales))
+		for i, val := range v.Locales {
+			res.Locales[i] = val
+		}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	}
+	if v.Behaviors != nil {
+		res.Behaviors = make([]string, len(v.Behaviors))
+		for i, val := range v.Behaviors {
+			res.Behaviors[i] = val
+		}
+	}
+	if v.WorkPositions != nil {
+		res.WorkPositions = make([]string, len(v.WorkPositions))
+		for i, val := range v.WorkPositions {
+			res.WorkPositions[i] = val
+		}
+	}
+	if v.Countries != nil {
+		res.Countries = make([]string, len(v.Countries))
+		for i, val := range v.Countries {
+			res.Countries[i] = val
+		}
+	}
+	if v.Regions != nil {
+		res.Regions = make([]string, len(v.Regions))
+		for i, val := range v.Regions {
+			res.Regions[i] = val
+		}
+	}
+	if v.Cities != nil {
+		res.Cities = make([]string, len(v.Cities))
+		for i, val := range v.Cities {
+			res.Cities[i] = val
+		}
+	}
+
+	return res
+}
+
 // marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLinkedinTargetingUpdate
 // builds a value of type *lfxv2campaignservicebriefs.LinkedinTargetingUpdate
 // from a value of type *LinkedinTargetingUpdateRequestBody.
@@ -14186,6 +19388,79 @@ func marshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTa
 		res.ExcludedGeolocations = make([]string, len(v.ExcludedGeolocations))
 		for i, val := range v.ExcludedGeolocations {
 			res.ExcludedGeolocations[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalMetaTargetingUpdateRequestBodyToLfxv2campaignservicebriefsMetaTargetingUpdate
+// builds a value of type *lfxv2campaignservicebriefs.MetaTargetingUpdate from
+// a value of type *MetaTargetingUpdateRequestBody.
+func marshalMetaTargetingUpdateRequestBodyToLfxv2campaignservicebriefsMetaTargetingUpdate(v *MetaTargetingUpdateRequestBody) *lfxv2campaignservicebriefs.MetaTargetingUpdate {
+	res := &lfxv2campaignservicebriefs.MetaTargetingUpdate{
+		AgeMin:            v.AgeMin,
+		AgeMax:            v.AgeMax,
+		AdvantageAudience: v.AdvantageAudience,
+	}
+	if v.Genders != nil {
+		res.Genders = make([]string, len(v.Genders))
+		for i, val := range v.Genders {
+			res.Genders[i] = val
+		}
+	}
+	if v.CustomAudiences != nil {
+		res.CustomAudiences = make([]string, len(v.CustomAudiences))
+		for i, val := range v.CustomAudiences {
+			res.CustomAudiences[i] = val
+		}
+	}
+	if v.ExcludedCustomAudiences != nil {
+		res.ExcludedCustomAudiences = make([]string, len(v.ExcludedCustomAudiences))
+		for i, val := range v.ExcludedCustomAudiences {
+			res.ExcludedCustomAudiences[i] = val
+		}
+	}
+	if v.Locales != nil {
+		res.Locales = make([]int, len(v.Locales))
+		for i, val := range v.Locales {
+			res.Locales[i] = val
+		}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	}
+	if v.Behaviors != nil {
+		res.Behaviors = make([]string, len(v.Behaviors))
+		for i, val := range v.Behaviors {
+			res.Behaviors[i] = val
+		}
+	}
+	if v.WorkPositions != nil {
+		res.WorkPositions = make([]string, len(v.WorkPositions))
+		for i, val := range v.WorkPositions {
+			res.WorkPositions[i] = val
+		}
+	}
+	if v.Countries != nil {
+		res.Countries = make([]string, len(v.Countries))
+		for i, val := range v.Countries {
+			res.Countries[i] = val
+		}
+	}
+	if v.Regions != nil {
+		res.Regions = make([]string, len(v.Regions))
+		for i, val := range v.Regions {
+			res.Regions[i] = val
+		}
+	}
+	if v.Cities != nil {
+		res.Cities = make([]string, len(v.Cities))
+		for i, val := range v.Cities {
+			res.Cities[i] = val
 		}
 	}
 
@@ -14446,6 +19721,32 @@ func unmarshalKeywordTargetingRemovalResultResponseBodyToLfxv2campaignservicebri
 	return res
 }
 
+// marshalLfxv2campaignservicebriefsKeywordAdditionInputToKeywordAdditionInputRequestBody
+// builds a value of type *KeywordAdditionInputRequestBody from a value of type
+// *lfxv2campaignservicebriefs.KeywordAdditionInput.
+func marshalLfxv2campaignservicebriefsKeywordAdditionInputToKeywordAdditionInputRequestBody(v *lfxv2campaignservicebriefs.KeywordAdditionInput) *KeywordAdditionInputRequestBody {
+	res := &KeywordAdditionInputRequestBody{
+		Text:      v.Text,
+		MatchType: v.MatchType,
+		CpcBid:    v.CpcBid,
+	}
+
+	return res
+}
+
+// marshalKeywordAdditionInputRequestBodyToLfxv2campaignservicebriefsKeywordAdditionInput
+// builds a value of type *lfxv2campaignservicebriefs.KeywordAdditionInput from
+// a value of type *KeywordAdditionInputRequestBody.
+func marshalKeywordAdditionInputRequestBodyToLfxv2campaignservicebriefsKeywordAdditionInput(v *KeywordAdditionInputRequestBody) *lfxv2campaignservicebriefs.KeywordAdditionInput {
+	res := &lfxv2campaignservicebriefs.KeywordAdditionInput{
+		Text:      v.Text,
+		MatchType: v.MatchType,
+		CpcBid:    v.CpcBid,
+	}
+
+	return res
+}
+
 // unmarshalKeywordTargetingAdditionResultResponseBodyToLfxv2campaignservicebriefsKeywordTargetingAdditionResult
 // builds a value of type
 // *lfxv2campaignservicebriefs.KeywordTargetingAdditionResult from a value of
@@ -14456,6 +19757,7 @@ func unmarshalKeywordTargetingAdditionResultResponseBodyToLfxv2campaignservicebr
 		CriterionID: v.CriterionID,
 		Outcome:     *v.Outcome,
 		ErrorCode:   v.ErrorCode,
+		MatchType:   v.MatchType,
 	}
 
 	return res
@@ -14491,6 +19793,9 @@ func unmarshalMetaAdSetResponseBodyToLfxv2campaignservicebriefsMetaAdSet(v *Meta
 			res.Issues[i] = unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliveryIssue(val)
 		}
 	}
+	if v.LearningPhase != nil {
+		res.LearningPhase = unmarshalMetaLearningPhaseResponseBodyToLfxv2campaignservicebriefsMetaLearningPhase(v.LearningPhase)
+	}
 
 	return res
 }
@@ -14505,6 +19810,18 @@ func unmarshalMetaDeliveryIssueResponseBodyToLfxv2campaignservicebriefsMetaDeliv
 		ErrorMessage: v.ErrorMessage,
 		ErrorType:    v.ErrorType,
 		Level:        v.Level,
+	}
+
+	return res
+}
+
+// unmarshalMetaLearningPhaseResponseBodyToLfxv2campaignservicebriefsMetaLearningPhase
+// builds a value of type *lfxv2campaignservicebriefs.MetaLearningPhase from a
+// value of type *MetaLearningPhaseResponseBody.
+func unmarshalMetaLearningPhaseResponseBodyToLfxv2campaignservicebriefsMetaLearningPhase(v *MetaLearningPhaseResponseBody) *lfxv2campaignservicebriefs.MetaLearningPhase {
+	res := &lfxv2campaignservicebriefs.MetaLearningPhase{
+		Status:      *v.Status,
+		Conversions: v.Conversions,
 	}
 
 	return res
@@ -15128,6 +20445,348 @@ func unmarshalCreativePerformanceRowResponseBodyToLfxv2campaignservicebriefsCrea
 		Conversions:   v.Conversions,
 		Leads:         v.Leads,
 		LeadFormOpens: v.LeadFormOpens,
+	}
+	if v.Engagement != nil {
+		res.Engagement = unmarshalLinkedinEngagementResponseBodyToLfxv2campaignservicebriefsLinkedinEngagement(v.Engagement)
+	}
+
+	return res
+}
+
+// unmarshalLinkedinEngagementResponseBodyToLfxv2campaignservicebriefsLinkedinEngagement
+// builds a value of type *lfxv2campaignservicebriefs.LinkedinEngagement from a
+// value of type *LinkedinEngagementResponseBody.
+func unmarshalLinkedinEngagementResponseBodyToLfxv2campaignservicebriefsLinkedinEngagement(v *LinkedinEngagementResponseBody) *lfxv2campaignservicebriefs.LinkedinEngagement {
+	res := &lfxv2campaignservicebriefs.LinkedinEngagement{
+		VideoViews:                       v.VideoViews,
+		VideoCompletions:                 v.VideoCompletions,
+		LandingPageClicks:                v.LandingPageClicks,
+		TotalEngagements:                 v.TotalEngagements,
+		DocumentFirstQuartileCompletions: v.DocumentFirstQuartileCompletions,
+		DocumentCompletions:              v.DocumentCompletions,
+		Reach:                            v.Reach,
+		MemberFollows:                    v.MemberFollows,
+		MemberProfileClicks:              v.MemberProfileClicks,
+		Frequency:                        v.Frequency,
+	}
+
+	return res
+}
+
+// unmarshalSearchTermRowResponseBodyToLfxv2campaignservicebriefsSearchTermRow
+// builds a value of type *lfxv2campaignservicebriefs.SearchTermRow from a
+// value of type *SearchTermRowResponseBody.
+func unmarshalSearchTermRowResponseBodyToLfxv2campaignservicebriefsSearchTermRow(v *SearchTermRowResponseBody) *lfxv2campaignservicebriefs.SearchTermRow {
+	res := &lfxv2campaignservicebriefs.SearchTermRow{
+		SearchTerm:  *v.SearchTerm,
+		AdGroupID:   v.AdGroupID,
+		Status:      v.Status,
+		Added:       v.Added,
+		Excluded:    v.Excluded,
+		Impressions: *v.Impressions,
+		Clicks:      *v.Clicks,
+		CostMicros:  *v.CostMicros,
+		Conversions: *v.Conversions,
+	}
+
+	return res
+}
+
+// unmarshalConversionRulePerformanceRowResponseBodyToLfxv2campaignservicebriefsConversionRulePerformanceRow
+// builds a value of type
+// *lfxv2campaignservicebriefs.ConversionRulePerformanceRow from a value of
+// type *ConversionRulePerformanceRowResponseBody.
+func unmarshalConversionRulePerformanceRowResponseBodyToLfxv2campaignservicebriefsConversionRulePerformanceRow(v *ConversionRulePerformanceRowResponseBody) *lfxv2campaignservicebriefs.ConversionRulePerformanceRow {
+	res := &lfxv2campaignservicebriefs.ConversionRulePerformanceRow{
+		RuleID:               *v.RuleID,
+		RuleName:             v.RuleName,
+		Conversions:          v.Conversions,
+		PostClickConversions: v.PostClickConversions,
+		PostViewConversions:  v.PostViewConversions,
+		ConversionValue:      v.ConversionValue,
+	}
+
+	return res
+}
+
+// unmarshalDailyPerformanceRowResponseBodyToLfxv2campaignservicebriefsDailyPerformanceRow
+// builds a value of type *lfxv2campaignservicebriefs.DailyPerformanceRow from
+// a value of type *DailyPerformanceRowResponseBody.
+func unmarshalDailyPerformanceRowResponseBodyToLfxv2campaignservicebriefsDailyPerformanceRow(v *DailyPerformanceRowResponseBody) *lfxv2campaignservicebriefs.DailyPerformanceRow {
+	res := &lfxv2campaignservicebriefs.DailyPerformanceRow{
+		Date:          *v.Date,
+		Impressions:   *v.Impressions,
+		Clicks:        *v.Clicks,
+		Ctr:           *v.Ctr,
+		Spend:         v.Spend,
+		Conversions:   v.Conversions,
+		Leads:         v.Leads,
+		LeadFormOpens: v.LeadFormOpens,
+	}
+
+	return res
+}
+
+// unmarshalGoogleCampaignAdResponseBodyToLfxv2campaignservicebriefsGoogleCampaignAd
+// builds a value of type *lfxv2campaignservicebriefs.GoogleCampaignAd from a
+// value of type *GoogleCampaignAdResponseBody.
+func unmarshalGoogleCampaignAdResponseBodyToLfxv2campaignservicebriefsGoogleCampaignAd(v *GoogleCampaignAdResponseBody) *lfxv2campaignservicebriefs.GoogleCampaignAd {
+	res := &lfxv2campaignservicebriefs.GoogleCampaignAd{
+		AdGroupID:          *v.AdGroupID,
+		AdGroupName:        v.AdGroupName,
+		AdGroupStatus:      *v.AdGroupStatus,
+		AdID:               *v.AdID,
+		AdType:             v.AdType,
+		Status:             *v.Status,
+		DeliberatelyPaused: *v.DeliberatelyPaused,
+	}
+
+	return res
+}
+
+// unmarshalGoogleSitelinkResponseBodyToLfxv2campaignservicebriefsGoogleSitelink
+// builds a value of type *lfxv2campaignservicebriefs.GoogleSitelink from a
+// value of type *GoogleSitelinkResponseBody.
+func unmarshalGoogleSitelinkResponseBodyToLfxv2campaignservicebriefsGoogleSitelink(v *GoogleSitelinkResponseBody) *lfxv2campaignservicebriefs.GoogleSitelink {
+	res := &lfxv2campaignservicebriefs.GoogleSitelink{
+		AssetID:      *v.AssetID,
+		Text:         *v.Text,
+		Description1: *v.Description1,
+		Description2: *v.Description2,
+		FinalURL:     *v.FinalURL,
+		Status:       *v.Status,
+	}
+
+	return res
+}
+
+// unmarshalGoogleCalloutResponseBodyToLfxv2campaignservicebriefsGoogleCallout
+// builds a value of type *lfxv2campaignservicebriefs.GoogleCallout from a
+// value of type *GoogleCalloutResponseBody.
+func unmarshalGoogleCalloutResponseBodyToLfxv2campaignservicebriefsGoogleCallout(v *GoogleCalloutResponseBody) *lfxv2campaignservicebriefs.GoogleCallout {
+	res := &lfxv2campaignservicebriefs.GoogleCallout{
+		AssetID: *v.AssetID,
+		Text:    *v.Text,
+		Status:  *v.Status,
+	}
+
+	return res
+}
+
+// unmarshalGoogleStructuredSnippetResponseBodyToLfxv2campaignservicebriefsGoogleStructuredSnippet
+// builds a value of type *lfxv2campaignservicebriefs.GoogleStructuredSnippet
+// from a value of type *GoogleStructuredSnippetResponseBody.
+func unmarshalGoogleStructuredSnippetResponseBodyToLfxv2campaignservicebriefsGoogleStructuredSnippet(v *GoogleStructuredSnippetResponseBody) *lfxv2campaignservicebriefs.GoogleStructuredSnippet {
+	res := &lfxv2campaignservicebriefs.GoogleStructuredSnippet{
+		AssetID: *v.AssetID,
+		Header:  *v.Header,
+		Status:  *v.Status,
+	}
+	res.Values = make([]string, len(v.Values))
+	for i, val := range v.Values {
+		res.Values[i] = val
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsGoogleSitelinkInputToGoogleSitelinkInputRequestBody
+// builds a value of type *GoogleSitelinkInputRequestBody from a value of type
+// *lfxv2campaignservicebriefs.GoogleSitelinkInput.
+func marshalLfxv2campaignservicebriefsGoogleSitelinkInputToGoogleSitelinkInputRequestBody(v *lfxv2campaignservicebriefs.GoogleSitelinkInput) *GoogleSitelinkInputRequestBody {
+	res := &GoogleSitelinkInputRequestBody{
+		Text:         v.Text,
+		Description1: v.Description1,
+		Description2: v.Description2,
+		FinalURL:     v.FinalURL,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsGoogleStructuredSnippetInputToGoogleStructuredSnippetInputRequestBody
+// builds a value of type *GoogleStructuredSnippetInputRequestBody from a value
+// of type *lfxv2campaignservicebriefs.GoogleStructuredSnippetInput.
+func marshalLfxv2campaignservicebriefsGoogleStructuredSnippetInputToGoogleStructuredSnippetInputRequestBody(v *lfxv2campaignservicebriefs.GoogleStructuredSnippetInput) *GoogleStructuredSnippetInputRequestBody {
+	res := &GoogleStructuredSnippetInputRequestBody{
+		Header: v.Header,
+	}
+	if v.Values != nil {
+		res.Values = make([]string, len(v.Values))
+		for i, val := range v.Values {
+			res.Values[i] = val
+		}
+	} else {
+		res.Values = []string{}
+	}
+
+	return res
+}
+
+// marshalGoogleSitelinkInputRequestBodyToLfxv2campaignservicebriefsGoogleSitelinkInput
+// builds a value of type *lfxv2campaignservicebriefs.GoogleSitelinkInput from
+// a value of type *GoogleSitelinkInputRequestBody.
+func marshalGoogleSitelinkInputRequestBodyToLfxv2campaignservicebriefsGoogleSitelinkInput(v *GoogleSitelinkInputRequestBody) *lfxv2campaignservicebriefs.GoogleSitelinkInput {
+	res := &lfxv2campaignservicebriefs.GoogleSitelinkInput{
+		Text:         v.Text,
+		Description1: v.Description1,
+		Description2: v.Description2,
+		FinalURL:     v.FinalURL,
+	}
+
+	return res
+}
+
+// marshalGoogleStructuredSnippetInputRequestBodyToLfxv2campaignservicebriefsGoogleStructuredSnippetInput
+// builds a value of type
+// *lfxv2campaignservicebriefs.GoogleStructuredSnippetInput from a value of
+// type *GoogleStructuredSnippetInputRequestBody.
+func marshalGoogleStructuredSnippetInputRequestBodyToLfxv2campaignservicebriefsGoogleStructuredSnippetInput(v *GoogleStructuredSnippetInputRequestBody) *lfxv2campaignservicebriefs.GoogleStructuredSnippetInput {
+	res := &lfxv2campaignservicebriefs.GoogleStructuredSnippetInput{
+		Header: v.Header,
+	}
+	if v.Values != nil {
+		res.Values = make([]string, len(v.Values))
+		for i, val := range v.Values {
+			res.Values[i] = val
+		}
+	} else {
+		res.Values = []string{}
+	}
+
+	return res
+}
+
+// unmarshalConversionActionRowResponseBodyToLfxv2campaignservicebriefsConversionActionRow
+// builds a value of type *lfxv2campaignservicebriefs.ConversionActionRow from
+// a value of type *ConversionActionRowResponseBody.
+func unmarshalConversionActionRowResponseBodyToLfxv2campaignservicebriefsConversionActionRow(v *ConversionActionRowResponseBody) *lfxv2campaignservicebriefs.ConversionActionRow {
+	res := &lfxv2campaignservicebriefs.ConversionActionRow{
+		ConversionActionID:   *v.ConversionActionID,
+		ConversionActionName: v.ConversionActionName,
+		Conversions:          *v.Conversions,
+		AllConversions:       *v.AllConversions,
+		ConversionsValue:     *v.ConversionsValue,
+	}
+
+	return res
+}
+
+// unmarshalChannelResultRowResponseBodyToLfxv2campaignservicebriefsChannelResultRow
+// builds a value of type *lfxv2campaignservicebriefs.ChannelResultRow from a
+// value of type *ChannelResultRowResponseBody.
+func unmarshalChannelResultRowResponseBodyToLfxv2campaignservicebriefsChannelResultRow(v *ChannelResultRowResponseBody) *lfxv2campaignservicebriefs.ChannelResultRow {
+	res := &lfxv2campaignservicebriefs.ChannelResultRow{
+		Network:     *v.Network,
+		Label:       *v.Label,
+		Impressions: *v.Impressions,
+		Clicks:      *v.Clicks,
+		CostMicros:  *v.CostMicros,
+		Conversions: *v.Conversions,
+	}
+
+	return res
+}
+
+// unmarshalAssetResultRowResponseBodyToLfxv2campaignservicebriefsAssetResultRow
+// builds a value of type *lfxv2campaignservicebriefs.AssetResultRow from a
+// value of type *AssetResultRowResponseBody.
+func unmarshalAssetResultRowResponseBodyToLfxv2campaignservicebriefsAssetResultRow(v *AssetResultRowResponseBody) *lfxv2campaignservicebriefs.AssetResultRow {
+	res := &lfxv2campaignservicebriefs.AssetResultRow{
+		AssetID:          *v.AssetID,
+		AssetType:        *v.AssetType,
+		FieldType:        *v.FieldType,
+		Text:             v.Text,
+		Name:             v.Name,
+		ImageURL:         v.ImageURL,
+		YoutubeVideoID:   v.YoutubeVideoID,
+		AdGroupID:        v.AdGroupID,
+		AdID:             v.AdID,
+		AssetGroupID:     v.AssetGroupID,
+		PerformanceLabel: v.PerformanceLabel,
+		PinnedField:      v.PinnedField,
+		Enabled:          v.Enabled,
+		Status:           v.Status,
+		Impressions:      *v.Impressions,
+		Clicks:           *v.Clicks,
+		CostMicros:       *v.CostMicros,
+		Conversions:      *v.Conversions,
+	}
+
+	return res
+}
+
+// unmarshalPlacementRowResponseBodyToLfxv2campaignservicebriefsPlacementRow
+// builds a value of type *lfxv2campaignservicebriefs.PlacementRow from a value
+// of type *PlacementRowResponseBody.
+func unmarshalPlacementRowResponseBodyToLfxv2campaignservicebriefsPlacementRow(v *PlacementRowResponseBody) *lfxv2campaignservicebriefs.PlacementRow {
+	res := &lfxv2campaignservicebriefs.PlacementRow{
+		Placement:     *v.Placement,
+		PlacementType: *v.PlacementType,
+		DisplayName:   v.DisplayName,
+		TargetURL:     v.TargetURL,
+		AdGroupID:     v.AdGroupID,
+		Impressions:   *v.Impressions,
+		Clicks:        v.Clicks,
+		CostMicros:    v.CostMicros,
+		Conversions:   v.Conversions,
+	}
+
+	return res
+}
+
+// unmarshalGoogleCampaignNegativeKeywordResponseBodyToLfxv2campaignservicebriefsGoogleCampaignNegativeKeyword
+// builds a value of type
+// *lfxv2campaignservicebriefs.GoogleCampaignNegativeKeyword from a value of
+// type *GoogleCampaignNegativeKeywordResponseBody.
+func unmarshalGoogleCampaignNegativeKeywordResponseBodyToLfxv2campaignservicebriefsGoogleCampaignNegativeKeyword(v *GoogleCampaignNegativeKeywordResponseBody) *lfxv2campaignservicebriefs.GoogleCampaignNegativeKeyword {
+	res := &lfxv2campaignservicebriefs.GoogleCampaignNegativeKeyword{
+		CriterionID: *v.CriterionID,
+		Text:        *v.Text,
+		MatchType:   *v.MatchType,
+	}
+
+	return res
+}
+
+// unmarshalGoogleCampaignSharedNegativeListResponseBodyToLfxv2campaignservicebriefsGoogleCampaignSharedNegativeList
+// builds a value of type
+// *lfxv2campaignservicebriefs.GoogleCampaignSharedNegativeList from a value of
+// type *GoogleCampaignSharedNegativeListResponseBody.
+func unmarshalGoogleCampaignSharedNegativeListResponseBodyToLfxv2campaignservicebriefsGoogleCampaignSharedNegativeList(v *GoogleCampaignSharedNegativeListResponseBody) *lfxv2campaignservicebriefs.GoogleCampaignSharedNegativeList {
+	res := &lfxv2campaignservicebriefs.GoogleCampaignSharedNegativeList{
+		ResourceName: *v.ResourceName,
+		ID:           *v.ID,
+		Name:         *v.Name,
+	}
+
+	return res
+}
+
+// unmarshalGoogleNegativeKeywordRemovalResultResponseBodyToLfxv2campaignservicebriefsGoogleNegativeKeywordRemovalResult
+// builds a value of type
+// *lfxv2campaignservicebriefs.GoogleNegativeKeywordRemovalResult from a value
+// of type *GoogleNegativeKeywordRemovalResultResponseBody.
+func unmarshalGoogleNegativeKeywordRemovalResultResponseBodyToLfxv2campaignservicebriefsGoogleNegativeKeywordRemovalResult(v *GoogleNegativeKeywordRemovalResultResponseBody) *lfxv2campaignservicebriefs.GoogleNegativeKeywordRemovalResult {
+	res := &lfxv2campaignservicebriefs.GoogleNegativeKeywordRemovalResult{
+		CriterionID: *v.CriterionID,
+		Outcome:     *v.Outcome,
+		ErrorCode:   v.ErrorCode,
+	}
+
+	return res
+}
+
+// unmarshalGoogleSharedNegativeListChangeResultResponseBodyToLfxv2campaignservicebriefsGoogleSharedNegativeListChangeResult
+// builds a value of type
+// *lfxv2campaignservicebriefs.GoogleSharedNegativeListChangeResult from a
+// value of type *GoogleSharedNegativeListChangeResultResponseBody.
+func unmarshalGoogleSharedNegativeListChangeResultResponseBodyToLfxv2campaignservicebriefsGoogleSharedNegativeListChangeResult(v *GoogleSharedNegativeListChangeResultResponseBody) *lfxv2campaignservicebriefs.GoogleSharedNegativeListChangeResult {
+	res := &lfxv2campaignservicebriefs.GoogleSharedNegativeListChangeResult{
+		ResourceName: *v.ResourceName,
+		Action:       *v.Action,
+		Outcome:      *v.Outcome,
+		ErrorCode:    v.ErrorCode,
 	}
 
 	return res

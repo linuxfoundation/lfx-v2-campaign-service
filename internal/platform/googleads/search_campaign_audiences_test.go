@@ -49,7 +49,7 @@ func (s *campaignAudienceServer) client(t *testing.T) *Client {
 			if strings.Contains(string(body), `"userList"`) && s.critStatus != 0 && s.critStatus != http.StatusOK {
 				w.WriteHeader(s.critStatus)
 				_, _ = io.WriteString(w, `{"error":{"code":3,"status":"INVALID_ARGUMENT","details":[`+
-					`{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure",`+
+					`{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure",`+
 					`"errors":[{"errorCode":{"criterionError":"INVALID_USER_LIST"},"message":"boom"}]}]}}`)
 				return
 			}

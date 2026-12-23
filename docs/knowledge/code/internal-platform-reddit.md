@@ -655,7 +655,8 @@ event outside the pixel list is refused before any request.
 `internal/dispatch` asks for it only behind `REDDIT_CONVERSIONS_METRICS_ENABLED` (exact `"true"`),
 and only for a campaign whose `Result` records the event it was created toward: `CreateCampaign`
 sets `CampaignResult.ConversionEvent` to `CountedConversionEvent(objective, event)`, the create's
-`conversionEvent` or the objective's default `PURCHASE` goal, and `""` for every other objective.
+`conversionEvent` or the objective's default `PURCHASE` goal, `LEAD` for a `lead_generation`
+campaign (#946), and `""` for every other objective.
 It is not read from `ConfigSnapshot`, which a later config edit replaces without a create. A row
 with no recorded event (another objective, or created before #857) keeps the plain read. Click-through only: view-through conversions are
 not counted, whatever attribution window the campaign was created with.
@@ -1163,8 +1164,8 @@ ledger is gone, and releasing the last slot returns the map to 0).
 positive value is MANUAL: campaign AND ad group `bid_strategy` `MANUAL_BIDDING` (under Campaign
 Budget Optimization the ad group's strategy and `bid_type` must match the campaign's) and the ad
 group's `bid_value` in micro-units — what `RedditDispatcher.WriteBid` checks before it re-bids.
-Only an objective whose `bid_type` is `CPC` can take it (`ManualCPCBidSupported`: `traffic`; the
-default objective, `conversions`, bids CPM), and `manualBidMicros` refuses an amount that is not a
+With campaign budget optimization on, only an objective whose `bid_type` is `CPC` can take it
+(`ManualCPCBidSupported`: `traffic`); with it off, CPM and CPV15 too (see the #943 section below), and `manualBidMicros` refuses an amount that is not a
 whole number of micro-units; both run before the first mutating call. The Reddit reference could
 not be re-fetched from the authoring environment (the host refuses automated fetches); the field
 names match the create body and the bid lever's, and a secondary reference states the CBO
@@ -1172,6 +1173,22 @@ matching rule.
 
 `CampaignResult.BidApplied` is always true on success: this client never reuses a campaign or ad
 group by name.
+
+### Manual CPM and CPV15 bids, and the 15-second video bid type (#943, #882)
+
+Reddit's Ads API v3 OpenAPI document (fetched 2026-12-20) lists `MANUAL_BIDDING` only in the ad
+group's `bid_strategy` enum, and the ad group's `bid_type` as `CPC`, `CPM`, `CPV`, `CPV6`, `CPV15`;
+its CPM `bid_value` "Must be between $3.50 and $100 USD". `ManualBidSupported`
+(`manual_bid_types.go`) therefore admits a manual bid on `traffic` (CPC, CBO on or off as before)
+and, only with campaign budget optimization off (`AdGroupBudgets`, where the campaign carries no
+bidding), on `awareness` (CPM, `CheckManualBidRange`) and on `video_views` with `VIDEO_VIEW_15S`
+(CPV15). The dispatcher admits the new two behind `REDDIT_MANUAL_CPM_CPV_ENABLED`.
+`createBidType` sends `CPV15` for a `VIDEO_VIEW_15S` goal on the campaign and the ad groups, which
+the optimization-goal enum says that goal "requires" (#882), only when `CampaignInput.VideoCPV15` is
+set (the dispatcher's `REDDIT_VIDEO_CPV15_ENABLED`, default off) or the create carries a manual
+CPV15 bid; otherwise the payload keeps `CPM` as before. `VIDEO_VIEW_6S` documents no bid type and
+keeps `CPM`. The CPM range assumes a USD account, like `MinDailySpendUSD`. `ManualCPCBid` keeps its name: it is the manual bid amount whatever the type. The
+bid lever still re-bids CPC only. Nothing here has been sent live.
 
 ## Campaign bid strategies (`bid_strategy.go`, #880)
 
@@ -1187,7 +1204,7 @@ match the campaign's for CBO. So `CreateCampaign` sends the strategy and the obj
 on the campaign and every ad group (both of a split create, #804) and `bid_value` on the campaign
 only. `ResolveCampaignBidStrategy` checks the strategy (exact), the objective (`awareness`,
 `traffic`, `conversions`; `video_views` is refused because the spec requires `bid_type` `CPV15` for
-`VIDEO_VIEW_15S` and this service sends `CPM`) and the amount (finite, above zero, at most
+`VIDEO_VIEW_15S` and no live create has sent a video target, #943) and the amount (finite, above zero, at most
 1,000,000, whole micro-units), all before the first mutating call; `ManualCPCBid` with a strategy is
 refused too. Omitted, the request is byte-for-byte as before
 (`TestCreateCampaign_DefaultBidPayloadUnchanged`).
@@ -1368,6 +1385,20 @@ expansion back on would serve beyond what the operator limited the ad group to. 
 (default off): no live create has sent a non-default value. The config snapshot omits an absent
 choice (`omitempty`, `*bool`), so a stored snapshot replays through the gate as the request did.
 
+## Lead generation objective (#946)
+
+`redditObjectiveParams["lead_generation"]` is Reddit's `LEAD_GENERATION` objective as an offsite
+lead campaign. Reddit's v3 OpenAPI document (fetched 2026-12-20) marks the lead-gen form endpoints
+deprecated (form create answers 410 Gone since 2026-09-30) and points to offsite lead campaigns,
+so no form is attached: the ad sends people to the registration page and the campaign optimizes
+toward the pixel's `LEAD` event with a CPM bid, like conversions. That goal and bid type are this
+service's reading, not documented for the objective. `CountedConversionEvent` returns `LEAD` for
+it, so the metrics read counts lead conversions. The dispatcher keeps the objective behind
+`REDDIT_LEAD_GENERATION_ENABLED` (`reddit_lead_generation.go`), refused as the synchronous 400
+while off and re-checked at dispatch, on the decode-failure path too. The gate reads both the raw
+`objective` key and the decoded value, so a duplicated key ending in `null` (raw lookup sees the
+null, the decode keeps the string) cannot slip past it. Not yet sent live.
+
 ## Attribution window (#854)
 
 `CampaignInput.AttributionWindow` is a conversions campaign's `view_through_conversion_type`, which
@@ -1382,6 +1413,22 @@ objective but conversions before the first upstream call. The dispatcher reads
 (either value), a case variant of the key, null, blank, not a string or not a documented value, it
 is the synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
 Omitted keeps the default.
+
+## Traffic goal (#942)
+
+`CampaignInput.TrafficGoal` is a traffic campaign's `optimization_goal`, which
+`redditObjectiveParams` fixes at `CLICKS`. Reddit's optimization-goal enum also has
+`LANDING_PAGE_VISIT`, which optimizes delivery toward people who load the landing page
+(`TrafficGoals`). Like the conversion event it is sent on the campaign and the ad group, which
+campaign budget optimization requires to match; the bid type stays CPC. `ResolveTrafficGoal`
+canonicalises the value (case-insensitive) and refuses it on any objective but traffic before the
+first upstream call. The dispatcher reads `redditConfig.trafficGoal` (`omitempty`) and keeps it
+behind `REDDIT_TRAFFIC_GOAL_ENABLED` (`reddit_traffic_goal.go`): set while the flag is off (either
+value), a case variant of the key, null, blank, not a string or not a documented value, it is the
+synchronous 400 from `PreflightCreate` and is re-checked at dispatch before any Reddit call.
+Omitted keeps CLICKS. No live create has sent `LANDING_PAGE_VISIT`, so the flag stays off until a
+paused create confirms it, with automatic bidding, a manual CPC bid and a target cost: the goal is
+not cross-checked against the bidding, so the probe must cover each.
 
 ## Per-ad-group budgets and the spend cap (`adgroup_budgets.go`, #902)
 
@@ -1508,6 +1555,20 @@ repeated id, or more than 5000 items is `ErrPixelsMalformed` with nothing partia
 ignoring case, then id, and serves it as `GET /projects/{project_id}/reddit-ads/pixels`, which the
 gateway admits only to `global_marketing_ops` (the shared account lists every foundation's
 pixels). Not yet exercised against a live account.
+
+## Retargeting audience create (`retargeting_audiences.go`, #947)
+
+`CreateRetargetingAudience` sends ONE `POST /ad_accounts/{ad_account_id}/custom_audiences`
+(`create_custom_audience`) with a `PIXEL_RETARGETING` (`pixel_audience_config`: `targetings`,
+`lookback_window_days` 1-90, `pixel_ids` = the account config's `ConversionPixelID`) or
+`ENGAGEMENT_RETARGETING` (`engagement_audience_config`: `tracking_types`, `lookback_window_days`
+1-180, 1-500 `campaign_ids`) body. `NormalizeRetargetingAudience` checks every published rule first
+(`ErrRetargetingAudienceInvalid`; no caller value in its text), and a pixel audience on an account
+config without a usable pixel is `ErrConnectionPixelMissing`; neither sends anything. The POST goes
+through `requestNoThrottleRetry`, so a 429 is not retried into a second audience. A 2xx whose raw
+body repeats a key, whose `data` is not an object, or whose id fails `ValidCustomAudienceID` is
+`ErrRetargetingAudienceUnconfirmed`: the audience may exist. Not yet exercised against a live
+account; the dispatcher gates it on `REDDIT_AUDIENCE_CREATE_ENABLED`.
 
 ## Targeting search (`targeting_search.go`, #870)
 
@@ -1637,6 +1698,31 @@ PAUSED: the activate guard runs on the full lists, then `activateCampaignTree` (
 `UpdateCampaignTreeStatus` now shares) skips the held ids, account-checks every node it sends before
 the first PATCH, and keeps the order ads, ad groups, campaign last. It reads nothing about the held
 entities; the dispatcher proves them paused first.
+
+## One ad's creative (`ad_creative.go`, cs#945)
+
+`ValidateAdCreative` applies the create path's rules to a new creative and sends nothing: a
+required headline of at most 300 characters, a Reddit CTA label (default Learn More), exactly one of
+an `ImageURL` (`validateImageURL`) or a late `ImageURLSource`, and an optional `ClickURL`
+(`validateRegistrationURL`). Refusals are `PreflightRefusal` with fixed sentences that echo no URL.
+`ChangeAdCreative` takes an `EntityStatus` from `GetAdStatus` (whose read now also carries the ad's
+`PostID` and, unexported, its `click_url`), so the account check precedes the write. It authors ONE
+IMAGE post through `authorPromotedPost` — the body `createPromotedPost` now builds through it from a
+`promotedPostSpec`, unchanged — with the new click URL or else the ad's current one as destination
+(none usable is a refusal before any write), never retried on 429. Then ONE `PATCH /ads/{id}
+{post_id[, click_url]}` through `requestCounted` (a failure after a retried 429 is UNCONFIRMED). A
+failure at or after the post is an `AdCreativeError`: `PostID` set when the post exists and the
+PATCH failed (`AdUnconfirmed` says whether it may have applied), or `PostUnconfirmed` when the post's
+own outcome is unknown (or its id is malformed). A definite post refusal is a plain error. The new
+post is always an IMAGE post with comments off and no display URL: the original create's
+`allowComments`, `displayUrl`, video or carousel are not carried over. The ad's previous post is
+not deleted, and other ads may still use it: a split create points the ads of every ad group at the
+same post. The PATCH shape follows
+`components_schema_ad_patch` and is unverified live. The probe that `REDDIT_AD_CREATIVE_UPDATE_ENABLED`
+waits on (GET the ad, PATCH `post_id`, GET again on a paused test campaign) must include a video- or
+carousel-post ad, to learn whether Reddit lets such an ad point at an image post; if it refuses,
+`getEntityStatus` must decode the ad's post type and the lever refuse non-image ads before
+authoring.
 
 `EntityStatus` also carries Reddit's `name` (cs#911), trimmed, for `list-reddit-campaign-entities`;
 a name longer than `maxEntityNameLen` (512 bytes) is dropped rather than cut.

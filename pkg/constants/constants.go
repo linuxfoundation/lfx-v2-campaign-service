@@ -137,6 +137,13 @@ const (
 	// checked against Ads Manager.
 	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
 
+	// EnvMetaExtendedMetricsEnabled opts a deployment IN to the extended Meta metrics read (#987): the
+	// same Insights request also asks for reach, frequency and actions, reported as reach, frequency,
+	// landing_page_views and, for a campaign created with an instant form, leads. Only the exact value
+	// "true" enables it; anything else keeps the request and response as before. Read-only, but the
+	// action types have not been read against a live account.
+	EnvMetaExtendedMetricsEnabled = "META_EXTENDED_METRICS_ENABLED"
+
 	// EnvRedditExtendedMetricsEnabled opts a deployment IN to the extended Reddit metrics read
 	// (#868): the report also requests REACH, FREQUENCY, ENGAGED_CLICK, VIDEO_STARTED,
 	// VIDEO_WATCHED_3_SECONDS and VIDEO_WATCHED_25/50/75/100_PERCENT and reports them as
@@ -254,6 +261,39 @@ const (
 	// come from the published optimization-goal enum. Flip after one live create, at which point
 	// the gate is removed and this constant goes away.
 	EnvRedditConversionEventEnabled = "REDDIT_CONVERSION_EVENT_ENABLED"
+
+	// EnvRedditTrafficGoalEnabled opts a deployment IN to redditConfig.trafficGoal (#942): a traffic
+	// campaign's optimization goal, CLICKS (the default when omitted) or LANDING_PAGE_VISIT, sent as
+	// the campaign's and the ad group's optimization_goal. Only the exact value "true" enables it;
+	// unset or any other value fails closed, and a create that sets the field (either value) is
+	// refused with a 400 before any job exists (and again at dispatch). It names no account
+	// resource, so it is not role-gated. Default-off because no live create has sent
+	// LANDING_PAGE_VISIT; turn it on per environment, in lfx-v2-argocd, after a paused create.
+	EnvRedditTrafficGoalEnabled = "REDDIT_TRAFFIC_GOAL_ENABLED"
+
+	// EnvRedditManualCPMCPVEnabled opts a deployment IN to manual CPM and CPV15 bids at create
+	// (#943): bidding {strategy: "manual"} on objective awareness (CPM, $3.50 to $100) or
+	// video_views with videoGoal VIDEO_VIEW_15S (CPV15), only with redditConfig.adGroupBudgets
+	// (campaign budget optimization off), because MANUAL_BIDDING is an ad-group strategy in
+	// Reddit's spec. Only the exact value "true" enables it; off, such a bid keeps its refusal.
+	// Default-off because no live create has sent one; turn it on per environment, in
+	// lfx-v2-argocd, after a paused create.
+	EnvRedditManualCPMCPVEnabled = "REDDIT_MANUAL_CPM_CPV_ENABLED"
+
+	// EnvRedditVideoCPV15Enabled makes a VIDEO_VIEW_15S create send bid_type CPV15 on the campaign
+	// and ad groups (#882), which Reddit's spec says that goal requires; off, it keeps CPM, the
+	// payload every video create sent before. Only the exact value "true" enables it. Default-off
+	// until a paused create confirms CPV15 with automatic bidding. A manual CPV15 bid (#943) sends
+	// CPV15 whatever this says.
+	EnvRedditVideoCPV15Enabled = "REDDIT_VIDEO_CPV15_ENABLED"
+
+	// EnvRedditLeadGenerationEnabled opts a deployment IN to redditConfig.objective
+	// "lead_generation" (#946): Reddit's LEAD_GENERATION objective as an offsite lead campaign,
+	// optimizing toward the pixel's LEAD event with a CPM bid. Only the exact value "true" enables
+	// it; off, that objective is refused with a 400 before any job exists (and again at dispatch).
+	// Not role-gated. Default-off because the goal and bid type are not documented for this
+	// objective; turn it on per environment, in lfx-v2-argocd, after a paused create.
+	EnvRedditLeadGenerationEnabled = "REDDIT_LEAD_GENERATION_ENABLED"
 
 	// EnvRedditCustomAudiencesEnabled opts a deployment IN to Reddit custom audiences (#549): the
 	// create inputs redditConfig.customAudienceIds / excludedCustomAudienceIds (sent as the ad
@@ -428,6 +468,17 @@ const (
 	// (list_pixels_by_ad_account) and has not been exercised against a live ad account.
 	EnvRedditPixelListEnabled = "REDDIT_PIXEL_LIST_ENABLED"
 
+	// EnvRedditAudienceCreateEnabled opts a deployment IN to the Reddit retargeting audience create
+	// (#947), POST /projects/{project_id}/reddit-ads/retargeting-audiences, which creates a
+	// PIXEL_RETARGETING or ENGAGEMENT_RETARGETING custom audience on the ad account a Reddit create
+	// for the project uses (Reddit POST /ad_accounts/{id}/custom_audiences). Only the exact value
+	// "true" enables it; unset or any other value answers 400 "not supported" without contacting
+	// Reddit. The gateway admits only global_marketing_ops to the route because the audience is
+	// made on the LF ad account every foundation shares. Default off because the create is built
+	// from Reddit's public OpenAPI document (create_custom_audience) and has not been exercised
+	// against a live ad account.
+	EnvRedditAudienceCreateEnabled = "REDDIT_AUDIENCE_CREATE_ENABLED"
+
 	// EnvRedditTargetingLookupEnabled opts a deployment IN to the Reddit targeting search (#870),
 	// GET /projects/{project_id}/reddit-ads/targeting-search, which lists Reddit locations
 	// (GET /targeting/geolocations) and interests (GET /targeting/interests) by name for the
@@ -582,6 +633,24 @@ const (
 	// in lfx-v2-argocd.
 	EnvRedditKeywordAddEnabled = "REDDIT_KEYWORD_ADD_ENABLED"
 
+	// EnvGoogleAdsKeywordAddEnabled opts a deployment IN to the positive keyword add on a live
+	// Google Ads Search campaign (G28, #926): POST .../keyword-targeting/additions creates keyword
+	// criteria in an ad group this service created for the campaign. Only the exact value "true"
+	// enables it; otherwise the endpoint answers 400 "not supported or not enabled" before Google
+	// is contacted. A gate of its own because an add WIDENS delivery on a live paid campaign and
+	// no live add has run yet. Turn it on per environment, in lfx-v2-argocd.
+	EnvGoogleAdsKeywordAddEnabled = "GOOGLE_ADS_KEYWORD_ADD_ENABLED"
+
+	// EnvGoogleAdsNegativeKeywordRemoveEnabled opts a deployment IN to the negative keyword edits on
+	// a live Google Ads campaign this service created (G29, #955): removing negative keyword criteria
+	// the campaign holds (POST .../negative-keywords/removals) and attaching or detaching shared
+	// negative keyword lists (POST .../shared-negative-lists). Only the exact value "true" enables
+	// them; otherwise both answer 400 before Google is contacted. A gate of its own because a
+	// removal or a detach WIDENS delivery on a live paid campaign and no live edit has run yet.
+	// The read of the campaign's negatives (GET .../google-negatives) is not gated. Turn it on per
+	// environment, in lfx-v2-argocd.
+	EnvGoogleAdsNegativeKeywordRemoveEnabled = "GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED"
+
 	// EnvRedditTargetingUpdateEnabled opts a deployment IN to the Reddit arm of
 	// update-campaign-targeting (#903): PATCH .../campaigns/{campaign_id}/targeting with
 	// reddit_targeting replaces the communities, interests, geolocations and excluded
@@ -602,6 +671,14 @@ const (
 	// pause and resume have been verified on a staging account.
 	EnvRedditEntityStatusEnabled = "REDDIT_ENTITY_STATUS_ENABLED"
 
+	// EnvRedditAdCreativeUpdateEnabled opts a deployment IN to the creative lever of one Reddit ad
+	// (cs#945): change-reddit-ad-creative authors a new promoted post (headline and image, as the
+	// create authors one) and points ONE ad the create recorded at it with a PATCH /ads/{id}
+	// {post_id[, click_url]}. Only the exact value "true" enables it; otherwise it answers 400 before
+	// anything is read or written. Turn it on per environment, in lfx-v2-argocd, once a probe on a
+	// paused test campaign (GET the ad, PATCH post_id, GET again) has confirmed Reddit applies it.
+	EnvRedditAdCreativeUpdateEnabled = "REDDIT_AD_CREATIVE_UPDATE_ENABLED"
+
 	// EnvRedditScheduleUpdateEnabled opts a deployment IN to the Reddit end-date update lever
 	// (#903): PATCH .../campaigns/{campaign_id}/schedule moves a live Reddit campaign's end_time on
 	// the campaign and on every ad group the create recorded. Only the exact value "true" enables
@@ -618,14 +695,60 @@ const (
 	// Google Ads account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
 	EnvGoogleAdsScheduleUpdateEnabled = "GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED"
 
+	// EnvMetaScheduleUpdateEnabled opts a deployment IN to the Meta arm of the end-date lever (#979):
+	// PATCH .../campaigns/{campaign_id}/schedule moves end_time on the ad set the create recorded.
+	// Only the exact value "true" enables it; otherwise the endpoint answers 400 for Meta campaigns
+	// before Meta is contacted. Off by default: no end_time update has been sent to a live Meta ad
+	// account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
+	EnvMetaScheduleUpdateEnabled = "META_SCHEDULE_UPDATE_ENABLED"
+
+	// EnvMetaTargetingUpdateEnabled opts a deployment IN to update-campaign-targeting for Meta (#981):
+	// the ad set's audience and locations replaced after create. Only the exact value "true" enables
+	// it; anything else answers 400 before any credential is resolved. Each member also needs the flag
+	// create gates it behind. Off by default until a paused live probe passes.
+	EnvMetaTargetingUpdateEnabled = "META_TARGETING_UPDATE_ENABLED"
+
+	// EnvGoogleAdsBidStrategyUpdateEnabled opts a deployment IN to the Google Ads bid strategy
+	// lever (G27, #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a live
+	// Google Ads campaign between the strategies the create path offers, or changes its target CPA
+	// or ROAS, in one campaigns:mutate. Only the exact value "true" enables it; otherwise the
+	// endpoint answers 400 before Google is contacted. Off by default: no such mutate has been
+	// sent to a live Google Ads account. Turn it on per environment, in lfx-v2-argocd, once a
+	// paused probe passes. The read (GET of the same path) is not gated.
+	EnvGoogleAdsBidStrategyUpdateEnabled = "GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED"
+
+	// EnvGoogleAdsAdStatusEnabled opts a deployment IN to the Google Ads per-ad pause/resume lever
+	// (C17 step 1, G31, #1021): POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/status,
+	// one adGroupAds:mutate of ONE ad's status. Only the exact value "true" enables it; otherwise it
+	// answers 400 before anything is read or written. A campaign resume honours a deliberate-pause
+	// record whatever this says, so turning it off never re-activates an ad an operator paused. The
+	// list read (GET .../google-ads) is not gated. Off by default until a paused probe confirms it.
+	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
+
+	// EnvGoogleAdsLocationUpdateEnabled opts a deployment IN to the Google Ads location change
+	// (C18 / G30, #1060): PUT .../campaigns/{campaign_id}/google-locations sets a live campaign's
+	// targeted (and optionally excluded) locations in one campaignCriteria:mutate of removes and
+	// creates. Only the exact value "true" enables it; otherwise it answers 400 before Google is
+	// contacted. The read (GET of the same path) is not gated. Off by default until a validateOnly
+	// probe on a paused campaign passes.
+	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
+
+	// EnvGoogleAdsAssetUpdateEnabled opts a deployment IN to the Google Ads sitelink, callout and
+	// structured snippet change (C19 / G32, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
+	// sets a live campaign's links of those types in one googleAds:mutate of asset creates, link
+	// creates and link removes. Only the exact value "true" enables it; otherwise it answers 400
+	// before Google is contacted. The read (GET of the same path) is not gated. Off by default
+	// until a validateOnly probe on a paused campaign passes.
+	EnvGoogleAdsAssetUpdateEnabled = "GOOGLE_ADS_ASSET_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
-	// (#550 gap 6): for a campaign whose create result records a conversion event (the
-	// conversions objective, #559), the Insights read also requests `actions` and reports the
-	// matching action type's count as conversions. Only the exact value "true" enables it; unset
-	// or any other value keeps the read exactly as before (conversions unavailable, no `actions`
-	// requested). A read-only change, but the event-to-action-type mapping comes from Meta's
-	// reference and has not been checked against a live account, and a wrong mapping would
-	// publish a false zero. Turn it on per environment, in lfx-v2-argocd.
+	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
+	// records a conversion event (the conversions objective, #559), the Insights read also requests
+	// `actions` and reports the matching action type's count as conversions. Only the exact value
+	// "true" enables it; unset or any other value keeps the read exactly as before (conversions
+	// unavailable, no `actions` requested). A read-only change, but the event-to-action-type mapping
+	// comes from Meta's reference and has not been checked against a live account, and a wrong
+	// mapping would publish a false zero. Turn it on per environment, in lfx-v2-argocd.
 	EnvMetaConversionsMetricsEnabled = "META_CONVERSIONS_METRICS_ENABLED"
 
 	// EnvMicrosoftAudiencesEnabled opts a deployment IN to microsoftConfig.audienceIds,
@@ -814,6 +937,13 @@ const (
 	// refusal.
 	EnvGoogleAdsDisplayResumeEnabled = "GOOGLE_ADS_DISPLAY_RESUME_ENABLED"
 
+	// EnvGoogleAdsDemandGenChannelsEnabled opts a deployment IN to
+	// googleAdsConfig.demandGenChannels (G14): the channels a Demand Gen campaign's ad groups
+	// serve on, sent as each ad group's demandGenAdGroupSettings.channelControls. Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a create naming any is
+	// refused before anything upstream exists. Turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsDemandGenChannelsEnabled = "GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED"
+
 	// EnvGoogleAdsFrequencyCapEnabled opts a deployment IN to googleAdsConfig.frequencyCap (G13):
 	// impressions per user per day, week or month, sent as a Display campaign's frequencyCaps.
 	// Only the exact value "true" enables it; unset or any other value fails closed, and a create
@@ -821,6 +951,39 @@ const (
 	// EnvGoogleAdsDemographicTargetingEnabled it keeps a request shape no live create has
 	// exercised off the shared account; turn it on per environment in lfx-v2-argocd.
 	EnvGoogleAdsFrequencyCapEnabled = "GOOGLE_ADS_FREQUENCY_CAP_ENABLED"
+
+	// EnvGoogleAdsCombinedAudiencesEnabled opts a deployment IN to googleAdsConfig.combinedAudiences
+	// and each displayAdGroups entry's combinedAudiences (#972): existing combined audiences
+	// targeted on a Display ad group as combinedAudience criteria. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming any combined audience
+	// is refused before anything upstream exists. Like EnvGoogleAdsContentSuitabilityEnabled it
+	// keeps a request shape no live create has exercised off the shared account; turn it on per
+	// environment in lfx-v2-argocd.
+	EnvGoogleAdsCombinedAudiencesEnabled = "GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED"
+
+	// EnvGoogleAdsContentSuitabilityEnabled opts a deployment IN to
+	// googleAdsConfig.excludedContentLabels (G15): Google content labels (SEXUALLY_SUGGESTIVE,
+	// TRAGEDY, SOCIAL_ISSUES, …) sent as negative CONTENT_LABEL campaign criteria on Display and
+	// Demand Gen. Only the exact value "true" enables it; unset or any other value fails closed,
+	// and a create naming any label is refused before anything upstream exists. Like
+	// EnvGoogleAdsFrequencyCapEnabled it keeps a request shape no live create has exercised off
+	// the shared account; turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsContentSuitabilityEnabled = "GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED"
+
+	// EnvGoogleAdsTotalBudgetEnabled opts a deployment IN to googleAdsConfig.lifetimeBudget (G16):
+	// the budget is a campaign total budget (period CUSTOM_PERIOD, total_amount_micros) for the
+	// whole flight instead of an average daily one. Only the exact value "true" enables it; unset
+	// or any other value fails closed, and a create asking for it is refused before anything
+	// upstream exists. Like EnvGoogleAdsFrequencyCapEnabled it keeps a request shape no live
+	// create has exercised off the shared account; turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsTotalBudgetEnabled = "GOOGLE_ADS_TOTAL_BUDGET_ENABLED"
+
+	// EnvGoogleAdsTrackingEnabled opts a deployment IN to googleAdsConfig.trackingUrlTemplate,
+	// finalUrlSuffix and urlCustomParameters (G34): the campaign's tracking template, final URL
+	// suffix and custom parameters, set at create on every channel. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming any of them is
+	// refused before anything upstream exists. Turn it on per environment in lfx-v2-argocd.
+	EnvGoogleAdsTrackingEnabled = "GOOGLE_ADS_TRACKING_ENABLED"
 
 	// EnvMetaCallToActionEnabled opts a deployment IN to metaConfig.callToAction (#550): the
 	// button on every Meta ad (SIGN_UP, BUY_TICKETS, …) instead of the fixed LEARN_MORE. Only the
@@ -850,6 +1013,14 @@ const (
 	// until the payload is verified against a live ad account. It names no account resource.
 	EnvMetaFrequencyCapEnabled = "META_FREQUENCY_CAP_ENABLED"
 
+	// EnvMetaAttributionSettingEnabled opts a deployment IN to metaConfig.attributionSetting (#964):
+	// the conversions objective's ad set attribution window (attribution_spec: click-through 1 or 7
+	// days, view-through none or 1 day, engaged-view none or 1 day). Same rules as
+	// EnvMetaFrequencyCapEnabled: only the exact value "true" enables it, a create carrying the field
+	// while it is off is a 400 before any job exists, and it is off by default until the payload is
+	// verified against a live ad account. It names no account resource.
+	EnvMetaAttributionSettingEnabled = "META_ATTRIBUTION_SETTING_ENABLED"
+
 	// EnvMetaSpendCapEnabled opts a deployment IN to metaConfig.spendCap (#835): the campaign's
 	// cap, in whole units of the ad account's currency like budget; the service sends it as Meta's
 	// spend_cap in minor units. Same rules as EnvMetaFrequencyCapEnabled:
@@ -857,6 +1028,13 @@ const (
 	// before any job exists, and it is off by default until the payload is verified against a live
 	// ad account. It names no account resource.
 	EnvMetaSpendCapEnabled = "META_SPEND_CAP_ENABLED"
+
+	// EnvMetaSpecialAdCategoriesEnabled opts a deployment IN to metaConfig.specialAdCategories and
+	// specialAdCategoryCountries (#1029): the campaign's special_ad_categories (housing, employment
+	// or financial) and special_ad_category_country. Same rules as EnvMetaFrequencyCapEnabled. It
+	// gates create only: a campaign Meta lists in a category keeps its targeting rules in
+	// update-campaign-targeting whatever the flag says. It names no account resource.
+	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
 
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
@@ -874,6 +1052,21 @@ const (
 	// 20-30 MiB MP4 against the 60 s readiness wait, which runs inside the two-minute provider
 	// call and must not be lengthened.
 	EnvMetaVideoEnabled = "META_VIDEO_ENABLED"
+
+	// EnvMetaVideoThumbnailEnabled opts a deployment IN to an imageAssetId on a Meta video variant
+	// (#1031): the stored image is uploaded to /act_<id>/adimages and sent as the video's thumbnail,
+	// video_data.image_hash, instead of the one Meta generates. Only the exact value "true" enables
+	// it; off, such a variant is refused with a 400 before any job exists. It adds to
+	// EnvMetaVideoEnabled, which the video itself still needs, and stays off until the payload is
+	// verified against a live ad account.
+	EnvMetaVideoThumbnailEnabled = "META_VIDEO_THUMBNAIL_ENABLED"
+
+	// EnvMetaCarouselCardLinksEnabled opts a deployment IN to metaConfig.variants[].linkUrl (#1032): the
+	// page one carousel card opens instead of the registration page. Only the exact value "true"
+	// enables it; off, a create carrying the field is refused with a 400 before any job exists. It
+	// adds to EnvMetaCarouselEnabled, which the carousel itself still needs, and stays off until the
+	// payload is verified against a live ad account.
+	EnvMetaCarouselCardLinksEnabled = "META_CAROUSEL_CARD_LINKS_ENABLED"
 
 	// EnvMetaCarouselEnabled opts a deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
 	// Meta ad whose 2-10 cards are the variants (link_data.child_attachments) instead of one ad per
@@ -1020,6 +1213,35 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsDisplayManualCPCEnabled opts a deployment IN to manual CPC on a Display create
+	// (C9, #1006): googleAdsConfig.biddingStrategy "manual-cpc" with a required cpcBid (and
+	// displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Only the exact
+	// value "true" enables it; unset or any other value keeps Display refusing manual CPC and a
+	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
+	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
+
+	// EnvGoogleAdsPMaxAgeExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedAgeRanges
+	// on a Performance Max create (C10, #1010), sent as negative ageRange campaign criteria. Only the
+	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
+	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
+	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
+	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a PMax create naming
+	// negative keywords is refused before anything upstream exists. Search is not gated. Off until
+	// a validateOnly probe on a PMax campaign has accepted the shape.
+	EnvGoogleAdsPMaxNegativeKeywordsEnabled = "GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED"
+
+	// EnvGoogleAdsDGTargetROASEnabled opts a deployment IN to target ROAS on Demand Gen (C8,
+	// #1002): googleAdsConfig.biddingStrategy "target-roas", or a targetRoas under
+	// "maximize-conversion-value", at create and through the live bid strategy change, sent as
+	// the standalone targetRoas strategy. Only the exact value "true" enables it; unset or any
+	// other value keeps Demand Gen refusing a target ROAS before anything upstream exists. Off
+	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
+	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
+
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
 	// (#497), displayDemographics (#499) and googleAdsConfig.demandGenDemographics (#498, whose
@@ -1062,6 +1284,29 @@ const (
 	// fails closed, and the endpoint answers 400 before LinkedIn is contacted. It keeps an
 	// UNVERIFIED request shape off the live ad account until a paused probe campaign confirms it.
 	EnvLinkedInAdsScheduleUpdateEnabled = "LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED"
+
+	// EnvLinkedInAdsCreativeStatusEnabled opts a deployment IN to the per-creative pause/resume
+	// lever (cs#982, LinkedIn brief item LC1): toggle-linkedin-creative-status, one PARTIAL_UPDATE of
+	// ONE creative's intendedStatus. Only the exact value "true" enables it; otherwise it answers 400
+	// before anything is read or written. A campaign resume honours a deliberate-pause record
+	// whatever this says, so turning it off never re-activates a creative an operator paused. It
+	// keeps an UNVERIFIED request shape off the live ad account until a paused probe confirms it.
+	EnvLinkedInAdsCreativeStatusEnabled = "LINKEDIN_ADS_CREATIVE_STATUS_ENABLED"
+
+	// EnvLinkedInAdsCreativeAddEnabled opts a deployment IN to adding ONE creative to a live LinkedIn
+	// campaign (cs#1035, LinkedIn brief item LC2): add-linkedin-creative, a dark post and a DRAFT
+	// creative built as the create builds a variant, optionally activated, optionally replacing
+	// (pausing) another creative. Only the exact value "true" enables it; otherwise it answers 400
+	// before anything is read or written. It keeps an UNVERIFIED request shape off the live ad
+	// account until a paused probe confirms it.
+	EnvLinkedInAdsCreativeAddEnabled = "LINKEDIN_ADS_CREATIVE_ADD_ENABLED"
+
+	// EnvLinkedInAdsCampaignArchiveEnabled opts a deployment IN to archiving a LinkedIn campaign
+	// (cs#1040, LinkedIn brief item LC4): archive-linkedin-campaign, one status ARCHIVED
+	// PARTIAL_UPDATE on a campaign that is not ACTIVE. Only the exact value "true" enables it;
+	// otherwise it answers 400 before anything is read or written. It keeps an UNVERIFIED request
+	// shape off the live ad account until a paused probe confirms it.
+	EnvLinkedInAdsCampaignArchiveEnabled = "LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED"
 
 	// EnvLinkedInAdsConversionsEnabled opts a deployment IN to linkedInConfig.conversions (#552):
 	// conversion rule ids associated with the campaign through Campaign Conversions once it exists.
@@ -1125,6 +1370,13 @@ const (
 	// the upload from create first. See docs/knowledge/architecture/linkedin-video-ads.md.
 	EnvLinkedInAdsVideoEnabled = "LINKEDIN_ADS_VIDEO_ENABLED"
 
+	// EnvLinkedInAdsVideoThumbnailEnabled opts a deployment IN to
+	// linkedInConfig.variants[].thumbnailAssetId (#1044): a stored PNG or JPEG uploaded as the
+	// thumbnail of the variant's video. Only the exact value "true" enables it; unset or any other
+	// value fails closed, and a create naming one is refused before anything is sent to LinkedIn.
+	// Off, a video is uploaded exactly as before ("uploadThumbnail": false).
+	EnvLinkedInAdsVideoThumbnailEnabled = "LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED"
+
 	// EnvLinkedInAdsCarouselEnabled opts a deployment IN to linkedInConfig.format "carousel"
 	// (#665): a SPONSORED_UPDATES campaign of format CAROUSEL whose one creative is a dark post
 	// carrying linkedInConfig.carouselCards (2 to 10 stored images of the brief, each with its own
@@ -1168,6 +1420,51 @@ const (
 	// the field's docs passes.
 	EnvLinkedInAdsDeliveryOptionsEnabled = "LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED"
 
+	// EnvLinkedInAdsCreativeRotationEnabled opts a deployment IN to linkedInConfig.creativeSelection
+	// (#963): the campaign's creative rotation, OPTIMIZED or ROUND_ROBIN. Only the exact value "true"
+	// enables it; unset or any other value fails closed, and a create naming one is refused before a
+	// job exists. Off, every create sends no creativeSelection (LinkedIn's default), as it always has.
+	EnvLinkedInAdsCreativeRotationEnabled = "LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED"
+
+	// EnvLinkedInAdsBrandAwarenessEnabled opts a deployment IN to linkedInConfig.objective
+	// "brand_awareness" and linkedInConfig.awarenessGoal (#983): LinkedIn's Brand awareness
+	// objective, optimising for reach (MAX_REACH) or impressions (MAX_IMPRESSION). Only the exact
+	// value "true" enables it; unset or any other value fails closed, and a create naming either is
+	// refused before a job exists. Off, every other create is unchanged.
+	EnvLinkedInAdsBrandAwarenessEnabled = "LINKEDIN_ADS_BRAND_AWARENESS_ENABLED"
+
+	// EnvLinkedInAdsVideoViewsEnabled opts a deployment IN to linkedInConfig.objective "video_views"
+	// (#1000): LinkedIn's Video views objective for a video create (VIDEO_VIEW / MAX_VIDEO_VIEW,
+	// costType CPV). Only the exact value "true" enables it; unset or any other value fails closed,
+	// and a create naming it is refused before a job exists. Off, every other create is unchanged.
+	EnvLinkedInAdsVideoViewsEnabled = "LINKEDIN_ADS_VIDEO_VIEWS_ENABLED"
+
+	// EnvLinkedInAdsBidOptionsEnabled opts a deployment IN to linkedInConfig.manualCostType,
+	// costCapUsd and leadOptimization (#1014): manual CPM and cost cap bidding at create. Off unless
+	// exactly "true"; while off each field is refused with a 400. leadOptimization
+	// "qualified_leads" is refused either way (its setup cannot be checked before the create).
+	EnvLinkedInAdsBidOptionsEnabled = "LINKEDIN_ADS_BID_OPTIONS_ENABLED"
+
+	// EnvLinkedInAdsExtraTargetingFacetsEnabled opts a deployment IN to the create-only
+	// linkedInConfig.targeting facets ageRanges, genders and yearsOfExperienceRanges (#975). Only the
+	// exact value "true" enables them; unset or any other value fails closed, and a create naming any
+	// of them is refused before a job exists. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsExtraTargetingFacetsEnabled = "LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED"
+
+	// EnvLinkedInAdsSearchTargetingFacetsEnabled opts a deployment IN to the linkedInConfig.targeting
+	// facets schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies
+	// (#1015), at create and on the targeting update. Only the exact value "true" enables them;
+	// unset or any other value fails closed, and a create or an update naming any of them is
+	// refused before anything is sent to LinkedIn. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsSearchTargetingFacetsEnabled = "LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED"
+
+	// EnvLinkedInAdsListTargetingFacetsEnabled opts a deployment IN to the linkedInConfig.targeting
+	// facets memberBehaviors, buyerGroups, companyCategory and growthRate (#1047), at create and on
+	// the targeting update. Only the exact value "true" enables them; unset or any other value
+	// fails closed, and a create or an update naming any of them is refused before anything is
+	// sent to LinkedIn. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsListTargetingFacetsEnabled = "LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED"
+
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional
 	// linkedInConfig.leadGenCallToAction), and the lead form picker read. Only the exact value
@@ -1175,6 +1472,22 @@ const (
 	// is refused before a job exists. It keeps LEAD_GENERATION campaigns and leadgenCallToAction
 	// creatives off the live ad account until the paused probe in the PR passes.
 	EnvLinkedInAdsLeadGenEnabled = "LINKEDIN_ADS_LEAD_GEN_ENABLED"
+
+	// EnvLinkedInAdsCampaignGroupSelectionEnabled opts a deployment IN to
+	// linkedInConfig.campaignGroupId (#1066): a create puts its campaign in an existing campaign
+	// group of the ad account instead of the event's own, and the campaign group picker read.
+	// Only the exact value "true" enables them; unset or any other value fails closed, and a
+	// create naming a group is refused before a job exists. Off, every create finds or creates
+	// the event's group, as it always has.
+	EnvLinkedInAdsCampaignGroupSelectionEnabled = "LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED"
+
+	// EnvLinkedInAdsLeadFormCreateEnabled opts a deployment IN to the LinkedIn Lead Gen Form create
+	// (#1067), POST /projects/{project_id}/linkedin-ads/lead-form-drafts, which builds a DRAFT form
+	// on the ad account a LinkedIn create for the project uses (LinkedIn POST /rest/leadForms). Only
+	// the exact value "true" enables it; unset or any other value answers 400 before
+	// the body is read, without contacting LinkedIn. The route is global_marketing_ops only, at the
+	// gateway and in the service. Default off until a live create confirms the documented shape.
+	EnvLinkedInAdsLeadFormCreateEnabled = "LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED"
 
 	// EnvLinkedInAdsTargetCostEnabled opts a deployment IN to linkedInConfig.bidding.targetAmount
 	// (#674): automatic bidding with a target, sent as the campaign's unitCost beside the automated
@@ -1195,6 +1508,23 @@ const (
 	// listing that does not is treated as unknown, never as no creatives.
 	EnvLinkedInAdsMonitorCreativesEnabled = "LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED"
 
+	// EnvLinkedInAdsReachEnabled opts a deployment IN to LinkedIn reach and frequency (#931): one
+	// more read-only Ad Analytics call (approximateMemberReach) on the account monitor and on the
+	// per-creative read, after the main read succeeds. A failed or untrusted reach read leaves
+	// reach and frequency absent and never fails the read. Only the exact value "true" enables it;
+	// unset or any other value makes no reach call. It stays off until one live read shows
+	// LinkedIn answering the call on both pivots.
+	EnvLinkedInAdsReachEnabled = "LINKEDIN_ADS_REACH_ENABLED"
+
+	// EnvLinkedInAdsMemberMetricsEnabled opts a deployment IN to LinkedIn member-profile follows
+	// and clicks (#1008): one more read-only Ad Analytics call (memberFollows, memberProfileClicks;
+	// 202610, Thought Leader Ads only) on the account monitor and on the per-creative read,
+	// after the main read succeeds. Its own call, as reach is, so a field LinkedIn rejects cannot
+	// fail the monitor read; a failed or untrusted answer leaves both counts absent. Only the exact
+	// value "true" enables it. It stays off until one live read shows LinkedIn answering the call
+	// on both pivots.
+	EnvLinkedInAdsMemberMetricsEnabled = "LINKEDIN_ADS_MEMBER_METRICS_ENABLED"
+
 	// EnvLinkedInAdsAudienceValueNamesEnabled opts a deployment IN to naming the LinkedIn audience
 	// read's industry and country values (#887): after the read succeeds, one
 	// read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each bucket's
@@ -1202,6 +1532,20 @@ const (
 	// it; unset or any other value leaves the read as it was, with no value_name and no extra
 	// call. A lookup that fails leaves value_name absent and never fails the read.
 	EnvLinkedInAdsAudienceValueNamesEnabled = "LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED"
+
+	// EnvLinkedInAdsAudienceForecastEnabled opts a deployment IN to the LinkedIn audience forecast
+	// (#985): forecast-linkedin-ads-audience validates the targeting a create would send and makes
+	// one read-only audienceCounts call. Only the exact value "true" enables it; unset or any other
+	// value answers 400 before any credential is resolved. It stays off until one live read shows
+	// LinkedIn answering the criteria a create sends.
+	EnvLinkedInAdsAudienceForecastEnabled = "LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED"
+
+	// EnvLinkedInAdsSuggestedBidEnabled opts a deployment IN to the audience forecast's bid_pricing
+	// (#1005): one read-only adBudgetPricing call on the create's ad account for the suggested bid,
+	// bid limits and daily budget limits. Only the exact value "true" enables it; otherwise a
+	// forecast naming bid_pricing answers 400 before any credential is resolved. It stays off until
+	// one live read shows LinkedIn pricing the bidding a create sends.
+	EnvLinkedInAdsSuggestedBidEnabled = "LINKEDIN_ADS_SUGGESTED_BID_ENABLED"
 
 	// EnvForceSystemAdsAccount, when exactly "true", makes the LF-owned system account
 	// (model.SystemProjectID) the PRIMARY credential source for every paid-ads dispatch,

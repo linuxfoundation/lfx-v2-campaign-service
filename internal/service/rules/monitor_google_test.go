@@ -6,9 +6,14 @@ package rules
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
+
+// googleTestNow is the clock the Google monitor tests evaluate at: midday UTC on 15 Dec 2026, so
+// a 30-day window is 16 Nov through 15 Dec.
+var googleTestNow = time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
 // TestEvaluateGoogleMonitor_FiltersScratchCampaigns pins the operator convention this filter
 // exists to serve: a campaign named with a "zz" scratch prefix is hidden from the monitor
@@ -24,7 +29,7 @@ func TestEvaluateGoogleMonitor_FiltersScratchCampaigns(t *testing.T) {
 		{PlatformCampaignID: "6", Name: "zz 2026 planning", Status: "enabled", BudgetDay: 50, Spend: 50},
 		{PlatformCampaignID: "7", Name: "zz", Status: "enabled", BudgetDay: 50, Spend: 50},
 	}
-	out, _ := EvaluateGoogleMonitor(rows, 1, "USD")
+	out, _ := EvaluateGoogleMonitor(rows, 1, googleTestNow, "USD")
 	if len(out) != 1 {
 		t.Fatalf("got %d rows, want 1 — every zz-prefixed scratch campaign must be dropped, "+
 			"in any case: %+v", len(out), out)
@@ -48,7 +53,7 @@ func TestEvaluateGoogleMonitor_KeepsCampaignsThatMerelyStartWithZZ(t *testing.T)
 		{PlatformCampaignID: "2", Name: "ZZTop Sponsorship", Status: "enabled", BudgetDay: 50, Spend: 50},
 		{PlatformCampaignID: "3", Name: "zz2026", Status: "enabled", BudgetDay: 50, Spend: 50},
 	}
-	out, _ := EvaluateGoogleMonitor(rows, 1, "USD")
+	out, _ := EvaluateGoogleMonitor(rows, 1, googleTestNow, "USD")
 	if len(out) != len(rows) {
 		t.Fatalf("got %d rows, want %d — a name that merely starts with the letters zz is not "+
 			"the scratch convention, and dropping it makes a real campaign invisible: %+v",
@@ -81,7 +86,7 @@ func TestGooglePacingBoundaries(t *testing.T) {
 			rows := []model.AccountCampaignMetrics{
 				{PlatformCampaignID: "1", Name: "c", Status: "enabled", BudgetDay: 1, Spend: tc.spend},
 			}
-			out, _ := EvaluateGoogleMonitor(rows, 1, "USD")
+			out, _ := EvaluateGoogleMonitor(rows, 1, googleTestNow, "USD")
 			if len(out) != 1 {
 				t.Fatalf("got %d rows, want 1", len(out))
 			}
@@ -121,12 +126,6 @@ func TestGoogleActionItems(t *testing.T) {
 			row:          model.AccountCampaignMetrics{Status: "ENABLED", BudgetDay: 1},
 			wantIssue:    "this is a placeholder",
 			wantPriority: model.MonitorPriorityHigh,
-		},
-		{
-			name:         "paused is MED",
-			row:          model.AccountCampaignMetrics{Status: "PAUSED", BudgetDay: 50, Spend: 12.34},
-			wantIssue:    "Campaign is paused",
-			wantPriority: model.MonitorPriorityMed,
 		},
 		{
 			name: "search CTR below 2% with clicks>10 is MED",
@@ -242,7 +241,7 @@ func TestEvaluateGoogleMonitor_SkipsFetchFailedRows(t *testing.T) {
 		{PlatformCampaignID: "1", Name: "Failed Fetch", Status: "enabled", BudgetDay: 50, FetchFailed: true},
 		{PlatformCampaignID: "2", Name: "Ok", Status: "enabled", BudgetDay: 50, Spend: 50},
 	}
-	out, items := EvaluateGoogleMonitor(rows, 1, "USD")
+	out, items := EvaluateGoogleMonitor(rows, 1, googleTestNow, "USD")
 	if len(out) != 2 {
 		t.Fatalf("got %d rows, want 2 — a FetchFailed row must still be returned: %+v", len(out), out)
 	}
@@ -309,17 +308,103 @@ func TestGoogleActionItems_NoAmountIsCalledDollars(t *testing.T) {
 	}
 }
 
-// A campaign paused since create, with no delivery in the window (#744), reads as paused, not as
-// failing to spend: one MED "paused" item and no pacing complaint.
+// A campaign paused since create, with no delivery in the window (#744), is not failing to spend,
+// and no paused campaign raises anything (#789): its pacing reads unknown, with no paused item and no pacing item.
+// The 15 Dec prod read raised a MED "Campaign is paused" on every campaign LFX created paused.
 func TestEvaluateGoogleMonitor_PausedUnservedCampaign(t *testing.T) {
-	rows, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{{
-		PlatformCampaignID: "24624422089", Name: "Events | KubeCon", Status: "PAUSED", IsSearchChannel: true, BudgetDay: 59.88,
-	}}, 30, "USD")
-	if len(rows) != 1 || rows[0].PacingPct != 0 {
-		t.Fatalf("rows = %+v, want the one campaign at 0%% pacing", rows)
+	for _, status := range []string{"PAUSED", "paused"} {
+		rows, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{{
+			PlatformCampaignID: "24624422089", Name: "Events | KubeCon", Status: status, IsSearchChannel: true, BudgetDay: 59.88,
+		}, {
+			// Delivered before the pause, badly: still nothing to act on while it is paused.
+			PlatformCampaignID: "24590518220", Name: "Events | DG", Status: status, BudgetDay: 40, Spend: 120,
+			Impressions: 50000, Clicks: 30, Ctr: 0.06, Conversions: new(float64),
+		}}, 30, googleTestNow, "USD")
+		if len(rows) != 2 || !rows[0].Metrics.PacingUnknown || rows[0].PacingPct != 0 || !rows[1].Metrics.PacingUnknown {
+			t.Fatalf("%s: rows = %+v, want both campaigns with pacing unknown", status, rows)
+		}
+		if len(items) != 0 {
+			t.Errorf("%s: items = %+v, want none", status, items)
+		}
 	}
-	if len(items) != 1 || items[0].Priority != model.MonitorPriorityMed || !strings.Contains(items[0].Issue, "paused") {
-		t.Errorf("items = %+v, want only the MED paused item", items)
+}
+
+// A paused-only read in an unsized currency raises no "checks were skipped" notice: nothing was
+// checked (#789 review).
+func TestEvaluateGoogleMonitor_PausedRaisesNoMoneySkippedNotice(t *testing.T) {
+	for _, currency := range []string{"", "XXX"} {
+		_, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{{
+			PlatformCampaignID: "1", Name: "c", Status: "PAUSED", BudgetDay: 40, Spend: 10,
+		}}, 30, googleTestNow, currency)
+		if len(items) != 0 {
+			t.Errorf("currency %q: items = %+v, want none", currency, items)
+		}
+	}
+}
+
+// Expected spend counts only the days of the window the campaign was running (#789): the window
+// clipped to its start and end dates. Search 24629770474 started 11 Dec and spent $323.08 at
+// $79/day by 15 Dec: on plan, not 14% of a 30-day budget.
+func TestEvaluateGoogleMonitor_PacesFromTheCampaignFlight(t *testing.T) {
+	row := func(start, end string) model.AccountCampaignMetrics {
+		return model.AccountCampaignMetrics{PlatformCampaignID: "24629770474", Name: "Events | Search",
+			Status: "ENABLED", IsSearchChannel: true, BudgetDay: 79, Spend: 323.08, StartDate: start, EndDate: end}
+	}
+	cases := []struct {
+		name        string
+		row         model.AccountCampaignMetrics
+		days        int
+		wantPct     float64
+		wantUnknown bool
+	}{
+		// 11..15 Dec is 5 days: 323.08 / (79*5) = 82%.
+		{"started inside the window", row("2026-12-11", ""), 30, 82, false},
+		{"started inside a 7-day window", row("2026-12-11", ""), 7, 82, false},
+		{"started before the window", row("2026-10-01", ""), 7, 58, false},
+		{"no start reported paces the whole window", row("", ""), 30, 14, false},
+		{"unparseable start paces the whole window", row("11 Dec", ""), 30, 14, false},
+		// 11..12 Dec is 2 days: 323.08 / 158 = 204%.
+		{"ended inside the window", row("2026-12-11", "2026-12-12"), 30, 204, false},
+		{"end after the window does not widen it", row("2026-12-11", "2027-03-01"), 30, 82, false},
+		{"starts today", row("2026-12-15", ""), 30, 0, true},
+		// The window's last day is UTC; in the Americas the account may still be on the 14th.
+		{"starts yesterday", row("2026-12-14", ""), 30, 0, true},
+		// 13..15 Dec is 3 days: 323.08 / 237 = 136%.
+		{"started two days ago", row("2026-12-13", ""), 30, 136, false},
+		{"starts after the window", row("2026-12-20", ""), 30, 0, true},
+		{"ended before the window", row("2026-09-01", "2026-10-01"), 30, 0, true},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			rows, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{tc.row}, tc.days, googleTestNow, "USD")
+			if len(rows) != 1 {
+				t.Fatalf("rows = %+v, want one", rows)
+			}
+			if rows[0].Metrics.PacingUnknown != tc.wantUnknown || rows[0].PacingPct != tc.wantPct {
+				t.Fatalf("pacing = %v%% (unknown %v), want %v%% (unknown %v)",
+					rows[0].PacingPct, rows[0].Metrics.PacingUnknown, tc.wantPct, tc.wantUnknown)
+			}
+			for _, it := range items {
+				if tc.wantPct >= 50 && strings.Contains(it.Issue, "Only spending") {
+					t.Errorf("underspending item %q on a campaign pacing at %v%%", it.Issue, tc.wantPct)
+				}
+			}
+		})
+	}
+}
+
+// The underspending item's expected figure is the flight-clipped one the percentage used.
+func TestEvaluateGoogleMonitor_UnderspendingItemUsesActiveDays(t *testing.T) {
+	_, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{{PlatformCampaignID: "1", Name: "c",
+		Status: "ENABLED", BudgetDay: 100, Spend: 50, StartDate: "2026-12-11"}}, 30, googleTestNow, "USD")
+	var found bool
+	for _, it := range items {
+		if strings.Contains(it.Issue, "Only spending 10%") && strings.Contains(it.Issue, "vs 500.00") {
+			found = true
+		}
+	}
+	if !found {
+		t.Errorf("items = %+v, want the underspending item at 10%% of 500.00 expected", items)
 	}
 }
 
@@ -409,6 +494,24 @@ func TestGoogleActionItems_LimitedByBudget(t *testing.T) {
 	}
 }
 
+// A total-budget campaign Google limits by budget is told to raise the total or shorten the
+// flight, never to raise a daily budget it does not have (#962).
+func TestGoogleActionItems_LimitedByTotalBudget(t *testing.T) {
+	row := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: "ENABLED", IsSearchChannel: true,
+		PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED"},
+		TotalBudget: 1500, Spend: 55, Impressions: 85000, Clicks: 900}
+	var got []model.AccountMonitorActionItem
+	for _, it := range googleActionItems(row, 0, model.MonitorPacingNormal, 1, "USD") {
+		if strings.Contains(it.Issue, "limited by Google") {
+			got = append(got, it)
+		}
+	}
+	if len(got) != 1 || !strings.Contains(got[0].Action, "total budget") || !strings.Contains(got[0].Action, "shorten its flight") ||
+		strings.Contains(got[0].Action, "daily budget") {
+		t.Errorf("limited items = %+v, want one advising a larger total or a shorter flight, not a daily budget", got)
+	}
+}
+
 // TestGoogleActionItems_DisapprovedAds pins #847, matching lfx-self-serve#7406's BFF rule: one HIGH
 // item per serving campaign whose primary status reasons include HAS_ADS_DISAPPROVED; none on a
 // PAUSED, REMOVED or ENDED campaign; and it replaces the LIMITED item when it is the only reason.
@@ -477,6 +580,24 @@ func TestGoogleLimitedAdvice_DisapprovedOnly(t *testing.T) {
 			if strings.Contains(strings.ToLower(got), w) {
 				t.Errorf("search=%v advice %q mentions %q", search, got, w)
 			}
+		}
+	}
+}
+
+// A campaign total budget (G16) reads BudgetDay 0 because Google sends only the total. It is
+// not a placeholder daily budget, and with no daily amount its pacing is unknown, not
+// underspending.
+func TestEvaluateGoogleMonitor_TotalBudgetIsNotAPlaceholder(t *testing.T) {
+	rows := []model.AccountCampaignMetrics{
+		{PlatformCampaignID: "1", Name: "KubeCon NA 2026", Status: "enabled", TotalBudget: 500, Spend: 40, Impressions: 2000, Clicks: 40, Ctr: 2},
+	}
+	out, items := EvaluateGoogleMonitor(rows, 7, googleTestNow, "USD")
+	if len(out) != 1 || !out[0].Metrics.PacingUnknown {
+		t.Fatalf("rows = %+v, want one row with PacingUnknown", out)
+	}
+	for _, it := range items {
+		if strings.Contains(it.Issue, "placeholder") || strings.Contains(it.Issue, "daily budget") {
+			t.Errorf("item %q, want no daily-budget item on a total budget", it.Issue)
 		}
 	}
 }

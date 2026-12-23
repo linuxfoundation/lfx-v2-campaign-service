@@ -236,6 +236,16 @@ func deviceTypesFor(kind string) map[string]struct{} {
 	return deviceTypes
 }
 
+// numAgeRangeTypes is the number of distinct AGE_RANGE_* values ageRangeTypes maps to: an
+// exclusion list that long, after dedupe, excludes every age range (C10).
+var numAgeRangeTypes = func() int {
+	distinct := make(map[string]struct{}, len(ageRangeTypes))
+	for _, enum := range ageRangeTypes {
+		distinct[enum] = struct{}{}
+	}
+	return len(distinct)
+}()
+
 // ageRangeTypes maps both the friendly spelling a caller is likely to write and
 // Google's own enum name to the enum. Both spellings are accepted because the
 // config blob is hand-written by whoever builds a brief, and "18-24" failing
@@ -336,12 +346,19 @@ type criteriaPlan struct {
 	devicesUpdateExisting bool
 	ageRanges             []ageRangeInfo
 	genders               []genderInfo
+	// contentLabels are the content label exclusions (G15), sent as negative CONTENT_LABEL
+	// criteria. Display and Demand Gen only; see validateContentLabelExclusions.
+	contentLabels []contentLabelInfo
+	// languagesNotSent is how many languages a Search create named that are left out of
+	// languages, because Google no longer takes them there (#977). Not a criterion, so
+	// count ignores it; it only drives searchLanguagesNotSentStep.
+	languagesNotSent int
 }
 
 func (p criteriaPlan) empty() bool { return p.count() == 0 }
 
 func (p criteriaPlan) count() int {
-	return len(p.languages) + len(p.schedules) + len(p.devices) + len(p.ageRanges) + len(p.genders)
+	return len(p.languages) + len(p.schedules) + len(p.devices) + len(p.ageRanges) + len(p.genders) + len(p.contentLabels)
 }
 
 // validateCriteriaPlan resolves and bounds every non-location criterion, for the
@@ -400,15 +417,18 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	// it, but a campaign excluded from every device cannot serve anywhere, and nobody
 	// building a paid campaign means that.
 	//
-	// Campaign-level demographic exclusions are the half that is genuinely absent: this
-	// client attaches no demographic exclusion on Performance Max. Demographics can reach
+	// Campaign-level demographic exclusions were the half that was genuinely absent: this
+	// client attached no demographic exclusion on Performance Max. Demographics can reach
 	// it as dimensions of an Audience used as an asset group signal (#461), but a signal
-	// is a hint and not an exclusion, so it is no substitute. They are refused, not
-	// dropped, so an operator never reads "campaign created" while an exclusion they asked
-	// for is nowhere upstream.
+	// is a hint and not an exclusion, so it is no substitute. C10 (#1010) admits AGE
+	// exclusions as campaign criteria, in the Step 4 batch, behind
+	// GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED (not yet probed); excluding every age range is
+	// refused, as excluding every device is. Gender exclusions are still refused (their probe
+	// is listed on #1010), and household income waits. Refused, not dropped, so an operator
+	// never reads "campaign created" while an exclusion they asked for is nowhere upstream.
 	//
 	// Video and Display both take the UN-NARROWED set — every one of the five kinds,
-	// exactly as Search does — and that is why the Demand Gen arm above names one channel
+	// where Search sends no languages (#977) — and that is why the Demand Gen arm above names one channel
 	// rather than every non-Search one. A VIDEO campaign carries LANGUAGE, AD_SCHEDULE,
 	// DEVICE (with a bid modifier) and AGE_RANGE/GENDER exclusions as campaign criteria. A
 	// DISPLAY campaign carries the first three there and its AGE_RANGE/GENDER exclusions on
@@ -437,8 +457,11 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 		if allPerformanceMaxDevicesExcluded(excluded) {
 			return criteriaPlan{}, fmt.Errorf("google-ads: device bid modifiers exclude every device (DESKTOP, MOBILE, TABLET and CONNECTED_TV) on %s, so the campaign could not serve anywhere; keep at least one device unexcluded", kind)
 		}
-		if len(in.ExcludedAgeRanges)+len(in.ExcludedGenders) > 0 {
-			return criteriaPlan{}, fmt.Errorf("google-ads: campaign-level demographic exclusions are not supported on %s (this client attaches no demographic exclusion there; an audience signal can carry demographics, but as a hint, not an exclusion); omit ExcludedAgeRanges and ExcludedGenders, or create a Search campaign to exclude demographics", kind)
+		if len(in.ExcludedGenders) > 0 {
+			return criteriaPlan{}, fmt.Errorf("google-ads: gender exclusions are not supported on %s (this client attaches no gender exclusion there; an audience signal can carry demographics, but as a hint, not an exclusion); omit ExcludedGenders, or use a Search, Video or Display campaign to exclude genders", kind)
+		}
+		if len(in.ExcludedAgeRanges) > 0 && !in.PMaxAgeExclusions {
+			return criteriaPlan{}, fmt.Errorf("google-ads: campaign-level age exclusions are not supported on %s on this deployment (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is off); omit ExcludedAgeRanges, or use a Search, Video or Display campaign to exclude demographics", kind)
 		}
 	}
 
@@ -448,8 +471,17 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	if err != nil {
 		return criteriaPlan{}, err
 	}
-	for _, id := range languageIDs {
-		plan.languages = append(plan.languages, languageInfo{LanguageConstant: languageResource(id)})
+	if kind == campaignKindSearch {
+		// Google ends manual language targeting on Search in January 2027 and then refuses the
+		// criterion (OPERATION_NOT_PERMITTED_FOR_CONTEXT), which would fail the whole criteria
+		// batch and stop the create before its ad group (#977). Dropped, not refused: self-serve
+		// sends EN by default, so a refusal would block Search creates. The list is still
+		// validated above, and the create says in its steps that it was not applied.
+		plan.languagesNotSent = len(languageIDs)
+	} else {
+		for _, id := range languageIDs {
+			plan.languages = append(plan.languages, languageInfo{LanguageConstant: languageResource(id)})
+		}
 	}
 
 	schedules, modifiers, err := validateAdSchedules(in.AdSchedules)
@@ -469,6 +501,11 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	if err != nil {
 		return criteriaPlan{}, err
 	}
+	// Excluding every age range, UNDETERMINED included, leaves a Performance Max campaign no one
+	// to serve, so it is refused before the budget rather than created dark (C10).
+	if kind == campaignKindPerformanceMax && len(ageRanges) == numAgeRangeTypes {
+		return criteriaPlan{}, fmt.Errorf("google-ads: ExcludedAgeRanges excludes every age range (UNDETERMINED included) on %s, so the campaign could not serve anyone; keep at least one age range unexcluded", kind)
+	}
 	plan.ageRanges = ageRanges
 
 	genders, err := validateExcludedGenders(in.ExcludedGenders)
@@ -476,6 +513,12 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 		return criteriaPlan{}, err
 	}
 	plan.genders = genders
+
+	contentLabels, err := validateContentLabelExclusions(kind, in.ExcludedContentLabels)
+	if err != nil {
+		return criteriaPlan{}, err
+	}
+	plan.contentLabels = contentLabels
 
 	return plan, nil
 }
@@ -1343,7 +1386,7 @@ func adGroupDemographicStep(plan adGroupDemographicPlan) string {
 // the parts that were actually requested — a clause about devices on a campaign
 // with no device criteria is a lie about a paid resource.
 func criteriaStep(plan criteriaPlan) string {
-	parts := make([]string, 0, 5)
+	parts := make([]string, 0, 6)
 	if n := len(plan.languages); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d language(s)", n))
 	}
@@ -1359,7 +1402,19 @@ func criteriaStep(plan criteriaPlan) string {
 	if n := len(plan.genders); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d gender exclusion(s)", n))
 	}
+	if n := len(plan.contentLabels); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d content label exclusion(s)", n))
+	}
 	return strings.Join(parts, "; ")
+}
+
+// searchLanguagesNotSentStep tells the operator that a Search create's languages were left
+// out, or "" when it named none (#977).
+func searchLanguagesNotSentStep(plan criteriaPlan) string {
+	if plan.languagesNotSent == 0 {
+		return ""
+	}
+	return fmt.Sprintf("Languages not applied: %d requested, but Google no longer supports language targeting on Search campaigns", plan.languagesNotSent)
 }
 
 // criteriaFailureKinds names the criterion kinds plan carries ("schedule or device") and
@@ -1387,6 +1442,9 @@ func criteriaFailureKinds(plan criteriaPlan) (kinds, exposure string) {
 	if len(plan.ageRanges)+len(plan.genders) > 0 {
 		k, e = append(k, "demographic"), append(e, "to the demographics it was told to exclude")
 	}
+	if len(plan.contentLabels) > 0 {
+		k, e = append(k, "content label"), append(e, "beside the content it was told to exclude")
+	}
 	if n := len(k); n > 1 {
 		return strings.Join(k[:n-1], ", ") + " or " + k[n-1], strings.Join(e, ", ")
 	}
@@ -1404,9 +1462,9 @@ type campaignCriterionBidModifierUpdate struct {
 }
 
 // createCampaignTargetingCriteria attaches the campaign-level criteria in plan —
-// language, ad schedule, device and demographic — to a just-created campaign as a single
+// language, ad schedule, device, demographic and content label (G15) — to a just-created campaign as a single
 // campaignCriteria:mutate. Search, Display, Video and Performance Max send what their
-// preflight admitted; Demand Gen sends only its ad schedules and devices (#474), its
+// preflight admitted; Demand Gen sends its ad schedules, devices (#474) and content label exclusions (G15), its
 // languages going on the ad group. On Performance Max the devices are UPDATES of the rows
 // Google created with the campaign (#500), in the same batch as the creates — a
 // validateOnly probe on 2026-11-05 accepted a create and a device update together in one
@@ -1415,7 +1473,7 @@ type campaignCriterionBidModifierUpdate struct {
 // The failure text names only the kinds in plan
 // (criteriaFailureKinds), so it never claims a criterion this call was not sending.
 //
-// ONE BATCH, and it must be. The four kinds are not independent settings that
+// ONE BATCH, and it must be. The kinds are not independent settings that
 // happen to arrive together: a campaign whose languages committed and whose
 // device exclusions did not is serving on exactly the devices the caller paid to
 // stay off, and a campaign whose schedule committed and whose demographic
@@ -1495,6 +1553,14 @@ func (c *Client) createCampaignTargetingCriteria(ctx context.Context, campaignRe
 			Campaign: campaignResource,
 			Negative: true,
 			Gender:   &plan.genders[i],
+		}})
+	}
+	// Content labels (G15) are negative-only at campaign level, like the demographics.
+	for i := range plan.contentLabels {
+		ops = append(ops, mutateOperation{Create: campaignCriterionCreate{
+			Campaign:     campaignResource,
+			Negative:     true,
+			ContentLabel: &plan.contentLabels[i],
 		}})
 	}
 

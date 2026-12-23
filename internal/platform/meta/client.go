@@ -25,6 +25,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -2789,12 +2790,18 @@ type AdVariant struct {
 	// VideoAssetID references an MP4 uploaded against this brief (#550 gap 9): the variant
 	// becomes a VIDEO ad (object_story_spec.video_data). A config field like ImageAssetID — the
 	// dispatcher resolves it to VideoBytes/VideoMIME, and only it is snapshotted. A video
-	// variant carries no image (ValidateVideoVariant); Meta's auto-generated thumbnail is used.
+	// variant's ImageAssetID is its thumbnail (#1031), and it takes no ImageURL
+	// (ValidateVideoVariant); without one Meta's auto-generated thumbnail is used.
 	VideoAssetID string
 	// VideoBytes and VideoMIME are the resolved video, set ONLY by the dispatcher (json:"-").
 	// VideoMIME must be video/mp4.
 	VideoBytes []byte `json:"-"`
 	VideoMIME  string `json:"-"`
+
+	// LinkURL is the page this CAROUSEL card opens instead of the registration page (#1032), an
+	// absolute https URL. It gets the registration link's UTM parameters. Refused on a variant of
+	// any other format (CheckCardLinks). omitempty keeps the snapshot of a config without it as it was.
+	LinkURL string `json:",omitempty"`
 }
 
 // CampaignInput mirrors MetaCampaignCreateRequest.
@@ -2904,11 +2911,23 @@ type CampaignInput struct {
 	// #550), sent as frequency_control_specs. Nil sends nothing. Refused before any request on any
 	// other objective or with a value outside 1..90 (NormalizeFrequencyCap).
 	FrequencyCap *FrequencyCap
+	// AttributionSetting is the conversions ad set's attribution window
+	// (metaConfig.attributionSetting, #964), sent as attribution_spec. Nil sends nothing (Meta's
+	// default). Refused before any request on any other objective or with a window combination
+	// NormalizeAttributionSetting does not allow.
+	AttributionSetting *AttributionSetting
 	// SpendCap is the campaign's spend_cap (metaConfig.spendCap, #835) in whole units of the ad
 	// ACCOUNT's currency, like Budget; nil sends nothing. Refused before any request when not
 	// positive (CheckSpendCap), and before the first write when it is finer than the currency's
 	// minor unit or, on a USD account, under Meta's 100 USD minimum (spendCapMinorUnits).
 	SpendCap *float64
+	// SpecialAdCategories and SpecialAdCategoryCountries declare the campaign's special ad category
+	// (metaConfig.specialAdCategories and specialAdCategoryCountries, #1029), sent as
+	// special_ad_categories and special_ad_category_country. No category sends the empty list, as
+	// before. No countries declares the targeted ones. With a category, targeting Meta does not
+	// allow for it is refused before the first write (CheckSpecialAdCategoryTargeting).
+	SpecialAdCategories        []string
+	SpecialAdCategoryCountries []string
 	// BrandSafety is the ad set's brand_safety_content_filter_levels and
 	// excluded_publisher_list_ids (metaConfig.brandSafety, #835), sent in its targeting spec. Nil
 	// or empty sends nothing. Checked before any request (NormalizeBrandSafety).
@@ -2985,6 +3004,10 @@ type CampaignResult struct {
 	// persisted result (the conversions metrics read, gap 6) never filters on an event the live ad
 	// set does not optimize for. Set only on the successful result.
 	ConversionEvent string `json:",omitempty"`
+	// LeadFormID is the Instant Form this run's ads carry (#987), "" without one. Set only when this
+	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
+	// record a later config edit cannot change. Rows created before #987 have none.
+	LeadFormID string `json:",omitempty"`
 	// VideoIDs names every video this run uploaded to the ad account (#550 gap 9), keyed by the
 	// variant's video asset id (or "variant-N" without one), whether or not its ad was created —
 	// so a video left unused by a failed or not-yet-ready variant is findable. Empty without
@@ -3115,7 +3138,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if err := validateVariantImage(v); err != nil {
 			return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
 		}
-		// A video variant (#550 gap 9): no image alongside, resolved MP4 bytes.
+		// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
 		if err := ValidateVideoVariant(i, v); err != nil {
 			return nil, err
 		}
@@ -3125,6 +3148,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 
 	if err := validateRegistrationURL(in.RegistrationURL); err != nil {
+		return nil, err
+	}
+	// A carousel card's own link (#1032), before any request.
+	if err := CheckCardLinks(in.Format, in.Variants); err != nil {
 		return nil, err
 	}
 
@@ -3321,9 +3348,23 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := NormalizeFrequencyCap(objective, in.FrequencyCap); err != nil {
 		return nil, err
 	}
+	// The conversions ad set's attribution window (#964), before any request.
+	if err := NormalizeAttributionSetting(objective, in.AttributionSetting); err != nil {
+		return nil, err
+	}
 	// The campaign spend cap and the ad set's brand-safety controls (#835), before any request.
 	if err := CheckSpendCap(in.SpendCap); err != nil {
 		return nil, err
+	}
+	// The special ad category and the targeting it allows (#1029), before any request.
+	adCategories, adCategoryCountries, err := NormalizeSpecialAdCategories(in.SpecialAdCategories, in.SpecialAdCategoryCountries)
+	if err != nil {
+		return nil, err
+	}
+	if len(adCategories) > 0 {
+		if err := CheckSpecialAdCategoryTargeting(audience); err != nil {
+			return nil, err
+		}
 	}
 	brandSafety, err := NormalizeBrandSafety(in.BrandSafety)
 	if err != nil {
@@ -3487,7 +3528,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// Every custom audience the targeting names is read here, after the account preflight and
 	// before anything is created: an id Meta would refuse at the ad set is refused now instead.
-	if err := c.checkCustomAudiences(ctx, accountID, audience); err != nil {
+	if err := c.checkCustomAudiences(ctx, accountID, audience, len(adCategories) > 0); err != nil {
 		return nil, err
 	}
 	// Every interest is validated the same way (#550, gap 7).
@@ -3517,6 +3558,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	nameGeo := geoCountries
 	if len(nameGeo) == 0 {
 		nameGeo = geoParents
+	}
+	if len(adCategories) > 0 {
+		if adCategoryCountries, err = specialAdCategoryCountries(adCategoryCountries, slices.Concat(geoCountries, geoParents)); err != nil {
+			return nil, err
+		}
+		if err := c.checkAudiencesForSpecialAdCategory(ctx, accountID, audience, adCategories, adCategoryCountries); err != nil {
+			return nil, err
+		}
 	}
 
 	// Resolve the currency offset used to convert the whole-currency-unit budget to
@@ -3697,6 +3746,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			}
 			steps = append(steps, "Spend cap matches the existing campaign's spend_cap")
 		}
+		// It keeps its special ad category the same way (#1029).
+		if len(adCategories) > 0 {
+			if err := c.checkReusedSpecialAdCategories(ctx, existingCampaignID, adCategories, adCategoryCountries); err != nil {
+				return nil, err
+			}
+			steps = append(steps, "Special ad categories match the existing campaign's")
+		}
 	} else {
 		var campaignResp createResponse
 		campaignBody := map[string]any{
@@ -3708,6 +3764,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		if spendCapMinor > 0 {
 			campaignBody["spend_cap"] = spendCapMinor
+		}
+		if len(adCategories) > 0 {
+			campaignBody["special_ad_categories"] = adCategories
+			campaignBody["special_ad_category_country"] = adCategoryCountries
 		}
 		err = c.doCreate(ctx, "/"+accountID+"/campaigns", campaignBody, &campaignResp)
 		if err != nil {
@@ -3838,7 +3898,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"bid_strategy":      "LOWEST_COST_WITHOUT_CAP",
 		"targeting":         targeting,
 		"start_time":        adSetStartTime(startDate, c.timeNow()),
-		"end_time":          in.EndDate + "T23:59:59+0000",
+		"end_time":          in.EndDate + adSetEndSuffix,
 	}
 
 	if promotedObject != nil {
@@ -3851,6 +3911,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The awareness frequency cap (#550, gap 18), checked with the deterministic inputs above.
 	if in.FrequencyCap != nil {
 		adSetBody["frequency_control_specs"] = frequencyControlSpecs(in.FrequencyCap)
+	}
+	// The conversions attribution window (#964), checked with the deterministic inputs above.
+	if in.AttributionSetting != nil {
+		adSetBody["attribution_spec"] = attributionSpec(in.AttributionSetting)
 	}
 	// The ad schedule in the ad account's time zone, with the day-parting pacing it needs (#550,
 	// gap 16), checked with the deterministic inputs above.
@@ -3950,6 +4014,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		adSetID = existingAdSetID
 		steps = append(steps, fmt.Sprintf("Ad set already exists by name: %s (not re-created)", adSetID))
 		steps = append(steps, fmt.Sprintf("Warning: bid NOT applied to reused ad set %s; its existing bidding is unchanged — verify its bid strategy in Meta Ads Manager", adSetID))
+		if in.AttributionSetting != nil {
+			steps = append(steps, fmt.Sprintf("Warning: attribution setting NOT applied to reused ad set %s; its existing attribution window is unchanged — verify it in Meta Ads Manager", adSetID))
+		}
 	} else {
 		adSetCreated = true
 		var adSetResp createResponse
@@ -4038,7 +4105,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// Videos (#550 gap 9) are uploaded and awaited once, before the first creative: each distinct
 	// video uploads once and every video shares one bounded readiness wait. The ad set already
 	// exists, so a cancelled caller returns the partial (the claim is retained, nothing re-uploads).
-	videos, perr := c.prepareVideos(ctx, validVariants, &steps, videoIDs)
+	videos, perr := c.prepareVideos(ctx, validVariants, uploads, &steps, videoIDs)
 	if perr != nil {
 		return partialResult(), fmt.Errorf("meta campaign aborted while preparing videos (campaign %s created, PAUSED): %w", campaignID, perr)
 	}
@@ -4075,8 +4142,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				return partialResult(), fmt.Errorf("meta campaign aborted while creating ad %d (campaign %s created, PAUSED): %w", i+1, campaignID, ctx.Err())
 			}
 			// What a Step may say about verr (#550 gap 9). A video variant has no ImageURL; its
-			// creative carries Meta's thumbnail URL instead, so that is the URL to protect, and a
-			// non-Graph body (a proxy page that may echo the request) is dropped first.
+			// creative carries Meta's thumbnail URL instead (none when the variant brings its own image,
+			// #1031), so that is the URL to protect, and a non-Graph body (a proxy page that may echo the
+			// request) is dropped first.
 			stepURL, stepErr := variant.ImageURL, verr
 			if video.videoID != "" {
 				stepURL, stepErr = video.thumbnail, errors.New(stepSafeErrText(verr, len(verr.Error())))
@@ -4154,6 +4222,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	r.BidApplied = adSetCreated
 	if ev, _ := promotedObject["custom_event_type"].(string); adSetCreated {
 		r.ConversionEvent = ev
+		r.LeadFormID = in.LeadFormID
 	}
 	return r, nil
 }
@@ -4332,8 +4401,9 @@ func (c *Client) throttleWait(ctx context.Context, resp *http.Response, apiErr *
 // do LESS work when an earlier variant provably succeeded; it can never make a variant
 // fail because a different variant failed.
 //
-// No mutex: CreateCampaign's variant loop is strictly sequential, and a cache instance is
-// created per call and never shared across goroutines.
+// No mutex: a cache instance is created per CreateCampaign, whose variant loop is strictly
+// sequential. prepareVideos hands it to one goroutine for the video thumbnails and waits for that
+// goroutine before it returns, so no two goroutines use it at once.
 type uploadCache struct {
 	byContent map[[sha256.Size]byte]string
 }
@@ -4749,10 +4819,17 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 // orchestrator reuses as-is, so this call is not reached again.
 //
 // A VIDEO variant (#550 gap 9) arrives with its video already uploaded and ready (video.videoID,
-// prepareVideos): no image upload runs, and the creative carries video_data instead of link_data.
+// prepareVideos), and the creative carries video_data instead of link_data. Its image, if any, is
+// the video's thumbnail (#1031), which prepareVideos already uploaded or failed to (video.imageHash,
+// video.imageErr); a failure is reported here as an upload-stage failure of this variant.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
-	if video.videoID == "" && len(variant.ImageBytes) > 0 {
-		if imageHash, err = uploads.upload(ctx, c, variant.ImageBytes, variant.ImageMIME); err != nil {
+	if len(variant.ImageBytes) > 0 {
+		if video.videoID != "" {
+			imageHash, err = video.imageHash, video.imageErr
+		} else {
+			imageHash, err = uploads.upload(ctx, c, variant.ImageBytes, variant.ImageMIME)
+		}
+		if err != nil {
 			// No bytes, size, or checksum in the message — only which variant failed.
 			//
 			// Wrapped as an uploadStageError so the caller can tell WHICH stage failed. A 5xx
@@ -4770,7 +4847,7 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 		"object_story_spec": objectStorySpec(c.account.PageID, utmURL, variant, imageHash, in.CallToAction),
 	}
 	if video.videoID != "" {
-		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, in.CallToAction)
+		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, imageHash, in.CallToAction)
 	}
 	// An instant-form lead ad's button opens the form (#550, gap 8): Meta's Lead Ads guide puts
 	// lead_gen_form_id in link_data.call_to_action.value in place of the click link. A video

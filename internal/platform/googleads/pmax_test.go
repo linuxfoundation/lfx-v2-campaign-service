@@ -1070,9 +1070,9 @@ func TestPreflightPerformanceMaxSplitsTheCriteria(t *testing.T) {
 			in.DeviceBidModifiers = []DeviceBidModifier{{Device: "MOBILE", BidModifier: 1.2}}
 		}, "which Google refuses on PerformanceMax Campaign (OPERATION_NOT_PERMITTED_FOR_CAMPAIGN_TYPE"},
 		"excluded age ranges": {func(in *CampaignInput) { in.ExcludedAgeRanges = []string{"AGE_RANGE_18_24"} },
-			"campaign-level demographic exclusions are not supported on PerformanceMax Campaign"},
+			"campaign-level age exclusions are not supported on PerformanceMax Campaign on this deployment (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is off)"},
 		"excluded genders": {func(in *CampaignInput) { in.ExcludedGenders = []string{"MALE"} },
-			"campaign-level demographic exclusions are not supported on PerformanceMax Campaign"},
+			"gender exclusions are not supported on PerformanceMax Campaign"},
 		"ad groups": {func(in *CampaignInput) { in.AdGroups = []AdGroupSpec{{Name: "extra"}} },
 			"multiple ad groups are a SEARCH capability"},
 	}

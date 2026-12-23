@@ -104,10 +104,19 @@ func (c *Client) updateStatusOnce(ctx context.Context, kind, id, status string) 
 	if status != StatusActive && status != StatusPaused {
 		return fmt.Errorf("meta: status must be %q or %q", StatusActive, StatusPaused)
 	}
-	path := "/" + id
-	var raw json.RawMessage
-	if err := c.do(ctx, http.MethodPost, path, map[string]any{"status": status}, &raw, false); err != nil {
+	if err := c.postConfirmedOnce(ctx, "/"+id, map[string]any{"status": status}); err != nil {
 		return fmt.Errorf("meta: update %s %s status to %s: %w", kind, id, status, err)
+	}
+	return nil
+}
+
+// postConfirmedOnce sends ONE POST (no throttle retry) and returns nil only when Meta answered 2xx
+// with success:true. Any other 2xx is a transportError, so it classifies as unconfirmed. path must
+// be built from an already validated id.
+func (c *Client) postConfirmedOnce(ctx context.Context, path string, body map[string]any) error {
+	var raw json.RawMessage
+	if err := c.do(ctx, http.MethodPost, path, body, &raw, false); err != nil {
+		return err
 	}
 	// The confirmation is checked as RAW BYTES first: {"success":false,"Success":true} decodes to
 	// true under encoding/json's last-wins, case-insensitive matching. A body that cannot be

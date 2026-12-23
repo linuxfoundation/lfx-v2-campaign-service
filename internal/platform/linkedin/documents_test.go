@@ -417,7 +417,7 @@ func TestFindCampaignByNameInGroup_DocumentIsItsOwnFormat(t *testing.T) {
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", "N", "100", "", "", campaignTypeSponsoredUpdates, tc.want)
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", "N", "100", "", "", campaignTypeSponsoredUpdates, tc.want, "")
 			if tc.reuse != (err == nil && id == "555") {
 				t.Fatalf("id %q, err %v; want reuse=%v", id, err, tc.reuse)
 			}

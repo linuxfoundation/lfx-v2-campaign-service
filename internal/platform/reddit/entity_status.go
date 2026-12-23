@@ -48,15 +48,21 @@ func ValidateEntityID(id string) error {
 // (ACTIVE, PAUSED, ARCHIVED, DELETED or a value this package does not know), not effective_status.
 // Name is Reddit's name for the entity, trimmed, or empty when it reported none or one longer than
 // maxEntityNameLen (cs#911); only a caller that has proven the entity is the campaign's shows it.
+// PostID is an ad's post_id, trimmed (cs#945), empty on an ad group, when Reddit reported none, or
+// when it is not a well-formed id (letters, digits and underscores, at most maxEntityIDLen).
+// clickURL is an ad's click_url, trimmed: kept unexported because it may carry the caller's
+// secret-bearing query parameters, and read only by ChangeAdCreative.
 type EntityStatus struct {
 	ID               string
 	Name             string
 	CampaignID       string
 	AdGroupID        string
 	ConfiguredStatus string
+	PostID           string
 
-	entity string
-	path   string
+	clickURL string
+	entity   string
+	path     string
 }
 
 // entityStatusWire is the part of an ad group or ad the status read decodes. Strings only, so a
@@ -68,6 +74,8 @@ type entityStatusWire struct {
 	CampaignID       string `json:"campaign_id"`
 	AdGroupID        string `json:"ad_group_id"`
 	ConfiguredStatus string `json:"configured_status"`
+	PostID           string `json:"post_id"`
+	ClickURL         string `json:"click_url"`
 }
 
 // GetAdGroupStatus reads one ad group's status via GET /ad_groups/{id}. A PURE READ, retried on
@@ -124,6 +132,12 @@ func (c *Client) getEntityStatus(ctx context.Context, entity, id string) (*Entit
 	}
 	if entity == entityAds {
 		out.AdGroupID = strings.TrimSpace(wire.AdGroupID)
+		// The post id is echoed as previous_post_id and logged, so it must have the shape the new
+		// post's id is held to (ChangeAdCreative); any other value is dropped, never passed on.
+		if postID := strings.TrimSpace(wire.PostID); len(postID) <= maxEntityIDLen && accountIDRe.MatchString(postID) {
+			out.PostID = postID
+		}
+		out.clickURL = strings.TrimSpace(wire.ClickURL)
 	}
 	return out, nil
 }

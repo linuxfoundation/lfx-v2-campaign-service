@@ -37,6 +37,15 @@ type MetaAdSet struct {
 	DeliberatelyPaused bool
 	// Issues is the ad set's issues_info (Meta brief E4), nil when Meta reported none.
 	Issues []MetaDeliveryIssue
+	// Learning is the ad set's learning phase (#993), nil when Meta reported none.
+	Learning *MetaLearningPhase
+}
+
+// MetaLearningPhase is a Meta ad set's learning_stage_info (#993): Status is LEARNING, SUCCESS or
+// FAIL; Conversions counts since the last significant edit, nil when not reported and on SUCCESS.
+type MetaLearningPhase struct {
+	Status      string
+	Conversions *int64
 }
 
 // MetaAdReviewReason is one entry of a Meta ad's ad_review_feedback (Meta brief E4): Scope is

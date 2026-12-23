@@ -427,6 +427,17 @@ app:
     REDDIT_ENTITY_STATUS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the creative lever of one Reddit ad (cs#945):
+    # POST .../campaigns/{id}/reddit-ads/{adId}/creative authors a new promoted
+    # post (headline and image, as the create authors one) and points ONE ad the
+    # create recorded at it with a PATCH {post_id[, click_url]}. Off, it answers
+    # 400 before anything is read or written. Set exactly "true" in lfx-v2-argocd
+    # once a probe on a paused test campaign (GET the ad, PATCH post_id, GET
+    # again) confirms Reddit applies it. Any value other than "true" is treated
+    # as off.
+    REDDIT_AD_CREATIVE_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.conversionEvent (#549): the
     # pixel event (SIGN_UP, LEAD, PURCHASE, ...) a conversions campaign
     # optimizes toward, sent as the campaign's and ad group's
@@ -535,6 +546,22 @@ app:
     REDDIT_BID_STRATEGIES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to manual CPM and CPV15 bids at create (#943):
+    # with redditConfig.adGroupBudgets (CBO off), bidding "manual" also works on
+    # awareness (CPM, 3.50 to 100) and video_views with VIDEO_VIEW_15S (CPV15),
+    # sent as each ad group's MANUAL_BIDDING, bid_type and bid_value. Default
+    # off: no live create has sent one. Not role-gated. Any value other than
+    # "true" is treated as off.
+    REDDIT_MANUAL_CPM_CPV_ENABLED:
+      value: "false"
+
+    # Makes a video_views create with videoGoal VIDEO_VIEW_15S send bid_type
+    # CPV15 (#882), which Reddit's spec says that goal requires. Off keeps CPM,
+    # as before. Default off until a paused create confirms it. Any value other
+    # than "true" is treated as off.
+    REDDIT_VIDEO_CPV15_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to redditConfig.attributionWindow (#854), sent as
     # a conversions campaign's view_through_conversion_type: SEVEN_DAY_CLICKS
     # or SEVEN_DAY_CLICKS_ONE_DAY_VIEW (the default when omitted). Not
@@ -542,6 +569,24 @@ app:
     # (either value) is refused with a 400 before any job exists. Any value
     # other than "true" is treated as off.
     REDDIT_ATTRIBUTION_WINDOW_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.trafficGoal (#942), sent as a
+    # traffic campaign's and its ad group's optimization_goal: CLICKS (the
+    # default when omitted) or LANDING_PAGE_VISIT. Not role-gated. While off, a
+    # create naming it (either value) is refused with a 400 before any job
+    # exists. No live create has sent LANDING_PAGE_VISIT yet: turn it on only
+    # after a paused create. Any value other than "true" is treated as off.
+    REDDIT_TRAFFIC_GOAL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to redditConfig.objective "lead_generation"
+    # (#946): Reddit's LEAD_GENERATION objective as an offsite lead campaign
+    # (optimization_goal LEAD on the account pixel, CPM bid; no lead form).
+    # While off, that objective is refused with a 400 before any job exists.
+    # Default off until a paused create confirms the goal and bid type. Any
+    # value other than "true" is treated as off.
+    REDDIT_LEAD_GENERATION_ENABLED:
       value: "false"
 
     # Opts this deployment IN to redditConfig.adGroupBudgets (#902): campaign
@@ -607,6 +652,18 @@ app:
     # global_marketing_ops (marketing-ops-api). Any value other than "true" is
     # treated as off.
     REDDIT_PIXEL_LIST_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Reddit retargeting audience create (#947),
+    # POST /projects/{project_id}/reddit-ads/retargeting-audiences: a website-
+    # visitor (PIXEL_RETARGETING, the connection's pixel) or campaign-engager
+    # (ENGAGEMENT_RETARGETING) custom audience on the shared LF ad account,
+    # gated at the gateway on global_marketing_ops (marketing-ops-write-api).
+    # Built from Reddit's public v3 OpenAPI document and NOT exercised against
+    # a live ad account. While off, the create answers 400 without contacting
+    # Reddit. Any value other than "true" is treated as off, so a typo fails
+    # closed.
+    REDDIT_AUDIENCE_CREATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Reddit targeting search (#870),
@@ -739,14 +796,24 @@ app:
     TWITTER_CUSTOM_AUDIENCES_ENABLED:
       value: "false"
 
-    # Opts this deployment IN to conversions in the Meta metrics read (#550):
-    # for a campaign this service created with the conversions objective, the
-    # Insights read also requests `actions` and reports the recorded event's
-    # action type as conversions. Read-only, but the event-to-action-type
-    # mapping has not been checked against a live account and a wrong one would
-    # publish a false zero. While off, Meta conversions stay unavailable, as
-    # before. Any value other than "true" is treated as off.
+    # Opts this deployment IN to conversions in the Meta metrics read (#550)
+    # and the daily performance read (#1009): for a campaign this service
+    # created with the conversions objective, the Insights read also requests
+    # `actions` and reports the recorded event's action type as conversions.
+    # Read-only, but the event-to-action-type mapping has not been checked
+    # against a live account and a wrong one would publish a false zero. While
+    # off, Meta conversions stay unavailable, as before. Any value other than
+    # "true" is treated as off.
     META_CONVERSIONS_METRICS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the extended Meta metrics read (#987): the
+    # Insights request also asks for reach, frequency and actions, reported as
+    # reach, frequency, landing_page_views and, for a campaign created with an
+    # instant form, leads. Off by default: the action types are from Meta's
+    # reference and have not been read against a live account. Any value other
+    # than "true" is treated as off.
+    META_EXTENDED_METRICS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to microsoftConfig.sitelinks and
@@ -889,6 +956,28 @@ app:
     GOOGLE_ADS_DEMAND_GEN_AUDIENCE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the positive keyword add on a live Google Ads
+    # Search campaign (G28, #926): POST .../keyword-targeting/additions with
+    # keyword_entries creates keyword criteria (match type, optional Manual CPC
+    # bid) in an ad group this service created for the campaign, one mutate per
+    # keyword. An add WIDENS delivery on a live paid campaign and no live add
+    # has run yet. While off, the endpoint answers 400 for Google campaigns
+    # before Google is contacted. Any value other than "true" is treated as off.
+    # On, activating a Search campaign that records no keyword also reads its ad
+    # groups' live keywords (read-only) and allows it if one is ENABLED (#930).
+    GOOGLE_ADS_KEYWORD_ADD_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the negative keyword edits on a live Google Ads
+    # campaign this service created (G29, #955): POST .../negative-keywords/removals
+    # removes negative keyword criteria the campaign holds, and POST
+    # .../shared-negative-lists attaches or detaches shared negative keyword
+    # lists (global_marketing_ops only). A removal or detach WIDENS delivery on a
+    # live paid campaign and no live edit has run yet. While off, both answer 400
+    # before Google is contacted. Any value other than "true" is treated as off.
+    GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Display audience lists that name an
     # account-owned segment (#462): googleAdsConfig.audienceSegments on the
     # "display" channel, customAudiences and customAffinities, and (#475) the
@@ -938,12 +1027,56 @@ app:
     GOOGLE_ADS_DISPLAY_RESUME_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.demandGenChannels (G14, #965):
+    # the channels a Demand Gen campaign's ad groups serve on (YouTube
+    # in-stream, in-feed, Shorts, Discover, Gmail, Display), sent as each ad
+    # group's channel controls. Absent means all channels. Off until a paused
+    # live create has exercised it. While off, a create carrying the field is
+    # refused before anything is sent. Any value other than "true" is treated
+    # as off.
+    GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.frequencyCap (G13, #918):
     # impressions per user per day, week or month, sent as a Display
     # campaign's frequencyCaps. Off until a paused live create has exercised
     # it. While off, a create carrying the field is refused before anything is
     # sent. Any value other than "true" is treated as off.
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.excludedContentLabels (G15,
+    # #966): Google content labels sent as negative CONTENT_LABEL campaign
+    # criteria on Display and Demand Gen. Off until a paused live create has
+    # exercised it. While off, a create carrying the field is refused before
+    # anything is sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.combinedAudiences (#972):
+    # existing Google combined audiences targeted on a Display ad group as
+    # combinedAudience criteria, campaign-level or per displayAdGroups entry.
+    # Off until a paused live create has exercised it. While off, a create
+    # carrying the field is refused before anything is sent. Any value other
+    # than "true" is treated as off.
+    GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.lifetimeBudget (G16, #956): a
+    # campaign total budget for the whole flight (period CUSTOM_PERIOD) instead
+    # of a daily one, on Search, Performance Max and Demand Gen. Off until a
+    # paused live create has exercised it. While off, a create asking for it is
+    # refused before anything is sent. Any value other than "true" is treated
+    # as off.
+    GOOGLE_ADS_TOTAL_BUDGET_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.trackingUrlTemplate,
+    # finalUrlSuffix and urlCustomParameters (G34, #953): the campaign's
+    # tracking template, final URL suffix and custom parameters, set at create.
+    # While off, a create carrying any of them is refused before anything is
+    # sent. Any value other than "true" is treated as off.
+    GOOGLE_ADS_TRACKING_ENABLED:
       value: "false"
 
     # Opt this deployment IN to metaConfig.callToAction (the button on every Meta
@@ -978,6 +1111,17 @@ app:
     META_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.attributionSetting (#964): the
+    # conversions objective's ad set attribution window, sent as its
+    # attribution_spec (click-through 1 or 7 days, view-through none or 1 day,
+    # engaged-view none or 1 day, engaged-view only with view-through). Off by
+    # default until the payload is verified against a live ad account; set
+    # exactly "true" in lfx-v2-argocd. While off, a create carrying the field is
+    # refused with a 400 before any job exists. It names no account resource.
+    # Any value other than "true" is treated as off.
+    META_ATTRIBUTION_SETTING_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.spendCap (#835): the campaign's
     # cap, in whole units of the ad account's currency like budget; the service
     # sends it as Meta's spend_cap in minor units (Meta's minimum is 100 USD or
@@ -987,6 +1131,16 @@ app:
     # job exists. It names no account resource. Any value other than "true" is
     # treated as off.
     META_SPEND_CAP_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.specialAdCategories and
+    # specialAdCategoryCountries (#1029): the campaign's special_ad_categories
+    # (housing, employment or financial) and special_ad_category_country. Off
+    # by default until the payload is verified against a live ad account; set
+    # exactly "true" in lfx-v2-argocd. While off, a create carrying either
+    # field is refused with a 400 before any job exists. It names no account
+    # resource. Any value other than "true" is treated as off.
+    META_SPECIAL_AD_CATEGORIES_ENABLED:
       value: "false"
 
     # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's
@@ -1059,12 +1213,31 @@ app:
     META_VIDEO_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to an imageAssetId on a Meta video variant (#1031):
+    # the stored image becomes the video's thumbnail (video_data.image_hash)
+    # instead of the one Meta generates. Needs META_VIDEO_ENABLED too. Off by
+    # default until the payload is verified against a live ad account; set
+    # exactly "true" in lfx-v2-argocd. While off, a video variant with an
+    # imageAssetId is refused with a 400 before any job exists. Any value other
+    # than "true" is off.
+    META_VIDEO_THUMBNAIL_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
     # Meta ad whose 2-10 cards are the variants (link_data.child_attachments)
     # instead of one ad per variant. Off by default until the payload is verified
     # against a live ad account; set exactly "true" in lfx-v2-argocd. While off, a
     # carousel create is refused with a 400 before any job exists.
     META_CAROUSEL_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.variants[].linkUrl (#1032): the page
+    # one Meta carousel card opens instead of the registration page, with the
+    # same UTM parameters. Needs META_CAROUSEL_ENABLED too. Off by default until
+    # the payload is verified against a live ad account; set exactly "true" in
+    # lfx-v2-argocd. While off, a create carrying the field is refused with a
+    # 400 before any job exists. Any value other than "true" is off.
+    META_CAROUSEL_CARD_LINKS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to metaConfig.targeting (#550): age, gender,
@@ -1195,6 +1368,42 @@ app:
     GOOGLE_ADS_COUNTDOWN_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to googleAdsConfig.negativeKeywords on a Performance
+    # Max create (C7, #999): campaign-level negative keywords, the same criteria
+    # Search already sends. Search is not gated. Off until a validateOnly probe on
+    # a PMax campaign accepts them; while off, a PMax create naming them is refused
+    # before anything upstream exists. Any value other than "true" is treated as
+    # off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to target ROAS on Demand Gen (C8, #1002):
+    # googleAdsConfig "target-roas", or a targetRoas under
+    # "maximize-conversion-value", at create and on the live bid strategy
+    # change, sent as the standalone targetRoas strategy. Off until a
+    # validateOnly probe on Demand Gen accepts it; while off, Demand Gen
+    # refuses a target ROAS before anything upstream exists. Any value other
+    # than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to manual CPC on a Display create (C9, #1006):
+    # googleAdsConfig.biddingStrategy "manual-cpc" with a REQUIRED cpcBid (or
+    # displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Off
+    # until a validateOnly probe accepts it; while off, Display refuses manual CPC and
+    # a bid before anything upstream exists. Any value other than "true" is treated
+    # as off, so a typo fails closed.
+    GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to googleAdsConfig.excludedAgeRanges on a Performance
+    # Max create (C10, #1010), sent as negative ageRange campaign criteria. Gender
+    # exclusions stay refused on PMax. Off until a validateOnly probe accepts it;
+    # while off, a PMax create naming them is refused before anything upstream
+    # exists. Any value other than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads demographic inputs not yet
     # exercised by a live (persisted) create: googleAdsConfig.observedDemographics
     # (#497), displayDemographics (#499) and demandGenDemographics (#498: its create
@@ -1244,6 +1453,34 @@ app:
     LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the LinkedIn per-creative pause/resume lever
+    # (cs#982): POST .../campaigns/{id}/linkedin-creatives/{creativeId}/status,
+    # one intendedStatus PARTIAL_UPDATE on ONE creative of the campaign. Off,
+    # it answers 400. A campaign resume honours a deliberate-pause record
+    # whatever this says, so turning it off never re-activates a creative an
+    # operator paused (but a held creative resumed in Campaign Manager then
+    # blocks a campaign resume until the flag is back on to clear it). Set
+    # exactly "true" in lfx-v2-argocd once a paused probe campaign confirms it.
+    # Any value other than "true" is treated as off.
+    LINKEDIN_ADS_CREATIVE_STATUS_ENABLED:
+      value: "false"
+    # Opts this deployment IN to adding ONE creative to a live LinkedIn campaign
+    # (cs#1035): POST .../campaigns/{id}/linkedin-creatives, a dark post and a
+    # DRAFT creative built as the create builds a variant, optionally activated,
+    # optionally replacing (pausing, through the per-creative lever above, which
+    # must be on too) another creative. Off, it answers 400. Set exactly "true"
+    # in lfx-v2-argocd once a paused probe campaign confirms it. Any value other
+    # than "true" is treated as off.
+    LINKEDIN_ADS_CREATIVE_ADD_ENABLED:
+      value: "false"
+    # Opts this deployment IN to archiving a LinkedIn campaign (cs#1040): POST
+    # .../campaigns/{id}/linkedin-archive, one status ARCHIVED PARTIAL_UPDATE on a
+    # campaign LinkedIn does not report ACTIVE (an active one is refused: pause
+    # it first). Off, it answers 400. Set exactly "true" in lfx-v2-argocd once a
+    # paused probe campaign confirms it. Any value other than "true" is off.
+    LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Reddit end-date update lever (#903):
     # PATCH .../campaigns/{campaign_id}/schedule moves end_time on an existing
     # Reddit campaign and on every ad group its create recorded (end_time
@@ -1263,6 +1500,72 @@ app:
     # 400 for Google Ads campaigns before Google is contacted. Any value other
     # than "true" is treated as off.
     GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Meta end-date update lever (#979):
+    # PATCH .../campaigns/{campaign_id}/schedule moves end_time on the ad set
+    # an existing Meta campaign's create recorded (end_time only). No such
+    # update has been sent to a live Meta ad account. Set it to exactly "true"
+    # in lfx-v2-argocd once a paused probe campaign confirms it. While off, the
+    # endpoint answers 400 for Meta campaigns before Meta is contacted. Any
+    # value other than "true" is treated as off.
+    META_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Meta targeting update lever (#981):
+    # PATCH .../campaigns/{campaign_id}/targeting with meta_targeting replaces
+    # the audience and locations of the ad set an existing Meta campaign's
+    # create recorded. Each member also needs the flag create gates it behind.
+    # No such update has been sent to a live Meta ad account. Set it to exactly
+    # "true" in lfx-v2-argocd once a paused probe campaign confirms it. While
+    # off, the endpoint answers 400 for Meta campaigns before Meta is
+    # contacted. Any value other than "true" is treated as off.
+    META_TARGETING_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads bid strategy lever (G27,
+    # #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a
+    # live Google Ads campaign between the strategies the create path offers,
+    # or changes its target CPA or ROAS (one campaigns:mutate). No such mutate
+    # has been sent to a live Google Ads account. Set it to exactly "true" in
+    # lfx-v2-argocd once a paused probe campaign confirms it. While off, the
+    # PATCH answers 400 before Google is contacted. Any value other than
+    # "true" is treated as off.
+    GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads per-ad pause/resume lever
+    # (C17, #1021): POST .../campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status,
+    # one adGroupAds:mutate of ONE ad's status. Off, it answers 400. A campaign
+    # resume honours a deliberate-pause record whatever this says, so turning it
+    # off never re-activates an ad an operator paused (but a held ad resumed in
+    # the Google Ads UI then blocks a campaign resume until the flag is back on
+    # to clear it). The list read (GET .../google-ads) is not gated. Set exactly
+    # "true" in lfx-v2-argocd once a paused probe campaign confirms it. Any
+    # value other than "true" is treated as off.
+    GOOGLE_ADS_AD_STATUS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads location change (C18, #1060):
+    # PUT .../campaigns/{campaign_id}/google-locations sets a live Search,
+    # Display, Performance Max or Video campaign's targeted (and optionally
+    # excluded) locations in one campaignCriteria:mutate of removes and
+    # creates. Not yet probed. Set exactly "true" in lfx-v2-argocd once a
+    # validateOnly probe on a paused campaign passes. While off, the PUT
+    # answers 400 before Google is contacted; the GET is not gated. Any value
+    # other than "true" is treated as off.
+    GOOGLE_ADS_LOCATION_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads sitelink, callout and structured
+    # snippet change (C19, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
+    # sets a live Search, Performance Max or Demand Gen campaign's campaign-level
+    # links of those types in one googleAds:mutate (new assets and links first,
+    # then the old links' removes). Not yet probed. Set exactly "true" in
+    # lfx-v2-argocd once a validateOnly probe on a paused campaign passes. While
+    # off, the PUT answers 400 before Google is contacted; the GET is not gated.
+    # Any value other than "true" is treated as off.
+    GOOGLE_ADS_ASSET_UPDATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
@@ -1349,6 +1652,14 @@ app:
     LINKEDIN_ADS_VIDEO_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.variants[].thumbnailAssetId
+    # (#1044): a stored PNG or JPEG uploaded as the thumbnail of the variant's
+    # video through the Videos API. While off, a create naming one is refused
+    # before a job exists. Set it to exactly "true" in lfx-v2-argocd once the
+    # paused probe on #1044 passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.format "carousel" (#665): a
     # CAROUSEL campaign whose one creative is a carousel dark post of
     # linkedInConfig.carouselCards (2 to 10 stored images of the brief, each with
@@ -1402,6 +1713,62 @@ app:
     LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.creativeSelection (#963): the
+    # campaign's creative rotation, OPTIMIZED (LinkedIn's default) or
+    # ROUND_ROBIN. Off, every create sends no creativeSelection, as before.
+    # While off, a create naming one is refused before a job exists. Any value
+    # other than "true" is treated as off.
+    LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to linkedInConfig.objective "brand_awareness"
+    # with linkedInConfig.awarenessGoal "reach" or "impressions" (#983):
+    # LinkedIn's Brand awareness objective (MAX_REACH or MAX_IMPRESSION, CPM,
+    # automatic). While off, a create naming either is refused before a job
+    # exists. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_BRAND_AWARENESS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to linkedInConfig.objective "video_views" (#1000):
+    # LinkedIn's Video views objective for a video create (VIDEO_VIEW /
+    # MAX_VIDEO_VIEW, costType CPV, automatic). While off, a create naming it
+    # is refused before a job exists. Any value other than "true" is off.
+    LINKEDIN_ADS_VIDEO_VIEWS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to linkedInConfig.manualCostType "CPM" and
+    # linkedInConfig.costCapUsd (#1014): manual CPM and cost cap bidding at
+    # create. While off, a create naming either (or leadOptimization) is refused
+    # before a job exists. Any value other than "true" is off.
+    LINKEDIN_ADS_BID_OPTIONS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the create-only linkedInConfig.targeting facets
+    # ageRanges, genders and yearsOfExperienceRanges (#975). Off, targeting
+    # accepts the facets it always has. While off, a create naming any of them
+    # is refused before a job exists. Any value other than "true" is treated as
+    # off.
+    LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the linkedInConfig.targeting facets schools,
+    # degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies
+    # (#1015), at create and on the targeting update. While off, a create or an
+    # update naming any of them is refused before anything is sent to LinkedIn.
+    # Set it to exactly "true" in lfx-v2-argocd once the paused probe on #1015
+    # passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the linkedInConfig.targeting facets
+    # memberBehaviors, buyerGroups, companyCategory and growthRate (#1047), at
+    # create and on the targeting update. While off, a create or an update naming
+    # any of them is refused before anything is sent to LinkedIn. Set it to
+    # exactly "true" in lfx-v2-argocd once the paused probe on #1047 passes. Any
+    # value other than "true" is treated as off.
+    LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to LinkedIn Lead Gen Form campaigns (#664):
     # linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm
     # (and leadGenCallToAction), and the lead form picker
@@ -1412,6 +1779,27 @@ app:
     # refused before a job exists and the picker answers 400. Any value other
     # than "true" is treated as off.
     LINKEDIN_ADS_LEAD_GEN_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to linkedInConfig.campaignGroupId (#1066): a
+    # create puts its campaign in an existing campaign group of the ad account
+    # instead of the event's own, and the campaign group picker
+    # (/projects/{project_id}/linkedin-ads/campaign-groups). Set it to exactly
+    # "true" in lfx-v2-argocd once the probe on #1066 passes. While off, a
+    # create naming a group is refused before a job exists and the picker
+    # answers 400. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the LinkedIn Lead Gen Form create (#1067),
+    # POST /projects/{project_id}/linkedin-ads/lead-form-drafts (LinkedIn
+    # POST /rest/leadForms, rw_ads): a DRAFT form on the ad account a LinkedIn
+    # create uses, whose id then goes into linkedInConfig.leadGenForm. Gated on
+    # global_marketing_ops at the gateway (marketing-ops-write-api) and in the
+    # service. Built from LinkedIn's docs and NOT exercised against a live
+    # account. While off, the create answers 400 before the body is read. Any
+    # value other than "true" is treated as off.
+    LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.bidding.targetAmount (#674):
@@ -1437,6 +1825,28 @@ app:
     LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to LinkedIn reach and frequency (#931): one more
+    # read-only Ad Analytics call (approximateMemberReach) on the account
+    # monitor and on the per-creative read, after the main read succeeds. A
+    # failed or untrusted reach read leaves reach and frequency absent and never
+    # fails the read. Set it to exactly "true" in lfx-v2-argocd once one live
+    # read shows LinkedIn answering the call on both pivots. Any value other
+    # than "true" is treated as off.
+    LINKEDIN_ADS_REACH_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to LinkedIn member-profile follows and clicks
+    # (#1008): one more read-only Ad Analytics call (memberFollows,
+    # memberProfileClicks; 202610, Thought Leader Ads) on the account monitor
+    # and on the per-creative read, after the main read succeeds. Its own call,
+    # so a rejected field never fails the read; a failed or untrusted answer
+    # leaves both counts absent. Each enabled side read (this one, reach) can
+    # add up to its own 5 s wait. Set it to exactly "true" in lfx-v2-argocd once
+    # one live read shows LinkedIn answering the call on both pivots. Any value
+    # other than "true" is treated as off.
+    LINKEDIN_ADS_MEMBER_METRICS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to naming the LinkedIn audience read's industry
     # and country values (#887): after the read succeeds, one
     # read-only adTargetingEntities?q=urns call per 50 uncached URNs adds each
@@ -1446,6 +1856,26 @@ app:
     # names. While off, the read makes no extra call. Any value other than
     # "true" is treated as off.
     LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the LinkedIn audience forecast (#985):
+    # POST /projects/{id}/linkedin-ads/audience-forecast checks the targeting a
+    # create would send by the create's own rules and makes one read-only
+    # audienceCounts call. Under 300 members is answered below_minimum, never
+    # 0. Off, the endpoint answers 400 before any credential is resolved. Set it
+    # to exactly "true" in lfx-v2-argocd once one live forecast shows LinkedIn
+    # answering the criteria a create sends. Any value other than "true" is
+    # treated as off.
+    LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the audience forecast's bid_pricing (#1005):
+    # one read-only adBudgetPricing call on the create's ad account for the
+    # suggested bid, bid limits and daily budget limits of the campaign the
+    # create would make. Off, a forecast naming bid_pricing answers 400 before
+    # any credential is resolved. Set it to exactly "true" in lfx-v2-argocd once
+    # one live read passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_SUGGESTED_BID_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Reddit account monitor's ad review read

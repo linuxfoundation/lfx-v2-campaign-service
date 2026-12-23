@@ -47,7 +47,7 @@ func TestRedditAttributionWindow_PreflightRules(t *testing.T) {
 		{"empty", `,"attributionWindow":" "`, "redditConfig.attributionWindow: an empty value is refused"},
 		{"unknown value", `,"attributionWindow":"ONE_DAY_VIEW"`, "is not one of SEVEN_DAY_CLICKS_ONE_DAY_VIEW, SEVEN_DAY_CLICKS"},
 		{"case-variant key", `,"AttributionWindow":"SEVEN_DAY_CLICKS"`, `use "attributionWindow" (exact spelling)`},
-		{"traffic objective", `,"objective":"traffic","attributionWindow":"SEVEN_DAY_CLICKS"`, "counts no conversions"},
+		{"traffic objective", `,"objective":"traffic","attributionWindow":"SEVEN_DAY_CLICKS"`, "applies only to objective"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			err := d.PreflightCreate(context.Background(), "cncf", model.ProviderRedditAds, conversionEventCfg(tc.extra))
@@ -150,7 +150,7 @@ func TestRedditAttributionWindow_DispatchRefusesBeforeAnyRequest(t *testing.T) {
 		{"gate off", "", commentsImage + `,"attributionWindow":"SEVEN_DAY_CLICKS"`, constants.EnvRedditAttributionWindowEnabled},
 		// A wrong type fails the config decode too; the field-specific refusal must win.
 		{"mistyped", "true", commentsImage + `,"attributionWindow":7`, "redditConfig.attributionWindow: must be a string"},
-		{"awareness objective", "true", commentsImage + `,"objective":"awareness","attributionWindow":"SEVEN_DAY_CLICKS"`, "counts no conversions"},
+		{"awareness objective", "true", commentsImage + `,"objective":"awareness","attributionWindow":"SEVEN_DAY_CLICKS"`, "applies only to objective"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Setenv(constants.EnvRedditAttributionWindowEnabled, tc.flag)

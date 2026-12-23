@@ -400,6 +400,26 @@ openssl rand -base64 32
   enables it; anything else fails closed, and a create naming either strategy
   is refused with a 400 before any job exists. Not role-gated. No live create
   has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_MANUAL_CPM_CPV_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to manual bids beyond traffic (#943): with
+  `redditConfig.adGroupBudgets` (campaign budget optimization off),
+  `bidding.strategy` `"manual"` also works on `awareness` (CPM, 3.50 to 100)
+  and on `video_views` with `videoGoal` `VIDEO_VIEW_15S` (CPV15). Each ad
+  group carries `MANUAL_BIDDING`, the bid type and `bid_value`. Only the exact
+  value `true` enables it; off, such a bid keeps the CPC-only 400. Not
+  role-gated. No live create has sent one yet. The chart sets it to `"false"`.
+- `REDDIT_VIDEO_CPV15_ENABLED` (default unset, i.e. OFF) — makes a
+  `video_views` create with `videoGoal` `VIDEO_VIEW_15S` send `bid_type`
+  `CPV15` on the campaign and ad groups (#882), which Reddit's spec says that
+  goal requires. Off, it keeps `CPM` as before. Only the exact value `true`
+  enables it. The chart sets it to `"false"`.
+- `REDDIT_LEAD_GENERATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `redditConfig.objective` `"lead_generation"` (#946):
+  Reddit's `LEAD_GENERATION` objective as an offsite lead campaign, with
+  `optimization_goal` `LEAD` on the account pixel and a CPM bid. No lead form
+  (Reddit retired form create). Only the exact value `true` enables it; off,
+  that objective is refused with a 400 before any job exists. Not
+  role-gated. The chart sets it to `"false"`.
 - `REDDIT_ATTRIBUTION_WINDOW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.attributionWindow` (#854), sent as a
   conversions campaign's `view_through_conversion_type`: `SEVEN_DAY_CLICKS`
@@ -408,6 +428,13 @@ openssl rand -base64 32
   naming the field (either value) is refused with a 400 before any job
   exists. It is refused with any other objective too. Not role-gated. The
   chart sets it to `"false"`.
+- `REDDIT_TRAFFIC_GOAL_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `redditConfig.trafficGoal` (#942), sent as a traffic campaign's and
+  its ad group's `optimization_goal`: `CLICKS` (the default when omitted) or
+  `LANDING_PAGE_VISIT`. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming the field (either value) is refused with
+  a 400 before any job exists. It is refused with any other objective too.
+  Not role-gated. The chart sets it to `"false"`.
 - `REDDIT_ADGROUP_BUDGETS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `redditConfig.adGroupBudgets` (#902): campaign budget
   optimization off, the campaign created with no budget and each ad group with
@@ -451,6 +478,17 @@ openssl rand -base64 32
   on `global_marketing_ops`. Only the exact value `true` enables it;
   anything else answers 400 "not supported" without contacting Reddit. Not
   yet exercised live. The chart sets it to `"false"`.
+- `REDDIT_AUDIENCE_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Reddit retargeting audience create
+  `POST /projects/{project_id}/reddit-ads/retargeting-audiences` (#947;
+  Reddit `POST /ad_accounts/{id}/custom_audiences`): a website-visitor
+  (`PIXEL_RETARGETING`, always the connection's `conversion_pixel_id`) or
+  campaign-engager (`ENGAGEMENT_RETARGETING`) audience whose id then goes into
+  `redditConfig.customAudienceIds`. Gated at the gateway on
+  `global_marketing_ops` (the `marketing-ops-write-api` rule), because the
+  audience is made on the ad account every foundation shares. Only the exact
+  value `true` enables it; anything else answers 400 "not supported" without
+  contacting Reddit. Not yet exercised live. The chart sets it to `"false"`.
 - `REDDIT_TARGETING_LOOKUP_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit targeting search
   `GET /projects/{project_id}/reddit-ads/targeting-search` (#870; Reddit
@@ -550,6 +588,28 @@ openssl rand -base64 32
   400 before Reddit is contacted. A campaign with no keyword ad group
   (subreddits only) is refused with a 409; none is created. The chart sets it
   to `"false"` (`app.environment.REDDIT_KEYWORD_ADD_ENABLED.value`).
+- `GOOGLE_ADS_KEYWORD_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the positive keyword add on a live Google Ads Search
+  campaign (G28, #926): `POST .../campaigns/{campaign_id}/keyword-targeting/additions`
+  (`add-keyword-targeting`) with `keyword_entries` (text, match type, optional
+  Manual CPC bid) and an optional `ad_group_id` creates keyword criteria in an
+  ad group this service created for the campaign, one `adGroupCriteria:mutate`
+  per keyword, each with its own outcome. Only the exact value `true` enables
+  it; otherwise the endpoint answers 400 before Google is contacted. With it on,
+  activating a Search campaign whose row records no keyword also reads its ad
+  groups' live keywords and allows the activation if one is ENABLED (#930); a
+  failed read refuses it. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_KEYWORD_ADD_ENABLED.value`).
+- `GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to the negative keyword edits on a live Google Ads campaign
+  this service created (G29, #955): `POST .../negative-keywords/removals`
+  (`remove-google-negative-keywords`) removes negative keyword criteria the
+  campaign holds, and `POST .../shared-negative-lists`
+  (`change-google-shared-negative-lists`, global_marketing_ops only) attaches
+  or detaches shared negative keyword lists. Only the exact value `true`
+  enables them; otherwise both answer 400 before Google is contacted. The read
+  (`GET .../google-negatives`) is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED.value`).
 - `REDDIT_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of `update-campaign-targeting` (#903):
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`
@@ -579,6 +639,20 @@ openssl rand -base64 32
   is contacted. A campaign
   resume honours an existing record whatever the flag says. The chart sets it
   to `"false"` (`app.environment.REDDIT_ENTITY_STATUS_ENABLED.value`).
+- `REDDIT_AD_CREATIVE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing the creative of ONE ad of a Reddit campaign
+  (cs#945): `POST .../campaigns/{campaign_id}/reddit-ads/{ad_id}/creative`
+  (`change-reddit-ad-creative`) authors a new promoted post (headline, call to
+  action and an image from a stored asset of the brief or an image URL; always
+  an image post, with comments off and no display URL, whatever the original
+  create set) and points the ad at it with
+  `PATCH /ads/{id} {post_id[, click_url]}`, only on an ad the create recorded.
+  Every input is validated before any request. The old post is not deleted, and
+  other ads of a split create may still use it. Only
+  the exact value `true` enables it; otherwise it answers 400 before Reddit is
+  contacted. Unverified live: turn it on only after a probe on a paused test
+  campaign, including a video- or carousel-post ad. The chart sets it to `"false"`
+  (`app.environment.REDDIT_AD_CREATIVE_UPDATE_ENABLED.value`).
 - `REDDIT_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Reddit metrics read (#857): for a
   campaign this service created with the conversions objective, the report
@@ -605,8 +679,18 @@ openssl rand -base64 32
   anything else keeps the request and response as before. It needs
   `REDDIT_METRICS_ENABLED` as well. Read-only, but the fields have not been
   read against a live account. The chart sets it to `"false"`.
+- `META_EXTENDED_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the extended Meta metrics read (#987): the Insights request
+  also asks for `reach`, `frequency` and `actions`, and the metrics response
+  carries `reach`, `frequency`, `landing_page_views` and, for a campaign
+  created with an instant form, `leads` (on-Facebook leads). A value that
+  cannot be read is left out. Only the exact value `true` enables it; anything
+  else keeps the request and response as before. Read-only, but the action
+  types have not been read against a live account. The chart sets it to
+  `"false"`.
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
-  deployment IN to conversions in the Meta metrics read (#550): for a
+  deployment IN to conversions in the Meta metrics read (#550) and the daily
+  performance read (#1009): for a
   campaign this service created with the conversions objective, the Insights
   read also requests `actions` and reports the recorded conversion event's
   action type as `conversions` (#175 statuses). Only the exact value `true`
@@ -825,6 +909,16 @@ openssl rand -base64 32
   Only the exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_RESUME_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.demandGenChannels` (G14, #965): the
+  channels a Demand Gen campaign's ad groups serve on (`YOUTUBE_IN_STREAM`,
+  `YOUTUBE_IN_FEED`, `YOUTUBE_SHORTS`, `DISCOVER`, `GMAIL`, `DISPLAY`), sent
+  on every ad group as `demandGenAdGroupSettings.channelControls.selectedChannels`.
+  Omitted means all channels, as before. Demand Gen only. While off, a create
+  carrying the field is refused before anything is sent. Only the exact value
+  `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `GOOGLE_ADS_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
   `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`
@@ -835,6 +929,46 @@ openssl rand -base64 32
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.combinedAudiences` and each
+  `displayAdGroups` entry's `combinedAudiences` (#972): existing Google
+  combined audiences (`customers/{id}/combinedAudiences/{id}` on the
+  campaign's own account) sent as `combinedAudience` ad group criteria.
+  Display only; refused on every other channel. While off, a create carrying
+  a non-empty list is refused before anything is sent. Only the exact value
+  `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `googleAdsConfig.excludedContentLabels` (G15, #966):
+  Google content labels (`SEXUALLY_SUGGESTIVE`, `TRAGEDY`, `SOCIAL_ISSUES`,
+  `PROFANITY`, `VIDEO_RATING_DV_MA`, `LIVE_STREAMING_VIDEO`, …) sent as
+  negative `CONTENT_LABEL` campaign criteria. Display and Demand Gen only;
+  refused on every other channel, Performance Max included. While off, a
+  create carrying a non-empty list is refused before anything is sent. Only
+  the exact value `true` enables it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TOTAL_BUDGET_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.lifetimeBudget` (G16, #956): `budget` is a
+  campaign total budget for the whole flight (`period: CUSTOM_PERIOD`,
+  `totalAmountMicros`) instead of an average daily one. Search, Performance Max
+  and Demand Gen only; it needs `startDate` and `endDate`, a flight of 3 to 90
+  days (Demand Gen: up to 365). A total-budget create never reuses a left-over
+  budget of the same name; remove it in Google Ads before a retry. While off, a
+  create asking for it is refused before anything is sent. Only the exact value `true` enables it. The chart
+  sets it to `"false"` (`app.environment.GOOGLE_ADS_TOTAL_BUDGET_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_TRACKING_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `googleAdsConfig.trackingUrlTemplate`, `finalUrlSuffix` and
+  `urlCustomParameters` (G34, #953): the campaign's tracking template, final
+  URL suffix and custom parameters, set at create on every channel. The
+  automatic UTMs on every final URL are unchanged; a template or suffix that
+  sets `utm_source`, `utm_medium`, `utm_campaign`, `utm_term` or `utm_content`
+  is refused. While off, a create carrying any of them is refused before
+  anything is sent. Only the exact value `true` enables it. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_TRACKING_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay.
 - `META_CALL_TO_ACTION_ENABLED` and `META_CONVERSION_EVENT_ENABLED` (default
   unset, i.e. OFF) — opt a deployment IN to `metaConfig.callToAction` (the
   button on every Meta ad: `SIGN_UP`, `BUY_TICKETS`, … instead of
@@ -858,6 +992,14 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_ATTRIBUTION_SETTING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.attributionSetting` (#964): the conversions
+  objective's ad set attribution window, sent as `attribution_spec`
+  (click-through 1 or 7 days, view-through none or 1 day, engaged-view none
+  or 1 day and only with view-through). Only the exact value `true` enables
+  it; anything else fails closed, and a create carrying the field is refused
+  with a 400 before any job exists. The chart sets it to `"false"`; enable
+  it per-environment in the ArgoCD overlay.
 - `META_SPEND_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.spendCap` (#835): the campaign's cap, in whole units of
   the ad account's currency like `budget` (the service converts it to
@@ -865,6 +1007,15 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_SPECIAL_AD_CATEGORIES_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.specialAdCategories` and
+  `metaConfig.specialAdCategoryCountries` (#1029): the campaign's
+  `special_ad_categories` (`HOUSING`, `EMPLOYMENT`,
+  `FINANCIAL_PRODUCTS_SERVICES`) and `special_ad_category_country`. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  carrying either field is refused with a 400 before any job exists. The
+  chart sets it to `"false"`; enable it per-environment in the ArgoCD
+  overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,
@@ -914,12 +1065,26 @@ openssl rand -base64 32
   create naming a `videoAssetId` is refused with a 400 before any job exists.
   The chart sets it to `"false"`; enable it per-environment in the ArgoCD
   overlay once Meta's encoding time for a 20-30 MiB MP4 is measured.
+- `META_VIDEO_THUMBNAIL_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to an `imageAssetId` on a Meta video variant (#1031): the
+  stored image is the video's thumbnail (`video_data.image_hash`) instead of
+  the one Meta generates. Needs `META_VIDEO_ENABLED` too. Only the exact
+  value `true` enables it; anything else fails closed, and such a variant is
+  refused with a 400 before any job exists. The chart sets it to `"false"`;
+  enable it per-environment in the ArgoCD overlay.
 - `META_CAROUSEL_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.format: "carousel"` (#550): one Meta ad whose 2-10 cards are
   the variants (`link_data.child_attachments`) instead of one ad per variant.
   Only the exact value `true` enables it; anything else fails closed, and a
   carousel create is refused with a 400 before any job exists. The chart sets
   it to `"false"`.
+- `META_CAROUSEL_CARD_LINKS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.variants[].linkUrl` (#1032): the page one
+  Meta carousel card opens instead of the registration page, with the same
+  UTM parameters. Needs `META_CAROUSEL_ENABLED` too. Only the exact value
+  `true` enables it; anything else fails closed, and a create carrying the
+  field is refused with a 400 before any job exists. The chart sets it to
+  `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_AUDIENCE_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting` (#550): `ageMin`/`ageMax`,
   `genders`, `customAudiences`, `excludedCustomAudiences` and
@@ -1017,6 +1182,38 @@ openssl rand -base64 32
   resource; it keeps an unprobed shape off the shared account. The chart
   sets it to `"false"` (`app.environment.GOOGLE_ADS_COUNTDOWN_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `googleAdsConfig.negativeKeywords` on a Performance
+  Max create (C7, #999), sent as campaign-level negative keyword criteria as on
+  Search. Search is not gated. Only the exact value `true` enables it; anything
+  else fails closed, and a PMax create naming them is refused before the
+  budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to target ROAS on Demand Gen (C8, #1002): `biddingStrategy`
+  `target-roas`, or a `targetRoas` under `maximize-conversion-value`, at create
+  and on `update-google-bid-strategy`, sent as the standalone `targetRoas`
+  strategy. Only the exact value `true` enables it; anything else keeps Demand
+  Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `biddingStrategy: "manual-cpc"` on a Display create (C9,
+  #1006), with a required `cpcBid` (or `displayAdGroups[].cpcBid` per group)
+  sent as each ad group's `cpcBidMicros`. Only the exact value `true` enables
+  it; anything else keeps Display refusing manual CPC and a bid before the
+  budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.excludedAgeRanges` on a Performance Max
+  create (C10, #1010), sent as negative age range campaign criteria. Gender
+  exclusions stay refused on PMax, and excluding every age range is refused.
+  Only the exact value `true` enables it; anything else keeps PMax refusing
+  them before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:
@@ -1118,6 +1315,13 @@ openssl rand -base64 32
   (`app.environment.LINKEDIN_ADS_VIDEO_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the live probe passes,
   including a measurement of real processing time for a 20-30 MiB MP4.
+- `LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.variants[].thumbnailAssetId` (#1044), a
+  stored PNG or JPEG (at most 2,000,000 bytes) uploaded as the thumbnail of
+  the variant's video. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming one is refused with a 400 before a job
+  exists. Without one, a video is uploaded exactly as before. The chart sets
+  it to `"false"` (`app.environment.LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED.value`).
 - `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.variants[].callToAction` (#588), the
   dark post's call-to-action button. Only the exact value `true` enables it;
@@ -1135,6 +1339,66 @@ openssl rand -base64 32
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.creativeSelection` (#963), the campaign's
+  creative rotation (`OPTIMIZED` or `ROUND_ROBIN`). Only the exact value `true`
+  enables it; anything else fails closed, and a create naming one is refused
+  with a 400 before a job exists. Off, every create sends no
+  `creativeSelection` (LinkedIn's default), as before. The chart sets it to
+  `"false"` (`app.environment.LINKEDIN_ADS_CREATIVE_ROTATION_ENABLED.value`).
+- `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.objective` `"brand_awareness"` with
+  `linkedInConfig.awarenessGoal` `"reach"` (`MAX_REACH`) or `"impressions"`
+  (`MAX_IMPRESSION`) (#983): LinkedIn's Brand awareness objective, CPM,
+  automatic bidding. Only the exact value `true` enables it; anything else fails
+  closed, and a create naming either is refused with a 400 before a job exists.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_BRAND_AWARENESS_ENABLED.value`); enable it once
+  the paused probe on #983 passes.
+- `LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.objective` `"video_views"` (#1000):
+  LinkedIn's Video views objective for a video create (`VIDEO_VIEW` /
+  `MAX_VIDEO_VIEW`, costType `CPV`, automatic bidding). Only the exact value
+  `true` enables it; anything else fails closed, and a create naming it is
+  refused with a 400 before a job exists. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_VIDEO_VIEWS_ENABLED.value`); enable it once the
+  paused probe on #1000 passes.
+- `LINKEDIN_ADS_BID_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn bidding options of #1014:
+  `linkedInConfig.manualCostType` `"CPM"` (a manual bid charged per 1,000
+  impressions, website visits and conversions) and `linkedInConfig.costCapUsd`
+  (cost cap bidding, `CAP_COST_AND_MAXIMIZE_*`, costType `CPM`).
+  `linkedInConfig.leadOptimization` `"qualified_leads"` (MAX_QUALIFIED_LEAD) is
+  refused either way. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming any of them is refused with a 400 before a
+  job exists. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_BID_OPTIONS_ENABLED.value`); enable it once the
+  paused probe on #1014 passes.
+- `LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets `ageRanges`,
+  `genders` and `yearsOfExperienceRanges` (#975), at create only. Only the
+  exact value `true` enables them; anything else fails closed, and a create
+  naming any of them is refused with a 400 before a job exists. The targeting
+  update lever never accepts them. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED.value`).
+- `LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets `schools`,
+  `degrees`, `fieldsOfStudy`, `titlesPast`, `employersPast` and
+  `followedCompanies` (#1015), at create and on the targeting update lever.
+  Only the exact value `true` enables them; anything else fails closed, and a
+  create or an update naming any of them is refused with a 400 before
+  anything is sent to LinkedIn. The targeting typeahead serves them either
+  way (it is a read). The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED.value`).
+- `LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets
+  `memberBehaviors`, `buyerGroups`, `companyCategory` and `growthRate`
+  (#1047), at create and on the targeting update lever. Only the exact value
+  `true` enables them; anything else fails closed, and a create or an update
+  naming any of them is refused with a 400 before anything is sent to
+  LinkedIn. The targeting-entities read lists them either way (it is a read).
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,
@@ -1154,6 +1418,32 @@ openssl rand -base64 32
   chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to pausing or resuming ONE creative of a LinkedIn campaign
+  (cs#982), `POST .../campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status`
+  (`toggle-linkedin-creative-status`). A deliberate pause is recorded on the
+  campaign row, and a campaign resume leaves that creative PAUSED, as on
+  Reddit and Meta. Only the exact value `true` enables the lever; otherwise it
+  answers 400 before LinkedIn is contacted. A campaign resume honours an
+  existing record whatever the flag says. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CREATIVE_STATUS_ENABLED.value`).
+- `LINKEDIN_ADS_CREATIVE_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to adding ONE creative to a live LinkedIn campaign (cs#1035),
+  `POST .../campaigns/{campaign_id}/linkedin-creatives` (`add-linkedin-creative`):
+  a dark post and a DRAFT creative built as the create builds a variant,
+  matching the campaign's format, optionally activated, optionally replacing
+  another creative (paused through `toggle-linkedin-creative-status`, so that
+  flag must be on too). Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CREATIVE_ADD_ENABLED.value`).
+- `LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to archiving a LinkedIn campaign (cs#1040),
+  `POST .../campaigns/{campaign_id}/linkedin-archive`
+  (`archive-linkedin-campaign`): one status `ARCHIVED` write on a campaign
+  LinkedIn does not report ACTIVE (pause it first), recorded on the row as
+  `linkedInArchivedAt`. Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED.value`).
 - `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of the same end-date lever (#903),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,
@@ -1173,6 +1463,74 @@ openssl rand -base64 32
   `"false"` (`app.environment.GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay once a paused probe campaign
   passes.
+- `META_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to the Meta arm of the same lever (#979), which moves `end_time` (23:59:59
+  UTC of `end_date`, as at create) on the ad set the campaign's create
+  recorded. Only the exact value `true` enables it; anything else fails closed
+  and the endpoint answers 400 for Meta campaigns before Meta is contacted. The
+  chart sets it to `"false"`
+  (`app.environment.META_SCHEDULE_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `META_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to the Meta arm of `PATCH .../campaigns/{campaign_id}/targeting` (#981),
+  which replaces the audience members and locations named in `meta_targeting`
+  on the ad set the campaign's create recorded. Each non-empty member also
+  needs the flag create gates it behind (`META_AUDIENCE_TARGETING_ENABLED`,
+  `META_LOCALE_TARGETING_ENABLED`, `META_INTEREST_TARGETING_ENABLED`,
+  `META_BEHAVIOR_TARGETING_ENABLED`, `META_REGION_TARGETING_ENABLED`). Only the
+  exact value `true` enables it; anything else fails closed and the endpoint
+  answers 400 for Meta campaigns before Meta is contacted. The chart sets it to
+  `"false"` (`app.environment.META_TARGETING_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Google Ads bid strategy lever (G27, #954):
+  `PATCH .../campaigns/{campaign_id}/google-bid-strategy` switches a live
+  campaign between the strategies the create path offers on its channel, or
+  changes its target CPA or ROAS, in one `campaigns:mutate`. Only the exact
+  value `true` enables it; anything else fails closed and the PATCH answers 400
+  before Google is contacted. The GET of the same path is a read and is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `GOOGLE_ADS_AD_STATUS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to pausing or resuming ONE ad of a Google Ads campaign (C17, #1021),
+  `POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/status`
+  (`toggle-google-ad-status`). A deliberate pause is recorded on the campaign
+  row, and a campaign resume leaves that ad PAUSED, as on LinkedIn, Reddit and
+  Meta. Only the exact value `true` enables the lever; otherwise it answers 400
+  before Google is contacted. The list read (`list-google-ads`) and a campaign
+  resume's honouring of an existing record are not gated. The chart sets it to
+  `"false"` (`app.environment.GOOGLE_ADS_AD_STATUS_ENABLED.value`).
+- `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's locations (C18, #1060):
+  `PUT .../campaigns/{campaign_id}/google-locations` (`update-google-locations`)
+  reads the current location criteria and sends what to remove and what to
+  create in one `campaignCriteria:mutate`. Search, Display, Performance Max and
+  Video; Demand Gen is refused (its locations sit on the ad group). A change
+  that would leave no location is refused. Only the exact value `true` enables
+  it; otherwise the PUT answers 400 before Google is contacted. The GET is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_ASSET_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's sitelinks, callouts
+  and structured snippets (C19, #1069): `PUT .../campaigns/{campaign_id}/google-campaign-assets`
+  (`update-google-campaign-assets`) sets each type sent to its full new list in
+  one `googleAds:mutate` (new assets and links first, then the old links'
+  removes), under the create path's asset rules. Search and Performance Max take
+  all three, Demand Gen sitelinks only. Only the exact value `true` enables it;
+  otherwise the PUT answers 400 before Google is contacted. The GET is not
+  gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_ASSET_UPDATE_ENABLED.value`).
+- `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn Lead Gen Form create
+  `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn
+  `POST /rest/leadForms`, `rw_ads`): a DRAFT form on the ad account a LinkedIn
+  create uses, whose id then goes into `linkedInConfig.leadGenForm`. A privacy
+  policy link is required and every field is checked against LinkedIn's
+  documented limits before anything is sent. Gated on `global_marketing_ops`
+  at the gateway (`marketing-ops-write-api`) and in the service. Only the exact
+  value `true` enables it; anything else answers 400 before the body is read.
+  Not yet exercised live. The chart sets it to `"false"`.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional
@@ -1183,6 +1541,15 @@ openssl rand -base64 32
   chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_LEAD_GEN_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the paused probe passes.
+- `LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `linkedInConfig.campaignGroupId` (#1066), an
+  existing campaign group of the ad account the campaign is created in instead
+  of the event's own, and the picker
+  `GET /projects/{project_id}/linkedin-ads/campaign-groups`. Only the exact
+  value `true` enables them; anything else fails closed: a create naming a
+  group is refused with a 400 before a job exists, and the picker answers 400.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED.value`).
 - `LINKEDIN_ADS_CAROUSEL_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.format: "carousel"` (#665), a LinkedIn
   CAROUSEL campaign whose one creative is a carousel dark post built from
@@ -1233,6 +1600,26 @@ openssl rand -base64 32
   creatives call. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_MONITOR_CREATIVES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live monitor read passes.
+- `LINKEDIN_ADS_REACH_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to LinkedIn reach and frequency (#931): one more read-only Ad Analytics
+  call (`approximateMemberReach`) on the account monitor and on the
+  per-creative read, after the main read succeeds. Frequency is impressions /
+  reach. A window over LinkedIn's 92-day reach limit is not asked for, and a
+  failed or untrusted answer leaves reach and frequency absent without failing
+  the read. Only the exact value `true` enables it. The chart sets it to
+  `"false"` (`app.environment.LINKEDIN_ADS_REACH_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
+- `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to LinkedIn member-profile follows and clicks (#1008): one more
+  read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`;
+  202610, Thought Leader Ads only) on the account monitor and on the
+  per-creative read, after the main read succeeds. Its own call, so a field
+  LinkedIn rejects cannot fail the monitor read; a failed or untrusted answer
+  leaves both counts absent, never 0. Each enabled side read (this one, reach)
+  can add up to its own 5 s wait. Only the exact value `true` enables it.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_MEMBER_METRICS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to naming the LinkedIn audience read's industry and
   country values (#887): after the read succeeds, one read-only
@@ -1244,6 +1631,24 @@ openssl rand -base64 32
   (`app.environment.LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once one live audience read shows
   the names.
+- `LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn audience forecast (#985):
+  `POST /projects/{id}/linkedin-ads/audience-forecast` checks the targeting a
+  create would send by the create's own pre-flight, then makes one read-only
+  `audienceCounts` call (with the create's en_US interface locale). Under 300 members is answered `below_minimum`, never
+  0. Off, the endpoint answers 400 before any credential is resolved. Only the
+  exact value `true` enables it. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live forecast passes.
+- `LINKEDIN_ADS_SUGGESTED_BID_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the forecast's `bid_pricing` (#1005): the bidding is checked
+  by the create's own rules, then one read-only `adBudgetPricing` call on the
+  create's ad account answers the suggested bid, bid limits and daily budget
+  limits. Off, a forecast naming `bid_pricing` answers 400 before any
+  credential is resolved. Only the exact value `true` enables it. The chart
+  sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SUGGESTED_BID_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `REDDIT_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit account monitor's ad review read (#858): one
   read-only `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`

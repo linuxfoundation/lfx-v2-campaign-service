@@ -14,6 +14,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -45,6 +46,10 @@ type CreativePerformanceRow struct {
 	Conversions     *int64
 	Leads           *int64
 	LeadFormOpens   *int64
+	// Engagement is the creative's engagement counts, reach and frequency (#931), each nil on
+	// Leads' terms; reach and frequency are also nil when the separate reach read was not made,
+	// failed or was refused.
+	Engagement model.LinkedInEngagement
 }
 
 // CreativePerformance is a campaign's per-creative delivery over [WindowStart, WindowEnd], UTC
@@ -72,17 +77,29 @@ type CreativePerformance struct {
 // client cannot prove whole and unambiguous is refused with ErrCreativePerformanceUntrusted rather
 // than reported in part.
 func (c *Client) CampaignCreativePerformance(ctx context.Context, accountID, campaignID string, days int) (*CreativePerformance, error) {
+	if days < 1 {
+		return nil, fmt.Errorf("read creative performance: days must be at least 1, got %d", days)
+	}
+	end := c.now().UTC()
+	return c.CampaignCreativePerformanceRange(ctx, accountID, campaignID, end.AddDate(0, 0, -(days-1)), end)
+}
+
+// CampaignCreativePerformanceRange is CampaignCreativePerformance over the explicit UTC calendar
+// days start..end, both inclusive (#984): the same single request, rules and refusals. The service
+// has already refused a range LinkedIn would answer for other days (see
+// service.resolveLinkedInReadWindow); a range that does not end after it starts is refused here too,
+// as LinkedIn would refuse it.
+func (c *Client) CampaignCreativePerformanceRange(ctx context.Context, accountID, campaignID string, start, end time.Time) (*CreativePerformance, error) {
 	if err := ValidateAccountID(accountID); err != nil {
 		return nil, fmt.Errorf("read creative performance: %w", err)
 	}
 	if err := ValidateCampaignID(campaignID); err != nil {
 		return nil, fmt.Errorf("read creative performance: %w", err)
 	}
-	if days < 1 {
-		return nil, fmt.Errorf("read creative performance: days must be at least 1, got %d", days)
+	start, end, err := utcDayRange(start, end)
+	if err != nil {
+		return nil, fmt.Errorf("read creative performance: %w", err)
 	}
-	end := c.now().UTC()
-	start := end.AddDate(0, 0, -(days - 1))
 	u, err := url.Parse(c.baseURL + "/adAnalytics")
 	if err != nil {
 		return nil, fmt.Errorf("parse url: %w", err)
@@ -106,11 +123,20 @@ func (c *Client) CampaignCreativePerformance(ctx context.Context, accountID, cam
 	if err != nil {
 		return nil, fmt.Errorf("read creative performance: %w", err)
 	}
-	return &CreativePerformance{
-		WindowStart: time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC),
-		WindowEnd:   time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, time.UTC),
-		Creatives:   creatives,
-	}, nil
+	return &CreativePerformance{WindowStart: start, WindowEnd: end, Creatives: creatives}, nil
+}
+
+// utcDayRange truncates start and end to their UTC calendar days and refuses a range whose end is
+// not after its start.
+func utcDayRange(start, end time.Time) (time.Time, time.Time, error) {
+	start, end = start.UTC(), end.UTC()
+	start = time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)
+	end = time.Date(end.Year(), end.Month(), end.Day(), 0, 0, 0, 0, time.UTC)
+	if !start.Before(end) {
+		// dateRange.end "Must be after start time if it's present" (Analytics finder, 202611).
+		return time.Time{}, time.Time{}, fmt.Errorf("the range %s..%s does not end after it starts", start.Format(time.DateOnly), end.Format(time.DateOnly))
+	}
+	return start, end, nil
 }
 
 // decodeCreativePerformance decodes and checks a pivot=CREATIVE response. Pure.
@@ -127,7 +153,7 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 	if err := refuseNextPage(body); err != nil {
 		return nil, untrusted("%v", err)
 	}
-	if err := refuseNullCounts(body); err != nil {
+	if err := refuseNullCounts(body, ErrCreativePerformanceUntrusted); err != nil {
 		return nil, err
 	}
 	rows, err := decodeAnalyticsPivotRows(body, "creative performance analytics")
@@ -173,6 +199,7 @@ func decodeCreativePerformance(body []byte) ([]CreativePerformanceRow, error) {
 			SpendUnmeasured: r.FetchFailed || r.CostNull,
 			Leads:           r.Leads,
 			LeadFormOpens:   r.LeadFormOpens,
+			Engagement:      r.Engagement,
 		}
 		if r.Conversions != nil && *r.Conversions >= 0 {
 			n := int64(*r.Conversions)
@@ -231,7 +258,8 @@ func refuseNextPage(body []byte) error {
 // decoder reads null like an omitted key, as 0; an omitted count is LinkedIn's zero, but an explicit
 // null is no measurement, and publishing it as 0 would show a ctr LinkedIn never supplied
 // (audienceCount's distinction, audience.go). The account monitor's reading is left as it is.
-func refuseNullCounts(body []byte) error {
+// The refusal wraps untrusted, the calling read's own sentinel.
+func refuseNullCounts(body []byte, untrusted error) error {
 	var parsed struct {
 		Elements []map[string]json.RawMessage `json:"elements"`
 	}
@@ -246,7 +274,7 @@ func refuseNullCounts(body []byte) error {
 		for key, v := range el {
 			for _, name := range []string{"impressions", "clicks"} {
 				if strings.EqualFold(key, name) && bytes.Equal(bytes.TrimSpace(v), []byte("null")) {
-					return fmt.Errorf("%w: element %d reports a null %s", ErrCreativePerformanceUntrusted, i, name)
+					return fmt.Errorf("%w: element %d reports a null %s", untrusted, i, name)
 				}
 			}
 		}

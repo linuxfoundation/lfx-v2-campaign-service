@@ -23,6 +23,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -453,11 +454,32 @@ func (d upstreamCapableDispatcher) SearchMetaTargeting(context.Context, string, 
 	return []model.MetaTargetingOption{}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListLinkedInCampaignGroups(context.Context, string, model.Provider) (*model.LinkedInCampaignGroups, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInCampaignGroups{Groups: []model.LinkedInCampaignGroup{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string, model.Provider) (*model.LinkedInLeadForms, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
 	}
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) CreateLinkedInLeadForm(context.Context, string, model.Provider, linkedin.LeadFormDraft) (*model.LinkedInLeadFormCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInLeadFormCreated{Form: model.LinkedInLeadForm{ID: "1"}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) ForecastLinkedInAudience(context.Context, string, model.Provider, model.LinkedInAudienceForecastQuery) (*model.LinkedInAudienceForecast, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInAudienceForecast{AudienceCount: 1000}, true, nil
 }
 
 func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, model.Provider) (*model.MetaLeadForms, bool, error) {
@@ -486,6 +508,13 @@ func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, st
 		return nil, true, d.err
 	}
 	return &model.RedditCustomAudiences{Audiences: []model.RedditCustomAudience{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) CreateRedditRetargetingAudience(context.Context, string, model.Provider, model.RedditRetargetingAudienceRequest) (*model.RedditRetargetingAudience, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.RedditRetargetingAudience{ID: "ca.1"}, true, nil
 }
 
 func (d upstreamCapableDispatcher) ListTwitterCustomAudiences(context.Context, string, model.Provider) (*model.TwitterCustomAudiences, bool, error) {
@@ -589,6 +618,40 @@ func (d upstreamCapableDispatcher) AddNegativeKeywords(_ context.Context, _ stri
 	return out, nil
 }
 
+// ReadGoogleNegatives, RemoveGoogleNegativeKeywords and ChangeGoogleSharedNegativeLists (G29, #955):
+// each write returns ONE outcome per requested item, for ApplyKeywordActions' reason below.
+func (d upstreamCapableDispatcher) ReadGoogleNegatives(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignNegatives, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignNegatives{}, nil
+}
+
+func (d upstreamCapableDispatcher) RemoveGoogleNegativeKeywords(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, criterionIDs []string) ([]model.GoogleNegativeEditOutcome, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	out := make([]model.GoogleNegativeEditOutcome, 0, len(criterionIDs))
+	for _, id := range criterionIDs {
+		out = append(out, model.GoogleNegativeEditOutcome{ID: id, Outcome: model.KeywordOutcomeApplied})
+	}
+	return out, nil
+}
+
+func (d upstreamCapableDispatcher) ChangeGoogleSharedNegativeLists(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, attach, detach []string) ([]model.GoogleNegativeEditOutcome, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	out := make([]model.GoogleNegativeEditOutcome, 0, len(attach)+len(detach))
+	for _, l := range attach {
+		out = append(out, model.GoogleNegativeEditOutcome{ID: l, Action: model.SharedNegativeListAttach, Outcome: model.KeywordOutcomeApplied})
+	}
+	for _, l := range detach {
+		out = append(out, model.GoogleNegativeEditOutcome{ID: l, Action: model.SharedNegativeListDetach, Outcome: model.KeywordOutcomeApplied})
+	}
+	return out, nil
+}
+
 // ReadKeywordTargeting and RemoveKeywordTargeting (LFXV2-2665): the removal returns ONE outcome
 // per requested removal, for ApplyKeywordActions' reason below.
 func (d upstreamCapableDispatcher) ReadKeywordTargeting(context.Context, string, model.Provider, *model.Campaign) (*model.KeywordTargeting, error) {
@@ -606,12 +669,132 @@ func (d upstreamCapableDispatcher) ReadAdStrength(context.Context, string, model
 	return &model.CampaignAdStrength{}, nil
 }
 
+// ReadSearchTerms (#935).
+func (d upstreamCapableDispatcher) ReadSearchTerms(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignSearchTerms, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignSearchTerms{}, nil
+}
+
+// ReadConversionsByAction (#952).
+func (d upstreamCapableDispatcher) ReadConversionsByAction(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignConversionsByAction, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignConversionsByAction{}, nil
+}
+
+// ReadAssetResults (#1034).
+func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignAssetResults, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignAssetResults{}, nil
+}
+
+// ReadPlacements (#1028).
+func (d upstreamCapableDispatcher) ReadPlacements(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignPlacements, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignPlacements{}, nil
+}
+
+// ReadResultsByChannel (#1026).
+func (d upstreamCapableDispatcher) ReadResultsByChannel(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignResultsByChannel, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignResultsByChannel{}, nil
+}
+
 // ReadCreativePerformance (#917).
-func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignCreativePerformance, error) {
+func (d upstreamCapableDispatcher) ReadCreativePerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignCreativePerformance, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
 	return &model.CampaignCreativePerformance{}, nil
+}
+
+// ReadConversionPerformance (#938).
+func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignConversionPerformance, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignConversionPerformance{}, nil
+}
+
+// ReadDailyPerformance (#984).
+func (d upstreamCapableDispatcher) ReadDailyPerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignDailyPerformance, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignDailyPerformance{}, nil
+}
+
+// ReadBidStrategy (G27, #954).
+func (d upstreamCapableDispatcher) ReadBidStrategy(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleBidStrategy, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleBidStrategy{}, nil
+}
+
+// ToggleGoogleAdStatus (#1021).
+func (d upstreamCapableDispatcher) ToggleGoogleAdStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.GoogleAdStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// ListGoogleAds (#1021).
+func (d upstreamCapableDispatcher) ListGoogleAds(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAds, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAds{}, nil
+}
+
+// ReadGoogleLocations (C18, #1060).
+func (d upstreamCapableDispatcher) ReadGoogleLocations(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleLocations, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleLocations{}, nil
+}
+
+// WriteGoogleLocations (C18, #1060).
+func (d upstreamCapableDispatcher) WriteGoogleLocations(context.Context, string, model.Provider, *model.Campaign, model.GoogleLocationsChange) (*model.GoogleLocations, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleLocations{}, nil
+}
+
+// ReadGoogleCampaignAssets (C19, #1069).
+func (d upstreamCapableDispatcher) ReadGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAssets, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAssets{}, nil
+}
+
+// WriteGoogleCampaignAssets (C19, #1069).
+func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.GoogleCampaignAssetsChange) (*model.GoogleCampaignAssets, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAssets{}, nil
+}
+
+// WriteBidStrategy (G27, #954).
+func (d upstreamCapableDispatcher) WriteBidStrategy(context.Context, string, model.Provider, *model.Campaign, model.BidStrategyChange) (*model.GoogleBidStrategy, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleBidStrategy{}, nil
 }
 
 func (d upstreamCapableDispatcher) RemoveKeywordTargeting(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, removals []model.KeywordTargetingRemoval, _ string) ([]model.KeywordTargetingOutcome, error) {
@@ -757,6 +940,38 @@ func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, str
 		return nil, d.err
 	}
 	return &model.RedditEntityStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// ChangeRedditAdCreative implements the Reddit ad creative lever (cs#945) for the same reason.
+func (d upstreamCapableDispatcher) ChangeRedditAdCreative(context.Context, string, model.Provider, *model.Campaign, string, model.RedditAdCreativeChange) (*model.RedditAdCreativeResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.RedditAdCreativeResult{}, nil
+}
+
+// ToggleLinkedInCreativeStatus implements the LinkedIn per-creative lever (cs#982) for the same reason.
+func (d upstreamCapableDispatcher) ToggleLinkedInCreativeStatus(context.Context, string, model.Provider, *model.Campaign, string, string, MetaAdSetBeforeWrite) (*model.LinkedInCreativeStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCreativeStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
+func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.LinkedInCreativeAdd) (*model.LinkedInCreativeAddResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCreativeAddResult{IntendedStatus: "DRAFT"}, nil
+}
+
+// ArchiveLinkedInCampaign implements the LinkedIn campaign archive (cs#1040) for the same reason.
+func (d upstreamCapableDispatcher) ArchiveLinkedInCampaign(context.Context, string, model.Provider, *model.Campaign, MetaAdSetBeforeWrite) (*model.LinkedInCampaignArchiveResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.LinkedInCampaignArchiveResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
 func (d upstreamCapableDispatcher) VerifyAccountOrg(context.Context, string, model.Provider) error {
@@ -914,6 +1129,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "list linkedin campaign groups",
+			op:   opListLinkedInCampaignGroups,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadLinkedInCampaignGroups(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
 			name: "list linkedin lead forms",
 			op:   opListLinkedInLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -922,10 +1145,34 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "create linkedin lead form",
+			op:   opCreateLinkedInLeadForm,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateLinkedInLeadForm(ctx, "p1", platform, linkedin.LeadFormDraft{})
+				return err
+			},
+		},
+		{
+			name: "forecast linkedin audience",
+			op:   opForecastLinkedInAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadLinkedInAudienceForecast(ctx, "p1", platform, model.LinkedInAudienceForecastQuery{})
+				return err
+			},
+		},
+		{
 			name: "list reddit custom audiences",
 			op:   opListRedditCustomAudiences,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadRedditCustomAudiences(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "create reddit retargeting audience",
+			op:   opCreateRedditRetargetingAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateRedditRetargetingAudience(ctx, "p1", platform, model.RedditRetargetingAudienceRequest{})
 				return err
 			},
 		},
@@ -1037,7 +1284,151 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "read creative performance",
 			op:   opReadCreativePerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ReadCampaignCreativePerformance(ctx, "p1", platform, campaign, 30)
+				_, err := o.ReadCampaignCreativePerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
+				return err
+			},
+		},
+		{
+			name: "read search terms",
+			op:   opReadSearchTerms,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignSearchTerms(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read conversions by action",
+			op:   opReadConversionsByAction,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignConversionsByAction(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read asset results",
+			op:   opReadAssetResults,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignAssetResults(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read placements",
+			op:   opReadPlacements,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignPlacements(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read results by channel",
+			op:   opReadResultsByChannel,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignResultsByChannel(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read conversion performance",
+			op:   opReadConversionPerformance,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
+				return err
+			},
+		},
+		{
+			name: "read daily performance",
+			op:   opReadDailyPerformance,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignDailyPerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
+				return err
+			},
+		},
+		{
+			name: "read bid strategy",
+			op:   opReadBidStrategy,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignBidStrategy(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "toggle google ad status",
+			op:   opToggleGoogleAdStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleGoogleAdStatus(ctx, "p1", platform, campaign, "11", "21", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			name: "list google ads",
+			op:   opListGoogleAds,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ListGoogleAds(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write bid strategy",
+			op:   opWriteBidStrategy,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignBidStrategy(ctx, "p1", platform, campaign, model.BidStrategyChange{Strategy: "manual-cpc"})
+				return err
+			},
+		},
+		{
+			name: "read google locations",
+			op:   opReadGoogleLocations,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleLocations(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google locations",
+			op:   opWriteGoogleLocations,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleLocations(ctx, "p1", platform, campaign, model.GoogleLocationsChange{Targeted: []string{"US"}})
+				return err
+			},
+		},
+		{
+			name: "read google campaign assets",
+			op:   opReadGoogleCampaignAssets,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleAssets(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google campaign assets",
+			op:   opWriteGoogleCampaignAssets,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleAssets(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.GoogleCampaignAssetsChange{})
+				return err
+			},
+		},
+		{
+			name: "read google negatives",
+			op:   opReadGoogleNegatives,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadGoogleNegatives(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "remove google negative keywords",
+			op:   opRemoveGoogleNegativeKeywords,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.RemoveGoogleNegativeKeywords(ctx, "p1", platform, campaign, []string{"11"})
+				return err
+			},
+		},
+		{
+			name: "change google shared negative lists",
+			op:   opChangeGoogleSharedNegatives,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ChangeGoogleSharedNegativeLists(ctx, "p1", platform, campaign, []string{"customers/1/sharedSets/5"}, nil)
 				return err
 			},
 		},
@@ -1115,6 +1506,42 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListRedditEntities,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ListRedditCampaignEntities(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			// The Reddit ad creative lever (cs#945): authors a post and repoints a live ad.
+			name: "change reddit ad creative",
+			op:   opChangeRedditAdCreative,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
+				return err
+			},
+		},
+		{
+			// The LinkedIn creative add (cs#1035): creates a dark post and a creative on a live campaign.
+			name: "add linkedin creative",
+			op:   opAddLinkedInCreative,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.AddLinkedInCreative(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.LinkedInCreativeAdd{})
+				return err
+			},
+		},
+		{
+			// The LinkedIn per-creative lever (cs#982): a mutation of live delivery.
+			name: "toggle linkedin creative status",
+			op:   opToggleLinkedInCreativeStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleLinkedInCreativeStatus(ctx, "p1", platform, campaign, "901", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			// The LinkedIn campaign archive (cs#1040): a mutation of a campaign's lifecycle.
+			name: "archive linkedin campaign",
+			op:   opArchiveLinkedInCampaign,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ArchiveLinkedInCampaign(ctx, "p1", platform, campaign, nil)
 				return err
 			},
 		},
