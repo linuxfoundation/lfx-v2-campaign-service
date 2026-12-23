@@ -186,7 +186,8 @@ const leadFormMayExist = "the linkedin lead form create could not be confirmed a
 
 // classifyLeadFormCreateError maps a create failure. Order matters:
 //
-//   - local refusals that sent nothing: the gate, an invalid form;
+//   - a local refusal that sent nothing: an invalid form (the gate is answered before this runs;
+//     a dispatcher without the capability falls to the last arm's "not supported" 400);
 //   - an UNCONFIRMED outcome (a transport error, a 3xx, 429 or 5xx, a 401 answering the POST, a
 //     2xx without a usable id): 503 saying the form may exist, before any arm that would call it a
 //     clean failure;
@@ -196,8 +197,6 @@ const leadFormMayExist = "the linkedin lead form create could not be confirmed a
 //     role that may manage forms): the connection-state arms, as for the lead form picker.
 func (s *ConnectionService) classifyLeadFormCreateError(ctx context.Context, projectID string, err error) error {
 	switch {
-	case errors.Is(err, ErrTargetingLookupUnsupported):
-		return LinkedInLeadFormCreateDisabledError()
 	case errors.Is(err, linkedin.ErrLeadFormDraftInvalid):
 		return &conn.BadRequestError{Code: "400", Message: leadFormInvalidMessage(err)}
 	case linkedin.IsOutcomeUnconfirmed(err):

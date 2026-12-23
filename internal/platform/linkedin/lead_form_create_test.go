@@ -13,6 +13,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 )
 
 func validLeadFormDraft() LeadFormDraft {
@@ -100,6 +101,8 @@ func TestNormalizeLeadFormDraft_Refusals(t *testing.T) {
 		},
 		"thank-you empty message":   func(d *LeadFormDraft) { d.ThankYou = &LeadFormThankYou{LandingPageURL: "https://example.org"} },
 		"name over the service cap": func(d *LeadFormDraft) { d.Name = long(257) },
+		"blank description":         func(d *LeadFormDraft) { d.Description = "   " },
+		"blank disclaimer":          func(d *LeadFormDraft) { d.LegalDisclaimer = " " },
 	} {
 		t.Run(name, func(t *testing.T) {
 			d := validLeadFormDraft()
@@ -114,7 +117,7 @@ func TestNormalizeLeadFormDraft_Refusals(t *testing.T) {
 // TestCreateLeadForm_WireBody pins the documented POST body for a full form, the defaults, the
 // id from x-restli-id, and that optional parts left out are not sent.
 func TestCreateLeadForm_WireBody(t *testing.T) {
-	var body map[string]any
+	bodyCh := make(chan []byte, 1)
 	var calls int32
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		atomic.AddInt32(&calls, 1)
@@ -122,7 +125,10 @@ func TestCreateLeadForm_WireBody(t *testing.T) {
 			t.Errorf("request = %s %s, want POST /leadForms", r.Method, r.URL.Path)
 		}
 		raw, _ := io.ReadAll(r.Body)
-		_ = json.Unmarshal(raw, &body)
+		select {
+		case bodyCh <- raw:
+		default:
+		}
 		w.Header().Set("x-restli-id", "6755260984438374400")
 		w.WriteHeader(http.StatusCreated)
 	}))
@@ -152,6 +158,16 @@ func TestCreateLeadForm_WireBody(t *testing.T) {
 		`{"name":"customQuestion2","question":{"localized":{"en_US":"Attending?"}},"questionDetails":{"multipleChoiceQuestionDetails":{"options":[{"id":1,"text":{"localized":{"en_US":"Yes"}}},{"id":2,"text":{"localized":{"en_US":"No"}}}]}}}]},` +
 		`"creationLocale":{"country":"US","language":"en"},"hiddenFields":[{"name":"utm_campaign","value":"{{CAMPAIGN_NAME}}"}],` +
 		`"name":"KubeCon NA CFP interest","owner":{"sponsoredAccount":"urn:li:sponsoredAccount:123456789"},"state":"DRAFT"}`
+	var raw []byte
+	select {
+	case raw = <-bodyCh:
+	case <-time.After(5 * time.Second):
+		t.Fatal("the POST body never arrived")
+	}
+	var body map[string]any
+	if err := json.Unmarshal(raw, &body); err != nil {
+		t.Fatalf("body is not JSON: %v", err)
+	}
 	if b, _ := json.Marshal(body); string(b) != want {
 		t.Errorf("body =\n%s\nwant\n%s", b, want)
 	}

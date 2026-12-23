@@ -160,8 +160,12 @@ func leadFormInvalid(format string, args ...any) error {
 }
 
 // leadFormText trims raw and checks it is between minLen and maxLen characters with no control
-// characters. minLen 0 lets an absent optional field through as "". No refusal quotes the value.
+// characters. minLen 0 lets an absent optional field (raw == "") through as "", but an optional
+// field that is present yet blank is refused, never dropped. No refusal quotes the value.
 func leadFormText(raw, field string, minLen, maxLen int) (string, error) {
+	if minLen == 0 && raw != "" {
+		minLen = 1
+	}
 	s := strings.TrimSpace(raw)
 	n := utf8.RuneCountInString(s)
 	if n < minLen || n > maxLen {
