@@ -1951,21 +1951,29 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	microsoftAdsLookupMethods()
 
 	Method("get-meta-ads-audience", func() {
-		Description("Read Meta audience insights — age and gender (one combined breakdown) and placement " +
-			"(publisher_platform and platform_position) — for this project's own campaigns, live from the " +
+		Description("Read Meta audience insights — by default age and gender (one combined breakdown) and placement " +
+			"(publisher_platform and platform_position); `dimensions` picks the breakdowns instead (#1003) — for this project's own campaigns, live from the " +
 			"Meta Marketing API Insights edge of the connected ad account. Scoped to the campaigns this " +
 			"service holds for the project, NOT to the ad account: the request filters on those campaign " +
 			"ids and every returned row is checked against them, because the account is shared across " +
 			"foundations. A pure read-through; nothing is persisted. A project with no Meta campaigns of " +
-			"its own receives an empty `buckets` array and Meta is not contacted. Both breakdowns must load " +
+			"its own receives an empty `buckets` array and Meta is not contacted. Every breakdown read must load " +
 			"or the request fails (503): each covers the same traffic independently, and one presented " +
-			"without the other is a partial picture. Spend is in the account's own currency " +
+			"without the others is a partial picture. Spend is in the account's own currency " +
 			"(`account_currency`); no FX conversion is performed. There is no conversions counter: Meta " +
 			"reports conversions only as per-action-type entries, not as one scalar.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()
 			Attribute("window", String, "Platform-agnostic reporting window; defaults to last_30_days when omitted", metricsWindowEnum)
+			Attribute("dimensions", ArrayOf(String, func() {
+				Enum("age_gender", "placement", "country", "region", "device", "hour")
+			}), "The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age_gender, placement. An empty, repeated or unknown value, or more than 3, is 400 before any credential is looked up. hour is the hour of the day in the ad account's time zone, summed over the window.", func() {
+				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
+				// refusing the default read. An empty list is refused by the service instead.
+				MaxLength(3)
+				Example([]string{"age_gender", "placement"})
+			})
 			Required("project_id")
 		})
 		Result(MetaAdsAudience)
@@ -1981,6 +1989,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Param("window")
+			Param("dimensions")
 			Response(StatusOK)
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)

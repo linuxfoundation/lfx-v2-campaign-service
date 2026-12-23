@@ -13,8 +13,10 @@ import (
 	"io"
 	"net/http"
 	"net/url"
+	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -40,6 +42,8 @@ import (
 //  3. GET /{video_id}/thumbnails?fields=uri,is_preferred and use the preferred auto-generated
 //     thumbnail (else the first) as video_data.image_url: Meta requires a thumbnail on a video
 //     creative and generates candidates while it encodes, so no image is uploaded by this service.
+//     A variant with its own image (#1031) uses it instead: uploaded to /adimages right before its
+//     creative and sent as video_data.image_hash. A video whose variants all have one skips this read.
 //  4. POST /act_<id>/adcreatives with video_data, then POST /act_<id>/ads, exactly as an image ad.
 //
 // RETRY SAFETY. Uploads run AFTER the ad set exists, so every failure from the first upload on is
@@ -60,7 +64,8 @@ const MimeTypeVideoMP4 = "video/mp4"
 //
 // videoDeadlineReserve is the part of the caller's remaining deadline the uploads and the readiness
 // wait leave for what follows them: the thumbnail reads and every variant's creative and ad.
-// videoAdReserve is the part the thumbnail reads leave for the creatives and ads. minVideoStatusRead is
+// videoAdReserve is the part the thumbnail reads and a video variant's thumbnail upload leave for the
+// creatives and ads. minVideoStatusRead is
 // the least time the first status read of a poll round is given, however little of the wait is
 // left; later reads in the round start only while the wait has time left.
 const (
@@ -103,15 +108,18 @@ func videoVariantInvalid(i int, format string, args ...any) error {
 }
 
 // ValidateVideoVariant is the client's pre-spend check of one variant's video (index i, 0-based as
-// the config's array): a video variant carries no image (Meta picks its thumbnail), a referenced
-// asset must have been resolved to bytes, and the bytes must be an MP4. A variant without a video
-// passes.
+// the config's array): it takes no imageUrl, a referenced asset must have been resolved to bytes, and
+// the video's must be an MP4. A stored image is the video's thumbnail (#1031); without one Meta picks
+// it. A variant without a video passes.
 func ValidateVideoVariant(i int, v AdVariant) error {
 	if !variantHasVideo(v) {
 		return nil
 	}
-	if strings.TrimSpace(v.ImageURL) != "" || strings.TrimSpace(v.ImageAssetID) != "" || len(v.ImageBytes) > 0 {
-		return videoVariantInvalid(i, "a video variant carries no imageUrl or imageAssetId; Meta uses one of the video's auto-generated thumbnails")
+	if strings.TrimSpace(v.ImageURL) != "" {
+		return videoVariantInvalid(i, "a video variant carries no imageUrl")
+	}
+	if strings.TrimSpace(v.ImageAssetID) != "" && len(v.ImageBytes) == 0 {
+		return videoVariantInvalid(i, "its thumbnail asset (imageAssetId) was not resolved to stored bytes")
 	}
 	if len(v.VideoBytes) == 0 {
 		return videoVariantInvalid(i, "the video asset was not resolved to stored bytes")
@@ -122,11 +130,14 @@ func ValidateVideoVariant(i int, v AdVariant) error {
 	return nil
 }
 
-// preparedVideo is one variant's video, ready for its creative: the uploaded video id and the
-// thumbnail URL, or the error that stopped it.
+// preparedVideo is one variant's video, ready for its creative: the uploaded video id and Meta's
+// thumbnail URL ("" when the variant brings its own image), or the error that stopped it. For a
+// variant with its own image, imageHash is that image uploaded, or imageErr why it was not.
 type preparedVideo struct {
 	videoID   string
 	thumbnail string
+	imageHash string
+	imageErr  error
 	err       error
 }
 
@@ -161,12 +172,22 @@ func videoLabel(v AdVariant, i int) string {
 	return "variant-" + strconv.Itoa(i+1)
 }
 
+// beforeAdReserve returns ctx ending videoAdReserve before its deadline, for thumbnail work that must
+// leave time for the creatives and ads. A ctx without a deadline is not bounded.
+func (c *Client) beforeAdReserve(ctx context.Context) (context.Context, context.CancelFunc) {
+	if dl, ok := ctx.Deadline(); ok {
+		return context.WithDeadline(ctx, dl.Add(-c.videoAdReserve))
+	}
+	return ctx, func() {}
+}
+
 // prepareVideos uploads each distinct video of variants once, waits for all of them within one
-// shared bounded wait, and reads each ready video's thumbnail. It returns the per-variant outcome
+// shared bounded wait, and then gives each ready video its thumbnails: Meta's, for a variant without its
+// own image, and an upload through uploads for one with. It returns the per-variant outcome
 // (only for variants carrying a video) and appends a Steps line per uploaded video; every minted
 // id is recorded in videoIDs. A non-nil error means the CALLER's context ended: the caller returns
 // its partial result.
-func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, steps *[]string, videoIDs map[string]string) (map[int]preparedVideo, error) {
+func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, uploads *uploadCache, steps *[]string, videoIDs map[string]string) (map[int]preparedVideo, error) {
 	byKey := map[[sha256.Size]byte]*pendingVideo{}
 	var order []*pendingVideo
 	for i, v := range variants {
@@ -305,16 +326,48 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, steps 
 		}
 	}
 
+	var ownImage []int // variants of a ready video that bring their own thumbnail
+	for _, p := range order {
+		if p.err != nil {
+			continue
+		}
+		for _, i := range p.variants {
+			if len(variants[i].ImageBytes) > 0 {
+				ownImage = append(ownImage, i)
+			}
+		}
+	}
+
 	// 3. The auto-generated thumbnail of each ready video. The reads share one budget that ends
 	// videoAdReserve before the caller's deadline, so a slow or throttled read (a 429 with a long
 	// Retry-After) fails only its own video's variants and leaves time for every variant's
-	// creative and ad, instead of running into the caller's deadline (PR #653 review).
-	thumbCtx, cancelThumbs := ctx, context.CancelFunc(func() {})
-	if dl, ok := ctx.Deadline(); ok {
-		thumbCtx, cancelThumbs = context.WithDeadline(ctx, dl.Add(-c.videoAdReserve))
-	}
+	// creative and ad, instead of running into the caller's deadline (PR #653 review). The variants'
+	// own images are uploaded beside the reads, under the same cutoff: one after the other, a stalled
+	// request of one kind would leave the other no time (PR #1042 review).
+	var imageUploads sync.WaitGroup
+	defer imageUploads.Wait() // after cancelThumbs, which ends an upload still running on an early return
+	thumbCtx, cancelThumbs := c.beforeAdReserve(ctx)
 	defer cancelThumbs()
+	hashes, imageErrs := make([]string, len(variants)), make([]error, len(variants))
+	imageUploads.Go(func() {
+		for _, i := range ownImage {
+			hashes[i], imageErrs[i] = uploads.upload(thumbCtx, c, variants[i].ImageBytes, variants[i].ImageMIME)
+		}
+	})
 	for _, p := range order {
+		// A variant with its own image needs no thumbnail read, so a failed one cannot fail it.
+		if p.err == nil {
+			p.variants = slices.DeleteFunc(p.variants, func(i int) bool {
+				own := len(variants[i].ImageBytes) > 0
+				if own {
+					out[i] = preparedVideo{videoID: p.videoID}
+				}
+				return own
+			})
+			if len(p.variants) == 0 {
+				continue
+			}
+		}
 		if p.err == nil && thumbCtx.Err() != nil && ctx.Err() == nil {
 			p.err = &videoStageError{msg: fmt.Sprintf("video %s has no usable auto-generated thumbnail: the thumbnail reads ran out of the time left before the ads", p.videoID)}
 		}
@@ -338,6 +391,15 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, steps 
 		for _, i := range p.variants {
 			out[i] = preparedVideo{videoID: p.videoID, err: p.err}
 		}
+	}
+	imageUploads.Wait()
+	if len(ownImage) > 0 && ctx.Err() != nil {
+		return nil, fmt.Errorf("meta video thumbnail upload cut short (caller context done): %w", ctx.Err())
+	}
+	for _, i := range ownImage {
+		v := out[i]
+		v.imageHash, v.imageErr = hashes[i], imageErrs[i]
+		out[i] = v
 	}
 	return out, nil
 }
@@ -446,20 +508,25 @@ func (c *Client) videoThumbnail(ctx context.Context, videoID string) (string, er
 }
 
 // videoStorySpec builds a video ad's object_story_spec: video_data in place of link_data, with the
-// same copy, button and UTM-tagged destination an image ad carries.
-func videoStorySpec(pageID, utmURL string, variant AdVariant, videoID, thumbnail, callToAction string) map[string]any {
+// same copy, button and UTM-tagged destination an image ad carries. imageHash, the variant's own
+// uploaded thumbnail, replaces Meta's thumbnail URL when set.
+func videoStorySpec(pageID, utmURL string, variant AdVariant, videoID, thumbnail, imageHash, callToAction string) map[string]any {
 	if callToAction == "" {
 		callToAction = DefaultCallToAction
 	}
 	videoData := map[string]any{
-		"video_id":  videoID,
-		"image_url": thumbnail,
-		"message":   variant.PrimaryText,
-		"title":     variant.Headline,
+		"video_id": videoID,
+		"message":  variant.PrimaryText,
+		"title":    variant.Headline,
 		"call_to_action": map[string]any{
 			"type":  callToAction,
 			"value": map[string]any{"link": utmURL},
 		},
+	}
+	if imageHash != "" {
+		videoData["image_hash"] = imageHash
+	} else {
+		videoData["image_url"] = thumbnail
 	}
 	if variant.Description != "" {
 		videoData["link_description"] = variant.Description

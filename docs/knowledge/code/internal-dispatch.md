@@ -6528,7 +6528,7 @@ the delivery options; the result reaches the client as `CampaignInput.LeadGen`.
 recorded `LEAD_GENERATION`, so the settings readback compares it.
 
 **Meta video variants (#550 gap 9).** `checkMetaVideoVariants` (gate `META_VIDEO_ENABLED`, uuid
-shape, no image alongside) runs in `PreflightCreate` and `Dispatch`. `resolveVariantAssets` resolves
+shape, no `imageUrl`, and an `imageAssetId` as its thumbnail only behind `META_VIDEO_THUMBNAIL_ENABLED`, #1031) runs in `PreflightCreate` and `Dispatch`. `resolveVariantAssets` resolves
 each variant's image slot and video slot through one `resolveSlot` closure (shared dedupe cache and
 `AssetReserver` reservation); `checkMetaSlotMime` refuses a non-MP4 named as a video and an MP4 named
 as an image. `TestPlatformConfigsNameTheirAssetUnderOneKey` accepts `videoAssetId` as the second

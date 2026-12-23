@@ -4940,10 +4940,11 @@ type KeywordInsightsReader interface {
 	ReadAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error)
 }
 
-// MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's age+gender and placement
-// audience breakdowns for the campaigns a project OWNS, live from the platform. Type-asserted
-// like KeywordInsightsReader, so a dispatcher without it — every platform but Meta — yields
-// ErrKeywordInsightsUnsupported → 400, the same answer the Google audience read gives an
+// MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's audience breakdowns for the
+// campaigns a project OWNS, live from the platform. dimensions names the breakdowns to read
+// (age_gender, placement, country, region, device, hour); none means age_gender and placement.
+// Type-asserted like KeywordInsightsReader, so a dispatcher without it — every platform but Meta —
+// yields ErrKeywordInsightsUnsupported → 400, the same answer the Google audience read gives an
 // unsupported platform.
 //
 // Separate from KeywordInsightsReader because its result is a different shape (a combined
@@ -4953,7 +4954,7 @@ type KeywordInsightsReader interface {
 // the orchestrator, and the adapter must refuse the whole read on any provenance mismatch
 // rather than drop entries.
 type MetaAudienceReader interface {
-	ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.MetaAudienceInsights, error)
+	ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions ...string) (*model.MetaAudienceInsights, error)
 }
 
 // TwitterAudienceReader is an OPTIONAL dispatcher capability: X's age, gender and platform
@@ -5241,7 +5242,7 @@ func (o *Orchestrator) ReadAudienceInsights(ctx context.Context, projectID strin
 // ReadMetaAudienceInsights reads Meta audience breakdowns across the project's OWN campaigns.
 // Same shape as ReadAudienceInsights — capability check, then readScopedAudience — only the
 // capability and the result type differ.
-func (o *Orchestrator) ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow) (*model.MetaAudienceInsights, error) {
+func (o *Orchestrator) ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, dimensions ...string) (*model.MetaAudienceInsights, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {
 		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordInsightsUnsupported, platform)
@@ -5252,7 +5253,7 @@ func (o *Orchestrator) ReadMetaAudienceInsights(ctx context.Context, projectID s
 	}
 	return readScopedAudience(ctx, o, projectID, platform,
 		func(callCtx context.Context, scope []model.ProjectCampaignScope) (*model.MetaAudienceInsights, error) {
-			return reader.ReadMetaAudienceInsights(callCtx, projectID, platform, window, scope)
+			return reader.ReadMetaAudienceInsights(callCtx, projectID, platform, window, scope, dimensions...)
 		},
 		func() *model.MetaAudienceInsights {
 			return &model.MetaAudienceInsights{Window: window, Buckets: []model.MetaAudienceBucket{}}

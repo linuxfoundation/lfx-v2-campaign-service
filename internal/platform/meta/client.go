@@ -2789,7 +2789,8 @@ type AdVariant struct {
 	// VideoAssetID references an MP4 uploaded against this brief (#550 gap 9): the variant
 	// becomes a VIDEO ad (object_story_spec.video_data). A config field like ImageAssetID — the
 	// dispatcher resolves it to VideoBytes/VideoMIME, and only it is snapshotted. A video
-	// variant carries no image (ValidateVideoVariant); Meta's auto-generated thumbnail is used.
+	// variant's ImageAssetID is its thumbnail (#1031), and it takes no ImageURL
+	// (ValidateVideoVariant); without one Meta's auto-generated thumbnail is used.
 	VideoAssetID string
 	// VideoBytes and VideoMIME are the resolved video, set ONLY by the dispatcher (json:"-").
 	// VideoMIME must be video/mp4.
@@ -3124,7 +3125,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if err := validateVariantImage(v); err != nil {
 			return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
 		}
-		// A video variant (#550 gap 9): no image alongside, resolved MP4 bytes.
+		// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
 		if err := ValidateVideoVariant(i, v); err != nil {
 			return nil, err
 		}
@@ -4058,7 +4059,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// Videos (#550 gap 9) are uploaded and awaited once, before the first creative: each distinct
 	// video uploads once and every video shares one bounded readiness wait. The ad set already
 	// exists, so a cancelled caller returns the partial (the claim is retained, nothing re-uploads).
-	videos, perr := c.prepareVideos(ctx, validVariants, &steps, videoIDs)
+	videos, perr := c.prepareVideos(ctx, validVariants, uploads, &steps, videoIDs)
 	if perr != nil {
 		return partialResult(), fmt.Errorf("meta campaign aborted while preparing videos (campaign %s created, PAUSED): %w", campaignID, perr)
 	}
@@ -4095,8 +4096,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				return partialResult(), fmt.Errorf("meta campaign aborted while creating ad %d (campaign %s created, PAUSED): %w", i+1, campaignID, ctx.Err())
 			}
 			// What a Step may say about verr (#550 gap 9). A video variant has no ImageURL; its
-			// creative carries Meta's thumbnail URL instead, so that is the URL to protect, and a
-			// non-Graph body (a proxy page that may echo the request) is dropped first.
+			// creative carries Meta's thumbnail URL instead (none when the variant brings its own image,
+			// #1031), so that is the URL to protect, and a non-Graph body (a proxy page that may echo the
+			// request) is dropped first.
 			stepURL, stepErr := variant.ImageURL, verr
 			if video.videoID != "" {
 				stepURL, stepErr = video.thumbnail, errors.New(stepSafeErrText(verr, len(verr.Error())))
@@ -4353,8 +4355,9 @@ func (c *Client) throttleWait(ctx context.Context, resp *http.Response, apiErr *
 // do LESS work when an earlier variant provably succeeded; it can never make a variant
 // fail because a different variant failed.
 //
-// No mutex: CreateCampaign's variant loop is strictly sequential, and a cache instance is
-// created per call and never shared across goroutines.
+// No mutex: a cache instance is created per CreateCampaign, whose variant loop is strictly
+// sequential. prepareVideos hands it to one goroutine for the video thumbnails and waits for that
+// goroutine before it returns, so no two goroutines use it at once.
 type uploadCache struct {
 	byContent map[[sha256.Size]byte]string
 }
@@ -4770,10 +4773,17 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 // orchestrator reuses as-is, so this call is not reached again.
 //
 // A VIDEO variant (#550 gap 9) arrives with its video already uploaded and ready (video.videoID,
-// prepareVideos): no image upload runs, and the creative carries video_data instead of link_data.
+// prepareVideos), and the creative carries video_data instead of link_data. Its image, if any, is
+// the video's thumbnail (#1031), which prepareVideos already uploaded or failed to (video.imageHash,
+// video.imageErr); a failure is reported here as an upload-stage failure of this variant.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
-	if video.videoID == "" && len(variant.ImageBytes) > 0 {
-		if imageHash, err = uploads.upload(ctx, c, variant.ImageBytes, variant.ImageMIME); err != nil {
+	if len(variant.ImageBytes) > 0 {
+		if video.videoID != "" {
+			imageHash, err = video.imageHash, video.imageErr
+		} else {
+			imageHash, err = uploads.upload(ctx, c, variant.ImageBytes, variant.ImageMIME)
+		}
+		if err != nil {
 			// No bytes, size, or checksum in the message — only which variant failed.
 			//
 			// Wrapped as an uploadStageError so the caller can tell WHICH stage failed. A 5xx
@@ -4791,7 +4801,7 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 		"object_story_spec": objectStorySpec(c.account.PageID, utmURL, variant, imageHash, in.CallToAction),
 	}
 	if video.videoID != "" {
-		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, in.CallToAction)
+		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, imageHash, in.CallToAction)
 	}
 	// An instant-form lead ad's button opens the form (#550, gap 8): Meta's Lead Ads guide puts
 	// lead_gen_form_id in link_data.call_to_action.value in place of the click link. A video
