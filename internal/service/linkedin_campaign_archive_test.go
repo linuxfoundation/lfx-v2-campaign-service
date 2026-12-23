@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -23,14 +24,23 @@ type liArchiveDispatcher struct {
 	res     *model.LinkedInCampaignArchiveResult
 	err     error
 	reached int
+	// sends: the reads decided to write, so beforeWrite runs before res/err is returned.
+	sends bool
+	wrote int
 }
 
 func (d *liArchiveDispatcher) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
 	return nil, errors.New("unused")
 }
 
-func (d *liArchiveDispatcher) ArchiveLinkedInCampaign(context.Context, string, model.Provider, *model.Campaign) (*model.LinkedInCampaignArchiveResult, error) {
+func (d *liArchiveDispatcher) ArchiveLinkedInCampaign(ctx context.Context, _ string, _ model.Provider, _ *model.Campaign, beforeWrite MetaAdSetBeforeWrite) (*model.LinkedInCampaignArchiveResult, error) {
 	d.reached++
+	if d.sends && beforeWrite != nil {
+		if err := beforeWrite(ctx); err != nil {
+			return nil, fmt.Errorf("nothing was sent: %w", err)
+		}
+		d.wrote++
+	}
 	return d.res, d.err
 }
 
@@ -76,12 +86,13 @@ func TestArchiveLinkedinCampaign_Record(t *testing.T) {
 		name       string
 		row        func(*testing.T) *model.Campaign
 		res        *model.LinkedInCampaignArchiveResult
+		sends      bool
 		wantWrites int
 		wantAt     string
 		wantEtag   string
 	}{
 		{name: "applied is recorded", row: func(*testing.T) *model.Campaign { return liCreativeRow() },
-			res:        &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied},
+			res: &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied}, sends: true,
 			wantWrites: 1, wantAt: "2026-12-23T10:00:00Z", wantEtag: `"4"`},
 		{name: "already archived, not recorded yet, is recorded", row: func(*testing.T) *model.Campaign { return liCreativeRow() },
 			res:        &model.LinkedInCampaignArchiveResult{PreviousStatus: "ARCHIVED", Outcome: model.MetaAdSetAlreadyInState},
@@ -92,7 +103,7 @@ func TestArchiveLinkedinCampaign_Record(t *testing.T) {
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			liArchiveAt(t)
-			s, repo := adSetService(tc.row(t), model.ProviderLinkedInAds, &liArchiveDispatcher{res: tc.res})
+			s, repo := adSetService(tc.row(t), model.ProviderLinkedInAds, &liArchiveDispatcher{res: tc.res, sends: tc.sends})
 			out, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
 			if err != nil {
 				t.Fatalf("ArchiveLinkedinCampaign: %v", err)
@@ -121,30 +132,45 @@ func TestArchiveLinkedinCampaign_Answers(t *testing.T) {
 		code     int
 		want     string
 		cooldown int
+		// sends: the error comes after the write (beforeWrite ran); otherwise it is a refusal the
+		// reads decided, and the row is never touched.
+		sends bool
 	}{
 		"active":          {err: domain.ErrLinkedInArchiveActive, code: 409, want: "pause it first"},
 		"unwritable":      {err: domain.ErrLinkedInArchiveUnwritable, code: 409, want: "cannot be archived here"},
-		"refused":         {err: domain.ErrLinkedInArchiveRefused, code: 409, want: "LinkedIn refused"},
+		"refused":         {err: domain.ErrLinkedInArchiveRefused, code: 409, want: "LinkedIn refused", sends: true},
 		"absent":          {err: domain.ErrPlatformCampaignAbsent, code: 409, want: "no such campaign"},
-		"unconfirmed":     {err: adSetUnconfirmedErr{msg: "linkedin 502"}, code: 503, want: "UNCONFIRMED", cooldown: 1},
+		"unconfirmed":     {err: adSetUnconfirmedErr{msg: "linkedin 502"}, code: 503, want: "UNCONFIRMED", cooldown: 1, sends: true},
 		"upstream":        {err: context.DeadlineExceeded, code: 503, want: "nothing was changed"},
 		"connection":      {err: errors.Join(domain.ErrNotFound, domain.ErrConnectionAbsent), code: 404, want: "before archiving"},
 		"bad stored id":   {err: domain.ErrStoredPlatformIDInvalid, code: 409, want: "cannot be archived from here"},
 		"not provisioned": {err: ErrCampaignNotProvisioned, code: 409, want: "nothing to archive"},
 	} {
 		t.Run(name, func(t *testing.T) {
-			s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, &liArchiveDispatcher{err: tc.err})
+			s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, &liArchiveDispatcher{err: tc.err, sends: tc.sends})
 			_, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
 			if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), tc.want) {
 				t.Fatalf("%T %q, want %d containing %q", err, errMessage(err), tc.code, tc.want)
 			}
-			// The record is written before the write; it stays when the archive MAY have applied
-			// (unconfirmed) and is withdrawn when it definitely did not.
+			// The record is written just before the write; it stays when the archive MAY have
+			// applied (unconfirmed) and is withdrawn when LinkedIn definitely refused. A refusal
+			// the reads decided never touches the row, so the caller's ETag stays valid.
 			repo.dataMu.Lock()
 			recorded := model.LinkedInArchivedAt(repo.got.Result) != ""
+			version := repo.got.Version
 			repo.dataMu.Unlock()
 			if repo.cooldowns != tc.cooldown || recorded != (tc.cooldown == 1) {
 				t.Fatalf("cooldowns %d (want %d), record kept %v (want %v)", repo.cooldowns, tc.cooldown, recorded, tc.cooldown == 1)
+			}
+			wantWrites := 0
+			if tc.sends {
+				wantWrites = 1
+				if tc.cooldown == 0 {
+					wantWrites = 2 // record, then withdraw
+				}
+			}
+			if repo.replaces != wantWrites || (!tc.sends && version != 3) {
+				t.Fatalf("row writes = %d (want %d), version %d", repo.replaces, wantWrites, version)
 			}
 		})
 	}
@@ -162,15 +188,15 @@ func TestArchiveLinkedinCampaign_RecordWriteFailureSendsNothing(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			liArchiveAt(t)
-			d := &liArchiveDispatcher{res: &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied}}
+			d := &liArchiveDispatcher{res: &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied}, sends: true}
 			s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, d)
 			repo.replaceErrs = []error{tc.err}
 			_, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
 			if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), "nothing was changed on LinkedIn") && !strings.Contains(errMessage(err), "LinkedIn was not written") {
 				t.Fatalf("%T %q, want %d saying LinkedIn was not written", err, errMessage(err), tc.code)
 			}
-			if d.reached != 0 {
-				t.Fatal("LinkedIn was reached after the record failed")
+			if d.wrote != 0 {
+				t.Fatal("LinkedIn was written after the record failed")
 			}
 		})
 	}
@@ -181,23 +207,52 @@ func TestArchiveLinkedinCampaign_RecordsBeforeTheWrite(t *testing.T) {
 	t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, "true")
 	liArchiveAt(t)
 	d := &recordSeeingArchiver{}
-	s, _ := adSetService(liCreativeRow(), model.ProviderLinkedInAds, d)
+	s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, d)
+	d.stored = func() string {
+		repo.dataMu.Lock()
+		defer repo.dataMu.Unlock()
+		return model.LinkedInArchivedAt(repo.got.Result)
+	}
 	if _, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload()); err != nil {
 		t.Fatal(err)
 	}
-	if d.sawRecord != "2026-12-23T10:00:00Z" {
-		t.Fatalf("the dispatcher saw record %q, want it written before the write", d.sawRecord)
+	if d.sawRecord != "" || d.atWrite != "2026-12-23T10:00:00Z" {
+		t.Fatalf("record at the reads %q, at the write %q; want none, then written before the write", d.sawRecord, d.atWrite)
 	}
 }
 
-type recordSeeingArchiver struct{ sawRecord string }
+// A fresh archive still checks the row afterwards: the claim may have lapsed during the LinkedIn
+// call, and a 200 must not carry an ETag for a row that changed.
+func TestArchiveLinkedinCampaign_FreshArchiveIsVerified(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, "true")
+	liArchiveAt(t)
+	d := &liArchiveDispatcher{res: &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied}, sends: true}
+	s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, d)
+	repo.verifyErr = domain.ErrPreconditionFailed
+	_, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
+	if !isStatus(err, 409) || !strings.Contains(errMessage(err), "modified meanwhile") {
+		t.Fatalf("%T %q, want 409 saying the row was modified", err, errMessage(err))
+	}
+}
+
+type recordSeeingArchiver struct {
+	stored    func() string
+	sawRecord string
+	atWrite   string
+}
 
 func (d *recordSeeingArchiver) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
 	return nil, errors.New("unused")
 }
 
-func (d *recordSeeingArchiver) ArchiveLinkedInCampaign(_ context.Context, _ string, _ model.Provider, c *model.Campaign) (*model.LinkedInCampaignArchiveResult, error) {
+func (d *recordSeeingArchiver) ArchiveLinkedInCampaign(ctx context.Context, _ string, _ model.Provider, c *model.Campaign, beforeWrite MetaAdSetBeforeWrite) (*model.LinkedInCampaignArchiveResult, error) {
 	d.sawRecord = model.LinkedInArchivedAt(c.Result)
+	if beforeWrite != nil {
+		if err := beforeWrite(ctx); err != nil {
+			return nil, err
+		}
+	}
+	d.atWrite = d.stored()
 	return &model.LinkedInCampaignArchiveResult{PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied}, nil
 }
 

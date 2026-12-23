@@ -30,9 +30,10 @@ var _ service.LinkedInCampaignArchiver = (*LinkedInDispatcher)(nil)
 //     linkedin.DecideArchive: ACTIVE is ErrLinkedInArchiveActive (409, pause it first), a terminal or
 //     unreported status ErrLinkedInArchiveUnwritable (409), ARCHIVED already is ALREADY_IN_STATE with
 //     NOTHING sent.
-//  4. ONE PARTIAL_UPDATE {status: ARCHIVED}: nil is APPLIED, an outcome that may have applied an
+//  4. beforeWrite (the service's record), whose error means nothing is sent.
+//  5. ONE PARTIAL_UPDATE {status: ARCHIVED}: nil is APPLIED, an outcome that may have applied an
 //     unconfirmedToggleError, LinkedIn's 400/422 ErrLinkedInArchiveRefused.
-func (d *LinkedInDispatcher) ArchiveLinkedInCampaign(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.LinkedInCampaignArchiveResult, error) {
+func (d *LinkedInDispatcher) ArchiveLinkedInCampaign(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, beforeWrite service.MetaAdSetBeforeWrite) (*model.LinkedInCampaignArchiveResult, error) {
 	const op = "archive linkedin campaign"
 	if campaign == nil || linkedin.ValidateCampaignID(campaign.PlatformCampaignID) != nil {
 		return nil, fmt.Errorf("%s: the campaign's stored platform id is not a valid LinkedIn campaign id: %w", op, domain.ErrStoredPlatformIDInvalid)
@@ -81,6 +82,11 @@ func (d *LinkedInDispatcher) ArchiveLinkedInCampaign(ctx context.Context, projec
 		return nil, fmt.Errorf("%s: %w: %w", op, derr, domain.ErrLinkedInArchiveUnwritable)
 	case !send:
 		return &model.LinkedInCampaignArchiveResult{PreviousStatus: previous, Outcome: model.MetaAdSetAlreadyInState}, nil
+	}
+	if beforeWrite != nil {
+		if err := beforeWrite(ctx); err != nil {
+			return nil, fmt.Errorf("%s: nothing was sent: %w", op, err)
+		}
 	}
 	werr := client.ArchiveCampaign(ctx, campaignID)
 	switch {

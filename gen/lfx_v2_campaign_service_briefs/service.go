@@ -1609,12 +1609,17 @@ type Service interface {
 	// PARTIAL_UPDATE {status: ARCHIVED} is sent, never retried: 200 APPLIED when
 	// LinkedIn confirms it; a definite refusal is 409; a failed read is 503 saying
 	// nothing was changed; an unknown outcome is 503 UNCONFIRMED and the write
-	// lock is held for a cooldown. The campaign row's result records
-	// linkedInArchivedAt BEFORE LinkedIn is written (the ETag changes; the row's
-	// status is unchanged): if that row write fails nothing is sent (409 when the
-	// row was modified meanwhile, 503 otherwise). The record stays when the
-	// archive applied or its outcome is unknown, and is withdrawn when it
-	// definitely did not happen. While it stands, toggle-campaign-status reads
+	// lock is held for a cooldown. Once LinkedIn's read has decided to archive,
+	// the campaign row's result records linkedInArchivedAt BEFORE LinkedIn is
+	// written (the ETag changes; the row's status is unchanged): if that row write
+	// fails nothing is sent (409 when the row was modified meanwhile, 503
+	// otherwise). A refusal the read decides (ACTIVE, terminal, adopted, another
+	// account) never touches the row, so the caller's ETag stays valid. The record
+	// stays when the archive applied or its outcome is unknown, and is withdrawn
+	// when LinkedIn definitely refused the write (that refusal, like any other
+	// error, may have changed the ETag: re-read the campaign before retrying).
+	// Every success re-checks the row at the version the call left it (409 when it
+	// was modified meanwhile). While it stands, toggle-campaign-status reads
 	// LinkedIn first: ACTIVE is 409 unless LinkedIn reports a status other than
 	// ARCHIVED (resuming would un-archive it: un-archive it in Campaign Manager
 	// first), and PAUSED on a campaign LinkedIn reports ARCHIVED sends nothing. No

@@ -6864,7 +6864,8 @@ campaign's record needs it, the request cannot omit it. The add's client caps th
 the write: the stored id; an adopted row is `ErrLinkedInArchiveUnwritable`; provenance; then
 `GetCampaignSettings` must report the connection's account, and `linkedin.DecideArchive` decides:
 ACTIVE is `ErrLinkedInArchiveActive`, terminal or no status `ErrLinkedInArchiveUnwritable`, ARCHIVED
-already is ALREADY_IN_STATE with nothing sent. `ArchiveCampaign` sends the one write: nil is APPLIED,
+already is ALREADY_IN_STATE with nothing sent. Only then is the service's `beforeWrite` called (it
+records the archive on the row; its error sends nothing). `ArchiveCampaign` sends the one write: nil is APPLIED,
 unconfirmed an `unconfirmedToggleError`, a 400/422 `ErrLinkedInArchiveRefused`. `ToggleStatus`
 on a row recording `linkedInArchivedAt` reads the campaign first, since any status write on an
 ARCHIVED campaign un-archives it: ACTIVATE is refused unless LinkedIn reports a status other than

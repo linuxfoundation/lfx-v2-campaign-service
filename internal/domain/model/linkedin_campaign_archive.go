@@ -11,9 +11,10 @@ import (
 )
 
 // LinkedInResultArchivedAtKey is the key, in a LinkedIn campaign row's Result blob, that records
-// when archive-linkedin-campaign (cs#1040) saw LinkedIn confirm the campaign ARCHIVED (RFC 3339,
-// UTC). It is this service's record, not LinkedIn's: un-archiving in Campaign Manager does not
-// clear it, and a re-dispatch writes a fresh Result.
+// that archive-linkedin-campaign (cs#1040) archived, or may have archived, the campaign (RFC 3339,
+// UTC): it is written before the LinkedIn write, kept when the outcome is unknown, and withdrawn
+// when LinkedIn definitely refused. It is this service's record, not LinkedIn's: un-archiving in
+// Campaign Manager does not clear it, and a re-dispatch writes a fresh Result.
 const LinkedInResultArchivedAtKey = "linkedInArchivedAt"
 
 // LinkedInCampaignArchiveResult is an archive that is not a definite failure. Outcome is

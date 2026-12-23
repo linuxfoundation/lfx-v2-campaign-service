@@ -93,7 +93,19 @@ func TestArchiveLinkedInCampaign_Outcomes(t *testing.T) {
 	} {
 		t.Run(name, func(t *testing.T) {
 			api := &liArchiveAPI{campaign: liCampaignJSON(liStatus(tc.status)), writeStatus: tc.writeStatus}
-			res, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, liRow())
+			recorded := 0
+			beforeWrite := func(context.Context) error {
+				if len(api.sent()) != 0 {
+					t.Fatal("beforeWrite ran after the write")
+				}
+				recorded++
+				return nil
+			}
+			res, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), beforeWrite)
+			// beforeWrite runs exactly when the write is sent, so a refusal never records.
+			if recorded != tc.wantWrites {
+				t.Fatalf("beforeWrite ran %d times, want %d", recorded, tc.wantWrites)
+			}
 			switch {
 			case tc.unconfirmed:
 				var u interface{ Unconfirmed() bool }
@@ -133,7 +145,7 @@ func TestArchiveLinkedInCampaign_RefusesBeforeAnyRead(t *testing.T) {
 			api := &liArchiveAPI{campaign: liCampaignJSON(liStatus("PAUSED"))}
 			row := liRow()
 			tc.mut(row)
-			_, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, row)
+			_, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, row, nil)
 			if !errors.Is(err, tc.want) {
 				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
@@ -194,8 +206,21 @@ func TestArchiveLinkedInCampaign_OtherAccountIsRefused(t *testing.T) {
 		func(s string) string {
 			return strings.Replace(s, "urn:li:sponsoredAccount:123456789", "urn:li:sponsoredAccount:999", 1)
 		})}
-	_, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, liRow())
+	_, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), nil)
 	if !errors.Is(err, domain.ErrCampaignAccountMismatch) || len(api.sent()) != 0 {
 		t.Fatalf("err = %v, writes %q; want ErrCampaignAccountMismatch and nothing sent", err, api.sent())
+	}
+}
+
+// A failed record sends nothing: the archive is written only once beforeWrite has recorded it.
+func TestArchiveLinkedInCampaign_BeforeWriteFailureSendsNothing(t *testing.T) {
+	api := &liArchiveAPI{campaign: liCampaignJSON(liStatus("PAUSED"))}
+	boom := errors.New("row write failed")
+	_, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, liRow(), func(context.Context) error { return boom })
+	if !errors.Is(err, boom) {
+		t.Fatalf("err = %v, want the beforeWrite error", err)
+	}
+	if w := api.sent(); len(w) != 0 {
+		t.Fatalf("writes = %q, want none", w)
 	}
 }

@@ -904,7 +904,7 @@ func (d upstreamCapableDispatcher) AddLinkedInCreative(context.Context, string, 
 }
 
 // ArchiveLinkedInCampaign implements the LinkedIn campaign archive (cs#1040) for the same reason.
-func (d upstreamCapableDispatcher) ArchiveLinkedInCampaign(context.Context, string, model.Provider, *model.Campaign) (*model.LinkedInCampaignArchiveResult, error) {
+func (d upstreamCapableDispatcher) ArchiveLinkedInCampaign(context.Context, string, model.Provider, *model.Campaign, MetaAdSetBeforeWrite) (*model.LinkedInCampaignArchiveResult, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -1414,7 +1414,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "archive linkedin campaign",
 			op:   opArchiveLinkedInCampaign,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ArchiveLinkedInCampaign(ctx, "p1", platform, campaign)
+				_, err := o.ArchiveLinkedInCampaign(ctx, "p1", platform, campaign, nil)
 				return err
 			},
 		},
