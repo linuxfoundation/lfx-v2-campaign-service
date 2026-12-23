@@ -184,6 +184,12 @@ func leadFormInvalidMessage(err error) string {
 const leadFormMayExist = "the linkedin lead form create could not be confirmed and the form may have been created; " +
 	"check list-linkedin-ads-lead-forms before trying again"
 
+// leadFormCreateForbidden is the answer to LinkedIn's 403 on the create: the connection's token or
+// its member's ad account role does not allow it, which no retry fixes. A 403 is a definite 4xx,
+// so nothing was created.
+const leadFormCreateForbidden = "linkedin refused the lead form create (HTTP 403): the connection's token needs " +
+	"rw_ads and its member an ad account role other than VIEWER; fix the connection before trying again"
+
 // classifyLeadFormCreateError maps a create failure. Order matters:
 //
 //   - a local refusal that sent nothing: an invalid form (the gate is answered before this runs;
@@ -191,10 +197,12 @@ const leadFormMayExist = "the linkedin lead form create could not be confirmed a
 //   - an UNCONFIRMED outcome (a transport error, a 3xx, 429 or 5xx, a 401 answering the POST, a
 //     2xx without a usable id): 503 saying the form may exist, before any arm that would call it a
 //     clean failure;
-//   - a definite refusal by LinkedIn (any other 4xx but 401 and 403): 400 with LinkedIn's status
-//     and, when it gave one, the identifier-shaped reason, never LinkedIn's body;
-//   - anything else, a 403 included (a token without rw_ads, or a member without an ad account
-//     role that may manage forms): the connection-state arms, as for the lead form picker.
+//   - LinkedIn's 403 (a token without rw_ads, or a member whose ad account role is VIEWER): a 400
+//     naming the fix, since a retry cannot succeed (#1084; the 503 of the arms below said retry);
+//   - a definite refusal by LinkedIn (any other 4xx but 401): 400 with LinkedIn's status and, when
+//     it gave one, the identifier-shaped reason, never LinkedIn's body;
+//   - anything else (a 401 or an expired credential included): the connection-state arms, as for
+//     the lead form picker.
 func (s *ConnectionService) classifyLeadFormCreateError(ctx context.Context, projectID string, err error) error {
 	switch {
 	case errors.Is(err, linkedin.ErrLeadFormDraftInvalid):
@@ -203,6 +211,10 @@ func (s *ConnectionService) classifyLeadFormCreateError(ctx context.Context, pro
 		slog.WarnContext(ctx, "a linkedin lead form create could not be confirmed; the form may exist",
 			"project_id", projectID, "error", err)
 		return &conn.ConnServiceUnavailableError{Code: "503", Message: leadFormMayExist}
+	}
+	if status, ok := domain.UpstreamStatus(err); ok && status == http.StatusForbidden {
+		slog.WarnContext(ctx, "linkedin forbade a lead form create", "project_id", projectID)
+		return &conn.BadRequestError{Code: "400", Message: leadFormCreateForbidden}
 	}
 	if status, ok := domain.UpstreamStatus(err); ok && status >= 400 && status < 500 &&
 		status != http.StatusTooManyRequests && status != http.StatusUnauthorized && status != http.StatusForbidden {
