@@ -143,7 +143,8 @@ func (d *GoogleAdsDispatcher) ReadGoogleLocations(ctx context.Context, projectID
 // Languages, radius targets and the presence / presence-or-interest setting are left as they
 // are. The row's recorded geo criterion ids (the Display activation gate's evidence) are not
 // rewritten: an edit only ever leaves a positive location, so a row that recorded one still
-// does, and one created untargeted stays refused by that gate (fail closed).
+// does. On one created untargeted, the ACTIVATE reads the live locations instead (#1075,
+// googleAdsLiveGeoGate).
 func (d *GoogleAdsDispatcher) WriteGoogleLocations(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.GoogleLocationsChange) (*model.GoogleLocations, error) {
 	if !googleAdsLocationUpdateEnabled() {
 		return nil, googleAdsLocationsRefused(fmt.Sprintf("Google Ads location changes are disabled on this deployment (%s is not \"true\"); ask an operator to set it",
