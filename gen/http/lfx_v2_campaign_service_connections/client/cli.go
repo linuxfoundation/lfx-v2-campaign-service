@@ -2709,6 +2709,45 @@ func BuildListLinkedinAdsLeadFormsPayload(lfxV2CampaignServiceConnectionsListLin
 	return v, nil
 }
 
+// BuildListLinkedinAdsCampaignGroupsPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-linkedin-ads-campaign-groups
+// endpoint from CLI flags.
+func BuildListLinkedinAdsCampaignGroupsPayload(lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsProjectID *string, lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID *string, lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsBearerToken *string) (*lfxv2campaignserviceconnections.ListLinkedinAdsCampaignGroupsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsProjectID
+	}
+	var accountID *string
+	{
+		if lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID != nil {
+			accountID = lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID
+			err = goa.MergeErrors(err, goa.ValidatePattern("account_id", *lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID, "^[0-9]+$"))
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID) > 64 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("account_id", *lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID), 64, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListLinkedinAdsCampaignGroupsPayload{}
+	v.ProjectID = projectID
+	v.AccountID = accountID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListLinkedinAdsAdoptableCampaignsPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-linkedin-ads-adoptable-campaigns
 // endpoint from CLI flags.
