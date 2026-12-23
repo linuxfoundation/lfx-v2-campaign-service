@@ -6696,6 +6696,19 @@ otherwise one `UpdateCampaignBidStrategy` (unconfirmed → `unconfirmedBidStrate
 the plan is unconfirmed (503), so a mask Google accepts without switching is never reported as written.
 Nothing is persisted.
 
+**Google Ads location change (C18 / G30, #1060).** `googleads_locations.go` makes `GoogleAdsDispatcher`
+a `service.GoogleLocationsReader` and `service.GoogleLocationsWriter`, with the bid strategy lever's
+guards and order (`googleAdsLocationsClient`, `googleAdsCampaignCreatedHere`, the campaign read).
+`WriteGoogleLocations` refuses (400) while `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` is not exactly `"true"`;
+refuses (409) a campaign without creation evidence, REMOVED, with no reported status or channel,
+Demand Gen (locations on its ad groups) or another channel; reads the location criteria
+(`ListCampaignLocations`) and plans with `googleads.PlanLocationChange` (400 for the create path's geo
+rules or a change leaving no location). No change sends nothing; otherwise one
+`UpdateCampaignLocations` and a re-read, which must show exactly the planned sets or the outcome is
+unconfirmed (503). Nothing is persisted, so the row's recorded geo criterion ids (the Display
+activation gate's evidence) go stale; an edit never leaves no location, so the gate's answer can only
+err towards refusing a campaign created untargeted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has

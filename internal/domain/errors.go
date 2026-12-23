@@ -768,6 +768,21 @@ var (
 	// by reads before any write; 409.
 	ErrGoogleHeldAdsLeaveNoKeywords = errors.New("the deliberately paused ads leave no ad group with both an ad and a keyword")
 
+	// ErrGoogleLocationsUnsupported indicates the campaign's platform has no location read or
+	// change (C18, #1060: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrGoogleLocationsUnsupported = errors.New("location changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleLocationsRejected indicates a requested location change was refused and the
+	// campaign was NOT changed: by the deployment gate, by the create path's geo rules, because it
+	// would leave the campaign with no location, or by Google's definite refusal. Mapped to 400.
+	ErrGoogleLocationsRejected = errors.New("the requested locations were rejected")
+
+	// ErrGoogleLocationsUnwritable indicates the campaign's locations cannot be changed through
+	// this service and were NOT changed: it was adopted, is removed, is Demand Gen (locations on
+	// the ad group), is a channel the create path does not make, or Google did not report what
+	// the change needs. Mapped to 409.
+	ErrGoogleLocationsUnwritable = errors.New("the campaign's locations could not be changed")
+
 	// ErrConversionsByActionUnsupported indicates the campaign's platform has no conversions by
 	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")

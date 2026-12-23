@@ -4919,6 +4919,20 @@ Display, `maximize-conversion-value` with and without a target ROAS) and confirm
 the new strategy. The dispatcher re-reads after every write, so a leaf mask Google accepts without
 switching is reported as unconfirmed, not as written.
 
+## Location read and change (`location_update.go`, C18 / G30, #1060)
+
+`ListCampaignLocations` reads the campaign's LOCATION and PROXIMITY criteria (not REMOVED) and
+re-checks every row: this campaign, a canonical criterion id, a `geoTargetConstants/{id}`, no location
+twice. `PlanLocationChange` runs `validateGeoPlan` for the channel's create kind (country codes or
+constant ids, 500 per list, no place both targeted and excluded), keeps the current exclusions when
+none are given, refuses Demand Gen and a result with no targeted location and no radius target, and
+diffs against the read: a gone location or one changing polarity is removed, a new one created.
+`UpdateCampaignLocations` sends every remove, then every create, in ONE atomic `campaignCriteria:mutate`
+(sent once, `sendNegativeEdit`'s outcome markers; a definite 400 wraps `ErrLocationsRefused`).
+Languages, proximity and the geo target type setting are never touched. Not probed live: the probe
+must confirm a remove and a create in one request, the criterion id of a created location, and a
+polarity flip (remove then create of the same place) in one request.
+
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 
 `ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED
