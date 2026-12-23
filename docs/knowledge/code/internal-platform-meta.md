@@ -25,10 +25,13 @@ objective->parameter mapping (awareness/traffic/engagement/leads/conversions),
 placement/promoted-object building, and UTM URL construction that preserves any
 URL fragment.
 
-The `leads` objective has two paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
+The `leads` objective has three paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
 #550 gap 8, `lead_forms.go`) it is a real lead ad: OUTCOME_LEADS, a LEAD_GENERATION ad set with
 destination ON_AD and a page_id promoted object, and every creative's button opens the form — see
-`CampaignInput.LeadFormID` under "Delivery options" below. Without a form it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
+`CampaignInput.LeadFormID` under "Delivery options" below. With `CampaignInput.ConversionEvent` and
+`PixelID` (#1134, `website_leads.go`) it is a website leads campaign: OUTCOME_LEADS, an
+OFFSITE_CONVERSIONS ad set with destination WEBSITE and a pixel promoted object — see "Website leads"
+below. With neither it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
 contract (`campaign.constants.ts` maps leads -> LEAD_GENERATION with a page_id promoted object,
 which needs a form on every creative) and runs a WEBSITE-TRAFFIC campaign: OUTCOME_TRAFFIC
 optimizing for LINK_CLICKS to the registration (lead-capture) URL, with no promoted object.
@@ -1369,7 +1372,9 @@ SUBMIT_APPLICATION and SUBSCRIBE. `CheckWebsiteLeads` refuses the event with a l
 usable `PixelID`, before any request. A cost cap is allowed; a manual link-click bid, an
 `OptimizationGoal` and an `AttributionSetting` are refused. The event is recorded in
 `CampaignResult.ConversionEvent`, so the conversions metrics read counts it. The dispatcher gates it
-behind `META_WEBSITE_LEADS_ENABLED` (default off) and not `META_CONVERSION_EVENT_ENABLED`. Without an
+behind `META_WEBSITE_LEADS_ENABLED` (default off) and not `META_CONVERSION_EVENT_ENABLED`, and
+`service.MetaMarketingOpsInputs` puts its `pixelId` behind `global_marketing_ops` (the shared account
+lists every foundation's pixels); the conversions objective's `pixelId` is not gated. Without an
 event every leads request is as before. Not verified live: the ad set payload, and which events Meta
 takes for OUTCOME_LEADS (its developer pages do not list them).
 

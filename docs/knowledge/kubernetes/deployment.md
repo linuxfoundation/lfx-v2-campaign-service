@@ -132,7 +132,8 @@ any job exists. Neither names an account resource, so neither is behind `global_
 `META_WEBSITE_LEADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1134), for
 `metaConfig.conversionEvent` on the `leads` objective, which with a `pixelId` makes an `OUTCOME_LEADS`
 campaign optimizing for the event on the website. It is the only flag for the event on `leads`;
-`META_CONVERSION_EVENT_ENABLED` covers only the conversions objective.
+`META_CONVERSION_EVENT_ENABLED` covers only the conversions objective. The `pixelId` of such a create
+needs `global_marketing_ops`.
 
 `META_OPTIMIZATION_GOAL_ENABLED` is the same kind of gate, defaulting to `"false"` (#550): it opts
 a cluster in to `metaConfig.optimizationGoal` (`LANDING_PAGE_VIEWS` instead of `LINK_CLICKS` on a

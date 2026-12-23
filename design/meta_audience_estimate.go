@@ -49,7 +49,8 @@ func metaAdsAudienceEstimateMethod() {
 			"optimizationGoal, pixelId, conversionEvent, leadFormId, specialAdCategories, specialAdCategoryCountries and " +
 			"brandSafety. The EU DSA disclosures are not required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is " +
 			"\"true\". Gated on campaign_manager of {project_id}, like the create; targeting.customAudiences, " +
-			"targeting.excludedCustomAudiences, leadFormId and brandSafety.excludedPublisherListIds also need " +
+			"targeting.excludedCustomAudiences, leadFormId, brandSafety.excludedPublisherListIds and the pixelId of " +
+			"a leads objective with a conversionEvent also need " +
 			"global_marketing_ops, as on the create (403 without it, 503 when the role cannot be checked). Credentials " +
 			"resolve as for a create. 503 when Meta's answer is not usable. POST only because the targeting is a nested " +
 			"body: a pure read, nothing is persisted and nothing is written to Meta.")

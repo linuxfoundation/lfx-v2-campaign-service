@@ -1001,7 +1001,8 @@ openssl rand -base64 32
   event on `leads`; `META_CONVERSION_EVENT_ENABLED` covers only the
   conversions objective. Only the exact value `true` enables it; anything
   else fails closed, and a create carrying the event on `leads` is refused
-  with a 400 before any job exists. The chart sets it to `"false"`; enable it
+  with a 400 before any job exists. The `pixelId` of such a create needs
+  `global_marketing_ops`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
 - `META_OPTIMIZATION_GOAL_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.optimizationGoal` (#550):

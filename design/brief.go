@@ -3599,9 +3599,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"foundation shares, and a metaConfig.leadFormId (any value but null or \"\") names an Instant Form of " +
 			"the connection's Page, the shared LF Page for every project without its own connection, and a " +
 			"non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared " +
-			"ad account (#835); each " +
+			"ad account (#835), and a metaConfig.pixelId (any value but null or \"\") on the leads objective with a " +
+			"conversionEvent names a pixel of that account (#1134); each " +
 			"requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); " +
-			"age, gender and advantageAudience are not gated. " +
+			"age, gender, advantageAudience and the conversions objective's pixelId are not gated. " +
 			"An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not " +
 			"\"true\" on the deployment, is a synchronous 400 \"invalid campaign config: " +
 			"metaConfig.targeting...\"; a block that sets only targeting.locales, targeting.devicePlatforms, " +

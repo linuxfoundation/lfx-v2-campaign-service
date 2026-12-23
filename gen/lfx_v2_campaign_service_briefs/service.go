@@ -357,17 +357,19 @@ type Service interface {
 	// metaConfig.leadFormId (any value but null or "") names an Instant Form of
 	// the connection's Page, the shared LF Page for every project without its own
 	// connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds
-	// names Publisher Block Lists of the shared ad account (#835); each requires
+	// names Publisher Block Lists of the shared ad account (#835), and a
+	// metaConfig.pixelId (any value but null or "") on the leads objective with a
+	// conversionEvent names a pixel of that account (#1134); each requires
 	// global_marketing_ops on this project (403 naming them, 503 when the check
-	// cannot be made); age, gender and advantageAudience are not gated. An invalid
-	// metaConfig.targeting, or any targeting block while
-	// META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
-	// synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block
-	// that sets only targeting.locales, targeting.devicePlatforms,
-	// targeting.interests, targeting.regions, targeting.cities,
-	// targeting.behaviors, targeting.workPositions, targeting.userOs,
-	// targeting.zips, targeting.excludedRegions, targeting.excludedCities,
-	// targeting.cityRadius or targeting.narrow needs
+	// cannot be made); age, gender, advantageAudience and the conversions
+	// objective's pixelId are not gated. An invalid metaConfig.targeting, or any
+	// targeting block while META_AUDIENCE_TARGETING_ENABLED is not "true" on the
+	// deployment, is a synchronous 400 "invalid campaign config:
+	// metaConfig.targeting..."; a block that sets only targeting.locales,
+	// targeting.devicePlatforms, targeting.interests, targeting.regions,
+	// targeting.cities, targeting.behaviors, targeting.workPositions,
+	// targeting.userOs, targeting.zips, targeting.excludedRegions,
+	// targeting.excludedCities, targeting.cityRadius or targeting.narrow needs
 	// META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED,
 	// META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED,
 	// META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or

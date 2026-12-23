@@ -224,6 +224,7 @@ func TestBriefService_CreateCampaigns_SharedAccountInputsNeedMarketingOps(t *tes
 	metaAudiences := map[string]any{"metaConfig": map[string]any{"targeting": map[string]any{
 		"ageMin": 25, "customAudiences": []any{"111"}, "excludedCustomAudiences": []any{"222"}}}}
 	metaLeadForm := map[string]any{"metaConfig": map[string]any{"objective": "leads", "leadFormId": "1234567890"}}
+	metaWebsiteLeads := map[string]any{"metaConfig": map[string]any{"objective": "leads", "conversionEvent": "LEAD", "pixelId": "1234567890"}}
 	metaAgeOnly := map[string]any{"metaConfig": map[string]any{"targeting": map[string]any{"ageMin": 25, "genders": []any{"male"}}}}
 	googleAndMeta := map[string]any{
 		"googleAdsConfig": map[string]any{"channel": "search", "conversionActions": []any{"customers/1/conversionActions/2"}},
@@ -275,6 +276,10 @@ func TestBriefService_CreateCampaigns_SharedAccountInputsNeedMarketingOps(t *tes
 		{"marketing ops may send meta audiences", []string{"meta-ads"}, metaAudiences, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
 		{"a meta lead form is checked", []string{"meta-ads"}, metaLeadForm, &fakeMarketingOps{}, testActor, "403", 1, "leadFormId"},
 		{"marketing ops may send a meta lead form", []string{"meta-ads"}, metaLeadForm, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
+		{"a website leads pixel is checked", []string{"meta-ads"}, metaWebsiteLeads, &fakeMarketingOps{}, testActor, "403", 1, "pixelId"},
+		{"marketing ops may send a website leads pixel", []string{"meta-ads"}, metaWebsiteLeads, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
+		{"a failed check on a website leads pixel is unavailable", []string{"meta-ads"}, metaWebsiteLeads,
+			&fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, testActor, "503", 1, ""},
 		{"meta age and gender are not checked", []string{"meta-ads"}, metaAgeOnly, &fakeMarketingOps{}, testActor, "", 0, ""},
 		{"a failed check on meta audiences is unavailable", []string{"meta-ads"}, metaAudiences,
 			&fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, testActor, "503", 1, ""},
@@ -427,6 +432,26 @@ func TestMetaMarketingOpsInputs_CaseVariantThenNullLeadForm(t *testing.T) {
 	} {
 		if got := MetaMarketingOpsInputs(json.RawMessage(cfg)); len(got) != 0 {
 			t.Errorf("MetaMarketingOpsInputs(%s) = %v, want none", cfg, got)
+		}
+	}
+}
+
+// TestMetaMarketingOpsInputs_WebsiteLeadsPixel (#1134): a pixel names a resource of the shared Meta
+// ad account, and is gated on a website leads campaign only; the conversions objective is unchanged.
+func TestMetaMarketingOpsInputs_WebsiteLeadsPixel(t *testing.T) {
+	for cfg, want := range map[string]string{
+		`{"metaConfig":{"objective":"leads","conversionEvent":"LEAD","pixelId":"111"}}`:                  "pixelId",
+		`{"metaConfig":{"objective":" LEADS ","conversionEvent":"lead","pixelId":111}}`:                  "pixelId",
+		`{"metaConfig":{"objective":"leads","conversionEvent":"LEAD","PixelId":"111","pixelId":null}}`:   "pixelId",
+		`{"metaConfig":{"Objective":"leads","objective":null,"conversionEvent":"LEAD","pixelId":"111"}}`: "pixelId",
+		`{"metaConfig":{"objective":"leads","conversionEvent":"LEAD","leadFormId":"5","pixelId":"111"}}`: "leadFormId,pixelId",
+		`{"metaConfig":{"objective":"leads","conversionEvent":"LEAD","pixelId":""}}`:                     "",
+		`{"metaConfig":{"objective":"leads","conversionEvent":" ","pixelId":"111"}}`:                     "",
+		`{"metaConfig":{"objective":"leads","pixelId":"111"}}`:                                           "",
+		`{"metaConfig":{"objective":"conversions","conversionEvent":"LEAD","pixelId":"111"}}`:            "",
+	} {
+		if got := strings.Join(MetaMarketingOpsInputs(json.RawMessage(cfg)), ","); got != want {
+			t.Errorf("MetaMarketingOpsInputs(%s) = %q, want %q", cfg, got, want)
 		}
 	}
 }
