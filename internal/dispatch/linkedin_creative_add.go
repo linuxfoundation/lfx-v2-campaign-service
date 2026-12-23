@@ -33,10 +33,11 @@ var _ service.LinkedInCreativeAdder = (*LinkedInDispatcher)(nil)
 //     (ErrLinkedInCreativeAddUnfit, 409, for text, carousel, document, boost or an unreadable
 //     snapshot). A lead gen create's form and button are rebuilt from it (linkedinLeadGen, with the
 //     new variant, so a call to action on it is refused as the create refuses one).
-//  3. The new creative's request shape: the video gate and asset-id shapes
+//  3. The new creative's request shape: the video and thumbnail (#1059) gates and asset-id shapes
 //     (checkLinkedInVideoVariants), the brief's registration URL, and the copy, image and name
 //     rules of the create (linkedin.ValidateCreativeAdd), all ErrLinkedInCreativeAddInvalid (400).
-//  4. A stored image or video is resolved for THIS brief and checked (resolveLinkedInImages).
+//  4. A stored image, video or video thumbnail (#1059) is resolved for THIS brief and checked
+//     (resolveLinkedInImages).
 //  5. Credentials, provenance (verifyLinkedInAccountMatch) and the connection's org (the dark post's
 //     author).
 //  6. The campaign is READ (GetCampaignSettings): it must be under the connection's account and
@@ -253,7 +254,8 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 }
 
 // linkedInAddImageWait and linkedInAddVideoWait bound the add's media processing waits. With the
-// uploads they must leave linkedin.CreativeAddWriteReserve of creativeAddCallTimeout for the writes.
+// uploads (a video's thumbnail PUT, #1059, included: it runs before finalizeUpload, outside the
+// wait) they must leave linkedin.CreativeAddWriteReserve of creativeAddCallTimeout for the writes.
 const (
 	linkedInAddImageWait = 25 * time.Second
 	linkedInAddVideoWait = 35 * time.Second

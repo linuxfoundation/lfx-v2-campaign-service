@@ -65,8 +65,8 @@ func (o *Orchestrator) AddLinkedInCreative(ctx context.Context, projectID string
 	return res, nil
 }
 
-// creativeAddCallTimeout bounds the SYNCHRONOUS add on the request goroutine: reads, an upload and
-// its processing wait (the dispatcher's linkedInAddImageWait / linkedInAddVideoWait), then up to
+// creativeAddCallTimeout bounds the SYNCHRONOUS add on the request goroutine: reads, the uploads (a
+// video and its thumbnail, #1059) and the processing wait (the dispatcher's linkedInAddImageWait / linkedInAddVideoWait), then up to
 // three single-send writes. Stated as a relationship, like toggleCallTimeout: a replace then runs
 // the creative status lever under toggleCallTimeout, and the two together must stay under
 // constants.DefaultWriteTimeout so the caller still receives the answer.

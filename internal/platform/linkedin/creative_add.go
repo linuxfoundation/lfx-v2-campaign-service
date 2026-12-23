@@ -112,8 +112,9 @@ var ErrCreativeAddInvalid = errors.New("linkedin: the new creative is not valid"
 
 // ValidateCreativeAdd checks in before any request, with the create's rules for one variant: the
 // copy survives normalisation, the image or video is the campaign's kind and was supplied, the call
-// to action is a label (and absent on lead gen, whose button is the form's), and the name does not
-// repeat the default another variant would take. Every refusal wraps ErrCreativeAddInvalid and a
+// to action is a label (and absent on lead gen, whose button is the form's), the name does not
+// repeat the default another variant would take, and a named video thumbnail (#1059) has a video
+// and was supplied as a PNG or JPEG LinkedIn accepts. Every refusal wraps ErrCreativeAddInvalid and a
 // domain.PreflightRefusal whose message is safe to show.
 func ValidateCreativeAdd(in CreativeAddInput) error {
 	if ValidateCampaignID(in.CampaignID) != nil {

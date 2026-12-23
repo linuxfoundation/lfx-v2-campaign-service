@@ -36,6 +36,7 @@ type liAddAPI struct {
 	mutations      []string
 	url            string
 	thumbPuts      []string // the media-type-family of each thumbnail PUT (#1059)
+	initBodies     []string // each initializeUpload body (#1059)
 }
 
 func (a *liAddAPI) start(t *testing.T) string {
@@ -58,6 +59,7 @@ func (a *liAddAPI) start(t *testing.T) string {
 		case r.Method == http.MethodGet && strings.HasPrefix(p, "/images/"), r.Method == http.MethodGet && strings.HasPrefix(p, "/videos/"):
 			_, _ = io.WriteString(w, `{"status":"AVAILABLE"}`)
 		case r.Method == http.MethodPost && p == "/videos" && r.URL.Query().Get("action") == "initializeUpload":
+			a.initBodies = append(a.initBodies, string(body))
 			thumb := ""
 			if strings.Contains(string(body), `"uploadThumbnail":true`) {
 				thumb = `"thumbnailUploadUrl":"` + a.url + `/dms-uploads/THUMB/1?sig=t",`
