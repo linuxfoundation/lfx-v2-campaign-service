@@ -33,6 +33,8 @@ type gAdTextFake struct {
 	mutateCode  int
 	applyWrites bool
 	requests    int
+	// failReadAfterMutate answers the ad read with a 500 once a mutate was accepted.
+	failReadAfterMutate bool
 }
 
 func newGAdTextFake(adType string, member map[string]any) *gAdTextFake {
@@ -104,6 +106,11 @@ func (f *gAdTextFake) serve(t *testing.T) *GoogleAdsDispatcher {
 			}
 			_, _ = io.WriteString(w, `{"results":[{"resourceName":"`+name+`"}]}`)
 		case strings.Contains(string(body), "FROM ad_group_ad"):
+			if f.failReadAfterMutate && len(f.mutates) > 0 {
+				w.WriteHeader(http.StatusInternalServerError)
+				_, _ = io.WriteString(w, `{"error":{"code":500,"status":"INTERNAL"}}`)
+				return
+			}
 			if !f.found {
 				_, _ = io.WriteString(w, `{"results":[]}`)
 				return
@@ -299,5 +306,12 @@ func TestWriteGoogleAdText_AmbiguousOutcomesAreUnconfirmed(t *testing.T) {
 	_, err := f.serve(t).WriteGoogleAdText(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(), change)
 	if !errors.As(err, &u) || !u.Unconfirmed() || errors.Is(err, domain.ErrGoogleAdTextRejected) {
 		t.Fatalf("5xx: err = %v, want unconfirmed", err)
+	}
+	// An acknowledged mutate whose re-read fails.
+	f = newGAdTextFake(googleads.AdTypeResponsiveSearch, searchAdMember())
+	f.failReadAfterMutate = true
+	_, err = f.serve(t).WriteGoogleAdText(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(), change)
+	if !errors.As(err, &u) || !u.Unconfirmed() || errors.Is(err, domain.ErrGoogleAdTextRejected) {
+		t.Fatalf("failed re-read: err = %v, want unconfirmed", err)
 	}
 }
