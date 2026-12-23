@@ -137,6 +137,13 @@ const (
 	// checked against Ads Manager.
 	EnvRedditConversionsMetricsEnabled = "REDDIT_CONVERSIONS_METRICS_ENABLED"
 
+	// EnvMetaExtendedMetricsEnabled opts a deployment IN to the extended Meta metrics read (#987): the
+	// same Insights request also asks for reach, frequency and actions, reported as reach, frequency,
+	// landing_page_views and, for a campaign created with an instant form, leads. Only the exact value
+	// "true" enables it; anything else keeps the request and response as before. Read-only, but the
+	// action types have not been read against a live account.
+	EnvMetaExtendedMetricsEnabled = "META_EXTENDED_METRICS_ENABLED"
+
 	// EnvRedditExtendedMetricsEnabled opts a deployment IN to the extended Reddit metrics read
 	// (#868): the report also requests REACH, FREQUENCY, ENGAGED_CLICK, VIDEO_STARTED,
 	// VIDEO_WATCHED_3_SECONDS and VIDEO_WATCHED_25/50/75/100_PERCENT and reports them as
