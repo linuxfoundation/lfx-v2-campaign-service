@@ -1454,7 +1454,7 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateCampaignTargetingBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:101282230\"\n      ],\n      \"reddit_targeting\": {\n         \"communities\": [\n            \"kubernetes\",\n            \"golang\"\n         ],\n         \"geolocations\": [\n            \"US\",\n            \"CA\"\n         ]\n      },\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:101282230\"\n      ],\n      \"meta_targeting\": {\n         \"age_min\": 25,\n         \"countries\": [\n            \"US\",\n            \"CA\"\n         ],\n         \"interests\": [\n            \"6003107902433\"\n         ]\n      },\n      \"reddit_targeting\": {\n         \"communities\": [\n            \"kubernetes\",\n            \"golang\"\n         ],\n         \"geolocations\": [\n            \"US\",\n            \"CA\"\n         ]\n      },\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }'")
 		}
 		if body.Targeting != nil {
 			if err2 := validateLinkedinTargetingUpdateRequestBody(body.Targeting, "body.targeting"); err2 != nil {
@@ -1469,6 +1469,11 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 		}
 		if body.RedditTargeting != nil {
 			if err2 := validateRedditTargetingUpdateRequestBody(body.RedditTargeting, "body.reddit_targeting"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if body.MetaTargeting != nil {
+			if err2 := validateMetaTargetingUpdateRequestBody(body.MetaTargeting, "body.meta_targeting"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -1543,6 +1548,9 @@ func BuildUpdateCampaignTargetingPayload(lfxV2CampaignServiceBriefsUpdateCampaig
 	}
 	if body.RedditTargeting != nil {
 		v.RedditTargeting = marshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTargetingUpdate(body.RedditTargeting)
+	}
+	if body.MetaTargeting != nil {
+		v.MetaTargeting = marshalMetaTargetingUpdateRequestBodyToLfxv2campaignservicebriefsMetaTargetingUpdate(body.MetaTargeting)
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID

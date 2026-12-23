@@ -2995,12 +2995,16 @@ Since #903 it also takes `reddit_targeting` for Reddit rows (`targetingPayloadSh
 `targeting` plus `geo_targets`, or `reddit_targeting`, never both; `reddit_targeting` on a non-Reddit
 row → 400), passed on as `TargetingChange.Reddit`; an adapter refusal carrying
 `TargetingUnwritableReason` is a 409 in the adapter's own words.
+Since #981 it also takes `meta_targeting` for Meta rows: exactly one of the three shapes (else 400),
+`meta_targeting` on a non-Meta row → 400, passed on as `TargetingChange.Meta`.
+`MetaTargetingUpdateMarketingOpsInputs` is its own `global_marketing_ops` check, before the row is loaded,
+when either custom audience list is named, an empty list included.
 Since #912 `GetCampaignTargeting` also reads Reddit rows: a readback with `Reddit` set renders through
 `redditTargetingReadbackResult` (`reddit_targeting` only, each member's `*_editable`; `editable` and
 its reason are the dispatcher's, true when any member is; the row-status check
 `rowTargetingNotEditable` makes every member not editable). A Reddit row skips the
 global_marketing_ops check, because `UpdateCampaignTargeting` applies none to `reddit_targeting` (its
-only check is `TargetingUpdateMarketingOpsInputs`, over LinkedIn's `targeting`).
+checks are over LinkedIn's `targeting` and Meta's custom audience lists).
 `geo_targets`, `location_facet` and `targeting` are optional in the schema since then, and a LinkedIn
 response is byte-identical (`TestGetCampaignTargeting_LinkedInResponseBytesUnchanged`).
 `targetingReadError` maps an adapter refusal carrying `TargetingRejectedReason` to 400 and

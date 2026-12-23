@@ -61,60 +61,18 @@ func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, pl
 	if !metaScheduleUpdateEnabled() {
 		return metaScheduleRefused(errMetaScheduleUpdateDisabled, errors.New("deployment gate off"), domain.ErrScheduleRejected)
 	}
-	created := metaCreationAccountID(campaign)
-	if created == "" {
-		return fmt.Errorf("write meta campaign schedule: campaign %s does not record which ad account it was created under, so its ad set cannot be resolved against any account: %w",
-			campaign.PlatformCampaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
-	}
-	adSetID := strings.TrimSpace(metaAdSetID(campaign))
-	if adSetID == "" {
-		return metaScheduleRefused("this campaign records no ad set created here (it was adopted or never fully created); change its end date in Meta Ads Manager",
-			fmt.Errorf("campaign %s records no ad set", campaign.PlatformCampaignID), domain.ErrScheduleUnwritable)
-	}
-	if err := meta.ValidateAdSetID(adSetID); err != nil {
-		return metaScheduleRefused("the ad set id recorded for this campaign cannot be used to address Meta; change its end date in Meta Ads Manager",
-			err, domain.ErrScheduleUnwritable)
-	}
 	newEnd, err := meta.AdSetEndTime(change.EndDate)
 	if err != nil {
 		return metaScheduleRefused("end_date must be a calendar date, YYYY-MM-DD", err, domain.ErrScheduleRejected)
 	}
-
-	res, creds, err := d.resolveMetaCredentials(ctx, projectID, platform, d.creds.existingResolver(created))
+	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, "write meta campaign schedule", "end date",
+		func(reason string, cause error) error {
+			return metaScheduleRefused(reason, cause, domain.ErrScheduleUnwritable)
+		})
 	if err != nil {
 		return err
 	}
-	accountID, err := requireMetaAccountID(res, projectID)
-	if err != nil {
-		return fmt.Errorf("write meta campaign schedule: %w", err)
-	}
-	// Shape before any request: verifyMetaAccountMatch reads a malformed current id as "unknown" and
-	// proceeds (see WriteBid).
-	if verr := meta.ValidateAccountID(accountID); verr != nil {
-		return res.systemScoped(fmt.Errorf("%w: %w: write meta campaign schedule: the connection's ad account id cannot address a meta request: %w",
-			domain.ErrConnectionNotUsable, domain.ErrProviderConfigInvalid, verr))
-	}
-	if err := verifyMetaAccountMatch("write meta campaign schedule", campaign, accountID); err != nil {
-		return err
-	}
-	client := d.cachedMetaClient(projectID, platform, res, creds)
-
-	settings, err := client.GetCampaignSettings(ctx, campaign.PlatformCampaignID, adSetID)
-	if err != nil {
-		if errors.Is(err, meta.ErrAdSetNotInCampaign) {
-			return metaScheduleRefused("the ad set recorded for this campaign is not reported under it on Meta; change the end date in Meta Ads Manager",
-				err, domain.ErrScheduleUnwritable)
-		}
-		return fmt.Errorf("write meta campaign schedule: read campaign: %w", err)
-	}
-	if settings.AccountID != created {
-		return fmt.Errorf("write meta campaign schedule: campaign %s is reported under ad account %s, not the account %s it was created under: %w",
-			campaign.PlatformCampaignID, settings.AccountID, created, domain.ErrCampaignAccountMismatch)
-	}
-	if settings.AdSet == nil {
-		return metaScheduleRefused("Meta does not report the ad set recorded for this campaign, so there is no end date to change",
-			fmt.Errorf("ad set %s not reported", adSetID), domain.ErrScheduleUnwritable)
-	}
+	settings := target.settings
 	currentEnd, err := metaAdSetEnd(settings.AdSet)
 	if err != nil {
 		return err
@@ -128,7 +86,7 @@ func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, pl
 		return err
 	}
 
-	if err := client.UpdateAdSetEndDate(ctx, adSetID, change.EndDate); err != nil {
+	if err := target.client.UpdateAdSetEndDate(ctx, target.adSetID, change.EndDate); err != nil {
 		werr := fmt.Errorf("write meta campaign schedule for campaign %s: %w", campaign.PlatformCampaignID, err)
 		switch {
 		case meta.ClassifyAdSetWrite(err) == meta.AdSetWriteUnconfirmed:
@@ -163,23 +121,8 @@ func metaAdSetEnd(as *meta.AdSetSettings) (*time.Time, error) {
 
 // metaScheduleGuards applies the campaign-state and date rules of WriteSchedule, in order.
 func metaScheduleGuards(settings *meta.CampaignSettings, now time.Time, currentEnd *time.Time, newEnd time.Time) error {
-	// BOTH statuses: an ad set can be archived or deleted under a campaign that is neither.
-	for _, o := range []struct {
-		what   string
-		status *string
-	}{{"campaign", settings.Status}, {"ad set", settings.AdSet.Status}} {
-		status := ""
-		if o.status != nil {
-			status = strings.ToUpper(strings.TrimSpace(*o.status))
-		}
-		switch status {
-		case "":
-			return metaScheduleRefused("Meta did not report the "+o.what+"'s status, so its end date cannot be changed safely",
-				fmt.Errorf("campaign %s: %s reported no status", settings.CampaignID, o.what), domain.ErrScheduleUnwritable)
-		case "DELETED", "ARCHIVED":
-			return metaScheduleRefused("the "+o.what+" is deleted or archived on Meta, so its end date cannot be changed",
-				fmt.Errorf("campaign %s: %s is %s", settings.CampaignID, o.what, status), domain.ErrScheduleUnwritable)
-		}
+	if reason, cause := metaClosedStatus(settings, "end date"); reason != "" {
+		return metaScheduleRefused(reason, cause, domain.ErrScheduleUnwritable)
 	}
 	start := parseSettingsTimestamp(settings.AdSet.StartTime, metaGraphTimeLayout, time.RFC3339)
 	if start == nil {

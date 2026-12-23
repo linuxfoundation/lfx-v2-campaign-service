@@ -4010,7 +4010,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 
 	Method("update-campaign-targeting", func() {
 		Description("REPLACE a campaign's AUDIENCE TARGETING on its ad platform after create (#666), then record " +
-			"it on the row's config snapshot. LinkedIn and Reddit (#903, see REDDIT below) only: a campaign on any other platform is refused with 400. " +
+			"it on the row's config snapshot. LinkedIn, Reddit (#903, see REDDIT below) and Meta (#981, see META below) only: a campaign on any other platform is refused with 400. " +
 			"A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY invariant: nothing is recorded " +
 			"before LinkedIn confirms; a failed row write after that answers 500 with LinkedIn holding the new " +
 			"targeting, and re-sending the same request reconciles it. " +
@@ -4063,7 +4063,24 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"omitted (nil) one as null, which is read as absent. 503: a write unconfirmed, or any failure after a write was applied (partially applied; verify in Reddit " +
 			"Ads Manager before retrying). Values every ad group already holds are recorded without a write. On success the " +
 			"row's config snapshot records them in redditConfig's keys (subreddits, interests, geoTargets and " +
-			"subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets).")
+			"subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets). " +
+			"META (#981): send meta_targeting INSTEAD of the other platforms' members (mixing them is 400). It changes the one ad set " +
+			"the create recorded. Each named member REPLACES that member; an absent one is left as Meta holds it; an empty list " +
+			"clears it. Meta replaces an ad set's whole targeting on every update, so the ad set is read first and every other " +
+			"member (placements, devices, operating systems, brand safety, anything set in Ads Manager) is sent back as read, in one " +
+			"POST /{ad_set_id} of targeting only, never retried in-call. Meta may restart the ad set's learning phase after an audience change. " +
+			"custom_audiences and excluded_custom_audiences require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED, " +
+			"off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts " +
+			"who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the " +
+			"rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without " +
+			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, or Meta's definite refusal. 409: the row " +
+			"does not record its ad account or an ad set (adopted), or records an ad set id that cannot address a Meta request; another ad " +
+			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +
+			"ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting " +
+			"narrowed in Ads Manager; when countries, regions or cities are named, locations of a kind this service does not send; a " +
+			"targeting that cannot be read, or changed on Meta during the checks. 503: a read failed (nothing " +
+			"changed) or the write is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the ad set already has is " +
+			"recorded without a write. On success the row's config snapshot records the members in metaConfig's keys (targeting and geoTargets).")
 		Payload(func() {
 			bearerToken()
 			xSyncAttr()
@@ -4082,6 +4099,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 				Example([]string{"urn:li:geo:103644278", "urn:li:geo:101282230"})
 			})
 			Attribute("reddit_targeting", RedditTargetingUpdate, "REDDIT ONLY (#903): the audience members to replace on a Reddit campaign's ad groups. Send it INSTEAD of targeting and geo_targets.")
+			Attribute("meta_targeting", MetaTargetingUpdate, "META ONLY (#981): the audience members to replace on a Meta campaign's ad set. Send it INSTEAD of targeting and geo_targets.")
 			Required("project_id", "brief_id", "campaign_id")
 		})
 		Result(Campaign)
