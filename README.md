@@ -1298,6 +1298,13 @@ openssl rand -base64 32
   (`app.environment.LINKEDIN_ADS_VIDEO_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the live probe passes,
   including a measurement of real processing time for a 20-30 MiB MP4.
+- `LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.variants[].thumbnailAssetId` (#1044), a
+  stored PNG or JPEG (at most 2,000,000 bytes) uploaded as the thumbnail of
+  the variant's video. Only the exact value `true` enables it; anything else
+  fails closed, and a create naming one is refused with a 400 before a job
+  exists. Without one, a video is uploaded exactly as before. The chart sets
+  it to `"false"` (`app.environment.LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED.value`).
 - `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.variants[].callToAction` (#588), the
   dark post's call-to-action button. Only the exact value `true` enables it;
