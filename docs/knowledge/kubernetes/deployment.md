@@ -285,6 +285,10 @@ Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`),
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
 exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
 
+`GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
+(affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
+`"true"` enables it; off, they are refused before anything upstream exists.
+
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` defaults to `"false"` (C9, #1006) and gates manual CPC on a
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.

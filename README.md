@@ -1198,6 +1198,14 @@ openssl rand -base64 32
   Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)
+  and custom (`customers/{id}/customAudiences/{id}`) segments in a Search
+  create's `audienceSegments` and `adGroups[].audienceSegments` (C26, #1091),
+  observed on the ad group like user lists. Only the exact value `true`
+  enables it; anything else refuses them before the budget. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay once the probe on #1091 passes.
 - `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `biddingStrategy: "manual-cpc"` on a Display create (C9,
   #1006), with a required `cpcBid` (or `displayAdGroups[].cpcBid` per group)

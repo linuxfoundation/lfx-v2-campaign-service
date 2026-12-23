@@ -1387,6 +1387,14 @@ app:
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to affinity, in-market and custom segments on Search (C26,
+    # #1091): userInterests and customAudiences resource names in googleAdsConfig.audienceSegments
+    # and adGroups[].audienceSegments, observed on the ad group like user lists. Off until a
+    # validateOnly probe accepts them; while off, they are refused before anything upstream
+    # exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to manual CPC on a Display create (C9, #1006):
     # googleAdsConfig.biddingStrategy "manual-cpc" with a REQUIRED cpcBid (or
     # displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Off

@@ -1427,6 +1427,11 @@ and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrat
 Gen takes a target ROAS (sent as the standalone `targetRoas`); off, the client refuses it as before.
 `googleads_dg_target_roas_test.go` pins create and live change with the flag on and off.
 
+`GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (C26, #1091; `googleAdsSearchSegmentsEnabled`) is passed to
+the client as `CampaignInput.SearchSegments`, whose preflight refuses `userInterests` and
+`customAudiences` names in a Search `audienceSegments` (and `adGroups[].audienceSegments`) unless
+it is exactly `"true"`. No new config field: `googleads_search_segments_test.go` pins both states.
+
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (C9, #1006; `googleAdsDisplayManualCPCEnabled`) is not a
 `Dispatch` refusal: it is passed to the client as `CampaignInput.DisplayManualCPC`, whose preflight
 refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. Each

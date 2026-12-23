@@ -1147,6 +1147,13 @@ to cascade to" branches above.
 
 ## Keyword + audience targeting (GA-4)
 
+**Search segments (C26, #1091).** Behind `CampaignInput.SearchSegments`
+(GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED, off by default), `validateSearchAudienceSegments` also admits
+`customers/{id}/userInterests/{id}` (affinity, in-market) and `customers/{id}/customAudiences/{id}`
+in a Search ad group's `AudienceSegments` (and each `AdGroups` entry's), and `searchAudienceArm`
+sends each as a `userInterest` or `customAudience` arm of `adGroupCriterionCreate`, observed like
+user lists. Off, the refusals are as before and name the flag. Not probed; see #1091.
+
 `createAdGroupTargeting` (in `targeting.go`) attaches positive Search
 keywords and/or existing audience segments to the ad group `createAdGroupAndAd`
 just built, as a SINGLE `adGroupCriteria:mutate` call carrying one operation
@@ -1171,24 +1178,20 @@ matchType+text) are deduped rather than rejected.
 **Audience segments** are EXISTING Google Ads audience resource names — this
 client does not create audiences. This section is the SEARCH ad group's; Display attaches
 the same field, plus three more segment kinds, as TARGETING criteria through its own path
-(see "Display campaign creation" below, #462). For SEARCH campaigns, only `.../userLists/{id}`
-(Customer Match / remarketing list) resource names are accepted; any other shape
-(`customAudiences`, `userInterest`, `combinedAudience`, `detailedDemographic`, …)
-is rejected — deliberately narrow scope limiting to externally built user lists
-that have already been provisioned outside this service. Also capped at 20 per
-call, deduped by resource name.
+(see "Display campaign creation" below, #462). For SEARCH campaigns,
+`.../userLists/{id}` (Customer Match / remarketing list) resource names are accepted, and with
+`GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` on (C26, #1091) also `.../userInterests/{id}` (affinity,
+in-market) and `.../customAudiences/{id}`, those two on the campaign's own account only. Any
+other shape (`combinedAudience`, `detailedDemographic`, …), and the two C26 kinds with the flag
+off, are rejected. Capped at 20 per call, deduped by resource name.
 
-Because `userList` is the only shape that survives validation, the
-`adGroupCriterionCreate` payload carries no `customAudience` field and
-`createAdGroupTargeting` does not branch on the criterion kind: a
-customAudience arm there would be unreachable, and a `switch` over an
-unrecognized kind silently emits a criterion with NO oneof set — a 4xx arriving
-only after the budget, campaign, ad group and ad already exist. The one place
-`customAudiences` is still recognized is `audienceCriterionField`, and only so
-that `validateAudienceSegments` can reject it with its actual reason ("not
-supported for SEARCH campaigns") instead of the generic
-unrecognized-resource-name error, which would send a caller hunting for a typo
-in a perfectly well-formed name.
+`adGroupCriterionCreate` carries a `userList`, `userInterest` and `customAudience` arm, and
+`createAdGroupTargeting` picks one per segment through `searchAudienceArm`, which sets exactly
+one; validation has already refused every shape it has no arm for, so no criterion leaves with
+NO oneof set (a 4xx that would arrive only after the budget, campaign, ad group and ad exist).
+With the flag off, `audienceCriterionField` still recognizes `customAudiences` so the refusal
+can give its reason instead of the generic unrecognized-resource-name error, which would send a
+caller hunting for a typo in a perfectly well-formed name.
 
 These resource names are Google Ads' own, arriving through this dispatcher's
 configuration. They are NOT the `campaign_audiences` resource in

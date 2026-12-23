@@ -112,14 +112,11 @@ type userListInfo struct {
 // keyword and an income range on a Search ad group, and for an income range (including
 // INCOME_RANGE_UNDETERMINED) and a parental status on a Display ad group.
 //
-// There is deliberately no customAudience field. Google Ads has a
-// customAudience criterion, but validateAudienceSegments rejects every
-// customAudiences resource name before any mutate is built — Custom Audiences
-// are not supported on SEARCH campaigns. The Display cascade also sends this
-// payload, but only for its income and parental-status exclusions, never an
-// audience: Display's audience criteria, custom audiences included, use
-// displayAudienceCriterionCreate (display_targeting.go). Carrying the field here
-// would make the payload advertise a targeting shape it can never populate.
+// UserInterest and CustomAudience carry a Search ad group's affinity, in-market and custom
+// segments (C26, #1091), set only when GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED admits them
+// (validateSearchAudienceSegments). The Display cascade also sends this payload, but only for
+// its income and parental-status exclusions, never an audience: Display's audience criteria use
+// displayAudienceCriterionCreate (display_targeting.go).
 type adGroupCriterionCreate struct {
 	AdGroup  string `json:"adGroup"`
 	Status   string `json:"status,omitempty"`
@@ -127,9 +124,12 @@ type adGroupCriterionCreate struct {
 	// CpcBidMicros is a positive keyword's own bid (G8, #869). omitempty for the reason
 	// adGroupCreate's is: 0 is "no bid of its own", and the criterion then bids the ad
 	// group's, so a keyword without one is the same bytes it was before the field existed.
-	CpcBidMicros   int64               `json:"cpcBidMicros,omitempty"`
-	Keyword        *keywordInfo        `json:"keyword,omitempty"`
-	UserList       *userListInfo       `json:"userList,omitempty"`
+	CpcBidMicros int64         `json:"cpcBidMicros,omitempty"`
+	Keyword      *keywordInfo  `json:"keyword,omitempty"`
+	UserList     *userListInfo `json:"userList,omitempty"`
+	// UserInterest and CustomAudience: C26 Search segments, see above.
+	UserInterest   *userInterestInfo   `json:"userInterest,omitempty"`
+	CustomAudience *customAudienceInfo `json:"customAudience,omitempty"`
 	AgeRange       *ageRangeInfo       `json:"ageRange,omitempty"`
 	Gender         *genderInfo         `json:"gender,omitempty"`
 	IncomeRange    *incomeRangeInfo    `json:"incomeRange,omitempty"`
@@ -326,9 +326,8 @@ func keywordsCarryCPCBid(keywords []Keyword) bool {
 // two that name a list the caller already built rather than a Google-defined
 // category — a Customer Match user list or a custom audience.
 //
-// Only "userList" is ever actually mutated. "customAudience" is recognized
-// solely so validateAudienceSegments can reject it with the reason ("not
-// supported for SEARCH campaigns") instead of the generic
+// "customAudience" is mutated only with C26's flag on (validateSearchAudienceSegments); off, it
+// is recognized so the refusal can give its reason instead of the generic
 // unrecognized-resource-name error, which would send a caller looking for a
 // typo in a resource name that is perfectly well formed.
 //
@@ -385,6 +384,43 @@ func audienceCriterionField(resourceName string) (field string, ok bool) {
 	return field_name, true
 }
 
+// userInterestName reports whether s is exactly customers/{numeric}/userInterests/{numeric}.
+func userInterestName(s string) bool {
+	parts := strings.Split(s, "/")
+	return len(parts) == 4 && parts[0] == "customers" && numericID(parts[1]) &&
+		parts[2] == "userInterests" && numericID(parts[3])
+}
+
+// refuseForeignSearchSegments refuses a C26 segment (a user interest or a custom audience) on a
+// customer other than this campaign's, before the budget. User lists keep the pre-C26 rule
+// (no account check on Search), so a list-only create is judged exactly as before.
+func refuseForeignSearchSegments(customerID, group string, segments []string) error {
+	for _, seg := range segments {
+		parts := strings.Split(seg, "/")
+		if len(parts) != 4 || (parts[2] != "userInterests" && parts[2] != "customAudiences") {
+			continue
+		}
+		if parts[1] != customerID {
+			return fmt.Errorf("google-ads: ad group %q audience segment %q is on customer %q, not this campaign's account %q; name a resource on the campaign's own account", group, seg, parts[1], customerID)
+		}
+	}
+	return nil
+}
+
+// searchAudienceArm sets the criterion arm a validated Search audience segment names: a user
+// list, or with C26 (#1091) a user interest or a custom audience. Every name reaching it passed
+// validateSearchAudienceSegments, so the collection is one of the three.
+func searchAudienceArm(op *adGroupCriterionCreate, seg string) {
+	switch strings.Split(seg, "/")[2] {
+	case "userInterests":
+		op.UserInterest = &userInterestInfo{UserInterestCategory: seg}
+	case "customAudiences":
+		op.CustomAudience = &customAudienceInfo{CustomAudience: seg}
+	default:
+		op.UserList = &userListInfo{UserList: seg}
+	}
+}
+
 // campaignNegativeKeywordCreate is the create payload for a NEGATIVE keyword
 // criterion on campaignCriteria:mutate.
 //
@@ -413,6 +449,16 @@ type campaignNegativeKeywordCreate struct {
 // accepted. Display's lists are judged by validateDisplayAudienceList instead,
 // which also checks the account.
 func validateAudienceSegments(segments []string) ([]string, error) {
+	return validateSearchAudienceSegments(segments, false)
+}
+
+// validateSearchAudienceSegments is validateAudienceSegments with C26 (#1091): when segments is
+// set (CampaignInput.SearchSegments, GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED), a Search ad group's
+// list also takes customers/{id}/userInterests/{id} (Google's affinity and in-market segments)
+// and customers/{id}/customAudiences/{id} (custom segments), observed like user lists. Not
+// probed: Google documents both on Search, and this client refused custom audiences there on an
+// older reading of its docs. Off, the refusals are exactly as before.
+func validateSearchAudienceSegments(segments []string, segmentsOn bool) ([]string, error) {
 	if len(segments) == 0 {
 		return nil, nil
 	}
@@ -427,14 +473,23 @@ func validateAudienceSegments(segments []string) ([]string, error) {
 			return nil, fmt.Errorf("google-ads: audience segment resource name must not be empty")
 		}
 		field, ok := audienceCriterionField(s)
+		if !ok && segmentsOn && userInterestName(s) {
+			field, ok = "userInterest", true
+		}
+		if !ok && userInterestName(s) {
+			return nil, fmt.Errorf("google-ads: audience segment %q is a user interest (affinity or in-market), which a Search ad group takes only on a deployment with GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED; omit it, or use a .../userLists/{id} user list", s)
+		}
+		if !ok && segmentsOn {
+			return nil, fmt.Errorf("google-ads: audience segment %q is not a recognized resource name (want a .../userLists/{id} user list, a .../userInterests/{id} affinity or in-market segment, or a .../customAudiences/{id} custom segment)", s)
+		}
 		if !ok {
 			return nil, fmt.Errorf("google-ads: audience segment %q is not a recognized resource name (want a .../userLists/{id} Customer Match user-list resource name)", s)
 		}
-		// Reject customAudiences: SEARCH campaigns do not support Custom Audiences
-		// per Google's documentation. A Display campaign takes them, in its own
-		// CustomAudiences list.
-		if field == "customAudience" {
-			return nil, fmt.Errorf("google-ads: custom audiences are not supported for SEARCH campaigns; only userLists are accepted (a Display campaign takes custom audiences in CustomAudiences)")
+		// Off (C26, GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED), Search refuses custom audiences, as
+		// this client did on an older reading of Google's docs; on, they are observed like
+		// user lists. A Display campaign takes them in its own CustomAudiences list.
+		if field == "customAudience" && !segmentsOn {
+			return nil, fmt.Errorf("google-ads: custom audiences are not supported for SEARCH campaigns on this deployment (GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED is off); only userLists are accepted (a Display campaign takes custom audiences in CustomAudiences)")
 		}
 		// audienceCriterionField accepts any digit run, so "customers/1/userLists/011" and
 		// ".../userLists/11" would pass the de-dupe below as two names for one list. Both
@@ -518,17 +573,13 @@ func (c *Client) createAdGroupTargeting(ctx context.Context, adGroupResource, ad
 		}})
 	}
 	for _, seg := range set.audienceSegments {
-		// Every segment reaching here is a userList: validateAudienceSegments (the sole
-		// producer of this slice) rejects customAudiences resource names outright, and
-		// any other shape fails audienceCriterionField. So there is no oneof to branch
-		// on. The earlier switch here was dead in its customAudience arm and, worse,
-		// silently emitted a criterion with NO oneof set for an unrecognized field —
-		// a 4xx after the budget/campaign/ad group/ad already exist.
-		ops = append(ops, mutateOperation{Create: adGroupCriterionCreate{
-			AdGroup:  adGroupResource,
-			Status:   StatusEnabled,
-			UserList: &userListInfo{UserList: seg},
-		}})
+		// Every segment reaching here passed validateSearchAudienceSegments (the sole
+		// producer of this slice): a user list, or with C26 a user interest or a custom
+		// audience. searchAudienceArm always sets exactly one arm, so no criterion leaves
+		// with NO oneof set — a 4xx after the budget, campaign, ad group and ad exist.
+		op := adGroupCriterionCreate{AdGroup: adGroupResource, Status: StatusEnabled}
+		searchAudienceArm(&op, seg)
+		ops = append(ops, mutateOperation{Create: op})
 	}
 	// The exclusions below are NEGATIVE, and that flag is the whole meaning of each: an
 	// omitted `negative` would TARGET the query, income range or parental status the
