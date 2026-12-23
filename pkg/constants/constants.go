@@ -688,6 +688,13 @@ const (
 	// Google Ads account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
 	EnvGoogleAdsScheduleUpdateEnabled = "GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED"
 
+	// EnvMetaScheduleUpdateEnabled opts a deployment IN to the Meta arm of the end-date lever (#979):
+	// PATCH .../campaigns/{campaign_id}/schedule moves end_time on the ad set the create recorded.
+	// Only the exact value "true" enables it; otherwise the endpoint answers 400 for Meta campaigns
+	// before Meta is contacted. Off by default: no end_time update has been sent to a live Meta ad
+	// account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
+	EnvMetaScheduleUpdateEnabled = "META_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvGoogleAdsBidStrategyUpdateEnabled opts a deployment IN to the Google Ads bid strategy
 	// lever (G27, #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a live
 	// Google Ads campaign between the strategies the create path offers, or changes its target CPA

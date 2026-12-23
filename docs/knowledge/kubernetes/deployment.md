@@ -353,6 +353,12 @@ been sent to a live Google Ads account. Only exactly `"true"` enables it, read p
 (`googleAdsScheduleUpdateEnabled` in `internal/dispatch/googleads_schedule_update.go`); off, the endpoint
 answers 400 before Google is contacted.
 
+`META_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#979) and is the Meta counterpart: it opts a cluster
+in to the same endpoint for Meta campaigns, which sends one `end_time` update to the recorded ad set. No
+such update has been sent to a live Meta ad account. Only exactly `"true"` enables it, read per call
+(`metaScheduleUpdateEnabled` in `internal/dispatch/meta_schedule_update.go`); off, the endpoint answers 400
+before Meta is contacted.
+
 `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` defaults to `"false"` (G27, #954) and gates
 `update-google-bid-strategy`, which sends one `campaigns:mutate` of a live Google Ads campaign's
 bidding strategy field. No such mutate has been sent to a live Google Ads account. Only exactly

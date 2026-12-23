@@ -1411,6 +1411,16 @@ app:
     GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Meta end-date update lever (#979):
+    # PATCH .../campaigns/{campaign_id}/schedule moves end_time on the ad set
+    # an existing Meta campaign's create recorded (end_time only). No such
+    # update has been sent to a live Meta ad account. Set it to exactly "true"
+    # in lfx-v2-argocd once a paused probe campaign confirms it. While off, the
+    # endpoint answers 400 for Meta campaigns before Meta is contacted. Any
+    # value other than "true" is treated as off.
+    META_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads bid strategy lever (G27,
     # #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a
     # live Google Ads campaign between the strategies the create path offers,
