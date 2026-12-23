@@ -167,6 +167,10 @@ func (s *BriefService) ListMetaAdSets(ctx context.Context, p *briefs.ListMetaAdS
 		if a.BudgetType != nil {
 			budgetType = optionalString(string(*a.BudgetType))
 		}
+		var learning *briefs.MetaLearningPhase
+		if a.Learning != nil {
+			learning = &briefs.MetaLearningPhase{Status: a.Learning.Status, Conversions: a.Learning.Conversions}
+		}
 		out.AdSets = append(out.AdSets, &briefs.MetaAdSet{
 			ID:                 a.ID,
 			Listed:             a.Listed,
@@ -183,6 +187,7 @@ func (s *BriefService) ListMetaAdSets(ctx context.Context, p *briefs.ListMetaAdS
 			Recorded:           a.Recorded,
 			DeliberatelyPaused: a.DeliberatelyPaused,
 			Issues:             toBriefsMetaDeliveryIssues(a.Issues),
+			LearningPhase:      learning,
 		})
 	}
 	out.AdSetCount = len(out.AdSets)

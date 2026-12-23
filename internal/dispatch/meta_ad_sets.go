@@ -103,6 +103,9 @@ func (d *MetaDispatcher) ReadMetaAdSets(ctx context.Context, projectID string, p
 			Recorded: recorded != "" && as.ID == recorded,
 			Issues:   metaDeliveryIssues(as.Issues),
 		}
+		if lp := as.Learning; lp != nil {
+			m.Learning = &model.MetaLearningPhase{Status: lp.Status, Conversions: lp.Conversions}
+		}
 		// The row's record, not Meta's: the recorded ad set a pause through the ad-set lever is on
 		// record for, which a campaign ACTIVATE leaves PAUSED (see ToggleStatus).
 		m.DeliberatelyPaused = m.Recorded && heldPaused == as.ID
