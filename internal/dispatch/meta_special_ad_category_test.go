@@ -11,6 +11,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -137,14 +138,20 @@ func TestMeta_WriteTargeting_SpecialAdCategory(t *testing.T) {
 		name, reason string
 		m            *model.MetaTargetingChange
 	}{
-		{"locations", "change its locations in Meta Ads Manager", &model.MetaTargetingChange{Countries: []string{"US"}}},
+		{"locations", "change its locations in Meta Ads Manager", &model.MetaTargetingChange{Countries: []string{"US", "CA"}}},
 		{"ages", "age_min must be 18", &model.MetaTargetingChange{AgeMin: metaAge30()}},
 		{"interests", "interests are not supported", &model.MetaTargetingChange{Interests: []string{"11"}}},
 		{"lookalike", "is a lookalike", &model.MetaTargetingChange{CustomAudiences: []string{"901"}}},
+		{"ineligible audience", "is not one Meta allows", &model.MetaTargetingChange{CustomAudiences: []string{"902"}}},
+		{"held locations beside a change", "", &model.MetaTargetingChange{Locales: []int{24}, Countries: []string{"US"}}},
 		{"allowed", "", &model.MetaTargetingChange{Locales: []int{24}, Interests: []string{}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := newMetaTargetingStub(t, metaTargetingAnswers{campaign: inCategory(`["HOUSING"]`), audience: `{"id":"901","account_id":"777","subtype":"LOOKALIKE"}`})
+			audience := `{"id":"901","account_id":"777","subtype":"LOOKALIKE"}`
+			if slices.Contains(tc.m.CustomAudiences, "902") {
+				audience = `{"id":"902","account_id":"777","subtype":"CUSTOM","is_eligible_for_sac_campaigns":false}`
+			}
+			s := newMetaTargetingStub(t, metaTargetingAnswers{campaign: inCategory(`["HOUSING"]`), audience: audience})
 			c := metaTargetingCampaign()
 			c.ConfigSnapshot = json.RawMessage(`{"geoTargets":["US"],"targeting":{}}`) // an update-campaign edit dropped the category
 			err := s.write(c, tc.m)
@@ -161,4 +168,14 @@ func TestMeta_WriteTargeting_SpecialAdCategory(t *testing.T) {
 			assertNoMetaWrite(t, s.requests())
 		})
 	}
+}
+
+// Locations the ad set already targets are recorded with no write, in a category too, so a retry
+// after a confirmed change whose row update failed reconciles.
+func TestMeta_WriteTargeting_SpecialAdCategoryRecordsHeldLocations(t *testing.T) {
+	s := newMetaTargetingStub(t, metaTargetingAnswers{campaign: strings.Replace(metaSchedCampaign, "{", `{"special_ad_categories":["HOUSING"],`, 1)})
+	if err := s.write(metaTargetingCampaign(), &model.MetaTargetingChange{Countries: []string{"US"}}); err != nil {
+		t.Fatalf("WriteTargeting: %v", err)
+	}
+	assertNoMetaWrite(t, s.requests())
 }

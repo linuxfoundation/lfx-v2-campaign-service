@@ -3563,6 +3563,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if adCategoryCountries, err = specialAdCategoryCountries(adCategoryCountries, slices.Concat(geoCountries, geoParents)); err != nil {
 			return nil, err
 		}
+		if err := c.checkAudiencesForSpecialAdCategory(ctx, accountID, audience, adCategories, adCategoryCountries); err != nil {
+			return nil, err
+		}
 	}
 
 	// Resolve the currency offset used to convert the whole-currency-unit budget to

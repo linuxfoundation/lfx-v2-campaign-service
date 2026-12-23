@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"net/url"
 	"reflect"
 	"strings"
 	"sync"
@@ -136,6 +137,10 @@ func TestCreateCampaign_SpecialAdCategoryRefusalsCreateNothing(t *testing.T) {
 		}, "does not include CA"},
 		{"included lookalike", func(in *CampaignInput) { in.Targeting = &AudienceTargeting{CustomAudiences: []string{"901"}} }, "customAudiences audience \"901\" is a lookalike"},
 		{"excluded lookalike", func(in *CampaignInput) { in.Targeting = &AudienceTargeting{ExcludedCustomAudiences: []string{"901"}} }, "excludedCustomAudiences audience \"901\" is a lookalike"},
+		{"ineligible audience", func(in *CampaignInput) { in.Targeting = &AudienceTargeting{CustomAudiences: []string{"903", "902"}} }, "customAudiences audience \"902\" is not one Meta allows"},
+		{"ineligible excluded audience", func(in *CampaignInput) {
+			in.Targeting = &AudienceTargeting{ExcludedCustomAudiences: []string{"902"}}
+		}, "excludedCustomAudiences audience \"902\" is not one Meta allows"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			var mu sync.Mutex
@@ -157,6 +162,18 @@ func TestCreateCampaign_SpecialAdCategoryRefusalsCreateNothing(t *testing.T) {
 			}
 		})
 	}
+	t.Run("an audience Meta says nothing about", func(t *testing.T) {
+		var mu sync.Mutex
+		var writes []string
+		srv := specialAdCategoryServer(t, &mu, &writes, "", http.StatusOK)
+		in := metaFieldInput()
+		in.SpecialAdCategories = []string{"HOUSING"}
+		in.Targeting = &AudienceTargeting{CustomAudiences: []string{"904"}}
+		res, err := biddingClient(srv.URL, 0).CreateCampaign(context.Background(), in)
+		if res != nil || err == nil || !strings.Contains(err.Error(), "Meta did not say whether") || len(writes) != 0 {
+			t.Fatalf("CreateCampaign = %+v, %v with writes %v; want an error and no write", res, err, writes)
+		}
+	})
 	t.Run("a lookalike without a category proceeds", func(t *testing.T) {
 		var mu sync.Mutex
 		var writes []string
@@ -167,6 +184,45 @@ func TestCreateCampaign_SpecialAdCategoryRefusalsCreateNothing(t *testing.T) {
 			t.Fatalf("CreateCampaign: %v", err)
 		}
 	})
+}
+
+// The eligibility read carries the categories, the resolved countries and the bare account id.
+func TestCreateCampaign_AsksWhetherAnAudienceIsEligible(t *testing.T) {
+	var mu sync.Mutex
+	var asked []url.Values
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Path == "/903" {
+			mu.Lock()
+			asked = append(asked, r.URL.Query())
+			mu.Unlock()
+			_, _ = io.WriteString(w, `{"id":"903","account_id":"777","subtype":"CUSTOM","is_eligible_for_sac_campaigns":true}`)
+			return
+		}
+		if r.Method == http.MethodGet {
+			_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"USD"}`)
+			return
+		}
+		_, _ = io.WriteString(w, `{"id":"120200000000456"}`)
+	}))
+	t.Cleanup(srv.Close)
+	in := metaFieldInput()
+	in.GeoTargets = []string{"US", "CA"}
+	in.SpecialAdCategories = []string{"HOUSING"}
+	in.Targeting = &AudienceTargeting{CustomAudiences: []string{"903"}}
+	if _, err := biddingClient(srv.URL, 0).CreateCampaign(context.Background(), in); err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	mu.Lock()
+	defer mu.Unlock()
+	if len(asked) != 2 {
+		t.Fatalf("audience reads = %d, want the ownership and the eligibility read", len(asked))
+	}
+	q := asked[1]
+	if q.Get("fields") != "id,is_eligible_for_sac_campaigns" || q.Get("ad_account_id") != "777" ||
+		q.Get("special_ad_categories") != `["HOUSING"]` || q.Get("special_ad_category_countries") != `["CA","US"]` {
+		t.Fatalf("eligibility read = %v", q)
+	}
 }
 
 // A create that reuses a campaign by name sends no campaign POST, so the categories and countries
@@ -216,7 +272,8 @@ func TestCreateCampaign_ReusedCampaignSpecialAdCategoriesMustMatch(t *testing.T)
 }
 
 // specialAdCategoryServer answers a create's requests and records its writes. Audience 901 is a
-// lookalike of the account, region 3847 is in Canada, and campaign is the reused campaign's read.
+// lookalike of the account, 902 a list Meta does not allow in a category, 903 one it does and 904 one
+// it says nothing about, region 3847 is in Canada, and campaign is the reused campaign's read.
 func specialAdCategoryServer(t *testing.T, mu *sync.Mutex, writes *[]string, campaign string, status int) *httptest.Server {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -229,6 +286,12 @@ func specialAdCategoryServer(t *testing.T, mu *sync.Mutex, writes *[]string, cam
 			_, _ = io.WriteString(w, `{"id":"120200000000456"}`)
 		case r.URL.Path == "/901":
 			_, _ = io.WriteString(w, `{"id":"901","account_id":"777","subtype":"LOOKALIKE"}`)
+		case r.URL.Path == "/902":
+			_, _ = io.WriteString(w, `{"id":"902","account_id":"777","subtype":"CUSTOM","is_eligible_for_sac_campaigns":false}`)
+		case r.URL.Path == "/903":
+			_, _ = io.WriteString(w, `{"id":"903","account_id":"777","subtype":"CUSTOM","is_eligible_for_sac_campaigns":true}`)
+		case r.URL.Path == "/904":
+			_, _ = io.WriteString(w, `{"id":"904","account_id":"777","subtype":"CUSTOM"}`)
 		case r.URL.Path == "/search":
 			_, _ = io.WriteString(w, `{"data":{"regions":{"3847":{"key":"3847","type":"region","country_code":"CA"}}}}`)
 		case strings.HasSuffix(r.URL.Path, "/campaigns"):

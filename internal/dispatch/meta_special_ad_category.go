@@ -18,8 +18,8 @@ import (
 // checkMetaSpecialAdCategories refuses metaConfig.specialAdCategories or specialAdCategoryCountries
 // (#1029) while META_SPECIAL_AD_CATEGORIES_ENABLED is not exactly "true", and otherwise values
 // meta.NormalizeSpecialAdCategories refuses, or targeting t a campaign in a category may not use.
-// Empty lists are absent. Whether the countries cover the targeted ones, and whether an audience is
-// a lookalike, need a read, so the client checks them before its first write.
+// Empty lists are absent. Whether the countries cover the targeted ones, and whether Meta
+// allows an audience, need a read, so the client checks them before its first write.
 func checkMetaSpecialAdCategories(categories, countries []string, t *meta.AudienceTargeting) error {
 	if len(categories) == 0 && len(countries) == 0 {
 		return nil
@@ -62,9 +62,9 @@ func decodeMetaStringList(config json.RawMessage, key string) ([]string, error) 
 
 // checkMetaSpecialAdCategoryUpdate refuses (400) a targeting update that breaks the category's
 // rules on a campaign in one. A location change is refused too: the countries declared for the
-// category may not cover the new ones.
-func checkMetaSpecialAdCategoryUpdate(u meta.TargetingUpdate) error {
-	if u.Countries != nil || u.Regions != nil || u.Cities != nil {
+// category may not cover the new ones. Locations the ad set already targets are not a change.
+func checkMetaSpecialAdCategoryUpdate(u meta.TargetingUpdate, locationsChanged bool) error {
+	if locationsChanged {
 		return metaTargetingRejected("this campaign is in a special ad category, which is declared for named countries; change its locations in Meta Ads Manager",
 			errors.New("location change on a special ad category campaign"))
 	}

@@ -1111,14 +1111,18 @@ Meta judges a category's targeting at the ad set POST, after the campaign exists
 gender, no interests (Meta allows only an approved list, which this service does not read), behaviors
 or work positions, and no cities (Meta requires a radius, which this service does not send).
 Advantage+ audience is refused as untested. `checkCustomAudiences` refuses a `LOOKALIKE` audience, included
-or excluded. The rules apply in every country, which is stricter than Meta outside the US, Canada and
+or excluded. `checkAudiencesForSpecialAdCategory` then asks Meta about each named audience
+(`is_eligible_for_sac_campaigns`, with the ad account, categories and countries), because some customer
+lists may not be used in a category: false is a refusal, and an answer without true or false stops the
+create. Meta documents the inputs but not the answer's shape; it is read as a boolean, unverified live. The rules apply in every country, which is stricter than Meta outside the US, Canada and
 Europe. Omitted countries become the targeted ones, a region's country included; supplied ones must
 cover them.
 
 A campaign reused by name must already hold the same categories and countries
 (`checkReusedSpecialAdCategories`). `update-campaign-targeting` applies the same rules to a campaign
 Meta lists in a category, and refuses a location change, since the declared countries may not cover the
-new ones. `InSpecialAdCategory` reads the category from Meta on every such update, never from the config
+new ones; naming the locations the ad set already targets is not a change, and a targeting it already has
+is recorded without a write. `SpecialAdCategoryOf` reads the category and its countries from Meta on every such update, never from the config
 snapshot, which `update-campaign` can replace; it also covers one set in Ads Manager. `NONE` and
 `ISSUES_ELECTIONS_POLITICS` restrict no targeting here, and a failed read stops the update.
 

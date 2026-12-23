@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"net/url"
 	"slices"
 	"strings"
 
@@ -65,8 +66,9 @@ func NormalizeSpecialAdCategories(categories, countries []string) (cats, ccs []s
 // use: an age range narrower than 18 to 65+, one gender, interests (Meta allows only its own
 // approved list, which this service does not read), behaviors, work positions, and cities, which
 // Meta requires with a radius this service does not send. Advantage+ audience is refused as
-// untested with a category. Empty lists and Meta's default ages pass. Lookalike audiences need a
-// read, so checkCustomAudiences refuses them.
+// untested with a category. Empty lists and Meta's default ages pass. Audiences need a
+// read: checkCustomAudiences refuses a lookalike, checkAudiencesForSpecialAdCategory any other Meta
+// does not allow.
 func CheckSpecialAdCategoryTargeting(t *AudienceTargeting) error {
 	if t == nil {
 		return nil
@@ -136,29 +138,71 @@ func (c *Client) checkReusedSpecialAdCategories(ctx context.Context, campaignID 
 	return nil
 }
 
-// InSpecialAdCategory reports whether Meta lists the campaign in a special ad category whose
-// targeting is restricted: any but NONE and ISSUES_ELECTIONS_POLITICS, so one this service does not
-// know is restricted too. An absent list is no category. A failed or unusable read is an error.
-func (c *Client) InSpecialAdCategory(ctx context.Context, campaignID string) (bool, error) {
+// SpecialAdCategoryOf returns the special ad categories Meta lists for the campaign whose targeting is
+// restricted, and the countries declared for them: any but NONE and ISSUES_ELECTIONS_POLITICS, so one
+// this service does not know is restricted too. An absent list is no category. A failed or unusable
+// read is an error.
+func (c *Client) SpecialAdCategoryOf(ctx context.Context, campaignID string) (categories, countries []string, err error) {
 	if err := ValidateCampaignID(campaignID); err != nil {
-		return false, err
+		return nil, nil, err
 	}
-	path := "/" + campaignID + "?fields=id,special_ad_categories"
+	path := "/" + campaignID + "?fields=id,special_ad_categories,special_ad_category_country"
 	raw, err := c.getChecked(ctx, path)
 	if err != nil {
-		return false, fmt.Errorf("meta special ad category: read campaign %s: %w", campaignID, err)
+		return nil, nil, fmt.Errorf("meta special ad category: read campaign %s: %w", campaignID, err)
 	}
 	var w struct {
 		ID         string   `json:"id"`
 		Categories []string `json:"special_ad_categories"`
+		Countries  []string `json:"special_ad_category_country"`
 	}
 	if err := json.Unmarshal(raw, &w); err != nil {
-		return false, fmt.Errorf("meta special ad category: the campaign's categories were not a list: %w", err)
+		return nil, nil, fmt.Errorf("meta special ad category: the campaign's categories or countries were not a list: %w", err)
 	}
 	if w.ID != campaignID {
-		return false, fmt.Errorf("meta special ad category: the answer names another campaign than %s", campaignID)
+		return nil, nil, fmt.Errorf("meta special ad category: the answer names another campaign than %s", campaignID)
 	}
-	return slices.ContainsFunc(w.Categories, func(cat string) bool {
-		return cat != "NONE" && cat != "ISSUES_ELECTIONS_POLITICS"
-	}), nil
+	categories = slices.DeleteFunc(w.Categories, func(cat string) bool {
+		return cat == "NONE" || cat == "ISSUES_ELECTIONS_POLITICS"
+	})
+	return categories, w.Countries, nil
+}
+
+// checkAudiencesForSpecialAdCategory asks Meta, before the first write, whether each audience t names
+// may be used by a campaign of accountID in these categories and countries: some customer lists may
+// not (Marketing API out-of-cycle changes 2024), and Meta would refuse one at the ad set, after the
+// campaign exists. The read is GET /{audience_id}?fields=is_eligible_for_sac_campaigns with the three
+// inputs Meta names. A false is a refusal; an answer without a readable true or false is an error,
+// since the audience is then unproven. No category asks nothing.
+func (c *Client) checkAudiencesForSpecialAdCategory(ctx context.Context, accountID string, t *AudienceTargeting, categories, countries []string) error {
+	if t == nil || len(categories) == 0 {
+		return nil
+	}
+	q := url.Values{"fields": {"id,is_eligible_for_sac_campaigns"}, "ad_account_id": {strings.TrimPrefix(accountID, "act_")}}
+	q.Set("special_ad_categories", string(mustJSON(categories)))
+	if len(countries) > 0 {
+		q.Set("special_ad_category_countries", string(mustJSON(countries)))
+	}
+	for _, list := range []struct {
+		field string
+		ids   []string
+	}{{"customAudiences", t.CustomAudiences}, {"excludedCustomAudiences", t.ExcludedCustomAudiences}} {
+		for _, id := range list.ids {
+			raw, err := c.getChecked(ctx, "/"+id+"?"+q.Encode())
+			if err != nil {
+				return fmt.Errorf("meta targeting: whether %s audience %s may be used in a special ad category could not be read, so nothing was created: %w", list.field, domain.CallerValue(id), err)
+			}
+			var w struct {
+				ID       string `json:"id"`
+				Eligible *bool  `json:"is_eligible_for_sac_campaigns"`
+			}
+			if err := json.Unmarshal(raw, &w); err != nil || w.ID != id || w.Eligible == nil {
+				return fmt.Errorf("meta targeting: Meta did not say whether %s audience %s may be used in a special ad category, so nothing was created", list.field, domain.CallerValue(id))
+			}
+			if !*w.Eligible {
+				return domain.PreflightRefusalf("meta targeting: %s audience %s is not one Meta allows for a campaign in this special ad category; nothing was created", list.field, domain.CallerValue(id))
+			}
+		}
+	}
+	return nil
 }

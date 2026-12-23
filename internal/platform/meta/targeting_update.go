@@ -176,7 +176,9 @@ func (c *Client) GetAdSetTargeting(ctx context.Context, adSetID string) (*AdSetT
 type PlannedTargeting struct {
 	// Changed is false when the ad set already holds every value the update names.
 	Changed bool
-	members map[string]json.RawMessage
+	// LocationsChanged is false when the ad set already targets the resulting locations.
+	LocationsChanged bool
+	members          map[string]json.RawMessage
 }
 
 // PlanTargetingUpdate merges u, which must be NormalizeTargetingUpdate's output, into cur and
@@ -244,7 +246,22 @@ func PlanTargetingUpdate(cur *AdSetTargeting, u TargetingUpdate) (*PlannedTarget
 	if err != nil {
 		return nil, err
 	}
-	return &PlannedTargeting{Changed: changed, members: next}, nil
+	moved, err := targetingDiffers(locationMembers(cur.members), locationMembers(next))
+	if err != nil {
+		return nil, err
+	}
+	return &PlannedTargeting{Changed: changed, LocationsChanged: moved, members: next}, nil
+}
+
+// locationMembers returns the members of a targeting that say where it reaches.
+func locationMembers(m map[string]json.RawMessage) map[string]json.RawMessage {
+	out := map[string]json.RawMessage{}
+	for _, k := range []string{"geo_locations", "excluded_geo_locations"} {
+		if v, ok := m[k]; ok {
+			out[k] = v
+		}
+	}
+	return out
 }
 
 // detailedMembers are Meta's detailed-targeting members. Held at the top level of the targeting, any
@@ -439,11 +456,14 @@ func (t *AdSetTargeting) Differs(other *AdSetTargeting) (bool, error) {
 // u names a location, the WHOLE resulting location list is checked: each region and city against
 // the country rules and for overlaps, and the EU countries for the ad set's DSA disclosures, which
 // this update cannot add. A broken rule is a domain.PreflightRefusal; any other error is a failed
-// read. noLookalikes refuses a lookalike audience, for a campaign in a special ad category (#1029).
-// Nothing is written.
-func (c *Client) CheckPlannedTargeting(ctx context.Context, accountID string, cur *AdSetTargeting, planned *PlannedTargeting, u TargetingUpdate, noLookalikes bool) error {
+// read. categories and categoryCountries are the campaign's special ad category (#1029, none when
+// empty): a named audience must then be one Meta allows for it. Nothing is written.
+func (c *Client) CheckPlannedTargeting(ctx context.Context, accountID string, cur *AdSetTargeting, planned *PlannedTargeting, u TargetingUpdate, categories, categoryCountries []string) error {
 	t := u.audience()
-	if err := c.checkCustomAudiences(ctx, accountID, t, noLookalikes); err != nil {
+	if err := c.checkCustomAudiences(ctx, accountID, t, len(categories) > 0); err != nil {
+		return err
+	}
+	if err := c.checkAudiencesForSpecialAdCategory(ctx, accountID, t, categories, categoryCountries); err != nil {
 		return err
 	}
 	if err := c.checkInterests(ctx, t); err != nil {
