@@ -93,14 +93,21 @@ func refuseEmptyQueryParamsTyped(names []string, badRequest func(name string) er
 // refuseBlankReadRange refuses, as the route's typed 400, an explicitly empty start_date or
 // end_date and a query string with an invalid escape on a per-campaign LinkedIn read (#984), either
 // of which would otherwise decode as an omitted date and read the trailing days instead, and a date
-// that is not a calendar day.
+// that is not a calendar day or a date key sent twice.
 func refuseBlankReadRange(encodeErr func(context.Context, http.ResponseWriter, error) error, next http.Handler) http.Handler {
 	// Innermost: a date that is not a calendar day (2026-13-01) would otherwise get Goa's untyped
 	// format-validation body, which the generated client cannot decode as BadRequestError.
 	dates := http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		for _, name := range []string{"start_date", "end_date"} {
-			if vals := q[name]; len(vals) > 0 && vals[0] != "" {
+			vals := q[name]
+			if len(vals) > 1 {
+				// The decoder reads only the first value; a second one (blank or another date)
+				// would be silently ignored.
+				_ = encodeErr(r.Context(), w, &briefsvc.BadRequestError{Code: "400", Message: name + " must be sent once"})
+				return
+			}
+			if len(vals) == 1 && vals[0] != "" {
 				if _, err := time.Parse(time.DateOnly, vals[0]); err != nil {
 					_ = encodeErr(r.Context(), w, &briefsvc.BadRequestError{Code: "400", Message: name + " must be a calendar date, YYYY-MM-DD"})
 					return
