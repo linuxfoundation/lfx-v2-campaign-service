@@ -1054,6 +1054,14 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.frequencyCap on Demand Gen as
+    # well (C16, #1106), sent as that campaign's frequencyCaps as on Display.
+    # Both this and GOOGLE_ADS_FREQUENCY_CAP_ENABLED must be "true". Off until
+    # a validateOnly probe accepts it; while off, a Demand Gen create with a
+    # cap is refused before anything is sent. Any value other than "true" is off.
+    GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.excludedIpAddresses (C14, #1100):
     # negative IP_BLOCK campaign criteria on Search, Display and Performance Max.
     # Off until a validateOnly probe accepts it; while off, a create carrying the

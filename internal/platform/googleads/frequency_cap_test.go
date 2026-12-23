@@ -23,7 +23,7 @@ func TestValidateFrequencyCap(t *testing.T) {
 		{"day", campaignKindDisplay, &FrequencyCap{Impressions: 3, TimeUnit: "day"}, "DAY", ""},
 		{"week", campaignKindDisplay, &FrequencyCap{Impressions: 1, TimeUnit: "week"}, "WEEK", ""},
 		{"month at the ceiling", campaignKindDisplay, &FrequencyCap{Impressions: 1000, TimeUnit: "month"}, "MONTH", ""},
-		{"demand gen waits on the probe", campaignKindDemandGen, &FrequencyCap{Impressions: 3, TimeUnit: "day"}, "", "frequencyCap is not supported on DemandGen Campaign"},
+		{"demand gen waits on the probe", campaignKindDemandGen, &FrequencyCap{Impressions: 3, TimeUnit: "day"}, "", "frequencyCap is not enabled on DemandGen Campaign on this deployment"},
 		{"search", campaignKindSearch, &FrequencyCap{Impressions: 3, TimeUnit: "day"}, "", "frequencyCap is not supported on Search Campaign"},
 		{"performance max", campaignKindPerformanceMax, &FrequencyCap{Impressions: 3, TimeUnit: "day"}, "", "frequencyCap is not supported"},
 		{"video", campaignKindVideo, &FrequencyCap{Impressions: 3, TimeUnit: "day"}, "", "frequencyCap is not supported"},
@@ -35,7 +35,7 @@ func TestValidateFrequencyCap(t *testing.T) {
 		{"enum spelling", campaignKindDisplay, &FrequencyCap{Impressions: 3, TimeUnit: "DAY"}, "", "timeUnit must be one of"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			got, err := validateFrequencyCap(tc.kind, tc.cap)
+			got, err := validateFrequencyCap(tc.kind, tc.cap, false)
 			if tc.want != "" {
 				if err == nil || !strings.Contains(err.Error(), tc.want) {
 					t.Fatalf("err = %v, want %q", err, tc.want)
@@ -101,7 +101,7 @@ func TestValidateCampaignInputKind_FrequencyCapOffDisplay(t *testing.T) {
 	in := demandGenInput()
 	in.FrequencyCap = &FrequencyCap{Impressions: 3, TimeUnit: "day"}
 	err := c.ValidateCampaignInputKind(CampaignKindDemandGen, in)
-	if err == nil || !strings.Contains(err.Error(), "frequencyCap is not supported on DemandGen Campaign") {
+	if err == nil || !strings.Contains(err.Error(), "frequencyCap is not enabled on DemandGen Campaign") {
 		t.Fatalf("err = %v, want the Demand Gen refusal", err)
 	}
 }
