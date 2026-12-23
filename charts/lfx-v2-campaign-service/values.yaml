@@ -1396,6 +1396,15 @@ app:
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to user interests, life events and detailed
+    # demographics in a Demand Gen demographic Audience (C28, #974):
+    # demandGenDemographics / demandGenAdGroups[].demographics userInterests,
+    # lifeEvents and detailedDemographics. Off until a validateOnly probe
+    # accepts them; while off they are refused before anything upstream
+    # exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to target impression share on a Search create
     # (C27, #1093): googleAdsConfig.biddingStrategy "target-impression-share"
     # with its REQUIRED impressionShareLocation, impressionSharePercent and
@@ -1451,6 +1460,14 @@ app:
     # it; while off, a create naming them is refused before anything upstream
     # exists. Any value other than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to googleAdsConfig.performanceMaxPageFeed on a
+    # Performance Max create (C11 part 2, #1092): PAGE_FEED assets in one asset
+    # set linked to the campaign. Off until a validateOnly probe accepts it; while
+    # off, a create naming a feed is refused before anything upstream exists. Any
+    # value other than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Google Ads demographic inputs not yet

@@ -2832,6 +2832,13 @@ sorted (`validateDemographicCustomAudiences` refuses a user list, Audience, lega
 audience in `AudienceSegments` is refused toward `CustomAudiences`). A user-list-only plan
 sends the bytes it sent before #516, so its name hash and retry reuse are unchanged, and the
 reuse comparison keys segments by either arm's resource name.
+C28 (#974) adds `UserInterests`, `LifeEvents` and `DetailedDemographics`
+(`validateDemographicGoogleSegments`, `demographicGoogleSegmentKinds`), behind
+`CampaignInput.DemandGenAudienceSegments` (`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED`): each a
+canonical name on this account, deduped and sorted, appended after the custom audiences as the
+`userInterest`, `lifeEvent` and `detailedDemographic` arms, with a 20-segment cap over every kind
+only when one is present, so earlier plans keep their bytes and name hash. `segmentKey` keys the
+new arms too. Not probed; the probe is on #974.
 `validateDemandGenDemographics` runs in `preflightCampaignKind` and builds an `audienceCreate`:
 one `AudienceDimension` per non-empty list, values in enum order, `UNDETERMINED` as the
 dimension's `includeUndetermined` (Google refuses it as a value, `INVALID_ENUM_VALUE`, and
@@ -3399,6 +3406,15 @@ with a generated `criterionName` and one `URL` condition: `CONTAINS` (default) o
 http(s) URL). They are refused off Performance Max, while `PerformanceMaxFinalURLExpansion` is
 off, past 100 entries, and for an empty, spaced, credential-bearing or malformed entry. Exact repeats collapse. The
 dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
+
+**Performance Max page feeds (C11 part 2, #1092).** `CampaignInput.PerformanceMaxPageFeed`
+(`pmax_page_feed.go`) becomes, at Step 4c, one atomic `googleAds:mutate`: a `pageFeedAsset` per
+page, one `PAGE_FEED` asset set named "LFX page feed <campaign id>" (short whatever the campaign name), an `assetSetAsset` per page and one
+`campaignAssetSet`, all by temporary ids, before the asset group. Every result is checked by
+position (UNCONFIRMED otherwise), and the ids land in `PageFeedAssetIDs` and `PageFeedAssetSetID`.
+Pages must be full http(s) URLs without credentials, named once, at most 100, with at most 10
+labels each. Refused off PMax. The create sends no TEXT_ASSET_AUTOMATION setting, so it is unset;
+Google allows the campaign link only while it is OPTED_IN or unset. Not yet probed; the probe is on #1092.
 
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than

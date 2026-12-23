@@ -1275,6 +1275,12 @@ const (
 	// value refuses the field before anything upstream exists. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxURLExclusionsEnabled = "GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED"
 
+	// EnvGoogleAdsPMaxPageFeedsEnabled opts a deployment IN to googleAdsConfig.performanceMaxPageFeed
+	// on a Performance Max create (C11 part 2, #1092): PAGE_FEED assets in one asset set linked to
+	// the campaign. Only the exact value "true" enables it; unset or any other value refuses the
+	// field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxPageFeedsEnabled = "GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact
@@ -1290,6 +1296,14 @@ const (
 	// other value keeps Demand Gen refusing a target ROAS before anything upstream exists. Off
 	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
 	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
+
+	// EnvGoogleAdsDGAudienceSegmentsEnabled opts a deployment IN to user interests, life events
+	// and detailed demographics in a Demand Gen demographic Audience (C28, #974):
+	// googleAdsConfig.demandGenDemographics and demandGenAdGroups[].demographics
+	// userInterests, lifeEvents and detailedDemographics, sent in the Audience's audienceSegments
+	// dimension. Only the exact value "true" enables it; otherwise they are refused before
+	// anything upstream exists. Off until a validateOnly probe accepts them (#974).
+	EnvGoogleAdsDGAudienceSegmentsEnabled = "GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED"
 
 	// EnvGoogleAdsTargetImpressionShareEnabled opts a deployment IN to target impression share
 	// on a Search create (C27, #1093): googleAdsConfig.biddingStrategy

@@ -1421,6 +1421,13 @@ create is refused unless it is exactly `"true"`. Search attached them before the
 outside it; other channels are refused by the client's preflight whatever the flag says.
 `googleads_pmax_negative_keywords_test.go` pins the gate, Search left alone, and the API payload.
 
+`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` (C28, #974; `googleAdsDGAudienceSegmentsEnabled`) is
+not a dispatch-time refusal: `Dispatch` passes it as `CampaignInput.DemandGenAudienceSegments`,
+and `googleAdsDemandGenDemographics` maps `userInterests`, `lifeEvents` and `detailedDemographics`
+for the campaign and each group. They are Google reference data, so they stay out of
+`googleAdsDemandGenDemographicSegmentsSet` and the marketing-ops gate.
+`googleads_dg_audience_segments_test.go` pins the gate and the Audience payload.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (C8, #1002; `googleAdsDGTargetROASEnabled`) is not a
 dispatch-time refusal: `Dispatch` passes it to the client as `CampaignInput.DemandGenTargetROAS`,
 and the bid strategy lever passes it to `AllowedBidStrategies` and `PlanBidStrategyChange`. On, Demand
@@ -1469,6 +1476,12 @@ non-empty list is refused while it is off. On, the entries map verbatim to
 `CampaignInput.PerformanceMaxURLExclusions`. It names no account resource, so it is in
 `sharedAccountUngatedFields`. The snapshot keeps each entry and its match but none of its url, since a bare path can carry a token. `PreflightCreate` also refuses a non-list value or a non-object entry.
 `googleads_pmax_url_exclusions_test.go` pins both.
+
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (C11 part 2, #1092; `googleAdsPMaxPageFeedsEnabled`) gates
+`performanceMaxPageFeed` the same way, in `Dispatch` and `PreflightCreate`, which also refuses a
+feed that is not an object with a list of page objects. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The snapshot keeps each page's labels but none of its url.
+`googleads_pmax_page_feed_test.go` pins both.
 
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an

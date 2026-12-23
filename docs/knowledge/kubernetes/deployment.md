@@ -283,6 +283,10 @@ exists.
 keyword criteria as on Search. Search is not gated. Not yet probed. Only exactly `"true"` enables
 it; off, a PMax create naming them is refused before anything upstream exists.
 
+`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` defaults to `"false"` (C28, #974) and gates user
+interests, life events and detailed demographics in a Demand Gen demographic Audience. Not yet
+probed. Only exactly `"true"` enables it; off, they are refused before anything upstream exists.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` defaults to `"false"` (C8, #1002) and adds target ROAS to
 Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`), at create and on
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
@@ -318,6 +322,10 @@ them is refused before anything upstream exists, synchronously from `PreflightCr
 `googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
 refused before anything upstream exists.
+
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` defaults to `"false"` (C11 part 2, #1092) and gates
+`googleAdsConfig.performanceMaxPageFeed` on a Performance Max create: PAGE_FEED assets in one
+asset set linked to the campaign. Not yet probed. Only exactly `"true"` enables it.
 
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
