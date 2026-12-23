@@ -53,8 +53,9 @@ type redditAdGroupRead struct {
 // every ad group).
 //
 // EDITABLE per member says whether the update would accept that member sent back unchanged
-// (redditTargetingNotEditable). An ARCHIVED or DELETED campaign, or one whose status Reddit omits,
-// makes every member not editable, as the update refuses it.
+// (redditTargetingNotEditable). Any campaign status but exactly ACTIVE or PAUSED — ARCHIVED,
+// DELETED, omitted, blank or unrecognised — makes every member not editable, as the update
+// refuses it.
 func (d *RedditDispatcher) ReadTargeting(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign) (*model.CampaignTargetingReadback, error) {
 	if !redditTargetingUpdateEnabled() {
 		return nil, &rejectedTargetingError{reason: errRedditTargetingUpdateDisabled,
@@ -101,9 +102,12 @@ func (d *RedditDispatcher) ReadTargeting(ctx context.Context, projectID string, 
 	switch {
 	case current.ConfiguredStatus == nil:
 		statusReason = "Reddit did not report the campaign's status, so an update would be refused; change the targeting in Reddit Ads Manager"
-	case strings.EqualFold(strings.TrimSpace(*current.ConfiguredStatus), reddit.StatusArchived),
-		strings.EqualFold(strings.TrimSpace(*current.ConfiguredStatus), reddit.StatusDeleted):
+	case *current.ConfiguredStatus == reddit.StatusActive, *current.ConfiguredStatus == reddit.StatusPaused:
+	case *current.ConfiguredStatus == reddit.StatusArchived, *current.ConfiguredStatus == reddit.StatusDeleted:
 		statusReason = "the campaign is archived or deleted on Reddit, so its targeting cannot be changed"
+	default:
+		// Blank or unrecognised: the update refuses it, so nothing is editable (#910).
+		statusReason = redditTargetingUnknownStatus
 	}
 	if statusReason != "" {
 		for _, m := range redditMembers {

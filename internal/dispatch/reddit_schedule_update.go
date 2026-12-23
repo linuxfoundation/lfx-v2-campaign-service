@@ -51,8 +51,9 @@ type redditScheduleEntity struct {
 //
 //   - the gate (400), the row's creating account, at least one recorded ad group (an ADOPTED row
 //     records none), ids that can address a path, a calendar end_date (400);
-//   - the campaign read: in the connection's account, not ARCHIVED or DELETED, status, start and
-//     is_campaign_budget_optimization reported, CBO on, not already ended;
+//   - the campaign read: in the connection's account, configured_status ACTIVE or PAUSED (ARCHIVED,
+//     DELETED, blank or unrecognised is refused), start and is_campaign_budget_optimization
+//     reported, CBO on, not already ended;
 //   - each ad group read: present, in the account, reported under THIS campaign;
 //   - the new end in the future and after the campaign's start (400);
 //   - a LIFETIME_SPEND budget the LONGER flight would put under Reddit's $5-a-day floor (400,
@@ -225,10 +226,18 @@ func redditScheduleGuards(current *reddit.CampaignSettings, campaignID string, c
 		return redditScheduleRefused("Reddit did not report the campaign's status; change the end date in Reddit Ads Manager",
 			fmt.Errorf("campaign %s reported no configured_status", campaignID), domain.ErrScheduleUnwritable)
 	}
-	switch strings.ToUpper(strings.TrimSpace(*current.ConfiguredStatus)) {
+	// Closed, as the campaign lookup's status switch is (#910): only ACTIVE and PAUSED are
+	// writable; ARCHIVED and DELETED are refused with their own sentence, and a blank or
+	// unrecognised status is refused too, because whether the campaign is live cannot be
+	// established. An end Reddit already holds everywhere reconciled above, before this rule.
+	switch *current.ConfiguredStatus {
+	case reddit.StatusActive, reddit.StatusPaused:
 	case reddit.StatusArchived, reddit.StatusDeleted:
 		return redditScheduleRefused("the campaign is archived or deleted on Reddit, so its end date cannot be changed",
 			fmt.Errorf("campaign %s is %s", campaignID, *current.ConfiguredStatus), domain.ErrScheduleUnwritable)
+	default:
+		return redditScheduleRefused("Reddit reported a campaign status this service does not recognise, so whether the campaign is live cannot be established; change the end date in Reddit Ads Manager",
+			fmt.Errorf("campaign %s reported configured_status %q", campaignID, *current.ConfiguredStatus), domain.ErrScheduleUnwritable)
 	}
 	if campaignEnd != nil && !campaignEnd.After(now) {
 		return redditScheduleRefused("the campaign has already ended; create a new campaign instead of extending an ended one",

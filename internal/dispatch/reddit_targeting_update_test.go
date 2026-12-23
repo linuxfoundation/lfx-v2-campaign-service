@@ -293,6 +293,33 @@ func TestReddit_WriteTargeting_UnchangedIsRecordedWithoutAWrite(t *testing.T) {
 	}
 }
 
+// #910: a confirmed update is recorded even when the row's config snapshot is missing or not an
+// object (a caller may have replaced it): it starts from an empty object, as LinkedIn's does.
+func TestReddit_WriteTargeting_RecordsOnAMissingOrNonObjectSnapshot(t *testing.T) {
+	enableRedditTargetingUpdate(t)
+	before := rtuTargeting(`"communities":["kubernetes"],"geolocations":["US"]`)
+	after := rtuTargeting(`"communities":["kubernetes"],"geolocations":["CA"]`)
+	for name, snapshot := range map[string]json.RawMessage{"missing": nil, "null": json.RawMessage(`null`), "an array": json.RawMessage(`["x"]`), "a string": json.RawMessage(`"x"`)} {
+		t.Run(name, func(t *testing.T) {
+			s := newRTUStub(t, map[string][]kwtReply{
+				rtuCampPath:   {{http.StatusOK, rtuCampaignActive}},
+				rtuSinglePath: {{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", before)}, {http.StatusOK, rtuAdGroup("t5_ag", "t3_c", after)}},
+			}, nil)
+			c := redditBudgetCampaign()
+			c.ConfigSnapshot = snapshot
+			if err := writeRedditTargetingChange(s, c, &model.RedditTargetingChange{Geolocations: []string{"CA"}}); err != nil {
+				t.Fatalf("WriteTargeting: %v", err)
+			}
+			if len(s.patches()) != 1 {
+				t.Fatalf("want one PATCH, got %d", len(s.patches()))
+			}
+			if string(c.ConfigSnapshot) != `{"geoTargets":["CA"]}` {
+				t.Errorf("snapshot = %s, want only the confirmed member", c.ConfigSnapshot)
+			}
+		})
+	}
+}
+
 // What Reddit reports is checked before any write (409, or 400 for a request contradicting the ad
 // group), and nothing is PATCHed.
 func TestReddit_WriteTargeting_RefusesOnWhatRedditReports(t *testing.T) {
@@ -307,6 +334,8 @@ func TestReddit_WriteTargeting_RefusesOnWhatRedditReports(t *testing.T) {
 	}{
 		{"archived", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":"ARCHIVED"}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"status unreported", `{"data":{"id":"t3_c","ad_account_id":"t2_acct"}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
+		{"status blank", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":""}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
+		{"status unrecognised", `{"data":{"id":"t3_c","ad_account_id":"t2_acct","configured_status":"active"}}`, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"ad group gone", rtuCampaignActive, kwtReply{http.StatusNotFound, `{}`}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"ad group under another campaign", rtuCampaignActive, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_other", withComm)}, &model.RedditTargetingChange{Geolocations: []string{"CA"}}, domain.ErrTargetingUnwritable},
 		{"communities on an ad group with none", rtuCampaignActive, kwtReply{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", rtuTargeting(`"geolocations":["US"]`))}, &model.RedditTargetingChange{Communities: []string{"golang"}}, domain.ErrTargetingUnwritable},
@@ -328,6 +357,41 @@ func TestReddit_WriteTargeting_RefusesOnWhatRedditReports(t *testing.T) {
 			t.Fatalf("want ErrPlatformCampaignAbsent with no PATCH, got %v", err)
 		}
 	})
+}
+
+// #910: Reddit refusing a sub-country id is a 400 naming the PATCH body's field, never the
+// create-path redditConfig field the shared validation names. Nothing is written.
+func TestReddit_WriteTargeting_SubCountryRefusalNamesTheRequestField(t *testing.T) {
+	enableRedditTargetingUpdate(t)
+	t.Setenv(constants.EnvRedditSubCountryGeoEnabled, "true")
+	t.Setenv(constants.EnvRedditSubCountryExclusionsEnabled, "true")
+	const refused = `{"data":[{"geolocation":{"id":"US-CA","country":"US"},"error_message":"not targetable"}]}`
+	for _, tc := range []struct {
+		name   string
+		change *model.RedditTargetingChange
+		field  string
+	}{
+		{"targeted", &model.RedditTargetingChange{Geolocations: []string{"US-CA"}}, "reddit_targeting.geolocations"},
+		{"excluded", &model.RedditTargetingChange{Geolocations: []string{"US"}, ExcludedGeolocations: []string{"US-CA"}}, "reddit_targeting.excluded_geolocations"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			s := newRTUStub(t, map[string][]kwtReply{
+				rtuCampPath:   {{http.StatusOK, rtuCampaignActive}},
+				rtuSinglePath: {{http.StatusOK, rtuAdGroup("t5_ag", "t3_c", rtuTargeting(`"geolocations":["US"]`))}},
+			}, map[string]kwtReply{"/api/v3/targeting/geolocations_validations": {http.StatusOK, refused}})
+			err := writeRedditTargetingChange(s, redditBudgetCampaign(), tc.change)
+			var r interface{ TargetingRejectedReason() string }
+			if !errors.Is(err, domain.ErrTargetingRejected) || !errors.As(err, &r) {
+				t.Fatalf("want a 400 refusal, got %v", err)
+			}
+			if msg := r.TargetingRejectedReason(); !strings.Contains(msg, tc.field) || strings.Contains(msg, "redditConfig") {
+				t.Errorf("reason %q must name %s and no redditConfig field", msg, tc.field)
+			}
+			if p := s.patches(); len(p) != 0 {
+				t.Fatalf("a refusal still wrote: %v", p)
+			}
+		})
+	}
 }
 
 // The outcome of the writes: Reddit's definite refusal of the first is a 400; a first write the
