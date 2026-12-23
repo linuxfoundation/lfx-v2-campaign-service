@@ -4405,6 +4405,77 @@ func BuildGetCampaignConversionsByActionPayload(lfxV2CampaignServiceBriefsGetCam
 	return v, nil
 }
 
+// BuildGetCampaignResultsByChannelPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-results-by-channel endpoint from
+// CLI flags.
+func BuildGetCampaignResultsByChannelPayload(lfxV2CampaignServiceBriefsGetCampaignResultsByChannelProjectID *string, lfxV2CampaignServiceBriefsGetCampaignResultsByChannelBriefID *string, lfxV2CampaignServiceBriefsGetCampaignResultsByChannelCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignResultsByChannelDays *string, lfxV2CampaignServiceBriefsGetCampaignResultsByChannelBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignResultsByChannelProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignResultsByChannelProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignResultsByChannelBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignResultsByChannelBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignResultsByChannelCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignResultsByChannelCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var days *int
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignResultsByChannelDays != nil {
+			var v int64
+			v, err = strconv.ParseInt(*lfxV2CampaignServiceBriefsGetCampaignResultsByChannelDays, 10, strconv.IntSize)
+			val := int(v)
+			days = &val
+			if err != nil {
+				return nil, fmt.Errorf("invalid value for days, must be INT")
+			}
+			if val < 7 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 7, true))
+			}
+			if val > 90 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("days", val, 90, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignResultsByChannelBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignResultsByChannelBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetGoogleCampaignNegativesPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-google-campaign-negatives endpoint from
 // CLI flags.

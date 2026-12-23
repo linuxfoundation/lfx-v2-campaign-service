@@ -4839,6 +4839,14 @@ fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
 `campaignViewMissingFields` reported as `MissingFields`. See
 [Google Ads Search Terms Read](../architecture/search-terms-google.md).
 
+**Results by channel (#1026, `results_by_channel.go`).** `GetResultsByChannel(ctx, campaignID,
+window)` runs `readLiveCampaign` with the channel type, refuses any type but Performance Max and
+Demand Gen with `ErrResultsByChannelCampaignType`, then one `campaign` search segmented by
+`segments.ad_network_type` over the window. `AdNetworkTypeLabel` maps the v26 networks to labels
+and passes an unknown one through. A repeated network, a foreign campaign, a negative metric or
+more than `maxResultsByChannelRows` (50) rows fails the read. See
+[Google Ads Results by Channel Read](../architecture/results-by-channel-google.md).
+
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
 search segmented by `segments.conversion_action` over the window, ordered by conversions then all

@@ -2637,6 +2637,36 @@ type GetCampaignConversionsByActionResponseBody struct {
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
 }
 
+// GetCampaignResultsByChannelResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body.
+type GetCampaignResultsByChannelResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string `form:"campaign_type" json:"campaign_type" xml:"campaign_type"`
+	// The trailing days read, as requested
+	Days int `form:"days" json:"days" xml:"days"`
+	// First UTC day of the window, inclusive
+	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
+	// ISO 4217 currency of `cost_micros`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// One row per network Google reported for the campaign in the window, by
+	// impressions descending. A network with no delivery is absent (Google returns
+	// no row for it). Empty when the campaign delivered nothing in the window.
+	Channels []*ChannelResultRowResponseBody `form:"channels" json:"channels" xml:"channels"`
+}
+
 // GetGoogleCampaignNegativesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body.
@@ -8203,6 +8233,80 @@ type GetCampaignConversionsByActionUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignResultsByChannelBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignResultsByChannelBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignResultsByChannelConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignResultsByChannelConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignResultsByChannelServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignResultsByChannelServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignResultsByChannelInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-results-by-channel" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignResultsByChannelInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignResultsByChannelNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignResultsByChannelNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignResultsByChannelPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignResultsByChannelPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignResultsByChannelUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignResultsByChannelUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -9766,6 +9870,28 @@ type ConversionActionRowResponseBody struct {
 	// metrics.conversions_value for this action, in the Google Ads customer's own
 	// currency, named by `currency`.
 	ConversionsValue float64 `form:"conversions_value" json:"conversions_value" xml:"conversions_value"`
+}
+
+// ChannelResultRowResponseBody is used to define fields on response body types.
+type ChannelResultRowResponseBody struct {
+	// Google's network (segments.ad_network_type) as sent: SEARCH,
+	// SEARCH_PARTNERS, CONTENT, YOUTUBE, DISCOVER, GMAIL, MAPS, GOOGLE_TV, MIXED,
+	// GOOGLE_OWNED_CHANNELS (historical), UNKNOWN or UNSPECIFIED at v26. An open
+	// set: a value Google adds later passes through unchanged.
+	Network string `form:"network" json:"network" xml:"network"`
+	// A readable name for `network` (CONTENT is Display, MIXED is Cross-network).
+	// The `network` value itself when this service does not know it.
+	Label string `form:"label" json:"label" xml:"label"`
+	// Impressions on this network over the window
+	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
+	// Clicks on this network over the window
+	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
+	// Cost on this network over the window in micro-units of the Google Ads
+	// customer's own currency, named by `currency`
+	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
+	// Google's conversions on this network over the window. Fractional under
+	// data-driven attribution.
+	Conversions float64 `form:"conversions" json:"conversions" xml:"conversions"`
 }
 
 // GoogleCampaignNegativeKeywordResponseBody is used to define fields on
@@ -12617,6 +12743,36 @@ func NewGetCampaignConversionsByActionResponseBody(res *lfxv2campaignservicebrie
 		}
 	} else {
 		body.Actions = []*ConversionActionRowResponseBody{}
+	}
+	return body
+}
+
+// NewGetCampaignResultsByChannelResponseBody builds the HTTP response body
+// from the result of the "get-campaign-results-by-channel" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelResponseBody(res *lfxv2campaignservicebriefs.CampaignResultsByChannel) *GetCampaignResultsByChannelResponseBody {
+	body := &GetCampaignResultsByChannelResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Platform:           res.Platform,
+		CampaignType:       res.CampaignType,
+		Days:               res.Days,
+		WindowStart:        res.WindowStart,
+		WindowEnd:          res.WindowEnd,
+		Currency:           res.Currency,
+		ReadAt:             res.ReadAt,
+	}
+	if res.Channels != nil {
+		body.Channels = make([]*ChannelResultRowResponseBody, len(res.Channels))
+		for i, val := range res.Channels {
+			if val == nil {
+				body.Channels[i] = nil
+				continue
+			}
+			body.Channels[i] = marshalLfxv2campaignservicebriefsChannelResultRowToChannelResultRowResponseBody(val)
+		}
+	} else {
+		body.Channels = []*ChannelResultRowResponseBody{}
 	}
 	return body
 }
@@ -18522,6 +18678,84 @@ func NewGetCampaignConversionsByActionUnauthorizedResponseBody(res *lfxv2campaig
 	return body
 }
 
+// NewGetCampaignResultsByChannelBadRequestResponseBody builds the HTTP
+// response body from the result of the "get-campaign-results-by-channel"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignResultsByChannelBadRequestResponseBody {
+	body := &GetCampaignResultsByChannelBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignResultsByChannelConflictResponseBody builds the HTTP response
+// body from the result of the "get-campaign-results-by-channel" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignResultsByChannelConflictResponseBody {
+	body := &GetCampaignResultsByChannelConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignResultsByChannelServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-results-by-channel"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignResultsByChannelServiceUnavailableResponseBody {
+	body := &GetCampaignResultsByChannelServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignResultsByChannelInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "get-campaign-results-by-channel"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignResultsByChannelInternalServerErrorResponseBody {
+	body := &GetCampaignResultsByChannelInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignResultsByChannelNotFoundResponseBody builds the HTTP response
+// body from the result of the "get-campaign-results-by-channel" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignResultsByChannelNotFoundResponseBody {
+	body := &GetCampaignResultsByChannelNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignResultsByChannelPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-campaign-results-by-channel"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignResultsByChannelPayloadTooLargeResponseBody {
+	body := &GetCampaignResultsByChannelPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignResultsByChannelUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-campaign-results-by-channel"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignResultsByChannelUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignResultsByChannelUnauthorizedResponseBody {
+	body := &GetCampaignResultsByChannelUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleCampaignNegativesBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-google-campaign-negatives" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -19759,6 +19993,20 @@ func NewUpdateGoogleBidStrategyPayload(body *UpdateGoogleBidStrategyRequestBody,
 // endpoint payload.
 func NewGetCampaignConversionsByActionPayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload {
 	v := &lfxv2campaignservicebriefs.GetCampaignConversionsByActionPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelPayload builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint payload.
+func NewGetCampaignResultsByChannelPayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignResultsByChannelPayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
