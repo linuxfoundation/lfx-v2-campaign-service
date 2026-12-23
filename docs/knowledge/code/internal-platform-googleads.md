@@ -4329,6 +4329,16 @@ stub server answers whatever fixture a test wrote regardless of the SELECT, so t
 needs a test of its own; asserting `campaign.id` appears anywhere in the query text matches the
 WHERE clause and proves nothing about the SELECT.
 
+**Location and time breakdowns (#1043, C23).** `GetAudienceInsights(ctx, window, campaignIDs,
+dimensions...)` reads the named breakdowns in order; none is `DefaultAudienceDimensions` (age,
+gender, device), so the default read sends the same three queries. `country` selects
+`geographic_view.country_criterion_id` FROM `geographic_view` (one row per country, location
+type and campaign, summed per country), `hour` `segments.hour` FROM `campaign` (not selectable
+with `geographic_view` at v26; an INT32 read as a number, absent is hour 0, outside 0-23 fails
+the read) and `day_of_week` `segments.day_of_week` FROM `campaign`. An unknown or repeated name
+is `ErrAudienceDimensionUnknown` (`ValidateAudienceDimensions`) before Google is contacted. Each
+new query carries the scope predicate and the per-row campaign check.
+
 **The narrowing has to be swept across every surface that DESCRIBES these reads, not only the
 one that performs them.** The scope predicate landed with the type godocs, method godocs, test
 rationales, the API catalog row and this file still calling the results "account-wide", "the

@@ -150,16 +150,19 @@ type Service interface {
 	// more. The returned criterion_id/ad_group_id pairs are the handles the
 	// keyword-actions endpoint takes.
 	GetGoogleAdsKeywords(context.Context, *GetGoogleAdsKeywordsPayload) (res *GoogleAdsKeywords, err error)
-	// Read Google Ads audience demographics — age, gender and device — for this
-	// project's own campaigns, live from the platform. Scoped to the campaigns
-	// this service holds for the project, NOT to the connected ad account, which
-	// is a Google Ads customer shared across foundations. A pure read-through;
-	// nothing is persisted. The three breakdowns are returned in one array
-	// discriminated by `dimension`. Each breakdown covers the SAME traffic
-	// independently, so impressions must be totalled within a dimension, never
-	// across them. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather
-	// than dropped: they are real unattributed traffic, and hiding them would make
-	// the buckets silently under-sum.
+	// Read Google Ads audience demographics — age, gender and device, or the
+	// breakdowns named in `dimensions`, which adds country, hour of day and day of
+	// week (#1043) — for this project's own campaigns, live from the platform.
+	// Scoped to the campaigns this service holds for the project, NOT to the
+	// connected ad account, which is a Google Ads customer shared across
+	// foundations. A pure read-through; nothing is persisted. The breakdowns read
+	// are returned in one array discriminated by `dimension`. Each breakdown
+	// covers the SAME traffic independently, so impressions must be totalled
+	// within a dimension, never across them; country can total less:
+	// geographic_view has no row for traffic Google could not place in a country.
+	// Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than
+	// dropped: they are real unattributed traffic, and hiding them would make the
+	// buckets silently under-sum.
 	GetGoogleAdsAudience(context.Context, *GetGoogleAdsAudiencePayload) (res *GoogleAdsAudience, err error)
 	// Search Google Ads geo target constants by place name or postal code, live
 	// from Google's GeoTargetConstantService.SuggestGeoTargetConstants, for
@@ -632,16 +635,21 @@ type Service interface {
 	// values (skills, groups, titles, interests, industries, employers, and with
 	// #1015 schools, degrees, fieldsOfStudy, titlesPast, employersPast and
 	// followedCompanies, whatever their deployment gate) and
-	// linkedInConfig.geoTargets (locations) by name instead of by URN (#585). Only
-	// URNs of the shape a create accepts for the facet are returned. The answer is
-	// LinkedIn's own taxonomy, the same for every token, and names nothing any ad
-	// account holds, so it is gated on campaign_manager of {project_id} like every
-	// other project read, and a project with no LinkedIn connection of its own
-	// reads through the shared LF system credential, as a create would. No ad
-	// account need be selected. Answers are cached for up to six hours by facet
-	// and query, which serves a repeated identical search, not a new prefix. A 429
-	// from LinkedIn is not retried and answers 503. A pure read: nothing is
-	// persisted.
+	// linkedInConfig.geoTargets (locations) by name instead of by URN (#585). The
+	// list facets memberBehaviors, buyerGroups, companyCategory and growthRate
+	// (#1047) are read whole from the adTargetingFacet finder
+	// (q=adTargetingFacet), which LinkedIn recommends for them: query is optional
+	// for them and, when given, filters the cached list by name locally; every
+	// other facet requires query. Only URNs of the shape a create accepts for the
+	// facet are returned. The answer is LinkedIn's own taxonomy, the same for
+	// every token, and names nothing any ad account holds, so it is gated on
+	// campaign_manager of {project_id} like every other project read, and a
+	// project with no LinkedIn connection of its own reads through the shared LF
+	// system credential, as a create would. No ad account need be selected.
+	// Typeahead answers are cached for up to six hours by facet and query, which
+	// serves a repeated identical search, not a new prefix; a list facet is read
+	// once per six hours and filtered from the cache. A 429 from LinkedIn is not
+	// retried and answers 503. A pure read: nothing is persisted.
 	SearchLinkedinAdsTargetingEntities(context.Context, *SearchLinkedinAdsTargetingEntitiesPayload) (res *LinkedinAdsTargetingEntities, err error)
 	// Forecast the audience size of a LinkedIn create's targeting before anything
 	// is created (#985): LinkedIn's Audience Counts finder (GET
@@ -1852,6 +1860,14 @@ type GetGoogleAdsAudiencePayload struct {
 	ProjectID string
 	// Platform-agnostic reporting window; defaults to last_30_days when omitted
 	Window *string
+	// The breakdowns to read, 1 to 6 distinct values; repeat the parameter for
+	// several. The buckets come back grouped by dimension in this order. Omitted
+	// means age, gender, device, exactly as before; an unknown or repeated value,
+	// including an empty `dimensions=`, is 400. country is
+	// geographic_view.country_criterion_id (a geo target constant id, e.g. 2840);
+	// hour is segments.hour (0-23, the account's time zone); day_of_week is
+	// segments.day_of_week (e.g. MONDAY).
+	Dimensions []string
 }
 
 // GetGoogleAdsKeywordsPayload is the payload type of the
@@ -2042,23 +2058,28 @@ type GetTwitterAdsPayload struct {
 type GoogleAdsAudience struct {
 	// The reporting window these counters cover
 	Window string
-	// Every bucket across all three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension then impressions descending.
+	// Every bucket across the breakdowns read (age, gender, device by default; the
+	// requested `dimensions` otherwise, #1043), discriminated by `dimension`.
+	// Ordered by dimension (in that order) then impressions descending.
 	Buckets []*GoogleAdsAudienceBucket
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
-	// dimensions triple-counts it — total within one dimension only.
+	// dimensions counts them once per dimension read — total within one dimension
+	// only (country can total less: geographic_view has no row for traffic Google
+	// could not place in a country).
 	BucketCount int
 }
 
 type GoogleAdsAudienceBucket struct {
-	// Which breakdown this bucket belongs to
+	// Which breakdown this bucket belongs to. country, hour and day_of_week only
+	// when the request names them (#1043).
 	Dimension string
-	// The bucket within that breakdown, as Google's own enum literal.
-	// UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable
-	// share of impressions genuinely cannot be attributed to a demographic, and
-	// folding them away would make the buckets sum to less than the campaign's
-	// traffic with no indication why.
+	// The bucket within that breakdown, as Google's own enum literal (country: the
+	// geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are
+	// real Google values, not read failures — a sizeable share of impressions
+	// genuinely cannot be attributed to a demographic, and folding them away would
+	// make the buckets sum to less than the campaign's traffic with no indication
+	// why.
 	Value string
 	// Impressions over the window
 	Impressions int64
@@ -2069,7 +2090,8 @@ type GoogleAdsAudienceBucket struct {
 	// Clicks/Impressions, 0 when Impressions is 0
 	Ctr float64
 	// Conversions over the window, fraction intact. Summable WITHIN a dimension
-	// for the same reason impressions are; summing across dimensions triple-counts.
+	// for the same reason impressions are; summing across dimensions counts the
+	// same conversions once per dimension read.
 	Conversions float64
 }
 
@@ -2984,8 +3006,8 @@ type LinkedinAdsSelectableAccount struct {
 type LinkedinAdsTargetingEntities struct {
 	// The facet searched, as requested
 	Facet string
-	// The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when
-	// nothing matches.
+	// The matches, in LinkedIn's order (relevance for a typeahead facet),
+	// de-duplicated by urn. Empty when nothing matches.
 	Entities []*LinkedinAdsTargetingEntity
 	// How many entities are in `entities`
 	EntityCount int
@@ -3130,7 +3152,8 @@ type LinkedinTargetingUpdate struct {
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
 	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
 	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
-	// followedCompanies.
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
@@ -4518,12 +4541,15 @@ type SearchLinkedinAdsTargetingEntitiesPayload struct {
 	// the rest are linkedInConfig.targeting keys.
 	Facet string
 	// Text to match against entity names: 2 to 100 characters, no control
-	// characters. The limits apply to the value as sent, and surrounding space is
-	// then trimmed, so the trimmed text must still be at least 2 characters. Every
-	// distinct query is a LinkedIn call on a shared rate limit (only a repeated
-	// identical search is served from cache), so callers should debounce
-	// keystrokes rather than search on each one.
-	Query string
+	// characters. Required for every facet but the list facets (memberBehaviors,
+	// buyerGroups, companyCategory, growthRate), where it is optional and filters
+	// the whole list by name. The limits apply to the value as sent, and
+	// surrounding space is then trimmed, so the trimmed text must still be at
+	// least 2 characters. For a typeahead facet every distinct query is a LinkedIn
+	// call on a shared rate limit (only a repeated identical search is served from
+	// cache), so callers should debounce keystrokes rather than search on each
+	// one; a list facet's query never calls LinkedIn.
+	Query *string
 }
 
 // SearchMetaTargetingOptionsPayload is the payload type of the

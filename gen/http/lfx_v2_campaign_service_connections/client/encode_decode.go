@@ -9200,6 +9200,9 @@ func EncodeGetGoogleAdsAudienceRequest(encoder func(*http.Request) goahttp.Encod
 		if p.Window != nil {
 			values.Add("window", *p.Window)
 		}
+		for _, value := range p.Dimensions {
+			values.Add("dimensions", value)
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}
@@ -14549,7 +14552,9 @@ func EncodeSearchLinkedinAdsTargetingEntitiesRequest(encoder func(*http.Request)
 		}
 		values := req.URL.Query()
 		values.Add("facet", p.Facet)
-		values.Add("query", p.Query)
+		if p.Query != nil {
+			values.Add("query", *p.Query)
+		}
 		req.URL.RawQuery = values.Encode()
 		return nil
 	}

@@ -880,12 +880,15 @@ type GetGoogleAdsKeywordsResponseBody struct {
 type GetGoogleAdsAudienceResponseBody struct {
 	// The reporting window these counters cover
 	Window *string `form:"window,omitempty" json:"window,omitempty" xml:"window,omitempty"`
-	// Every bucket across all three breakdowns, discriminated by `dimension`.
-	// Ordered by dimension then impressions descending.
+	// Every bucket across the breakdowns read (age, gender, device by default; the
+	// requested `dimensions` otherwise, #1043), discriminated by `dimension`.
+	// Ordered by dimension (in that order) then impressions descending.
 	Buckets []*GoogleAdsAudienceBucketResponseBody `form:"buckets,omitempty" json:"buckets,omitempty" xml:"buckets,omitempty"`
 	// How many buckets are in `buckets`, across all dimensions. Each dimension
 	// independently covers the same traffic, so summing impressions across
-	// dimensions triple-counts it — total within one dimension only.
+	// dimensions counts them once per dimension read — total within one dimension
+	// only (country can total less: geographic_view has no row for traffic Google
+	// could not place in a country).
 	BucketCount *int `form:"bucket_count,omitempty" json:"bucket_count,omitempty" xml:"bucket_count,omitempty"`
 }
 
@@ -1325,8 +1328,8 @@ type GetLinkedinAdsCreateAccountResponseBody struct {
 type SearchLinkedinAdsTargetingEntitiesResponseBody struct {
 	// The facet searched, as requested
 	Facet *string `form:"facet,omitempty" json:"facet,omitempty" xml:"facet,omitempty"`
-	// The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when
-	// nothing matches.
+	// The matches, in LinkedIn's order (relevance for a typeahead facet),
+	// de-duplicated by urn. Empty when nothing matches.
 	Entities []*LinkedinAdsTargetingEntityResponseBody `form:"entities,omitempty" json:"entities,omitempty" xml:"entities,omitempty"`
 	// How many entities are in `entities`
 	EntityCount *int `form:"entity_count,omitempty" json:"entity_count,omitempty" xml:"entity_count,omitempty"`
@@ -8169,13 +8172,15 @@ type GoogleAdsKeywordResponseBody struct {
 // GoogleAdsAudienceBucketResponseBody is used to define fields on response
 // body types.
 type GoogleAdsAudienceBucketResponseBody struct {
-	// Which breakdown this bucket belongs to
+	// Which breakdown this bucket belongs to. country, hour and day_of_week only
+	// when the request names them (#1043).
 	Dimension *string `form:"dimension,omitempty" json:"dimension,omitempty" xml:"dimension,omitempty"`
-	// The bucket within that breakdown, as Google's own enum literal.
-	// UNDETERMINED/UNKNOWN are real Google values, not read failures — a sizeable
-	// share of impressions genuinely cannot be attributed to a demographic, and
-	// folding them away would make the buckets sum to less than the campaign's
-	// traffic with no indication why.
+	// The bucket within that breakdown, as Google's own enum literal (country: the
+	// geo target constant id, e.g. 2840; hour: 0-23). UNDETERMINED/UNKNOWN are
+	// real Google values, not read failures — a sizeable share of impressions
+	// genuinely cannot be attributed to a demographic, and folding them away would
+	// make the buckets sum to less than the campaign's traffic with no indication
+	// why.
 	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
 	// Impressions over the window
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
@@ -8186,7 +8191,8 @@ type GoogleAdsAudienceBucketResponseBody struct {
 	// Clicks/Impressions, 0 when Impressions is 0
 	Ctr *float64 `form:"ctr,omitempty" json:"ctr,omitempty" xml:"ctr,omitempty"`
 	// Conversions over the window, fraction intact. Summable WITHIN a dimension
-	// for the same reason impressions are; summing across dimensions triple-counts.
+	// for the same reason impressions are; summing across dimensions counts the
+	// same conversions once per dimension read.
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 }
 
@@ -9962,7 +9968,8 @@ type LinkedinTargetingUpdateRequestBody struct {
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
 	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
 	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
-	// followedCompanies.
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string `form:"include" json:"include" xml:"include"`
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
@@ -20820,8 +20827,8 @@ func ValidateSearchLinkedinAdsTargetingEntitiesResponseBody(body *SearchLinkedin
 		err = goa.MergeErrors(err, goa.MissingFieldError("entity_count", "body"))
 	}
 	if body.Facet != nil {
-		if !(*body.Facet == "degrees" || *body.Facet == "employers" || *body.Facet == "employersPast" || *body.Facet == "fieldsOfStudy" || *body.Facet == "followedCompanies" || *body.Facet == "groups" || *body.Facet == "industries" || *body.Facet == "interests" || *body.Facet == "locations" || *body.Facet == "schools" || *body.Facet == "skills" || *body.Facet == "titles" || *body.Facet == "titlesPast") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.facet", *body.Facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast"}))
+		if !(*body.Facet == "degrees" || *body.Facet == "employers" || *body.Facet == "employersPast" || *body.Facet == "fieldsOfStudy" || *body.Facet == "followedCompanies" || *body.Facet == "groups" || *body.Facet == "industries" || *body.Facet == "interests" || *body.Facet == "locations" || *body.Facet == "schools" || *body.Facet == "skills" || *body.Facet == "titles" || *body.Facet == "titlesPast" || *body.Facet == "buyerGroups" || *body.Facet == "companyCategory" || *body.Facet == "growthRate" || *body.Facet == "memberBehaviors") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.facet", *body.Facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast", "buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}))
 		}
 	}
 	for _, e := range body.Entities {
@@ -29404,8 +29411,8 @@ func ValidateGoogleAdsAudienceBucketResponseBody(body *GoogleAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", "body"))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"age", "gender", "device"}))
+		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device" || *body.Dimension == "country" || *body.Dimension == "hour" || *body.Dimension == "day_of_week") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.dimension", *body.Dimension, []any{"age", "gender", "device", "country", "hour", "day_of_week"}))
 		}
 	}
 	return
@@ -29437,8 +29444,8 @@ func validateGoogleAdsAudienceBucketResponseBody(body *GoogleAdsAudienceBucketRe
 		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", path))
 	}
 	if body.Dimension != nil {
-		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"age", "gender", "device"}))
+		if !(*body.Dimension == "age" || *body.Dimension == "gender" || *body.Dimension == "device" || *body.Dimension == "country" || *body.Dimension == "hour" || *body.Dimension == "day_of_week") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".dimension", *body.Dimension, []any{"age", "gender", "device", "country", "hour", "day_of_week"}))
 		}
 	}
 	return
