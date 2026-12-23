@@ -3162,6 +3162,21 @@ row's `userPausedCreativeIds` (`model.WithLinkedInUserPausedCreative`). `classif
 maps the dispatcher's sentinels, the in-review refusal to a 409. `toggleCampaignStatus` maps the
 held-creative refusals of a LinkedIn ACTIVATE to 409.
 
+## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
+
+`AddLinkedinCreative` serves `add-linkedin-creative` behind `LINKEDIN_ADS_CREATIVE_ADD_ENABLED`
+through the `LinkedInCreativeAdder` dispatcher capability (`add_linkedin_creative`), with the
+per-creative lever's If-Match, claim and cooldown; it loads the brief for the dispatcher (landing
+page, assets). Adding records nothing on the row (`VerifyClaimedVersion`). A replace
+(`replaces_creative_id`, which needs `activate` and `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`) releases
+the claim and then calls `ToggleLinkedinCreativeStatus` itself at the verified ETag, so the old
+creative's pause is recorded by LC1's machinery; a failed pause keeps its status code and says the
+new creative WAS added (`linkedInReplacePauseErr`). `linkedInCreativeAddWriteErr` names what exists
+after a write failed, holding the claim for the cooldown when an outcome is unknown. The dispatch
+runs under `creativeAddCallTimeout` (65 s), which with a replace's `toggleCallTimeout` stays under
+`constants.DefaultWriteTimeout`; media that took too long (`ErrLinkedInCreativeAddNoTime`) is 503
+saying nothing was created.
+
 ## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
 
 `ForecastLinkedinAdsAudience` serves `POST .../linkedin-ads/audience-forecast` through the

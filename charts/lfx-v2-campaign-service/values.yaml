@@ -1444,6 +1444,15 @@ app:
     # Any value other than "true" is treated as off.
     LINKEDIN_ADS_CREATIVE_STATUS_ENABLED:
       value: "false"
+    # Opts this deployment IN to adding ONE creative to a live LinkedIn campaign
+    # (cs#1035): POST .../campaigns/{id}/linkedin-creatives, a dark post and a
+    # DRAFT creative built as the create builds a variant, optionally activated,
+    # optionally replacing (pausing, through the per-creative lever above, which
+    # must be on too) another creative. Off, it answers 400. Set exactly "true"
+    # in lfx-v2-argocd once a paused probe campaign confirms it. Any value other
+    # than "true" is treated as off.
+    LINKEDIN_ADS_CREATIVE_ADD_ENABLED:
+      value: "false"
 
     # Opts this deployment IN to the Reddit end-date update lever (#903):
     # PATCH .../campaigns/{campaign_id}/schedule moves end_time on an existing

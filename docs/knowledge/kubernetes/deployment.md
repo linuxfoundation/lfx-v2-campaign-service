@@ -363,6 +363,11 @@ the endpoint is a 400. Read per call (`linkedInCreativeStatusEnabled` in
 `internal/service/linkedin_creative_status.go`). A campaign resume honours a deliberate-pause record
 whatever the flag says.
 
+`LINKEDIN_ADS_CREATIVE_ADD_ENABLED` defaults to `"false"` (cs#1035) and opts a cluster in to
+`add-linkedin-creative`, which adds one creative to a live LinkedIn campaign; off, the endpoint is a
+400. Read per call (`linkedInCreativeAddEnabled` in `internal/service/linkedin_creative_add.go`). A
+replace also needs `LINKEDIN_ADS_CREATIVE_STATUS_ENABLED`.
+
 `REDDIT_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (#903) and is the Reddit counterpart: it opts a
 cluster in to the same endpoint for Reddit campaigns, which PATCHes `end_time` on the campaign and on
 every recorded ad group. No such PATCH has been sent to a live Reddit account. Only exactly `"true"`

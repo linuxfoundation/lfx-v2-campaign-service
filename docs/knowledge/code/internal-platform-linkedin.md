@@ -1838,3 +1838,16 @@ repeated key cannot hide a held creative), reads each held one first (ACTIVE
 left as it is, so the record can always be cleared), refuses a campaign whose every creative is held (`ErrAllCreativesHeld`), then lifts the
 rest (`applyCreativesStatus`, the loop `updateCreativesStatus` now shares) and the campaign last.
 Not probed live.
+
+## Add one creative (`creative_add.go`, cs#1035)
+
+`AddCreative` builds ONE creative under an existing campaign exactly as `CreateCampaign` builds a
+variant: `ValidateCreativeAdd` (the create's per-variant check, `validateVariantContent`, now shared,
+plus `ValidateVariantFields`, the video/image kind and no call to action on lead gen), then
+`uploadVariantImages` or `uploadVariantVideos`, `createDarkPost` or `createVideoDarkPost` and
+`createCreative` (DRAFT, the lead gen button when given), every write `withSendOnce`. A failure after
+the dark post may exist is a `CreativeAddError` naming it (its cause unexported, reachable through
+`Unwrap`). With less than `CreativeAddWriteReserve` of the context's deadline left once the media is
+ready, nothing is written (`ErrCreativeAddNoTime`). `CheckCreativeAddFit` decides from the
+campaign read (now carrying `type` and `format`) whether it takes the creative;
+`CountCampaignCreatives` is the strict finder's count. Not probed live.
