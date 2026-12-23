@@ -1011,6 +1011,14 @@ func (d upstreamCapableDispatcher) ToggleMetaAdSetStatus(context.Context, string
 	return &model.MetaAdSetStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// ReadMetaAdPreview implements the Meta ad preview (#1132) for the same reason.
+func (d upstreamCapableDispatcher) ReadMetaAdPreview(context.Context, string, model.Provider, *model.Campaign, string, string, string) (*model.MetaAdPreview, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.MetaAdPreview{}, nil
+}
+
 // ToggleMetaAdStatus implements the per-ad lever (#550) for the ad-set toggle's reason.
 func (d upstreamCapableDispatcher) ToggleMetaAdStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.MetaAdStatusResult, error) {
 	if d.err != nil {
@@ -1658,6 +1666,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadMetaAds,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaAds(ctx, "p1", platform, campaign, "888", model.MetricsWindowLast7Days)
+				return err
+			},
+		},
+		{
+			name: "read meta ad preview",
+			op:   opReadMetaAdPreview,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaAdPreview(ctx, "p1", platform, campaign, "888", "999", model.MetaAdPreviewFacebookFeed)
 				return err
 			},
 		},

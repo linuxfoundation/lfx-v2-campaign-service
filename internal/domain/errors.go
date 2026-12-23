@@ -1027,6 +1027,10 @@ var (
 	// Refused before any connection work; mapped to 400 (#550, gap 14).
 	ErrMetaAdInvalid = errors.New("not a valid meta ad id")
 
+	// ErrMetaAdPreviewFormatInvalid indicates an ad preview format outside
+	// model.MetaAdPreviewFormats. Refused before any connection work; mapped to 400 (#1132).
+	ErrMetaAdPreviewFormatInvalid = errors.New("not a supported meta ad preview format")
+
 	// ErrMetaAdNotInAdSet indicates the named ad is not provably an ad of the named ad set of THIS
 	// campaign under the project's connected ad account. Decided by a read BEFORE any write, so
 	// nothing was changed; mapped to 409.

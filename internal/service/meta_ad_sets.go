@@ -747,6 +747,10 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		// list-meta-ads (decision D7 first step) shares this mapping; only its wording differs.
 		opName = "read_meta_ads"
 		failed = "the ad set's ads could not be read from Meta"
+	case "preview_ad":
+		// get-meta-ad-preview (#1132) shares this mapping, with the ad sentinels first.
+		opName = opReadMetaAdPreview
+		failed = "the ad's preview could not be read from Meta"
 	case "toggle_ad":
 		// toggle-meta-ad-status (#550, gap 14) shares this mapping, with its own ad sentinels first.
 		opName = "toggle_meta_ad_status"
@@ -759,7 +763,15 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		nothing = " — nothing was added"
 	}
 	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform, "op", opName}
-	if verb == "toggle_ad" {
+	if verb == "preview_ad" {
+		switch {
+		case errors.Is(aerr, domain.ErrMetaAdPreviewFormatInvalid):
+			return errMetaAdPreviewFormat()
+		case errors.Is(aerr, ErrCampaignNotProvisioned):
+			return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so it has no ad to preview"}
+		}
+	}
+	if verb == "toggle_ad" || verb == "preview_ad" {
 		switch {
 		case errors.Is(aerr, domain.ErrMetaAdInvalid):
 			return &briefs.BadRequestError{Code: "400", Message: "ad_id must be a Meta ad id: 1-32 digits without a leading zero"}

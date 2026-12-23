@@ -2142,6 +2142,33 @@ type ListMetaAdsResponseBody struct {
 	AdCount *int `form:"ad_count,omitempty" json:"ad_count,omitempty" xml:"ad_count,omitempty"`
 }
 
+// GetMetaAdPreviewResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body.
+type GetMetaAdPreviewResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The Meta campaign id the ad was proven to belong to.
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The Meta ad set id the ad was proven to belong to.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
+	// The Meta ad id previewed.
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// The ad format previewed.
+	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
+	// The address of Meta's preview page, to show in an iframe: always https on
+	// www.facebook.com. It may grant access to the preview, so do not store, cache
+	// or log it; read it again when it is needed. Meta documents it as valid for
+	// 24 hours and visible only to people with a role on the ad account.
+	PreviewURL *string `form:"preview_url,omitempty" json:"preview_url,omitempty" xml:"preview_url,omitempty"`
+	// The iframe's width in pixels. Absent when Meta gave no usable one.
+	Width *int `form:"width,omitempty" json:"width,omitempty" xml:"width,omitempty"`
+	// The iframe's height in pixels. Absent when Meta gave no usable one.
+	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
+	// When Meta was read (RFC3339, UTC).
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+}
+
 // ToggleMetaAdSetStatusResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint HTTP response body.
@@ -6596,6 +6623,79 @@ type ListMetaAdsPayloadTooLargeResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "list-meta-ads" endpoint HTTP
 // response body for the "Unauthorized" error.
 type ListMetaAdsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "BadRequest" error.
+type GetMetaAdPreviewBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Conflict" error.
+type GetMetaAdPreviewConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetMetaAdPreviewServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type GetMetaAdPreviewServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "InternalServerError" error.
+type GetMetaAdPreviewInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "NotFound" error.
+type GetMetaAdPreviewNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type GetMetaAdPreviewPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Unauthorized" error.
+type GetMetaAdPreviewUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -18823,6 +18923,106 @@ func NewListMetaAdsUnauthorized(body *ListMetaAdsUnauthorizedResponseBody, wwwAu
 	return v
 }
 
+// NewGetMetaAdPreviewMetaAdPreviewOK builds a "lfx-v2-campaign-service-briefs"
+// service "get-meta-ad-preview" endpoint result from a HTTP "OK" response.
+func NewGetMetaAdPreviewMetaAdPreviewOK(body *GetMetaAdPreviewResponseBody, cacheControl string) *lfxv2campaignservicebriefs.MetaAdPreview {
+	v := &lfxv2campaignservicebriefs.MetaAdPreview{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		AdSetID:            *body.AdSetID,
+		AdID:               *body.AdID,
+		Format:             *body.Format,
+		PreviewURL:         *body.PreviewURL,
+		Width:              body.Width,
+		Height:             body.Height,
+		ReadAt:             *body.ReadAt,
+	}
+	v.CacheControl = cacheControl
+
+	return v
+}
+
+// NewGetMetaAdPreviewBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-meta-ad-preview endpoint BadRequest error.
+func NewGetMetaAdPreviewBadRequest(body *GetMetaAdPreviewBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewConflict builds a lfx-v2-campaign-service-briefs service
+// get-meta-ad-preview endpoint Conflict error.
+func NewGetMetaAdPreviewConflict(body *GetMetaAdPreviewConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-meta-ad-preview endpoint
+// ServiceUnavailable error.
+func NewGetMetaAdPreviewServiceUnavailable(body *GetMetaAdPreviewServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-meta-ad-preview endpoint
+// InternalServerError error.
+func NewGetMetaAdPreviewInternalServerError(body *GetMetaAdPreviewInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewNotFound builds a lfx-v2-campaign-service-briefs service
+// get-meta-ad-preview endpoint NotFound error.
+func NewGetMetaAdPreviewNotFound(body *GetMetaAdPreviewNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service get-meta-ad-preview endpoint PayloadTooLarge error.
+func NewGetMetaAdPreviewPayloadTooLarge(body *GetMetaAdPreviewPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-meta-ad-preview endpoint Unauthorized error.
+func NewGetMetaAdPreviewUnauthorized(body *GetMetaAdPreviewUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewToggleMetaAdSetStatusMetaAdSetStatusChangeOK builds a
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint result from a HTTP "OK" response.
@@ -26465,6 +26665,41 @@ func ValidateListMetaAdsResponseBody(body *ListMetaAdsResponseBody) (err error) 
 	return
 }
 
+// ValidateGetMetaAdPreviewResponseBody runs the validations defined on
+// GetMetaAdPreviewResponseBody
+func ValidateGetMetaAdPreviewResponseBody(body *GetMetaAdPreviewResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.AdSetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_set_id", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if body.PreviewURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preview_url", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Format != nil {
+		if !(*body.Format == "facebook_feed" || *body.Format == "facebook_feed_desktop" || *body.Format == "facebook_stories" || *body.Format == "facebook_reels" || *body.Format == "instagram_feed" || *body.Format == "instagram_stories" || *body.Format == "instagram_reels") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", *body.Format, []any{"facebook_feed", "facebook_feed_desktop", "facebook_stories", "facebook_reels", "instagram_feed", "instagram_stories", "instagram_reels"}))
+		}
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateToggleMetaAdSetStatusResponseBody runs the validations defined on
 // ToggleMetaAdSetStatusResponseBody
 func ValidateToggleMetaAdSetStatusResponseBody(body *ToggleMetaAdSetStatusResponseBody) (err error) {
@@ -32168,6 +32403,95 @@ func ValidateListMetaAdsPayloadTooLargeResponseBody(body *ListMetaAdsPayloadTooL
 // ValidateListMetaAdsUnauthorizedResponseBody runs the validations defined on
 // ListMetaAdsUnauthorizedResponseBody
 func ValidateListMetaAdsUnauthorizedResponseBody(body *ListMetaAdsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewBadRequestResponseBody runs the validations defined
+// on GetMetaAdPreviewBadRequestResponseBody
+func ValidateGetMetaAdPreviewBadRequestResponseBody(body *GetMetaAdPreviewBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewConflictResponseBody runs the validations defined on
+// GetMetaAdPreviewConflictResponseBody
+func ValidateGetMetaAdPreviewConflictResponseBody(body *GetMetaAdPreviewConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewServiceUnavailableResponseBody runs the validations
+// defined on GetMetaAdPreviewServiceUnavailableResponseBody
+func ValidateGetMetaAdPreviewServiceUnavailableResponseBody(body *GetMetaAdPreviewServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewInternalServerErrorResponseBody runs the validations
+// defined on GetMetaAdPreviewInternalServerErrorResponseBody
+func ValidateGetMetaAdPreviewInternalServerErrorResponseBody(body *GetMetaAdPreviewInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewNotFoundResponseBody runs the validations defined on
+// GetMetaAdPreviewNotFoundResponseBody
+func ValidateGetMetaAdPreviewNotFoundResponseBody(body *GetMetaAdPreviewNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewPayloadTooLargeResponseBody runs the validations
+// defined on GetMetaAdPreviewPayloadTooLargeResponseBody
+func ValidateGetMetaAdPreviewPayloadTooLargeResponseBody(body *GetMetaAdPreviewPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewUnauthorizedResponseBody runs the validations
+// defined on GetMetaAdPreviewUnauthorizedResponseBody
+func ValidateGetMetaAdPreviewUnauthorizedResponseBody(body *GetMetaAdPreviewUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

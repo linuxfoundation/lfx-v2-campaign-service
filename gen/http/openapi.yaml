@@ -6889,6 +6889,132 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/preview:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-meta-ad-preview lfx-v2-campaign-service-briefs
+            description: 'Read Meta''s preview of ONE existing ad of a Meta campaign in one ad format (#1132). STRICTLY READ-ONLY: only GETs are sent to Meta and nothing is persisted, so there is no feature flag. `ad_set_id`, `ad_id` and `format` are validated before any connection work (400). As in list-meta-ads, the campaign must record which ad account it was created under and that account must be the connection''s (409 otherwise); a campaign with no platform campaign id is 409; any platform but Meta is 400. An adopted campaign''s ads can be previewed. Upstream: GET /{ad_id}?fields=id,adset_id,campaign_id,account_id,status, which must report `ad_set_id`, THIS campaign and THAT account (409 otherwise), then GET /{ad_id}/previews?ad_format=…. Meta answers with an HTML snippet, which is never returned: it must be exactly one iframe whose src is https on www.facebook.com with no userinfo or port, and only that address and the iframe''s size are returned. Any other answer is 503, as is an ad Meta cannot preview in the format. `preview_url` may grant access to the preview: the response is sent with Cache-Control no-store and must not be cached, stored or logged. Meta documents the address as valid for 24 hours and visible only to people with a role on the ad account. **404 when the campaign row does not exist or the project has no Meta connection**, never because of anything Meta answers.'
+            operationId: lfx-v2-campaign-service-briefs#get-meta-ad-preview
+            parameters:
+                - name: format
+                  in: query
+                  description: The placement to preview the ad in.
+                  required: true
+                  type: string
+                  enum:
+                    - facebook_feed
+                    - facebook_feed_desktop
+                    - facebook_stories
+                    - facebook_reels
+                    - instagram_feed
+                    - instagram_stories
+                    - instagram_reels
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: ad_set_id
+                  in: path
+                  description: 'The Meta ad set id: digits, no leading zero, at most 32.'
+                  required: true
+                  type: string
+                  maxLength: 32
+                  pattern: ^[1-9][0-9]*$
+                - name: ad_id
+                  in: path
+                  description: 'The Meta ad id: digits, no leading zero, at most 32.'
+                  required: true
+                  type: string
+                  maxLength: 32
+                  pattern: ^[1-9][0-9]*$
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaAdPreview'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - ad_set_id
+                            - ad_id
+                            - format
+                            - preview_url
+                            - read_at
+                    headers:
+                        Cache-Control:
+                            description: 'Cache-Control header value: always no-store.'
+                            type: string
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/status:
         post:
             tags:
@@ -37595,6 +37721,75 @@ definitions:
             - ad_id
             - creative_id
             - status
+    MetaAdPreview:
+        title: MetaAdPreview
+        type: object
+        properties:
+            ad_id:
+                type: string
+                description: The Meta ad id previewed.
+                example: "120210000000000999"
+            ad_set_id:
+                type: string
+                description: The Meta ad set id the ad was proven to belong to.
+                example: "120210000000000888"
+            campaign_id:
+                type: string
+                description: Campaign UUID
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            format:
+                type: string
+                description: The ad format previewed.
+                example: instagram_feed
+                enum:
+                    - facebook_feed
+                    - facebook_feed_desktop
+                    - facebook_stories
+                    - facebook_reels
+                    - instagram_feed
+                    - instagram_stories
+                    - instagram_reels
+            height:
+                type: integer
+                description: The iframe's height in pixels. Absent when Meta gave no usable one.
+                example: 213
+                format: int64
+            platform_campaign_id:
+                type: string
+                description: The Meta campaign id the ad was proven to belong to.
+                example: "120210000000000555"
+            preview_url:
+                type: string
+                description: 'The address of Meta''s preview page, to show in an iframe: always https on www.facebook.com. It may grant access to the preview, so do not store, cache or log it; read it again when it is needed. Meta documents it as valid for 24 hours and visible only to people with a role on the ad account.'
+                example: https://www.facebook.com/ads/api/preview_iframe.php?d=EXAMPLE
+            read_at:
+                type: string
+                description: When Meta was read (RFC3339, UTC).
+                example: "1973-08-03T09:53:28Z"
+                format: date-time
+            width:
+                type: integer
+                description: The iframe's width in pixels. Absent when Meta gave no usable one.
+                example: 274
+                format: int64
+        example:
+            ad_id: "120210000000000999"
+            ad_set_id: "120210000000000888"
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            format: instagram_feed
+            height: 213
+            platform_campaign_id: "120210000000000555"
+            preview_url: https://www.facebook.com/ads/api/preview_iframe.php?d=EXAMPLE
+            read_at: "1973-08-03T09:53:28Z"
+            width: 274
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - ad_set_id
+            - ad_id
+            - format
+            - preview_url
+            - read_at
     MetaAdReviewReason:
         title: MetaAdReviewReason
         type: object

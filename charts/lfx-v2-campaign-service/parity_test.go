@@ -1112,6 +1112,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// the deepest spend-affecting mutation in this set. Like the ad-set toggle it inherits the
 		// briefs match and the campaign_manager rule; this row fails if a narrowing drops it.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ad-sets/120210000000000888/ads/120210000000000999/status", true},
+		// The read-only ad preview (get-meta-ad-preview, #1132) inherits the same match and rule.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ad-sets/120210000000000888/ads/120210000000000999/preview", true},
 		// The Reddit per-ad-group and per-ad pause/resume (cs#900) inherit the same briefs match and
 		// campaign_manager rule; these rows fail if a narrowing drops them.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ad-groups/2054937812345678901/status", true},
