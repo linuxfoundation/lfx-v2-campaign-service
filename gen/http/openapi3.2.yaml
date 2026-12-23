@@ -5335,6 +5335,164 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/asset-results:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-campaign-asset-results lfx-v2-campaign-service-briefs
+            description: 'Read the RESULTS PER ASSET of one Google Ads Search, Demand Gen or Performance Max campaign (#1034, C22): each headline, description, image, logo and video with its slot, impressions, clicks, cost and conversions over the same trailing `days` window as the account monitor (UTC days, today included). Search and Demand Gen are read from ad_group_ad_asset_view (per ad, with Google''s performance label, pin and enabled flag); Performance Max from asset_group_asset (per asset group, with its status; no performance label, ad or pin, which `missing_fields` names). Ad Strength is get-campaign-ad-strength''s. Every returned row must name this campaign, because the Google Ads customer is shared across foundations. A pure read: nothing is persisted and nothing but the reads is sent to Google, so there is no feature flag. **400** for a campaign on any other platform, a Display campaign (Google does not report responsive display ads per asset) or another type. **409** when the campaign is not provisioned, does not record the customer it was created under (re-dispatch), belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted (a campaign with no type, a row for another campaign, a row without canonical ids, the same asset twice in one slot, or an unreadable or negative metric).'
+            operationId: lfx-v2-campaign-service-briefs#get-campaign-asset-results
+            parameters:
+                - name: days
+                  in: query
+                  description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                  allowEmptyValue: true
+                  schema:
+                    type: integer
+                    description: Trailing days to read (7-90), the account monitor's `days`. Defaults to 30 when omitted.
+                    example: 30
+                    format: int64
+                    minimum: 7
+                    maximum: 90
+                  example: 30
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 7c5716f4-2dca-41d5-b3d6-05ea32d0e1e7
+                    format: uuid
+                  example: 7c5716f4-2dca-41d5-b3d6-05ea32d0e1e7
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 11c7d2d6-0ebe-4598-a613-53e13dd23e99
+                    format: uuid
+                  example: 11c7d2d6-0ebe-4598-a613-53e13dd23e99
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CampaignAssetResults'
+                            example:
+                                assets:
+                                    - ad_group_id: "176216228"
+                                      ad_id: "712345678901"
+                                      asset_id: "301234567"
+                                      asset_type: TEXT
+                                      clicks: 88
+                                      conversions: 4.5
+                                      cost_micros: 42100000
+                                      enabled: true
+                                      field_type: HEADLINE
+                                      impressions: 3100
+                                      performance_label: GOOD
+                                      text: KubeCon + CloudNativeCon 2027
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                campaign_type: SEARCH
+                                currency: USD
+                                days: 30
+                                missing_fields:
+                                    - asset_group_id
+                                    - status
+                                platform: google-ads
+                                platform_campaign_id: "21345678901"
+                                read_at: "2026-12-19T10:00:00Z"
+                                source: ad_group_ad_asset_view
+                                truncated: false
+                                window_end: "2026-12-19"
+                                window_start: "2026-11-20"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/bid:
         patch:
             tags:
@@ -27924,6 +28082,110 @@ components:
                 config_version: 6665168694968495683
             required:
                 - config_version
+        AssetResultRow:
+            type: object
+            properties:
+                ad_group_id:
+                    type: string
+                    description: Google's id of the ad group. ABSENT on Performance Max rows (named in `missing_fields`).
+                    example: "176216228"
+                    pattern: ^[1-9][0-9]{0,18}$
+                ad_id:
+                    type: string
+                    description: Google's id of the ad the asset serves in. ABSENT on Performance Max rows.
+                    example: "712345678901"
+                    pattern: ^[1-9][0-9]{0,18}$
+                asset_group_id:
+                    type: string
+                    description: Google's id of the Performance Max asset group. ABSENT on Search and Demand Gen rows.
+                    example: "6512345678"
+                    pattern: ^[1-9][0-9]{0,18}$
+                asset_id:
+                    type: string
+                    description: Google's asset id
+                    example: "301234567"
+                    pattern: ^[1-9][0-9]{0,18}$
+                asset_type:
+                    type: string
+                    description: Google's AssetType as sent (TEXT, IMAGE, YOUTUBE_VIDEO, ...). An open set.
+                    example: TEXT
+                clicks:
+                    type: integer
+                    description: Clicks over the window
+                    example: 88
+                    format: int64
+                conversions:
+                    type: number
+                    description: Google's conversions over the window. Fractional under data-driven attribution.
+                    example: 4.5
+                    format: double
+                cost_micros:
+                    type: integer
+                    description: Cost over the window in micro-units of the customer's currency, named by `currency`
+                    example: 42100000
+                    format: int64
+                enabled:
+                    type: boolean
+                    description: Whether the asset is enabled in this ad. ABSENT on Performance Max rows (see `status`).
+                    example: true
+                field_type:
+                    type: string
+                    description: The slot the asset serves in, Google's AssetFieldType as sent (HEADLINE, DESCRIPTION, LONG_HEADLINE, MARKETING_IMAGE, LOGO, YOUTUBE_VIDEO, BUSINESS_NAME, ...). An open set.
+                    example: HEADLINE
+                image_url:
+                    type: string
+                    description: The full-size URL of an image asset. ABSENT for other assets.
+                    example: https://tpc.googlesyndication.com/simgad/123
+                impressions:
+                    type: integer
+                    description: Impressions over the window
+                    example: 3100
+                    format: int64
+                name:
+                    type: string
+                    description: The asset's name. ABSENT when Google returned none.
+                    example: Hero image
+                performance_label:
+                    type: string
+                    description: 'Google''s performance label for the asset in this ad (BEST, GOOD, LOW, LEARNING, PENDING, NOT_APPLICABLE, UNKNOWN, UNSPECIFIED; an open set). ABSENT on Performance Max rows: asset_group_asset has none at v26.'
+                    example: GOOD
+                pinned_field:
+                    type: string
+                    description: Where the asset is pinned (Google's ServedAssetFieldType, e.g. HEADLINE_1). ABSENT when it is not pinned, and on Performance Max rows.
+                    example: HEADLINE_1
+                status:
+                    type: string
+                    description: The asset's status in the asset group (ENABLED, PAUSED, ...). Performance Max only.
+                    example: ENABLED
+                text:
+                    type: string
+                    description: The text of a text asset. ABSENT for other assets.
+                    example: KubeCon + CloudNativeCon 2027
+                youtube_video_id:
+                    type: string
+                    description: The video id of a YouTube video asset. ABSENT for other assets.
+                    example: dQw4w9WgXcQ
+            example:
+                ad_group_id: "176216228"
+                ad_id: "712345678901"
+                asset_id: "301234567"
+                asset_type: TEXT
+                clicks: 88
+                conversions: 4.5
+                cost_micros: 42100000
+                enabled: true
+                field_type: HEADLINE
+                impressions: 3100
+                performance_label: GOOD
+                text: KubeCon + CloudNativeCon 2027
+            required:
+                - asset_id
+                - asset_type
+                - field_type
+                - impressions
+                - clicks
+                - cost_micros
+                - conversions
         AttachExistingAudienceRequestBody:
             type: object
             properties:
@@ -31171,6 +31433,135 @@ components:
                 - read_at
                 - ads
                 - asset_groups
+                - truncated
+        CampaignAssetResults:
+            type: object
+            properties:
+                assets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/AssetResultRow'
+                    description: The campaign's assets with activity in the window, by impressions descending; at most 200. Empty when nothing served.
+                    example:
+                        - ad_group_id: "176216228"
+                          ad_id: "712345678901"
+                          asset_id: "301234567"
+                          asset_type: TEXT
+                          clicks: 88
+                          conversions: 4.5
+                          cost_micros: 42100000
+                          enabled: true
+                          field_type: HEADLINE
+                          impressions: 3100
+                          performance_label: GOOD
+                          text: KubeCon + CloudNativeCon 2027
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_type:
+                    type: string
+                    description: The campaign's type as Google holds it (campaign.advertising_channel_type)
+                    example: SEARCH
+                    enum:
+                        - SEARCH
+                        - DEMAND_GEN
+                        - PERFORMANCE_MAX
+                currency:
+                    type: string
+                    description: ISO 4217 currency of `cost_micros`, the customer's own (customer.currency_code). ABSENT when Google did not name one on every row, including when there are no rows.
+                    example: USD
+                    pattern: ^[A-Z]{3}$
+                days:
+                    type: integer
+                    description: The trailing days read, as requested
+                    example: 30
+                    format: int64
+                missing_fields:
+                    type: array
+                    items:
+                        type: string
+                        example: Consequatur quia facilis quis perspiciatis dolorem occaecati.
+                    description: Row fields `source` does not report, so they are absent from every row rather than zero or false. [asset_group_id, status] for ad_group_ad_asset_view; [ad_group_id, ad_id, performance_label, pinned_field, enabled] for asset_group_asset.
+                    example:
+                        - asset_group_id
+                        - status
+                platform:
+                    type: string
+                    description: The campaign's platform
+                    example: google-ads
+                    enum:
+                        - google-ads
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id that was read
+                    example: "21345678901"
+                read_at:
+                    type: string
+                    description: When Google was read (RFC 3339, UTC)
+                    example: "2026-12-19T10:00:00Z"
+                    format: date-time
+                source:
+                    type: string
+                    description: 'The Google view read: ad_group_ad_asset_view (Search, Demand Gen; one row per ad, asset and slot) or asset_group_asset (Performance Max; one row per asset group, asset and slot).'
+                    example: ad_group_ad_asset_view
+                    enum:
+                        - ad_group_ad_asset_view
+                        - asset_group_asset
+                truncated:
+                    type: boolean
+                    description: True when the campaign had more than 200 rows in the window; `assets` holds the 200 with the most impressions.
+                    example: false
+                window_end:
+                    type: string
+                    description: Last UTC day of the window (today), inclusive
+                    example: "2026-12-19"
+                    format: date
+                window_start:
+                    type: string
+                    description: First UTC day of the window, inclusive
+                    example: "2026-11-20"
+                    format: date
+            example:
+                assets:
+                    - ad_group_id: "176216228"
+                      ad_id: "712345678901"
+                      asset_id: "301234567"
+                      asset_type: TEXT
+                      clicks: 88
+                      conversions: 4.5
+                      cost_micros: 42100000
+                      enabled: true
+                      field_type: HEADLINE
+                      impressions: 3100
+                      performance_label: GOOD
+                      text: KubeCon + CloudNativeCon 2027
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                campaign_type: SEARCH
+                currency: USD
+                days: 30
+                missing_fields:
+                    - asset_group_id
+                    - status
+                platform: google-ads
+                platform_campaign_id: "21345678901"
+                read_at: "2026-12-19T10:00:00Z"
+                source: ad_group_ad_asset_view
+                truncated: false
+                window_end: "2026-12-19"
+                window_start: "2026-11-20"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - platform
+                - campaign_type
+                - source
+                - missing_fields
+                - days
+                - window_start
+                - window_end
+                - read_at
+                - assets
                 - truncated
         CampaignConversionPerformance:
             type: object

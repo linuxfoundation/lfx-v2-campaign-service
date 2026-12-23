@@ -670,6 +670,14 @@ func (d upstreamCapableDispatcher) ReadConversionsByAction(context.Context, stri
 	return &model.CampaignConversionsByAction{}, nil
 }
 
+// ReadAssetResults (#1034).
+func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignAssetResults, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignAssetResults{}, nil
+}
+
 // ReadPlacements (#1028).
 func (d upstreamCapableDispatcher) ReadPlacements(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignPlacements, error) {
 	if d.err != nil {
@@ -1222,6 +1230,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadConversionsByAction,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignConversionsByAction(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read asset results",
+			op:   opReadAssetResults,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignAssetResults(ctx, "p1", platform, campaign, 30)
 				return err
 			},
 		},

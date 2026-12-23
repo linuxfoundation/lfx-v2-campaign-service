@@ -16507,6 +16507,229 @@ func DecodeGetCampaignResultsByChannelResponse(decoder func(*http.Response) goah
 	}
 }
 
+// BuildGetCampaignAssetResultsRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-asset-results" endpoint
+func (c *Client) BuildGetCampaignAssetResultsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", "*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetCampaignAssetResultsLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetCampaignAssetResultsRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs get-campaign-asset-results server.
+func EncodeGetCampaignAssetResultsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", "*lfxv2campaignservicebriefs.GetCampaignAssetResultsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.Days != nil {
+			values.Add("days", strconv.Itoa(*p.Days))
+		}
+		req.URL.RawQuery = values.Encode()
+		return nil
+	}
+}
+
+// DecodeGetCampaignAssetResultsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs get-campaign-asset-results
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeGetCampaignAssetResultsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetCampaignAssetResultsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetCampaignAssetResultsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			res := NewGetCampaignAssetResultsCampaignAssetResultsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetCampaignAssetResultsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetCampaignAssetResultsConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetCampaignAssetResultsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetCampaignAssetResultsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetCampaignAssetResultsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetCampaignAssetResultsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetCampaignAssetResultsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			err = ValidateGetCampaignAssetResultsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, NewGetCampaignAssetResultsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-campaign-asset-results", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetCampaignPlacementsRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-briefs" service
 // "get-campaign-placements" endpoint
@@ -19208,6 +19431,34 @@ func unmarshalChannelResultRowResponseBodyToLfxv2campaignservicebriefsChannelRes
 		Clicks:      *v.Clicks,
 		CostMicros:  *v.CostMicros,
 		Conversions: *v.Conversions,
+	}
+
+	return res
+}
+
+// unmarshalAssetResultRowResponseBodyToLfxv2campaignservicebriefsAssetResultRow
+// builds a value of type *lfxv2campaignservicebriefs.AssetResultRow from a
+// value of type *AssetResultRowResponseBody.
+func unmarshalAssetResultRowResponseBodyToLfxv2campaignservicebriefsAssetResultRow(v *AssetResultRowResponseBody) *lfxv2campaignservicebriefs.AssetResultRow {
+	res := &lfxv2campaignservicebriefs.AssetResultRow{
+		AssetID:          *v.AssetID,
+		AssetType:        *v.AssetType,
+		FieldType:        *v.FieldType,
+		Text:             v.Text,
+		Name:             v.Name,
+		ImageURL:         v.ImageURL,
+		YoutubeVideoID:   v.YoutubeVideoID,
+		AdGroupID:        v.AdGroupID,
+		AdID:             v.AdID,
+		AssetGroupID:     v.AssetGroupID,
+		PerformanceLabel: v.PerformanceLabel,
+		PinnedField:      v.PinnedField,
+		Enabled:          v.Enabled,
+		Status:           v.Status,
+		Impressions:      *v.Impressions,
+		Clicks:           *v.Clicks,
+		CostMicros:       *v.CostMicros,
+		Conversions:      *v.Conversions,
 	}
 
 	return res
