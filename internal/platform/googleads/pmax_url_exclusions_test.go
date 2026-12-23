@@ -80,6 +80,15 @@ func TestPreflight_PMaxURLExclusionRefusals(t *testing.T) {
 			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "/" + strings.Repeat("a", maxURLExclusionLength)}}
 		}, "characters long"},
 		"too many": {func(in *CampaignInput) { in.PerformanceMaxURLExclusions = tooMany }, "at most 100"},
+		"equals with a port and no host": {func(in *CampaignInput) {
+			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "https://:8080/x", Match: "equals"}}
+		}, "needs a full http:// or https:// URL"},
+		"equals with credentials": {func(in *CampaignInput) {
+			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "https://u:p@e.example.org/x", Match: "equals"}}
+		}, "carries credentials"},
+		"contains with credentials": {func(in *CampaignInput) {
+			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "//u:p@e.example.org/x"}}
+		}, "carries credentials"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
@@ -120,6 +129,13 @@ func TestPreflight_URLExclusionErrorsRedactTheURL(t *testing.T) {
 		if err == nil || strings.Contains(err.Error(), "s3cret") {
 			t.Errorf("err = %v, want a refusal that does not carry the query", err)
 		}
+	}
+	// An unknown match is echoed capped, never whole.
+	in := pmaxURLExclusionInput("https://img.example.org")
+	in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "/x", Match: strings.Repeat("m", 5000)}}
+	_, err := c.preflightCampaignKind(campaignKindPerformanceMax, in)
+	if err == nil || len(err.Error()) > 1000 {
+		t.Errorf("err is %d bytes, want the match capped", len(err.Error()))
 	}
 }
 

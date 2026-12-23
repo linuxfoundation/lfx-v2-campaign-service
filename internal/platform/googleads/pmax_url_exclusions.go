@@ -116,17 +116,22 @@ func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) 
 	if strings.IndexFunc(raw, func(r rune) bool { return unicode.IsSpace(r) || unicode.IsControl(r) }) >= 0 {
 		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%s) contains whitespace or a control character; a URL cannot", i, redactURLForError(raw))
 	}
+	// Credentials never go onward: an entry that parses with userinfo, absolute or
+	// scheme-relative ("//user:pass@host/…"), is refused whatever its match.
+	if u, err := url.Parse(raw); err == nil && u.User != nil {
+		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d carries credentials (user info before the host); remove them", i)
+	}
 	match := strings.ToLower(strings.TrimSpace(e.Match))
 	switch match {
 	case "", urlExclusionMatchContains:
 		return webpageConditionInfo{Operand: webpageOperandURL, Operator: webpageOperatorContains, Argument: raw}, nil
 	case urlExclusionMatchEquals:
 		u, err := url.Parse(raw)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Hostname() == "" {
 			return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d (%s) uses match \"equals\", which needs a full http:// or https:// URL; give the full URL, or use match \"contains\" for a path", i, redactURLForError(raw))
 		}
 		return webpageConditionInfo{Operand: webpageOperandURL, Operator: webpageOperatorEquals, Argument: raw}, nil
 	default:
-		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d has match %q; it must be \"contains\" or \"equals\" (or omitted, for \"contains\")", i, e.Match)
+		return webpageConditionInfo{}, fmt.Errorf("google-ads: Performance Max URL exclusion %d has match %q; it must be \"contains\" or \"equals\" (or omitted, for \"contains\")", i, capForError(e.Match))
 	}
 }

@@ -98,6 +98,7 @@ func TestGoogleAds_PMaxURLExclusionsSnapshotAndShape(t *testing.T) {
 	cfg := googleAdsConfig{PerformanceMaxURLExclusions: []googleAdsURLExclusionConfig{
 		{URL: "https://events.example.org/private?token=s3cret", Match: "equals"},
 		{URL: "/careers?token=s3cret"},
+		{URL: "//events.example.org/s3cret/page"},
 	}}
 	snap := googleAdsSnapshotConfig(cfg)
 	raw, err := json.Marshal(snap)
@@ -106,6 +107,9 @@ func TestGoogleAds_PMaxURLExclusionsSnapshotAndShape(t *testing.T) {
 	}
 	if strings.Contains(string(raw), "s3cret") || strings.Contains(string(raw), "/private") {
 		t.Errorf("snapshot = %s, want the URLs reduced", raw)
+	}
+	if got := snap.PerformanceMaxURLExclusions[2].URL; got != "//events.example.org" {
+		t.Errorf("scheme-relative snapshot = %q, want the host only", got)
 	}
 	if cfg.PerformanceMaxURLExclusions[0].URL != "https://events.example.org/private?token=s3cret" {
 		t.Errorf("the config sent to Google was changed: %q", cfg.PerformanceMaxURLExclusions[0].URL)

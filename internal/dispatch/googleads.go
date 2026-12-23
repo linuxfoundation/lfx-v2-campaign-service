@@ -1112,6 +1112,20 @@ type googleAdsURLExclusionConfig struct {
 	Match string `json:"match"`
 }
 
+// snapshotURLExclusion reduces one URL exclusion for config_snapshot (C11). A scheme-relative
+// value ("//host/path") is reduced to its host, as an absolute one is by sanitizeSnapshotURL,
+// so its path cannot persist; anything else goes through sanitizeSnapshotURL.
+func snapshotURLExclusion(raw string) string {
+	trimmed := strings.TrimSpace(raw)
+	if !strings.HasPrefix(trimmed, "//") {
+		return sanitizeSnapshotURL(trimmed)
+	}
+	if u, err := url.Parse("https:" + trimmed); err == nil && u.User == nil && u.Host != "" {
+		return "//" + u.Host
+	}
+	return ""
+}
+
 // googleAdsURLExclusions maps the config entries verbatim; every refusal is the client's.
 func googleAdsURLExclusions(in []googleAdsURLExclusionConfig) []googleads.URLExclusion {
 	if len(in) == 0 {
@@ -2662,7 +2676,7 @@ func googleAdsSnapshotConfig(cfg googleAdsConfig) googleAdsConfig {
 		snapshot.PerformanceMaxURLExclusions = make([]googleAdsURLExclusionConfig, len(cfg.PerformanceMaxURLExclusions))
 		copy(snapshot.PerformanceMaxURLExclusions, cfg.PerformanceMaxURLExclusions)
 		for i := range snapshot.PerformanceMaxURLExclusions {
-			snapshot.PerformanceMaxURLExclusions[i].URL = sanitizeSnapshotURL(snapshot.PerformanceMaxURLExclusions[i].URL)
+			snapshot.PerformanceMaxURLExclusions[i].URL = snapshotURLExclusion(snapshot.PerformanceMaxURLExclusions[i].URL)
 		}
 	}
 	// The campaign tracking (G34) is caller text that a redirect or a parameter value can put a
