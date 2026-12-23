@@ -353,6 +353,10 @@ type Client struct {
 	// the get-campaign-recommendations endpoint.
 	GetCampaignRecommendationsDoer goahttp.Doer
 
+	// ChangeGoogleRecommendation Doer is the HTTP client used to make requests to
+	// the change-google-recommendation endpoint.
+	ChangeGoogleRecommendationDoer goahttp.Doer
+
 	// GetGoogleCampaignNegatives Doer is the HTTP client used to make requests to
 	// the get-google-campaign-negatives endpoint.
 	GetGoogleCampaignNegativesDoer goahttp.Doer
@@ -470,6 +474,7 @@ func NewClient(
 		GetCampaignAssetResultsDoer:          doer,
 		GetCampaignPlacementsDoer:            doer,
 		GetCampaignRecommendationsDoer:       doer,
+		ChangeGoogleRecommendationDoer:       doer,
 		GetGoogleCampaignNegativesDoer:       doer,
 		RemoveGoogleNegativeKeywordsDoer:     doer,
 		ChangeGoogleSharedNegativeListsDoer:  doer,
@@ -2506,6 +2511,31 @@ func (c *Client) GetCampaignRecommendations() goa.Endpoint {
 		resp, err := c.GetCampaignRecommendationsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-campaign-recommendations", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ChangeGoogleRecommendation returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-briefs service change-google-recommendation
+// server.
+func (c *Client) ChangeGoogleRecommendation() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeChangeGoogleRecommendationRequest(c.encoder)
+		decodeResponse = DecodeChangeGoogleRecommendationResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildChangeGoogleRecommendationRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ChangeGoogleRecommendationDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "change-google-recommendation", err)
 		}
 		return decodeResponse(resp)
 	}

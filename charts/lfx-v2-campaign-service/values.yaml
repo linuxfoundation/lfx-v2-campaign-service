@@ -1675,6 +1675,17 @@ app:
     GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to applying or dismissing one Google recommendation
+    # (C30 part 2, #1098): POST .../campaigns/{campaign_id}/recommendations/changes.
+    # Apply is for KEYWORD recommendations only (and also needs
+    # GOOGLE_ADS_KEYWORD_ADD_ENABLED), sent with no bid; any type may be dismissed.
+    # Not yet probed. Set exactly "true" in lfx-v2-argocd once a probe on a paused
+    # campaign passes. While off, the POST answers 400 before Google is contacted;
+    # the read (GET .../recommendations) is not gated. Any value other than "true"
+    # is off.
+    GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
     # rule ids associated with the campaign through a Campaign Conversions PUT
     # once it exists. The PUT has not been exercised against a live LinkedIn
