@@ -5,6 +5,8 @@ package googleads
 
 import (
 	"context"
+	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 )
@@ -116,5 +118,44 @@ func TestCriteriaFailureKinds_PMaxAgeOnly(t *testing.T) {
 	kinds, effect := criteriaFailureKinds(criteriaPlan{ageRanges: []ageRangeInfo{{Type: "AGE_RANGE_18_24"}}})
 	if !strings.Contains(kinds, "demographic") || !strings.Contains(effect, "demographics") {
 		t.Errorf("failure kinds = %q / %q, want the demographic exclusion named", kinds, effect)
+	}
+}
+
+// The age creates share Step 4's one atomic campaignCriteria:mutate with the language create
+// and the device-row updates (#500): the exact body, and every result recorded in request order.
+func TestCreatePerformanceMaxCampaign_AgeExclusionsShareTheDeviceBatch(t *testing.T) {
+	criteriaH, readCriteria := pmaxDeviceCriteriaServer(func(name string) string { return name })
+	srv := demandGenTLSServer(t, criteriaCascade(t, pmaxImages(t), criteriaH))
+	c := demandGenClient(t, srv)
+
+	in := pmaxDeviceInput(srv.URL)
+	in.PMaxAgeExclusions = true
+	in.ExcludedAgeRanges = []string{"18-24", "UNDETERMINED"}
+	res, err := c.CreatePerformanceMaxCampaign(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreatePerformanceMaxCampaign: %v", err)
+	}
+	bodies := readCriteria()
+	if len(bodies) != 1 {
+		t.Fatalf("got %d campaignCriteria:mutate calls, want the one Step 4 batch", len(bodies))
+	}
+	var got, want any
+	if err := json.Unmarshal([]byte(bodies[0]), &got); err != nil {
+		t.Fatal(err)
+	}
+	if err := json.Unmarshal([]byte(`{"operations":[
+		{"create":{"campaign":"customers/1234567890/campaigns/222","language":{"languageConstant":"languageConstants/1000"}}},
+		{"update":{"resourceName":"customers/1234567890/campaignCriteria/222~30004","bidModifier":0},"updateMask":"bid_modifier"},
+		{"update":{"resourceName":"customers/1234567890/campaignCriteria/222~30002","bidModifier":0},"updateMask":"bid_modifier"},
+		{"create":{"campaign":"customers/1234567890/campaigns/222","negative":true,"ageRange":{"type":"AGE_RANGE_18_24"}}},
+		{"create":{"campaign":"customers/1234567890/campaigns/222","negative":true,"ageRange":{"type":"AGE_RANGE_UNDETERMINED"}}}
+	]}`), &want); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("campaignCriteria:mutate body =\n%s\nwant the language, the two device updates and the two negative age ranges", bodies[0])
+	}
+	if n := len(res.TargetingCriterionIDs); n != 5 {
+		t.Errorf("TargetingCriterionIDs = %v, want 5 (one per operation)", res.TargetingCriterionIDs)
 	}
 }
