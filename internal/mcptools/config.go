@@ -208,6 +208,7 @@ func NewClients(cfg Config, logger *slog.Logger) (*Clients, error) {
 			brHTTP.GetCampaignAssetResults(),
 			brHTTP.GetCampaignPlacements(),
 			brHTTP.GetCampaignRecommendations(),
+			brHTTP.ChangeGoogleRecommendation(),
 			brHTTP.GetGoogleCampaignNegatives(),
 			brHTTP.RemoveGoogleNegativeKeywords(),
 			brHTTP.ChangeGoogleSharedNegativeLists(),

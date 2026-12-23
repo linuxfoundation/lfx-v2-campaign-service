@@ -129,3 +129,87 @@ func recommendationsMethod() {
 		})
 	})
 }
+
+// GoogleRecommendationKeyword is the keyword an applied KEYWORD recommendation added.
+var GoogleRecommendationKeyword = Type("google-recommendation-keyword", func() {
+	Attribute("text", String, "The keyword as read back in the ad group", func() { Example("ebpf observability") })
+	Attribute("match_type", String, "Exact, Phrase or Broad", func() {
+		Enum("Exact", "Phrase", "Broad")
+		Example("Phrase")
+	})
+	Attribute("ad_group_id", String, "The ad group it was added to, one this service created for the campaign", func() {
+		Pattern(`^[1-9][0-9]{0,18}$`)
+		Example("176216228")
+	})
+	Attribute("criterion_id", String, "Google's criterion id of the keyword", func() { Example("4012345678") })
+	Required("text", "match_type", "ad_group_id", "criterion_id")
+})
+
+// GoogleRecommendationChange is the change's result.
+var GoogleRecommendationChange = Type("google-recommendation-change", func() {
+	Attribute("campaign_id", String, "This service's campaign id", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("platform_campaign_id", String, "Google's campaign id", func() { Example("21345678901") })
+	Attribute("resource_name", String, "The recommendation acted on", func() {
+		Example("customers/1234567890/recommendations/0123456789")
+	})
+	Attribute("type", String, "Google's RecommendationType as read", func() { Example("KEYWORD") })
+	Attribute("action", String, "The action requested", func() {
+		Enum("apply", "dismiss")
+		Example("apply")
+	})
+	Attribute("outcome", String, "APPLIED: applied and the keyword read back in the ad group. DISMISSED: dismissed and read back. ALREADY_DISMISSED: Google already held it dismissed; nothing was sent.", func() {
+		Enum("APPLIED", "DISMISSED", "ALREADY_DISMISSED")
+		Example("APPLIED")
+	})
+	Attribute("keyword", GoogleRecommendationKeyword, "For APPLIED: the keyword added. ABSENT otherwise.")
+	Required("campaign_id", "platform_campaign_id", "resource_name", "type", "action", "outcome")
+})
+
+// changeGoogleRecommendationMethod declares change-google-recommendation inside the briefs
+// Service (#1098, C30 part 2).
+func changeGoogleRecommendationMethod() {
+	Method("change-google-recommendation", func() {
+		Description("APPLY or DISMISS one Google recommendation of a live Google Ads campaign this service created (#1098, " +
+			"C30 part 2). The recommendation is named by the resource name the recommendations read returns, read again " +
+			"and proved to be this campaign's. **Apply** is allowed for KEYWORD recommendations only, the one type whose " +
+			"change this service already makes (the keyword add): the keyword goes to the ad group Google names, which " +
+			"must be one this service created, under the keyword add's rules, with NO bid, so the ad group's bidding " +
+			"applies; it also needs GOOGLE_ADS_KEYWORD_ADD_ENABLED. Every other type is refused, including every type " +
+			"that changes a budget or a bid strategy. **Dismiss** is allowed for any type: it changes nothing that " +
+			"serves. One recommendations:apply or recommendations:dismiss call, sent once, then a read back (the keyword " +
+			"in the ad group, or the recommendation dismissed or gone). Nothing is persisted on the campaign row. " +
+			"**400** while GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED is not \"true\" (before Google is contacted), for a " +
+			"malformed resource name, a type that is not applied, a keyword the keyword add would refuse, or Google's " +
+			"definite refusal. **409** when the campaign is not provisioned, does not record its customer, belongs to " +
+			"another customer, was not created by this service, is REMOVED, is not Search (apply), or the recommendation " +
+			"is dismissed (apply), names an ad group this service did not create, or its keyword is already there; also " +
+			"while another write to the campaign is in progress (retry). **404** with no connection, when Google holds no " +
+			"such campaign, or no such recommendation. **500** for the LF system connection or credentials. **503** when " +
+			"the change is unconfirmed, including when the read after it does not show it: read the recommendations " +
+			"again before retrying.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			Attribute("recommendation_resource_name", String, "customers/{customer}/recommendations/{id}, as the recommendations read returns it", func() {
+				MinLength(1)
+				MaxLength(512)
+				Example("customers/1234567890/recommendations/0123456789")
+			})
+			Attribute("action", String, "apply or dismiss", func() {
+				Enum("apply", "dismiss")
+				Example("dismiss")
+			})
+			Required("project_id", "brief_id", "campaign_id", "recommendation_resource_name", "action")
+		})
+		Result(GoogleRecommendationChange)
+		commonBriefErrors()
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations/changes")
+			Header("bearer_token:Authorization")
+			Response(StatusOK)
+			briefErrorResponses()
+		})
+	})
+}

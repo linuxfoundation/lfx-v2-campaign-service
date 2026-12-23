@@ -1616,6 +1616,16 @@ openssl rand -base64 32
   answers 400 before Google is contacted. The GET (`get-google-ad-text`) is not
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to applying or dismissing one Google recommendation on a live
+  campaign this service created (C30 part 2, #1098):
+  `POST .../campaigns/{campaign_id}/recommendations/changes`
+  (`change-google-recommendation`). Apply is allowed for KEYWORD
+  recommendations only, needs `GOOGLE_ADS_KEYWORD_ADD_ENABLED` too, and sends no
+  bid; every budget and bidding type is refused. Any type may be dismissed. Only
+  the exact value `true` enables it; otherwise the POST answers 400 before Google
+  is contacted. The read is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn

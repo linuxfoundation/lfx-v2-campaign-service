@@ -4931,6 +4931,13 @@ resource name, a score outside 0..1 or an unusable figure fails the read; more t
 `customers/{this customer}/recommendations/{id}` name. See
 [Google Ads Recommendations Read](../architecture/recommendations-google.md).
 
+**Recommendation apply or dismiss (#1098 part 2, `recommendation_apply.go`).** `GetRecommendation`
+reads one recommendation by resource name and proves it names this customer's campaign (and ad
+group). `ApplyKeywordRecommendation` sends `recommendations:apply` with `keyword {adGroup, matchType}`
+and no `cpcBidMicros`; `DismissRecommendation` sends `recommendations:dismiss`. Both send one
+operation once: not sent is NotAttempted, an ambiguous outcome or a result naming anything else is
+unconfirmed, a definite 400 is `ErrRecommendationRefused`.
+
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
 search segmented by `segments.conversion_action` over the window, ordered by conversions then all

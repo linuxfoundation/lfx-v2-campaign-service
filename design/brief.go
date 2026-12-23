@@ -5351,6 +5351,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	placementsMethod()
 	// The Google recommendations read (#1098). Same reason.
 	recommendationsMethod()
+	// The Google recommendation apply or dismiss (#1098 part 2). Same reason.
+	changeGoogleRecommendationMethod()
 
 	// The Google negative keyword edits (G29, #955). Same reason.
 	googleNegativesMethods()

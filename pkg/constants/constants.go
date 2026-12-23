@@ -733,6 +733,15 @@ const (
 	// probe on a paused campaign passes.
 	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
 
+	// EnvGoogleAdsRecommendationsApplyEnabled opts a deployment IN to applying or dismissing one
+	// Google recommendation on a live campaign this service created (C30 part 2, #1098): POST
+	// .../campaigns/{campaign_id}/recommendations/changes. Only KEYWORD recommendations are
+	// applied (and only while EnvGoogleAdsKeywordAddEnabled is also "true"), with no bid; any type
+	// may be dismissed. Only the exact value "true" enables it; otherwise it answers 400 before
+	// Google is contacted. The read (GET .../recommendations) is not gated. Off by default until a
+	// probe on a paused campaign passes.
+	EnvGoogleAdsRecommendationsApplyEnabled = "GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED"
+
 	// EnvGoogleAdsAdScheduleUpdateEnabled opts a deployment IN to the Google Ads ad schedule change
 	// (C18 / G30, #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live campaign's
 	// ad schedule in one campaignCriteria:mutate of removes, bid modifier updates and creates. Only

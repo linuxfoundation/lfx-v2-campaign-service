@@ -6817,6 +6817,19 @@ re-read, as the location change does, and after an unconfirmed write keeps it fo
 `unconfirmedLockCooldown`, as the asset change does, so a following change cannot plan against a stale
 read. Nothing is persisted.
 
+**Google Ads recommendation apply or dismiss (C30 part 2, #1098).** `googleads_recommendation_change.go`
+makes `GoogleAdsDispatcher` a `service.GoogleRecommendationWriter`, with the ad schedule change's guards
+and order. `WriteGoogleRecommendation` refuses (400) while `GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED` is
+not exactly `"true"` or for an action other than apply or dismiss; refuses (409) a campaign without
+creation evidence, REMOVED or with no reported status; reads the recommendation by resource name
+(`GetRecommendation`, 404 when gone). Dismiss works for any type (already dismissed sends nothing).
+Apply is allowed only for types in `googleAdsApplicableRecommendationTypes` (KEYWORD), and only with
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED`, on Search, into an ad group the row records, for a keyword
+`ValidateKeywordAdditions` accepts and the ad group does not hold; it is sent with no bid. One call,
+then a re-read (the keyword ENABLED in the ad group, or the recommendation dismissed or gone), else
+unconfirmed (503). The service holds the write claim across it, and for `unconfirmedLockCooldown`
+after an unconfirmed change.
+
 **Google Ads ad schedule change (C18 / G30, #1079).** `googleads_ad_schedules.go` makes
 `GoogleAdsDispatcher` a `service.GoogleAdSchedulesReader` and `service.GoogleAdSchedulesWriter`, with the
 location change's guards and order. `WriteGoogleAdSchedules` refuses (400) while
