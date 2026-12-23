@@ -198,14 +198,18 @@ func (d *LinkedInDispatcher) listTargetingEntities(ctx context.Context, projectI
 			return nil, true, linkedInLookupError("list linkedin targeting entities", res, lerr)
 		}
 		if dropped > 0 {
-			slog.WarnContext(ctx, "linkedin targeting list dropped entries a create would not accept",
+			slog.WarnContext(ctx, "linkedin targeting list dropped entries a create would not accept, or past the cap",
 				"facet", q.Facet, "dropped", dropped, "kept", len(listed))
 		}
 		rows = make([]model.TargetingEntity, 0, len(listed))
 		for _, r := range listed {
 			rows = append(rows, model.TargetingEntity{URN: r.URN, Name: r.Name})
 		}
-		d.entities.put(key, rows)
+		// An empty list for a whole facet is a sign of trouble (a changed URN shape), not an
+		// answer: it is not cached, so the next read asks LinkedIn again.
+		if len(rows) > 0 {
+			d.entities.put(key, rows)
+		}
 		called = true
 	}
 	if filter == "" {

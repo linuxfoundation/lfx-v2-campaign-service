@@ -306,7 +306,8 @@ func (s facetScope) accepts(f targetingFacet) bool {
 }
 
 // TargetingFacetKeys lists the accepted facet keys, sorted, for messages and docs: a create's,
-// so the create-only facets (#975) and the search-gated ones (#1015) included.
+// so the create-only facets (#975), the search-gated ones (#1015) and the list-gated ones (#1047)
+// included.
 func TargetingFacetKeys() []string {
 	return facetKeys(allFacets)
 }

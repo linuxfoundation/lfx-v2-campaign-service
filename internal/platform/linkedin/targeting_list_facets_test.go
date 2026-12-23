@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"slices"
 	"strings"
@@ -186,5 +187,24 @@ func TestListTargetingEntities_RefusesBeforeAnyRequest(t *testing.T) {
 	c2 := NewClient(Credentials{AccessToken: "t"}, RuntimeConfig{}, WithBaseURL(srv2.URL))
 	if _, _, err := c2.ListTargetingEntities(context.Background(), FacetMemberBehaviors); err == nil {
 		t.Error("a response with no elements was accepted")
+	}
+}
+
+// Entries past maxListedEntities are cut and counted, never silently.
+func TestListTargetingEntities_CapIsCounted(t *testing.T) {
+	var b strings.Builder
+	b.WriteString(`{"elements":[`)
+	for i := range maxListedEntities + 3 {
+		if i > 0 {
+			b.WriteString(",")
+		}
+		fmt.Fprintf(&b, `{"urn":"urn:li:memberBehavior:%d","name":"b%d"}`, i+1, i+1)
+	}
+	b.WriteString(`]}`)
+	srv, _ := typeaheadServer(t, http.StatusOK, b.String(), nil)
+	c := NewClient(Credentials{AccessToken: "t"}, RuntimeConfig{}, WithBaseURL(srv.URL))
+	got, dropped, err := c.ListTargetingEntities(context.Background(), FacetMemberBehaviors)
+	if err != nil || len(got) != maxListedEntities || dropped != 3 {
+		t.Fatalf("got %d entries, dropped %d, err %v; want %d and 3", len(got), dropped, err, maxListedEntities)
 	}
 }

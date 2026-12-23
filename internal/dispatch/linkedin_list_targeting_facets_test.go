@@ -155,3 +155,19 @@ func TestLinkedIn_ListTargetingEntities(t *testing.T) {
 		t.Errorf("a one-character filter = %v, want ErrTargetingQueryInvalid", err)
 	}
 }
+
+// An empty list (every entry dropped, say after a URN shape change) is not cached: the next read
+// asks LinkedIn again rather than serving an empty picker for six hours.
+func TestLinkedIn_ListTargetingEntities_EmptyNotCached(t *testing.T) {
+	srv, calls, _ := linkedInTypeaheadServer(t, http.StatusOK, `{"elements":[{"urn":"urn:li:company:1","name":"wrong shape"}]}`)
+	d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{}, linkedin.WithBaseURL(srv.URL))
+	for i := range 2 {
+		rows, called, err := d.SearchTargetingEntities(context.Background(), "cncf", model.ProviderLinkedInAds, model.TargetingEntityQuery{Facet: "companyCategory"})
+		if err != nil || !called || len(rows) != 0 {
+			t.Fatalf("read %d = %+v (called %v, err %v), want an empty uncached answer", i, rows, called, err)
+		}
+	}
+	if n := calls.Load(); n != 2 {
+		t.Errorf("%d requests, want 2: an empty list must not be cached", n)
+	}
+}

@@ -642,8 +642,9 @@ type Service interface {
 	// campaign_manager of {project_id} like every other project read, and a
 	// project with no LinkedIn connection of its own reads through the shared LF
 	// system credential, as a create would. No ad account need be selected.
-	// Answers are cached for up to six hours by facet and query, which serves a
-	// repeated identical search, not a new prefix. A 429 from LinkedIn is not
+	// Typeahead answers are cached for up to six hours by facet and query, which
+	// serves a repeated identical search, not a new prefix; a list facet is read
+	// once per six hours and filtered from the cache. A 429 from LinkedIn is not
 	// retried and answers 503. A pure read: nothing is persisted.
 	SearchLinkedinAdsTargetingEntities(context.Context, *SearchLinkedinAdsTargetingEntitiesPayload) (res *LinkedinAdsTargetingEntities, err error)
 	// Forecast the audience size of a LinkedIn create's targeting before anything
@@ -2981,8 +2982,8 @@ type LinkedinAdsSelectableAccount struct {
 type LinkedinAdsTargetingEntities struct {
 	// The facet searched, as requested
 	Facet string
-	// The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when
-	// nothing matches.
+	// The matches, in LinkedIn's order (relevance for a typeahead facet),
+	// de-duplicated by urn. Empty when nothing matches.
 	Entities []*LinkedinAdsTargetingEntity
 	// How many entities are in `entities`
 	EntityCount int
@@ -3127,7 +3128,8 @@ type LinkedinTargetingUpdate struct {
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
 	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
 	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
-	// followedCompanies.
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
@@ -4512,9 +4514,10 @@ type SearchLinkedinAdsTargetingEntitiesPayload struct {
 	// buyerGroups, companyCategory, growthRate), where it is optional and filters
 	// the whole list by name. The limits apply to the value as sent, and
 	// surrounding space is then trimmed, so the trimmed text must still be at
-	// least 2 characters. Every distinct query is a LinkedIn call on a shared rate
-	// limit (only a repeated identical search is served from cache), so callers
-	// should debounce keystrokes rather than search on each one.
+	// least 2 characters. For a typeahead facet every distinct query is a LinkedIn
+	// call on a shared rate limit (only a repeated identical search is served from
+	// cache), so callers should debounce keystrokes rather than search on each
+	// one; a list facet's query never calls LinkedIn.
 	Query *string
 }
 

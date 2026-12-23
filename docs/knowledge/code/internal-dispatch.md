@@ -6514,8 +6514,8 @@ gate is off.
 `LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED` is off, at the same three points as the #1015 facets
 (`linkedinListTargetingFacetsGate`, `WriteTargeting`, `linkedinTargetingNotEditable`).
 `SearchTargetingEntities` serves them through `listTargetingEntities`: one `ListTargetingEntities`
-read per facet, cached whole in the typeahead cache, with an optional query filtering the cached
-list locally.
+read per facet, cached whole in the typeahead cache (an empty list is not cached), with an optional
+query filtering the cached list locally.
 
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused

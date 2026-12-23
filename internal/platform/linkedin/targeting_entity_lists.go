@@ -37,8 +37,8 @@ func IsListFinderFacet(facet string) bool {
 
 // ListTargetingEntities runs LinkedIn's adTargetingFacet finder for one list facet and returns
 // its entities in LinkedIn's order, de-duplicated by URN. An entry whose URN is not one a create
-// accepts for the facet, that carries no name, or that LinkedIn marks isTargetable false is
-// dropped and counted in dropped, so the picker never offers a value the create then refuses.
+// accepts for the facet, that carries no name, that LinkedIn marks isTargetable false, or that
+// comes past maxListedEntities is dropped and counted in dropped, so the picker never offers a value the create then refuses.
 //
 // Sent ONCE (withSendOnce), as the typeahead is: a 429 comes back as the error (503), and the
 // cache in front of it serves every later read of the facet.
@@ -76,7 +76,8 @@ func (c *Client) ListTargetingEntities(ctx context.Context, facet string) (_ []T
 		}
 		seen[urn] = struct{}{}
 		if len(out) == maxListedEntities {
-			break
+			dropped++ // past the cap: counted, so the cut is visible in the caller's log
+			continue
 		}
 		out = append(out, TargetingEntity{URN: urn, Name: name})
 	}

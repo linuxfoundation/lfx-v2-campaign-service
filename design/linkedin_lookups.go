@@ -123,7 +123,7 @@ var LinkedInAdsTargetingEntities = Type("linkedin-ads-targeting-entities", func(
 		Enum(linkedInTypeaheadFacets...)
 		Example("skills")
 	})
-	Attribute("entities", ArrayOf(LinkedInAdsTargetingEntity), "The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when nothing matches.")
+	Attribute("entities", ArrayOf(LinkedInAdsTargetingEntity), "The matches, in LinkedIn's order (relevance for a typeahead facet), de-duplicated by urn. Empty when nothing matches.")
 	Attribute("entity_count", Int, "How many entities are in `entities`", func() { Example(1) })
 	Required("facet", "entities", "entity_count")
 })
@@ -361,8 +361,9 @@ func linkedInAdsLookupMethods() {
 			"are returned. The answer is LinkedIn's own taxonomy, the same for every token, and names nothing any " +
 			"ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, " +
 			"and a project with no LinkedIn connection of its own reads through the shared LF system credential, " +
-			"as a create would. No ad account need be selected. Answers are cached for up to six hours by facet " +
-			"and query, which serves a repeated identical search, not a new prefix. A 429 from LinkedIn is not " +
+			"as a create would. No ad account need be selected. Typeahead answers are cached for up to six hours by " +
+			"facet and query, which serves a repeated identical search, not a new prefix; a list facet is read " +
+			"once per six hours and filtered from the cache. A 429 from LinkedIn is not " +
 			"retried and answers 503. A pure read: nothing is persisted.")
 		Payload(func() {
 			bearerToken()
@@ -375,9 +376,10 @@ func linkedInAdsLookupMethods() {
 				"characters. Required for every facet but the list facets (memberBehaviors, buyerGroups, "+
 				"companyCategory, growthRate), where it is optional and filters the whole list by name. "+
 				"The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
-				"trimmed text must still be at least 2 characters. Every distinct query is a LinkedIn call on a "+
-				"shared rate limit (only a repeated identical search is served from cache), so callers should "+
-				"debounce keystrokes rather than search on each one.", func() {
+				"trimmed text must still be at least 2 characters. For a typeahead facet every distinct query "+
+				"is a LinkedIn call on a shared rate limit (only a repeated identical search is served from "+
+				"cache), so callers should debounce keystrokes rather than search on each one; a list facet's "+
+				"query never calls LinkedIn.", func() {
 				MinLength(linkedInTypeaheadQueryMin)
 				MaxLength(linkedInTypeaheadQueryMax)
 				Pattern(linkedInTypeaheadQueryPattern)
@@ -407,7 +409,7 @@ func linkedInAdsLookupMethods() {
 // LinkedInTargetingUpdate is update-campaign-targeting's targeting (#666): linkedInConfig.targeting's
 // shape, validated by the same rules (linkedin.ValidateTargeting) in the service.
 var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
-	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) also schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies.", func() {
+	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) also schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047) also memberBehaviors, buyerGroups, companyCategory and growthRate.", func() {
 		MinLength(1)
 		MaxLength(10)
 	})
