@@ -1308,6 +1308,17 @@ const (
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
 
+	// EnvGoogleAdsPMaxCallAssetsEnabled, EnvGoogleAdsPMaxPromotionAssetsEnabled,
+	// EnvGoogleAdsPMaxPriceAssetsEnabled and EnvGoogleAdsPMaxLeadFormAssetsEnabled opt a deployment
+	// IN, one type each, to callExtensions, promotions, prices and leadForms on a Performance Max
+	// create (C15, #1102), linked as campaign assets. Only the exact value "true" enables each;
+	// anything else keeps PMax refusing that type before the budget. Off until each type's
+	// validateOnly probe passes.
+	EnvGoogleAdsPMaxCallAssetsEnabled      = "GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxPromotionAssetsEnabled = "GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxPriceAssetsEnabled     = "GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxLeadFormAssetsEnabled  = "GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED"
+
 	// EnvGoogleAdsIPExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedIpAddresses
 	// (C14, #1100), sent as negative IP_BLOCK campaign criteria on Search, Display and Performance
 	// Max. Only the exact value "true" enables it; anything else refuses the field before anything

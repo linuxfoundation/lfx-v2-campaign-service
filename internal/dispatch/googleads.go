@@ -708,13 +708,16 @@ type googleAdsConfig struct {
 	StructuredSnippets []googleAdsStructuredSnippetConfig `json:"structuredSnippets"`
 	// CallExtensions, Promotions and Prices are the other three extension types,
 	// under the same rules except the channel: optional, account-level assets
-	// linked to the campaign, and Search only. Location extensions are NOT here — see
+	// linked to the campaign, and Search only, except on Performance Max while that
+	// type's GOOGLE_ADS_PMAX_*_ASSETS_ENABLED flag is "true" (C15, #1102). Location
+	// extensions are NOT here — see
 	// internal/platform/googleads/assets_extended.go for why that is a gap rather
 	// than an omission. Image assets are searchAssets (#477), below.
 	CallExtensions []googleAdsCallExtensionConfig `json:"callExtensions"`
 	Promotions     []googleAdsPromotionConfig     `json:"promotions"`
 	Prices         []googleAdsPriceConfig         `json:"prices"`
-	// LeadForms is the seventh extension type and is also SEARCH ONLY. Unlike the
+	// LeadForms is the seventh extension type and is also SEARCH ONLY, except on
+	// Performance Max behind GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED (C15). Unlike the
 	// six above it changes the campaign's destination: see googleAdsLeadFormConfig.
 	LeadForms []googleAdsLeadFormConfig `json:"leadForms"`
 	// AdGroups splits the campaign into one ad group per theme, each with its own
@@ -1163,6 +1166,12 @@ func googleAdsDisplayManualCPCEnabled() bool {
 // a Performance Max create (C10). Read per call. See constants.EnvGoogleAdsPMaxAgeExclusionsEnabled.
 func googleAdsPMaxAgeExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
+}
+
+// googleAdsFlagOn reports whether env is exactly "true". Read per call. The C15 Performance Max
+// asset flags (#1102) use it, one per extension type.
+func googleAdsFlagOn(env string) bool {
+	return os.Getenv(env) == "true"
 }
 
 // googleAdsPMaxURLExclusionsEnabled reports whether this deployment opted in to URL exclusions
@@ -1812,7 +1821,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DeviceBidModifiers: deviceBidModifiers,
 		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
 		// The client refuses age exclusions on Performance Max unless this is on (C10).
-		PMaxAgeExclusions:           googleAdsPMaxAgeExclusionsEnabled(),
+		PMaxAgeExclusions: googleAdsPMaxAgeExclusionsEnabled(),
+		// C15 (#1102): each Performance Max extension type behind its own flag; the client
+		// refuses a type whose flag is off, naming it.
+		PMaxCallAssets:              googleAdsFlagOn(constants.EnvGoogleAdsPMaxCallAssetsEnabled),
+		PMaxPromotionAssets:         googleAdsFlagOn(constants.EnvGoogleAdsPMaxPromotionAssetsEnabled),
+		PMaxPriceAssets:             googleAdsFlagOn(constants.EnvGoogleAdsPMaxPriceAssetsEnabled),
+		PMaxLeadFormAssets:          googleAdsFlagOn(constants.EnvGoogleAdsPMaxLeadFormAssetsEnabled),
 		ExcludedGenders:             cfg.ExcludedGenders,
 		ExcludedContentLabels:       cfg.ExcludedContentLabels,
 		ExcludedIPAddresses:         cfg.ExcludedIPAddresses,

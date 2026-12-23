@@ -1298,6 +1298,14 @@ openssl rand -base64 32
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED`, `GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED`,
+  `GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED` and `GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED`
+  (default unset, i.e. OFF) — each opts a deployment IN to one extension type
+  on a Performance Max create (C15, #1102): `callExtensions`, `promotions`,
+  `prices` or `leadForms`, linked as campaign assets as on Search. Only the
+  exact value `true` enables a type; anything else keeps PMax refusing it
+  before the budget. The chart sets all four to `"false"`; enable each in the
+  ArgoCD overlay once its probe on #1102 passes.
 - `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
   Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset
