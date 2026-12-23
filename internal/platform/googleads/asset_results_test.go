@@ -105,7 +105,7 @@ func TestGetAssetResults_SearchAndDemandGenReadTheAdAssetView(t *testing.T) {
 			"ad_group_ad_asset_view.field_type, ad_group_ad_asset_view.performance_label, ad_group_ad_asset_view.pinned_field, " +
 			"ad_group_ad_asset_view.enabled, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions " +
 			"FROM ad_group_ad_asset_view WHERE segments.date BETWEEN '2026-11-20' AND '2026-12-19' AND campaign.id IN (555) " +
-			"ORDER BY metrics.impressions DESC LIMIT 201"
+			"ORDER BY metrics.impressions DESC, ad_group.id, ad_group_ad.ad.id, asset.id, ad_group_ad_asset_view.field_type LIMIT 201"
 		if q := queries(); len(q) != 2 || q[1] != want {
 			t.Errorf("%s: queries = %q\nwant %s", channel, q, want)
 		}
@@ -141,7 +141,7 @@ func TestGetAssetResults_PMaxReadsAssetGroupAsset(t *testing.T) {
 		"asset.image_asset.full_size.url, asset.youtube_video_asset.youtube_video_id, asset_group_asset.field_type, " +
 		"asset_group_asset.status, metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions " +
 		"FROM asset_group_asset WHERE segments.date BETWEEN '2026-11-20' AND '2026-12-19' AND campaign.id IN (555) " +
-		"ORDER BY metrics.impressions DESC LIMIT 201"
+		"ORDER BY metrics.impressions DESC, asset_group.id, asset.id, asset_group_asset.field_type LIMIT 201"
 	if q := queries(); len(q) != 2 || q[1] != want {
 		t.Errorf("queries = %q\nwant %s", q, want)
 	}

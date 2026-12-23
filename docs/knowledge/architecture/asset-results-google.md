@@ -28,7 +28,9 @@ Two read-only GAQL searches under the customer the campaign recorded:
    Performance Max: `asset_group_asset` with `asset_group.id`, the same asset fields, `field_type`
    and `status` and the same four metrics. Neither view is filtered on status: an asset removed in the
    window still had that window's delivery, and its PMax `status` says so. Both
-   filter `segments.date BETWEEN` and the campaign id, `ORDER BY metrics.impressions DESC LIMIT 201`.
+   filter `segments.date BETWEEN` and the campaign id and order by `metrics.impressions DESC`, then
+   the tie-break keys the response is sorted by (ad group or asset group, ad, asset, field type),
+   `LIMIT 201`, so which tied rows survive the cap does not depend on Google's order.
 
 - **Missing, never zero or false:** `asset_group_asset` has no performance label, ad, ad group or
   pin at v26, so PMax rows omit `ad_group_id`, `ad_id`, `performance_label`, `pinned_field` and

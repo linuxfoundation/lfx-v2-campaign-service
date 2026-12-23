@@ -203,14 +203,18 @@ func (c *Client) GetAssetResults(ctx context.Context, campaignID string, window 
 		"ad_group_ad_asset_view.field_type, ad_group_ad_asset_view.performance_label, " +
 		"ad_group_ad_asset_view.pinned_field, ad_group_ad_asset_view.enabled, " +
 		"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM ad_group_ad_asset_view "
+	// Ties on impressions are broken in the query by the same keys the sort below uses, so which
+	// rows survive the LIMIT at the cap does not depend on Google's order either.
+	orderBy := "metrics.impressions DESC, ad_group.id, ad_group_ad.ad.id, asset.id, ad_group_ad_asset_view.field_type"
 	if pmax {
 		selectFrom = "SELECT campaign.id, asset_group.id, customer.currency_code, " + assetContentFields + ", " +
 			"asset_group_asset.field_type, asset_group_asset.status, " +
 			"metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM asset_group_asset "
+		orderBy = "metrics.impressions DESC, asset_group.id, asset.id, asset_group_asset.field_type"
 	}
 	rows, err := c.gaqlSearch(ctx, fmt.Sprintf(
-		"%sWHERE segments.date BETWEEN '%s' AND '%s' AND %s ORDER BY metrics.impressions DESC LIMIT %d",
-		selectFrom, window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope, maxAssetResultRows+1))
+		"%sWHERE segments.date BETWEEN '%s' AND '%s' AND %s ORDER BY %s LIMIT %d",
+		selectFrom, window.Start.Format("2006-01-02"), window.End.Format("2006-01-02"), scope, orderBy, maxAssetResultRows+1))
 	if err != nil {
 		return nil, fmt.Errorf("google-ads %s: %w", op, err)
 	}
