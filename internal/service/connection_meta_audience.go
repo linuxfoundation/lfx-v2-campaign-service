@@ -47,13 +47,13 @@ func resolveMetaAudienceDimensions(dimensions []string) ([]string, error) {
 }
 
 // GetMetaAdsAudience reads Meta audience breakdowns (the requested `dimensions`; age+gender and
-// placement when omitted) across the project's
-// OWN campaigns — the Meta sibling of GetGoogleAdsAudience, with the same guards in the same
-// order: the reserved system scope is refused (404), the window is validated locally (Meta's
-// date_preset map serves all seven), and every failure is classified by classifyInsightsErrorFor.
+// placement when omitted) across the project's OWN campaigns — the Meta sibling of
+// GetGoogleAdsAudience, with the same guards in the same order: the reserved system scope is refused
+// (404), the window is validated locally (Meta's date_preset map serves all seven), and every
+// failure is classified by classifyInsightsErrorFor.
 //
-// Meta's age and gender arrive as one combined breakdown, so they are one dimension; each independently covers the same traffic, so counters total within a dimension,
-// never across them.
+// Meta's age and gender arrive as one combined breakdown, so they are one dimension; each
+// independently covers the same traffic, so counters total within a dimension, never across them.
 func (s *ConnectionService) GetMetaAdsAudience(ctx context.Context, p *conn.GetMetaAdsAudiencePayload) (*conn.MetaAdsAudience, error) {
 	if err := rejectSystemScope(p.ProjectID); err != nil {
 		return nil, err
