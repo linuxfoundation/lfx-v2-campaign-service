@@ -92,11 +92,33 @@ type BidChange struct {
 //
 // Reddit (#903) is the Reddit shape instead, set when the request names reddit_targeting: the
 // Include/Exclude/GeoTargets members are then empty, and Reddit is nil on every LinkedIn request.
+// Meta (#981) is the same for meta_targeting.
 type TargetingChange struct {
 	Include    []map[string][]string
 	Exclude    map[string][]string
 	GeoTargets []string
 	Reddit     *RedditTargetingChange
+	Meta       *MetaTargetingChange
+}
+
+// MetaTargetingChange is update-campaign-targeting's meta_targeting (#981): the audience members of
+// the ad set this service created for a Meta campaign. A nil member is left as Meta holds it; a
+// non-nil one replaces it, and an EMPTY list clears it. Ages clear by naming Meta's defaults, 18 and
+// 65. The ids are Meta's own.
+type MetaTargetingChange struct {
+	AgeMin                  *int
+	AgeMax                  *int
+	Genders                 []string
+	CustomAudiences         []string
+	ExcludedCustomAudiences []string
+	AdvantageAudience       *bool
+	Locales                 []int
+	Interests               []string
+	Behaviors               []string
+	WorkPositions           []string
+	Countries               []string
+	Regions                 []string
+	Cities                  []string
 }
 
 // RedditTargetingChange is update-campaign-targeting's reddit_targeting (#903): the audience

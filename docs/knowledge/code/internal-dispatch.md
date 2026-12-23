@@ -6570,7 +6570,8 @@ unconfirmed outcome is `unconfirmedScheduleWriteError`, `googleads.ErrScheduleRe
 **Meta end-date update lever (#979).** `meta_schedule_update.go` makes `MetaDispatcher` a
 `service.ScheduleWriter`. `WriteSchedule` refuses (400) while `META_SCHEDULE_UPDATE_ENABLED` is not exactly
 `"true"`, then: provenance, a recorded ad set (`metaAdSetID`; an adopted row records none → 409) and a
-calendar `end_date` (`meta.AdSetEndTime`, 23:59:59 UTC as at create). The create writes the flight on the
+calendar `end_date` (`meta.AdSetEndTime`, 23:59:59 UTC as at create). The identity checks are `openMetaAdSet` and the
+status rule `metaClosedStatus` (`meta_ad_set_edit.go`), shared with the targeting lever (#981). The create writes the flight on the
 AD SET, so that is the object written. It reads the campaign and the ad set (`GetCampaignSettings`): reported
 under the creating account, the ad set present and this campaign's (409). An end the ad set already has is
 recorded with no write (retry reconciles). Otherwise `metaScheduleGuards`: the campaign's status and the ad set's
@@ -6578,6 +6579,20 @@ own reported and not DELETED/ARCHIVED, start and end readable, not ended (409), 
 One `UpdateAdSetEndDate`; an outcome `meta.ClassifyAdSetWrite` calls unconfirmed is `unconfirmedScheduleWriteError`,
 `meta.ErrScheduleRefused` is a 400. Meta's minimum budget for a longer flight varies by account and is left
 to Meta's own refusal. `recordMetaEndDate` sets `EndDate` and the snapshot's `endDate`.
+
+**Meta targeting update lever (#981).** `meta_targeting_update.go` makes `MetaDispatcher` a
+`service.TargetingWriter`. `WriteTargeting` refuses (400) while `META_TARGETING_UPDATE_ENABLED` is not exactly `"true"`,
+when `change.Meta` is nil or names nothing, and for a non-empty member whose create flag is off
+(`metaTargetingUpdateGates`; a clear needs only the update's flag). After `openMetaAdSet` it reads the ad set's
+targeting and merges the request into it (`meta.PlanTargetingUpdate`), because Meta replaces the whole object: members
+the request does not name go back as read. A result equal to what the ad set holds is recorded with no write and no
+status rule or lookups (retry reconciles). Otherwise `metaClosedStatus` (409), then the create's read-only lookups
+(`meta.CheckPlannedTargeting`), then one `UpdateAdSetTargeting`. `metaTargetingFailure` maps a `PreflightRefusal` to a
+400 with `metaUpdateWording` turning the create's sentence into the update's, and `ErrTargetingNarrowed`,
+`ErrTargetingOtherLocations` and `ErrTargetingUnreadable` to a 409; a failed read stays a 503.
+`recordMetaTargeting` writes `targeting` and `geoTargets` into the snapshot. The service requires
+`global_marketing_ops` when either custom audience list is named, empty included
+(`MetaTargetingUpdateMarketingOpsInputs`).
 
 **Google Ads bid strategy lever (G27, #954).** `googleads_bid_strategy.go` makes `GoogleAdsDispatcher`
 a `service.BidStrategyReader` and `service.BidStrategyWriter`. Both run provenance, an addressable id

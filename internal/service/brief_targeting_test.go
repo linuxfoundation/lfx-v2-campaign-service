@@ -190,7 +190,7 @@ func TestUpdateCampaignTargeting_UnsupportedPlatformIsBadRequest(t *testing.T) {
 	s, camps := budgetService(t, camp, plainDispatcher{})
 	_, err := s.UpdateCampaignTargeting(context.Background(), targetingPayload(skillsClause))
 	var bad *briefs.BadRequestError
-	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "LinkedIn and Reddit campaigns only") || camps.got != nil {
+	if !errors.As(err, &bad) || !strings.Contains(bad.Message, "LinkedIn, Reddit and Meta campaigns only") || camps.got != nil {
 		t.Fatalf("err = %v, written = %v", err, camps.got != nil)
 	}
 }
@@ -292,10 +292,11 @@ func TestUpdateCampaignTargeting_PayloadShapeRefusals(t *testing.T) {
 		p        *briefs.UpdateCampaignTargetingPayload
 		want     string
 	}{
-		{"mixed", model.ProviderRedditAds, mixed, "not both"},
-		{"mixed with an empty geo_targets", model.ProviderRedditAds, mixedEmpty, "not both"},
+		{"mixed", model.ProviderRedditAds, mixed, "send only one of"},
+		{"mixed with an empty geo_targets", model.ProviderRedditAds, mixedEmpty, "send only one of"},
 		{"neither", model.ProviderLinkedInAds, none, "is required"},
 		{"targeting without geo_targets", model.ProviderLinkedInAds, noGeo, "geo_targets is required"},
+		{"meta_targeting on reddit", model.ProviderRedditAds, metaTargetingPayload(), "Meta campaigns only"},
 		{"reddit_targeting on linkedin", model.ProviderLinkedInAds, redditTargetingPayload(), "Reddit campaigns only"},
 	}
 	for _, tc := range cases {
@@ -354,3 +355,59 @@ type reasonUnwritable struct{ reason string }
 func (e *reasonUnwritable) Error() string                     { return "unwritable: " + e.reason }
 func (e *reasonUnwritable) Unwrap() error                     { return domain.ErrTargetingUnwritable }
 func (e *reasonUnwritable) TargetingUnwritableReason() string { return e.reason }
+
+func metaTargetingPayload() *briefs.UpdateCampaignTargetingPayload {
+	im, age := "3", 30
+	return &briefs.UpdateCampaignTargetingPayload{
+		ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", IfMatch: &im,
+		MetaTargeting: &briefs.MetaTargetingUpdate{AgeMin: &age, Interests: []string{}, Countries: []string{"US"}},
+	}
+}
+
+// A Meta campaign forwards meta_targeting (an empty list stays empty, an absent one nil), and an
+// unconfirmed write names Meta Ads Manager.
+func TestUpdateCampaignTargeting_MetaForwardsMetaTargeting(t *testing.T) {
+	camp := targetingCampaign()
+	camp.Platform = model.ProviderMetaAds
+	d := &targetingWriterDispatcher{}
+	s, _ := budgetService(t, camp, d)
+	if _, err := s.UpdateCampaignTargeting(context.Background(), metaTargetingPayload()); err != nil {
+		t.Fatalf("UpdateCampaignTargeting: %v", err)
+	}
+	m := d.gotChange.Meta
+	if m == nil || *m.AgeMin != 30 || m.Interests == nil || len(m.Interests) != 0 || m.Locales != nil || len(m.Countries) != 1 || d.gotChange.Reddit != nil {
+		t.Fatalf("dispatcher got %+v (meta %+v)", d.gotChange, m)
+	}
+
+	camp2 := targetingCampaign()
+	camp2.Platform = model.ProviderMetaAds
+	s2, _ := budgetService(t, camp2, &targetingWriterDispatcher{err: unconfirmedErr{}})
+	_, err := s2.UpdateCampaignTargeting(context.Background(), metaTargetingPayload())
+	var unavailable *briefs.ConnServiceUnavailableError
+	if !errors.As(err, &unavailable) || !strings.Contains(unavailable.Message, "Meta Ads Manager") {
+		t.Fatalf("err = %v", err)
+	}
+}
+
+// Naming a custom audience list, an empty one included, needs global_marketing_ops; the rest does not.
+func TestUpdateCampaignTargeting_MetaAudiencesRequireMarketingOps(t *testing.T) {
+	for _, set := range []func(*briefs.MetaTargetingUpdate){
+		func(m *briefs.MetaTargetingUpdate) { m.CustomAudiences = []string{"9"} },
+		func(m *briefs.MetaTargetingUpdate) { m.ExcludedCustomAudiences = []string{} },
+	} {
+		for _, allow := range []bool{false, true} {
+			camp := targetingCampaign()
+			camp.Platform = model.ProviderMetaAds
+			d := &targetingWriterDispatcher{}
+			s, _ := budgetService(t, camp, d)
+			s.SetMarketingOpsChecker(&fakeMarketingOps{allow: allow})
+			p := metaTargetingPayload()
+			set(p.MetaTargeting)
+			_, err := s.UpdateCampaignTargeting(ctxWithActor(&model.Actor{Username: "ed"}), p)
+			var f *briefs.ForbiddenError
+			if errors.As(err, &f) == allow || (d.calls == 1) != allow {
+				t.Errorf("allow %v: err = %v, calls = %d", allow, err, d.calls)
+			}
+		}
+	}
+}
