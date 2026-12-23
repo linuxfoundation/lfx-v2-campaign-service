@@ -7,6 +7,8 @@ resource: "internal/service/brief_daily_performance.go"
 
 # LinkedIn Daily Performance
 
+The same route serves Meta campaigns (#1009); see [Meta Daily Performance](meta-daily-performance.md).
+
 `GET /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/daily-performance?start_date=…&end_date=…`
 (`get-campaign-daily-performance`, `campaign_manager` through the RuleSet's `briefs/**`, #984,
 LinkedIn row LC16). A sibling of [LinkedIn Creative Performance](linkedin-creative-performance.md),
