@@ -1329,6 +1329,12 @@ const (
 	// refused before a job exists. Off, every other create is unchanged.
 	EnvLinkedInAdsBrandAwarenessEnabled = "LINKEDIN_ADS_BRAND_AWARENESS_ENABLED"
 
+	// EnvLinkedInAdsVideoViewsEnabled opts a deployment IN to linkedInConfig.objective "video_views"
+	// (#1000): LinkedIn's Video views objective for a video create (VIDEO_VIEW / MAX_VIDEO_VIEW,
+	// costType CPV). Only the exact value "true" enables it; unset or any other value fails closed,
+	// and a create naming it is refused before a job exists. Off, every other create is unchanged.
+	EnvLinkedInAdsVideoViewsEnabled = "LINKEDIN_ADS_VIDEO_VIEWS_ENABLED"
+
 	// EnvLinkedInAdsExtraTargetingFacetsEnabled opts a deployment IN to the create-only
 	// linkedInConfig.targeting facets ageRanges, genders and yearsOfExperienceRanges (#975). Only the
 	// exact value "true" enables them; unset or any other value fails closed, and a create naming any

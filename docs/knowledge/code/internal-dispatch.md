@@ -6428,6 +6428,11 @@ while `LINKEDIN_ADS_BRAND_AWARENESS_ENABLED` is off, then by `linkedin.ValidateB
 with another objective or while the gate is off. Both `PreflightCreate` and `Dispatch` run them; the
 goal reaches the client as `CampaignInput.AwarenessGoal`.
 
+**LinkedIn video views (#1000).** `linkedin_video_views.go`. `linkedInConfig.objective`
+`"video_views"` resolves in `linkedinObjective` through `linkedinVideoViewsObjective`: refused while
+`LINKEDIN_ADS_VIDEO_VIEWS_ENABLED` is off, then by `linkedin.ValidateVideoViews` (a video create —
+the first variant names a `videoAssetId` — automatic bidding, no target cost).
+
 **LinkedIn extra targeting facets (#975).** `linkedin_extra_targeting_facets.go`.
 `linkedinExtraTargetingFacetsGate` refuses a `targeting` naming `ageRanges`, `genders` or
 `yearsOfExperienceRanges` (`linkedin.ExtraTargetingFacetsUsed`) while

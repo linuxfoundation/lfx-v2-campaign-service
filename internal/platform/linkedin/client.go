@@ -1830,8 +1830,11 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 		// and exactly the requested goal: reach and impressions share the "Awareness" name segment,
 		// and both are automatic, so the manual-vs-automated check below would not tell them apart.
 		// A different or unreported target or objective aborts.
-		if objectiveType == ObjectiveBrandAwareness &&
-			(el.OptimizationTargetType != optimizationTarget || el.ObjectiveType != ObjectiveBrandAwareness) {
+		// A Video views create (#1000) likewise: reused only when the campaign reports VIDEO_VIEW and
+		// MAX_VIDEO_VIEW, so a same-name video campaign bidding a target cost, a cost cap or manually
+		// is never taken over.
+		if (objectiveType == ObjectiveBrandAwareness || objectiveType == ObjectiveVideoView) &&
+			(el.OptimizationTargetType != optimizationTarget || el.ObjectiveType != objectiveType) {
 			reported := el.OptimizationTargetType
 			if reported == "" {
 				reported = "no optimizationTargetType"
@@ -3422,6 +3425,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, domain.WrapPreflightRefusal(err)
 		}
 		bidding = brandAwarenessBidding(in.AwarenessGoal)
+	case in.Objective == ObjectiveVideoView:
+		// Video views (#1000): a video create, automatic only, before any POST.
+		if err := ValidateVideoViews(normFormat, isVideoInput(in), in.ManualCPCBid, in.TargetCost); err != nil {
+			return nil, domain.WrapPreflightRefusal(err)
+		}
+		bidding = videoViewsBidding()
 	case in.AwarenessGoal != "":
 		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
 	default:

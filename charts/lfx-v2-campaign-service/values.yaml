@@ -1596,6 +1596,13 @@ app:
     LINKEDIN_ADS_BRAND_AWARENESS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.objective "video_views" (#1000):
+    # LinkedIn's Video views objective for a video create (VIDEO_VIEW /
+    # MAX_VIDEO_VIEW, costType CPV, automatic). While off, a create naming it
+    # is refused before a job exists. Any value other than "true" is off.
+    LINKEDIN_ADS_VIDEO_VIEWS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the create-only linkedInConfig.targeting facets
     # ageRanges, genders and yearsOfExperienceRanges (#975). Off, targeting
     # accepts the facets it always has. While off, a create naming any of them
