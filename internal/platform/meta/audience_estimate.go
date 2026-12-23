@@ -158,8 +158,7 @@ func (c *Client) EstimateAudience(ctx context.Context, q *AudienceEstimateQuery)
 	path := "/" + accountID + "/delivery_estimate"
 	raw, err := c.getChecked(ctx, path+"?"+params.Encode())
 	if err != nil {
-		cutErrorQueries(err) // the query is the whole targeting, custom audience ids included
-		return nil, fmt.Errorf("read meta audience estimate: %w", err)
+		return nil, scrubAudienceEstimateError(err)
 	}
 	est, err := decodeAudienceEstimate(raw)
 	if err != nil {
@@ -167,6 +166,34 @@ func (c *Client) EstimateAudience(ctx context.Context, q *AudienceEstimateQuery)
 	}
 	est.Countries = q.reads.geoCountries
 	return est, nil
+}
+
+// audienceEstimateError is a failed estimate request. Its message never carries the query, which is the
+// whole targeting, custom audience ids included; Unwrap keeps the chain, so a caller classifies it as
+// before.
+type audienceEstimateError struct {
+	msg string
+	err error
+}
+
+func (e *audienceEstimateError) Error() string { return "read meta audience estimate: " + e.msg }
+func (e *audienceEstimateError) Unwrap() error { return e.err }
+
+// scrubAudienceEstimateError wraps err. Meta's own answer, or a failure after sending, keeps its
+// diagnostics without the query. Any other error (a connection never made, say) may already have the
+// path in its text, where it cannot be cut, so only a fixed sentence stands for it.
+func scrubAudienceEstimateError(err error) error {
+	cutErrorQueries(err)
+	msg := "the request could not be sent"
+	var ae *APIError
+	var te *transportError
+	switch {
+	case errors.As(err, &ae):
+		msg = ae.Error()
+	case errors.As(err, &te):
+		msg = te.Error()
+	}
+	return &audienceEstimateError{msg: msg, err: err}
 }
 
 // decodeAudienceEstimate reads the one estimate of a 2xx body. Anything that is not a clear size, a

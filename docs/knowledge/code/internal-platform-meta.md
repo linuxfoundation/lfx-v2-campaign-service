@@ -1147,8 +1147,9 @@ and compares the reads, the targeting, the goal and the promoted object.
 `decodeAudienceEstimate` gives a size only for a ready estimate with two ordered, non-negative bounds.
 `estimate_ready` false is `not_ready`. Both bounds `-1`, or both `0`, is `unavailable`. A missing
 `estimate_ready` or bound, a negative or inverted range, or any count of rows but one is an error. The EU
-DSA disclosures are not asked for. A failed read's error carries no query string (`cutErrorQueries`),
-because the query is the whole targeting.
+DSA disclosures are not asked for. The message of a failed estimate
+request never carries the query string (`scrubAudienceEstimateError`), because the query is the whole
+targeting.
 
 Not `/reachestimate`: its page requires `countries`, which a create may leave out, and it takes no
 optimization goal. Not verified live: the field names (documented on the ad set's own estimate and in

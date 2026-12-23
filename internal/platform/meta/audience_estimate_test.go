@@ -6,6 +6,7 @@ package meta
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -293,5 +294,37 @@ func TestEstimateAudience_Answers(t *testing.T) {
 				t.Errorf("%s carries bounds: %+v", tc.want, est)
 			}
 		})
+	}
+}
+
+// A connection that is refused, or dropped after sending, fails without quoting the targeting, and
+// stays classifiable.
+func TestEstimateAudience_ConnectionFailureHidesTheTargeting(t *testing.T) {
+	dropped := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { panic(http.ErrAbortHandler) }))
+	defer dropped.Close()
+	refused := httptest.NewServer(http.NotFoundHandler())
+	refused.Close()
+	for name, tc := range map[string]struct {
+		url     string
+		preSend bool
+	}{"refused": {refused.URL, true}, "dropped": {dropped.URL, false}} {
+		q, err := PrepareAudienceEstimate(metaFieldInput(), "987654321")
+		if err != nil {
+			t.Fatal(err)
+		}
+		est, err := biddingClient(tc.url, 100).EstimateAudience(context.Background(), q)
+		if err == nil || est != nil {
+			t.Fatalf("%s: = %+v, %v; want an error", name, est, err)
+		}
+		if msg := err.Error(); strings.Contains(msg, "targeting") || strings.Contains(msg, "geo_locations") || strings.Contains(msg, "?") {
+			t.Errorf("%s: %q quotes the query", name, msg)
+		}
+		if got := isPreSendDialError(err); got != tc.preSend {
+			t.Errorf("%s: isPreSendDialError = %v, want %v", name, got, tc.preSend)
+		}
+		var te *transportError
+		if got := errors.As(err, &te); got == tc.preSend {
+			t.Errorf("%s: transportError in the chain = %v, want %v", name, got, !tc.preSend)
+		}
 	}
 }
