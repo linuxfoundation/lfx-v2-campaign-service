@@ -68,6 +68,7 @@ var LinkedInAdsBidPricingRequest = Type("linkedin-ads-bid-pricing-request", func
 		Example(50.0)
 	})
 	Required("bidding_strategy")
+	Example(map[string]any{"format": "single_image", "objective": "traffic", "bidding_strategy": "automatic", "daily_budget": 50.0})
 })
 
 // LinkedInAdsMoney is one LinkedIn amount, exactly as LinkedIn answered it.

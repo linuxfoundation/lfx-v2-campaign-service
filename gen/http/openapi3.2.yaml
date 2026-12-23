@@ -22778,9 +22778,7 @@ paths:
                             $ref: '#/components/schemas/ForecastLinkedinAdsAudienceRequestBody'
                         example:
                             bid_pricing:
-                                ad_account_id: "509430019"
-                                awareness_goal: reach
-                                bidding_strategy: manual
+                                bidding_strategy: automatic
                                 daily_budget: 50
                                 format: single_image
                                 objective: traffic
@@ -34029,9 +34027,7 @@ components:
             description: Request body for forecast-linkedin-ads-audience.
             example:
                 bid_pricing:
-                    ad_account_id: "509430019"
-                    awareness_goal: reach
-                    bidding_strategy: manual
+                    bidding_strategy: automatic
                     daily_budget: 50
                     format: single_image
                     objective: traffic
@@ -37833,9 +37829,7 @@ components:
                         - engagement
                         - brand_awareness
             example:
-                ad_account_id: "509430019"
-                awareness_goal: reach
-                bidding_strategy: manual
+                bidding_strategy: automatic
                 daily_budget: 50
                 format: single_image
                 objective: traffic

@@ -260,3 +260,50 @@ func TestForecastLinkedinAdsAudience_BidPricingOnTheWire(t *testing.T) {
 		t.Errorf("wire body\n got %s\nwant %s", body, want)
 	}
 }
+
+// bid_pricing.ad_account_id is the create's adAccountId: while account selection is on it is
+// ops-only, as LinkedInMarketingOpsInputs gates it, fail closed, before the dispatcher runs. Off,
+// only the connection's own account is accepted, so nothing is gated.
+func TestForecastLinkedinAdsAudience_PricingAccountNeedsMarketingOps(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsAudienceForecastEnabled, "true")
+	t.Setenv(constants.EnvLinkedInAdsSuggestedBidEnabled, "true")
+	actor := &model.Actor{Username: "ed"}
+	for _, tc := range []struct {
+		name      string
+		selection string
+		checker   *fakeMarketingOps
+		want      string
+	}{
+		{name: "denied", selection: "true", checker: &fakeMarketingOps{}, want: "403"},
+		{name: "check failed", selection: "true", checker: &fakeMarketingOps{err: errors.New("nats down")}, want: "503"},
+		{name: "granted", selection: "true", checker: &fakeMarketingOps{allow: true}, want: "ok"},
+		{name: "selection off", selection: "", checker: &fakeMarketingOps{}, want: "ok"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv(constants.EnvLinkedInAdsAccountSelectionEnabled, tc.selection)
+			d := &mockAudienceForecaster{res: &model.LinkedInAudienceForecast{AudienceCount: 5000}}
+			svc := typeaheadService(d)
+			svc.SetMarketingOpsChecker(tc.checker)
+			_, err := svc.ForecastLinkedinAdsAudience(ctxWithActor(actor), bidPricingPayload())
+			var forbidden *conn.ForbiddenError
+			var unavailable *conn.ConnServiceUnavailableError
+			switch tc.want {
+			case "ok":
+				if err != nil || d.calls != 1 {
+					t.Errorf("err = %v (calls %d), want the forecast", err, d.calls)
+				}
+			case "403":
+				if !errors.As(err, &forbidden) || !strings.Contains(forbidden.Message, "bid_pricing.ad_account_id") {
+					t.Errorf("err = %v, want a 403 naming bid_pricing.ad_account_id", err)
+				}
+			case "503":
+				if !errors.As(err, &unavailable) {
+					t.Errorf("err = %T %v, want a 503", err, err)
+				}
+			}
+			if tc.want != "ok" && d.calls != 0 {
+				t.Errorf("the dispatcher ran %d times on a refusal", d.calls)
+			}
+		})
+	}
+}

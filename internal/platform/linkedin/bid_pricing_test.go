@@ -166,6 +166,9 @@ func TestPrepareBidPricing_RefusesWhatTheCreateRefuses(t *testing.T) {
 		want string
 	}{
 		{"text without a manual bid", BidPricingInput{Format: FormatText}, "a text create requires manual bidding"},
+		{"lead generation carousel", BidPricingInput{Format: FormatCarousel, Objective: ObjectiveLeadGeneration}, "is not available with objective LEAD_GENERATION"},
+		{"lead generation boost", BidPricingInput{Format: FormatBoost, Objective: ObjectiveLeadGeneration}, "is not available with objective LEAD_GENERATION"},
+		{"lead generation text", BidPricingInput{Format: FormatText, Objective: ObjectiveLeadGeneration}, "lead generation"},
 		{"lead generation with a manual bid", BidPricingInput{Objective: ObjectiveLeadGeneration, Manual: true}, "automatic bidding"},
 		{"document traffic", BidPricingInput{Format: FormatDocument, Objective: ObjectiveWebsiteVisit}, "a document create is"},
 		{"awareness goal without brand awareness", BidPricingInput{AwarenessGoal: AwarenessGoalReach}, "is used only with objective BRAND_AWARENESS"},
@@ -200,6 +203,8 @@ func TestParseBidPricing_RefusesUnusableAnswers(t *testing.T) {
 		"exponent amount":    `{"elements":[{"bidLimits":{"min":{"amount":"1e3","currencyCode":"USD"}}}]}`,
 		"not json":           `nope`,
 		"lowercase currency": `{"elements":[{"bidLimits":{"min":{"amount":"4.0","currencyCode":"usd"}}}]}`,
+		"unknown currency":   `{"elements":[{"bidLimits":{"min":{"amount":"4.0","currencyCode":"ZZZ"}}}]}`,
+		"two elements":       `{"elements":[{"suggestedBid":{"default":{"amount":"7.10","currencyCode":"USD"}}},{"suggestedBid":{"default":{"amount":"1.00","currencyCode":"USD"}}}]}`,
 	}
 	for name, body := range tests {
 		t.Run(name, func(t *testing.T) {

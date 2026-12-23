@@ -82,8 +82,8 @@ func (d *LinkedInDispatcher) ForecastLinkedInAudience(ctx context.Context, proje
 			return nil, false, err
 		}
 		if strings.TrimSpace(res.accountID) == "" {
-			return nil, false, fmt.Errorf("%w: %w: linkedin connection for project %s has no account id, which the suggested bid is priced on",
-				domain.ErrConnectionNotUsable, domain.ErrAccountNotSelected, projectID)
+			return nil, false, res.systemScoped(fmt.Errorf("%w: %w: linkedin connection for project %s has no account id, which the suggested bid is priced on",
+				domain.ErrConnectionNotUsable, domain.ErrAccountNotSelected, projectID))
 		}
 		// A malformed stored account is the connection's defect, refused before the count is sent,
 		// as createLookupClient refuses it.

@@ -12,6 +12,8 @@ import (
 	"regexp"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"golang.org/x/text/currency"
+
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
@@ -84,7 +86,14 @@ func PrepareBidPricing(in BidPricingInput) (BidPricingQuery, error) {
 	if err != nil {
 		return BidPricingQuery{}, err
 	}
-	// After the bidding, in the create's order, so a request failing both gets the create's refusal.
+	// After the bidding, in the create's order (ValidateLeadGen, then the text rule), so a request
+	// failing more than one gets the create's refusal. The lead gen form itself is not required:
+	// the price does not depend on it.
+	if plan.objectiveType == ObjectiveLeadGeneration {
+		if lerr := leadGenFormatError(format); lerr != nil {
+			return BidPricingQuery{}, domain.WrapPreflightRefusal(lerr)
+		}
+	}
 	if format == FormatText && !in.Manual {
 		return BidPricingQuery{}, domain.WrapPreflightRefusal(errTextNeedsManualBid())
 	}
@@ -199,11 +208,21 @@ type bidPricingResponse struct {
 // moneyAmountRE is a non-negative decimal as LinkedIn writes amounts ("4.0", "1000000.00").
 var moneyAmountRE = regexp.MustCompile(`^[0-9]{1,15}(\.[0-9]{1,6})?$`)
 
-// currencyCodeRE is an ISO-4217 code.
+// currencyCodeRE is the shape of an ISO-4217 code; isISOCurrency also checks it is a known one.
 var currencyCodeRE = regexp.MustCompile(`^[A-Z]{3}$`)
 
-// parseBidPricing reads an adBudgetPricing body. A repeated key anywhere refuses it. It needs at
-// least one element (LinkedIn documents exactly one) carrying at least one amount; each amount
+// isISOCurrency reports whether code is an uppercase ISO-4217 code golang.org/x/text knows.
+func isISOCurrency(code string) bool {
+	if !currencyCodeRE.MatchString(code) {
+		return false
+	}
+	_, err := currency.ParseISO(code)
+	return err == nil
+}
+
+// parseBidPricing reads an adBudgetPricing body. A repeated key anywhere refuses it. It needs
+// exactly one element (LinkedIn documents one, and two carry nothing to choose between) with at
+// least one amount; each amount
 // present must be a non-negative decimal string with an ISO-4217 code, or the whole answer is an
 // error, so a malformed value is never shown as a price.
 func parseBidPricing(body []byte) (BidPricing, error) {
@@ -214,8 +233,8 @@ func parseBidPricing(body []byte) (BidPricing, error) {
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return BidPricing{}, fmt.Errorf("decode linkedin bid pricing: %w", err)
 	}
-	if parsed.Elements == nil || len(*parsed.Elements) == 0 {
-		return BidPricing{}, errors.New("linkedin bid pricing: a 2xx response with no elements")
+	if parsed.Elements == nil || len(*parsed.Elements) != 1 {
+		return BidPricing{}, errors.New("linkedin bid pricing: a 2xx response without exactly one element")
 	}
 	el := (*parsed.Elements)[0]
 	var out BidPricing
@@ -242,7 +261,7 @@ func parseBidPricing(body []byte) (BidPricing, error) {
 			continue
 		}
 		present++
-		if !moneyAmountRE.MatchString(n.m.Amount) || !currencyCodeRE.MatchString(n.m.CurrencyCode) {
+		if !moneyAmountRE.MatchString(n.m.Amount) || !isISOCurrency(n.m.CurrencyCode) {
 			return BidPricing{}, fmt.Errorf("linkedin bid pricing: elements[0].%s is not a decimal amount with an ISO-4217 currency code", n.field)
 		}
 	}

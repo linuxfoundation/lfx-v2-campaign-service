@@ -199,3 +199,22 @@ func TestLinkedIn_ForecastBidPricingRefusesMalformedStoredAccount(t *testing.T) 
 		}
 	}
 }
+
+// The LF system row with no account is the operator's defect: the refusal keeps its system
+// provenance, as discovery's other refusals do.
+func TestLinkedIn_ForecastBidPricingSystemRowWithoutAccountIsSystemScoped(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsTargetingEnabled, "true")
+	srv, rec := newForecastPricingServer(t, http.StatusOK, dispatchBidPricingBody)
+	sys := grantedSystemRow()
+	sys.AccountID = ""
+	d := NewLinkedInDispatcher(&scopedConnReader{rows: map[string]*model.Connection{model.SystemProjectID: sys}}, identityEncryptor{}, linkedin.WithBaseURL(srv.URL))
+	q := forecastQuery()
+	q.BidPricing = &model.LinkedInBidPricingQuery{}
+	_, called, err := d.ForecastLinkedInAudience(context.Background(), "cncf", model.ProviderLinkedInAds, q)
+	if !errors.Is(err, domain.ErrSystemConnectionNotUsable) || !errors.Is(err, domain.ErrAccountNotSelected) || called {
+		t.Fatalf("err = %v (called %v), want a system-scoped ErrAccountNotSelected before any request", err, called)
+	}
+	if n := len(rec.all()); n != 0 {
+		t.Errorf("requests = %d, want 0", n)
+	}
+}

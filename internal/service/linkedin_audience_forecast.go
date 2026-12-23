@@ -110,7 +110,7 @@ func linkedInForecastSegmentInputs(t *conn.LinkedinTargetingUpdate) []string {
 func (s *ConnectionService) requireMarketingOpsForSegments(ctx context.Context, projectSlug string, fields []string) error {
 	named := strings.Join(fields, ", ")
 	unavailable := &conn.ConnServiceUnavailableError{Code: "503",
-		Message: "could not verify the global_marketing_ops role that ad segment targeting requires (" + named + "); retry, or omit them"}
+		Message: "could not verify the global_marketing_ops role that " + named + " requires; retry, or omit them"}
 	s.mu.RLock()
 	checker := s.marketingOps
 	s.mu.RUnlock()
@@ -134,8 +134,8 @@ func (s *ConnectionService) requireMarketingOpsForSegments(ctx context.Context, 
 	if !ok {
 		slog.WarnContext(ctx, "refused forecast segment targeting from a caller without global_marketing_ops",
 			"project_id", projectSlug, "fields", named)
-		return &conn.ForbiddenError{Code: "403", Message: "ad segment targeting (audienceMatchingSegments, dynamicSegments) names a resource on the LinkedIn ad account and requires " +
-			"the global_marketing_ops role on this project: " + named}
+		return &conn.ForbiddenError{Code: "403", Message: "ad segment targeting (audienceMatchingSegments, dynamicSegments) and a selected ad account (bid_pricing.ad_account_id) name " +
+			"resources on the shared LinkedIn ad account and require the global_marketing_ops role on this project: " + named}
 	}
 	return nil
 }
@@ -168,7 +168,15 @@ func (s *ConnectionService) ForecastLinkedinAdsAudience(ctx context.Context, p *
 	if p.Targeting == nil {
 		return nil, &conn.BadRequestError{Code: "400", Message: "targeting is required"}
 	}
-	if fields := linkedInForecastSegmentInputs(p.Targeting); len(fields) > 0 {
+	fields := linkedInForecastSegmentInputs(p.Targeting)
+	// bid_pricing.ad_account_id (#1005) is the create's linkedInConfig.adAccountId: while account
+	// selection is on it can name another foundation's granted account on the shared LF token, so
+	// any non-empty value is ops-only, as LinkedInMarketingOpsInputs gates it on the create.
+	if bp := p.BidPricing; bp != nil && bp.AdAccountID != nil && strings.TrimSpace(*bp.AdAccountID) != "" &&
+		os.Getenv(constants.EnvLinkedInAdsAccountSelectionEnabled) == "true" {
+		fields = append(fields, "bid_pricing.ad_account_id")
+	}
+	if len(fields) > 0 {
 		if err := s.requireMarketingOpsForSegments(ctx, p.ProjectID, fields); err != nil {
 			return nil, err
 		}

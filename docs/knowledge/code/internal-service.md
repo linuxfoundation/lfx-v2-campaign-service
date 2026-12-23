@@ -3175,6 +3175,8 @@ as `forecast_linkedin_audience` only when LinkedIn was reached). Order: the rese
 check. A dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
 `classifyTargetingLookupError`. Under 300 members is `below_minimum` with `audience_count` absent.
 A `bid_pricing` (#1005) is refused with 400 unless `LINKEDIN_ADS_SUGGESTED_BID_ENABLED` is
-`"true"`, before any credential is resolved; it passes down as `model.LinkedInBidPricingQuery`
+`"true"`, before any credential is resolved. While `LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED` is on, a
+non-empty `bid_pricing.ad_account_id` joins the segment inputs in `requireMarketingOpsForSegments`
+(`global_marketing_ops`, as the create gates `adAccountId`). It passes down as `model.LinkedInBidPricingQuery`
 (`linkedInBidPricingQuery`) and the answer goes out as `bid_pricing`, each amount absent when
 LinkedIn left it out (`linkedInAdsMoney`).
