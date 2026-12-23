@@ -689,7 +689,8 @@ openssl rand -base64 32
   types have not been read against a live account. The chart sets it to
   `"false"`.
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
-  deployment IN to conversions in the Meta metrics read (#550): for a
+  deployment IN to conversions in the Meta metrics read (#550) and the daily
+  performance read (#1009): for a
   campaign this service created with the conversions objective, the Insights
   read also requests `actions` and reports the recorded conversion event's
   action type as `conversions` (#175 statuses). Only the exact value `true`

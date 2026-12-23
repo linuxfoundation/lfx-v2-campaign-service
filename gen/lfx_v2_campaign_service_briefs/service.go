@@ -1850,27 +1850,32 @@ type Service interface {
 	// naming no conversion rule, more than one, or one twice, a count that is not
 	// a whole non-negative number, a next page, or 15,000 elements).
 	GetCampaignConversionPerformance(context.Context, *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error)
-	// Read a LinkedIn campaign's delivery PER UTC DAY (#984), the daily trend:
-	// impressions, clicks, CTR, spend, conversions, leads and lead form opens for
-	// each day, over the trailing `days` (UTC days, today included) or the UTC
-	// days start_date..end_date, live from LinkedIn's Ad Analytics API with one
-	// pivot=CAMPAIGN, timeGranularity=DAILY request filtered by this campaign and
-	// its ad account. LinkedIn keeps daily data for 6 months, so a start on or
+	// Read a LinkedIn or Meta campaign's delivery PER DAY (#984, #1009), the daily
+	// trend: impressions, clicks, CTR, spend, conversions, leads and lead form
+	// opens for each day, over the trailing `days` (today, UTC, included) or the
+	// days start_date..end_date. **LinkedIn**: live from the Ad Analytics API with
+	// one pivot=CAMPAIGN, timeGranularity=DAILY request filtered by this campaign
+	// and its ad account. LinkedIn keeps daily data for 6 months, so a start on or
 	// before the same day 6 months ago is refused (400), as are the other range
-	// refusals of the creative and conversion reads. A pure read: nothing is
-	// persisted and nothing but the read is sent to LinkedIn, so it has no feature
-	// flag. LinkedIn only: a campaign on any other platform is **400**. **409**
-	// when the campaign is not provisioned, does not record the ad account it was
-	// created under, belongs to another ad account than the connection, or the
+	// refusals of the creative and conversion reads. **Meta** (#1009): live from
+	// the Insights API with time_range and time_increment=1 on the campaign; the
+	// days are the ad account's own (its time zone), a range may be a single day,
+	// and a start on or before the same day 37 months ago is refused (400). A pure
+	// read: nothing is persisted and nothing but the read is sent to the platform,
+	// so it has no feature flag. A campaign on any other platform is **400**.
+	// **409** when the campaign is not provisioned, does not record the ad account
+	// it was created under, belongs to another ad account than the connection,
+	// when its stored platform campaign id is not a valid Meta campaign id or Meta
+	// reports the campaign under another ad account (re-dispatch it), or the
 	// connection has no ad account selected or is not usable. **404** when the
 	// project has no connection for the channel. **500** when the LF system
 	// connection is missing or unusable or credentials cannot be decrypted.
-	// **503** when LinkedIn could not be read or its answer could not be trusted
-	// (a repeated key, an element naming another campaign or none, a day outside
-	// the window, not a single day, or twice, a null or negative count or clicks
-	// without impressions, a next page, or 15,000 elements: LinkedIn caps a
-	// response there with no paging, so a cut-off answer is refused rather than
-	// returned in part).
+	// **503** when the platform could not be read or its answer could not be
+	// trusted (a repeated key, an element naming another campaign or none, a day
+	// outside the window, not a single day, or twice, a null or negative count; on
+	// LinkedIn also clicks without impressions, a next page, or 15,000 elements:
+	// LinkedIn caps a response there with no paging, so a cut-off answer is
+	// refused rather than returned in part).
 	GetCampaignDailyPerformance(context.Context, *GetCampaignDailyPerformancePayload) (res *CampaignDailyPerformance, err error)
 	// Read a Google Ads campaign's BID STRATEGY and target (G27, #954): Google's
 	// bidding_strategy_type, the create path's name for it, the target CPA or
@@ -3755,26 +3760,27 @@ type CampaignCreativePerformance struct {
 type CampaignDailyPerformance struct {
 	// This service's campaign id
 	CampaignID string
-	// LinkedIn's campaign id that was read
+	// The platform's campaign id that was read
 	PlatformCampaignID string
 	// The campaign's platform
 	Platform string
 	// The number of days in the window: the trailing days requested, or the days
 	// in start_date..end_date
 	Days int
-	// First UTC day of the window, inclusive (the requested start_date when one
-	// was given)
+	// First day of the window, inclusive (the requested start_date when one was
+	// given)
 	WindowStart string
-	// Last UTC day of the window, inclusive: today, or the requested end_date
+	// Last day of the window, inclusive: today (UTC), or the requested end_date
 	WindowEnd string
 	// ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not
-	// be read; a failed currency read never fails the days.
+	// be read; a failed currency read never fails the days. On Meta it comes with
+	// the days, so it is ABSENT when no day had delivery.
 	Currency *string
-	// When LinkedIn was read (RFC 3339, UTC)
+	// When the platform was read (RFC 3339, UTC)
 	ReadAt string
-	// Every day LinkedIn reported activity for the campaign in the window, oldest
-	// first. A day with no delivery is ABSENT (LinkedIn omits it), so read a
-	// missing day as no delivery.
+	// Every day the platform reported activity for the campaign in the window,
+	// oldest first. A day with no delivery is ABSENT (the platform omits it), so
+	// read a missing day as no delivery.
 	Daily []*DailyPerformanceRow
 }
 
@@ -4554,7 +4560,8 @@ type CreativeSlotGap struct {
 }
 
 type DailyPerformanceRow struct {
-	// The UTC day these counters cover
+	// The day these counters cover: a UTC day on LinkedIn, a day in the ad
+	// account's time zone on Meta
 	Date string
 	// Impressions that day
 	Impressions int64
@@ -4562,15 +4569,21 @@ type DailyPerformanceRow struct {
 	Clicks int64
 	// clicks / impressions, in percent; 0 when there were no impressions
 	Ctr float64
-	// costInLocalCurrency, in the ad account's own currency (named by `currency`).
-	// ABSENT when LinkedIn's value was null or would not parse: not measured,
-	// never 0.
+	// Spend in the ad account's own currency (named by `currency`): LinkedIn's
+	// costInLocalCurrency, Meta's spend. ABSENT when LinkedIn's value was null or
+	// would not parse: not measured, never 0. A Meta value like that fails the
+	// read (503).
 	Spend *float64
-	// externalWebsiteConversions. ABSENT when LinkedIn did not report it.
+	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
+	// it. Meta: the count of the campaign's recorded conversion event, as on
+	// get-campaign-metrics; ABSENT when no event is recorded, conversions
+	// reporting is off, or Meta's count that day is not a whole number.
 	Conversions *int64
-	// oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it.
+	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
+	// not report it, and always on Meta.
 	Leads *int64
-	// oneClickLeadFormOpens. ABSENT when LinkedIn did not report it.
+	// LinkedIn's oneClickLeadFormOpens. ABSENT when LinkedIn did not report it,
+	// and always on Meta.
 	LeadFormOpens *int64
 }
 
@@ -5169,15 +5182,14 @@ type GetCampaignDailyPerformancePayload struct {
 	// start_date/end_date, leave it out; days, which stays 7-90, is accepted there
 	// only when it equals the range's length (400 otherwise).
 	Days *int
-	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// First calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
 	// end_date and without days (or with days equal to the range's length, for a
-	// range of 7-90 days), for a custom range instead of the trailing days. 400
-	// when it is not before end_date (LinkedIn needs the end after the start, so a
-	// range covers at least 2 days), or on or before the same day 6 months ago
-	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
-	// other days.
+	// range of 7-90 days), for a custom range instead of the trailing days.
+	// LinkedIn: 400 when it is not before end_date (a range covers at least 2
+	// days), or on or before the same day 6 months ago (UTC). Meta: 400 when it is
+	// after end_date, or on or before the same day 37 months ago (UTC).
 	StartDate *string
-	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// Last calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
 	// start_date. 400 when it is after today (UTC). For the trailing days, omit
 	// both date keys: a blank value is a 400.
 	EndDate *string

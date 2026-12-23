@@ -17,7 +17,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-// dailyPerfDispatcher stands in for the LinkedIn adapter's DailyPerformanceReader.
+// dailyPerfDispatcher stands in for a platform adapter's DailyPerformanceReader.
 type dailyPerfDispatcher struct {
 	err     error
 	read    *model.CampaignDailyPerformance
@@ -138,7 +138,7 @@ func TestGetCampaignDailyPerformance_Days(t *testing.T) {
 }
 
 func TestGetCampaignDailyPerformance_OtherPlatformsAre400WithoutContactingTheDispatcher(t *testing.T) {
-	for _, p := range []model.Provider{model.ProviderGoogleAds, model.ProviderMicrosoftAds, model.ProviderMetaAds, model.ProviderRedditAds, model.ProviderTwitterAds} {
+	for _, p := range []model.Provider{model.ProviderGoogleAds, model.ProviderMicrosoftAds, model.ProviderRedditAds, model.ProviderTwitterAds} {
 		d := &dailyPerfDispatcher{}
 		_, err := keywordActionService(t, p, d).GetCampaignDailyPerformance(context.Background(), dailyPerfPayload(30))
 		if _, ok := err.(*briefs.BadRequestError); !ok {
@@ -199,5 +199,39 @@ func TestGetCampaignDailyPerformance_ClassifiesFailures(t *testing.T) {
 		if !matchesClass(got, tc.want) {
 			t.Errorf("%v: got %q, want %q", tc.err, got, tc.want)
 		}
+	}
+}
+
+// #1009: a Meta campaign is served with Meta's own range rules (one day, and 37 months back), and its
+// refusals name Meta.
+func TestGetCampaignDailyPerformance_Meta(t *testing.T) {
+	str := func(s string) *string { return &s }
+	call := func(d *dailyPerfDispatcher, start, end string) error {
+		s := keywordActionService(t, model.ProviderMetaAds, d)
+		s.SetClock(func() time.Time { return time.Date(2026, 12, 22, 10, 0, 0, 0, time.UTC) })
+		_, err := s.GetCampaignDailyPerformance(context.Background(), &briefs.GetCampaignDailyPerformancePayload{
+			ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", StartDate: str(start), EndDate: str(end)})
+		return err
+	}
+	read := &model.CampaignDailyPerformance{Platform: model.ProviderMetaAds}
+	for _, tc := range []struct {
+		start, end string
+		days       int
+	}{{"2026-12-10", "2026-12-10", 1}, {"2023-11-23", "2023-11-30", 8}} {
+		d := &dailyPerfDispatcher{read: read}
+		if err := call(d, tc.start, tc.end); err != nil || d.days != tc.days {
+			t.Errorf("%s..%s: %v, %d days, want %d", tc.start, tc.end, err, d.days, tc.days)
+		}
+	}
+	for _, tc := range [][2]string{{"2026-12-11", "2026-12-10"}, {"2023-11-22", "2023-11-30"}, {"2026-12-01", "2026-12-23"}} {
+		d := &dailyPerfDispatcher{read: read}
+		err := call(d, tc[0], tc[1])
+		if e, ok := err.(*briefs.BadRequestError); !ok || d.reached || contains(e.Message, "LinkedIn") {
+			t.Errorf("%s..%s: got %v (reached %v), want a 400 that does not name LinkedIn", tc[0], tc[1], err, d.reached)
+		}
+	}
+	err := call(&dailyPerfDispatcher{err: domain.ErrConnectionNotUsable}, "2026-12-01", "2026-12-10")
+	if e, ok := err.(*briefs.ConflictError); !ok || !contains(e.Message, "Meta Ads connection") {
+		t.Errorf("unusable connection: %v, want a 409 naming the Meta Ads connection", err)
 	}
 }
