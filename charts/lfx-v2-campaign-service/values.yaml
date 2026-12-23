@@ -1327,6 +1327,16 @@ app:
     META_REGION_TARGETING_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.targeting.zips (Meta postal code
+    # keys added to the targeting), excludedRegions and excludedCities (places
+    # left out of it) (#1039). Every key is looked up before anything is
+    # created; an excluded place outside every targeted one fails the job with
+    # nothing created. Same rules as META_REGION_TARGETING_ENABLED. Off by
+    # default until the payload is verified against a live ad account. Any
+    # value other than "true" is treated as off.
+    META_LOCATION_OPTIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting.behaviors and
     # metaConfig.targeting.workPositions (#550): detailed targeting ids sent in
     # the ad set's flexible_spec beside the interests, each validated with

@@ -2943,7 +2943,9 @@ type CampaignInput struct {
 	// special_ad_categories and special_ad_category_country. No category sends the empty list, as
 	// before. No countries declares the targeted ones. With a category, targeting Meta does not
 	// allow for it is refused before the first write (CheckSpecialAdCategoryTargeting).
-	SpecialAdCategories        []string
+	SpecialAdCategories []string
+	// SpecialAdCategoryCountries are the countries the category is declared for; empty means the
+	// targeted ones.
 	SpecialAdCategoryCountries []string
 	// BrandSafety is the ad set's brand_safety_content_filter_levels and
 	// excluded_publisher_list_ids (metaConfig.brandSafety, #835), sent in its targeting spec. Nil
@@ -3434,7 +3436,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			suppliedGeos++
 		}
 	}
-	// Regions and cities (#550, gap 13) are ADDED to the country targeting. With no country
+	// Regions, cities and postal codes (#550, gap 13; #1039) are ADDED to the country targeting. With no country
 	// supplied they are the whole targeting: the US default would overlap a US region (Meta refuses
 	// overlapping locations) and would target a country the caller did not ask for.
 	if suppliedGeos == 0 && audience.subCountryGeo() {
@@ -3570,8 +3572,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := c.checkPublisherBlockLists(ctx, accountID, blockListIDs); err != nil {
 		return nil, err
 	}
-	// Every region and city is looked up the same way (#550, gap 13), and its parent country must
-	// pass the country rules. A region- or city-only create names its campaign after those countries.
+	// Every region, city and postal code is looked up the same way (#550, gap 13; #1039), and its
+	// parent country must pass the country rules; an excluded one must lie inside a targeted place.
+	// A create that targets no whole country names its campaign after the parent countries.
 	geoParents, err := c.checkGeoLocations(ctx, audience, geoCountries, in.DSABeneficiary != "" && in.DSAPayor != "")
 	if err != nil {
 		return nil, err
@@ -3908,6 +3911,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 
 	targeting := map[string]any{"geo_locations": adSetGeoLocations(geoCountries, audience)}
+	if excluded := adSetExcludedGeoLocations(audience); excluded != nil {
+		targeting["excluded_geo_locations"] = excluded
+	}
 	for k, v := range placementTargeting {
 		targeting[k] = v
 	}

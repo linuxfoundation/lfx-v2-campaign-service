@@ -63,6 +63,7 @@ func TestSearchTargeting_RequestShapes(t *testing.T) {
 		{TargetingSearchBehavior, url.Values{"type": {"adTargetingCategory"}, "class": {"behaviors"}}},
 		{TargetingSearchLocale, url.Values{"type": {"adlocale"}, "q": {"cloud native"}, "limit": {"50"}}},
 		{TargetingSearchLocation, url.Values{"type": {"adgeolocation"}, "q": {"cloud native"}, "limit": {"50"}, "location_types": {`["region","city"]`}}},
+		{TargetingSearchPostalCode, url.Values{"type": {"adgeolocation"}, "q": {"cloud native"}, "limit": {"50"}, "location_types": {`["zip"]`}}},
 	} {
 		srv, last, _ := searchServer(t, http.StatusOK, `{"data":[]}`)
 		rows, _, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), tc.kind, "  cloud native ")
@@ -135,6 +136,11 @@ func TestSearchTargeting_KeyedKinds(t *testing.T) {
 				{ID: "3886", Name: "Texas", LocationType: "region", CountryCode: "US"},
 				{ID: "2490299", Name: "Region sharing a city's key", LocationType: "region", CountryCode: "US"},
 			}, 3},
+		{"postal code", TargetingSearchPostalCode, `{"data":[
+			{"key":"US:78701","name":"78701","type":"zip","country_code":"US","region":"Texas","region_id":3886,"primary_city":"Austin","primary_city_id":2490299},
+			{"key":"2490299","name":"Austin","type":"city","country_code":"US"},
+			{"key":"78701","name":"No country","type":"zip","country_code":"US"}]}`,
+			[]TargetingOption{{ID: "US:78701", Name: "78701", Description: "Austin", CountryCode: "US", Region: "Texas"}}, 2},
 	} {
 		srv, _, _ := searchServer(t, http.StatusOK, tc.body)
 		rows, dropped, err := biddingClient(srv.URL, 100).SearchTargeting(context.Background(), tc.kind, "en")
