@@ -1083,6 +1083,13 @@ const (
 	// gates create only: a campaign Meta lists in a category keeps its targeting rules in
 	// update-campaign-targeting whatever the flag says. It names no account resource.
 	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
+	// EnvMetaCostCapEnabled opts a deployment IN to metaConfig.costCap (#1038): the average cost per
+	// result to aim for, in whole units of the ad account's currency; the service creates the ad set
+	// with bid_strategy COST_CAP and sends it as bid_amount in minor units. Same rules as
+	// EnvMetaFrequencyCapEnabled: only the exact value "true" enables it, a create carrying the field
+	// while it is off is a 400 before any job exists, and it is off by default until the payload is
+	// verified against a live ad account. It names no account resource.
+	EnvMetaCostCapEnabled = "META_COST_CAP_ENABLED"
 
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
@@ -1294,6 +1301,18 @@ const (
 	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsIPExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedIpAddresses
+	// (C14, #1100), sent as negative IP_BLOCK campaign criteria on Search, Display and Performance
+	// Max. Only the exact value "true" enables it; anything else refuses the field before anything
+	// upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsIPExclusionsEnabled = "GOOGLE_ADS_IP_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsAppCategoryExclusionsEnabled opts a deployment IN to
+	// googleAdsConfig.excludedMobileAppCategories (C14, #1100), sent as negative MOBILE_APP_CATEGORY
+	// campaign criteria on Display. Only the exact value "true" enables it; anything else refuses
+	// the field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsAppCategoryExclusionsEnabled = "GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED"
 
 	// EnvGoogleAdsDisplayCreativeOptionsEnabled opts a deployment IN to the C13 options on a
 	// Display creative (#1096): youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and

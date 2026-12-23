@@ -352,6 +352,10 @@ type criteriaPlan struct {
 	// urlExclusions are Performance Max URL exclusions (C11, #1085), sent as negative WEBPAGE
 	// criteria. Performance Max only; see validatePerformanceMaxURLExclusions.
 	urlExclusions []webpageInfo
+	// ipExclusions and appCategories are the C14 exclusions (#1100), sent as negative IP_BLOCK
+	// and MOBILE_APP_CATEGORY criteria; see ip_app_exclusions.go.
+	ipExclusions  []ipBlockInfo
+	appCategories []mobileAppCategoryInfo
 	// languagesNotSent is how many languages a Search create named that are left out of
 	// languages, because Google no longer takes them there (#977). Not a criterion, so
 	// count ignores it; it only drives searchLanguagesNotSentStep.
@@ -361,7 +365,8 @@ type criteriaPlan struct {
 func (p criteriaPlan) empty() bool { return p.count() == 0 }
 
 func (p criteriaPlan) count() int {
-	return len(p.languages) + len(p.schedules) + len(p.devices) + len(p.ageRanges) + len(p.genders) + len(p.contentLabels) + len(p.urlExclusions)
+	return len(p.languages) + len(p.schedules) + len(p.devices) + len(p.ageRanges) + len(p.genders) + len(p.contentLabels) + len(p.urlExclusions) +
+		len(p.ipExclusions) + len(p.appCategories)
 }
 
 // validateCriteriaPlan resolves and bounds every non-location criterion, for the
@@ -528,6 +533,13 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 		return criteriaPlan{}, err
 	}
 	plan.urlExclusions = urlExclusions
+
+	if plan.ipExclusions, err = validateIPExclusions(kind, in.ExcludedIPAddresses); err != nil {
+		return criteriaPlan{}, err
+	}
+	if plan.appCategories, err = validateAppCategoryExclusions(kind, in.ExcludedMobileAppCategories); err != nil {
+		return criteriaPlan{}, err
+	}
 
 	return plan, nil
 }
@@ -1417,6 +1429,12 @@ func criteriaStep(plan criteriaPlan) string {
 	if n := len(plan.urlExclusions); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d URL exclusion(s)", n))
 	}
+	if n := len(plan.ipExclusions); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d IP exclusion(s)", n))
+	}
+	if n := len(plan.appCategories); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d app category exclusion(s)", n))
+	}
 	return strings.Join(parts, "; ")
 }
 
@@ -1459,6 +1477,12 @@ func criteriaFailureKinds(plan criteriaPlan) (kinds, exposure string) {
 	}
 	if len(plan.urlExclusions) > 0 {
 		k, e = append(k, "URL exclusion"), append(e, "with final-URL expansion free to reach the pages it was told to exclude")
+	}
+	if len(plan.ipExclusions) > 0 {
+		k, e = append(k, "IP exclusion"), append(e, "to the IP addresses it was told to exclude")
+	}
+	if len(plan.appCategories) > 0 {
+		k, e = append(k, "app category exclusion"), append(e, "in the app categories it was told to exclude")
 	}
 	if n := len(k); n > 1 {
 		return strings.Join(k[:n-1], ", ") + " or " + k[n-1], strings.Join(e, ", ")
@@ -1586,6 +1610,22 @@ func (c *Client) createCampaignTargetingCriteria(ctx context.Context, campaignRe
 			Campaign: campaignResource,
 			Negative: true,
 			Webpage:  &plan.urlExclusions[i],
+		}})
+	}
+	// IP and app category exclusions (C14) are negative too: an omitted `negative` would TARGET
+	// the address or category.
+	for i := range plan.ipExclusions {
+		ops = append(ops, mutateOperation{Create: campaignCriterionCreate{
+			Campaign: campaignResource,
+			Negative: true,
+			IPBlock:  &plan.ipExclusions[i],
+		}})
+	}
+	for i := range plan.appCategories {
+		ops = append(ops, mutateOperation{Create: campaignCriterionCreate{
+			Campaign:          campaignResource,
+			Negative:          true,
+			MobileAppCategory: &plan.appCategories[i],
 		}})
 	}
 

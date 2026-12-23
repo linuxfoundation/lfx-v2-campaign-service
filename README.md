@@ -939,6 +939,14 @@ openssl rand -base64 32
   `true` enables it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and
+  `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opt
+  a deployment IN to `googleAdsConfig.excludedIpAddresses` (Search, Display,
+  Performance Max) and `googleAdsConfig.excludedMobileAppCategories` (Display)
+  respectively (C14, #1100), sent as negative campaign criteria. Only the
+  exact value `true` enables each; anything else refuses its field before the
+  budget. The chart sets both to `"false"`; enable each per-environment in the
+  ArgoCD overlay once its probe on #1100 passes.
 - `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED` (default unset, i.e. OFF) — opts
   a deployment IN to `googleAdsConfig.excludedContentLabels` (G15, #966):
   Google content labels (`SEXUALLY_SUGGESTIVE`, `TRAGEDY`, `SOCIAL_ISSUES`,
@@ -1016,6 +1024,13 @@ openssl rand -base64 32
   carrying either field is refused with a 400 before any job exists. The
   chart sets it to `"false"`; enable it per-environment in the ArgoCD
   overlay.
+- `META_COST_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.costCap` (#1038): the average cost per result to aim for,
+  in whole units of the ad account's currency, sent as the ad set's
+  `bid_strategy: COST_CAP` and `bid_amount`. Only the exact value `true`
+  enables it; anything else fails closed, and a create carrying the field is
+  refused with a 400 before any job exists. The chart sets it to `"false"`;
+  enable it per-environment in the ArgoCD overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,

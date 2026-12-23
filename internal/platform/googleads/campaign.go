@@ -506,6 +506,11 @@ type CampaignInput struct {
 	// Display and Demand Gen only: refused at preflight on every other channel. See
 	// validateContentLabelExclusions.
 	ExcludedContentLabels []string
+	// ExcludedIPAddresses (Search, Display, Performance Max) and ExcludedMobileAppCategories
+	// (Display) are the C14 exclusions (#1100), sent as negative campaign criteria. The
+	// dispatcher gates each behind its own flag. See ip_app_exclusions.go.
+	ExcludedIPAddresses         []string
+	ExcludedMobileAppCategories []string
 	// ExcludedIncomeRanges and ExcludedParentalStatuses are demographic EXCLUSIONS too
 	// (#473), but attached as negative AD GROUP criteria on every ad group the cascade
 	// creates — the level the validateOnly probes verified. Income ranges are taken on

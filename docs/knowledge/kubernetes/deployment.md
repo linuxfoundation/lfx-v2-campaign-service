@@ -155,6 +155,10 @@ while it is off. Block list ids name resources of the shared ad account, so they
 `special_ad_categories` and `special_ad_category_country`). It gates create only: a campaign Meta
 lists in a category keeps its targeting rules in `update-campaign-targeting` whatever the flag says.
 
+`META_COST_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#1038), for
+`metaConfig.costCap` (the ad set's `bid_strategy: COST_CAP` and `bid_amount`). Only exactly `"true"`
+enables it; off, a create carrying the field is refused with a 400 before any job exists.
+
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
 resume honours a per-ad deliberate-pause record whatever the flag says.
@@ -307,6 +311,12 @@ Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros
 `GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED` defaults to `"false"` (C25, #1088) and gates
 positive placement, topic and keyword criteria on a Display ad group at create. Only exactly
 `"true"` enables it; off, the three fields are refused before anything upstream exists.
+
+`GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` default to
+`"false"` (C14, #1100) and gate `googleAdsConfig.excludedIpAddresses` (Search, Display,
+Performance Max) and `excludedMobileAppCategories` (Display), sent as negative campaign criteria.
+Not yet probed. Only exactly `"true"` enables each; off, a create naming the field is refused
+before anything upstream exists.
 
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
 `googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
