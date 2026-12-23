@@ -46,17 +46,17 @@ func TestListCampaignAdSchedules_ReadsAndNormalises(t *testing.T) {
 
 func TestListCampaignAdSchedules_RefusesUntrustworthyRows(t *testing.T) {
 	for name, row := range map[string]string{
-		"other campaign": strings.Replace(schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", ""), `"id":"777"`, `"id":"778"`, 1),
-		"other type":     strings.Replace(schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", ""), `"AD_SCHEDULE"`, `"LOCATION"`, 1),
-		"bad id":         schedRow("x", "MONDAY", 9, "ZERO", 17, "ZERO", ""),
-		"bad day":        schedRow("1", "FUNDAY", 9, "ZERO", 17, "ZERO", ""),
-		"bad minute":     schedRow("1", "MONDAY", 9, "TEN", 17, "ZERO", ""),
+		"other campaign":   strings.Replace(schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", ""), `"id":"777"`, `"id":"778"`, 1),
+		"other type":       strings.Replace(schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", ""), `"AD_SCHEDULE"`, `"LOCATION"`, 1),
+		"bad id":           schedRow("x", "MONDAY", 9, "ZERO", 17, "ZERO", ""),
+		"bad day":          schedRow("1", "FUNDAY", 9, "ZERO", 17, "ZERO", ""),
+		"bad minute":       schedRow("1", "MONDAY", 9, "TEN", 17, "ZERO", ""),
 		"end before start": schedRow("1", "MONDAY", 17, "ZERO", 9, "ZERO", ""),
 		"empty window":     schedRow("1", "MONDAY", 9, "ZERO", 9, "ZERO", ""),
 		"past midnight":    schedRow("1", "MONDAY", 9, "ZERO", 24, "FIFTEEN", ""),
-		"no interval":    `{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"1","type":"AD_SCHEDULE","status":"ENABLED"}}`,
-		"removed":        strings.Replace(schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", ""), `"ENABLED"`, `"REMOVED"`, 1),
-		"repeat":         schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", "") + `,` + schedRow("2", "MONDAY", 9, "ZERO", 17, "ZERO", "1.5"),
+		"no interval":      `{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"1","type":"AD_SCHEDULE","status":"ENABLED"}}`,
+		"removed":          strings.Replace(schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", ""), `"ENABLED"`, `"REMOVED"`, 1),
+		"repeat":           schedRow("1", "MONDAY", 9, "ZERO", 17, "ZERO", "") + `,` + schedRow("2", "MONDAY", 9, "ZERO", 17, "ZERO", "1.5"),
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, _ := negativeKeywordServers(t, func(string) string { return `{"results":[` + row + `]}` })
