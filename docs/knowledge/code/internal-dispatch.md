@@ -1425,6 +1425,11 @@ refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. 
 (`WriteBid`) needs no flag: it keys on MANUAL_CPC and one recorded ad group, so it works on a
 one-group Display campaign and refuses several. `googleads_display_manual_cpc_test.go` pins both.
 
+`GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (C10, #1010; `googleAdsPMaxAgeExclusionsEnabled`) is also
+passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends
+`excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
+Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
+
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the
@@ -6313,6 +6318,15 @@ pre-flight: the `LINKEDIN_ADS_TARGETING_ENABLED` and create-only facet gates, th
 Credentials then resolve through `resolveLinkedInDiscoveryCredentials` with the cached client, so
 no ad account need be selected. One `audienceCounts` call follows, sent once (a 429 answers 503),
 and an upstream error goes through `linkedInLookupError`.
+
+With `q.BidPricing` (#1005) the forecast also prices the campaign: `linkedinPricingObjective` maps
+`linkedInConfig.objective` to its objectiveType and `linkedin.PrepareBidPricing` applies the
+create's bidding rules, both before credentials (`PreflightRefusal`, `called` false). The create's
+feature gates and conversions requirement are not applied: they guard what a create sends. The
+account is the create's (`selectLinkedInAccount` with `adAccountId`, else the connection's, which
+must be selected: `ErrAccountNotSelected`, system-scoped on the LF row, and a positive 64-bit id: `ValidAccountID`, else
+`linkedinAccountIDUnusable`, both before the count is sent). One `adBudgetPricing` call follows the count; its
+failure fails the read.
 
 **LinkedIn conversions (#552).** `linkedinConfig.Conversions` is gated by
 `linkedinConversionsEnabled` (`LINKEDIN_ADS_CONVERSIONS_ENABLED`, off by default) and validated by

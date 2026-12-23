@@ -1182,6 +1182,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.excludedAgeRanges` on a Performance Max
+  create (C10, #1010), sent as negative age range campaign criteria. Gender
+  exclusions stay refused on PMax, and excluding every age range is refused.
+  Only the exact value `true` enables it; anything else keeps PMax refusing
+  them before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:
@@ -1485,6 +1493,17 @@ openssl rand -base64 32
   the read. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.LINKEDIN_ADS_REACH_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once one live read passes.
+- `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to LinkedIn member-profile follows and clicks (#1008): one more
+  read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`;
+  202610, Thought Leader Ads only) on the account monitor and on the
+  per-creative read, after the main read succeeds. Its own call, so a field
+  LinkedIn rejects cannot fail the monitor read; a failed or untrusted answer
+  leaves both counts absent, never 0. Each enabled side read (this one, reach)
+  can add up to its own 5 s wait. Only the exact value `true` enables it.
+  The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_MEMBER_METRICS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to naming the LinkedIn audience read's industry and
   country values (#887): after the read succeeds, one read-only
@@ -1505,6 +1524,15 @@ openssl rand -base64 32
   exact value `true` enables it. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once one live forecast passes.
+- `LINKEDIN_ADS_SUGGESTED_BID_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the forecast's `bid_pricing` (#1005): the bidding is checked
+  by the create's own rules, then one read-only `adBudgetPricing` call on the
+  create's ad account answers the suggested bid, bid limits and daily budget
+  limits. Off, a forecast naming `bid_pricing` answers 400 before any
+  credential is resolved. Only the exact value `true` enables it. The chart
+  sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SUGGESTED_BID_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once one live read passes.
 - `REDDIT_MONITOR_AD_REVIEW_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit account monitor's ad review read (#858): one
   read-only `GET /ad_accounts/{id}/ads?effective_status=REJECTED,PENDING_APPROVAL`

@@ -656,13 +656,20 @@ type Service interface {
 	// below_minimum with no audience_count. Off unless
 	// LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any credential
 	// is resolved). Gated on campaign_manager of {project_id}, like the create; ad
-	// segment targeting (audienceMatchingSegments, dynamicSegments) also needs
+	// segment targeting (audienceMatchingSegments, dynamicSegments), and a
+	// non-empty bid_pricing.ad_account_id while
+	// LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is "true", also need
 	// global_marketing_ops, as on the create (403 without it, 503 when the role
 	// cannot be checked), before any credential is resolved. Credentials resolve
 	// as for the targeting typeahead; no ad account need be selected. Sent once: a
 	// 429 is not retried and answers 503. POST only because the targeting is a
 	// nested body: a pure read, nothing is persisted and nothing is sent to
-	// LinkedIn but the count request.
+	// LinkedIn but the count request. With bid_pricing (#1005, behind
+	// LINKEDIN_ADS_SUGGESTED_BID_ENABLED) the bidding is checked by the create's
+	// own rules (400 with its sentence) and one GET
+	// /rest/adBudgetPricing?q=criteriaV2 follows on the create's ad account, for
+	// the same criteria: bid_pricing answers the suggested bid, bid limits and
+	// daily budget limits.
 	ForecastLinkedinAdsAudience(context.Context, *ForecastLinkedinAdsAudiencePayload) (res *LinkedinAdsAudienceForecast, err error)
 	// Read Microsoft Advertising keyword performance for this project's own
 	// campaigns, in the same row shape as get-google-ads-keywords. Scoped to the
@@ -1828,6 +1835,11 @@ type ForecastLinkedinAdsAudiencePayload struct {
 	// anywhere in the body are refused, as the create refuses them in
 	// linkedInConfig.targeting.
 	EmployerExclusions []string
+	// Also price the campaign the create would make (#1005): the suggested bid,
+	// bid limits and daily budget limits for this audience. Off unless
+	// LINKEDIN_ADS_SUGGESTED_BID_ENABLED is "true" (400). Omit for the audience
+	// size only.
+	BidPricing *LinkedinAdsBidPricingRequest
 }
 
 // GetGoogleAdsAudiencePayload is the payload type of the
@@ -2708,6 +2720,8 @@ type LinkedinAdsAudienceForecast struct {
 	AudienceCount *int64
 	// LinkedIn's documented minimum audience for a campaign to run
 	MinimumAudience int
+	// Present exactly when the request asked for bid_pricing
+	BidPricing *LinkedinAdsBidPricing
 }
 
 type LinkedinAdsAudienceSegment struct {
@@ -2748,6 +2762,55 @@ type LinkedinAdsAudienceSegments struct {
 	// Always false: the read never truncates (more than 1000 segments fails it
 	// with 503). Kept for shape parity with the Google audience picker.
 	Truncated bool
+}
+
+type LinkedinAdsBidPricing struct {
+	// The ad account the price was asked on
+	AdAccountID string
+	// campaignType sent (SPONSORED_UPDATES or TEXT_AD)
+	CampaignType string
+	// bidType sent: the create's costType (CPM or CPC)
+	BidType string
+	// objectiveType sent
+	ObjectiveType string
+	// optimizationTargetType sent
+	OptimizationTargetType string
+	// suggestedBid.default: the suggested bid
+	SuggestedBid *LinkedinAdsMoney
+	// suggestedBid.min: low end of the suggested range
+	SuggestedBidMin *LinkedinAdsMoney
+	// suggestedBid.max: high end of the suggested range
+	SuggestedBidMax *LinkedinAdsMoney
+	// bidLimits.min: below it delivery may be poor (Sponsored Updates) or the bid
+	// is refused (Text Ads)
+	BidLimitMin *LinkedinAdsMoney
+	// bidLimits.max: the largest bid allowed
+	BidLimitMax *LinkedinAdsMoney
+	// dailyBudgetLimits.default
+	DailyBudgetDefault *LinkedinAdsMoney
+	// dailyBudgetLimits.min
+	DailyBudgetMin *LinkedinAdsMoney
+	// dailyBudgetLimits.max
+	DailyBudgetMax *LinkedinAdsMoney
+}
+
+type LinkedinAdsBidPricingRequest struct {
+	// linkedInConfig.adAccountId: the ad account the create would use. Omit for
+	// the connection's account.
+	AdAccountID *string
+	// linkedInConfig.format; omit for single_image
+	Format *string
+	// linkedInConfig.objective; omit to let the bidding strategy decide, as the
+	// create does
+	Objective *string
+	// linkedInConfig.awarenessGoal, with objective brand_awareness only
+	AwarenessGoal *string
+	// linkedInConfig.bidding.strategy: automatic or manual
+	BiddingStrategy string
+	// The daily budget in USD LinkedIn sizes the suggestion for, checked as a
+	// create's daily budget (rounded to cents, then at least 10). Omit to send
+	// none.
+	DailyBudget *float64
 }
 
 // LinkedinAdsConnection is the result type of the
@@ -2887,6 +2950,13 @@ type LinkedinAdsLeadForms struct {
 	FormCount int
 }
 
+type LinkedinAdsMoney struct {
+	// Decimal amount as LinkedIn wrote it
+	Amount string
+	// ISO-4217 currency code
+	CurrencyCode string
+}
+
 type LinkedinAdsSelectableAccount struct {
 	// The LinkedIn ad account, in exactly the form linkedInConfig.adAccountId takes
 	AccountID string
@@ -3000,12 +3070,13 @@ type LinkedinCreativeStatus struct {
 }
 
 // LinkedIn Ads only (#931): engagement over the window, from the same Ad
-// Analytics read as the row's other metrics, except reach, which is read in
-// its own call where the deployment enables it. Every field is ABSENT when
-// LinkedIn did not report it (or reported a negative count): not measured,
-// never 0. Which fields mean anything depends on the ad's format — the video
-// counts on a video ad, the document counts on a document ad — and LinkedIn
-// may report 0 for the others, so pick the columns by format.
+// Analytics read as the row's other metrics, except reach and the member
+// counts, each read in its own call where the deployment enables it. Every
+// field is ABSENT when LinkedIn did not report it (or reported a negative
+// count): not measured, never 0. Which fields mean anything depends on the
+// ad's format — the video counts on a video ad, the document counts on a
+// document ad — and LinkedIn may report 0 for the others, so pick the columns
+// by format.
 type LinkedinEngagement struct {
 	// Ad Analytics videoViews.
 	VideoViews *int64
@@ -3028,6 +3099,19 @@ type LinkedinEngagement struct {
 	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
 	// reach read never fails the row. Unique members do not add up across rows.
 	Reach *int64
+	// Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER's
+	// profile (not a company page) from the ad. LinkedIn reports it only for
+	// Sponsored Updates such as Thought Leader Ads, and member follower ads. Read
+	// in a separate best-effort call made only where the deployment enables it
+	// (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made,
+	// failed or could not be trusted, or LinkedIn reported no count. Never 0 for
+	// missing.
+	MemberFollows *int64
+	// Ad Analytics memberProfileClicks (#1008): clicks on the profile of the
+	// member whose post the ad sponsors (not a company page). LinkedIn reports it
+	// only for Sponsored Updates such as Thought Leader Ads. Otherwise on
+	// member_follows' terms.
+	MemberProfileClicks *int64
 	// Average impressions per member reached: the row's impressions / reach over
 	// the same window. ABSENT whenever reach is absent or 0.
 	Frequency *float64

@@ -271,6 +271,11 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
 
+`GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
+`googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
+campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
+is refused before anything upstream exists. Gender exclusions stay refused on PMax.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and
@@ -451,6 +456,12 @@ per-creative read, after the main read succeeds. A failed or untrusted answer le
 frequency absent and never fails the read. Only exactly `"true"` enables it; off, no reach call is
 made. The engagement counts (video, landing page, document, total engagements) are not gated.
 
+`LINKEDIN_ADS_MEMBER_METRICS_ENABLED` defaults to `"false"` (#1008) and gates LinkedIn new follows
+and profile clicks: one more read-only Ad Analytics call (`memberFollows`, `memberProfileClicks`)
+on the account monitor and the per-creative read, after the main read succeeds. A rejected field,
+a failed or an untrusted answer leaves both counts absent and never fails the read. Only exactly
+`"true"` enables it; off, no call is made.
+
 `LINKEDIN_ADS_AUDIENCE_VALUE_NAMES_ENABLED` defaults to `"false"` (#887) and gates naming the
 LinkedIn audience read's industry and country values: after the read succeeds, one read-only
 `adTargetingEntities?q=urns` call per 50 uncached URNs fills each bucket's `value_name` (names
@@ -461,6 +472,10 @@ read. Only exactly `"true"` enables it; off, the read makes no extra call.
 audience forecast (`POST .../linkedin-ads/audience-forecast`): the create's targeting pre-flight,
 then one read-only `audienceCounts` call. Off, the endpoint answers 400 before any credential is
 resolved. Only exactly `"true"` enables it.
+
+`LINKEDIN_ADS_SUGGESTED_BID_ENABLED` defaults to `"false"` (#1005) and gates the forecast's
+`bid_pricing`: one read-only `adBudgetPricing` call on the create's ad account. Off, a forecast
+naming `bid_pricing` answers 400 before any credential is resolved. Only exactly `"true"` enables it.
 
 `SURVEY_SEQUENCE_WORKFLOW_ID` is a plain value defaulting to `""`, which selects the in-code
 default `1841232183`: the LF Research survey-promo workflow a survey send series

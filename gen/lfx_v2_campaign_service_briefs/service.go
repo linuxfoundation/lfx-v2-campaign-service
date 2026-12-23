@@ -1698,16 +1698,18 @@ type Service interface {
 	// is persisted and nothing but the read is sent to LinkedIn, so the read
 	// itself has no feature flag; engagement.reach and engagement.frequency come
 	// from one more best-effort call made only where the deployment sets
-	// LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise. LinkedIn
-	// only: a campaign on any other platform is **400**. **409** when the campaign
-	// is not provisioned, does not record the ad account it was created under,
-	// belongs to another ad account than the connection, or the connection has no
-	// ad account selected or is not usable. **404** when the project has no
-	// connection for the channel. **500** when the LF system connection is missing
-	// or unusable or credentials cannot be decrypted. **503** when LinkedIn could
-	// not be read or its answer could not be trusted (a repeated key, an element
-	// naming no creative, more than one, or one twice, a null or negative count or
-	// clicks without impressions, a next page, or 15,000 elements).
+	// LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise;
+	// engagement.member_follows and engagement.member_profile_clicks (#1008)
+	// likewise, behind LINKEDIN_ADS_MEMBER_METRICS_ENABLED. LinkedIn only: a
+	// campaign on any other platform is **400**. **409** when the campaign is not
+	// provisioned, does not record the ad account it was created under, belongs to
+	// another ad account than the connection, or the connection has no ad account
+	// selected or is not usable. **404** when the project has no connection for
+	// the channel. **500** when the LF system connection is missing or unusable or
+	// credentials cannot be decrypted. **503** when LinkedIn could not be read or
+	// its answer could not be trusted (a repeated key, an element naming no
+	// creative, more than one, or one twice, a null or negative count or clicks
+	// without impressions, a next page, or 15,000 elements).
 	GetCampaignCreativePerformance(context.Context, *GetCampaignCreativePerformancePayload) (res *CampaignCreativePerformance, err error)
 	// Read the SEARCH TERMS of one Google Ads campaign (#935, row G21): the
 	// queries that triggered its ads, each with its ad group, Google's targeting
@@ -5282,12 +5284,13 @@ type LinkedinCreativeStatusChange struct {
 }
 
 // LinkedIn Ads only (#931): engagement over the window, from the same Ad
-// Analytics read as the row's other metrics, except reach, which is read in
-// its own call where the deployment enables it. Every field is ABSENT when
-// LinkedIn did not report it (or reported a negative count): not measured,
-// never 0. Which fields mean anything depends on the ad's format — the video
-// counts on a video ad, the document counts on a document ad — and LinkedIn
-// may report 0 for the others, so pick the columns by format.
+// Analytics read as the row's other metrics, except reach and the member
+// counts, each read in its own call where the deployment enables it. Every
+// field is ABSENT when LinkedIn did not report it (or reported a negative
+// count): not measured, never 0. Which fields mean anything depends on the
+// ad's format — the video counts on a video ad, the document counts on a
+// document ad — and LinkedIn may report 0 for the others, so pick the columns
+// by format.
 type LinkedinEngagement struct {
 	// Ad Analytics videoViews.
 	VideoViews *int64
@@ -5310,6 +5313,19 @@ type LinkedinEngagement struct {
 	// LinkedIn's 92-day reach limit), failed, or could not be trusted; a failed
 	// reach read never fails the row. Unique members do not add up across rows.
 	Reach *int64
+	// Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER's
+	// profile (not a company page) from the ad. LinkedIn reports it only for
+	// Sponsored Updates such as Thought Leader Ads, and member follower ads. Read
+	// in a separate best-effort call made only where the deployment enables it
+	// (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made,
+	// failed or could not be trusted, or LinkedIn reported no count. Never 0 for
+	// missing.
+	MemberFollows *int64
+	// Ad Analytics memberProfileClicks (#1008): clicks on the profile of the
+	// member whose post the ad sponsors (not a company page). LinkedIn reports it
+	// only for Sponsored Updates such as Thought Leader Ads. Otherwise on
+	// member_follows' terms.
+	MemberProfileClicks *int64
 	// Average impressions per member reached: the row's impressions / reach over
 	// the same window. ABSENT whenever reach is absent or 0.
 	Frequency *float64

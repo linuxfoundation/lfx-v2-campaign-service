@@ -3898,7 +3898,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: get-campaign-creative-performance lfx-v2-campaign-service-briefs
-            description: 'Read a LinkedIn campaign''s delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `days` window as the account monitor (UTC days, today included), or the UTC days start_date..end_date when both are given (#984; at most 6 months back, and reach is then read only for a range of up to 92 days), live from LinkedIn''s Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor''s own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment sets LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements).'
+            description: 'Read a LinkedIn campaign''s delivery PER CREATIVE (#917): impressions, clicks, CTR, spend, conversions, leads, lead form opens and engagement (video, landing page, document and total engagement counts, reach and frequency; #931), over the same trailing `days` window as the account monitor (UTC days, today included), or the UTC days start_date..end_date when both are given (#984; at most 6 months back, and reach is then read only for a range of up to 92 days), live from LinkedIn''s Ad Analytics API with one pivot=CREATIVE request filtered by this campaign and its ad account, projecting the account monitor''s own metrics. A pure read: nothing is persisted and nothing but the read is sent to LinkedIn, so the read itself has no feature flag; engagement.reach and engagement.frequency come from one more best-effort call made only where the deployment sets LINKEDIN_ADS_REACH_ENABLED to "true", and are absent otherwise; engagement.member_follows and engagement.member_profile_clicks (#1008) likewise, behind LINKEDIN_ADS_MEMBER_METRICS_ENABLED. LinkedIn only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad account than the connection, or the connection has no ad account selected or is not usable. **404** when the project has no connection for the channel. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted (a repeated key, an element naming no creative, more than one, or one twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements).'
             operationId: lfx-v2-campaign-service-briefs#get-campaign-creative-performance
             parameters:
                 - name: days
@@ -14898,7 +14898,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: forecast-linkedin-ads-audience lfx-v2-campaign-service-connections
-            description: 'Forecast the audience size of a LinkedIn create''s targeting before anything is created (#985): LinkedIn''s Audience Counts finder (GET /rest/audienceCounts?q=targetingCriteriaV2) for the targetingCriteria the create would send, built by the create''s own code from geo_targets, location_facet, targeting and employer_exclusions, plus the en_US interface locale every create''s campaign locale implies (unless targeting names interfaceLocales). The targeting is checked by the create''s own pre-flight first (the LINKEDIN_ADS_TARGETING_ENABLED and create-only facet gates, the facet and value rules, the location facet), refused with the create''s sentence (400); geo_targets must be 1 to 100 distinct urn:li:geo:<id>. LinkedIn reports an audience under 300 members as 0; that is answered below_minimum with no audience_count. Off unless LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any credential is resolved). Gated on campaign_manager of {project_id}, like the create; ad segment targeting (audienceMatchingSegments, dynamicSegments) also needs global_marketing_ops, as on the create (403 without it, 503 when the role cannot be checked), before any credential is resolved. Credentials resolve as for the targeting typeahead; no ad account need be selected. Sent once: a 429 is not retried and answers 503. POST only because the targeting is a nested body: a pure read, nothing is persisted and nothing is sent to LinkedIn but the count request.'
+            description: 'Forecast the audience size of a LinkedIn create''s targeting before anything is created (#985): LinkedIn''s Audience Counts finder (GET /rest/audienceCounts?q=targetingCriteriaV2) for the targetingCriteria the create would send, built by the create''s own code from geo_targets, location_facet, targeting and employer_exclusions, plus the en_US interface locale every create''s campaign locale implies (unless targeting names interfaceLocales). The targeting is checked by the create''s own pre-flight first (the LINKEDIN_ADS_TARGETING_ENABLED and create-only facet gates, the facet and value rules, the location facet), refused with the create''s sentence (400); geo_targets must be 1 to 100 distinct urn:li:geo:<id>. LinkedIn reports an audience under 300 members as 0; that is answered below_minimum with no audience_count. Off unless LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any credential is resolved). Gated on campaign_manager of {project_id}, like the create; ad segment targeting (audienceMatchingSegments, dynamicSegments), and a non-empty bid_pricing.ad_account_id while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is "true", also need global_marketing_ops, as on the create (403 without it, 503 when the role cannot be checked), before any credential is resolved. Credentials resolve as for the targeting typeahead; no ad account need be selected. Sent once: a 429 is not retried and answers 503. POST only because the targeting is a nested body: a pure read, nothing is persisted and nothing is sent to LinkedIn but the count request. With bid_pricing (#1005, behind LINKEDIN_ADS_SUGGESTED_BID_ENABLED) the bidding is checked by the create''s own rules (400 with its sentence) and one GET /rest/adBudgetPricing?q=criteriaV2 follows on the create''s ad account, for the same criteria: bid_pricing answers the suggested bid, bid limits and daily budget limits.'
             operationId: lfx-v2-campaign-service-connections#forecast-linkedin-ads-audience
             parameters:
                 - name: project_id
@@ -21425,6 +21425,8 @@ definitions:
                       engagement:
                         frequency: 2.2
                         landing_page_clicks: 240
+                        member_follows: 14
+                        member_profile_clicks: 37
                         reach: 4100
                         total_engagements: 610
                         video_completions: 1800
@@ -21440,6 +21442,8 @@ definitions:
                       engagement:
                         frequency: 2.2
                         landing_page_clicks: 240
+                        member_follows: 14
+                        member_profile_clicks: 37
                         reach: 4100
                         total_engagements: 610
                         video_completions: 1800
@@ -21455,6 +21459,8 @@ definitions:
                       engagement:
                         frequency: 2.2
                         landing_page_clicks: 240
+                        member_follows: 14
+                        member_profile_clicks: 37
                         reach: 4100
                         total_engagements: 610
                         video_completions: 1800
@@ -21508,6 +21514,8 @@ definitions:
                   engagement:
                     frequency: 2.2
                     landing_page_clicks: 240
+                    member_follows: 14
+                    member_profile_clicks: 37
                     reach: 4100
                     total_engagements: 610
                     video_completions: 1800
@@ -22717,6 +22725,8 @@ definitions:
             engagement:
                 frequency: 2.2
                 landing_page_clicks: 240
+                member_follows: 14
+                member_profile_clicks: 37
                 reach: 4100
                 total_engagements: 610
                 video_completions: 1800
@@ -29325,6 +29335,8 @@ definitions:
         title: LfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceRequestBody
         type: object
         properties:
+            bid_pricing:
+                $ref: '#/definitions/LinkedinAdsBidPricingRequest'
             employer_exclusions:
                 type: array
                 items:
@@ -29357,6 +29369,11 @@ definitions:
             targeting:
                 $ref: '#/definitions/LinkedinTargetingUpdate'
         example:
+            bid_pricing:
+                bidding_strategy: automatic
+                daily_budget: 50
+                format: single_image
+                objective: traffic
             employer_exclusions:
                 - urn:li:organization:1337
             geo_targets:
@@ -30044,6 +30061,8 @@ definitions:
                 type: boolean
                 description: 'true when LinkedIn reports fewer than minimum_audience members (it answers 0 then, to protect member privacy, and a campaign under it does not run): show "under 300", not a count'
                 example: false
+            bid_pricing:
+                $ref: '#/definitions/LinkedinAdsBidPricing'
             minimum_audience:
                 type: integer
                 description: LinkedIn's documented minimum audience for a campaign to run
@@ -30052,6 +30071,36 @@ definitions:
         example:
             audience_count: 25312600
             below_minimum: false
+            bid_pricing:
+                ad_account_id: "509430019"
+                bid_limit_max:
+                    amount: "7.10"
+                    currency_code: USD
+                bid_limit_min:
+                    amount: "7.10"
+                    currency_code: USD
+                bid_type: CPC
+                campaign_type: SPONSORED_UPDATES
+                daily_budget_default:
+                    amount: "7.10"
+                    currency_code: USD
+                daily_budget_max:
+                    amount: "7.10"
+                    currency_code: USD
+                daily_budget_min:
+                    amount: "7.10"
+                    currency_code: USD
+                objective_type: WEBSITE_CONVERSION
+                optimization_target_type: NONE
+                suggested_bid:
+                    amount: "7.10"
+                    currency_code: USD
+                suggested_bid_max:
+                    amount: "7.10"
+                    currency_code: USD
+                suggested_bid_min:
+                    amount: "7.10"
+                    currency_code: USD
             minimum_audience: 300
         required:
             - below_minimum
@@ -30167,6 +30216,138 @@ definitions:
             - audiences
             - audience_count
             - truncated
+    LinkedinAdsBidPricing:
+        title: LinkedinAdsBidPricing
+        type: object
+        properties:
+            ad_account_id:
+                type: string
+                description: The ad account the price was asked on
+                example: "509430019"
+            bid_limit_max:
+                $ref: '#/definitions/LinkedinAdsMoney'
+            bid_limit_min:
+                $ref: '#/definitions/LinkedinAdsMoney'
+            bid_type:
+                type: string
+                description: 'bidType sent: the create''s costType (CPM or CPC)'
+                example: CPC
+            campaign_type:
+                type: string
+                description: campaignType sent (SPONSORED_UPDATES or TEXT_AD)
+                example: SPONSORED_UPDATES
+            daily_budget_default:
+                $ref: '#/definitions/LinkedinAdsMoney'
+            daily_budget_max:
+                $ref: '#/definitions/LinkedinAdsMoney'
+            daily_budget_min:
+                $ref: '#/definitions/LinkedinAdsMoney'
+            objective_type:
+                type: string
+                description: objectiveType sent
+                example: WEBSITE_CONVERSION
+            optimization_target_type:
+                type: string
+                description: optimizationTargetType sent
+                example: NONE
+            suggested_bid:
+                $ref: '#/definitions/LinkedinAdsMoney'
+            suggested_bid_max:
+                $ref: '#/definitions/LinkedinAdsMoney'
+            suggested_bid_min:
+                $ref: '#/definitions/LinkedinAdsMoney'
+        example:
+            ad_account_id: "509430019"
+            bid_limit_max:
+                amount: "7.10"
+                currency_code: USD
+            bid_limit_min:
+                amount: "7.10"
+                currency_code: USD
+            bid_type: CPC
+            campaign_type: SPONSORED_UPDATES
+            daily_budget_default:
+                amount: "7.10"
+                currency_code: USD
+            daily_budget_max:
+                amount: "7.10"
+                currency_code: USD
+            daily_budget_min:
+                amount: "7.10"
+                currency_code: USD
+            objective_type: WEBSITE_CONVERSION
+            optimization_target_type: NONE
+            suggested_bid:
+                amount: "7.10"
+                currency_code: USD
+            suggested_bid_max:
+                amount: "7.10"
+                currency_code: USD
+            suggested_bid_min:
+                amount: "7.10"
+                currency_code: USD
+        required:
+            - ad_account_id
+            - campaign_type
+            - bid_type
+            - objective_type
+            - optimization_target_type
+    LinkedinAdsBidPricingRequest:
+        title: LinkedinAdsBidPricingRequest
+        type: object
+        properties:
+            ad_account_id:
+                type: string
+                description: 'linkedInConfig.adAccountId: the ad account the create would use. Omit for the connection''s account.'
+                example: "509430019"
+                pattern: ^[0-9]{1,19}$
+            awareness_goal:
+                type: string
+                description: linkedInConfig.awarenessGoal, with objective brand_awareness only
+                example: reach
+                enum:
+                    - reach
+                    - impressions
+            bidding_strategy:
+                type: string
+                description: 'linkedInConfig.bidding.strategy: automatic or manual'
+                example: manual
+                enum:
+                    - automatic
+                    - manual
+            daily_budget:
+                type: number
+                description: The daily budget in USD LinkedIn sizes the suggestion for, checked as a create's daily budget (rounded to cents, then at least 10). Omit to send none.
+                example: 50
+                format: double
+            format:
+                type: string
+                description: linkedInConfig.format; omit for single_image
+                example: single_image
+                enum:
+                    - single_image
+                    - text
+                    - carousel
+                    - document
+                    - boost
+            objective:
+                type: string
+                description: linkedInConfig.objective; omit to let the bidding strategy decide, as the create does
+                example: traffic
+                enum:
+                    - traffic
+                    - conversions
+                    - lead_generation
+                    - engagement
+                    - brand_awareness
+                    - video_views
+        example:
+            bidding_strategy: automatic
+            daily_budget: 50
+            format: single_image
+            objective: traffic
+        required:
+            - bidding_strategy
     LinkedinAdsConnection:
         title: LinkedinAdsConnection
         type: object
@@ -30529,6 +30710,24 @@ definitions:
             - account_id
             - forms
             - form_count
+    LinkedinAdsMoney:
+        title: LinkedinAdsMoney
+        type: object
+        properties:
+            amount:
+                type: string
+                description: Decimal amount as LinkedIn wrote it
+                example: "7.10"
+            currency_code:
+                type: string
+                description: ISO-4217 currency code
+                example: USD
+        example:
+            amount: "7.10"
+            currency_code: USD
+        required:
+            - amount
+            - currency_code
     LinkedinAdsSelectableAccount:
         title: LinkedinAdsSelectableAccount
         type: object
@@ -31083,6 +31282,18 @@ definitions:
                 example: 240
                 format: int64
                 minimum: 0
+            member_follows:
+                type: integer
+                description: 'Ad Analytics memberFollows (#1008): follows of the sponsored MEMBER''s profile (not a company page) from the ad. LinkedIn reports it only for Sponsored Updates such as Thought Leader Ads, and member follower ads. Read in a separate best-effort call made only where the deployment enables it (LINKEDIN_ADS_MEMBER_METRICS_ENABLED); ABSENT when that call was not made, failed or could not be trusted, or LinkedIn reported no count. Never 0 for missing.'
+                example: 14
+                format: int64
+                minimum: 0
+            member_profile_clicks:
+                type: integer
+                description: 'Ad Analytics memberProfileClicks (#1008): clicks on the profile of the member whose post the ad sponsors (not a company page). LinkedIn reports it only for Sponsored Updates such as Thought Leader Ads. Otherwise on member_follows'' terms.'
+                example: 37
+                format: int64
+                minimum: 0
             reach:
                 type: integer
                 description: 'Ad Analytics approximateMemberReach: LinkedIn''s estimate of the unique members with at least one impression, read in a separate best-effort call made only where the deployment enables it (LINKEDIN_ADS_REACH_ENABLED). ABSENT when that call was not made (the flag is off, or the window is over LinkedIn''s 92-day reach limit), failed, or could not be trusted; a failed reach read never fails the row. Unique members do not add up across rows.'
@@ -31107,10 +31318,12 @@ definitions:
                 example: 5200
                 format: int64
                 minimum: 0
-        description: 'LinkedIn Ads only (#931): engagement over the window, from the same Ad Analytics read as the row''s other metrics, except reach, which is read in its own call where the deployment enables it. Every field is ABSENT when LinkedIn did not report it (or reported a negative count): not measured, never 0. Which fields mean anything depends on the ad''s format — the video counts on a video ad, the document counts on a document ad — and LinkedIn may report 0 for the others, so pick the columns by format.'
+        description: 'LinkedIn Ads only (#931): engagement over the window, from the same Ad Analytics read as the row''s other metrics, except reach and the member counts, each read in its own call where the deployment enables it. Every field is ABSENT when LinkedIn did not report it (or reported a negative count): not measured, never 0. Which fields mean anything depends on the ad''s format — the video counts on a video ad, the document counts on a document ad — and LinkedIn may report 0 for the others, so pick the columns by format.'
         example:
             frequency: 2.2
             landing_page_clicks: 240
+            member_follows: 14
+            member_profile_clicks: 37
             reach: 4100
             total_engagements: 610
             video_completions: 1800

@@ -117,17 +117,8 @@ func ValidateLeadGen(lg *LeadGen, objective, format string, delivery DeliveryOpt
 	if !slices.Contains(LeadGenCallToActionLabels, label) {
 		return nil, fmt.Errorf("%w: %s must be one of %s", ErrLeadGenInvalid, FieldLeadGenCallToAction, strings.Join(LeadGenCallToActionLabels, ", "))
 	}
-	if format == FormatText {
-		return nil, fmt.Errorf("%w: a lead generation campaign is Sponsored Content; format %q is not available", ErrLeadGenInvalid, FormatText)
-	}
-	// A lead gen carousel opens one form from every card; that creative shape is not built (#665).
-	if format == FormatCarousel {
-		return nil, fmt.Errorf("%w: format %q is not available with objective %s yet", ErrLeadGenInvalid, FormatCarousel, ObjectiveLeadGeneration)
-	}
-	// A boost sponsors an existing post whose creative carries no form; a lead gen boost is not
-	// built (#673).
-	if format == FormatBoost {
-		return nil, fmt.Errorf("%w: format %q is not available with objective %s yet", ErrLeadGenInvalid, FormatBoost, ObjectiveLeadGeneration)
+	if err := leadGenFormatError(format); err != nil {
+		return nil, err
 	}
 	if delivery.OffsiteDeliveryEnabled != nil && *delivery.OffsiteDeliveryEnabled {
 		return nil, fmt.Errorf("%w: %s true is not available with objective %s", ErrLeadGenInvalid, FieldOffsiteDeliveryEnabled, ObjectiveLeadGeneration)
@@ -232,4 +223,22 @@ func (c *Client) ListLeadForms(ctx context.Context) ([]LeadForm, error) {
 		return out[i].ID < out[j].ID
 	})
 	return out, nil
+}
+
+// leadGenFormatError refuses a format a lead generation campaign is not created in; shared with
+// PrepareBidPricing (#1005), which prices a lead gen campaign without its form.
+func leadGenFormatError(format string) error {
+	if format == FormatText {
+		return fmt.Errorf("%w: a lead generation campaign is Sponsored Content; format %q is not available", ErrLeadGenInvalid, FormatText)
+	}
+	// A lead gen carousel opens one form from every card; that creative shape is not built (#665).
+	if format == FormatCarousel {
+		return fmt.Errorf("%w: format %q is not available with objective %s yet", ErrLeadGenInvalid, FormatCarousel, ObjectiveLeadGeneration)
+	}
+	// A boost sponsors an existing post whose creative carries no form; a lead gen boost is not
+	// built (#673).
+	if format == FormatBoost {
+		return fmt.Errorf("%w: format %q is not available with objective %s yet", ErrLeadGenInvalid, FormatBoost, ObjectiveLeadGeneration)
+	}
+	return nil
 }

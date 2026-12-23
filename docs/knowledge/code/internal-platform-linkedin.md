@@ -959,12 +959,21 @@ more Ad Analytics call projecting `approximateMemberReach,pivotValues` over the 
 and set `Engagement.Reach` and `Frequency` (impressions / reach, nil when reach is 0) through
 `LinkedInEngagement.SetReach`. The dispatcher calls them only when `LINKEDIN_ADS_REACH_ENABLED` is
 exactly `"true"`, and the creative read calls it last, after the currency. The call has its own
-5-second timeout (`reachTimeout`) inside the caller's deadline, so a slow answer delays only reach.
+5-second timeout (`sideReadTimeout`) inside the caller's deadline, so a slow answer delays only reach.
 No call is made for a window over LinkedIn's documented 92-day reach limit. A
 response that repeats a key, offers a next page, reaches the 15,000-element ceiling, or has an
 element naming other than one pivot value of the read's type, or one twice, is refused whole.
 Best-effort like the spend before the window: a failure or refusal is logged and leaves reach and
 frequency nil; an element with an absent, null, negative or fractional reach leaves that row's nil.
+The call and its checks are `side_read.go`'s `readSideCounts` / `decodeSideCounts`, shared with the member counts.
+
+**Member counts (#1008, off).** `member_counts.go`'s `FillAccountMemberCounts` and
+`FillCreativeMemberCounts` read `memberFollows` and `memberProfileClicks` (202610, some ad types
+only) in ONE more side read each, on reach's pivots, filters, window, timeout and refusal rules
+(no 92-day limit), and set `Engagement.MemberFollows` and `MemberProfileClicks`. Their own call,
+not the main projection, because one field LinkedIn rejects fails a whole Ad Analytics read. The
+dispatcher calls them only when `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` is exactly `"true"`. A
+failure leaves both nil; a value that is not a measured count leaves that row's nil, never 0.
 
 **Creative counts (#693, off).** `monitor_creatives.go`'s `FillCreativeCounts` sets
 `AccountCampaignRow.CreativeCount` on the ACTIVE, trustworthily read rows from the creatives finder
@@ -1522,6 +1531,24 @@ LinkedIn would refuse with 414 past 4 KB: 100 geos and 100 skills already pass i
 LinkedIn's documented query tunnel, a POST with `X-HTTP-Method-Override: GET`, content type
 `application/x-www-form-urlencoded` and the unchanged query string as its body. It is still a GET
 for retries (send-once callers stay send-once) and error messages.
+
+## Suggested bid (`bid_pricing.go`, #1005)
+
+`BidPricing` runs LinkedIn's Ad Budget Pricing finder, `GET adBudgetPricing?q=criteriaV2`, for the
+audience forecast's `bid_pricing`, on the create's ad account and with the forecast's own criteria
+(`ForecastTargetingCriteria`). `PrepareBidPricing` decides the rest with the create's code:
+`NormalizeFormat`, the text format's manual-only rule (`errTextNeedsManualBid`, shared with
+`CreateCampaign`), `campaignTypeFor` and `createBidding`, the create's bidding decision extracted
+from `CreateCampaign` (document objective, engagement, brand awareness, `campaignBiddingFor`,
+`withTargetCost`), whose plan gives `bidType` (the costType), `objectiveType` and
+`optimizationTargetType`. A manual price uses `pricingManualBid` as a stand-in bid: only the plan's
+enums are read. A lead generation price refuses the formats `ValidateLeadGen` refuses
+(`leadGenFormatError`, shared), without requiring the form. `matchType` is `EXACT` and `currency` `USD`. A daily budget follows
+`ValidateBudgetAmount`'s daily rules and is sent as `dailyBudget=(amount:…,currencyCode:USD)`
+(`dailyBudget` joins `preEncodedParams`). `parseBidPricing` needs exactly one element and reads its
+`suggestedBid`, `bidLimits` and `dailyBudgetLimits`: an amount LinkedIn leaves out stays nil, a
+present one must be a decimal string with a known ISO-4217 code (`golang.org/x/text/currency`), and a body with no elements, no
+amounts or a repeated key is an error. Sent with `withSendOnce`.
 
 ## Targeting entity names (`targeting_entity_names.go`, #887)
 
