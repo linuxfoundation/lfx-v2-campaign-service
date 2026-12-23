@@ -706,7 +706,14 @@ func (s *ConnectionService) MonitorMicrosoftAdsAccount(ctx context.Context, p *c
 	}
 	return s.monitorReportedAccount(ctx, p.ProjectID, p.AccountID, p.Days, accountWide, model.ProviderMicrosoftAds, microsoftAdsMonitorDiscovery,
 		func(read *model.ReportedAccountRead) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
-			return rules.EvaluateMicrosoftMonitor(read.Rows, p.Days, read.Currency)
+			// Pace over the window the saved report covered (#1122): its last day rebuilds that
+			// window. With no finished report every row is FetchFailed and unpaced, so the clock
+			// fallback only labels nothing.
+			at := time.Now()
+			if read.MetricsWindowEnd != nil {
+				at = *read.MetricsWindowEnd
+			}
+			return rules.EvaluateMicrosoftMonitor(read.Rows, p.Days, at, read.Currency)
 		})
 }
 

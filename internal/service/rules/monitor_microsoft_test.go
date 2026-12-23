@@ -6,9 +6,14 @@ package rules
 import (
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
+
+// msTestNow is the last day of every test window. Rows with no StartDate/EndDate pace the whole
+// window, so it matters only to the flight tests.
+var msTestNow = time.Date(2026, 12, 15, 12, 0, 0, 0, time.UTC)
 
 // msBaseRow fires no rule at all: active, a real daily budget, 80% paced over a 1-day window,
 // no impressions or clicks. Each case below changes only what its rule reads.
@@ -28,7 +33,7 @@ func msFind(items []model.AccountMonitorActionItem, substr string) *model.Accoun
 }
 
 func TestMicrosoftBaseRowFiresNothing(t *testing.T) {
-	out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{msBaseRow()}, 1, "USD")
+	out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{msBaseRow()}, 1, msTestNow, "USD")
 	if len(items) != 0 {
 		t.Fatalf("base row fired %+v, want nothing — every per-rule case relies on it", items)
 	}
@@ -81,8 +86,8 @@ func TestMicrosoftActionItems(t *testing.T) {
 		{"placeholder requires Active", func(m *model.AccountCampaignMetrics) { m.BudgetDay = 1; m.Status = "Paused" }, "placeholder", false, high},
 		{"shared budget is never a placeholder", func(m *model.AccountCampaignMetrics) { m.BudgetDay = 0; m.PacingUnknown = true }, "placeholder", false, high},
 
-		// Paused
-		{"Paused is MED with spend", func(m *model.AccountCampaignMetrics) { m.Status = "Paused"; m.Spend = 12.34 }, "Campaign is paused — spent 12.34 in account currency", true, med},
+		// Paused (#1122): a manually paused campaign raises nothing; see TestEvaluateMicrosoftMonitor_PausedCampaign.
+		{"Paused raises no paused item", func(m *model.AccountCampaignMetrics) { m.Status = "Paused"; m.Spend = 12.34 }, "Campaign is paused", false, med},
 
 		// Pacing (BudgetDay 50, days 1: Spend == 2*pct/100*50)
 		{"49% underspending fires", func(m *model.AccountCampaignMetrics) { m.Spend = 24.5 }, "Only spending 49%", true, med},
@@ -156,7 +161,7 @@ func TestMicrosoftActionItems(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			row := msBaseRow()
 			tc.mutate(&row)
-			_, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{row}, 1, "USD")
+			_, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{row}, 1, msTestNow, "USD")
 			got := msFind(items, tc.issue)
 			if !tc.fires {
 				if got != nil {
@@ -182,7 +187,7 @@ func TestMicrosoftActionItems(t *testing.T) {
 func TestEvaluateMicrosoftMonitor_FetchFailedRow(t *testing.T) {
 	out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{
 		{PlatformCampaignID: "1", Name: "Failed", Status: "Suspended", Impressions: 10, FetchFailed: true},
-	}, 7, "USD")
+	}, 7, msTestNow, "USD")
 	if len(out) != 1 {
 		t.Fatalf("got %d rows, want 1 — a FetchFailed row is still returned", len(out))
 	}
@@ -204,7 +209,7 @@ func TestEvaluateMicrosoftMonitor_SharedBudget(t *testing.T) {
 			PlatformCampaignID: "1", Name: "Shared", Status: "Active", BudgetDay: budget,
 			PacingUnknown: true, Spend: 500, Impressions: 300,
 		}
-		out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{row}, 7, "USD")
+		out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{row}, 7, msTestNow, "USD")
 		if !out[0].Metrics.PacingUnknown || out[0].PacingPct != 0 || out[0].PacingLabel != model.MonitorPacingNormal {
 			t.Errorf("budget %v: row = %+v, want unknown pacing", budget, out[0])
 		}
@@ -225,7 +230,7 @@ func TestEvaluateMicrosoftMonitor_SharedBudget(t *testing.T) {
 func TestEvaluateMicrosoftMonitor_ZeroBudgetNotShared(t *testing.T) {
 	out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{
 		{PlatformCampaignID: "1", Name: "No Budget", Status: "Active", Spend: 25},
-	}, 7, "USD")
+	}, 7, msTestNow, "USD")
 	if !out[0].Metrics.PacingUnknown || out[0].PacingPct != 0 {
 		t.Errorf("row = %+v, want unknown pacing", out[0])
 	}
@@ -240,7 +245,7 @@ func TestEvaluateMicrosoftMonitor_ZeroBudgetNotShared(t *testing.T) {
 
 // TestEvaluateMicrosoftMonitor_ZeroDaysIsUnknown: no window means no expected spend.
 func TestEvaluateMicrosoftMonitor_ZeroDaysIsUnknown(t *testing.T) {
-	out, _ := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{msBaseRow()}, 0, "USD")
+	out, _ := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{msBaseRow()}, 0, msTestNow, "USD")
 	if !out[0].Metrics.PacingUnknown {
 		t.Errorf("row = %+v, want unknown pacing for days=0", out[0])
 	}
@@ -268,7 +273,7 @@ func TestEvaluateMicrosoftMonitor_PacingRounding(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			out, _ := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{
 				{PlatformCampaignID: "1", Status: "Active", BudgetDay: tc.budget, Spend: tc.spend},
-			}, tc.days, "USD")
+			}, tc.days, msTestNow, "USD")
 			if out[0].PacingPct != tc.wantPct || out[0].PacingLabel != tc.wantLabel {
 				t.Errorf("got %v%% %q, want %v%% %q", out[0].PacingPct, out[0].PacingLabel, tc.wantPct, tc.wantLabel)
 			}
@@ -281,7 +286,7 @@ func TestEvaluateMicrosoftMonitor_PacingRounding(t *testing.T) {
 func TestEvaluateMicrosoftMonitor_UnderspendTextUsesDays(t *testing.T) {
 	_, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{
 		{PlatformCampaignID: "1", Status: "Active", BudgetDay: 10, Spend: 20},
-	}, 7, "USD")
+	}, 7, msTestNow, "USD")
 	if it := msFind(items, "Only spending 29%"); it == nil || !strings.Contains(it.Issue, "70.00 in account currency expected") {
 		t.Errorf("want an underspend item reading 29%% and 70.00 expected, got %+v", items)
 	}
@@ -295,8 +300,9 @@ func TestEvaluateMicrosoftMonitor_SortsHighBeforeMed(t *testing.T) {
 		{PlatformCampaignID: "noclicks", Status: "Active", BudgetDay: 50, Spend: 40, Impressions: 10},
 		{PlatformCampaignID: "suspended", Status: "Suspended", BudgetDay: 50},
 		{PlatformCampaignID: "budget", Status: "BudgetPaused", BudgetDay: 50},
-	}, 1, "USD")
-	want := []string{"suspended", "budget", "paused", "noclicks"}
+	}, 1, msTestNow, "USD")
+	// "paused" is absent: a manually Paused campaign raises no item (#1122).
+	want := []string{"suspended", "budget", "noclicks"}
 	got := itemIDs(items)
 	if strings.Join(got, ",") != strings.Join(want, ",") {
 		t.Errorf("order = %v, want %v", got, want)
@@ -308,13 +314,91 @@ func TestEvaluateMicrosoftMonitor_SortsHighBeforeMed(t *testing.T) {
 // zero. An individually budgeted campaign keeps its amount in the message.
 func TestMicrosoftBudgetPausedSharedBudgetDoesNotClaimZero(t *testing.T) {
 	shared := model.AccountCampaignMetrics{PlatformCampaignID: "1", Name: "s", Status: "BudgetPaused", PacingUnknown: true}
-	_, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{shared}, 7, "USD")
+	_, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{shared}, 7, msTestNow, "USD")
 	if len(items) == 0 || !strings.Contains(items[0].Issue, "shared budget") || strings.Contains(items[0].Issue, "0.00 in account currency") {
 		t.Errorf("shared-budget items = %+v, want the shared budget named and no zero amount", items)
 	}
 	own := model.AccountCampaignMetrics{PlatformCampaignID: "2", Name: "o", Status: "BudgetPaused", BudgetDay: 25}
-	_, items = EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{own}, 7, "USD")
+	_, items = EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{own}, 7, msTestNow, "USD")
 	if len(items) == 0 || !strings.Contains(items[0].Issue, "daily budget 25.00 in account currency") {
 		t.Errorf("own-budget items = %+v, want the daily amount named", items)
+	}
+}
+
+// TestEvaluateMicrosoftMonitor_PacesFromTheCampaignFlight pins #1122 (Google's #789 rule): a daily
+// budget is paced over the days of the window the campaign ran, and a campaign with less than one
+// full day in the window reads unknown. Window: 30 days ending 2026-12-15 (16 Nov to 15 Dec).
+func TestEvaluateMicrosoftMonitor_PacesFromTheCampaignFlight(t *testing.T) {
+	tests := []struct {
+		name        string
+		start, end  string
+		spend       float64
+		wantUnknown bool
+		wantPct     float64
+	}{
+		// Started 11 Dec: 5 days at 79/day = 395 expected; 323.08 spent is 82%, not 14% of 2370.
+		{"started in the window paces its own days", "2026-12-11", "", 323.08, false, 82},
+		{"no flight paces the whole window", "", "", 323.08, false, 14},
+		{"started before the window paces the whole window", "2026-10-01", "", 323.08, false, 14},
+		// Ended 20 Nov: 5 days (16-20 Nov) = 395 expected.
+		{"ended in the window paces up to its end", "2026-10-01", "2026-11-20", 395, false, 100},
+		{"started two days ago paces three days", "2026-12-13", "", 237, false, 100},
+		{"started today reads unknown", "2026-12-15", "", 10, true, 0},
+		{"started yesterday reads unknown", "2026-12-14", "", 10, true, 0},
+		{"starts after the window reads unknown", "2026-12-20", "", 0, true, 0},
+		{"ended before the window reads unknown", "2026-09-01", "2026-11-01", 0, true, 0},
+	}
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{{
+				PlatformCampaignID: "1", Name: "Search", Status: "Active", BudgetDay: 79, Spend: tc.spend,
+				Impressions: 100, Clicks: 5, StartDate: tc.start, EndDate: tc.end,
+			}}, 30, msTestNow, "USD")
+			if got := out[0].Metrics.PacingUnknown; got != tc.wantUnknown {
+				t.Fatalf("PacingUnknown = %v, want %v (row %+v)", got, tc.wantUnknown, out[0])
+			}
+			if !tc.wantUnknown && out[0].PacingPct != tc.wantPct {
+				t.Errorf("PacingPct = %v, want %v", out[0].PacingPct, tc.wantPct)
+			}
+			if tc.wantUnknown && msFind(items, "Only spending") != nil {
+				t.Errorf("an unknown-pacing row raised an underspending item: %+v", items)
+			}
+		})
+	}
+}
+
+// TestEvaluateMicrosoftMonitor_PausedCampaign pins #1122: a manually Paused campaign reads unknown
+// pacing and raises no action item, even one that delivered badly before the pause. Microsoft's
+// budget pauses keep their HIGH finding.
+func TestEvaluateMicrosoftMonitor_PausedCampaign(t *testing.T) {
+	out, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{{
+		PlatformCampaignID: "1", Name: "Paused", Status: "Paused", BudgetDay: 1, Spend: 300,
+		Impressions: 5000, Clicks: 30, Ctr: 0.1, Conversions: new(float64),
+	}}, 7, msTestNow, "")
+	if !out[0].Metrics.PacingUnknown || out[0].PacingPct != 0 {
+		t.Errorf("row = %+v, want unknown pacing", out[0])
+	}
+	if len(items) != 0 {
+		t.Errorf("paused campaign raised %+v, want no item (not even the money-rules-skipped notice)", items)
+	}
+	for _, status := range []string{"BudgetPaused", "BudgetAndManualPaused"} {
+		_, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{{
+			PlatformCampaignID: "2", Name: "Budget", Status: status, BudgetDay: 50,
+		}}, 7, msTestNow, "USD")
+		if it := msFind(items, "budget exhausted"); it == nil || it.Priority != model.MonitorPriorityHigh {
+			t.Errorf("%s: want the HIGH budget-exhausted item, got %+v", status, items)
+		}
+	}
+}
+
+// TestEvaluateMicrosoftMonitor_UnderspendingItemUsesActiveDays pins the item's expected figure to
+// the days the campaign ran (#1122): 5 days at 79/day is 395.00, not the window's 2370.00.
+func TestEvaluateMicrosoftMonitor_UnderspendingItemUsesActiveDays(t *testing.T) {
+	_, items := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{{
+		PlatformCampaignID: "1", Name: "Search", Status: "Active", BudgetDay: 79, Spend: 100,
+		Impressions: 100, Clicks: 5, StartDate: "2026-12-11",
+	}}, 30, msTestNow, "USD")
+	if it := msFind(items, "Only spending 25%"); it == nil || !strings.Contains(it.Issue, "395.00 in account currency expected") {
+		t.Errorf("want an underspend item reading 25%% and 395.00 expected, got %+v", items)
 	}
 }

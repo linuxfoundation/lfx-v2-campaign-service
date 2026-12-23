@@ -5,11 +5,13 @@ package dispatch
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 
@@ -23,6 +25,16 @@ import (
 // campaign list, counting every API call so a refusal test can prove nothing reached upstream.
 func microsoftMonitorServers(t *testing.T, campaignsBody string) ([]microsoft.Option, *atomic.Int32) {
 	t.Helper()
+	opts, calls, _ := microsoftMonitorServersWithAdGroups(t, campaignsBody, nil)
+	return opts, calls
+}
+
+// microsoftMonitorServersWithAdGroups is microsoftMonitorServers that also answers the flight
+// read (#1122): adGroups maps a campaign id to its AdGroups/QueryByCampaignId body, `{"AdGroups":[]}`
+// when absent. The returned map counts the flight reads per campaign id.
+func microsoftMonitorServersWithAdGroups(t *testing.T, campaignsBody string, adGroups map[string]string) ([]microsoft.Option, *atomic.Int32, *sync.Map) {
+	t.Helper()
+	var flightReads sync.Map
 	var calls atomic.Int32
 	tokenSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
@@ -31,6 +43,23 @@ func microsoftMonitorServers(t *testing.T, campaignsBody string) ([]microsoft.Op
 	t.Cleanup(tokenSrv.Close)
 	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		calls.Add(1)
+		if strings.HasSuffix(r.URL.Path, "/AdGroups/QueryByCampaignId") {
+			raw, _ := io.ReadAll(r.Body)
+			var req struct {
+				CampaignId json.Number `json:"CampaignId"`
+			}
+			_ = json.Unmarshal(raw, &req)
+			id := req.CampaignId.String()
+			n, _ := flightReads.LoadOrStore(id, new(atomic.Int32))
+			n.(*atomic.Int32).Add(1)
+			body, ok := adGroups[id]
+			if !ok {
+				body = `{"AdGroups":[]}`
+			}
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = io.WriteString(w, body)
+			return
+		}
 		if !strings.HasSuffix(r.URL.Path, "/Campaigns/QueryByAccountId") {
 			t.Errorf("unexpected request %s %s", r.Method, r.URL.Path)
 			w.WriteHeader(http.StatusNotFound)
@@ -43,7 +72,7 @@ func microsoftMonitorServers(t *testing.T, campaignsBody string) ([]microsoft.Op
 		_, _ = io.WriteString(w, campaignsBody)
 	}))
 	t.Cleanup(apiSrv.Close)
-	return []microsoft.Option{microsoft.WithTokenURL(tokenSrv.URL), microsoft.WithBaseURL(apiSrv.URL)}, &calls
+	return []microsoft.Option{microsoft.WithTokenURL(tokenSrv.URL), microsoft.WithBaseURL(apiSrv.URL)}, &calls, &flightReads
 }
 
 // The monitor rides MICROSOFT_METRICS_ENABLED, like ReadMetrics: off, it is the same 400 as a
@@ -185,5 +214,51 @@ func TestMicrosoftMonitor_SubmitValidatesDays(t *testing.T) {
 	d := NewMicrosoftDispatcher(fakeConnReader{conn: activeMicrosoftConn(goodMicrosoftCreds)}, identityEncryptor{})
 	if _, err := d.SubmitAccountReport(context.Background(), "cncf", model.ProviderMicrosoftAds, "1234567", 6); !errors.Is(err, domain.ErrMonitorDaysInvalid) {
 		t.Errorf("err = %v, want ErrMonitorDaysInvalid", err)
+	}
+}
+
+// TestMicrosoftMonitor_ListCarriesCampaignFlight pins #1122: each row the rules can pace carries
+// its flight from its ad groups, and the rows that never pace are not read, to keep the read
+// cheap. A failed flight read leaves the dates empty and the list still succeeds.
+func TestMicrosoftMonitor_ListCarriesCampaignFlight(t *testing.T) {
+	t.Setenv(constants.EnvMicrosoftMetricsEnabled, "true")
+	opts, _, reads := microsoftMonitorServersWithAdGroups(t, `{"Campaigns":[
+		{"Id":21,"Name":"flight","Status":"Active","CampaignType":"Search","DailyBudget":79,"BudgetId":null},
+		{"Id":22,"Name":"refused","Status":"BudgetPaused","CampaignType":"Search","DailyBudget":79,"BudgetId":null},
+		{"Id":23,"Name":"paused","Status":"Paused","CampaignType":"Search","DailyBudget":79,"BudgetId":null},
+		{"Id":24,"Name":"shared","Status":"Active","CampaignType":"Search","DailyBudget":null,"BudgetId":4455},
+		{"Id":25,"Name":"broken","Status":"Active","CampaignType":"Search","DailyBudget":null,"BudgetId":null}
+	]}`, map[string]string{
+		"21": `{"AdGroups":[{"Id":1,"StartDate":{"Day":11,"Month":12,"Year":2026},"EndDate":null}]}`,
+		"22": `{"PartialErrors":null}`,
+	})
+	d := NewMicrosoftDispatcher(fakeConnReader{conn: activeMicrosoftConn(goodMicrosoftCreds)}, identityEncryptor{}, opts...)
+	rows, err := d.ListAccountCampaigns(context.Background(), "cncf", model.ProviderMicrosoftAds, "1234567")
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	if len(rows) != 5 {
+		t.Fatalf("got %d rows, want 5", len(rows))
+	}
+	byID := map[string]model.AccountCampaignMetrics{}
+	for _, r := range rows {
+		byID[r.PlatformCampaignID] = r
+	}
+	if r := byID["21"]; r.StartDate != "2026-12-11" || r.EndDate != "" {
+		t.Errorf("campaign 21 flight = %q..%q, want 2026-12-11 and open-ended", r.StartDate, r.EndDate)
+	}
+	for _, id := range []string{"22", "23", "24", "25"} {
+		if r := byID[id]; r.StartDate != "" || r.EndDate != "" {
+			t.Errorf("campaign %s flight = %q..%q, want empty", id, r.StartDate, r.EndDate)
+		}
+	}
+	for id, want := range map[string]int32{"21": 1, "22": 1, "23": 0, "24": 0, "25": 0} {
+		var got int32
+		if n, ok := reads.Load(id); ok {
+			got = n.(*atomic.Int32).Load()
+		}
+		if got != want {
+			t.Errorf("campaign %s flight reads = %d, want %d", id, got, want)
+		}
 	}
 }

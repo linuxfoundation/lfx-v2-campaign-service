@@ -97,7 +97,7 @@ func TestBudgetlessCampaignIsPacingUnknown_AllPlatforms(t *testing.T) {
 		// Microsoft has daily budgets only and no flight dates, so like Google its evaluator
 		// takes no clock.
 		{"microsoft", "Active", func(r []model.AccountCampaignMetrics) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
-			return EvaluateMicrosoftMonitor(r, 10, "USD")
+			return EvaluateMicrosoftMonitor(r, 10, msTestNow, "USD")
 		}},
 		// X, the second report-backed platform, paces a daily or a total budget; with neither
 		// there is nothing to pace.

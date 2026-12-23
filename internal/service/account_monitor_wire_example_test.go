@@ -98,7 +98,7 @@ var accountMonitorExamplePlatforms = map[string]accountMonitorExamplePlatform{
 	},
 	"monitor-microsoft-ads-account": {
 		evaluate: func(rows []model.AccountCampaignMetrics, days int, ex map[string]any) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem, error) {
-			r, i := rules.EvaluateMicrosoftMonitor(rows, days, exampleCurrency(ex))
+			r, i := rules.EvaluateMicrosoftMonitor(rows, days, time.Date(2026, 12, 15, 0, 0, 0, 0, time.UTC), exampleCurrency(ex))
 			return r, i, nil
 		},
 		activeStatus: "Active", searchChannel: true, conversions: true, reported: true, currency: true,

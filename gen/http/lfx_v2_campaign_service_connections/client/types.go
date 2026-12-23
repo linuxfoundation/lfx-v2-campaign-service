@@ -9453,8 +9453,9 @@ type AccountMonitorCampaignResponseBody struct {
 	EndDate *string `form:"end_date,omitempty" json:"end_date,omitempty" xml:"end_date,omitempty"`
 	// True when pacing could not be computed at all: the flight dates needed for
 	// pacing_pct were unavailable, the campaign has no usable budget to pace
-	// against, or (Google Ads) it is paused or ran less than one full day of the
-	// window. A renderer MUST NOT treat pacing_pct as meaningful when this is true.
+	// against, or (Google Ads, Microsoft Ads) it is paused or ran less than one
+	// full day of the window. A renderer MUST NOT treat pacing_pct as meaningful
+	// when this is true.
 	PacingUnknown *bool `form:"pacing_unknown,omitempty" json:"pacing_unknown,omitempty" xml:"pacing_unknown,omitempty"`
 	// Google Ads only: true when the campaign's advertising_channel_type is
 	// SEARCH. Always false for LinkedIn/Meta/Reddit rows.
