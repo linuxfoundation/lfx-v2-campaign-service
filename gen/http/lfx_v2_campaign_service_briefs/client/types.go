@@ -2402,11 +2402,13 @@ type GetCampaignCreativePerformanceResponseBody struct {
 	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
 	// The campaign's platform
 	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
 	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
 	// account. ABSENT when it could not be read; a failed currency read never
@@ -2463,11 +2465,13 @@ type GetCampaignConversionPerformanceResponseBody struct {
 	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
 	// The campaign's platform
 	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
 	// ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when
 	// it could not be read; a failed currency read never fails the rules.

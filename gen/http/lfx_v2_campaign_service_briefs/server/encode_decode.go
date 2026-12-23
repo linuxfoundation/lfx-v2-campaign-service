@@ -11149,6 +11149,8 @@ func DecodeGetCampaignCreativePerformanceRequest(mux goahttp.Muxer, decoder func
 			briefID     string
 			campaignID  string
 			days        *int
+			startDate   *string
+			endDate     *string
 			bearerToken *string
 			err         error
 
@@ -11159,8 +11161,9 @@ func DecodeGetCampaignCreativePerformanceRequest(mux goahttp.Muxer, decoder func
 		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
 		campaignID = params["campaign_id"]
 		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		qp := r.URL.Query()
 		{
-			daysRaw := r.URL.Query().Get("days")
+			daysRaw := qp.Get("days")
 			if daysRaw != "" {
 				v, err2 := strconv.ParseInt(daysRaw, 10, strconv.IntSize)
 				if err2 != nil {
@@ -11180,6 +11183,20 @@ func DecodeGetCampaignCreativePerformanceRequest(mux goahttp.Muxer, decoder func
 				err = goa.MergeErrors(err, goa.InvalidRangeError("days", *days, 90, false))
 			}
 		}
+		startDateRaw := qp.Get("start_date")
+		if startDateRaw != "" {
+			startDate = &startDateRaw
+		}
+		if startDate != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("start_date", *startDate, goa.FormatDate))
+		}
+		endDateRaw := qp.Get("end_date")
+		if endDateRaw != "" {
+			endDate = &endDateRaw
+		}
+		if endDate != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("end_date", *endDate, goa.FormatDate))
+		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {
 			bearerToken = &bearerTokenRaw
@@ -11187,7 +11204,7 @@ func DecodeGetCampaignCreativePerformanceRequest(mux goahttp.Muxer, decoder func
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetCampaignCreativePerformancePayload(projectID, briefID, campaignID, days, bearerToken)
+		payload = NewGetCampaignCreativePerformancePayload(projectID, briefID, campaignID, days, startDate, endDate, bearerToken)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
@@ -11517,6 +11534,8 @@ func DecodeGetCampaignConversionPerformanceRequest(mux goahttp.Muxer, decoder fu
 			briefID     string
 			campaignID  string
 			days        *int
+			startDate   *string
+			endDate     *string
 			bearerToken *string
 			err         error
 
@@ -11527,8 +11546,9 @@ func DecodeGetCampaignConversionPerformanceRequest(mux goahttp.Muxer, decoder fu
 		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
 		campaignID = params["campaign_id"]
 		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		qp := r.URL.Query()
 		{
-			daysRaw := r.URL.Query().Get("days")
+			daysRaw := qp.Get("days")
 			if daysRaw != "" {
 				v, err2 := strconv.ParseInt(daysRaw, 10, strconv.IntSize)
 				if err2 != nil {
@@ -11548,6 +11568,20 @@ func DecodeGetCampaignConversionPerformanceRequest(mux goahttp.Muxer, decoder fu
 				err = goa.MergeErrors(err, goa.InvalidRangeError("days", *days, 90, false))
 			}
 		}
+		startDateRaw := qp.Get("start_date")
+		if startDateRaw != "" {
+			startDate = &startDateRaw
+		}
+		if startDate != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("start_date", *startDate, goa.FormatDate))
+		}
+		endDateRaw := qp.Get("end_date")
+		if endDateRaw != "" {
+			endDate = &endDateRaw
+		}
+		if endDate != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("end_date", *endDate, goa.FormatDate))
+		}
 		bearerTokenRaw := r.Header.Get("Authorization")
 		if bearerTokenRaw != "" {
 			bearerToken = &bearerTokenRaw
@@ -11555,7 +11589,7 @@ func DecodeGetCampaignConversionPerformanceRequest(mux goahttp.Muxer, decoder fu
 		if err != nil {
 			return payload, err
 		}
-		payload = NewGetCampaignConversionPerformancePayload(projectID, briefID, campaignID, days, bearerToken)
+		payload = NewGetCampaignConversionPerformancePayload(projectID, briefID, campaignID, days, startDate, endDate, bearerToken)
 		if payload.BearerToken != nil {
 			cred := *payload.BearerToken
 			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
