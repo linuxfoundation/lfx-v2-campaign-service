@@ -301,6 +301,7 @@ func TestReddit_KeywordTargetingWrites_DifferentAdGroupsDoNotBlock(t *testing.T)
 type recordingTargetingLock struct {
 	err      error
 	scopes   []string
+	sets     [][]string
 	released int
 	cooled   []time.Duration
 	onLock   func()
@@ -308,6 +309,18 @@ type recordingTargetingLock struct {
 
 func (l *recordingTargetingLock) Lock(_ context.Context, scope string) (domain.KeywordTargetingLockHold, error) {
 	l.scopes = append(l.scopes, scope)
+	if l.err != nil {
+		return nil, l.err
+	}
+	if l.onLock != nil {
+		l.onLock()
+	}
+	return recordingHold{l}, nil
+}
+
+// LockAll records the set as one call (in sets) and grants one hold for it.
+func (l *recordingTargetingLock) LockAll(_ context.Context, scopes []string) (domain.KeywordTargetingLockHold, error) {
+	l.sets = append(l.sets, append([]string(nil), scopes...))
 	if l.err != nil {
 		return nil, l.err
 	}
@@ -605,5 +618,97 @@ func TestReddit_TargetingLockReleaseFollowsTheOutcome(t *testing.T) {
 				t.Errorf("released = %d, cooled = %v; a settled outcome must release at once", lock.released, lock.cooled)
 			}
 		})
+	}
+}
+
+// #910: LockAll takes the whole set as one hold, all or none. While it holds the set no single
+// Lock on any member gets in; one Release frees every member; a set one of whose members is held
+// elsewhere is refused at the bound with ErrKeywordTargetingWriteInProgress and leaves the others
+// free (it never holds part of the set while waiting); a set waiting on a member gets the whole set
+// once that member is released; and a cancelled wait releases everything.
+func TestLocalTargetingLock_LockAll(t *testing.T) {
+	ctx := context.Background()
+	l := newLocalTargetingLock(40 * time.Millisecond)
+
+	hold, err := l.LockAll(ctx, []string{"b", "a", "", "a"})
+	if err != nil {
+		t.Fatalf("LockAll: %v", err)
+	}
+	for _, s := range []string{"a", "b"} {
+		if _, err := l.Lock(ctx, s); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+			t.Fatalf("Lock(%s) while the set is held: %v, want ErrKeywordTargetingWriteInProgress", s, err)
+		}
+	}
+	hold.Release()
+	hold.Release() // idempotent
+	for _, s := range []string{"a", "b"} {
+		h, err := l.Lock(ctx, s)
+		if err != nil {
+			t.Fatalf("Lock(%s) after the set's Release: %v", s, err)
+		}
+		h.Release()
+	}
+
+	// A concurrent holder of one member refuses the set at the bound, and the set holds nothing.
+	hb, _ := l.Lock(ctx, "b")
+	start := time.Now()
+	if _, err := l.LockAll(ctx, []string{"a", "b", "c"}); !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) {
+		t.Fatalf("LockAll with b held elsewhere: %v, want ErrKeywordTargetingWriteInProgress", err)
+	}
+	if took := time.Since(start); took < 40*time.Millisecond {
+		t.Errorf("refused after %s, before the 40ms bound", took)
+	}
+	for _, s := range []string{"a", "c"} {
+		h, err := l.Lock(ctx, s)
+		if err != nil {
+			t.Fatalf("Lock(%s) after the refused set: %v — the set kept part of itself", s, err)
+		}
+		h.Release()
+	}
+
+	// While the set waits on b, it holds none of the others.
+	waiting := newLocalTargetingLock(5 * time.Second)
+	hb2, _ := waiting.Lock(ctx, "b")
+	got := make(chan error, 1)
+	go func() {
+		h, err := waiting.LockAll(ctx, []string{"a", "b"})
+		if err == nil {
+			h.Release()
+		}
+		got <- err
+	}()
+	time.Sleep(30 * time.Millisecond)
+	ha, err := waiting.Lock(ctx, "a")
+	if err != nil {
+		t.Fatalf("a while the set waits on b: %v — the set holds a while it waits", err)
+	}
+	ha.Release()
+	hb2.Release()
+	if err := <-got; err != nil {
+		t.Fatalf("the set once b was released: %v", err)
+	}
+
+	cctx, cancel := context.WithCancel(ctx)
+	cancel()
+	hz, _ := waiting.Lock(ctx, "z") // held elsewhere, so the set must wait and see the cancel
+	if _, err := waiting.LockAll(cctx, []string{"a", "z"}); !errors.Is(err, context.Canceled) {
+		t.Fatalf("cancelled LockAll: %v, want context.Canceled", err)
+	}
+	hz.Release()
+	// An already-ended request is refused even when every scope of its set is free.
+	if h, err := waiting.LockAll(cctx, []string{"free1", "free2"}); !errors.Is(err, context.Canceled) {
+		if h != nil {
+			h.Release()
+		}
+		t.Fatalf("LockAll on an ended request with free scopes: %v, want context.Canceled", err)
+	}
+	hb.Release()
+	if _, err := l.LockAll(ctx, []string{"", ""}); err == nil {
+		t.Fatal("LockAll with no scopes must fail")
+	}
+	waiting.mu.Lock()
+	defer waiting.mu.Unlock()
+	if len(waiting.slots) != 0 {
+		t.Errorf("%d slots left after every hold ended; want none", len(waiting.slots))
 	}
 }

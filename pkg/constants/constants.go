@@ -1194,6 +1194,12 @@ const (
 	// no account resource.
 	EnvMetaAdvantageCreativeEnabled = "META_ADVANTAGE_CREATIVE_ENABLED"
 
+	// EnvMetaAdvantagePlacementsEnabled opts a deployment IN to metaConfig.advantagePlacements
+	// (#1037): the ad set is sent without placement fields, so Meta chooses among all its placements.
+	// Off, a true is refused with a 400 before any job exists. Only the exact value "true" enables
+	// it. It names no account resource.
+	EnvMetaAdvantagePlacementsEnabled = "META_ADVANTAGE_PLACEMENTS_ENABLED"
+
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the
 	// endpoint 400 before the campaign is even read. The campaign resume honours a per-ad
@@ -1286,6 +1292,15 @@ const (
 	// other value keeps Demand Gen refusing a target ROAS before anything upstream exists. Off
 	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
 	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
+
+	// EnvGoogleAdsTargetImpressionShareEnabled opts a deployment IN to target impression share
+	// on a Search create (C27, #1093): googleAdsConfig.biddingStrategy
+	// "target-impression-share" with its required impressionShareLocation,
+	// impressionSharePercent and maxCpcBidLimit, sent as campaign.targetImpressionShare. Only
+	// the exact value "true" enables it; otherwise the strategy is refused before anything
+	// upstream exists. The live bid strategy change does not offer it. Off until a
+	// validateOnly probe accepts it (#1093).
+	EnvGoogleAdsTargetImpressionShareEnabled = "GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED"
 
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics

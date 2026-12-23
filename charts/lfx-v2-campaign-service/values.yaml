@@ -1177,6 +1177,15 @@ app:
     META_ADVANTAGE_CREATIVE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.advantagePlacements (#1037): the ad
+    # set is sent without placement fields, so Meta chooses among all its
+    # placements. Off by default until it is verified against a live ad account;
+    # set exactly "true" in lfx-v2-argocd. While off, advantagePlacements true is
+    # refused with a 400. It names no account resource. Any value other than
+    # "true" is treated as off.
+    META_ADVANTAGE_PLACEMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to toggle-meta-ad-status (#550): the per-ad
     # pause/resume lever under meta-ad-sets/{adSetId}/ads/{adId}/status. Off, the
     # endpoint answers 400. A campaign resume honours a per-ad deliberate-pause
@@ -1385,6 +1394,15 @@ app:
     # refuses a target ROAS before anything upstream exists. Any value other
     # than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to target impression share on a Search create
+    # (C27, #1093): googleAdsConfig.biddingStrategy "target-impression-share"
+    # with its REQUIRED impressionShareLocation, impressionSharePercent and
+    # maxCpcBidLimit, sent as campaign.targetImpressionShare. Off until a
+    # validateOnly probe accepts it; while off the strategy is refused before
+    # anything upstream exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to affinity, in-market and custom segments on Search (C26,

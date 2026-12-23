@@ -448,3 +448,53 @@ func TestReddit_WriteTargeting_WriteOutcomes(t *testing.T) {
 		}
 	})
 }
+
+// #910: a split update takes BOTH ad groups' locks as one set (one LockAll, no per-ad-group Lock),
+// so the Postgres lock holds them on one pooled connection, and releases it once.
+func TestReddit_WriteTargeting_LocksTheAdGroupsAsOneSet(t *testing.T) {
+	enableRedditTargetingUpdate(t)
+	before := rtuTargeting(`"geolocations":["US"]`)
+	after := rtuTargeting(`"geolocations":["CA"]`)
+	s := newRTUStub(t, map[string][]kwtReply{
+		rtuCampPath: {{http.StatusOK, rtuCampaignActive}},
+		rtuCommPath: {{http.StatusOK, rtuAdGroup("t5_c", "t3_c", before)}, {http.StatusOK, rtuAdGroup("t5_c", "t3_c", after)}},
+		rtuKwPath:   {{http.StatusOK, rtuAdGroup("t5_k", "t3_c", before)}, {http.StatusOK, rtuAdGroup("t5_k", "t3_c", after)}},
+	}, nil)
+	lock := &recordingTargetingLock{}
+	s.d.SetKeywordTargetingWriteLock(lock)
+	if err := writeRedditTargetingChange(s, rtuSplitCampaign(), &model.RedditTargetingChange{Geolocations: []string{"CA"}}); err != nil {
+		t.Fatalf("WriteTargeting: %v", err)
+	}
+	want := []string{"reddit/t2_acct/ad_groups/t5_c", "reddit/t2_acct/ad_groups/t5_k"}
+	if len(lock.scopes) != 0 || len(lock.sets) != 1 || strings.Join(lock.sets[0], " ") != strings.Join(want, " ") || lock.released != 1 {
+		t.Fatalf("single locks = %v, sets = %v, released = %d; want one set %v released once", lock.scopes, lock.sets, lock.released, want)
+	}
+}
+
+// #910: an ad group held by another writer refuses the whole update at the bound with the
+// retryable in-progress error, sends nothing, and leaves the other ad group's lock free.
+func TestReddit_WriteTargeting_OneHeldAdGroupRefusesTheSet(t *testing.T) {
+	enableRedditTargetingUpdate(t)
+	obj := rtuTargeting(`"geolocations":["US"]`)
+	s := newRTUStub(t, map[string][]kwtReply{
+		rtuCampPath: {{http.StatusOK, rtuCampaignActive}},
+		rtuCommPath: {{http.StatusOK, rtuAdGroup("t5_c", "t3_c", obj)}},
+		rtuKwPath:   {{http.StatusOK, rtuAdGroup("t5_k", "t3_c", obj)}},
+	}, nil)
+	lock := newLocalTargetingLock(50 * time.Millisecond)
+	s.d.SetKeywordTargetingWriteLock(lock)
+	held, err := lock.Lock(context.Background(), redditTargetingLockScope("t2_acct", "t5_k"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer held.Release()
+	err = writeRedditTargetingChange(s, rtuSplitCampaign(), &model.RedditTargetingChange{Geolocations: []string{"CA"}})
+	if !errors.Is(err, domain.ErrKeywordTargetingWriteInProgress) || !errors.Is(err, domain.ErrTargetingUnwritable) || len(s.patches()) != 0 {
+		t.Fatalf("err = %v, patches = %d; want the in-progress refusal and nothing sent", err, len(s.patches()))
+	}
+	other, err := lock.Lock(context.Background(), redditTargetingLockScope("t2_acct", "t5_c"))
+	if err != nil {
+		t.Fatalf("t5_c after the refused set: %v — the set kept part of itself", err)
+	}
+	other.Release()
+}

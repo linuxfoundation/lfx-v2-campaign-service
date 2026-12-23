@@ -10,7 +10,6 @@ import (
 	"errors"
 	"fmt"
 	"os"
-	"sort"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -169,8 +168,10 @@ func (d *RedditDispatcher) WriteTargeting(ctx context.Context, projectID string,
 		return err
 	}
 
-	// Lock every ad group the update touches, in id order so two updates cannot deadlock, and hold
-	// the locks through the confirming re-reads.
+	// Lock every ad group the update touches, all together on one hold (one pooled connection with
+	// the Postgres lock, #910), and hold them through the confirming re-reads. LockAll takes them
+	// in a fixed order and never holds part of the set while it waits, so two updates cannot
+	// deadlock.
 	touched := groups
 	if req.Geolocations == nil && req.ExcludedGeolocations == nil {
 		touched = audienceGroups
@@ -179,24 +180,15 @@ func (d *RedditDispatcher) WriteTargeting(ctx context.Context, projectID string,
 	for _, g := range touched {
 		ids = append(ids, strings.TrimSpace(g.ID))
 	}
-	lockOrder := append([]string(nil), ids...)
-	sort.Strings(lockOrder)
-	var holds []domain.KeywordTargetingLockHold
-	defer func() {
-		unsettled := redditWriteUnsettled(retErr)
-		for _, h := range holds {
-			d.releaseRedditTargeting(h, unsettled)
-		}
-	}()
-	for _, id := range lockOrder {
-		hold, lerr := d.lockRedditTargeting(ctx, opRedditTargetingUpdate, created, id)
+	if len(ids) > 0 {
+		hold, lerr := d.lockRedditTargetingAll(ctx, opRedditTargetingUpdate, created, ids)
 		if lerr != nil {
 			if errors.Is(lerr, domain.ErrKeywordTargetingWriteInProgress) {
 				return redditTargetingUnwritable("another change to this campaign's ad group targeting is still in progress; nothing was changed — retry shortly", lerr)
 			}
 			return lerr
 		}
-		holds = append(holds, hold)
+		defer func() { d.releaseRedditTargeting(hold, redditWriteUnsettled(retErr)) }()
 	}
 
 	audience := make(map[string]bool, len(audienceGroups))
