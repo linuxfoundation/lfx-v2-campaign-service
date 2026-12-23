@@ -1677,6 +1677,15 @@ campaign group; a goal with another objective is refused too. The name-reuse loo
 same-name campaign only when it reports `BRAND_AWARENESS` and exactly the requested goal. Not yet
 live-verified (probe on #983).
 
+## Video views (`video_views.go`, #1000)
+
+`CampaignInput.Objective` `ObjectiveVideoView` creates `VIDEO_VIEW` (singular, as LinkedIn's
+allowable combinations page and create example spell it) / `MAX_VIDEO_VIEW`, costType `CPV`, no
+unitCost, name segment `Video Views`, for a video create only. `ValidateVideoViews` refuses any
+other create, a manual bid and a target cost before the campaign group. The name-reuse lookup
+reuses a same-name campaign only when it reports `VIDEO_VIEW` and `MAX_VIDEO_VIEW`. Not yet
+live-verified (probe on #1000).
+
 ## Extra targeting facets (`targeting_criteria.go`, #975)
 
 `ageRanges`, `genders` and `yearsOfExperienceRanges` are `createOnly` entries of `targetingFacets`,

@@ -82,7 +82,9 @@ func PrepareBidPricing(in BidPricingInput) (BidPricingQuery, error) {
 	if in.Manual {
 		manualBid = pricingManualBid
 	}
-	_, plan, err := createBidding(format, in.Objective, in.AwarenessGoal, manualBid, 0)
+	// A video views price is for the video create it names: no creative is known yet, so the video
+	// the create must carry is taken as given.
+	_, plan, err := createBidding(format, in.Objective, in.AwarenessGoal, in.Objective == ObjectiveVideoView, manualBid, 0)
 	if err != nil {
 		return BidPricingQuery{}, err
 	}
@@ -119,11 +121,12 @@ func PrepareBidPricing(in BidPricingInput) (BidPricingQuery, error) {
 
 // createBidding is the create's bidding decision (CreateCampaign), shared with PrepareBidPricing:
 // the document objective (documentObjective), the engagement rules (ValidateEngagement), brand
-// awareness (ValidateBrandAwareness, brandAwarenessBidding), every other objective's
+// awareness (ValidateBrandAwareness, brandAwarenessBidding), video views (ValidateVideoViews, with
+// video saying the create carries a video), every other objective's
 // campaignBiddingFor, and the automatic target (withTargetCost). format is normalised. It returns
 // the objective the create proceeds with (a document create's default filled in) and the plan.
 // Every refusal is a domain.PreflightRefusal.
-func createBidding(format, objective, awarenessGoal string, manualBid, targetCost float64) (string, campaignBiddingPlan, error) {
+func createBidding(format, objective, awarenessGoal string, video bool, manualBid, targetCost float64) (string, campaignBiddingPlan, error) {
 	var err error
 	if format == FormatDocument {
 		if objective, err = documentObjective(objective); err != nil {
@@ -135,16 +138,23 @@ func createBidding(format, objective, awarenessGoal string, manualBid, targetCos
 		}
 	}
 	// Brand awareness (#983): the goal, format and automatic bidding, before any POST. A goal named
-	// with any other objective is refused rather than dropped.
+	// with any other objective is refused rather than dropped, whichever objective that is.
+	if awarenessGoal != "" && objective != ObjectiveBrandAwareness {
+		return "", campaignBiddingPlan{}, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
+	}
 	var bidding campaignBiddingPlan
-	switch {
-	case objective == ObjectiveBrandAwareness:
+	switch objective {
+	case ObjectiveBrandAwareness:
 		if err := ValidateBrandAwareness(format, awarenessGoal, manualBid, targetCost); err != nil {
 			return "", campaignBiddingPlan{}, domain.WrapPreflightRefusal(err)
 		}
 		bidding = brandAwarenessBidding(awarenessGoal)
-	case awarenessGoal != "":
-		return "", campaignBiddingPlan{}, domain.WrapPreflightRefusal(fmt.Errorf("%w: %s is used only with objective %s", ErrBrandAwarenessInvalid, FieldAwarenessGoal, ObjectiveBrandAwareness))
+	case ObjectiveVideoView:
+		// Video views (#1000): a video create, automatic only, before any POST.
+		if err := ValidateVideoViews(format, video, manualBid, targetCost); err != nil {
+			return "", campaignBiddingPlan{}, domain.WrapPreflightRefusal(err)
+		}
+		bidding = videoViewsBidding()
 	default:
 		bidding, err = campaignBiddingFor(manualBid, objective, format)
 		if err != nil {

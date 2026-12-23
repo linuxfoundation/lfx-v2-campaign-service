@@ -140,8 +140,10 @@ func linkedinPricingObjective(objective string) (string, error) {
 		return linkedin.ObjectiveEngagement, nil
 	case linkedinObjectiveBrandAwareness:
 		return linkedin.ObjectiveBrandAwareness, nil
+	case linkedinObjectiveVideoViews:
+		return linkedin.ObjectiveVideoView, nil
 	}
-	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\", \"engagement\" or \"brand_awareness\"", domain.ErrCreateConfigInvalid))
+	return "", domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.objective must be \"traffic\", \"conversions\", \"lead_generation\", \"engagement\", \"brand_awareness\" or \"video_views\"", domain.ErrCreateConfigInvalid))
 }
 
 // modelMoney copies one LinkedIn amount; nil stays nil.

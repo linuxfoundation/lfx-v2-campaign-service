@@ -32587,8 +32587,8 @@ func ValidateLinkedinAdsBidPricingRequestRequestBody(body *LinkedinAdsBidPricing
 		}
 	}
 	if body.Objective != nil {
-		if !(*body.Objective == "traffic" || *body.Objective == "conversions" || *body.Objective == "lead_generation" || *body.Objective == "engagement" || *body.Objective == "brand_awareness") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.objective", *body.Objective, []any{"traffic", "conversions", "lead_generation", "engagement", "brand_awareness"}))
+		if !(*body.Objective == "traffic" || *body.Objective == "conversions" || *body.Objective == "lead_generation" || *body.Objective == "engagement" || *body.Objective == "brand_awareness" || *body.Objective == "video_views") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.objective", *body.Objective, []any{"traffic", "conversions", "lead_generation", "engagement", "brand_awareness", "video_views"}))
 		}
 	}
 	if body.AwarenessGoal != nil {
@@ -32615,8 +32615,8 @@ func validateLinkedinAdsBidPricingRequestRequestBody(body *LinkedinAdsBidPricing
 		}
 	}
 	if body.Objective != nil {
-		if !(*body.Objective == "traffic" || *body.Objective == "conversions" || *body.Objective == "lead_generation" || *body.Objective == "engagement" || *body.Objective == "brand_awareness") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".objective", *body.Objective, []any{"traffic", "conversions", "lead_generation", "engagement", "brand_awareness"}))
+		if !(*body.Objective == "traffic" || *body.Objective == "conversions" || *body.Objective == "lead_generation" || *body.Objective == "engagement" || *body.Objective == "brand_awareness" || *body.Objective == "video_views") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".objective", *body.Objective, []any{"traffic", "conversions", "lead_generation", "engagement", "brand_awareness", "video_views"}))
 		}
 	}
 	if body.AwarenessGoal != nil {

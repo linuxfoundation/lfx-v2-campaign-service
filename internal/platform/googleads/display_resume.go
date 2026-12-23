@@ -51,7 +51,8 @@ import (
 //     sign and VALUE, what this input's targeting plan would create: the location, radius,
 //     language, schedule and device (with their bid adjustments), demographic bracket, list,
 //     audience, interest or placement each targets. A brief whose targeting changed between
-//     the attempts does not match. The bidding strategy and conversion goal are not compared:
+//     the attempts does not match. Under manual CPC each ad group's bid must be this brief's
+//     (C9). The bidding strategy and conversion goal are not compared:
 //     the resume says so in a warning, and a brief that changed those since the first attempt
 //     is finished with the first attempt's. The criteria steps all
 //     run before the first ad and each is one atomic mutate, so a full match is what shows the
@@ -316,7 +317,10 @@ type resumeAdGroupRow struct {
 		Name                      string `json:"name"`
 		Type                      string `json:"type"`
 		OptimizedTargetingEnabled bool   `json:"optimizedTargetingEnabled"`
-		TargetingSetting          struct {
+		// CpcBidMicros is the group's manual CPC bid (C9), an int64 Google renders as a string;
+		// empty when the group carries none.
+		CpcBidMicros     string `json:"cpcBidMicros"`
+		TargetingSetting struct {
 			TargetRestrictions []targetRestriction `json:"targetRestrictions"`
 		} `json:"targetingSetting"`
 	} `json:"adGroup"`
@@ -562,7 +566,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 	// The ad groups: exactly the ones the input names, one for one by name.
 	adGroups, err := resumeSearch[resumeAdGroupRow](ctx, c, "ad groups of campaign "+campaignID,
 		"SELECT campaign.id, campaign.geo_target_type_setting.positive_geo_target_type, ad_group.id, ad_group.resource_name, "+
-			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.targeting_setting.target_restrictions "+
+			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, ad_group.targeting_setting.target_restrictions "+
 			"FROM ad_group WHERE campaign.id = "+campaignID+" AND ad_group.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -610,6 +614,12 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			// An AUDIENCE restriction left bid-only only observes the audiences, so the ad would
 			// serve to everyone the rest of the targeting allows.
 			return nil, fmt.Sprintf("ad group %q's targeting setting is not the one this brief's audiences need", g.name)
+		}
+		if g.cpcBidMicros != 0 && row.AdGroup.CpcBidMicros != strconv.FormatInt(g.cpcBidMicros, 10) {
+			// The resume writes no ad group, so a brief whose manual CPC bid changed since the
+			// first attempt (or that moved to manual CPC from an automated strategy) would
+			// finish a group bidding the old number, or none (C9).
+			return nil, fmt.Sprintf("ad group %q's CPC bid is not this brief's", g.name)
 		}
 		plan.groups[k] = displayResumeGroup{resource: row.AdGroup.ResourceName, id: row.AdGroup.ID}
 		groupIndex[row.AdGroup.ID] = k

@@ -25,7 +25,7 @@ func TestPlanBidStrategyChange_MaskPerChannel(t *testing.T) {
 		{"PERFORMANCE_MAX", "target-roas", 0, 4, "maximize_conversion_value.target_roas"},
 	}
 	for _, tc := range cases {
-		plan, err := PlanBidStrategyChange(tc.channel, tc.strategy, tc.cpa, tc.roas)
+		plan, err := PlanBidStrategyChange(tc.channel, tc.strategy, tc.cpa, tc.roas, false)
 		if err != nil {
 			t.Fatalf("%s %s: %v", tc.channel, tc.strategy, err)
 		}
@@ -51,7 +51,7 @@ func TestPlanBidStrategyChange_RefusesWhatCreateRefuses(t *testing.T) {
 		{"SHOPPING", "manual-cpc", 0, 0},
 	}
 	for _, tc := range cases {
-		if _, err := PlanBidStrategyChange(tc.channel, tc.strategy, tc.cpa, tc.roas); err == nil {
+		if _, err := PlanBidStrategyChange(tc.channel, tc.strategy, tc.cpa, tc.roas, false); err == nil {
 			t.Errorf("%s %s cpa=%v roas=%v: accepted, want refused", tc.channel, tc.strategy, tc.cpa, tc.roas)
 		}
 	}

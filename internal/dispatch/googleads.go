@@ -483,9 +483,10 @@ type googleAdsConfig struct {
 	// keeps Google Search only, as every caller before this field.
 	SearchPartners bool `json:"searchPartners"`
 	// CPCBid is an optional manual CPC bid for the ad group, in whole units of the ad
-	// ACCOUNT's currency (no FX conversion, same as Budget). Search only — no other
-	// channel here has a manual bidding strategy, and their ad-group payloads carry no
-	// bid field at all, so the value is REFUSED there rather than silently dropped.
+	// ACCOUNT's currency (no FX conversion, same as Budget). Search, and Display under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED (C9) — no other channel here
+	// has a manual bidding strategy, and their ad-group payloads carry no bid field at all,
+	// so the value is REFUSED there rather than silently dropped.
 	//
 	// 0 or absent means no bid is sent and Google's own derivation stands, which is
 	// what every campaign created before this field existed did. See
@@ -500,7 +501,8 @@ type googleAdsConfig struct {
 	// this adapter has always sent for the channels that predate this field, so an
 	// older config produces a byte-identical campaign payload. Demand Gen accepts
 	// `maximize-clicks`, `maximize-conversions`, `target-cpa` and
-	// `maximize-conversion-value` (#474) and refuses `target-roas` and any targetRoas; see
+	// `maximize-conversion-value` (#474), and `target-roas` and a targetRoas only while
+	// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8, #1002); see
 	// googleads.demandGenBiddingStrategies for the validateOnly probes behind that set.
 	// Performance Max accepts only the four conversion-oriented strategies and has no
 	// manual form at all; see googleads.performanceMaxBiddingStrategies.
@@ -514,7 +516,8 @@ type googleAdsConfig struct {
 	// TargetROAS is the target return on ad spend as a RATIO, not a percentage: 4.0
 	// means four units of conversion value per unit spent. Optional under
 	// `maximize-conversion-value`, required under `target-roas`, refused elsewhere —
-	// including on "demand-gen", where it is not verified (#474).
+	// including on "demand-gen" unless GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8), when it
+	// is sent as the standalone `targetRoas` strategy.
 	TargetROAS float64 `json:"targetRoas"`
 	// ConversionActions are the conversion actions the campaign should optimize
 	// toward, as bare numeric ids or full `customers/<id>/conversionActions/<id>`
@@ -1076,11 +1079,25 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
+// Display create (C9). Read per call, like the gates above. See
+// constants.EnvGoogleAdsDisplayManualCPCEnabled.
+func googleAdsDisplayManualCPCEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayManualCPCEnabled) == "true"
+}
+
 // googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
 // googleAdsConfig.negativeKeywords on a Performance Max create (C7). Read per call, like the
 // gates above. See constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled.
 func googleAdsPMaxNegativeKeywordsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled) == "true"
+}
+
+// googleAdsDGTargetROASEnabled reports whether this deployment opted in to target ROAS on Demand
+// Gen (C8), at create and on the live bid strategy change. Read per call, like the gates above.
+// See constants.EnvGoogleAdsDGTargetROASEnabled.
+func googleAdsDGTargetROASEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDGTargetROASEnabled) == "true"
 }
 
 // googleAdsFrequencyCapEnabled reports whether this deployment opted in to
@@ -1560,9 +1577,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// whether a conversion action belongs to this account are all decided by the
 		// client's preflight BEFORE its first mutate, so re-stating any of it here
 		// would be a second copy of the rules that could drift from the first.
-		BiddingStrategy:   cfg.BiddingStrategy,
-		TargetCPA:         cfg.TargetCPA,
-		TargetROAS:        cfg.TargetROAS,
+		BiddingStrategy: cfg.BiddingStrategy,
+		TargetCPA:       cfg.TargetCPA,
+		TargetROAS:      cfg.TargetROAS,
+		// The client refuses a Demand Gen target ROAS unless this is on (C8).
+		DemandGenTargetROAS: googleAdsDGTargetROASEnabled(),
+		// The client refuses manual CPC and a bid on Display unless this is on (C9).
+		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
 		ConversionActions: cfg.ConversionActions,
 		EndDate:           cfg.EndDate,
 		// Mapped verbatim once the gate above has passed; the channel, date and duration
@@ -2471,6 +2492,9 @@ type googleAdsDisplayAdGroupConfig struct {
 	// campaign-level list is (#972).
 	CombinedAudiences        []string `json:"combinedAudiences"`
 	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
+	// CPCBid is this group's manual CPC bid (C9), overriding googleAdsConfig.cpcBid; only under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED on. See googleads.DisplayAdGroup.
+	CPCBid float64 `json:"cpcBid"`
 }
 
 // googleAdsDisplayDemographicsConfig is googleAdsConfig.displayDemographics on the wire (#499).
@@ -2511,6 +2535,7 @@ func googleAdsDisplayAdGroups(in []googleAdsDisplayAdGroupConfig) []googleads.Di
 			UserInterests:            g.UserInterests,
 			CombinedAudiences:        g.CombinedAudiences,
 			ExcludedAudienceSegments: g.ExcludedAudienceSegments,
+			CPCBid:                   g.CPCBid,
 		}
 	}
 	return out

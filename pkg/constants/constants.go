@@ -1160,6 +1160,13 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsDisplayManualCPCEnabled opts a deployment IN to manual CPC on a Display create
+	// (C9, #1006): googleAdsConfig.biddingStrategy "manual-cpc" with a required cpcBid (and
+	// displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Only the exact
+	// value "true" enables it; unset or any other value keeps Display refusing manual CPC and a
+	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
+	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact
@@ -1167,6 +1174,14 @@ const (
 	// negative keywords is refused before anything upstream exists. Search is not gated. Off until
 	// a validateOnly probe on a PMax campaign has accepted the shape.
 	EnvGoogleAdsPMaxNegativeKeywordsEnabled = "GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED"
+
+	// EnvGoogleAdsDGTargetROASEnabled opts a deployment IN to target ROAS on Demand Gen (C8,
+	// #1002): googleAdsConfig.biddingStrategy "target-roas", or a targetRoas under
+	// "maximize-conversion-value", at create and through the live bid strategy change, sent as
+	// the standalone targetRoas strategy. Only the exact value "true" enables it; unset or any
+	// other value keeps Demand Gen refusing a target ROAS before anything upstream exists. Off
+	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
+	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
 
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics
@@ -1336,6 +1351,12 @@ const (
 	// value "true" enables it; unset or any other value fails closed, and a create naming either is
 	// refused before a job exists. Off, every other create is unchanged.
 	EnvLinkedInAdsBrandAwarenessEnabled = "LINKEDIN_ADS_BRAND_AWARENESS_ENABLED"
+
+	// EnvLinkedInAdsVideoViewsEnabled opts a deployment IN to linkedInConfig.objective "video_views"
+	// (#1000): LinkedIn's Video views objective for a video create (VIDEO_VIEW / MAX_VIDEO_VIEW,
+	// costType CPV). Only the exact value "true" enables it; unset or any other value fails closed,
+	// and a create naming it is refused before a job exists. Off, every other create is unchanged.
+	EnvLinkedInAdsVideoViewsEnabled = "LINKEDIN_ADS_VIDEO_VIEWS_ENABLED"
 
 	// EnvLinkedInAdsExtraTargetingFacetsEnabled opts a deployment IN to the create-only
 	// linkedInConfig.targeting facets ageRanges, genders and yearsOfExperienceRanges (#975). Only the

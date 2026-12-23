@@ -144,6 +144,7 @@ func TestPrepareBidPricing_UsesTheCreateBidding(t *testing.T) {
 		{"image engagement is clicks", BidPricingInput{Objective: ObjectiveEngagement}, BidPricingQuery{CampaignType: "SPONSORED_UPDATES", BidType: "CPM", ObjectiveType: ObjectiveEngagement, OptimizationTargetType: OptimizationTargetMaxClick}},
 		{"lead generation", BidPricingInput{Objective: ObjectiveLeadGeneration}, BidPricingQuery{CampaignType: "SPONSORED_UPDATES", BidType: "CPM", ObjectiveType: ObjectiveLeadGeneration, OptimizationTargetType: OptimizationTargetMaxLead}},
 		{"brand awareness impressions", BidPricingInput{Objective: ObjectiveBrandAwareness, AwarenessGoal: AwarenessGoalImpressions}, BidPricingQuery{CampaignType: "SPONSORED_UPDATES", BidType: "CPM", ObjectiveType: ObjectiveBrandAwareness, OptimizationTargetType: OptimizationTargetMaxImpression}},
+		{"video views", BidPricingInput{Objective: ObjectiveVideoView}, BidPricingQuery{CampaignType: "SPONSORED_UPDATES", BidType: videoViewsBidding().fields["costType"].(string), ObjectiveType: ObjectiveVideoView, OptimizationTargetType: videoViewsBidding().optimizationTarget}},
 		{"daily budget at whole cents", BidPricingInput{DailyBudgetUSD: ptrFloat(50)}, BidPricingQuery{CampaignType: "SPONSORED_UPDATES", BidType: "CPM", ObjectiveType: ObjectiveWebsiteVisit, OptimizationTargetType: OptimizationTargetMaxClick, DailyBudget: "50.00"}},
 	}
 	for _, tt := range tests {

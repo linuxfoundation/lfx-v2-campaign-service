@@ -53,7 +53,7 @@ var LinkedInAdsBidPricingRequest = Type("linkedin-ads-bid-pricing-request", func
 		Example("single_image")
 	})
 	Attribute("objective", String, "linkedInConfig.objective; omit to let the bidding strategy decide, as the create does", func() {
-		Enum("traffic", "conversions", "lead_generation", "engagement", "brand_awareness")
+		Enum("traffic", "conversions", "lead_generation", "engagement", "brand_awareness", "video_views")
 		Example("traffic")
 	})
 	Attribute("awareness_goal", String, "linkedInConfig.awarenessGoal, with objective brand_awareness only", func() {
