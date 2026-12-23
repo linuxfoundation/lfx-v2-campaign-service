@@ -48,10 +48,11 @@ After the ad set exists and before the first creative, `prepareVideos`:
    A variant with its own image (#1031) does not use this read, so it cannot fail it, and a video
    whose variants all have one is not read at all.
 
-A video variant's `imageAssetId` is its thumbnail (#1031): `createVariantAd` uploads it to
+A video variant's `imageAssetId` is its thumbnail (#1031): `prepareVideos` uploads it to
 `/adimages` through the same per-campaign cache as an image ad, and `videoStorySpec` sends it as
-`image_hash` in place of `image_url`. The upload shares the thumbnail reads' budget (it ends
-`videoAdReserve` before the caller's deadline), so a failed or slow one fails only that variant.
+`image_hash` in place of `image_url`. The uploads run beside the thumbnail reads and
+stop at the same point (`videoAdReserve` before the caller's deadline), so neither kind can use up the
+other's time, and a failed or slow upload fails only that variant.
 
 Each variant's creative carries `object_story_spec.video_data` {`video_id`, `image_url` or `image_hash`,
 `message`, `title`, `link_description`, `call_to_action` {`type`, `value.link` = the UTM URL}}.

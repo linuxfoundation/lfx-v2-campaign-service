@@ -4059,7 +4059,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// Videos (#550 gap 9) are uploaded and awaited once, before the first creative: each distinct
 	// video uploads once and every video shares one bounded readiness wait. The ad set already
 	// exists, so a cancelled caller returns the partial (the claim is retained, nothing re-uploads).
-	videos, perr := c.prepareVideos(ctx, validVariants, &steps, videoIDs)
+	videos, perr := c.prepareVideos(ctx, validVariants, uploads, &steps, videoIDs)
 	if perr != nil {
 		return partialResult(), fmt.Errorf("meta campaign aborted while preparing videos (campaign %s created, PAUSED): %w", campaignID, perr)
 	}
@@ -4355,8 +4355,9 @@ func (c *Client) throttleWait(ctx context.Context, resp *http.Response, apiErr *
 // do LESS work when an earlier variant provably succeeded; it can never make a variant
 // fail because a different variant failed.
 //
-// No mutex: CreateCampaign's variant loop is strictly sequential, and a cache instance is
-// created per call and never shared across goroutines.
+// No mutex: a cache instance is created per CreateCampaign, whose variant loop is strictly
+// sequential. prepareVideos hands it to one goroutine for the video thumbnails and waits for that
+// goroutine before it returns, so no two goroutines use it at once.
 type uploadCache struct {
 	byContent map[[sha256.Size]byte]string
 }
@@ -4773,17 +4774,15 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 //
 // A VIDEO variant (#550 gap 9) arrives with its video already uploaded and ready (video.videoID,
 // prepareVideos), and the creative carries video_data instead of link_data. Its image, if any, is
-// the video's thumbnail (#1031), uploaded here like any other but only until videoAdReserve before
-// the caller's deadline: it runs after the video wait, so a slow upload fails its own variant and
-// leaves the other variants the time for their creatives and ads.
+// the video's thumbnail (#1031), which prepareVideos already uploaded or failed to (video.imageHash,
+// video.imageErr); a failure is reported here as an upload-stage failure of this variant.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
 	if len(variant.ImageBytes) > 0 {
-		uploadCtx, cancelUpload := ctx, context.CancelFunc(func() {})
 		if video.videoID != "" {
-			uploadCtx, cancelUpload = c.beforeAdReserve(ctx)
+			imageHash, err = video.imageHash, video.imageErr
+		} else {
+			imageHash, err = uploads.upload(ctx, c, variant.ImageBytes, variant.ImageMIME)
 		}
-		imageHash, err = uploads.upload(uploadCtx, c, variant.ImageBytes, variant.ImageMIME)
-		cancelUpload()
 		if err != nil {
 			// No bytes, size, or checksum in the message — only which variant failed.
 			//

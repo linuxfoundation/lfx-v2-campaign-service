@@ -16,6 +16,7 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -130,10 +131,13 @@ func ValidateVideoVariant(i int, v AdVariant) error {
 }
 
 // preparedVideo is one variant's video, ready for its creative: the uploaded video id and Meta's
-// thumbnail URL ("" when the variant brings its own image), or the error that stopped it.
+// thumbnail URL ("" when the variant brings its own image), or the error that stopped it. For a
+// variant with its own image, imageHash is that image uploaded, or imageErr why it was not.
 type preparedVideo struct {
 	videoID   string
 	thumbnail string
+	imageHash string
+	imageErr  error
 	err       error
 }
 
@@ -178,12 +182,12 @@ func (c *Client) beforeAdReserve(ctx context.Context) (context.Context, context.
 }
 
 // prepareVideos uploads each distinct video of variants once, waits for all of them within one
-// shared bounded wait, and reads Meta's thumbnail for each ready video that a variant without its own
-// image uses. It returns the per-variant outcome
+// shared bounded wait, and then gives each ready video its thumbnails: Meta's, for a variant without its
+// own image, and an upload through uploads for one with. It returns the per-variant outcome
 // (only for variants carrying a video) and appends a Steps line per uploaded video; every minted
 // id is recorded in videoIDs. A non-nil error means the CALLER's context ended: the caller returns
 // its partial result.
-func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, steps *[]string, videoIDs map[string]string) (map[int]preparedVideo, error) {
+func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, uploads *uploadCache, steps *[]string, videoIDs map[string]string) (map[int]preparedVideo, error) {
 	byKey := map[[sha256.Size]byte]*pendingVideo{}
 	var order []*pendingVideo
 	for i, v := range variants {
@@ -322,12 +326,34 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, steps 
 		}
 	}
 
+	var ownImage []int // variants of a ready video that bring their own thumbnail
+	for _, p := range order {
+		if p.err != nil {
+			continue
+		}
+		for _, i := range p.variants {
+			if len(variants[i].ImageBytes) > 0 {
+				ownImage = append(ownImage, i)
+			}
+		}
+	}
+
 	// 3. The auto-generated thumbnail of each ready video. The reads share one budget that ends
 	// videoAdReserve before the caller's deadline, so a slow or throttled read (a 429 with a long
 	// Retry-After) fails only its own video's variants and leaves time for every variant's
-	// creative and ad, instead of running into the caller's deadline (PR #653 review).
+	// creative and ad, instead of running into the caller's deadline (PR #653 review). The variants'
+	// own images are uploaded beside the reads, under the same cutoff: one after the other, a stalled
+	// request of one kind would leave the other no time (PR #1042 review).
+	var imageUploads sync.WaitGroup
+	defer imageUploads.Wait() // after cancelThumbs, which ends an upload still running on an early return
 	thumbCtx, cancelThumbs := c.beforeAdReserve(ctx)
 	defer cancelThumbs()
+	hashes, imageErrs := make([]string, len(variants)), make([]error, len(variants))
+	imageUploads.Go(func() {
+		for _, i := range ownImage {
+			hashes[i], imageErrs[i] = uploads.upload(thumbCtx, c, variants[i].ImageBytes, variants[i].ImageMIME)
+		}
+	})
 	for _, p := range order {
 		// A variant with its own image needs no thumbnail read, so a failed one cannot fail it.
 		if p.err == nil {
@@ -365,6 +391,15 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, steps 
 		for _, i := range p.variants {
 			out[i] = preparedVideo{videoID: p.videoID, err: p.err}
 		}
+	}
+	imageUploads.Wait()
+	if len(ownImage) > 0 && ctx.Err() != nil {
+		return nil, fmt.Errorf("meta video thumbnail upload cut short (caller context done): %w", ctx.Err())
+	}
+	for _, i := range ownImage {
+		v := out[i]
+		v.imageHash, v.imageErr = hashes[i], imageErrs[i]
+		out[i] = v
 	}
 	return out, nil
 }

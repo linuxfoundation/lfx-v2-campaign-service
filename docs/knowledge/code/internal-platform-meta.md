@@ -1269,7 +1269,7 @@ once to `/act_<id>/advideos` (`uploadVideo`: one attempt, multipart `source` fra
 `multipartFramingNamed`), polls `video_status` within one shared wait (`WithVideoPolling`; defaults
 3 s / 60 s) and reads the preferred auto-generated thumbnail; `createVariantAd` then builds
 `videoStorySpec` (`video_data`) instead of `objectStorySpec`. A variant's own `imageAssetId` (#1031) is
-its thumbnail: `createVariantAd` uploads it to `/adimages` and sends `video_data.image_hash`, and the
+its thumbnail: `prepareVideos` uploads it to `/adimages` beside the thumbnail reads, the creative sends `video_data.image_hash`, and the
 thumbnail read is skipped for a video whose variants all bring one. Per-variant video failures are
 non-fatal Steps lines; a cancelled caller returns the partial. `CampaignResult.VideoIDs` and
 `AdResult.VideoID` record the minted ids. See [Meta Video Ads](../architecture/meta-video-ads.md).
