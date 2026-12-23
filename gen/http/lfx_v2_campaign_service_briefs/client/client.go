@@ -186,6 +186,10 @@ type Client struct {
 	// add-linkedin-creative endpoint.
 	AddLinkedinCreativeDoer goahttp.Doer
 
+	// ArchiveLinkedinCampaign Doer is the HTTP client used to make requests to the
+	// archive-linkedin-campaign endpoint.
+	ArchiveLinkedinCampaignDoer goahttp.Doer
+
 	// ChangeRedditAdCreative Doer is the HTTP client used to make requests to the
 	// change-reddit-ad-creative endpoint.
 	ChangeRedditAdCreativeDoer goahttp.Doer
@@ -376,6 +380,7 @@ func NewClient(
 		ToggleRedditAdStatusDoer:             doer,
 		ToggleLinkedinCreativeStatusDoer:     doer,
 		AddLinkedinCreativeDoer:              doer,
+		ArchiveLinkedinCampaignDoer:          doer,
 		ChangeRedditAdCreativeDoer:           doer,
 		DeleteCampaignDoer:                   doer,
 		AbandonCampaignDoer:                  doer,
@@ -1422,6 +1427,30 @@ func (c *Client) AddLinkedinCreative() goa.Endpoint {
 		resp, err := c.AddLinkedinCreativeDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "add-linkedin-creative", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ArchiveLinkedinCampaign returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign server.
+func (c *Client) ArchiveLinkedinCampaign() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeArchiveLinkedinCampaignRequest(c.encoder)
+		decodeResponse = DecodeArchiveLinkedinCampaignResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildArchiveLinkedinCampaignRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ArchiveLinkedinCampaignDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
 		}
 		return decodeResponse(resp)
 	}

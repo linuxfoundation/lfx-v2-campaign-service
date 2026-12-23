@@ -3191,6 +3191,19 @@ runs under `creativeAddCallTimeout` (65 s), which with a replace's `toggleCallTi
 `constants.DefaultWriteTimeout`; media that took too long (`ErrLinkedInCreativeAddNoTime`) is 503
 saying nothing was created.
 
+## LinkedIn campaign archive (`linkedin_campaign_archive.go`, cs#1040)
+
+`ArchiveLinkedinCampaign` serves `archive-linkedin-campaign` behind
+`LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` through the `LinkedInCampaignArchiver` dispatcher capability
+(`archive_linkedin_campaign`), with the campaign levers' If-Match, claim and cooldown. It writes
+`linkedInArchivedAt` into the row's Result (`writeLinkedInArchiveRecord`) in the `beforeWrite`
+callback the dispatcher calls once its reads decide to send and before the write, so a refusal never
+touches the row or its ETag and a failed row write sends nothing. It keeps the record when the archive
+applied or is unconfirmed, and withdraws it (`withdrawLinkedInArchiveRecord`) when LinkedIn definitely
+refused. ALREADY_IN_STATE with no record writes it after the read; every other success re-checks the
+row with `VerifyClaimedVersion` at the version the call left it. The row's status column is left alone. An unconfirmed write holds the claim for the cooldown. `classifyLinkedInArchiveError` maps the archive's own sentinels and
+delegates the connection classes to `classifyLinkedInCreativeError`.
+
 ## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
 
 `ForecastLinkedinAdsAudience` serves `POST .../linkedin-ads/audience-forecast` through the
