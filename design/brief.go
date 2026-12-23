@@ -271,6 +271,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"carries them; a retry that reuses an existing ad group leaves its schedule unchanged and records no "+
 		"dates. "+
 		"META LAUNCH READINESS: metaConfig takes `instagramUserId` (the numeric Instagram account id, IGSID, "+
+		"which list-meta-instagram-accounts lists, "+
 		"bound to each ad creative as `instagram_user_id` when an Instagram placement is enabled — the "+
 		"default placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU Digital "+
 		"Services Act advertiser and payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`). "+

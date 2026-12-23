@@ -1097,6 +1097,20 @@ type ListMetaPixelsResponseBody struct {
 	PixelCount int `form:"pixel_count" json:"pixel_count" xml:"pixel_count"`
 }
 
+// ListMetaInstagramAccountsResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body.
+type ListMetaInstagramAccountsResponseBody struct {
+	// The Meta ad account the Instagram accounts were read from: the account a
+	// Meta create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// Every Instagram account Meta lists for the ad account, sorted by username
+	// (ignoring case), then id
+	InstagramAccounts []*MetaInstagramAccountResponseBody `form:"instagram_accounts" json:"instagram_accounts" xml:"instagram_accounts"`
+	// How many accounts are in `instagram_accounts`
+	InstagramAccountCount int `form:"instagram_account_count" json:"instagram_account_count" xml:"instagram_account_count"`
+}
+
 // GetMetaAccountSpendingLimitResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body.
@@ -5388,6 +5402,66 @@ type ListMetaPixelsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListMetaInstagramAccountsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "BadRequest" error.
+type ListMetaInstagramAccountsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaInstagramAccountsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ListMetaInstagramAccountsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaInstagramAccountsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ListMetaInstagramAccountsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaInstagramAccountsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "NotFound" error.
+type ListMetaInstagramAccountsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaInstagramAccountsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ListMetaInstagramAccountsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaInstagramAccountsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-instagram-accounts"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ListMetaInstagramAccountsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetMetaAccountSpendingLimitBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body for the
@@ -8838,6 +8912,16 @@ type MetaPixelResponseBody struct {
 	LastFiredTime *string `form:"last_fired_time,omitempty" json:"last_fired_time,omitempty" xml:"last_fired_time,omitempty"`
 }
 
+// MetaInstagramAccountResponseBody is used to define fields on response body
+// types.
+type MetaInstagramAccountResponseBody struct {
+	// The Instagram account id, what metaConfig.instagramUserId takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// The account's Instagram username. Not an identifier; empty when Meta sent
+	// none.
+	Username string `form:"username" json:"username" xml:"username"`
+}
+
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
@@ -11253,6 +11337,29 @@ func NewListMetaPixelsResponseBody(res *lfxv2campaignserviceconnections.MetaPixe
 		}
 	} else {
 		body.Pixels = []*MetaPixelResponseBody{}
+	}
+	return body
+}
+
+// NewListMetaInstagramAccountsResponseBody builds the HTTP response body from
+// the result of the "list-meta-instagram-accounts" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaInstagramAccountsResponseBody(res *lfxv2campaignserviceconnections.MetaInstagramAccounts) *ListMetaInstagramAccountsResponseBody {
+	body := &ListMetaInstagramAccountsResponseBody{
+		AccountID:             res.AccountID,
+		InstagramAccountCount: res.InstagramAccountCount,
+	}
+	if res.InstagramAccounts != nil {
+		body.InstagramAccounts = make([]*MetaInstagramAccountResponseBody, len(res.InstagramAccounts))
+		for i, val := range res.InstagramAccounts {
+			if val == nil {
+				body.InstagramAccounts[i] = nil
+				continue
+			}
+			body.InstagramAccounts[i] = marshalLfxv2campaignserviceconnectionsMetaInstagramAccountToMetaInstagramAccountResponseBody(val)
+		}
+	} else {
+		body.InstagramAccounts = []*MetaInstagramAccountResponseBody{}
 	}
 	return body
 }
@@ -16244,6 +16351,72 @@ func NewListMetaPixelsUnauthorizedResponseBody(res *lfxv2campaignserviceconnecti
 	return body
 }
 
+// NewListMetaInstagramAccountsBadRequestResponseBody builds the HTTP response
+// body from the result of the "list-meta-instagram-accounts" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaInstagramAccountsBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListMetaInstagramAccountsBadRequestResponseBody {
+	body := &ListMetaInstagramAccountsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaInstagramAccountsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "list-meta-instagram-accounts" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaInstagramAccountsServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListMetaInstagramAccountsServiceUnavailableResponseBody {
+	body := &ListMetaInstagramAccountsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaInstagramAccountsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "list-meta-instagram-accounts" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaInstagramAccountsInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListMetaInstagramAccountsInternalServerErrorResponseBody {
+	body := &ListMetaInstagramAccountsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaInstagramAccountsNotFoundResponseBody builds the HTTP response
+// body from the result of the "list-meta-instagram-accounts" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaInstagramAccountsNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListMetaInstagramAccountsNotFoundResponseBody {
+	body := &ListMetaInstagramAccountsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaInstagramAccountsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "list-meta-instagram-accounts" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaInstagramAccountsPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListMetaInstagramAccountsPayloadTooLargeResponseBody {
+	body := &ListMetaInstagramAccountsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaInstagramAccountsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "list-meta-instagram-accounts" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+func NewListMetaInstagramAccountsUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListMetaInstagramAccountsUnauthorizedResponseBody {
+	body := &ListMetaInstagramAccountsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetMetaAccountSpendingLimitBadRequestResponseBody builds the HTTP
 // response body from the result of the "get-meta-account-spending-limit"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -20156,6 +20329,17 @@ func NewListMetaPublisherBlockListsPayload(projectID string, bearerToken *string
 // service list-meta-pixels endpoint payload.
 func NewListMetaPixelsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPixelsPayload {
 	v := &lfxv2campaignserviceconnections.ListMetaPixelsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListMetaInstagramAccountsPayload builds a
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// endpoint payload.
+func NewListMetaInstagramAccountsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload {
+	v := &lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload{}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 

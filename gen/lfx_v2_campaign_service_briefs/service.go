@@ -3364,33 +3364,33 @@ type CampaignCreateInput struct {
 	// only when this run created the ad group that carries them; a retry that
 	// reuses an existing ad group leaves its schedule unchanged and records no
 	// dates. META LAUNCH READINESS: metaConfig takes `instagramUserId` (the
-	// numeric Instagram account id, IGSID, bound to each ad creative as
-	// `instagram_user_id` when an Instagram placement is enabled — the default
-	// placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU
-	// Digital Services Act advertiser and payer, set on the ad set as
-	// `dsa_beneficiary` / `dsa_payor`). Supply both disclosures or neither; when
-	// geoTargets include any EU or EEA country (the 27 member states, Åland,
-	// France's outermost regions, Iceland, Liechtenstein and Norway) both are
-	// required, because Meta will not publish an EU-targeted ad set without them.
-	// A missing or one-sided pair, a disclosure over 256 characters or with a
-	// control, line-separator or bidi character, a non-numeric instagramUserId,
-	// and any of the three with a non-string JSON type (null counts as absent) are
-	// refused here with a 400, before any job exists. An absent instagramUserId is
-	// not refused, but Meta will not publish an Instagram placement without it.
-	// LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
-	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
-	// and `description`. `name` names the variant's creative (whitespace
-	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
-	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
-	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
-	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
-	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
-	// sends none. `description` is the article description, normalized like
-	// introText and cut to 300 characters; omitted sends an empty one. Refused
-	// with a 400 before any job exists: a value that is not a JSON string (null
-	// included), an unknown callToAction, two variants whose names match once
-	// normalized, and any callToAction while the deployment has not set
-	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// numeric Instagram account id, IGSID, which list-meta-instagram-accounts
+	// lists, bound to each ad creative as `instagram_user_id` when an Instagram
+	// placement is enabled — the default placements include Instagram Feed) and
+	// `dsaBeneficiary` / `dsaPayor` (the EU Digital Services Act advertiser and
+	// payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`). Supply both
+	// disclosures or neither; when geoTargets include any EU or EEA country (the
+	// 27 member states, Åland, France's outermost regions, Iceland, Liechtenstein
+	// and Norway) both are required, because Meta will not publish an EU-targeted
+	// ad set without them. A missing or one-sided pair, a disclosure over 256
+	// characters or with a control, line-separator or bidi character, a
+	// non-numeric instagramUserId, and any of the three with a non-string JSON
+	// type (null counts as absent) are refused here with a 400, before any job
+	// exists. An absent instagramUserId is not refused, but Meta will not publish
+	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
+	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
+	// strings `name`, `callToAction` and `description`. `name` names the variant's
+	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
+	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
+	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
+	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
+	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
+	// registration URL; omitted sends none. `description` is the article
+	// description, normalized like introText and cut to 300 characters; omitted
+	// sends an empty one. Refused with a 400 before any job exists: a value that
+	// is not a JSON string (null included), an unknown callToAction, two variants
+	// whose names match once normalized, and any callToAction while the deployment
+	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed
