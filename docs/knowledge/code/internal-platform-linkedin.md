@@ -1513,8 +1513,14 @@ renders the map in Rest.li 2.0 syntax with every key and value through `restliEn
 sorted, and `targetingCriteria` joins `preEncodedParams`; the output matches LinkedIn's encoded
 sample byte for byte. LinkedIn answers `total: 0` under 300 members (`MinAudienceSize`), so
 `parseAudienceCount` reports a 0 as `BelowMinimum`, never as a count; a body with no elements or a
-total that is not a whole non-negative number (`wholeCount`) is an error. Sent with
-`withSendOnce`, as the typeahead is.
+total that is not a whole non-negative number (`wholeCount`), or a repeated key
+(`identityjson.Check`), is an error. Sent with `withSendOnce`, as the typeahead is.
+
+`doRequest` tunnels any GET whose query string is over `maxQueryStringBytes` (4000), which
+LinkedIn would refuse with 414 past 4 KB: 100 geos and 100 skills already pass it. The request is
+LinkedIn's documented query tunnel, a POST with `X-HTTP-Method-Override: GET`, content type
+`application/x-www-form-urlencoded` and the unchanged query string as its body. It is still a GET
+for retries (send-once callers stay send-once) and error messages.
 
 ## Targeting entity names (`targeting_entity_names.go`, #887)
 

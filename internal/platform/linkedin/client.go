@@ -1351,6 +1351,19 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body map[st
 		encoded = b
 	}
 
+	// LinkedIn answers 414 to a query string over 4 KB, and a finder with long targeting (the
+	// audience forecast's 100 geos plus a facet list, #985) can exceed it. Such a GET is sent as
+	// LinkedIn's documented query tunnel: a POST carrying `X-HTTP-Method-Override: GET`, the form
+	// content type and the unchanged query string as its body. It stays a GET for every other
+	// purpose (retries, errors), since LinkedIn serves it as one.
+	wireMethod := method
+	tunneled := method == http.MethodGet && body == nil && len(u.RawQuery) > maxQueryStringBytes
+	if tunneled {
+		encoded = []byte(u.RawQuery)
+		u.RawQuery = ""
+		wireMethod = http.MethodPost
+	}
+
 	// A 429 is retried up to retryMax times with a bounded backoff (honoring
 	// Retry-After when present), since CreateCampaign drives several sequential
 	// Marketing API calls (campaign group, campaign, dark post, creative) that
@@ -1395,7 +1408,7 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body map[st
 			return nil, err
 		}
 
-		req, err := http.NewRequestWithContext(attemptCtx, method, u.String(), reqBody)
+		req, err := http.NewRequestWithContext(attemptCtx, wireMethod, u.String(), reqBody)
 		if err != nil {
 			cancel()
 			return nil, fmt.Errorf("new request: %w", err)
@@ -1405,6 +1418,10 @@ func (c *Client) doRequest(ctx context.Context, method, path string, body map[st
 		req.Header.Set("X-RestLi-Protocol-Version", "2.0.0")
 		if body != nil {
 			req.Header.Set("Content-Type", "application/json")
+		}
+		if tunneled {
+			req.Header.Set("X-HTTP-Method-Override", http.MethodGet)
+			req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 		}
 		// Optional per-call headers (e.g. X-Restli-Method: PARTIAL_UPDATE for a campaign
 		// status update). Set AFTER the defaults so a caller can override if ever needed.
@@ -2076,6 +2093,11 @@ var preEncodedParams = map[string]struct{}{
 // option.) An earlier version accepted a url.Values base and read it with Get(),
 // which returns only the FIRST value — a repeated key would have been silently
 // truncated with no way to notice.
+// maxQueryStringBytes is the longest query string doRequest sends on the URL. LinkedIn refuses a
+// query string over 4 KB with 414 (Query Tunneling Migration Guide); 4000 stays under it however
+// "KB" is counted. A longer GET is tunneled over POST.
+const maxQueryStringBytes = 4000
+
 func buildRawQuery(params map[string]string) string {
 	// No capacity hint: params holds a handful of query parameters, so pre-sizing
 	// buys nothing measurable, and a len()+len() sum is an addition CodeQL flags

@@ -205,3 +205,99 @@ func TestValidateForecastGeoURNs(t *testing.T) {
 		t.Errorf("%d geos: err = %v, want ErrAudienceForecastInvalid", len(many), err)
 	}
 }
+
+// tunnelRecorder records how each request arrived: method, override header, content type, URL
+// query and body.
+type tunnelRecorder struct {
+	method, override, contentType, query, body string
+}
+
+func tunnelServer(t *testing.T, path string, rec *tunnelRecorder) *httptest.Server {
+	t.Helper()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != path {
+			t.Errorf("path %s, want %s", r.URL.Path, path)
+		}
+		b, _ := io.ReadAll(r.Body)
+		*rec = tunnelRecorder{method: r.Method, override: r.Header.Get("X-HTTP-Method-Override"),
+			contentType: r.Header.Get("Content-Type"), query: r.URL.RawQuery, body: string(b)}
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"elements":[{"active":0,"total":48000}]}`)
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+// A forecast within both local limits (100 geos, 100 skills) has a query string over LinkedIn's
+// 4 KB limit, which LinkedIn refuses with 414: it is sent as LinkedIn's documented query tunnel,
+// the same query string moved to a form body of a POST that overrides to GET, still sent once.
+func TestAudienceCount_LongTargetingIsTunneled(t *testing.T) {
+	var rec tunnelRecorder
+	srv := tunnelServer(t, "/audienceCounts", &rec)
+	c := NewClient(Credentials{AccessToken: "t"}, RuntimeConfig{}, WithBaseURL(srv.URL))
+
+	geos := make([]string, 0, MaxForecastGeoTargets)
+	skills := make([]string, 0, 100)
+	for i := range MaxForecastGeoTargets {
+		geos = append(geos, "urn:li:geo:"+strconv.Itoa(100000000+i))
+		skills = append(skills, "urn:li:skill:"+strconv.Itoa(10000+i))
+	}
+	criteria, err := ForecastTargetingCriteria(&Targeting{Include: []map[string][]string{{"skills": skills}}}, geos, nil, "")
+	if err != nil {
+		t.Fatalf("ForecastTargetingCriteria: %v", err)
+	}
+	encoded, err := restliValue(criteria)
+	if err != nil {
+		t.Fatal(err)
+	}
+	wantQuery := buildRawQuery(map[string]string{"q": "targetingCriteriaV2", "targetingCriteria": encoded})
+	if len(wantQuery) <= 4096 {
+		t.Fatalf("fixture query is %d bytes, want one over LinkedIn's 4 KB limit", len(wantQuery))
+	}
+	got, err := c.AudienceCount(context.Background(), criteria)
+	if err != nil {
+		t.Fatalf("AudienceCount: %v", err)
+	}
+	if got.Total != 48000 {
+		t.Errorf("count = %+v, want 48000", got)
+	}
+	if rec.method != http.MethodPost || rec.override != http.MethodGet || rec.contentType != "application/x-www-form-urlencoded" {
+		t.Errorf("sent %s override %q type %q, want POST overriding to GET with a form body", rec.method, rec.override, rec.contentType)
+	}
+	if rec.query != "" || rec.body != wantQuery {
+		t.Errorf("URL query %q and body of %d bytes, want no URL query and the %d-byte query string as the body", rec.query, len(rec.body), len(wantQuery))
+	}
+}
+
+// The tunnel starts just past maxQueryStringBytes: a query string of exactly that length is a
+// plain GET, one byte more is tunneled.
+func TestDoRequest_QueryTunnelBoundary(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		length   int
+		tunneled bool
+	}{
+		{name: "at the limit", length: maxQueryStringBytes},
+		{name: "one byte over", length: maxQueryStringBytes + 1, tunneled: true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			var rec tunnelRecorder
+			srv := tunnelServer(t, "/audienceCounts", &rec)
+			c := NewClient(Credentials{AccessToken: "t"}, RuntimeConfig{}, WithBaseURL(srv.URL))
+			params := map[string]string{"q": strings.Repeat("a", tc.length-len("q="))}
+			if _, err := c.doRequest(context.Background(), http.MethodGet, "audienceCounts", nil, params, nil); err != nil {
+				t.Fatal(err)
+			}
+			sent := rec.query
+			if tc.tunneled {
+				sent = rec.body
+			}
+			if len(sent) != tc.length {
+				t.Fatalf("sent a %d-byte query string, want %d", len(sent), tc.length)
+			}
+			if tunneled := rec.method == http.MethodPost && rec.override == http.MethodGet; tunneled != tc.tunneled {
+				t.Errorf("method %s override %q, tunneled = %v, want %v", rec.method, rec.override, tunneled, tc.tunneled)
+			}
+		})
+	}
+}
