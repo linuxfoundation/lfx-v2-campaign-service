@@ -152,8 +152,8 @@ while it is off. Block list ids name resources of the shared ad account, so they
 
 `META_SPECIAL_AD_CATEGORIES_ENABLED` is the same kind of gate, defaulting to `"false"` (#1029), for
 `metaConfig.specialAdCategories` and `metaConfig.specialAdCategoryCountries` (the campaign's
-`special_ad_categories` and `special_ad_category_country`). It gates create only: a campaign created
-in a category keeps its targeting rules in `update-campaign-targeting` whatever the flag says.
+`special_ad_categories` and `special_ad_category_country`). It gates create only: a campaign Meta
+lists in a category keeps its targeting rules in `update-campaign-targeting` whatever the flag says.
 
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign

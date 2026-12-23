@@ -1117,8 +1117,10 @@ cover them.
 
 A campaign reused by name must already hold the same categories and countries
 (`checkReusedSpecialAdCategories`). `update-campaign-targeting` applies the same rules to a campaign
-whose config snapshot records a category, and refuses a location change, since the declared countries
-were fixed at create.
+Meta lists in a category, and refuses a location change, since the declared countries may not cover the
+new ones. `InSpecialAdCategory` reads the category from Meta on every such update, never from the config
+snapshot, which `update-campaign` can replace; it also covers one set in Ads Manager. `NONE` and
+`ISSUES_ELECTIONS_POLITICS` restrict no targeting here, and a failed read stops the update.
 
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 

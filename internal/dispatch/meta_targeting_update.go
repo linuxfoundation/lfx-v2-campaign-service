@@ -85,17 +85,21 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	if err != nil {
 		return metaTargetingFailure(err)
 	}
-	// A campaign created in a special ad category keeps that category's targeting rules (#1029).
-	inCategory := metaInSpecialAdCategory(campaign)
+	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, opMetaTargetingUpdate, "targeting", metaTargetingUnwritable)
+	if err != nil {
+		return err
+	}
+	// A campaign in a special ad category keeps that category's targeting rules (#1029). The category
+	// is read from Meta: update-campaign can replace the config snapshot, and a category can be added
+	// in Ads Manager.
+	inCategory, err := target.client.InSpecialAdCategory(ctx, campaign.PlatformCampaignID)
+	if err != nil {
+		return metaTargetingFailure(err)
+	}
 	if inCategory {
 		if err := checkMetaSpecialAdCategoryUpdate(req); err != nil {
 			return err
 		}
-	}
-
-	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, opMetaTargetingUpdate, "targeting", metaTargetingUnwritable)
-	if err != nil {
-		return err
 	}
 	current, err := target.client.GetAdSetTargeting(ctx, target.adSetID)
 	if err != nil {

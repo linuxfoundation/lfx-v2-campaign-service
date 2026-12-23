@@ -1016,7 +1016,7 @@ const (
 	// EnvMetaSpecialAdCategoriesEnabled opts a deployment IN to metaConfig.specialAdCategories and
 	// specialAdCategoryCountries (#1029): the campaign's special_ad_categories (housing, employment
 	// or financial) and special_ad_category_country. Same rules as EnvMetaFrequencyCapEnabled. It
-	// gates create only: a campaign already created in a category keeps its targeting rules in
+	// gates create only: a campaign Meta lists in a category keeps its targeting rules in
 	// update-campaign-targeting whatever the flag says. It names no account resource.
 	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
 

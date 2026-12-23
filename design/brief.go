@@ -4171,7 +4171,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"off by default (400 while off); each non-empty member also needs the flag create gates it behind. When the result restricts " +
 			"who is reached and the ad set has no Advantage+ audience setting, it is set to off, as at create. 400: a gate off, a member the " +
 			"rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without " +
-			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign created in a special ad " +
+			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign in a special ad " +
 			"category (#1029) any location change or targeting the category does not allow, or Meta's definite refusal. 409: the row " +
 			"does not record its ad account or an ad set (adopted), or records an ad set id that cannot address a Meta request; another ad " +
 			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +

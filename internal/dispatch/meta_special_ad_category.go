@@ -11,7 +11,6 @@ import (
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
-	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
@@ -61,23 +60,12 @@ func decodeMetaStringList(config json.RawMessage, key string) ([]string, error) 
 	return out, nil
 }
 
-// metaInSpecialAdCategory reports whether the campaign's config snapshot records a special ad
-// category.
-func metaInSpecialAdCategory(campaign *model.Campaign) bool {
-	fields, ok := snapshotFields(campaign.ConfigSnapshot)
-	if !ok {
-		return false
-	}
-	var categories []string
-	return json.Unmarshal(fields["specialAdCategories"], &categories) == nil && len(categories) > 0
-}
-
 // checkMetaSpecialAdCategoryUpdate refuses (400) a targeting update that breaks the category's
-// rules on a campaign created in one. A location change is refused too: the countries declared for
-// the category were fixed at create and may not cover the new ones.
+// rules on a campaign in one. A location change is refused too: the countries declared for the
+// category may not cover the new ones.
 func checkMetaSpecialAdCategoryUpdate(u meta.TargetingUpdate) error {
 	if u.Countries != nil || u.Regions != nil || u.Cities != nil {
-		return metaTargetingRejected("this campaign is in a special ad category, declared for the locations it was created with; change its locations in Meta Ads Manager",
+		return metaTargetingRejected("this campaign is in a special ad category, which is declared for named countries; change its locations in Meta Ads Manager",
 			errors.New("location change on a special ad category campaign"))
 	}
 	if err := meta.CheckSpecialAdCategoryTargeting(&meta.AudienceTargeting{

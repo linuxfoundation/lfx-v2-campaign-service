@@ -135,3 +135,30 @@ func (c *Client) checkReusedSpecialAdCategories(ctx context.Context, campaignID 
 	}
 	return nil
 }
+
+// InSpecialAdCategory reports whether Meta lists the campaign in a special ad category whose
+// targeting is restricted: any but NONE and ISSUES_ELECTIONS_POLITICS, so one this service does not
+// know is restricted too. An absent list is no category. A failed or unusable read is an error.
+func (c *Client) InSpecialAdCategory(ctx context.Context, campaignID string) (bool, error) {
+	if err := ValidateCampaignID(campaignID); err != nil {
+		return false, err
+	}
+	path := "/" + campaignID + "?fields=id,special_ad_categories"
+	raw, err := c.getChecked(ctx, path)
+	if err != nil {
+		return false, fmt.Errorf("meta special ad category: read campaign %s: %w", campaignID, err)
+	}
+	var w struct {
+		ID         string   `json:"id"`
+		Categories []string `json:"special_ad_categories"`
+	}
+	if err := json.Unmarshal(raw, &w); err != nil {
+		return false, fmt.Errorf("meta special ad category: the campaign's categories were not a list: %w", err)
+	}
+	if w.ID != campaignID {
+		return false, fmt.Errorf("meta special ad category: the answer names another campaign than %s", campaignID)
+	}
+	return slices.ContainsFunc(w.Categories, func(cat string) bool {
+		return cat != "NONE" && cat != "ISSUES_ELECTIONS_POLITICS"
+	}), nil
+}

@@ -91,7 +91,7 @@ func TestMeta_DispatchCarriesSpecialAdCategories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Dispatch: %v", err)
 	}
-	if !metaInSpecialAdCategory(camp) {
+	if !strings.Contains(string(camp.ConfigSnapshot), `"specialAdCategories":["employment"]`) {
 		t.Errorf("snapshot does not record the category: %s", camp.ConfigSnapshot)
 	}
 	mu.Lock()
@@ -114,10 +114,25 @@ func TestMeta_DispatchCarriesSpecialAdCategories(t *testing.T) {
 	}
 }
 
-// TestMeta_WriteTargeting_SpecialAdCategory: a campaign created in a category refuses a location
+// TestMeta_WriteTargeting_SpecialAdCategory: a campaign Meta lists in a category refuses a location
 // change, targeting the category does not allow and a lookalike, and still takes what it allows.
 // The create flag is off throughout: the rules follow the campaign.
 func TestMeta_WriteTargeting_SpecialAdCategory(t *testing.T) {
+	inCategory := func(list string) string {
+		return strings.Replace(metaSchedCampaign, "{", `{"special_ad_categories":`+list+`,`, 1)
+	}
+	ages := &model.MetaTargetingChange{AgeMin: metaAge30()}
+	for _, list := range []string{`[]`, `["NONE"]`, `["ISSUES_ELECTIONS_POLITICS"]`} {
+		s := newMetaTargetingStub(t, metaTargetingAnswers{campaign: inCategory(list)})
+		if err := s.write(metaTargetingCampaign(), ages); err != nil {
+			t.Errorf("%s: WriteTargeting = %v, want no restriction", list, err)
+		}
+	}
+	unreadable := newMetaTargetingStub(t, metaTargetingAnswers{campaign: inCategory(`"HOUSING"`)})
+	if err := unreadable.write(metaTargetingCampaign(), ages); err == nil {
+		t.Error("an unreadable category did not stop the update")
+	}
+	assertNoMetaWrite(t, unreadable.requests())
 	for _, tc := range []struct {
 		name, reason string
 		m            *model.MetaTargetingChange
@@ -129,9 +144,9 @@ func TestMeta_WriteTargeting_SpecialAdCategory(t *testing.T) {
 		{"allowed", "", &model.MetaTargetingChange{Locales: []int{24}, Interests: []string{}}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			s := newMetaTargetingStub(t, metaTargetingAnswers{audience: `{"id":"901","account_id":"777","subtype":"LOOKALIKE"}`})
+			s := newMetaTargetingStub(t, metaTargetingAnswers{campaign: inCategory(`["HOUSING"]`), audience: `{"id":"901","account_id":"777","subtype":"LOOKALIKE"}`})
 			c := metaTargetingCampaign()
-			c.ConfigSnapshot = json.RawMessage(`{"geoTargets":["US"],"specialAdCategories":["HOUSING"]}`)
+			c.ConfigSnapshot = json.RawMessage(`{"geoTargets":["US"],"targeting":{}}`) // an update-campaign edit dropped the category
 			err := s.write(c, tc.m)
 			if tc.reason == "" {
 				if err != nil || len(metaWrites(s.requests())) != 1 {

@@ -7,7 +7,7 @@
 which it still is without the fields.
 
 Targeting Meta does not allow for a category is refused before anything is created, and
-`update-campaign-targeting` keeps the same rules for a campaign created in one. The rules are in the
+`update-campaign-targeting` keeps the same rules for a campaign Meta lists in one. The rules are in the
 special ad category section of `code/internal-platform-meta.md`.
 
 Source: Meta's Special Ad Category guide. Not verified against a live ad account.

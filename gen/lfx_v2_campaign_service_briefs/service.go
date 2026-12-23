@@ -855,11 +855,11 @@ type Service interface {
 	// refuse, a country Meta does not allow, no location left, overlapping
 	// locations, an EU location on an ad set without both DSA disclosures, an
 	// audience of another ad account, an id Meta no longer offers, on a campaign
-	// created in a special ad category (#1029) any location change or targeting
-	// the category does not allow, or Meta's definite refusal. 409: the row does
-	// not record its ad account or an ad set (adopted), or records an ad set id
-	// that cannot address a Meta request; another ad account; the connection has
-	// no ad account selected or is not usable; the ad set gone or under another
+	// in a special ad category (#1029) any location change or targeting the
+	// category does not allow, or Meta's definite refusal. 409: the row does not
+	// record its ad account or an ad set (adopted), or records an ad set id that
+	// cannot address a Meta request; another ad account; the connection has no ad
+	// account selected or is not usable; the ad set gone or under another
 	// campaign; the campaign or ad set DELETED or ARCHIVED, or a status not
 	// reported; when interests, behaviors or work_positions are named, detailed
 	// targeting narrowed in Ads Manager; when countries, regions or cities are
