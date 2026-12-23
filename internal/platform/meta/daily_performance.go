@@ -8,7 +8,6 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"math"
 	"net/http"
 	"net/url"
 	"sort"
@@ -168,14 +167,4 @@ func (c *Client) CampaignDailyPerformance(ctx context.Context, campaignID string
 		seenCursors[after] = struct{}{}
 	}
 	return nil, fmt.Errorf("%s: insights exceeded %d pages; refusing a partial read", op, dailyPerformanceMaxPages)
-}
-
-// wholeCount is n as an int64, or nil when n is fractional or too large to be one exactly. n is a
-// non-negative finite number (countAction).
-func wholeCount(n float64) *int64 {
-	if n != math.Trunc(n) || n > 1<<53 {
-		return nil
-	}
-	v := int64(n)
-	return &v
 }
