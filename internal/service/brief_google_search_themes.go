@@ -229,6 +229,9 @@ func classifyGoogleSearchThemesError(ctx context.Context, verb, projectID, brief
 		return &briefs.BadRequestError{Code: "400", Message: "the requested search themes are not accepted" + reason()}
 	case errors.Is(err, domain.ErrGoogleSearchThemesUnwritable):
 		slog.WarnContext(ctx, "google ads search themes cannot be changed here", append(logFields, "error", safeErrSummary(err))...)
+		if verb == "read" {
+			return &briefs.ConflictError{Code: "409", Message: "this campaign's search themes cannot be read here" + reason()}
+		}
 		return &briefs.ConflictError{Code: "409", Message: "this campaign's search themes cannot be changed here" + reason()}
 	case errors.Is(err, domain.ErrGoogleAssetGroupAbsent):
 		slog.WarnContext(ctx, "google ads search themes: google holds no live asset group with this id in the campaign", logFields...)

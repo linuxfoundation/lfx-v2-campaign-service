@@ -47816,9 +47816,10 @@ components:
                     type: array
                     items:
                         type: string
-                        example: 6sc
-                        maxLength: 200
-                    description: The full list of search themes for the asset group.
+                        example: "6"
+                        minLength: 1
+                        maxLength: 80
+                    description: The full list of search themes for the asset group, each 1 to 80 characters.
                     example:
                         - kubecon
                         - cloud native

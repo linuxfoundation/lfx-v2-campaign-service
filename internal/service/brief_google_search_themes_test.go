@@ -77,6 +77,17 @@ func TestGetGoogleSearchThemes_RendersTheRead(t *testing.T) {
 	}
 }
 
+// A read of a campaign that is not Performance Max says it cannot be read, not changed.
+func TestGetGoogleSearchThemes_UnwritableReadSaysRead(t *testing.T) {
+	d := &googleSearchThemesDispatcher{err: &refusedSearchThemes{reason: "this campaign is not Performance Max", err: fmt.Errorf("x: %w", domain.ErrGoogleSearchThemesUnwritable)}}
+	_, err := keywordActionService(t, model.ProviderGoogleAds, d).GetGoogleSearchThemes(context.Background(),
+		&briefs.GetGoogleSearchThemesPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1"})
+	var conflict *briefs.ConflictError
+	if !errors.As(err, &conflict) || !strings.Contains(conflict.Message, "cannot be read") {
+		t.Fatalf("err = %v, want a 409 saying the search themes cannot be read", err)
+	}
+}
+
 func TestUpdateGoogleSearchThemes_PassesTheGroupAndThemes(t *testing.T) {
 	d := &googleSearchThemesDispatcher{result: &model.GoogleSearchThemesResult{
 		AssetGroup: model.GoogleSearchThemeAssetGroup{ID: "55", Themes: []string{"k8s"}}, Added: 1, Removed: 2}}

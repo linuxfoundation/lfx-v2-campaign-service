@@ -171,13 +171,14 @@ func TestUpdateSearchThemes_SendsRemovesThenCreatesInOneBatch(t *testing.T) {
 
 func TestUpdateSearchThemes_MismatchedAcknowledgementIsUnconfirmed(t *testing.T) {
 	for name, resp := range map[string]string{
-		"short":        `{"results":[{"resourceName":"customers/1234567890/assetGroupSignals/55~12"}]}`,
-		"other group":  `{"results":[{"resourceName":"customers/1234567890/assetGroupSignals/55~12"},{"resourceName":"customers/1234567890/assetGroupSignals/56~901"}]}`,
-		"wrong remove": `{"results":[{"resourceName":"customers/1234567890/assetGroupSignals/55~1"},{"resourceName":"customers/1234567890/assetGroupSignals/55~901"}]}`,
+		"short":           `{"results":[{"resourceName":"customers/1234567890/assetGroupSignals/55~12"}]}`,
+		"other group":     `{"results":[{"resourceName":"customers/1234567890/assetGroupSignals/55~12"},{"resourceName":"customers/1234567890/assetGroupSignals/56~901"},{"resourceName":"customers/1234567890/assetGroupSignals/55~902"}]}`,
+		"wrong remove":    `{"results":[{"resourceName":"customers/1234567890/assetGroupSignals/55~1"},{"resourceName":"customers/1234567890/assetGroupSignals/55~901"},{"resourceName":"customers/1234567890/assetGroupSignals/55~902"}]}`,
+		"repeated create": `{"results":[{"resourceName":"customers/1234567890/assetGroupSignals/55~12"},{"resourceName":"customers/1234567890/assetGroupSignals/55~901"},{"resourceName":"customers/1234567890/assetGroupSignals/55~901"}]}`,
 	} {
 		t.Run(name, func(t *testing.T) {
 			c, _ := themeClient(t, "", "", resp)
-			plan, _ := PlanSearchThemeChange(group55(SearchTheme{"12", "k8s"}), []string{"service mesh"})
+			plan, _ := PlanSearchThemeChange(group55(SearchTheme{"12", "k8s"}), []string{"service mesh", "cloud native"})
 			if err := c.UpdateSearchThemes(context.Background(), "777", plan); !IsOutcomeUnconfirmed(err) {
 				t.Fatalf("err = %v, want unconfirmed", err)
 			}

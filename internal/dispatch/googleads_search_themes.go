@@ -217,6 +217,9 @@ func (d *GoogleAdsDispatcher) WriteGoogleSearchThemes(ctx context.Context, proje
 		return nil, &unconfirmedSearchThemesWriteError{err: fmt.Errorf("campaign %s asset group %s: the change was acknowledged but the re-read failed: %w", campaignID, groupID, err)}
 	}
 	after := findSearchThemeGroup(afterGroups, groupID)
+	if after == nil {
+		return nil, &unconfirmedSearchThemesWriteError{err: fmt.Errorf("campaign %s: the change was acknowledged but asset group %s is not found on the re-read", campaignID, groupID)}
+	}
 	if !plan.Matches(after) {
 		return nil, &unconfirmedSearchThemesWriteError{err: fmt.Errorf("campaign %s asset group %s: the change was acknowledged but the group reads back %d theme(s), not the %d planned",
 			campaignID, groupID, len(after.ThemeTexts()), len(plan.Want()))}

@@ -7587,7 +7587,7 @@ type UpdateGoogleSearchThemesPayload struct {
 	CampaignID string
 	// Google's asset group id, from get-google-search-themes
 	AssetGroupID string
-	// The full list of search themes for the asset group.
+	// The full list of search themes for the asset group, each 1 to 80 characters.
 	SearchThemes []string
 	// True to remove every search theme. Use it rather than an empty search_themes
 	// from a generated client, which drops an empty list. Refused (400) together

@@ -313,14 +313,20 @@ func (c *Client) UpdateSearchThemes(ctx context.Context, campaignID string, plan
 			SearchTheme: &searchThemeInfo{Text: text},
 		}})
 	}
+	created := make(map[string]bool, plan.Added())
 	err := c.sendNegativeEdit(ctx, "assetGroupSignals:mutate", "search theme change", campaignID, ops,
 		func(i int, resourceName string) bool {
 			if i < len(removed) {
 				return resourceName == removed[i]
 			}
 			// A created signal's criterion id is Google's to assign; it must be a signal of this
-			// asset group under this customer.
-			return c.assetGroupSignalCriterionID(resourceName, plan.assetGroupID) != ""
+			// asset group under this customer, and no two creates may name the same one.
+			id := c.assetGroupSignalCriterionID(resourceName, plan.assetGroupID)
+			if id == "" || created[id] {
+				return false
+			}
+			created[id] = true
+			return true
 		})
 	if err == nil || IsOutcomeUnconfirmed(err) {
 		return err

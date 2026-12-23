@@ -493,7 +493,7 @@ type UpdateGoogleLocationsRequestBody struct {
 // "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
 // endpoint HTTP request body.
 type UpdateGoogleSearchThemesRequestBody struct {
-	// The full list of search themes for the asset group.
+	// The full list of search themes for the asset group, each 1 to 80 characters.
 	SearchThemes []string `form:"search_themes,omitempty" json:"search_themes,omitempty" xml:"search_themes,omitempty"`
 	// True to remove every search theme. Use it rather than an empty search_themes
 	// from a generated client, which drops an empty list. Refused (400) together

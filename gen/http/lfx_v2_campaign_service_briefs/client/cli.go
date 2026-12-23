@@ -4887,8 +4887,11 @@ func BuildUpdateGoogleSearchThemesPayload(lfxV2CampaignServiceBriefsUpdateGoogle
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes", body.SearchThemes, len(body.SearchThemes), 50, false))
 		}
 		for _, e := range body.SearchThemes {
-			if utf8.RuneCountInString(e) > 200 {
-				err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 200, false))
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
+			if utf8.RuneCountInString(e) > 80 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 80, false))
 			}
 		}
 		if err != nil {

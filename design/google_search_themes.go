@@ -105,7 +105,7 @@ func googleSearchThemesMethods() {
 				MaxLength(20)
 				Example("6543210987")
 			})
-			Attribute("search_themes", ArrayOf(String, func() { MaxLength(200) }), "The full list of search themes for the asset group.", func() {
+			Attribute("search_themes", ArrayOf(String, func() { MinLength(1); MaxLength(80) }), "The full list of search themes for the asset group, each 1 to 80 characters.", func() {
 				MaxLength(50)
 				Example([]string{"kubecon", "cloud native"})
 			})
