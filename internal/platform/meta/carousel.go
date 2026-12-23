@@ -42,14 +42,14 @@ const (
 )
 
 // NormalizeFormat returns the creative format to build: FormatSingle for an empty or blank value,
-// else the lower-cased value when it is single or carousel. Anything else is a refusal raised
-// before any request.
+// else the lower-cased value when it is single, carousel or boost (boost.go). Anything else is a refusal
+// raised before any request. It does not list boost, whose own flag may be off.
 func NormalizeFormat(format string) (string, error) {
 	v := strings.ToLower(strings.TrimSpace(format))
 	switch v {
 	case "":
 		return FormatSingle, nil
-	case FormatSingle, FormatCarousel:
+	case FormatSingle, FormatCarousel, FormatBoost:
 		return v, nil
 	}
 	return "", creativeOptionInvalid("format", "%s is not one of %s, %s", domain.CallerValue(format), FormatSingle, FormatCarousel)

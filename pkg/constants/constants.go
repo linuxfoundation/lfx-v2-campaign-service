@@ -1131,6 +1131,13 @@ const (
 	// payload is verified against a live ad account.
 	EnvMetaCarouselEnabled = "META_CAROUSEL_ENABLED"
 
+	// EnvMetaBoostPostEnabled opts a deployment IN to metaConfig.format "boost" (#1136): one Meta ad that
+	// promotes metaConfig.boostPost, an existing post of the connection's Page. Only the exact value
+	// "true" enables it; unset or any other value fails closed, and a create carrying either is refused
+	// with a 400 before any job exists. Off until the post read and the creative are verified against a
+	// live ad account.
+	EnvMetaBoostPostEnabled = "META_BOOST_POST_ENABLED"
+
 	// EnvMetaAudienceTargetingEnabled opts a deployment IN to metaConfig.targeting (#550): age,
 	// gender, custom audiences to include and exclude, and the Advantage+ audience flag on the ad
 	// set. Only the exact value "true" enables it; unset or any other value fails closed, and a

@@ -1415,6 +1415,14 @@ After the ad set, `createCarouselAd` replaces the variant loop: card images thro
 by `carouselFailureStep` (card URLs scrubbed as `scrubURLFromErr` does). `CampaignResult.Format`
 and `AdResult.CardImageHashes` record it. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
+## Existing post ads (`boost.go`, #1136)
+
+`CampaignInput.Format` `"boost"` with `BoostPost`. `CheckBoost` and `checkBoostPage` refuse before any
+request, `checkBoostPost` reads the post before the first write, and `ensureBoostAd` replaces the variant
+loop: one creative by `object_story_id` with `url_tags`, read back by `checkBoostCreative`, and one ad.
+In an ad set reused by name `findBoostAd` returns the ad already promoting the post, so none is added.
+`CampaignResult.Format` and `BoostedPostID` record it. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
+
 ## Audience targeting (`targeting.go`, #550)
 
 `CampaignInput.Targeting` (`metaConfig.targeting`) adds an age range, a gender, custom audiences to

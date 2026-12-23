@@ -301,17 +301,26 @@ type Service interface {
 	// with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is
 	// not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is
 	// read before anything is created (another Page's or an inactive form fails
-	// the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a
-	// redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any
-	// non-empty list) on a create that selects reddit-ads requires
-	// global_marketing_ops on this project in the same single check, with the same
-	// 403 and 503; the custom audiences belong to the LF Reddit ad account every
-	// foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig
-	// that sets customAudienceIds or excludedCustomAudienceIds (any non-empty
-	// list) on a create that selects twitter-ads requires global_marketing_ops on
-	// this project in the same single check; those audiences belong to the LF X ad
-	// account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig
-	// that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
+	// the job with nothing created). So is a metaConfig.format boost (#1136: one
+	// ad promoting boostPost, an existing post of the connection's Page as <page
+	// id>_<post id>) without a valid boostPost, with variants, leadFormId,
+	// callToAction, conversionEvent, pixelId, manual bidding or advantageCreative
+	// true, or on an objective other than awareness, engagement and traffic; a
+	// boostPost with another format; or either while META_BOOST_POST_ENABLED is
+	// not "true". The post is read before anything is created: one the connected
+	// Page did not publish, that is not public or not promotable, or that cannot
+	// be read fails the job with nothing created. REDDIT SHARED-ACCOUNT INPUTS
+	// (#549): a redditConfig that sets customAudienceIds or
+	// excludedCustomAudienceIds (any non-empty list) on a create that selects
+	// reddit-ads requires global_marketing_ops on this project in the same single
+	// check, with the same 403 and 503; the custom audiences belong to the LF
+	// Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564):
+	// likewise a twitterConfig that sets customAudienceIds or
+	// excludedCustomAudienceIds (any non-empty list) on a create that selects
+	// twitter-ads requires global_marketing_ops on this project in the same single
+	// check; those audiences belong to the LF X ad account. MICROSOFT
+	// SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets
+	// audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
 	// conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups
 	// entry (any non-empty list), on a create that selects microsoft-ads requires
 	// global_marketing_ops on this project in the same single check; those
@@ -1487,7 +1496,7 @@ type Service interface {
 	// kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a
 	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief that is
 	// not approved, or has no event name or usable registration URL. 409: a brief
-	// whose approval was withdrawn during the call, an ADOPTED or carousel
+	// whose approval was withdrawn during the call, an ADOPTED, carousel or boost
 	// campaign, one whose recorded configuration cannot be used (or needs a
 	// feature this deployment has off), a campaign or ad set Meta reports DELETED
 	// or ARCHIVED, under another ad account than the connection's, or with another

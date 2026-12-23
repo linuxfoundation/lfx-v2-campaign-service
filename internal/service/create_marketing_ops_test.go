@@ -472,3 +472,16 @@ func TestMetaMarketingOpsInputs_PublisherBlockLists(t *testing.T) {
 		}
 	}
 }
+
+// TestMetaMarketingOpsInputs_BoostPostIsNotGated (#1136): a boost names only a post already public on
+// the Page, so it needs no role, while a gated field beside it still does.
+func TestMetaMarketingOpsInputs_BoostPostIsNotGated(t *testing.T) {
+	for cfg, want := range map[string]string{
+		`{"metaConfig":{"format":"boost","boostPost":"1_2"}}`:                                       "",
+		`{"metaConfig":{"format":"boost","boostPost":"1_2","targeting":{"customAudiences":["1"]}}}`: "targeting.customAudiences",
+	} {
+		if got := strings.Join(MetaMarketingOpsInputs(json.RawMessage(cfg)), ","); got != want {
+			t.Errorf("MetaMarketingOpsInputs(%s) = %q, want %q", cfg, got, want)
+		}
+	}
+}

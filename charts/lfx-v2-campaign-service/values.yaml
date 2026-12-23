@@ -1312,6 +1312,15 @@ app:
     META_CAROUSEL_CARD_LINKS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.format "boost" (#1136): ONE Meta ad
+    # that promotes metaConfig.boostPost, an existing post of the connection's
+    # Page, instead of new copy. Off by default until the post read and the
+    # creative are verified against a live ad account; set exactly "true" in
+    # lfx-v2-argocd. While off, a create carrying either is refused with a 400
+    # before any job exists. Any value other than "true" is off.
+    META_BOOST_POST_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting (#550): age, gender,
     # custom audiences to include and exclude, and the Advantage+ audience
     # flag on the Meta ad set. A per-deployment opt-in, off by default, because

@@ -1131,6 +1131,13 @@ openssl rand -base64 32
   `true` enables it; anything else fails closed, and a create carrying the
   field is refused with a 400 before any job exists. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_BOOST_POST_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.format: "boost"` (#1136): one Meta ad that promotes
+  `metaConfig.boostPost`, an existing post of the connection's Page, instead
+  of new copy. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying either is refused with a 400 before any job
+  exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_AUDIENCE_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting` (#550): `ageMin`/`ageMax`,
   `genders`, `customAudiences`, `excludedCustomAudiences` and

@@ -213,13 +213,17 @@ func checkMetaReplacedAd(ctx context.Context, target *metaAdSetTarget, campaign 
 
 // metaAdAddSnapshot reads the row's config snapshot (the metaConfig the create stored) for the
 // settings the create put on every creative, and refuses (ErrMetaAdAddUnfit) one that cannot be used:
-// unreadable, without variants, a carousel, an unknown objective, a lead form or a website leads setup
-// other than the one the create's result records, or a creative setting whose deployment flag is off now.
+// a boost (#1136), unreadable, without variants, a carousel, an unknown objective, a lead form or a website
+// leads setup other than the one the create's result records, or a creative setting whose deployment flag is
+// off now.
 //
 // update-campaign can replace the snapshot, so what the row's result also records (the format, the
 // lead form and the conversion event) is compared here, and the objective with Meta's (checkMetaAdAddObjective).
 func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	var snap metaConfig
+	if metaIsBoost(campaign) {
+		return snap, metaAdAddUnfit("this campaign promotes an existing Page post, whose one ad takes no copy of its own; add the ad in Meta Ads Manager", nil)
+	}
 	if len(campaign.ConfigSnapshot) == 0 || json.Unmarshal(campaign.ConfigSnapshot, &snap) != nil || len(snap.Variants) == 0 {
 		return snap, metaAdAddUnfit("the campaign's recorded configuration cannot be read, so its ads' settings cannot be established; add the ad in Meta Ads Manager", nil)
 	}

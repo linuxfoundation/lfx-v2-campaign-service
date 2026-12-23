@@ -2402,7 +2402,11 @@ func buildCampaignName(in CampaignInput, geoTargets []string) string {
 			targeting += " " + p
 		}
 	}
-	return fmt.Sprintf("Events | %s | %s | %s | %s | Social | %s | %s", event, region, objective, targeting, project, funnel)
+	adFormat := "Social"
+	if IsBoostFormat(in.Format) {
+		adFormat = boostAdFormatSegment
+	}
+	return fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", event, region, objective, targeting, adFormat, project, funnel)
 }
 
 // nameToken trims and pipe-strips one label token, so it can never add a name segment.
@@ -2907,8 +2911,13 @@ type CampaignInput struct {
 	CreativeEnrollment string
 	// Format is the creative format (metaConfig.format, #550 gap 10): "" or "single" keeps one ad
 	// per variant; "carousel" builds ONE ad whose cards are the variants (carousel.go,
-	// ValidateCarousel). Refused before any request when not one of the two.
+	// ValidateCarousel); "boost" builds ONE ad from BoostPost (boost.go). Refused before any request
+	// when not one of the three.
 	Format string
+	// BoostPost is the existing Page post a "boost" promotes (metaConfig.boostPost, #1136), as
+	// <page id>_<post id>. Refused with any other format (CheckBoost), and read before the first write
+	// (checkBoostPost).
+	BoostPost string
 	// Targeting is the optional audience targeting (metaConfig.targeting, #550): age, gender,
 	// custom audiences to include and exclude, and the Advantage+ audience flag. Nil or zero adds
 	// nothing to the ad set's targeting. It is validated (NormalizeAudienceTargeting) before any
@@ -3043,9 +3052,12 @@ type CampaignResult struct {
 	// so a video left unused by a failed or not-yet-ready variant is findable. Empty without
 	// video variants.
 	VideoIDs map[string]string `json:",omitempty"`
-	// Format is "carousel" when this run built one carousel ad from the variants (#550 gap 10);
-	// empty for one ad per variant. A carousel's full count is one ad.
+	// Format is "carousel" when this run built one carousel ad from the variants (#550 gap 10), and
+	// "boost" when it promotes an existing post (#1136); empty for one ad per variant. The full count
+	// of either is one ad.
 	Format string `json:",omitempty"`
+	// BoostedPostID is the existing Page post the campaign was made to promote (#1136).
+	BoostedPostID string `json:",omitempty"`
 	// Ads carries one entry per SUCCESSFULLY-created ad (so len(Ads) == AdCount), in
 	// variant order, each with its ad/creative ids and the image_hash attached to its
 	// creative. A per-variant failure contributes a Steps line, not an Ads entry.
@@ -3100,13 +3112,18 @@ type AdResult struct {
 func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
 	steps := []string{}
 
-	if len(in.Variants) == 0 {
+	// A boost (#1136) promotes an existing post and takes no variants (CheckBoost).
+	boost := IsBoostFormat(in.Format)
+	if len(in.Variants) == 0 && !boost {
 		return nil, domain.PreflightRefusalf("at least one ad variant is required for Meta campaign creation")
 	}
 	// The creative format (#550 gap 10): a carousel's cards are checked as a whole here, before
 	// the per-variant checks below, and its later cards need no primaryText of their own.
 	format, err := NormalizeFormat(in.Format)
 	if err != nil {
+		return nil, err
+	}
+	if err := CheckBoost(in); err != nil {
 		return nil, err
 	}
 	carousel := format == FormatCarousel
@@ -3232,6 +3249,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// validate the format before the first POST.
 	if !numericIDRE.MatchString(c.account.PageID) {
 		return nil, domain.PreflightRefusalf("PageID %s is malformed: Meta Page IDs are numeric strings", domain.CallerValue(c.account.PageID))
+	}
+	if err := checkBoostPage(in.BoostPost, c.account.PageID); err != nil {
+		return nil, err
 	}
 
 	// Project is required: the campaign name's Project segment must be the caller-
@@ -3467,6 +3487,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		dsaDisclosed: in.DSABeneficiary != "" && in.DSAPayor != "", adCategories: adCategories, adCategoryCountries: adCategoryCountries,
 	})
 	if err != nil {
+		return nil, err
+	}
+	// The post a boost promotes is read here too (#1136), before the first write.
+	if err := c.checkBoostPost(ctx, in.BoostPost); err != nil {
 		return nil, err
 	}
 	// A create that targets no whole country names its campaign after the parent countries.
@@ -3772,6 +3796,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if carousel {
 		resultFormat = FormatCarousel
 	}
+	if boost {
+		resultFormat = FormatBoost
+	}
 	partialResult := func() *CampaignResult {
 		var vids map[string]string
 		if len(videoIDs) > 0 {
@@ -3985,6 +4012,22 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The upload cache is per-CAMPAIGN and created here, not on the Client: it must not
 	// outlive the campaign it was built for (see uploadCache's godoc).
 	uploads := newUploadCache()
+	// A boost (#1136) is ONE ad promoting an existing post, in place of everything below.
+	if boost {
+		ad, berr := c.ensureBoostAd(ctx, in, campaignID, adSetID, existingAdSetID != "", &steps)
+		if errors.Is(berr, errLookupConflict) {
+			return nil, berr // nothing was created by this call, as for the ad set conflict above
+		}
+		if berr != nil {
+			return partialResult(), berr
+		}
+		if ad != nil {
+			adCount, ads = 1, append(ads, *ad)
+		}
+		r := partialResult()
+		r.BidApplied, r.BoostedPostID = adSetCreated, in.BoostPost
+		return r, nil
+	}
 	// A carousel (#550 gap 10) is ONE ad whose cards are the variants, in place of the loop below.
 	if carousel {
 		adID, creativeID, hashes, cerr := c.createCarouselAd(ctx, in, adSetID, uploads)
