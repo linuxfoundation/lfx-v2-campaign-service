@@ -105,6 +105,8 @@ func TestNonUploadRoutes_RejectOversizeBodyBeforeDecoding(t *testing.T) {
 	// gateRedditAudienceCreate before the body is read at all, so the cap never gets to refuse a
 	// chunked body there. On, the route reads its body like any other, which is what this pins.
 	t.Setenv(constants.EnvRedditAudienceCreateEnabled, "true")
+	// The same for the LinkedIn lead form create (#1067), gated by gateCreateRoute.
+	t.Setenv(constants.EnvLinkedInAdsLeadFormCreateEnabled, "true")
 
 	// One byte over the non-upload cap and far under the upload one, so the test fails against
 	// a single global 42 MiB cap and pins the exact boundary.

@@ -18,3 +18,10 @@ type LinkedInLeadForms struct {
 	AccountID string
 	Forms     []LinkedInLeadForm
 }
+
+// LinkedInLeadFormCreated is the Lead Gen Form the lead form create built (#1067): the ad
+// account it is on and the form as LinkedIn named it. State is DRAFT.
+type LinkedInLeadFormCreated struct {
+	AccountID string
+	Form      LinkedInLeadForm
+}

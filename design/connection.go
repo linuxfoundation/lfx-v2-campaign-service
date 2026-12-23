@@ -2064,6 +2064,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	linkedInAdsLookupMethods()
 	// The LinkedIn audience forecast (#985) is declared in design/linkedin_audience_forecast.go.
 	linkedInAdsAudienceForecastMethod()
+	linkedInAdsLeadFormCreateMethod()
 
 	Method("get-microsoft-ads-keywords", func() {
 		Description("Read Microsoft Advertising keyword performance for this project's own campaigns, in " +

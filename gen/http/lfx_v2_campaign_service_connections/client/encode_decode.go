@@ -14933,6 +14933,230 @@ func DecodeForecastLinkedinAdsAudienceResponse(decoder func(*http.Response) goah
 	}
 }
 
+// BuildCreateLinkedinAdsLeadFormRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-connections"
+// service "create-linkedin-ads-lead-form" endpoint
+func (c *Client) BuildCreateLinkedinAdsLeadFormRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", "*lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeCreateLinkedinAdsLeadFormRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-connections create-linkedin-ads-lead-form
+// server.
+func EncodeCreateLinkedinAdsLeadFormRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", "*lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		values := req.URL.Query()
+		if p.AccountID != nil {
+			values.Add("account_id", *p.AccountID)
+		}
+		req.URL.RawQuery = values.Encode()
+		body := NewCreateLinkedinAdsLeadFormRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+		}
+		return nil
+	}
+}
+
+// DecodeCreateLinkedinAdsLeadFormResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// create-linkedin-ads-lead-form endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeCreateLinkedinAdsLeadFormResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignserviceconnections.ForbiddenError): http.StatusForbidden
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeCreateLinkedinAdsLeadFormResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body CreateLinkedinAdsLeadFormResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			res := NewCreateLinkedinAdsLeadFormLinkedinAdsLeadFormCreatedCreated(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body CreateLinkedinAdsLeadFormBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, NewCreateLinkedinAdsLeadFormBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body CreateLinkedinAdsLeadFormServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, NewCreateLinkedinAdsLeadFormServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body CreateLinkedinAdsLeadFormForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, NewCreateLinkedinAdsLeadFormForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body CreateLinkedinAdsLeadFormInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, NewCreateLinkedinAdsLeadFormInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body CreateLinkedinAdsLeadFormNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, NewCreateLinkedinAdsLeadFormNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body CreateLinkedinAdsLeadFormPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, NewCreateLinkedinAdsLeadFormPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body CreateLinkedinAdsLeadFormUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			err = ValidateCreateLinkedinAdsLeadFormUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, NewCreateLinkedinAdsLeadFormUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetMicrosoftAdsKeywordsRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-connections"
 // service "get-microsoft-ads-keywords" endpoint
@@ -21394,6 +21618,139 @@ func unmarshalLinkedinAdsMoneyResponseBodyToLfxv2campaignserviceconnectionsLinke
 	res := &lfxv2campaignserviceconnections.LinkedinAdsMoney{
 		Amount:       *v.Amount,
 		CurrencyCode: *v.CurrencyCode,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormConsentToLinkedinAdsLeadFormConsentRequestBody
+// builds a value of type *LinkedinAdsLeadFormConsentRequestBody from a value
+// of type *lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormConsentToLinkedinAdsLeadFormConsentRequestBody(v *lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent) *LinkedinAdsLeadFormConsentRequestBody {
+	res := &LinkedinAdsLeadFormConsentRequestBody{
+		Text:     v.Text,
+		Required: v.Required,
+	}
+	{
+		var zero bool
+		if res.Required == zero {
+			res.Required = false
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormQuestionToLinkedinAdsLeadFormQuestionRequestBody
+// builds a value of type *LinkedinAdsLeadFormQuestionRequestBody from a value
+// of type *lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormQuestionToLinkedinAdsLeadFormQuestionRequestBody(v *lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion) *LinkedinAdsLeadFormQuestionRequestBody {
+	res := &LinkedinAdsLeadFormQuestionRequestBody{
+		PredefinedField:   v.PredefinedField,
+		Type:              v.Type,
+		Question:          v.Question,
+		MaxResponseLength: v.MaxResponseLength,
+		ResponseRequired:  v.ResponseRequired,
+	}
+	if v.Options != nil {
+		res.Options = make([]string, len(v.Options))
+		for i, val := range v.Options {
+			res.Options[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormHiddenFieldToLinkedinAdsLeadFormHiddenFieldRequestBody
+// builds a value of type *LinkedinAdsLeadFormHiddenFieldRequestBody from a
+// value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormHiddenFieldToLinkedinAdsLeadFormHiddenFieldRequestBody(v *lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField) *LinkedinAdsLeadFormHiddenFieldRequestBody {
+	res := &LinkedinAdsLeadFormHiddenFieldRequestBody{
+		Name:  v.Name,
+		Value: v.Value,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYouToLinkedinAdsLeadFormThankYouRequestBody
+// builds a value of type *LinkedinAdsLeadFormThankYouRequestBody from a value
+// of type *lfxv2campaignserviceconnections.LinkedinAdsLeadFormThankYou.
+func marshalLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYouToLinkedinAdsLeadFormThankYouRequestBody(v *lfxv2campaignserviceconnections.LinkedinAdsLeadFormThankYou) *LinkedinAdsLeadFormThankYouRequestBody {
+	res := &LinkedinAdsLeadFormThankYouRequestBody{
+		Message:        v.Message,
+		LandingPageURL: v.LandingPageURL,
+		CallToAction:   v.CallToAction,
+	}
+
+	return res
+}
+
+// marshalLinkedinAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormConsent
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent from a value of
+// type *LinkedinAdsLeadFormConsentRequestBody.
+func marshalLinkedinAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormConsent(v *LinkedinAdsLeadFormConsentRequestBody) *lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent {
+	res := &lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent{
+		Text:     v.Text,
+		Required: v.Required,
+	}
+	{
+		var zero bool
+		if res.Required == zero {
+			res.Required = false
+		}
+	}
+
+	return res
+}
+
+// marshalLinkedinAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormQuestion
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion from a value of
+// type *LinkedinAdsLeadFormQuestionRequestBody.
+func marshalLinkedinAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormQuestion(v *LinkedinAdsLeadFormQuestionRequestBody) *lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion {
+	res := &lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion{
+		PredefinedField:   v.PredefinedField,
+		Type:              v.Type,
+		Question:          v.Question,
+		MaxResponseLength: v.MaxResponseLength,
+		ResponseRequired:  v.ResponseRequired,
+	}
+	if v.Options != nil {
+		res.Options = make([]string, len(v.Options))
+		for i, val := range v.Options {
+			res.Options[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalLinkedinAdsLeadFormHiddenFieldRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormHiddenField
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField from a value
+// of type *LinkedinAdsLeadFormHiddenFieldRequestBody.
+func marshalLinkedinAdsLeadFormHiddenFieldRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormHiddenField(v *LinkedinAdsLeadFormHiddenFieldRequestBody) *lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField {
+	res := &lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField{
+		Name:  v.Name,
+		Value: v.Value,
+	}
+
+	return res
+}
+
+// marshalLinkedinAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYou
+// builds a value of type
+// *lfxv2campaignserviceconnections.LinkedinAdsLeadFormThankYou from a value of
+// type *LinkedinAdsLeadFormThankYouRequestBody.
+func marshalLinkedinAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYou(v *LinkedinAdsLeadFormThankYouRequestBody) *lfxv2campaignserviceconnections.LinkedinAdsLeadFormThankYou {
+	res := &lfxv2campaignserviceconnections.LinkedinAdsLeadFormThankYou{
+		Message:        v.Message,
+		LandingPageURL: v.LandingPageURL,
+		CallToAction:   v.CallToAction,
 	}
 
 	return res
