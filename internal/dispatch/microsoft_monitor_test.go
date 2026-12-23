@@ -217,10 +217,11 @@ func TestMicrosoftMonitor_SubmitValidatesDays(t *testing.T) {
 	}
 }
 
-// TestMicrosoftMonitor_ListCarriesCampaignFlight pins #1122: each row the rules can pace carries
-// its flight from its ad groups, and the rows that never pace are not read, to keep the read
-// cheap. A failed flight read leaves the dates empty and the list still succeeds.
-func TestMicrosoftMonitor_ListCarriesCampaignFlight(t *testing.T) {
+// TestMicrosoftMonitor_FillsCampaignFlight pins #1122: the list itself reads no flight, and
+// FillAccountCampaignFlights gives each row the rules can pace its flight from its ad groups.
+// Rows that never pace are not read, to keep the read cheap. A failed flight read leaves the
+// dates empty.
+func TestMicrosoftMonitor_FillsCampaignFlight(t *testing.T) {
 	t.Setenv(constants.EnvMicrosoftMetricsEnabled, "true")
 	opts, _, reads := microsoftMonitorServersWithAdGroups(t, `{"Campaigns":[
 		{"Id":21,"Name":"flight","Status":"Active","CampaignType":"Search","DailyBudget":79,"BudgetId":null},
@@ -240,6 +241,11 @@ func TestMicrosoftMonitor_ListCarriesCampaignFlight(t *testing.T) {
 	if len(rows) != 5 {
 		t.Fatalf("got %d rows, want 5", len(rows))
 	}
+	reads.Range(func(id, _ any) bool {
+		t.Errorf("ListAccountCampaigns read campaign %v's flight; the list must read none", id)
+		return true
+	})
+	d.FillAccountCampaignFlights(context.Background(), "cncf", model.ProviderMicrosoftAds, "1234567", rows)
 	byID := map[string]model.AccountCampaignMetrics{}
 	for _, r := range rows {
 		byID[r.PlatformCampaignID] = r

@@ -61,6 +61,18 @@ type AccountCurrencyReader interface {
 	ReadAccountCurrency(ctx context.Context, projectID string, platform model.Provider, accountID string) (string, error)
 }
 
+// AccountFlightReader is implemented by a report-backed dispatcher whose campaign list carries no
+// flight dates and that can read them separately (Microsoft, #1122: the dates live on its ad
+// groups). FillAccountCampaignFlights sets StartDate/EndDate in place on the rows it can, and
+// leaves the rest as they are. It is best-effort and never fails the monitor: a row it cannot
+// read keeps empty dates, and the rule engine paces that row over the whole window.
+//
+// The trust boundary is AccountReportReader's. The dispatcher decides which rows are worth a read
+// (one that never paces is not).
+type AccountFlightReader interface {
+	FillAccountCampaignFlights(ctx context.Context, projectID string, platform model.Provider, accountID string, rows []model.AccountCampaignMetrics)
+}
+
 // accountReportFreshFor is how long a finished report is served before the next read submits a
 // newer one. Thirty minutes because the platform's own data is not fresher than that in practice
 // — Microsoft's reporting lags delivery — and each submission costs a report build on Microsoft's
@@ -223,6 +235,13 @@ func (o *Orchestrator) readReportedAccountCampaigns(ctx context.Context, project
 		}
 	} else {
 		read.AccountTotals = nil // the account-wide read's alone, as on the live read
+	}
+	// Last, on the rows the response returns, and only when a finished report gives them metrics
+	// to pace (#1122): with none, every row is FetchFailed and its flight would not be used. The
+	// read adds dates to rows already in scope and reads nothing else, so it needs no scope
+	// recheck after it.
+	if fr, ok := d.(AccountFlightReader); ok && read.MetricsAsOf != nil && len(read.Rows) > 0 {
+		fr.FillAccountCampaignFlights(callCtx, projectID, platform, accountID, read.Rows)
 	}
 	return read, nil
 }

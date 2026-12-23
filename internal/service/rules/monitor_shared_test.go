@@ -94,8 +94,8 @@ func TestBudgetlessCampaignIsPacingUnknown_AllPlatforms(t *testing.T) {
 		{"reddit", "ACTIVE", func(r []model.AccountCampaignMetrics) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
 			return EvaluateRedditMonitor(r, 10, now)
 		}},
-		// Microsoft has daily budgets only and no flight dates, so like Google its evaluator
-		// takes no clock.
+		// Microsoft has daily budgets only; like Google it paces over a window built from now
+		// and days, clipped to the row's flight when set (#1122).
 		{"microsoft", "Active", func(r []model.AccountCampaignMetrics) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
 			return EvaluateMicrosoftMonitor(r, 10, msTestNow, "USD")
 		}},

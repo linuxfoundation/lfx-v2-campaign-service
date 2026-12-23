@@ -38,6 +38,20 @@ func (f *fakeReportReader) Dispatch(context.Context, *model.CampaignBrief, model
 	return nil, errors.New("unused")
 }
 
+// fakeFlightReportReader is fakeReportReader that also implements AccountFlightReader, recording
+// the rows it was asked to fill and setting a StartDate on each.
+type fakeFlightReportReader struct {
+	*fakeReportReader
+	filled []string
+}
+
+func (f *fakeFlightReportReader) FillAccountCampaignFlights(_ context.Context, _ string, _ model.Provider, _ string, rows []model.AccountCampaignMetrics) {
+	for i := range rows {
+		f.filled = append(f.filled, rows[i].PlatformCampaignID)
+		rows[i].StartDate = "2026-10-03"
+	}
+}
+
 func (f *fakeReportReader) ListAccountCampaigns(context.Context, string, model.Provider, string) ([]model.AccountCampaignMetrics, error) {
 	if f.listErr != nil {
 		return nil, f.listErr
@@ -503,5 +517,36 @@ func TestReadReported_CarriesTheReportWindow(t *testing.T) {
 	none := readReported(t, reportOrch(&fakeReportReader{campaigns: twoCampaigns(), submitID: "r1"}, &fakeReportStore{}))
 	if none.MetricsWindowStart != nil || none.MetricsWindowEnd != nil {
 		t.Errorf("window = %v..%v, want nil with no finished report", none.MetricsWindowStart, none.MetricsWindowEnd)
+	}
+}
+
+// TestReadReportedAccountCampaigns_FlightsOnlyWithAReport pins #1122: the flight read runs on the
+// rows the response returns, and only once a finished report gives them metrics to pace.
+func TestReadReportedAccountCampaigns_FlightsOnlyWithAReport(t *testing.T) {
+	ready := &model.AccountReportSnapshot{Ready: &model.ReadyAccountReport{
+		AsOf:        time.Date(2026, 10, 5, 14, 30, 0, 0, time.UTC),
+		WindowStart: time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC),
+		WindowEnd:   time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC),
+		Rows:        []model.AccountReportRow{{PlatformCampaignID: "1", Spend: 30}},
+	}}
+	for name, tc := range map[string]struct {
+		store      *fakeReportStore
+		wantFilled int
+	}{
+		"no report yet":   {&fakeReportStore{}, 0},
+		"finished report": {&fakeReportStore{snap: ready}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			reader := &fakeFlightReportReader{fakeReportReader: &fakeReportReader{campaigns: twoCampaigns(), submitID: "r1"}}
+			o := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{model.ProviderMicrosoftAds: reader})
+			o.SetAccountReportStore(tc.store)
+			got := readReported(t, o)
+			if len(reader.filled) != tc.wantFilled {
+				t.Fatalf("flight read filled %v, want %d rows", reader.filled, tc.wantFilled)
+			}
+			if tc.wantFilled > 0 && got.Rows[0].StartDate != "2026-10-03" {
+				t.Errorf("row = %+v, want the filled StartDate on the returned row", got.Rows[0])
+			}
+		})
 	}
 }

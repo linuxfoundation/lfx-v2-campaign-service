@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"log/slog"
 	"net/http"
+	"sync/atomic"
 	"time"
 
 	"golang.org/x/sync/errgroup"
@@ -74,6 +75,8 @@ func (c *Client) ReadCampaignFlights(ctx context.Context, campaignIDs []string) 
 	defer cancel()
 
 	results := make([]*CampaignFlight, len(campaignIDs))
+	var failed atomic.Int32
+	var firstErr atomic.Value
 	g, gctx := errgroup.WithContext(rctx)
 	g.SetLimit(monitorFlightConcurrency)
 	for i, id := range campaignIDs {
@@ -84,8 +87,8 @@ func (c *Client) ReadCampaignFlights(ctx context.Context, campaignIDs []string) 
 			f, err := c.readCampaignFlight(gctx, id)
 			if err != nil {
 				// Never returned to the group: one campaign's failure must not cancel the others.
-				slog.WarnContext(ctx, "microsoft-ads monitor flight read failed; dates left absent",
-					"campaign_id", id, "error", err)
+				failed.Add(1)
+				firstErr.CompareAndSwap(nil, err.Error())
 				return nil
 			}
 			results[i] = &f
@@ -97,6 +100,12 @@ func (c *Client) ReadCampaignFlights(ctx context.Context, campaignIDs []string) 
 		if f != nil {
 			out[campaignIDs[i]] = *f
 		}
+	}
+	// One line per read, not per campaign, so a partial read (a slow account running out of
+	// budget) is visible as "read N of M" rather than as a burst of warnings.
+	if n := failed.Load(); n > 0 {
+		slog.WarnContext(ctx, "microsoft-ads monitor flight read incomplete; the rest keep empty dates",
+			"read", len(out), "requested", len(campaignIDs), "failed", n, "first_error", firstErr.Load())
 	}
 	return out
 }

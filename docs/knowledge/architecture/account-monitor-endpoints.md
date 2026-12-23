@@ -1330,10 +1330,12 @@ So the read is split, and the state between requests is saved:
 - **Rules.** `rules.EvaluateMicrosoftMonitor`, on the shared ladder/rank/unknown-row helpers.
   Daily budgets only (v13 has no lifetime budget), so pacing follows Google's daily model (#789,
   #1122): the days of the saved report's window the campaign ran, from its flight. The v13
-  Campaign has no dates, so `ListAccountCampaigns` reads each pacable campaign's ad groups
+  Campaign has no dates, so the dispatcher's `FillAccountCampaignFlights`
+  (`service.AccountFlightReader`) reads each pacable campaign's ad groups
   (`AdGroups/QueryByCampaignId`, `ReadCampaignFlights`): earliest start, latest end, open-ended
-  when any ad group is. Fail-soft, bounded (4 s, 4 at a time), and skipped for Paused,
-  shared-budget and unreadable-budget rows; a row with no dates paces the whole window. A Paused
+  when any ad group is. The orchestrator calls it last, on the rows the response returns, and
+  only when a finished report exists. Fail-soft, bounded (4 s, 4 at a time), and skipped for
+  Paused, shared-budget and FetchFailed rows; a row with no dates paces the whole window. A Paused
   campaign reads unknown and raises no item. A
   shared-budget campaign arrives with `PacingUnknown` and is neither paced nor called a
   placeholder budget. Microsoft-specific HIGH findings: `Suspended`, and `BudgetPaused` /
