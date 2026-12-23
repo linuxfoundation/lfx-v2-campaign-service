@@ -975,8 +975,10 @@ create's geography rules (`NormalizeSubCountryGeoTargets`, `NormalizeTargetingEx
 the update's field names. `ReplaceAdGroupTargetingMembers(ctx, adGroupID, base, set)` sends ONE
 whole-targeting PATCH of `/ad_groups/{id}` with the named members replaced, an empty one left out, and
 every other member byte for byte (`requestNoThrottleRetry`: a 429 is not retried); a 2xx echo that
-`identityjson.Check` refuses (a duplicated or case-folded key), or that names another ad group or
-account or a member other than the one sent, is unconfirmed. `StringMember`,
+`identityjson.Check` refuses (a duplicated or case-folded key — checked on the raw body BEFORE the
+absent/null-`data` fast path since #910, so `{"data":{...},"data":null}` cannot pass as a bare
+acknowledgement), or that names another ad group or account or a member other than the one sent, is
+unconfirmed; a single absent or null `data` is a bare acknowledgement the dispatcher's re-read confirms. `StringMember`,
 `FingerprintExceptMembers` and `SameMemberValues` (communities and geolocations ignoring case, interest
 ids exactly) serve the dispatcher's plan and confirming re-read. UNVERIFIED: that Reddit reads these
 members back in the form written and clears a member left out; no live write has run, so the

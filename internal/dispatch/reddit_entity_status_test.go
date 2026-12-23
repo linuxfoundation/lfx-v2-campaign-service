@@ -264,3 +264,33 @@ func TestRedditToggleStatus_ActivateRefusesAHeldEntityThatIsActive(t *testing.T)
 		})
 	}
 }
+
+// #910: a connection account id that cannot address a request is the connection's fault, so the
+// per-entity lever, the held read before a campaign resume and the entity list each refuse with
+// ErrConnectionNotUsable before any request, and nothing is written.
+func TestRedditEntityReads_UnaddressableAccountIsTheConnections(t *testing.T) {
+	stub := &redditEntityStub{}
+	api := httptest.NewServer(stub.handler())
+	t.Cleanup(api.Close)
+	conn := activeRedditConn(goodRedditCreds)
+	conn.AccountID = "t2/acct"
+	d := NewRedditDispatcher(fakeConnReader{conn: conn}, identityEncryptor{},
+		reddit.WithBaseURL(api.URL+"/api/v3"), reddit.WithTokenURL("http://127.0.0.1:0/token"))
+	row := func(extra string) *model.Campaign {
+		r := splitRedditRow(extra)
+		r.Result = []byte(strings.Replace(string(r.Result), `"accountId":"t2_acct"`, `"accountId":"t2/acct"`, 1))
+		return r
+	}
+	ctx := context.Background()
+	_, toggleErr := d.ToggleRedditEntityStatus(ctx, "proj", model.ProviderRedditAds, row(""), model.RedditEntityAdGroup, "ag1", "PAUSED", nil)
+	heldErr := d.ToggleStatus(ctx, "proj", model.ProviderRedditAds, row(`,"userPausedAdGroupIds":["ag2"]`), model.CampaignRunActive)
+	_, listErr := d.ListRedditCampaignEntities(ctx, "proj", model.ProviderRedditAds, row(""))
+	for name, err := range map[string]error{"entity toggle": toggleErr, "held read": heldErr, "entity list": listErr} {
+		if !errors.Is(err, domain.ErrConnectionNotUsable) || !errors.Is(err, reddit.ErrInvalidAccountID) {
+			t.Errorf("%s: want ErrConnectionNotUsable wrapping ErrInvalidAccountID, got %v", name, err)
+		}
+	}
+	if patches, gets := stub.snapshot(); len(patches) != 0 || gets != 0 {
+		t.Fatalf("an unaddressable account still reached Reddit: patches %v, gets %d", patches, gets)
+	}
+}

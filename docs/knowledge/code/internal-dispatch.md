@@ -6596,10 +6596,13 @@ ad group (`redditAdGroups`; none → 409, adopted), addressable ids. Communities
 subreddit ad group of a split create (#804) or an untyped single ad group (`redditAudienceAdGroups`;
 none → 409); geolocations and exclusions to every recorded ad group. Campaign-state refusals are
 `unwritableTargetingError` (409 with a service-authored reason, so the service never answers with
-LinkedIn's wording). It reads the campaign (`GetCampaignSettings`: absent → 404, status unreported or
-ARCHIVED/DELETED → 409), resolves communities and interests behind `REDDIT_TARGETING_RESOLUTION_ENABLED`
+LinkedIn's wording). It reads the campaign (`GetCampaignSettings`: absent → 404; the status switch is closed, as the
+campaign lookup's and the end-date lever's are, #910: only exactly ACTIVE or PAUSED goes through, and
+ARCHIVED/DELETED, unreported, blank or unrecognised → 409), resolves communities and interests behind `REDDIT_TARGETING_RESOLUTION_ENABLED`
 and validates sub-country ids (`ValidateGeolocations`) as at create (a value Reddit does not offer →
-400), then takes the per-ad-group targeting locks the keyword levers use (`lockRedditTargeting`, in id
+400; `redditTargetingFieldNames` renames the refusal's create-path field — `redditConfig.subreddits`,
+`interests`, `subCountryGeoTargets`, `excludedSubCountryGeoTargets` — to the PATCH body's
+`reddit_targeting.*` member, #910), then takes the per-ad-group targeting locks the keyword levers use (`lockRedditTargeting`, in id
 order; in progress → 409) and reads every touched ad group (`GetAdGroupTargeting`: present, under this
 campaign, legible). Communities on a single ad group that targets none, or a community in its
 `excluded_communities`, are refused; the final geography passes `reddit.CheckGeoPair`. Members an ad
@@ -6609,7 +6612,9 @@ proved, written members as sent, every other member's fingerprint unchanged). Th
 4xx → 400, else 503 not modified); any failure after a write applied is `unconfirmedTargetingWriteError`
 ("partially applied"), and an unconfirmed outcome keeps the locks for the cooldown. On success the
 snapshot's `subreddits`, `interests`, `geoTargets`/`subCountryGeoTargets` and
-`excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent. The readback is #912's
+`excludedGeoTargets`/`excludedSubCountryGeoTargets` record what was sent; a snapshot that is missing or
+not an object starts from an empty object (as `linkedinTargetingSnapshot` does, #910), so a confirmed
+update is never left unrecorded. The readback is #912's
 `ReadTargeting`, below.
 
 **Reddit targeting readback (#912).** `reddit_targeting_read.go` makes `RedditDispatcher` a
@@ -6627,7 +6632,8 @@ group, with `GeolocationsDiffer`/`ExcludedGeolocationsDiffer` when the ad groups
 unchanged to its reason (`redditTargetingNotEditable`): no audience ad group, an audience ad group
 with no community, a community also in `excluded_communities`, `NormalizeTargetingUpdate` or the
 create gates (`redditTargetingUpdateGates`), or `reddit.CheckGeoPair` against each ad group's other
-geography member; an ARCHIVED/DELETED or status-less campaign makes every member not editable.
+geography member; any campaign status but exactly ACTIVE or PAUSED (ARCHIVED, DELETED, omitted,
+blank or unrecognised, #910) makes every member not editable, with the update's reason.
 `Editable` is true when any member is.
 
 **LinkedIn end-date update lever (#873, brief row L20).** `linkedin_schedule_update.go` makes
@@ -6650,7 +6656,8 @@ an adopted row records none → 409), addressable ids, and a calendar `end_date`
 (`reddit.ScheduleEndTime`, 00:00 UTC of the day as at create). It reads the campaign
 (`GetCampaignSettings`) and EVERY recorded ad group (`GetAdGroupSchedule`, each reported under this
 campaign). An end every entity already has is recorded with no write (retry reconciles). Otherwise
-`redditScheduleGuards`: status reported and not ARCHIVED/DELETED, not ended, the end in the future and
+`redditScheduleGuards`: status reported and ACTIVE or PAUSED (a closed switch since #910: ARCHIVED,
+DELETED, blank or unrecognised → 409, as the campaign lookup's switch is), not ended, the end in the future and
 after the start (400), CBO on, and for a longer flight a recognized `goal_type` (unreported or other
 than LIFETIME_SPEND/DAILY_SPEND → 409) and, for LIFETIME_SPEND, a reported positive `goal_value` (else
 409) held to `ValidateBudgetFloor`'s $5 a day (400); a shorter flight skips the budget checks. A later end PATCHes the campaign then each ad group, an earlier end the ad groups
@@ -6817,15 +6824,19 @@ status are checked (`ErrRedditEntityInvalid`); the id must be one the row RECORD
 (`verifyRedditAccountMatch`); then the entity is read (`GetAdGroupStatus` / `GetAdStatus`) and must
 be under the connection's account (`ErrCampaignAccountMismatch`), this campaign and, for an ad, the
 ad group the row records it in (`ErrRedditEntityNotInCampaign`). ARCHIVED/DELETED is
-`ErrRedditEntityUnwritable`; an unknown status is a plain error. A matching status is
+`ErrRedditEntityUnwritable`; an unknown status is a plain error. A connection account id that cannot
+address a request (`reddit.ErrInvalidAccountID`) is mapped by `redditEntityReadAccountUnusable` to
+`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A matching status is
 `ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
 the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`.
 
 `ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's
 `userPausedAdGroupIds` / `userPausedAdIds` that are still recorded children, `verifyRedditHeldPaused`
 reads each (PAUSED, ARCHIVED or DELETED may be held; ACTIVE is `ErrRedditHeldAdGroupActive` /
-`ErrRedditHeldAdActive`, 409; under another campaign `ErrRedditEntityNotInCampaign`, 409;
-anything else a plain error, 503; nothing written), and
+`ErrRedditHeldAdActive`, 409; under another campaign `ErrRedditEntityNotInCampaign`, 409 — the
+service advises recreating the campaign, since the entity lever refuses it too; an unaddressable
+connection account id `ErrConnectionNotUsable` via `redditEntityReadAccountUnusable`; anything else a
+plain error wrapping the read's (`%w`), 503; nothing written), and
 `ActivateCampaignTreeHolding` activates the rest. PAUSE cascades to every entity as before.
 
 ## Reddit ad creative change (`reddit_ad_creative.go`, cs#945)
@@ -6854,7 +6865,9 @@ under, and an ad on a row recording no ad group is left out. The row is decoded 
 recorded-ad, parent and deliberate-pause lookups (no per-entity re-decode), and planning stops at
 `maxRedditListedEntities` + 1 entries. An empty plan (an adopted row) returns an empty list with a
 reason and makes no request. At most `maxRedditListedEntities` (24) are listed and read
-(`Truncated`). Then provenance (`verifyRedditAccountMatch`) refuses the whole read, and
+(`Truncated`). Then provenance (`verifyRedditAccountMatch`) refuses the whole read, as does an entity
+read failing on an unaddressable connection account id (`redditEntityReadAccountUnusable`,
+`ErrConnectionNotUsable`, #910), and
 `readRedditListEntry` reads each entity with the levers' `readRedditEntityStatus` and never fails.
 Each verdict matches the lever's: an invalid recorded id, an expired deadline, a failed read, a
 response naming NO ad account (the lever's 503) or an unrecognised status is `unknown`; another ad

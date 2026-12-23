@@ -178,6 +178,39 @@ func TestReddit_WriteSchedule_SameEndReconcilesWithoutAWrite(t *testing.T) {
 	}
 }
 
+// The status rule is closed (#910): PAUSED is written like ACTIVE, and an unrecognised status
+// still reconciles an end Reddit already holds everywhere, because that runs before the rule.
+func TestReddit_WriteSchedule_StatusRuleIsClosedButKeepsTheNoOp(t *testing.T) {
+	t.Run("paused is written", func(t *testing.T) {
+		s := newRedditScheduleStub(t, redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["configured_status"] = "PAUSED" })), nil)
+		if err := writeRedditSchedule(s, redditSplitScheduleRow(), "2027-03-31"); err != nil {
+			t.Fatalf("WriteSchedule: %v", err)
+		}
+		if p := s.patchPaths(); len(p) != 3 {
+			t.Fatalf("PATCHes = %v, want 3", p)
+		}
+	})
+	t.Run("unrecognised status still reconciles", func(t *testing.T) {
+		end := redditSchedNewEndWire
+		gets := map[string]string{
+			redditSchedCampaignPath: redditSchedCampaign(func(c map[string]any) { c["end_time"] = end; c["configured_status"] = "PENDING_REVIEW" }),
+			redditSchedCommPath:     redditSchedAdGroup("t5_comm", "t3_c", end),
+			redditSchedKwPath:       redditSchedAdGroup("t5_kw", "t3_c", end),
+		}
+		s := newRedditScheduleStub(t, gets, nil)
+		row := redditSplitScheduleRow()
+		if err := writeRedditSchedule(s, row, "2027-03-31"); err != nil {
+			t.Fatalf("WriteSchedule: %v", err)
+		}
+		if p := s.patchPaths(); len(p) != 0 {
+			t.Fatalf("no-op still wrote: %v", p)
+		}
+		if row.EndDate == nil {
+			t.Error("the end was not recorded")
+		}
+	})
+}
+
 func TestReddit_WriteSchedule_RetryAfterPartialWriteSkipsEntitiesAlreadyMoved(t *testing.T) {
 	gets := redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["end_time"] = redditSchedNewEndWire }))
 	s := newRedditScheduleStub(t, gets, nil)
@@ -208,6 +241,9 @@ func TestReddit_WriteSchedule_RefusalsBeforeAnyWrite(t *testing.T) {
 		{"negative lifetime budget for a longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["goal_value"] = -1_000_000 })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"lifetime budget unreported for a longer flight", redditSchedGets(redditSchedCampaign(func(c map[string]any) { delete(c, "goal_value") })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"archived", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["configured_status"] = "ARCHIVED" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"deleted", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["configured_status"] = "DELETED" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"status blank", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["configured_status"] = "" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"status unrecognised", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["configured_status"] = "PENDING_REVIEW" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"status unreported", redditSchedGets(redditSchedCampaign(func(c map[string]any) { delete(c, "configured_status") })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"ended", redditSchedGets(redditSchedCampaign(func(c map[string]any) { c["end_time"] = "2027-01-10T00:00:00+00:00" })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"start unreported", redditSchedGets(redditSchedCampaign(func(c map[string]any) { delete(c, "start_time") })), redditSplitScheduleRow, "2027-03-31", domain.ErrScheduleUnwritable},
