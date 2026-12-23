@@ -806,6 +806,15 @@ app:
     META_CONVERSIONS_METRICS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the extended Meta metrics read (#987): the
+    # Insights request also asks for reach, frequency and actions, reported as
+    # reach, frequency, landing_page_views and, for a campaign created with an
+    # instant form, leads. Off by default: the action types are from Meta's
+    # reference and have not been read against a live account. Any value other
+    # than "true" is treated as off.
+    META_EXTENDED_METRICS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to microsoftConfig.sitelinks and
     # microsoftConfig.callouts (#563), created at create time as sitelink and
     # callout ad extensions associated with the new Search campaign. Default
@@ -1346,6 +1355,15 @@ app:
     # refuses a target ROAS before anything upstream exists. Any value other
     # than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to manual CPC on a Display create (C9, #1006):
+    # googleAdsConfig.biddingStrategy "manual-cpc" with a REQUIRED cpcBid (or
+    # displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Off
+    # until a validateOnly probe accepts it; while off, Display refuses manual CPC and
+    # a bid before anything upstream exists. Any value other than "true" is treated
+    # as off, so a typo fails closed.
+    GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Google Ads demographic inputs not yet

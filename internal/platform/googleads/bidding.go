@@ -372,19 +372,21 @@ var videoBiddingStrategies = map[string]bool{
 // published support for them is not in doubt — a standard Display campaign takes the
 // portfolio strategies the Search channel takes, less the manual one.
 //
-// MANUAL CPC IS THE DELIBERATE OMISSION, and it is the one refusal in this package that
+// MANUAL CPC WAS THE DELIBERATE OMISSION, and it was the one refusal in this package that
 // is NOT a restatement of an upstream rule. Google accepts manualCpc on a Display
-// campaign. This client refuses it because its DISPLAY AD GROUP PAYLOAD CARRIES NO BID:
-// displayAdGroupCreate has no cpcBidMicros field, and the preflight refuses CPCBid on
-// every non-Search channel, so a manual-CPC Display campaign created from here would go
-// live bidding a number nobody supplied. That is the same shape of reasoning the campaign
+// campaign. This client refused it because its DISPLAY AD GROUP PAYLOAD CARRIED NO BID:
+// displayAdGroupCreate had no cpcBidMicros field, and the preflight refused CPCBid on
+// every non-Search channel, so a manual-CPC Display campaign created from here would have
+// gone live bidding a number nobody supplied. That is the same shape of reasoning the campaign
 // negative-keyword fence uses about Performance Max — Google accepts the thing; this
 // client does not create it — and it is stated as a client limitation rather than dressed
 // up as an upstream rule, because the two are not interchangeable and a reader widening
 // this set later needs to know which one they are arguing with.
 //
-// Closing it is an implementation question, not an API one: give the ad group a bid field
-// and admit manualCpc here. Until then it is a named gap.
+// C9 (#1006) closed it at create: the ad group now carries cpcBidMicros, and
+// displayBiddingStrategiesWithManualCPC admits manualCpc behind
+// GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED. This set, without it, is still what the flag-off
+// create and the live bid strategy change use.
 var displayBiddingStrategies = map[string]bool{
 	biddingMaximizeClicks:          true,
 	biddingMaximizeConversions:     true,
@@ -392,6 +394,14 @@ var displayBiddingStrategies = map[string]bool{
 	biddingMaximizeConversionValue: true,
 	biddingTargetROAS:              true,
 }
+
+// displayBiddingStrategiesWithManualCPC is displayBiddingStrategies plus manual CPC, the set a
+// Display CREATE takes while GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED is on (C9, #1006), now that
+// the Display ad group carries cpcBidMicros. NOT PROBED: the probe is listed on #1006. The live
+// bid strategy change keeps displayBiddingStrategies, because it would switch a campaign whose
+// ad groups may carry no bid.
+var displayBiddingStrategiesWithManualCPC = unionStrategies(displayBiddingStrategies,
+	map[string]bool{biddingManualCPC: true})
 
 // searchBiddingStrategies is the set this client will send on SEARCH — every strategy it
 // offers. Search is the channel the manual and the automated strategies were both designed
@@ -496,6 +506,9 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		allowed = videoBiddingStrategies
 	case campaignKindDisplay:
 		allowed = displayBiddingStrategies
+		if in.DisplayManualCPC {
+			allowed = displayBiddingStrategiesWithManualCPC
+		}
 	default:
 		allowed = searchBiddingStrategies
 	}
@@ -525,7 +538,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 			reason = "the set verified by validateOnly probes; " + roasNote + ", and an unverified strategy fails AFTER the budget is created"
 		}
 		if kind == campaignKindDisplay {
-			reason = "the automated strategies verified by a validateOnly probe; manual CPC is refused because this client's Display ad group carries no bid to send, not because Google refuses it"
+			reason = "the automated strategies verified by a validateOnly probe; manual CPC is off on this deployment (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED), not refused by Google"
+			if in.DisplayManualCPC {
+				reason = "the automated strategies verified by a validateOnly probe, and manual CPC, enabled on this deployment (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED) but not yet probed"
+			}
 		}
 		if !biddingSetIsLiveVerified(kind) {
 			reason = "a set read off Google's published documentation for this channel; this client has NOT yet verified it against the live API, and sending an unverified strategy fails AFTER the budget is created"
@@ -586,8 +602,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// forgiving: the operator who set a 2.50 ceiling and then switched the campaign to
 	// Maximize Conversions gets no signal at all that their ceiling stopped applying, and
 	// the readback reports a bid the campaign does not honour. The refusal costs nothing —
-	// a caller who wants their bid honoured names manual-cpc, which is also the default.
-	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups)) {
+	// a caller who wants their bid honoured names manual-cpc, which is also Search's default (on
+	// Display it is reachable only behind GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED, whose flag-off
+	// refusal of any bid comes earlier in the preflight).
+	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups) || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) {
 		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is ignored by the %q bidding strategy (Google keeps the ad-group bid but never bids it while the campaign bids automatically); omit the CPC bid, or use %q", strategy, biddingManualCPC)
 	}
 	// A KEYWORD's own bid (G8, #869) is refused for the same reason: Google stores a
@@ -645,6 +663,16 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 // strategy check that looked only at the campaign field would accept exactly the
 // multi-ad-group create whose per-group bids are the ones being silently ignored.
 func adGroupsCarryCPCBid(groups []AdGroupSpec) bool {
+	for _, g := range groups {
+		if g.CPCBid != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// displayAdGroupsCarryCPCBid is adGroupsCarryCPCBid for the Display ad group list (C9).
+func displayAdGroupsCarryCPCBid(groups []DisplayAdGroup) bool {
 	for _, g := range groups {
 		if g.CPCBid != 0 {
 			return true

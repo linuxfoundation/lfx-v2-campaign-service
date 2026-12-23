@@ -483,9 +483,10 @@ type googleAdsConfig struct {
 	// keeps Google Search only, as every caller before this field.
 	SearchPartners bool `json:"searchPartners"`
 	// CPCBid is an optional manual CPC bid for the ad group, in whole units of the ad
-	// ACCOUNT's currency (no FX conversion, same as Budget). Search only — no other
-	// channel here has a manual bidding strategy, and their ad-group payloads carry no
-	// bid field at all, so the value is REFUSED there rather than silently dropped.
+	// ACCOUNT's currency (no FX conversion, same as Budget). Search, and Display under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED (C9) — no other channel here
+	// has a manual bidding strategy, and their ad-group payloads carry no bid field at all,
+	// so the value is REFUSED there rather than silently dropped.
 	//
 	// 0 or absent means no bid is sent and Google's own derivation stands, which is
 	// what every campaign created before this field existed did. See
@@ -1078,6 +1079,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
+// Display create (C9). Read per call, like the gates above. See
+// constants.EnvGoogleAdsDisplayManualCPCEnabled.
+func googleAdsDisplayManualCPCEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayManualCPCEnabled) == "true"
+}
+
 // googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
 // googleAdsConfig.negativeKeywords on a Performance Max create (C7). Read per call, like the
 // gates above. See constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled.
@@ -1574,8 +1582,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		TargetROAS:      cfg.TargetROAS,
 		// The client refuses a Demand Gen target ROAS unless this is on (C8).
 		DemandGenTargetROAS: googleAdsDGTargetROASEnabled(),
-		ConversionActions:   cfg.ConversionActions,
-		EndDate:             cfg.EndDate,
+		// The client refuses manual CPC and a bid on Display unless this is on (C9).
+		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
+		ConversionActions: cfg.ConversionActions,
+		EndDate:           cfg.EndDate,
 		// Mapped verbatim once the gate above has passed; the channel, date and duration
 		// refusals are the client's preflight's (validateTotalBudget).
 		LifetimeBudget: cfg.LifetimeBudget,
@@ -2482,6 +2492,9 @@ type googleAdsDisplayAdGroupConfig struct {
 	// campaign-level list is (#972).
 	CombinedAudiences        []string `json:"combinedAudiences"`
 	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
+	// CPCBid is this group's manual CPC bid (C9), overriding googleAdsConfig.cpcBid; only under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED on. See googleads.DisplayAdGroup.
+	CPCBid float64 `json:"cpcBid"`
 }
 
 // googleAdsDisplayDemographicsConfig is googleAdsConfig.displayDemographics on the wire (#499).
@@ -2522,6 +2535,7 @@ func googleAdsDisplayAdGroups(in []googleAdsDisplayAdGroupConfig) []googleads.Di
 			UserInterests:            g.UserInterests,
 			CombinedAudiences:        g.CombinedAudiences,
 			ExcludedAudienceSegments: g.ExcludedAudienceSegments,
+			CPCBid:                   g.CPCBid,
 		}
 	}
 	return out

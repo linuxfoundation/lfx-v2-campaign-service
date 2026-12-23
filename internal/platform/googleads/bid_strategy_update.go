@@ -228,9 +228,11 @@ func campaignKindForChannel(channelType string) (string, bool) {
 	return "", false
 }
 
-// AllowedBidStrategies is the sorted set of strategies the create path sends on this channel
-// (advertising_channel_type), or nil for a channel it does not make. dgTargetROAS is
-// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED (C8), which adds target-roas on Demand Gen.
+// AllowedBidStrategies is the sorted set of strategies the live bid strategy change accepts on
+// this channel (advertising_channel_type), or nil for a channel it does not make. dgTargetROAS is
+// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED (C8), which adds target-roas on Demand Gen. On Display it
+// excludes manual CPC even where a create accepted it (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED,
+// C9), so a manual-CPC Display campaign's current strategy is not among them.
 func AllowedBidStrategies(channelType string, dgTargetROAS bool) []string {
 	kind, ok := campaignKindForChannel(channelType)
 	if !ok {

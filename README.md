@@ -679,6 +679,15 @@ openssl rand -base64 32
   anything else keeps the request and response as before. It needs
   `REDDIT_METRICS_ENABLED` as well. Read-only, but the fields have not been
   read against a live account. The chart sets it to `"false"`.
+- `META_EXTENDED_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the extended Meta metrics read (#987): the Insights request
+  also asks for `reach`, `frequency` and `actions`, and the metrics response
+  carries `reach`, `frequency`, `landing_page_views` and, for a campaign
+  created with an instant form, `leads` (on-Facebook leads). A value that
+  cannot be read is left out. Only the exact value `true` enables it; anything
+  else keeps the request and response as before. Read-only, but the action
+  types have not been read against a live account. The chart sets it to
+  `"false"`.
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Meta metrics read (#550): for a
   campaign this service created with the conversions objective, the Insights
@@ -1164,6 +1173,14 @@ openssl rand -base64 32
   strategy. Only the exact value `true` enables it; anything else keeps Demand
   Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `biddingStrategy: "manual-cpc"` on a Display create (C9,
+  #1006), with a required `cpcBid` (or `displayAdGroups[].cpcBid` per group)
+  sent as each ad group's `cpcBidMicros`. Only the exact value `true` enables
+  it; anything else keeps Display refusing manual CPC and a bid before the
+  budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
