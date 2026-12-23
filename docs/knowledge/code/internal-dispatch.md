@@ -2126,9 +2126,9 @@ classified. Nothing is written until every guard has passed.
   `bid_strategy == LOWEST_COST_WITH_BID_CAP`, `billing_event == LINK_CLICKS` AND
   `optimization_goal == LINK_CLICKS`, a legible `bid_amount`; else `ErrBidUnwritable`. A Meta bid
   cap is per optimization event and, billed on impressions, per 1,000 impressions, so only that
-  pairing is a max cost per click; `CLICKS` billing (any click) is refused too. **Every Meta
-  campaign this service creates is `LOWEST_COST_WITHOUT_CAP` billed on `IMPRESSIONS`**, so this
-  leg refuses them until an operator moves the ad set to a link-click bid cap. The amount is
+  pairing is a max cost per click; `CLICKS` billing (any click) is refused too. **A Meta
+  campaign created without manual bidding is `LOWEST_COST_WITHOUT_CAP` or `COST_CAP` billed on
+  `IMPRESSIONS`**, so this leg refuses it until an operator moves the ad set to a link-click bid cap. The amount is
   encoded AFTER the read by `ResolveBidMinorUnits` against the account's own currency (an
   unknown currency → `ErrBidUnwritable`; under one minor unit or over 1,000,000 →
   `ErrBidAmountRejected`); a missing account selection is `ErrAccountNotSelected` before any

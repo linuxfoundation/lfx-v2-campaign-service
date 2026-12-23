@@ -1016,6 +1016,13 @@ openssl rand -base64 32
   carrying either field is refused with a 400 before any job exists. The
   chart sets it to `"false"`; enable it per-environment in the ArgoCD
   overlay.
+- `META_COST_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.costCap` (#1038): the average cost per result to aim for,
+  in whole units of the ad account's currency, sent as the ad set's
+  `bid_strategy: COST_CAP` and `bid_amount`. Only the exact value `true`
+  enables it; anything else fails closed, and a create carrying the field is
+  refused with a 400 before any job exists. The chart sets it to `"false"`;
+  enable it per-environment in the ArgoCD overlay.
 - `META_BRAND_SAFETY_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.brandSafety` (#835): the ad set's
   `brand_safety_content_filter_levels` and `excluded_publisher_list_ids`,

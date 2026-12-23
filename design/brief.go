@@ -193,7 +193,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"each accept an optional `bidding` object, {\"strategy\": "+
 		"\"automatic\" | \"manual\", \"bidAmount\": number}. "+
 		"Omitted means automatic (Microsoft MaxClicks; "+
-		"Meta LOWEST_COST_WITHOUT_CAP; "+
+		"Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with metaConfig.costCap; "+
 		"Reddit BIDLESS; "+
 		"X AUTO). "+
 		"DEFAULT CHANGES: a Microsoft campaign created with no bidding and no cpcBid used to get Microsoft's "+
@@ -3501,6 +3501,11 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"behaviors, workPositions, cities, zips, excludedRegions, excludedCities or advantageAudience true), or either sent while " +
 			"META_SPECIAL_AD_CATEGORIES_ENABLED is not \"true\"; countries that leave out a targeted one, or a lookalike " +
 			"or other audience Meta does not allow for the category, fail the job before anything is created. " +
+			"So is a metaConfig.costCap (#1038: the average cost per result to aim for, in whole units of the ad " +
+			"account's currency, sent as the ad set's COST_CAP bid strategy) that is not a positive number, is " +
+			"not below the budget, is sent with manual bidding, an adSchedule or the awareness objective, or while " +
+			"META_COST_CAP_ENABLED is not \"true\"; one finer than the currency's minor unit fails the job before " +
+			"anything is created. " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
 			"STANDARD or STRICT, at most one per tier; excludedPublisherListIds, numeric Publisher Block List ids, " +
 			"at most 200), sent in the ad set's targeting, that breaks those rules or is sent while " +
@@ -4062,7 +4067,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"bid cap, Reddit MANUAL_BIDDING CPC on campaign and ad group, X MAX per link click, LinkedIn CPC " +
 			"with optimizationTargetType NONE and unitCost — so it can be re-bid here. One created with " +
 			"AUTOMATIC bidding (the default) is refused (409) until an operator moves it to a manual " +
-			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP, " +
+			"per-click bid in the platform's own UI: Microsoft MaxClicks, Meta LOWEST_COST_WITHOUT_CAP or COST_CAP, " +
 			"Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK. GOOGLE ADS, which `bidding` does not " +
 			"cover, is the exception: a SEARCH campaign this service creates " +
 			"defaults to MANUAL_CPC, so the guard is expected to pass there without any operator change — " +

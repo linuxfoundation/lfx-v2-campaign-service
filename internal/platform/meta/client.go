@@ -2865,8 +2865,8 @@ type CampaignInput struct {
 	HSToken        string
 	Variants       []AdVariant
 	// BidCap is the manual starting bid (LFXV2-2665), in whole units of the ad ACCOUNT's currency
-	// like Budget. ZERO means AUTOMATIC bidding: the ad set is created exactly as before, with
-	// bid_strategy LOWEST_COST_WITHOUT_CAP and billing_event IMPRESSIONS. A positive value creates
+	// like Budget. ZERO means Meta sets every bid: billing_event IMPRESSIONS, with bid_strategy
+	// LOWEST_COST_WITHOUT_CAP, or COST_CAP when CostCap is set. A positive value creates
 	// the ad set as a LINK-CLICK BID CAP — bid_strategy LOWEST_COST_WITH_BID_CAP, billing_event
 	// LINK_CLICKS, bid_amount in minor units — the one shape the bid lever reads as a max cost per
 	// click (AdSetBid.CPCBidCap; see bid_update.go for the cited reasoning). Only an objective that
@@ -2874,6 +2874,11 @@ type CampaignInput struct {
 	// of the currency's minor units, refused rather than rounded. Both are checked before the first
 	// mutating call.
 	BidCap float64
+	// CostCap (metaConfig.costCap, #1038) creates the ad set with bid_strategy COST_CAP and this
+	// average cost per result, in whole units of the ad ACCOUNT's currency. Nil sends nothing.
+	// Refused before any request by CheckCostCap, and before the first write when it is finer than
+	// the currency's minor unit. A reused ad set keeps its own bidding, as for BidCap.
+	CostCap *float64
 	// CallToAction is the button on every variant's ad (metaConfig.callToAction, #550): one of
 	// NormalizeCallToAction's allow-list, empty meaning DefaultCallToAction (LEARN_MORE, the only
 	// button before #550). Refused before any request when not in the list.
@@ -3380,6 +3385,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, err
 		}
 	}
+	// The cost cap (#1038), before any request.
+	if err := CheckCostCap(in.CostCap, objective, in.BidCap != 0, in.AdSchedule != nil, in.Budget); err != nil {
+		return nil, err
+	}
 	brandSafety, err := NormalizeBrandSafety(in.BrandSafety)
 	if err != nil {
 		return nil, err
@@ -3626,6 +3635,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	var spendCapMinor int64
 	if in.SpendCap != nil {
 		if spendCapMinor, err = spendCapMinorUnits(*in.SpendCap, offset, acct.Currency); err != nil {
+			return nil, err
+		}
+	}
+	var costCapMinor int64
+	if in.CostCap != nil {
+		if costCapMinor, err = costCapMinorUnits(*in.CostCap, offset); err != nil {
 			return nil, err
 		}
 	}
@@ -3968,6 +3983,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		adSetBody["bid_strategy"] = BidStrategyBidCap
 		adSetBody["billing_event"] = BillingEventLinkClicks
 		adSetBody["bid_amount"] = bidCapMinor
+	}
+	// A cost cap (#1038): the average cost per result to aim for, billed on impressions like
+	// automatic bidding (see BidStrategyCostCap). Never beside a bid cap (CheckCostCap).
+	if costCapMinor > 0 {
+		adSetBody["bid_strategy"] = BidStrategyCostCap
+		adSetBody["bid_amount"] = costCapMinor
 	}
 
 	// Reconcile the ad set by name too, same rationale as the campaign lookup above:

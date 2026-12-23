@@ -476,7 +476,7 @@ billing_events, the bid amount is for each occurrence, and has a minimum value 1
 AND `billing_event == LINK_CLICKS` AND `optimization_goal == LINK_CLICKS` (`AdSetBid.CPCBidCap`).
 An impression-billed cap is a CPM, `CLICKS` billing is any click rather than a link click,
 `COST_CAP` is a target average. **An AUTOMATIC create sends `billing_event: IMPRESSIONS` and
-`bid_strategy: LOWEST_COST_WITHOUT_CAP`**, which is refused (409) until an operator moves its ad
+`bid_strategy: LOWEST_COST_WITHOUT_CAP`** (`COST_CAP` with a cost cap, #1038), which is refused (409) until an operator moves its ad
 set to a link-click bid cap; a MANUAL create (`CampaignInput.BidCap`, below) produces the bid cap
 this write accepts.
 
@@ -1073,8 +1073,8 @@ distinct review reason keys and issue summaries (sorted, at most 10). Tests: `ad
 
 ## Create-time bidding (`CampaignInput.BidCap`, LFXV2-2665)
 
-`BidCap` zero is AUTOMATIC: the ad set is created exactly as before (`LOWEST_COST_WITHOUT_CAP`,
-`billing_event` `IMPRESSIONS`, no `bid_amount`). A positive `BidCap` is MANUAL: the ad set is
+`BidCap` zero is AUTOMATIC: `billing_event` `IMPRESSIONS` with `LOWEST_COST_WITHOUT_CAP` and no
+`bid_amount`, or `COST_CAP` when `CostCap` is set (see Cost cap below). A positive `BidCap` is MANUAL: the ad set is
 created as a link-click bid cap — `bid_strategy` `LOWEST_COST_WITH_BID_CAP`, `billing_event`
 `LINK_CLICKS`, `bid_amount` in minor units — the one shape `AdSetBid.CPCBidCap` (and so the bid
 lever) reads as a max CPC. Both checks run before the first mutating call: the objective must
@@ -1140,6 +1140,20 @@ ad account is shared by every foundation.
 `buildPlacementTargeting` send no `publisher_platforms` or positions: Meta then considers all of its
 default ones. `CheckAutomaticPlacements` refuses it beside a chosen placement, on or off. It counts as
 Instagram (`UsesInstagram`), so `instagramUserId` is still sent.
+
+## Cost cap (`cost_cap.go`, #1038)
+
+`CampaignInput.CostCap` (whole account-currency units) creates the ad set with `bid_strategy:
+COST_CAP` and `bid_amount` in minor units, still billed on `IMPRESSIONS`. Meta aims for that
+AVERAGE cost per result; it is not a maximum bid, so `CPCBidCap` is false and the bid lever refuses
+the ad set, and the campaign row records `automatic`. `CheckCostCap` refuses, before any request, an
+amount not above zero, over 1,000,000 or not below the budget, and one beside a manual bid, an ad
+schedule (Meta requires standard pacing; a schedule sends `day_parting`) or the awareness objective
+(reach is not on Meta's list of compatible objectives). `costCapMinorUnits` refuses one finer than
+the currency's minor unit after the account read and before the first write. Meta does not document
+which optimization goals are compatible, nor a budget minimum, so a paused live create must confirm
+each objective before the flag is turned on. Minimum ROAS is not built: it needs the `VALUE` goal,
+purchase values from the pixel and an eligible account.
 
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 
