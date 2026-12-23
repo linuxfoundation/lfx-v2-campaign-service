@@ -91,6 +91,8 @@ type Client struct {
 	UpdateGoogleSearchThemesEndpoint         goa.Endpoint
 	GetGoogleAdSchedulesEndpoint             goa.Endpoint
 	UpdateGoogleAdSchedulesEndpoint          goa.Endpoint
+	GetGoogleAdTextEndpoint                  goa.Endpoint
+	UpdateGoogleAdTextEndpoint               goa.Endpoint
 	GetCampaignConversionsByActionEndpoint   goa.Endpoint
 	GetCampaignResultsByChannelEndpoint      goa.Endpoint
 	GetCampaignAssetResultsEndpoint          goa.Endpoint
@@ -103,7 +105,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, getGoogleLocations, updateGoogleLocations, getGoogleCampaignAssets, updateGoogleCampaignAssets, getGoogleSearchThemes, updateGoogleSearchThemes, getGoogleAdSchedules, updateGoogleAdSchedules, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getCampaignRecommendations, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, getGoogleLocations, updateGoogleLocations, getGoogleCampaignAssets, updateGoogleCampaignAssets, getGoogleSearchThemes, updateGoogleSearchThemes, getGoogleAdSchedules, updateGoogleAdSchedules, getGoogleAdText, updateGoogleAdText, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getCampaignRecommendations, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
 	return &Client{
 		CreateBriefEndpoint:                      createBrief,
 		FindBriefEndpoint:                        findBrief,
@@ -181,6 +183,8 @@ func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, dele
 		UpdateGoogleSearchThemesEndpoint:         updateGoogleSearchThemes,
 		GetGoogleAdSchedulesEndpoint:             getGoogleAdSchedules,
 		UpdateGoogleAdSchedulesEndpoint:          updateGoogleAdSchedules,
+		GetGoogleAdTextEndpoint:                  getGoogleAdText,
+		UpdateGoogleAdTextEndpoint:               updateGoogleAdText,
 		GetCampaignConversionsByActionEndpoint:   getCampaignConversionsByAction,
 		GetCampaignResultsByChannelEndpoint:      getCampaignResultsByChannel,
 		GetCampaignAssetResultsEndpoint:          getCampaignAssetResults,
@@ -1764,6 +1768,46 @@ func (c *Client) UpdateGoogleAdSchedules(ctx context.Context, p *UpdateGoogleAdS
 		return
 	}
 	return ires.(*GoogleAdSchedules), nil
+}
+
+// GetGoogleAdText calls the "get-google-ad-text" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetGoogleAdText may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleAdText(ctx context.Context, p *GetGoogleAdTextPayload) (res *GoogleAdText, err error) {
+	var ires any
+	ires, err = c.GetGoogleAdTextEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleAdText), nil
+}
+
+// UpdateGoogleAdText calls the "update-google-ad-text" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// UpdateGoogleAdText may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) UpdateGoogleAdText(ctx context.Context, p *UpdateGoogleAdTextPayload) (res *GoogleAdText, err error) {
+	var ires any
+	ires, err = c.UpdateGoogleAdTextEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleAdText), nil
 }
 
 // GetCampaignConversionsByAction calls the

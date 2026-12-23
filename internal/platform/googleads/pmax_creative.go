@@ -897,6 +897,11 @@ type googleAdsMutateOperation struct {
 	// CampaignAssetOperation is MutateOperation's campaign_asset_operation arm, sent with
 	// AssetOperation by the Search campaign assets (#477).
 	CampaignAssetOperation *mutateOperation `json:"campaignAssetOperation,omitempty"`
+	// AssetSetOperation, AssetSetAssetOperation and CampaignAssetSetOperation carry the
+	// Performance Max page feed's set, its links and the campaign link (C11, #1092).
+	AssetSetOperation         *mutateOperation `json:"assetSetOperation,omitempty"`
+	AssetSetAssetOperation    *mutateOperation `json:"assetSetAssetOperation,omitempty"`
+	CampaignAssetSetOperation *mutateOperation `json:"campaignAssetSetOperation,omitempty"`
 }
 
 // googleAdsMutateResponse is the (subset of the) GoogleAdsService.Mutate response consumed
@@ -910,6 +915,9 @@ type googleAdsMutateResponse struct {
 		AssetResult            *resourceNameResult `json:"assetResult"`
 		AdGroupAdResult        *resourceNameResult `json:"adGroupAdResult"`
 		CampaignAssetResult    *resourceNameResult `json:"campaignAssetResult"`
+		AssetSetResult         *resourceNameResult `json:"assetSetResult"`
+		AssetSetAssetResult    *resourceNameResult `json:"assetSetAssetResult"`
+		CampaignAssetSetResult *resourceNameResult `json:"campaignAssetSetResult"`
 	} `json:"mutateOperationResponses"`
 }
 

@@ -1470,6 +1470,12 @@ non-empty list is refused while it is off. On, the entries map verbatim to
 `sharedAccountUngatedFields`. The snapshot keeps each entry and its match but none of its url, since a bare path can carry a token. `PreflightCreate` also refuses a non-list value or a non-object entry.
 `googleads_pmax_url_exclusions_test.go` pins both.
 
+`GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (C11 part 2, #1092; `googleAdsPMaxPageFeedsEnabled`) gates
+`performanceMaxPageFeed` the same way, in `Dispatch` and `PreflightCreate`, which also refuses a
+feed that is not an object with a list of page objects. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The snapshot keeps each page's labels but none of its url.
+`googleads_pmax_page_feed_test.go` pins both.
+
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the
@@ -6824,6 +6830,18 @@ schedule rules or a modifier on Demand Gen). No change sends nothing; otherwise 
 or the outcome is unconfirmed (503). The service holds the campaign's write claim across the read,
 mutate and re-read, and after an unconfirmed write keeps it for `unconfirmedLockCooldown`. Nothing is
 persisted.
+
+**Google Ads ad text change (C17 step 2, #1101).** `googleads_ad_text.go` makes `GoogleAdsDispatcher` a
+`service.GoogleAdTextReader` and `service.GoogleAdTextWriter`, with the ad schedule change's guards and
+order. `WriteGoogleAdText` refuses (400) while `GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED` is not exactly
+`"true"` or an id is not numeric; refuses (409) a campaign without creation evidence, REMOVED or with no
+reported status, an ad Google does not list under the named ad group of the campaign, a REMOVED ad or ad
+group, and any ad type other than responsive search, responsive display and Demand Gen multi-asset;
+reads the ad (`GetAdText`) and plans with `googleads.PlanAdTextChange` (400 for the create's text rules
+or a field the type lacks). No change sends nothing; otherwise one `UpdateAdText` and a re-read, which
+must show the changed fields as planned or the outcome is unconfirmed (503). The service holds the
+campaign's write claim across the read, mutate and re-read, and after an unconfirmed write keeps it for
+`unconfirmedLockCooldown`. Nothing is persisted.
 
 ### Newsletter slot lines under the full rebuild
 

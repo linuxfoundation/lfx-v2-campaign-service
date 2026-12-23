@@ -548,6 +548,24 @@ type UpdateGoogleAdSchedulesRequestBody struct {
 	ClearAdSchedules bool `form:"clear_ad_schedules" json:"clear_ad_schedules" xml:"clear_ad_schedules"`
 }
 
+// UpdateGoogleAdTextRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP request body.
+type UpdateGoogleAdTextRequestBody struct {
+	// The full new list of headlines (short headlines on a responsive display ad).
+	Headlines []*GoogleAdTextLineRequestBody `form:"headlines,omitempty" json:"headlines,omitempty" xml:"headlines,omitempty"`
+	// The full new list of descriptions.
+	Descriptions []*GoogleAdTextLineRequestBody `form:"descriptions,omitempty" json:"descriptions,omitempty" xml:"descriptions,omitempty"`
+	// Responsive display ads only: the new long headline.
+	LongHeadline *string `form:"long_headline,omitempty" json:"long_headline,omitempty" xml:"long_headline,omitempty"`
+	// Responsive display and Demand Gen image ads only: the new business name.
+	BusinessName *string `form:"business_name,omitempty" json:"business_name,omitempty" xml:"business_name,omitempty"`
+	// Responsive search ads only: the new first display path; empty clears it.
+	Path1 *string `form:"path1,omitempty" json:"path1,omitempty" xml:"path1,omitempty"`
+	// Responsive search ads only: the new second display path; empty clears it.
+	Path2 *string `form:"path2,omitempty" json:"path2,omitempty" xml:"path2,omitempty"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -3059,6 +3077,102 @@ type UpdateGoogleAdSchedulesResponseBody struct {
 	// On a change, how many kept intervals had their bid modifier changed. 0 on a
 	// read and when nothing changed.
 	Updated *int `form:"updated,omitempty" json:"updated,omitempty" xml:"updated,omitempty"`
+}
+
+// GetGoogleAdTextResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body.
+type GetGoogleAdTextResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's ad group id
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// Google's ad id. A text change keeps it.
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// Google's ad type, verbatim
+	AdType *string `form:"ad_type,omitempty" json:"ad_type,omitempty" xml:"ad_type,omitempty"`
+	// The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// The ad group's status as Google reports it
+	AdGroupStatus *string `form:"ad_group_status,omitempty" json:"ad_group_status,omitempty" xml:"ad_group_status,omitempty"`
+	// Whether update-google-ad-text accepts this ad: the campaign was created here
+	// and is not removed, the ad and its ad group are not removed, and the ad is a
+	// responsive search, responsive display or Demand Gen image ad.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// The request fields this ad's type takes: headlines, descriptions and path1,
+	// path2 on a responsive search ad; headlines, long_headline, descriptions and
+	// business_name on a responsive display ad; headlines, descriptions and
+	// business_name on a Demand Gen image ad. Empty for any other type.
+	EditableFields []string `form:"editable_fields,omitempty" json:"editable_fields,omitempty" xml:"editable_fields,omitempty"`
+	// The ad's headlines, in Google's order (short headlines on a responsive
+	// display ad)
+	Headlines []*GoogleAdTextLineResponseBody `form:"headlines,omitempty" json:"headlines,omitempty" xml:"headlines,omitempty"`
+	// The ad's descriptions, in Google's order
+	Descriptions []*GoogleAdTextLineResponseBody `form:"descriptions,omitempty" json:"descriptions,omitempty" xml:"descriptions,omitempty"`
+	// Responsive display ads only: the long headline
+	LongHeadline *string `form:"long_headline,omitempty" json:"long_headline,omitempty" xml:"long_headline,omitempty"`
+	// Responsive display and Demand Gen image ads only: the business name
+	BusinessName *string `form:"business_name,omitempty" json:"business_name,omitempty" xml:"business_name,omitempty"`
+	// Responsive search ads only: the first display path segment
+	Path1 *string `form:"path1,omitempty" json:"path1,omitempty" xml:"path1,omitempty"`
+	// Responsive search ads only: the second display path segment
+	Path2 *string `form:"path2,omitempty" json:"path2,omitempty" xml:"path2,omitempty"`
+	// update-google-ad-text only: the request fields that were sent to Google.
+	// Empty when the ad already read as asked and NOTHING was sent.
+	UpdatedFields []string `form:"updated_fields,omitempty" json:"updated_fields,omitempty" xml:"updated_fields,omitempty"`
+	// update-google-ad-text only, when something was sent: Google reviews the
+	// changed text again before it serves.
+	Warning *string `form:"warning,omitempty" json:"warning,omitempty" xml:"warning,omitempty"`
+}
+
+// UpdateGoogleAdTextResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body.
+type UpdateGoogleAdTextResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Google's ad group id
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// Google's ad id. A text change keeps it.
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// Google's ad type, verbatim
+	AdType *string `form:"ad_type,omitempty" json:"ad_type,omitempty" xml:"ad_type,omitempty"`
+	// The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// The ad group's status as Google reports it
+	AdGroupStatus *string `form:"ad_group_status,omitempty" json:"ad_group_status,omitempty" xml:"ad_group_status,omitempty"`
+	// Whether update-google-ad-text accepts this ad: the campaign was created here
+	// and is not removed, the ad and its ad group are not removed, and the ad is a
+	// responsive search, responsive display or Demand Gen image ad.
+	Editable *bool `form:"editable,omitempty" json:"editable,omitempty" xml:"editable,omitempty"`
+	// The request fields this ad's type takes: headlines, descriptions and path1,
+	// path2 on a responsive search ad; headlines, long_headline, descriptions and
+	// business_name on a responsive display ad; headlines, descriptions and
+	// business_name on a Demand Gen image ad. Empty for any other type.
+	EditableFields []string `form:"editable_fields,omitempty" json:"editable_fields,omitempty" xml:"editable_fields,omitempty"`
+	// The ad's headlines, in Google's order (short headlines on a responsive
+	// display ad)
+	Headlines []*GoogleAdTextLineResponseBody `form:"headlines,omitempty" json:"headlines,omitempty" xml:"headlines,omitempty"`
+	// The ad's descriptions, in Google's order
+	Descriptions []*GoogleAdTextLineResponseBody `form:"descriptions,omitempty" json:"descriptions,omitempty" xml:"descriptions,omitempty"`
+	// Responsive display ads only: the long headline
+	LongHeadline *string `form:"long_headline,omitempty" json:"long_headline,omitempty" xml:"long_headline,omitempty"`
+	// Responsive display and Demand Gen image ads only: the business name
+	BusinessName *string `form:"business_name,omitempty" json:"business_name,omitempty" xml:"business_name,omitempty"`
+	// Responsive search ads only: the first display path segment
+	Path1 *string `form:"path1,omitempty" json:"path1,omitempty" xml:"path1,omitempty"`
+	// Responsive search ads only: the second display path segment
+	Path2 *string `form:"path2,omitempty" json:"path2,omitempty" xml:"path2,omitempty"`
+	// update-google-ad-text only: the request fields that were sent to Google.
+	// Empty when the ad already read as asked and NOTHING was sent.
+	UpdatedFields []string `form:"updated_fields,omitempty" json:"updated_fields,omitempty" xml:"updated_fields,omitempty"`
+	// update-google-ad-text only, when something was sent: Google reviews the
+	// changed text again before it serves.
+	Warning *string `form:"warning,omitempty" json:"warning,omitempty" xml:"warning,omitempty"`
 }
 
 // GetCampaignConversionsByActionResponseBody is the type of the
@@ -9661,6 +9775,152 @@ type UpdateGoogleAdSchedulesUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetGoogleAdTextBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body for the "BadRequest" error.
+type GetGoogleAdTextBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdTextConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body for the "Conflict" error.
+type GetGoogleAdTextConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetGoogleAdTextServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type GetGoogleAdTextServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdTextInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body for the "InternalServerError" error.
+type GetGoogleAdTextInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdTextNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body for the "NotFound" error.
+type GetGoogleAdTextNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdTextPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type GetGoogleAdTextPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetGoogleAdTextUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-ad-text" endpoint HTTP
+// response body for the "Unauthorized" error.
+type GetGoogleAdTextUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdTextBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body for the "BadRequest" error.
+type UpdateGoogleAdTextBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdTextConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body for the "Conflict" error.
+type UpdateGoogleAdTextConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateGoogleAdTextServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type UpdateGoogleAdTextServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdTextInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body for the "InternalServerError" error.
+type UpdateGoogleAdTextInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdTextNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body for the "NotFound" error.
+type UpdateGoogleAdTextNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdTextPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type UpdateGoogleAdTextPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// UpdateGoogleAdTextUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// HTTP response body for the "Unauthorized" error.
+type UpdateGoogleAdTextUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetCampaignConversionsByActionBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint HTTP response body for the
@@ -11679,6 +11939,16 @@ type GoogleAdScheduleIntervalResponseBody struct {
 	BidModifier *float64 `form:"bid_modifier,omitempty" json:"bid_modifier,omitempty" xml:"bid_modifier,omitempty"`
 }
 
+// GoogleAdTextLineResponseBody is used to define fields on response body types.
+type GoogleAdTextLineResponseBody struct {
+	// The line's text, trimmed. Widths are Google's display widths, where a
+	// double-width character counts twice.
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// Responsive search ads only: the position this line is fixed to. Absent means
+	// unpinned. Refused (400) on any other ad type.
+	PinnedField *string `form:"pinned_field,omitempty" json:"pinned_field,omitempty" xml:"pinned_field,omitempty"`
+}
+
 // ConversionActionRowResponseBody is used to define fields on response body
 // types.
 type ConversionActionRowResponseBody struct {
@@ -13172,6 +13442,16 @@ type GoogleAdScheduleIntervalRequestBody struct {
 	BidModifier *float64 `form:"bid_modifier,omitempty" json:"bid_modifier,omitempty" xml:"bid_modifier,omitempty"`
 }
 
+// GoogleAdTextLineRequestBody is used to define fields on request body types.
+type GoogleAdTextLineRequestBody struct {
+	// The line's text, trimmed. Widths are Google's display widths, where a
+	// double-width character counts twice.
+	Text string `form:"text" json:"text" xml:"text"`
+	// Responsive search ads only: the position this line is fixed to. Absent means
+	// unpinned. Refused (400) on any other ad type.
+	PinnedField *string `form:"pinned_field,omitempty" json:"pinned_field,omitempty" xml:"pinned_field,omitempty"`
+}
+
 // NewCreateBriefRequestBody builds the HTTP request body from the payload of
 // the "create-brief" endpoint of the "lfx-v2-campaign-service-briefs" service.
 func NewCreateBriefRequestBody(p *lfxv2campaignservicebriefs.CreateBriefPayload) *CreateBriefRequestBody {
@@ -13802,6 +14082,39 @@ func NewUpdateGoogleAdSchedulesRequestBody(p *lfxv2campaignservicebriefs.UpdateG
 		var zero bool
 		if body.ClearAdSchedules == zero {
 			body.ClearAdSchedules = false
+		}
+	}
+	return body
+}
+
+// NewUpdateGoogleAdTextRequestBody builds the HTTP request body from the
+// payload of the "update-google-ad-text" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleAdTextRequestBody(p *lfxv2campaignservicebriefs.UpdateGoogleAdTextPayload) *UpdateGoogleAdTextRequestBody {
+	body := &UpdateGoogleAdTextRequestBody{
+		LongHeadline: p.LongHeadline,
+		BusinessName: p.BusinessName,
+		Path1:        p.Path1,
+		Path2:        p.Path2,
+	}
+	if p.Headlines != nil {
+		body.Headlines = make([]*GoogleAdTextLineRequestBody, len(p.Headlines))
+		for i, val := range p.Headlines {
+			if val == nil {
+				body.Headlines[i] = nil
+				continue
+			}
+			body.Headlines[i] = marshalLfxv2campaignservicebriefsGoogleAdTextLineToGoogleAdTextLineRequestBody(val)
+		}
+	}
+	if p.Descriptions != nil {
+		body.Descriptions = make([]*GoogleAdTextLineRequestBody, len(p.Descriptions))
+		for i, val := range p.Descriptions {
+			if val == nil {
+				body.Descriptions[i] = nil
+				continue
+			}
+			body.Descriptions[i] = marshalLfxv2campaignservicebriefsGoogleAdTextLineToGoogleAdTextLineRequestBody(val)
 		}
 	}
 	return body
@@ -22678,6 +22991,260 @@ func NewUpdateGoogleAdSchedulesUnauthorized(body *UpdateGoogleAdSchedulesUnautho
 	return v
 }
 
+// NewGetGoogleAdTextGoogleAdTextOK builds a "lfx-v2-campaign-service-briefs"
+// service "get-google-ad-text" endpoint result from a HTTP "OK" response.
+func NewGetGoogleAdTextGoogleAdTextOK(body *GetGoogleAdTextResponseBody) *lfxv2campaignservicebriefs.GoogleAdText {
+	v := &lfxv2campaignservicebriefs.GoogleAdText{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		AdGroupID:          *body.AdGroupID,
+		AdID:               *body.AdID,
+		AdType:             *body.AdType,
+		Status:             *body.Status,
+		AdGroupStatus:      *body.AdGroupStatus,
+		Editable:           *body.Editable,
+		LongHeadline:       body.LongHeadline,
+		BusinessName:       body.BusinessName,
+		Path1:              body.Path1,
+		Path2:              body.Path2,
+		Warning:            body.Warning,
+	}
+	v.EditableFields = make([]string, len(body.EditableFields))
+	for i, val := range body.EditableFields {
+		v.EditableFields[i] = val
+	}
+	v.Headlines = make([]*lfxv2campaignservicebriefs.GoogleAdTextLine, len(body.Headlines))
+	for i, val := range body.Headlines {
+		if val == nil {
+			v.Headlines[i] = nil
+			continue
+		}
+		v.Headlines[i] = unmarshalGoogleAdTextLineResponseBodyToLfxv2campaignservicebriefsGoogleAdTextLine(val)
+	}
+	v.Descriptions = make([]*lfxv2campaignservicebriefs.GoogleAdTextLine, len(body.Descriptions))
+	for i, val := range body.Descriptions {
+		if val == nil {
+			v.Descriptions[i] = nil
+			continue
+		}
+		v.Descriptions[i] = unmarshalGoogleAdTextLineResponseBodyToLfxv2campaignservicebriefsGoogleAdTextLine(val)
+	}
+	v.UpdatedFields = make([]string, len(body.UpdatedFields))
+	for i, val := range body.UpdatedFields {
+		v.UpdatedFields[i] = val
+	}
+
+	return v
+}
+
+// NewGetGoogleAdTextBadRequest builds a lfx-v2-campaign-service-briefs service
+// get-google-ad-text endpoint BadRequest error.
+func NewGetGoogleAdTextBadRequest(body *GetGoogleAdTextBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdTextConflict builds a lfx-v2-campaign-service-briefs service
+// get-google-ad-text endpoint Conflict error.
+func NewGetGoogleAdTextConflict(body *GetGoogleAdTextConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdTextServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service get-google-ad-text endpoint ServiceUnavailable error.
+func NewGetGoogleAdTextServiceUnavailable(body *GetGoogleAdTextServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdTextInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-google-ad-text endpoint
+// InternalServerError error.
+func NewGetGoogleAdTextInternalServerError(body *GetGoogleAdTextInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdTextNotFound builds a lfx-v2-campaign-service-briefs service
+// get-google-ad-text endpoint NotFound error.
+func NewGetGoogleAdTextNotFound(body *GetGoogleAdTextNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdTextPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service get-google-ad-text endpoint PayloadTooLarge error.
+func NewGetGoogleAdTextPayloadTooLarge(body *GetGoogleAdTextPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetGoogleAdTextUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-google-ad-text endpoint Unauthorized error.
+func NewGetGoogleAdTextUnauthorized(body *GetGoogleAdTextUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewUpdateGoogleAdTextGoogleAdTextOK builds a
+// "lfx-v2-campaign-service-briefs" service "update-google-ad-text" endpoint
+// result from a HTTP "OK" response.
+func NewUpdateGoogleAdTextGoogleAdTextOK(body *UpdateGoogleAdTextResponseBody) *lfxv2campaignservicebriefs.GoogleAdText {
+	v := &lfxv2campaignservicebriefs.GoogleAdText{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		AdGroupID:          *body.AdGroupID,
+		AdID:               *body.AdID,
+		AdType:             *body.AdType,
+		Status:             *body.Status,
+		AdGroupStatus:      *body.AdGroupStatus,
+		Editable:           *body.Editable,
+		LongHeadline:       body.LongHeadline,
+		BusinessName:       body.BusinessName,
+		Path1:              body.Path1,
+		Path2:              body.Path2,
+		Warning:            body.Warning,
+	}
+	v.EditableFields = make([]string, len(body.EditableFields))
+	for i, val := range body.EditableFields {
+		v.EditableFields[i] = val
+	}
+	v.Headlines = make([]*lfxv2campaignservicebriefs.GoogleAdTextLine, len(body.Headlines))
+	for i, val := range body.Headlines {
+		if val == nil {
+			v.Headlines[i] = nil
+			continue
+		}
+		v.Headlines[i] = unmarshalGoogleAdTextLineResponseBodyToLfxv2campaignservicebriefsGoogleAdTextLine(val)
+	}
+	v.Descriptions = make([]*lfxv2campaignservicebriefs.GoogleAdTextLine, len(body.Descriptions))
+	for i, val := range body.Descriptions {
+		if val == nil {
+			v.Descriptions[i] = nil
+			continue
+		}
+		v.Descriptions[i] = unmarshalGoogleAdTextLineResponseBodyToLfxv2campaignservicebriefsGoogleAdTextLine(val)
+	}
+	v.UpdatedFields = make([]string, len(body.UpdatedFields))
+	for i, val := range body.UpdatedFields {
+		v.UpdatedFields[i] = val
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdTextBadRequest builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-text endpoint BadRequest error.
+func NewUpdateGoogleAdTextBadRequest(body *UpdateGoogleAdTextBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdTextConflict builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-text endpoint Conflict error.
+func NewUpdateGoogleAdTextConflict(body *UpdateGoogleAdTextConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdTextServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service update-google-ad-text endpoint
+// ServiceUnavailable error.
+func NewUpdateGoogleAdTextServiceUnavailable(body *UpdateGoogleAdTextServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdTextInternalServerError builds a
+// lfx-v2-campaign-service-briefs service update-google-ad-text endpoint
+// InternalServerError error.
+func NewUpdateGoogleAdTextInternalServerError(body *UpdateGoogleAdTextInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdTextNotFound builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-text endpoint NotFound error.
+func NewUpdateGoogleAdTextNotFound(body *UpdateGoogleAdTextNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdTextPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-text endpoint PayloadTooLarge error.
+func NewUpdateGoogleAdTextPayloadTooLarge(body *UpdateGoogleAdTextPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewUpdateGoogleAdTextUnauthorized builds a lfx-v2-campaign-service-briefs
+// service update-google-ad-text endpoint Unauthorized error.
+func NewUpdateGoogleAdTextUnauthorized(body *UpdateGoogleAdTextUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetCampaignConversionsByActionCampaignConversionsByActionOK builds a
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint result from a HTTP "OK"
@@ -26491,6 +27058,118 @@ func ValidateUpdateGoogleAdSchedulesResponseBody(body *UpdateGoogleAdSchedulesRe
 	for _, e := range body.AdSchedules {
 		if e != nil {
 			if err2 := validateGoogleAdScheduleIntervalResponseBody(e, "body.ad_schedules[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleAdTextResponseBody runs the validations defined on
+// GetGoogleAdTextResponseBody
+func ValidateGetGoogleAdTextResponseBody(body *GetGoogleAdTextResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.AdType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_type", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.AdGroupStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_status", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.EditableFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable_fields", "body"))
+	}
+	if body.Headlines == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headlines", "body"))
+	}
+	if body.Descriptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("descriptions", "body"))
+	}
+	if body.UpdatedFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated_fields", "body"))
+	}
+	for _, e := range body.Headlines {
+		if e != nil {
+			if err2 := validateGoogleAdTextLineResponseBody(e, "body.headlines[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Descriptions {
+		if e != nil {
+			if err2 := validateGoogleAdTextLineResponseBody(e, "body.descriptions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextResponseBody runs the validations defined on
+// UpdateGoogleAdTextResponseBody
+func ValidateUpdateGoogleAdTextResponseBody(body *UpdateGoogleAdTextResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.AdType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_type", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.AdGroupStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_status", "body"))
+	}
+	if body.Editable == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable", "body"))
+	}
+	if body.EditableFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("editable_fields", "body"))
+	}
+	if body.Headlines == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headlines", "body"))
+	}
+	if body.Descriptions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("descriptions", "body"))
+	}
+	if body.UpdatedFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("updated_fields", "body"))
+	}
+	for _, e := range body.Headlines {
+		if e != nil {
+			if err2 := validateGoogleAdTextLineResponseBody(e, "body.headlines[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	for _, e := range body.Descriptions {
+		if e != nil {
+			if err2 := validateGoogleAdTextLineResponseBody(e, "body.descriptions[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -34607,6 +35286,184 @@ func ValidateUpdateGoogleAdSchedulesUnauthorizedResponseBody(body *UpdateGoogleA
 	return
 }
 
+// ValidateGetGoogleAdTextBadRequestResponseBody runs the validations defined
+// on GetGoogleAdTextBadRequestResponseBody
+func ValidateGetGoogleAdTextBadRequestResponseBody(body *GetGoogleAdTextBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdTextConflictResponseBody runs the validations defined on
+// GetGoogleAdTextConflictResponseBody
+func ValidateGetGoogleAdTextConflictResponseBody(body *GetGoogleAdTextConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetGoogleAdTextServiceUnavailableResponseBody runs the validations
+// defined on GetGoogleAdTextServiceUnavailableResponseBody
+func ValidateGetGoogleAdTextServiceUnavailableResponseBody(body *GetGoogleAdTextServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdTextInternalServerErrorResponseBody runs the validations
+// defined on GetGoogleAdTextInternalServerErrorResponseBody
+func ValidateGetGoogleAdTextInternalServerErrorResponseBody(body *GetGoogleAdTextInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdTextNotFoundResponseBody runs the validations defined on
+// GetGoogleAdTextNotFoundResponseBody
+func ValidateGetGoogleAdTextNotFoundResponseBody(body *GetGoogleAdTextNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdTextPayloadTooLargeResponseBody runs the validations
+// defined on GetGoogleAdTextPayloadTooLargeResponseBody
+func ValidateGetGoogleAdTextPayloadTooLargeResponseBody(body *GetGoogleAdTextPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetGoogleAdTextUnauthorizedResponseBody runs the validations defined
+// on GetGoogleAdTextUnauthorizedResponseBody
+func ValidateGetGoogleAdTextUnauthorizedResponseBody(body *GetGoogleAdTextUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextBadRequestResponseBody runs the validations
+// defined on UpdateGoogleAdTextBadRequestResponseBody
+func ValidateUpdateGoogleAdTextBadRequestResponseBody(body *UpdateGoogleAdTextBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextConflictResponseBody runs the validations defined
+// on UpdateGoogleAdTextConflictResponseBody
+func ValidateUpdateGoogleAdTextConflictResponseBody(body *UpdateGoogleAdTextConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextServiceUnavailableResponseBody runs the
+// validations defined on UpdateGoogleAdTextServiceUnavailableResponseBody
+func ValidateUpdateGoogleAdTextServiceUnavailableResponseBody(body *UpdateGoogleAdTextServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextInternalServerErrorResponseBody runs the
+// validations defined on UpdateGoogleAdTextInternalServerErrorResponseBody
+func ValidateUpdateGoogleAdTextInternalServerErrorResponseBody(body *UpdateGoogleAdTextInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextNotFoundResponseBody runs the validations defined
+// on UpdateGoogleAdTextNotFoundResponseBody
+func ValidateUpdateGoogleAdTextNotFoundResponseBody(body *UpdateGoogleAdTextNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextPayloadTooLargeResponseBody runs the validations
+// defined on UpdateGoogleAdTextPayloadTooLargeResponseBody
+func ValidateUpdateGoogleAdTextPayloadTooLargeResponseBody(body *UpdateGoogleAdTextPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateUpdateGoogleAdTextUnauthorizedResponseBody runs the validations
+// defined on UpdateGoogleAdTextUnauthorizedResponseBody
+func ValidateUpdateGoogleAdTextUnauthorizedResponseBody(body *UpdateGoogleAdTextUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetCampaignConversionsByActionBadRequestResponseBody runs the
 // validations defined on GetCampaignConversionsByActionBadRequestResponseBody
 func ValidateGetCampaignConversionsByActionBadRequestResponseBody(body *GetCampaignConversionsByActionBadRequestResponseBody) (err error) {
@@ -38014,6 +38871,44 @@ func validateGoogleAdScheduleIntervalResponseBody(body *GoogleAdScheduleInterval
 	return
 }
 
+// ValidateGoogleAdTextLineResponseBody runs the validations defined on
+// google-ad-text-line
+func ValidateGoogleAdTextLineResponseBody(body *GoogleAdTextLineResponseBody) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	if body.Text != nil {
+		if utf8.RuneCountInString(*body.Text) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", *body.Text, utf8.RuneCountInString(*body.Text), 200, false))
+		}
+	}
+	if body.PinnedField != nil {
+		if !(*body.PinnedField == "HEADLINE_1" || *body.PinnedField == "HEADLINE_2" || *body.PinnedField == "HEADLINE_3" || *body.PinnedField == "DESCRIPTION_1" || *body.PinnedField == "DESCRIPTION_2") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.pinned_field", *body.PinnedField, []any{"HEADLINE_1", "HEADLINE_2", "HEADLINE_3", "DESCRIPTION_1", "DESCRIPTION_2"}))
+		}
+	}
+	return
+}
+
+// validateGoogleAdTextLineResponseBody checks google-ad-text-line and reports
+// errors using the path supplied by its caller
+func validateGoogleAdTextLineResponseBody(body *GoogleAdTextLineResponseBody, path string) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", path))
+	}
+	if body.Text != nil {
+		if utf8.RuneCountInString(*body.Text) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", *body.Text, utf8.RuneCountInString(*body.Text), 200, false))
+		}
+	}
+	if body.PinnedField != nil {
+		if !(*body.PinnedField == "HEADLINE_1" || *body.PinnedField == "HEADLINE_2" || *body.PinnedField == "HEADLINE_3" || *body.PinnedField == "DESCRIPTION_1" || *body.PinnedField == "DESCRIPTION_2") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".pinned_field", *body.PinnedField, []any{"HEADLINE_1", "HEADLINE_2", "HEADLINE_3", "DESCRIPTION_1", "DESCRIPTION_2"}))
+		}
+	}
+	return
+}
+
 // ValidateConversionActionRowResponseBody runs the validations defined on
 // conversion-action-row
 func ValidateConversionActionRowResponseBody(body *ConversionActionRowResponseBody) (err error) {
@@ -39275,6 +40170,34 @@ func validateGoogleAdScheduleIntervalRequestBody(body *GoogleAdScheduleIntervalR
 		}
 		if *body.BidModifier > 10 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".bid_modifier", *body.BidModifier, 10, false))
+		}
+	}
+	return
+}
+
+// ValidateGoogleAdTextLineRequestBody runs the validations defined on
+// google-ad-text-line
+func ValidateGoogleAdTextLineRequestBody(body *GoogleAdTextLineRequestBody) (err error) {
+	if utf8.RuneCountInString(body.Text) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.text", body.Text, utf8.RuneCountInString(body.Text), 200, false))
+	}
+	if body.PinnedField != nil {
+		if !(*body.PinnedField == "HEADLINE_1" || *body.PinnedField == "HEADLINE_2" || *body.PinnedField == "HEADLINE_3" || *body.PinnedField == "DESCRIPTION_1" || *body.PinnedField == "DESCRIPTION_2") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.pinned_field", *body.PinnedField, []any{"HEADLINE_1", "HEADLINE_2", "HEADLINE_3", "DESCRIPTION_1", "DESCRIPTION_2"}))
+		}
+	}
+	return
+}
+
+// validateGoogleAdTextLineRequestBody checks google-ad-text-line and reports
+// errors using the path supplied by its caller
+func validateGoogleAdTextLineRequestBody(body *GoogleAdTextLineRequestBody, path string) (err error) {
+	if utf8.RuneCountInString(body.Text) > 200 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".text", body.Text, utf8.RuneCountInString(body.Text), 200, false))
+	}
+	if body.PinnedField != nil {
+		if !(*body.PinnedField == "HEADLINE_1" || *body.PinnedField == "HEADLINE_2" || *body.PinnedField == "HEADLINE_3" || *body.PinnedField == "DESCRIPTION_1" || *body.PinnedField == "DESCRIPTION_2") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".pinned_field", *body.PinnedField, []any{"HEADLINE_1", "HEADLINE_2", "HEADLINE_3", "DESCRIPTION_1", "DESCRIPTION_2"}))
 		}
 	}
 	return

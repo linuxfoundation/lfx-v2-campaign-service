@@ -815,6 +815,12 @@ type googleAdsConfig struct {
 	// channel, expansion and value refusals are the client's preflight's
 	// (googleads.validatePerformanceMaxURLExclusions).
 	PerformanceMaxURLExclusions []googleAdsURLExclusionConfig `json:"performanceMaxUrlExclusions"`
+	// PerformanceMaxPageFeed is the Performance Max page feed (C11 part 2, #1092): {pages:
+	// [{url, labels?}]}. PMAX ONLY. Any non-empty pages list is refused unless
+	// GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED is "true" (googleAdsPMaxPageFeedsEnabled); the
+	// channel and value refusals are the client's preflight's
+	// (googleads.validatePerformanceMaxPageFeed).
+	PerformanceMaxPageFeed *googleAdsPageFeedConfig `json:"performanceMaxPageFeed"`
 	// DemandGenChannels names the channels the Demand Gen ad groups serve on (G14):
 	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY. Absent
 	// means all channels. DEMAND GEN ONLY. Any demandGenChannels list at all is refused unless
@@ -1144,6 +1150,35 @@ func googleAdsPMaxAgeExclusionsEnabled() bool {
 // on a Performance Max create (C11). Read per call. See constants.EnvGoogleAdsPMaxURLExclusionsEnabled.
 func googleAdsPMaxURLExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxURLExclusionsEnabled) == "true"
+}
+
+// googleAdsPMaxPageFeedsEnabled reports whether this deployment opted in to page feeds on a
+// Performance Max create (C11). Read per call. See constants.EnvGoogleAdsPMaxPageFeedsEnabled.
+func googleAdsPMaxPageFeedsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxPageFeedsEnabled) == "true"
+}
+
+// googleAdsPageFeedConfig is googleAdsConfig.performanceMaxPageFeed (C11, #1092).
+type googleAdsPageFeedConfig struct {
+	Pages []googleAdsPageFeedPageConfig `json:"pages"`
+}
+
+// googleAdsPageFeedPageConfig is one page of the feed.
+type googleAdsPageFeedPageConfig struct {
+	URL    string   `json:"url"`
+	Labels []string `json:"labels"`
+}
+
+// googleAdsPageFeedPages maps the feed's pages verbatim; every refusal is the client's.
+func googleAdsPageFeedPages(in *googleAdsPageFeedConfig) []googleads.PageFeedPage {
+	if in == nil || len(in.Pages) == 0 {
+		return nil
+	}
+	out := make([]googleads.PageFeedPage, len(in.Pages))
+	for i, p := range in.Pages {
+		out[i] = googleads.PageFeedPage{URL: p.URL, Labels: p.Labels}
+	}
+	return out
 }
 
 // googleAdsURLExclusionConfig is one googleAdsConfig.performanceMaxUrlExclusions entry (C11).
@@ -1531,6 +1566,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("performanceMaxUrlExclusions is",
 			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
 	}
+	// The page feed on Performance Max (C11 part 2), on the same terms: any non-empty pages
+	// list, on any channel.
+	if cfg.PerformanceMaxPageFeed != nil && len(cfg.PerformanceMaxPageFeed.Pages) > 0 && !googleAdsPMaxPageFeedsEnabled() {
+		return nil, googleAdsInputDisabled("performanceMaxPageFeed is",
+			constants.EnvGoogleAdsPMaxPageFeedsEnabled, "performanceMaxPageFeed")
+	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
 	// validation of the values.
@@ -1760,6 +1801,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// Mapped verbatim once the gate above has passed (C11); the channel, expansion and value
 		// refusals are the client's preflight's (validatePerformanceMaxURLExclusions).
 		PerformanceMaxURLExclusions: googleAdsURLExclusions(cfg.PerformanceMaxURLExclusions),
+		// Mapped verbatim once the gate above has passed (C11 part 2); the channel and value
+		// refusals are the client's preflight's (validatePerformanceMaxPageFeed).
+		PerformanceMaxPageFeed: googleAdsPageFeedPages(cfg.PerformanceMaxPageFeed),
 		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
 		// are the client's preflight's (validateFrequencyCap).
 		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),
@@ -2728,10 +2772,20 @@ func googleAdsSnapshotConfig(cfg googleAdsConfig) googleAdsConfig {
 		cfg.PerformanceMaxCreative == nil && cfg.DisplayCreative == nil &&
 		len(cfg.DisplayAdGroups) == 0 && cfg.SearchAssets == nil &&
 		cfg.TrackingURLTemplate == "" && cfg.FinalURLSuffix == "" && len(cfg.URLCustomParameters) == 0 &&
-		len(cfg.PerformanceMaxURLExclusions) == 0 {
+		len(cfg.PerformanceMaxURLExclusions) == 0 && cfg.PerformanceMaxPageFeed == nil {
 		return cfg
 	}
 	snapshot := cfg
+	// The page feed's URLs (C11 part 2) are kept out for the reason the URL exclusions are: the
+	// copy keeps each page and its labels, never its url.
+	if cfg.PerformanceMaxPageFeed != nil {
+		feed := googleAdsPageFeedConfig{Pages: make([]googleAdsPageFeedPageConfig, len(cfg.PerformanceMaxPageFeed.Pages))}
+		copy(feed.Pages, cfg.PerformanceMaxPageFeed.Pages)
+		for i := range feed.Pages {
+			feed.Pages[i].URL = snapshotURLExclusionRedacted
+		}
+		snapshot.PerformanceMaxPageFeed = &feed
+	}
 	// A URL exclusion (C11) is caller text whose path or query can hold a token, so the copy
 	// keeps none of its url; the full value still reaches Google from cfg.
 	if len(cfg.PerformanceMaxURLExclusions) > 0 {

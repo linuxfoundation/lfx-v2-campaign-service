@@ -321,6 +321,14 @@ type Client struct {
 	// update-google-ad-schedules endpoint.
 	UpdateGoogleAdSchedulesDoer goahttp.Doer
 
+	// GetGoogleAdText Doer is the HTTP client used to make requests to the
+	// get-google-ad-text endpoint.
+	GetGoogleAdTextDoer goahttp.Doer
+
+	// UpdateGoogleAdText Doer is the HTTP client used to make requests to the
+	// update-google-ad-text endpoint.
+	UpdateGoogleAdTextDoer goahttp.Doer
+
 	// GetCampaignConversionsByAction Doer is the HTTP client used to make requests
 	// to the get-campaign-conversions-by-action endpoint.
 	GetCampaignConversionsByActionDoer goahttp.Doer
@@ -450,6 +458,8 @@ func NewClient(
 		UpdateGoogleSearchThemesDoer:         doer,
 		GetGoogleAdSchedulesDoer:             doer,
 		UpdateGoogleAdSchedulesDoer:          doer,
+		GetGoogleAdTextDoer:                  doer,
+		UpdateGoogleAdTextDoer:               doer,
 		GetCampaignConversionsByActionDoer:   doer,
 		GetCampaignResultsByChannelDoer:      doer,
 		GetCampaignAssetResultsDoer:          doer,
@@ -2295,6 +2305,54 @@ func (c *Client) UpdateGoogleAdSchedules() goa.Endpoint {
 		resp, err := c.UpdateGoogleAdSchedulesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-ad-schedules", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetGoogleAdText returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-google-ad-text server.
+func (c *Client) GetGoogleAdText() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetGoogleAdTextRequest(c.encoder)
+		decodeResponse = DecodeGetGoogleAdTextResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetGoogleAdTextRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetGoogleAdTextDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// UpdateGoogleAdText returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service update-google-ad-text server.
+func (c *Client) UpdateGoogleAdText() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeUpdateGoogleAdTextRequest(c.encoder)
+		decodeResponse = DecodeUpdateGoogleAdTextResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildUpdateGoogleAdTextRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.UpdateGoogleAdTextDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
 		}
 		return decodeResponse(resp)
 	}

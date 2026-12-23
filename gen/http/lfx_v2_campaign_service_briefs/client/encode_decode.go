@@ -18080,6 +18080,453 @@ func DecodeUpdateGoogleAdSchedulesResponse(decoder func(*http.Response) goahttp.
 	}
 }
 
+// BuildGetGoogleAdTextRequest instantiates a HTTP request object with method
+// and path set to call the "lfx-v2-campaign-service-briefs" service
+// "get-google-ad-text" endpoint
+func (c *Client) BuildGetGoogleAdTextRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adGroupID  string
+		adID       string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleAdTextPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-ad-text", "*lfxv2campaignservicebriefs.GetGoogleAdTextPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adGroupID = p.AdGroupID
+		adID = p.AdID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: GetGoogleAdTextLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adGroupID, adID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "get-google-ad-text", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeGetGoogleAdTextRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs get-google-ad-text server.
+func EncodeGetGoogleAdTextRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.GetGoogleAdTextPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "get-google-ad-text", "*lfxv2campaignservicebriefs.GetGoogleAdTextPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeGetGoogleAdTextResponse returns a decoder for responses returned by
+// the lfx-v2-campaign-service-briefs get-google-ad-text endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeGetGoogleAdTextResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeGetGoogleAdTextResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body GetGoogleAdTextResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			res := NewGetGoogleAdTextGoogleAdTextOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body GetGoogleAdTextBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, NewGetGoogleAdTextBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body GetGoogleAdTextConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, NewGetGoogleAdTextConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body GetGoogleAdTextServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, NewGetGoogleAdTextServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body GetGoogleAdTextInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, NewGetGoogleAdTextInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body GetGoogleAdTextNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, NewGetGoogleAdTextNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body GetGoogleAdTextPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, NewGetGoogleAdTextPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body GetGoogleAdTextUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			err = ValidateGetGoogleAdTextUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, NewGetGoogleAdTextUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "get-google-ad-text", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "get-google-ad-text", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildUpdateGoogleAdTextRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "update-google-ad-text" endpoint
+func (c *Client) BuildUpdateGoogleAdTextRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adGroupID  string
+		adID       string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleAdTextPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-ad-text", "*lfxv2campaignservicebriefs.UpdateGoogleAdTextPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adGroupID = p.AdGroupID
+		adID = p.AdID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: UpdateGoogleAdTextLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adGroupID, adID)}
+	req, err := http.NewRequest("PUT", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "update-google-ad-text", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeUpdateGoogleAdTextRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-briefs update-google-ad-text server.
+func EncodeUpdateGoogleAdTextRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.UpdateGoogleAdTextPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "update-google-ad-text", "*lfxv2campaignservicebriefs.UpdateGoogleAdTextPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewUpdateGoogleAdTextRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+		}
+		return nil
+	}
+}
+
+// DecodeUpdateGoogleAdTextResponse returns a decoder for responses returned by
+// the lfx-v2-campaign-service-briefs update-google-ad-text endpoint.
+// restoreBody controls whether the response body should be restored after
+// having been read.
+// DecodeUpdateGoogleAdTextResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeUpdateGoogleAdTextResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body UpdateGoogleAdTextResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			res := NewUpdateGoogleAdTextGoogleAdTextOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body UpdateGoogleAdTextBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, NewUpdateGoogleAdTextBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body UpdateGoogleAdTextConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, NewUpdateGoogleAdTextConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body UpdateGoogleAdTextServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, NewUpdateGoogleAdTextServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body UpdateGoogleAdTextInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, NewUpdateGoogleAdTextInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body UpdateGoogleAdTextNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, NewUpdateGoogleAdTextNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body UpdateGoogleAdTextPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, NewUpdateGoogleAdTextPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body UpdateGoogleAdTextUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			err = ValidateUpdateGoogleAdTextUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, NewUpdateGoogleAdTextUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "update-google-ad-text", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "update-google-ad-text", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetCampaignConversionsByActionRequest instantiates a HTTP request
 // object with method and path set to call the "lfx-v2-campaign-service-briefs"
 // service "get-campaign-conversions-by-action" endpoint
@@ -21819,6 +22266,42 @@ func marshalGoogleAdScheduleIntervalRequestBodyToLfxv2campaignservicebriefsGoogl
 		EndHour:     v.EndHour,
 		EndMinute:   v.EndMinute,
 		BidModifier: v.BidModifier,
+	}
+
+	return res
+}
+
+// unmarshalGoogleAdTextLineResponseBodyToLfxv2campaignservicebriefsGoogleAdTextLine
+// builds a value of type *lfxv2campaignservicebriefs.GoogleAdTextLine from a
+// value of type *GoogleAdTextLineResponseBody.
+func unmarshalGoogleAdTextLineResponseBodyToLfxv2campaignservicebriefsGoogleAdTextLine(v *GoogleAdTextLineResponseBody) *lfxv2campaignservicebriefs.GoogleAdTextLine {
+	res := &lfxv2campaignservicebriefs.GoogleAdTextLine{
+		Text:        *v.Text,
+		PinnedField: v.PinnedField,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsGoogleAdTextLineToGoogleAdTextLineRequestBody
+// builds a value of type *GoogleAdTextLineRequestBody from a value of type
+// *lfxv2campaignservicebriefs.GoogleAdTextLine.
+func marshalLfxv2campaignservicebriefsGoogleAdTextLineToGoogleAdTextLineRequestBody(v *lfxv2campaignservicebriefs.GoogleAdTextLine) *GoogleAdTextLineRequestBody {
+	res := &GoogleAdTextLineRequestBody{
+		Text:        v.Text,
+		PinnedField: v.PinnedField,
+	}
+
+	return res
+}
+
+// marshalGoogleAdTextLineRequestBodyToLfxv2campaignservicebriefsGoogleAdTextLine
+// builds a value of type *lfxv2campaignservicebriefs.GoogleAdTextLine from a
+// value of type *GoogleAdTextLineRequestBody.
+func marshalGoogleAdTextLineRequestBodyToLfxv2campaignservicebriefsGoogleAdTextLine(v *GoogleAdTextLineRequestBody) *lfxv2campaignservicebriefs.GoogleAdTextLine {
+	res := &lfxv2campaignservicebriefs.GoogleAdTextLine{
+		Text:        v.Text,
+		PinnedField: v.PinnedField,
 	}
 
 	return res

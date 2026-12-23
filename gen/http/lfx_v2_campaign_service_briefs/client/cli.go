@@ -5305,6 +5305,240 @@ func BuildUpdateGoogleAdSchedulesPayload(lfxV2CampaignServiceBriefsUpdateGoogleA
 	return v, nil
 }
 
+// BuildGetGoogleAdTextPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-google-ad-text endpoint from CLI flags.
+func BuildGetGoogleAdTextPayload(lfxV2CampaignServiceBriefsGetGoogleAdTextProjectID *string, lfxV2CampaignServiceBriefsGetGoogleAdTextBriefID *string, lfxV2CampaignServiceBriefsGetGoogleAdTextCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleAdTextAdGroupID *string, lfxV2CampaignServiceBriefsGetGoogleAdTextAdID *string, lfxV2CampaignServiceBriefsGetGoogleAdTextBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleAdTextPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdTextProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetGoogleAdTextProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdTextBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetGoogleAdTextBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdTextCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetGoogleAdTextCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adGroupID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdTextAdGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-group-id")
+		}
+		adGroupID = *lfxV2CampaignServiceBriefsGetGoogleAdTextAdGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_group_id", adGroupID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adGroupID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_group_id", adGroupID, utf8.RuneCountInString(adGroupID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdTextAdID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-id")
+		}
+		adID = *lfxV2CampaignServiceBriefsGetGoogleAdTextAdID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_id", adID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_id", adID, utf8.RuneCountInString(adID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleAdTextBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetGoogleAdTextBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetGoogleAdTextPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildUpdateGoogleAdTextPayload builds the payload for the
+// lfx-v2-campaign-service-briefs update-google-ad-text endpoint from CLI flags.
+func BuildUpdateGoogleAdTextPayload(lfxV2CampaignServiceBriefsUpdateGoogleAdTextBody *string, lfxV2CampaignServiceBriefsUpdateGoogleAdTextProjectID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdTextBriefID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdTextCampaignID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdTextAdGroupID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdTextAdID *string, lfxV2CampaignServiceBriefsUpdateGoogleAdTextBearerToken *string) (*lfxv2campaignservicebriefs.UpdateGoogleAdTextPayload, error) {
+	var err error
+	var body UpdateGoogleAdTextRequestBody
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdTextBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateGoogleAdTextBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"business_name\": \"hjk\",\n      \"descriptions\": [\n         {\n            \"pinned_field\": \"HEADLINE_1\",\n            \"text\": \"KubeCon + CloudNativeCon\"\n         },\n         {\n            \"pinned_field\": \"HEADLINE_1\",\n            \"text\": \"KubeCon + CloudNativeCon\"\n         },\n         {\n            \"pinned_field\": \"HEADLINE_1\",\n            \"text\": \"KubeCon + CloudNativeCon\"\n         }\n      ],\n      \"headlines\": [\n         {\n            \"pinned_field\": \"HEADLINE_1\",\n            \"text\": \"KubeCon + CloudNativeCon\"\n         },\n         {\n            \"pinned_field\": \"HEADLINE_1\",\n            \"text\": \"KubeCon + CloudNativeCon\"\n         },\n         {\n            \"pinned_field\": \"HEADLINE_1\",\n            \"text\": \"KubeCon + CloudNativeCon\"\n         }\n      ],\n      \"long_headline\": \"o84\",\n      \"path1\": \"mdw\",\n      \"path2\": \"sac\"\n   }'")
+		}
+		if len(body.Headlines) > 15 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headlines", body.Headlines, len(body.Headlines), 15, false))
+		}
+		for _, e := range body.Headlines {
+			if e != nil {
+				if err2 := validateGoogleAdTextLineRequestBody(e, "body.headlines[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if len(body.Descriptions) > 5 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.descriptions", body.Descriptions, len(body.Descriptions), 5, false))
+		}
+		for _, e := range body.Descriptions {
+			if e != nil {
+				if err2 := validateGoogleAdTextLineRequestBody(e, "body.descriptions[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if body.LongHeadline != nil {
+			if utf8.RuneCountInString(*body.LongHeadline) > 200 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.long_headline", *body.LongHeadline, utf8.RuneCountInString(*body.LongHeadline), 200, false))
+			}
+		}
+		if body.BusinessName != nil {
+			if utf8.RuneCountInString(*body.BusinessName) > 200 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.business_name", *body.BusinessName, utf8.RuneCountInString(*body.BusinessName), 200, false))
+			}
+		}
+		if body.Path1 != nil {
+			if utf8.RuneCountInString(*body.Path1) > 200 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.path1", *body.Path1, utf8.RuneCountInString(*body.Path1), 200, false))
+			}
+		}
+		if body.Path2 != nil {
+			if utf8.RuneCountInString(*body.Path2) > 200 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.path2", *body.Path2, utf8.RuneCountInString(*body.Path2), 200, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdTextProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsUpdateGoogleAdTextProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdTextBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsUpdateGoogleAdTextBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdTextCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsUpdateGoogleAdTextCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adGroupID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdTextAdGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-group-id")
+		}
+		adGroupID = *lfxV2CampaignServiceBriefsUpdateGoogleAdTextAdGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_group_id", adGroupID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adGroupID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_group_id", adGroupID, utf8.RuneCountInString(adGroupID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdTextAdID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-id")
+		}
+		adID = *lfxV2CampaignServiceBriefsUpdateGoogleAdTextAdID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_id", adID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_id", adID, utf8.RuneCountInString(adID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleAdTextBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsUpdateGoogleAdTextBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.UpdateGoogleAdTextPayload{
+		LongHeadline: body.LongHeadline,
+		BusinessName: body.BusinessName,
+		Path1:        body.Path1,
+		Path2:        body.Path2,
+	}
+	if body.Headlines != nil {
+		v.Headlines = make([]*lfxv2campaignservicebriefs.GoogleAdTextLine, len(body.Headlines))
+		for i, val := range body.Headlines {
+			if val == nil {
+				v.Headlines[i] = nil
+				continue
+			}
+			v.Headlines[i] = marshalGoogleAdTextLineRequestBodyToLfxv2campaignservicebriefsGoogleAdTextLine(val)
+		}
+	}
+	if body.Descriptions != nil {
+		v.Descriptions = make([]*lfxv2campaignservicebriefs.GoogleAdTextLine, len(body.Descriptions))
+		for i, val := range body.Descriptions {
+			if val == nil {
+				v.Descriptions[i] = nil
+				continue
+			}
+			v.Descriptions[i] = marshalGoogleAdTextLineRequestBodyToLfxv2campaignservicebriefsGoogleAdTextLine(val)
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.AdID = adID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetCampaignConversionsByActionPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-conversions-by-action endpoint
 // from CLI flags.
