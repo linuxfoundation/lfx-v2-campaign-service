@@ -136,7 +136,6 @@ func TestListAccessibleCustomers_APIError(t *testing.T) {
 		AccountConfig{CustomerID: "1234567890"},
 		WithBaseURL(server.URL),
 		WithTokenURL(server.URL+"/token"),
-		WithAPIVersion("v23"),
 		WithClock(func() time.Time { return time.Unix(0, 0) }),
 	)
 
@@ -186,7 +185,6 @@ func newAccountsTestClient(t *testing.T, srv *httptest.Server) *Client {
 		AccountConfig{CustomerID: "1234567890", Label: "Test"},
 		WithBaseURL(srv.URL),
 		WithTokenURL(srv.URL+"/token"),
-		WithAPIVersion("v23"),
 		WithClock(func() time.Time { return time.Unix(0, 0) }),
 		withBudgetResolveDelays(time.Millisecond, time.Millisecond),
 	)
@@ -201,7 +199,6 @@ func newManagerTestClient(t *testing.T, srv *httptest.Server) *Client {
 		AccountConfig{LoginCustomerID: "9999999999"},
 		WithBaseURL(srv.URL),
 		WithTokenURL(srv.URL+"/token"),
-		WithAPIVersion("v23"),
 		WithClock(func() time.Time { return time.Unix(0, 0) }),
 	)
 }
@@ -289,7 +286,7 @@ func TestListAccessibleCustomers_APIErrorCarriesStatusAndCodes(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		w.WriteHeader(http.StatusForbidden)
 		_, _ = w.Write([]byte(`{"error":{"code":403,"message":"denied","details":[` +
-			`{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure",` +
+			`{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure",` +
 			`"errors":[{"errorCode":{"authorizationError":"DEVELOPER_TOKEN_NOT_APPROVED"}}]}]}}`))
 	}))
 	defer server.Close()
@@ -377,7 +374,6 @@ func TestListAccessibleCustomers_PreSendDialErrorIsNotTransportError(t *testing.
 		WithBaseURL(deadURL),
 		// Token endpoint must succeed so the failure is the API dial, not token fetch.
 		WithTokenURL(tokenOnlyServer(t).URL+"/token"),
-		WithAPIVersion("v23"),
 		WithClock(func() time.Time { return time.Unix(0, 0) }),
 	)
 
@@ -437,7 +433,6 @@ func TestListAccessibleCustomers_WorksWithoutCustomerID(t *testing.T) {
 		AccountConfig{Label: "Test"}, // no CustomerID — that is the point
 		WithBaseURL(server.URL),
 		WithTokenURL(server.URL+"/token"),
-		WithAPIVersion("v23"),
 		WithClock(func() time.Time { return time.Unix(0, 0) }),
 	)
 
@@ -467,7 +462,6 @@ func TestListAccessibleCustomers_RejectsMalformedLoginCustomerID(t *testing.T) {
 		AccountConfig{LoginCustomerID: "123-456-7890"},
 		WithBaseURL(server.URL),
 		WithTokenURL(server.URL+"/token"),
-		WithAPIVersion("v23"),
 		WithClock(func() time.Time { return time.Unix(0, 0) }),
 	)
 

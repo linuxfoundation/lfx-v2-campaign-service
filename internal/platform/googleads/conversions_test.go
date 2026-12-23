@@ -23,7 +23,6 @@ func newConversionTestClient(t *testing.T, srv *httptest.Server) *Client {
 		AccountConfig{CustomerID: "1234567890"},
 		WithBaseURL(srv.URL),
 		WithTokenURL(srv.URL+"/token"),
-		WithAPIVersion("v23"),
 	)
 }
 
@@ -58,7 +57,7 @@ func TestListConversionActions_QueryAndParse(t *testing.T) {
 	}
 	mu.Lock()
 	defer mu.Unlock()
-	if len(requests) != 1 || requests[0] != "POST /v23/customers/1234567890/googleAds:search" {
+	if len(requests) != 1 || requests[0] != "POST /v26/customers/1234567890/googleAds:search" {
 		t.Fatalf("requests = %v, want exactly one googleAds:search on the client's customer", requests)
 	}
 	if !strings.Contains(gotQuery, "WHERE conversion_action.status = 'ENABLED'") {

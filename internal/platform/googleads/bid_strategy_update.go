@@ -81,8 +81,9 @@ type gaqlBidStrategyRow struct {
 	} `json:"campaign"`
 }
 
-// bidStrategyQueryFields is the SELECT list of GetCampaignBidStrategy. VERSION-SCOPED to v23:
-// target_cpa.* leaves the selectable set in v25 (see settingsQueryFields).
+// bidStrategyQueryFields is the SELECT list of GetCampaignBidStrategy. VERSION-SCOPED to
+// googleAdsAPIVersion: re-check it against the field reference on every bump. Every field is
+// Selectable at v26, target_cpa.* and target_roas.* included (#996; see settingsQueryFields).
 const bidStrategyQueryFields = "campaign.id, campaign.resource_name, campaign.status, " +
 	"campaign.advertising_channel_type, campaign.bidding_strategy_type, campaign.bidding_strategy, " +
 	"campaign.maximize_conversions.target_cpa_micros, campaign.target_cpa.target_cpa_micros, " +

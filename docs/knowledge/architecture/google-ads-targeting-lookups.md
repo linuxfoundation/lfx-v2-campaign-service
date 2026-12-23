@@ -18,7 +18,7 @@ create form offer them in a picker instead of making an operator type them (self
 `GET /projects/{project_id}/google-ads/geo-targets?q=&country_code=&target_types=&limit=`
 (`suggest-google-ads-geo-targets`).
 
-- Upstream: `POST /v23/geoTargetConstants:suggest` (GeoTargetConstantService.SuggestGeoTargetConstants)
+- Upstream: `POST /v26/geoTargetConstants:suggest` (GeoTargetConstantService.SuggestGeoTargetConstants)
   with `locale=en`, the optional country and `locationNames.names=[q]`. Account-agnostic, so the
   client is the discovery client (no customer id; the login-customer-id header is still validated).
 - `id` is the **numeric** constant id, in exactly the form `resolveGeoList`

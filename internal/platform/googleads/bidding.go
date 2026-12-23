@@ -117,9 +117,9 @@ type maximizeConversions struct {
 // standalone one with the same error, so the choice is per channel, never global. No
 // omitempty: this arm is rendered only when a target exists, and the target is its content.
 //
-// VERSION-SCOPED to v23: settingsQueryFields (campaign_settings.go) records target_cpa.*
-// leaving the selectable set in v25, so a client API version bump must re-probe this
-// payload on Demand Gen and Display before trusting it.
+// VERSION-SCOPED: probed at v23 only. Campaign.target_cpa is still in the v26 reference and
+// no v24-v26 release note changes it, but a client API version bump must re-probe this
+// payload on Demand Gen and Display before trusting it; the v26 probe is listed on #996.
 type targetCPA struct {
 	TargetCpaMicros int64 `json:"targetCpaMicros"`
 }
@@ -145,8 +145,8 @@ type biddingFields struct {
 	MaximizeConversions     *maximizeConversions     `json:"maximizeConversions,omitempty"`
 	MaximizeConversionValue *maximizeConversionValue `json:"maximizeConversionValue,omitempty"`
 	// TargetCpa is set on Demand Gen and Display only; see targetCPA and
-	// biddingPlan.standaloneTargetCPA. Probed at v23 only: settingsQueryFields (campaign_settings.go) records target_cpa.*
-	// leaving the selectable set in v25, so a version bump must re-probe it (see targetCPA).
+	// biddingPlan.standaloneTargetCPA. Probed at v23 only; the v26 re-probe is listed on #996
+	// (see targetCPA).
 	TargetCpa *targetCPA `json:"targetCpa,omitempty"`
 }
 

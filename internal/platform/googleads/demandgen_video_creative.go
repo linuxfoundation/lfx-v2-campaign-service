@@ -24,7 +24,12 @@ import (
 // (DemandGenVideoResponsiveAdInfo). It is NOT the Video channel's videoResponsiveAd
 // (video_creative.go): that one hangs off a VIDEO campaign, which the API cannot create.
 //
-// The shape is what a validateOnly probe on 2026-11-03 (v23) accepted:
+// The shape is what a validateOnly probe on 2026-11-03 (v23) accepted. No v24-v26 breaking
+// change touches it (v24 made videos and logoImages required, which this client always
+// sends); the v26 re-probe is listed on #996. One default moved: from v26.2 Google opts a
+// NEW Demand Gen video ad IN to OVERLAY_TEXT_ON_VIDEOS (earlier versions opt it out). No
+// ad_group_ad asset automation setting is sent, so the ad takes Google's default, as it
+// already does for GENERATE_LANDING_PAGE_TEXT and the shorter/vertical video automations.
 //
 //   - videos [{asset}] naming YOUTUBE_VIDEO assets; logoImages [{asset}] naming an IMAGE
 //     asset (a 900x900 square logo was accepted); headlines, longHeadlines and

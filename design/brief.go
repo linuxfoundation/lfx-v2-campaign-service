@@ -2069,7 +2069,7 @@ var KeywordActions = Type("keyword-actions", func() {
 // 400 before it is contacted:
 //   - Google Ads: Broad, Phrase, Exact — a negative campaign_criterion of type KEYWORD whose
 //     keyword.match_type is BROAD, PHRASE or EXACT
-//     (https://developers.google.com/google-ads/api/reference/rpc/v23/KeywordMatchType).
+//     (https://developers.google.com/google-ads/api/reference/rpc/v26/KeywordMatchType).
 //   - Microsoft Advertising: Exact, Phrase — "The supported values for a negative keyword are
 //     Exact and Phrase." (https://learn.microsoft.com/en-us/advertising/campaign-management-service/negativekeyword).
 //   - X: Broad, Phrase, Exact — a targeting criterion of type BROAD_KEYWORD, PHRASE_KEYWORD or
@@ -2174,7 +2174,7 @@ var KeywordTargeting = Type("keyword-targeting", func() {
 	Required("campaign_id", "platform", "targeting_entity_id", "keywords")
 })
 
-// adStrengthEnum is Google's AdStrengthEnum (v23). The platform client reports any value
+// adStrengthEnum is Google's AdStrengthEnum (v23; unchanged at v26). The platform client reports any value
 // outside it as UNKNOWN, so the closed enum cannot fail a response when Google adds one.
 var adStrengthEnum = []any{"UNSPECIFIED", "UNKNOWN", "PENDING", "NO_ADS", "POOR", "AVERAGE", "GOOD", "EXCELLENT"}
 

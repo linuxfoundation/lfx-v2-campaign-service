@@ -193,6 +193,11 @@ type adVideoAsset struct {
 // companionBanners, breadcrumb1 and breadcrumb2 are deliberately absent — see
 // VideoCreative for the companion-banner boundary; the breadcrumbs are display-path
 // decoration this client has no input for.
+//
+// From v24 Google also REQUIRES businessName and logoImages on this ad, which this struct
+// does not carry. That is moot while CreateVideoCampaign refuses every Video create before
+// any mutate (ErrVideoCreateUnsupported), but whoever lifts that refusal must add both
+// (#996).
 type videoResponsiveAdInfo struct {
 	Headlines     []adTextAsset  `json:"headlines"`
 	LongHeadlines []adTextAsset  `json:"longHeadlines"`
