@@ -1559,6 +1559,10 @@ sent once. A failure from the first upload on is an `*AdAddError`; the creative 
 `ClassifyAdSetWrite`, and an answer without a canonical id is unconfirmed. Not run against a live ad
 account.
 
+Shared with `CreateCampaign`: `createForID` runs `identityjson.Check` on a creative's or an ad's 2xx body,
+so one naming two ids is unconfirmed, never the last id; and `prepareVideos` classifies a failed video
+upload with `ClassifyAdSetWrite`, so a transient 400 (code 1 or 2, `is_transient`) is unconfirmed.
+
 ## Ad-set end date (`schedule_update.go`, #979)
 
 `UpdateAdSetEndDate(ctx, adSetID, endDate)` sends `POST /{ad_set_id}` with `end_time` only: 23:59:59 UTC of

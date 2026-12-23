@@ -134,8 +134,9 @@ func (s *BriefService) AddMetaAd(ctx context.Context, p *briefs.AddMetaAdPayload
 			_ = campaignRepo.ReleaseCampaignLock(ctx, lockToken)
 		}
 	}()
-	// Again under the claim, at the version read above (409 when an edit withdrew it meanwhile).
-	if cerr := briefRepo.ConfirmBriefApproved(ctx, p.ProjectID, p.BriefID, brief.Version); cerr != nil {
+	// Again under the claim and on its connection, at the version read above (409 when an edit
+	// withdrew it meanwhile).
+	if cerr := campaignRepo.ConfirmBriefApprovedUnderClaim(ctx, p.ProjectID, p.BriefID, brief.Version, lockToken); cerr != nil {
 		return nil, mapBriefErr(cerr)
 	}
 	logFields := []any{"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,

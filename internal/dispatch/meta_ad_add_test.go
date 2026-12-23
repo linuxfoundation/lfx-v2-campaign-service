@@ -373,6 +373,8 @@ func TestMeta_AddMetaAd_WriteFailuresNameWhatExists(t *testing.T) {
 		"ad refused":             {nil, "POST /act_777/ads", metaAddAnswer{400, refused}, model.MetaAdAddWriteError{Stage: model.MetaAdAddAd, CreativeID: "7001"}, 2},
 		"ad throttled":           {nil, "POST /act_777/ads", metaAddAnswer{429, refused}, model.MetaAdAddWriteError{Stage: model.MetaAdAddAd, Unconfirmed: true, CreativeID: "7001"}, 2},
 		"ad id not canonical":    {activate, "POST /act_777/ads", metaAddAnswer{200, `{"id":"x/1"}`}, model.MetaAdAddWriteError{Stage: model.MetaAdAddAd, Unconfirmed: true, CreativeID: "7001"}, 2},
+		"creative named two ids": {activate, "POST /act_777/adcreatives", metaAddAnswer{200, `{"id":"7001","id":"7000"}`}, model.MetaAdAddWriteError{Stage: model.MetaAdAddCreative, Unconfirmed: true}, 1},
+		"ad named two ids":       {activate, "POST /act_777/ads", metaAddAnswer{200, `{"id":"903","id":"901"}`}, model.MetaAdAddWriteError{Stage: model.MetaAdAddAd, Unconfirmed: true, CreativeID: "7001"}, 2},
 		"activate refused":       {activate, "POST /903", metaAddAnswer{400, refused}, model.MetaAdAddWriteError{Stage: model.MetaAdAddActivate, CreativeID: "7001", AdID: "903"}, 3},
 		"activate unconfirmed":   {activate, "POST /903", metaAddAnswer{500, `{}`}, model.MetaAdAddWriteError{Stage: model.MetaAdAddActivate, Unconfirmed: true, CreativeID: "7001", AdID: "903"}, 3},
 	} {

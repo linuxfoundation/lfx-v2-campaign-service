@@ -72,16 +72,24 @@ func TestAddAd_VideoFailures(t *testing.T) {
 	for name, tc := range map[string]struct {
 		status       string
 		uploadStatus int
+		uploadBody   string
 		videoID      string
 		unconfirmed  bool
 	}{
 		"processing failed":  {status: "error", uploadStatus: 200, videoID: "9100000000001"},
 		"not ready in time":  {status: "processing", uploadStatus: 200, videoID: "9100000000001"},
 		"upload unconfirmed": {status: "ready", uploadStatus: 500, unconfirmed: true},
+		"upload answered a transient 400": {status: "ready", uploadStatus: 400, unconfirmed: true,
+			uploadBody: `{"error":{"message":"try again","type":"OAuthException","code":2,"is_transient":true}}`},
+		"upload refused": {status: "ready", uploadStatus: 400,
+			uploadBody: `{"error":{"message":"bad","type":"OAuthException","code":100}}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			vs := newVideoServer(t, tc.status)
 			vs.uploadStatus = tc.uploadStatus
+			if tc.uploadBody != "" {
+				vs.uploadBody = tc.uploadBody
+			}
 			srv := httptest.NewServer(vs.handler())
 			defer srv.Close()
 			var sleeps int32

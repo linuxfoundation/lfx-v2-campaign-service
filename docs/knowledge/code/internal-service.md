@@ -2667,7 +2667,8 @@ ad-set strings unchanged. `classifyMetaAdSetError` has a `toggle_ad` verb mappin
 (`Orchestrator.AddMetaAd`, op `add_meta_ad`, under `creativeAddCallTimeout`). It refuses with 400 unless
 `META_AD_ADD_ENABLED` is exactly `"true"`, and a `replaces_ad_id` without `activate` or while
 `META_AD_PAUSE_ENABLED` is off. If-Match and the claim are as on the per-ad lever. The brief must be
-approved, as at create (400), and is confirmed again under the claim (`ConfirmBriefApproved`, 409).
+approved, as at create (400), and is confirmed again under the claim, on the claim's own connection
+(`ConfirmBriefApprovedUnderClaim`, 409).
 Adding writes nothing to the row; it is checked again at the claimed version before success is reported,
 and a row that moved is a 409 saying the ad WAS added.
 

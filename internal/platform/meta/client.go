@@ -4883,36 +4883,55 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
 	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID != "")
 
-	var creativeResp createResponse
-	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody, &creativeResp); err != nil {
+	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
+	if err != nil {
 		return "", "", imageHash, err
 	}
-	if creativeResp.ID == "" {
+	if createdCreativeID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the creative but we
 		// couldn't read its id. Wrap as transportError so the caller classifies it
 		// as "may exist" (createOutcomeAmbiguous) rather than a definite failure.
 		return "", "", imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: fmt.Errorf("creative creation returned no ID")}
 	}
 
-	var adResp createResponse
-	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/ads", map[string]any{
+	createdAdID, err := c.createForID(ctx, "/"+c.account.AccountID+"/ads", map[string]any{
 		"name":     fmt.Sprintf("%s - Ad %d", in.EventName, i+1),
 		"adset_id": adSetID,
-		"creative": map[string]any{"creative_id": creativeResp.ID},
+		"creative": map[string]any{"creative_id": createdCreativeID},
 		"status":   "PAUSED",
-	}, &adResp); err != nil {
+	})
+	if err != nil {
 		// The creative was already created; return its id alongside the error so
 		// the (non-fatal) caller can record the orphaned creative rather than
 		// silently discarding it.
-		return "", creativeResp.ID, imageHash, err
+		return "", createdCreativeID, imageHash, err
 	}
-	if adResp.ID == "" {
+	if createdAdID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the ad but we couldn't
 		// read its id. Wrap as transportError so the caller classifies it as "may
 		// exist" (createOutcomeAmbiguous) rather than a definite failure.
-		return "", creativeResp.ID, imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
+		return "", createdCreativeID, imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
 	}
-	return adResp.ID, creativeResp.ID, imageHash, nil
+	return createdAdID, createdCreativeID, imageHash, nil
+}
+
+// createForID sends one create and returns the id Meta answered with ("" when it named none). The
+// 2xx body is checked as RAW BYTES first: a duplicated or case-folded "id" decodes last-wins, so it
+// could name another object, which the caller would then attach or activate. Such a body confirms
+// nothing, so it is a transportError (UNCONFIRMED).
+func (c *Client) createForID(ctx context.Context, path string, body map[string]any) (string, error) {
+	var raw json.RawMessage
+	if err := c.doCreate(ctx, path, body, &raw); err != nil {
+		return "", err
+	}
+	if err := identityjson.Check(raw); err != nil {
+		return "", &transportError{Method: http.MethodPost, Path: path, Err: err}
+	}
+	var resp createResponse
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return "", &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("decode response: %w", err)}
+	}
+	return resp.ID, nil
 }
 
 // checkVariantText refuses variant i (0-based) without a headline, or without primary text where

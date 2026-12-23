@@ -41,6 +41,7 @@ func metaAddService(d *metaAddDispatcher) (*BriefService, *adSetRepo) {
 	orch := NewOrchestrator(repo, jobs, map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: d})
 	br := newFakeBriefRepo()
 	br.briefs[briefKey("cncf", "b1")] = &model.CampaignBrief{ID: "b1", ProjectID: "cncf", URL: "https://events.example.org", Status: model.BriefApproved, Version: 1}
+	repo.briefs = br
 	return NewBriefService(br, repo, jobs, orch), repo
 }
 
