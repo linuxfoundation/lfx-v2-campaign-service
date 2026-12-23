@@ -198,12 +198,16 @@ func (s *BriefService) AddGoogleAdGroup(ctx context.Context, p *briefs.AddGoogle
 		}
 		msg := fmt.Sprintf("the ad group %s was created on Google Ads (PAUSED), but not every ad and keyword was confirmed; check it in Google Ads and complete or remove it there before resuming it", groupID)
 		if recErr != nil {
-			msg += ". Recording it on the campaign also failed, so the campaign's pause and resume do not reach it"
+			msg += ". It may not have been recorded on the campaign either, in which case the campaign's pause and resume do not reach it"
 		}
 		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: msg}
 	}
 	if recErr != nil {
-		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: fmt.Sprintf("the ad group %s was created on Google Ads (PAUSED, so it serves nothing), but recording it on the campaign failed, so the campaign's pause and resume and this service's ad group levers do not reach it; manage it in Google Ads", groupID)}
+		what := "recording it on the campaign failed"
+		if errors.Is(recErr, errMetaAdSetRecordUnknown) {
+			what = "whether it was recorded on the campaign could not be confirmed"
+		}
+		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: fmt.Sprintf("the ad group %s was created on Google Ads (PAUSED, so it serves nothing), but %s; while it is not recorded, the campaign's pause and resume do not reach it — re-read list-google-ads, and manage it in Google Ads if it is not shown", groupID, what)}
 	}
 	adIDs := res.AdIDs
 	if adIDs == nil {

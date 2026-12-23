@@ -158,6 +158,28 @@ func TestAddSearchAdGroup(t *testing.T) {
 		}
 	})
 
+	t.Run("a context done before the group mutate is not sent, and not unconfirmed", func(t *testing.T) {
+		f, c := newAdGroupAddServer(t)
+		ctx, cancel := context.WithCancel(context.Background())
+		cancel()
+		_, _, err := c.AddSearchAdGroup(ctx, "555", finalURL, plan)
+		if !errors.Is(err, ErrAdGroupAddNotSent) || IsOutcomeUnconfirmed(err) {
+			t.Fatalf("err = %v", err)
+		}
+		if calls, _ := f.sent(); len(calls) != 0 {
+			t.Fatalf("calls = %v", calls)
+		}
+	})
+
+	t.Run("a 403 on the group is not called a refusal of it", func(t *testing.T) {
+		f, c := newAdGroupAddServer(t)
+		f.answer("adGroups:mutate", http.StatusForbidden, `{"error":{"code":403,"status":"PERMISSION_DENIED"}}`)
+		_, _, err := c.AddSearchAdGroup(context.Background(), "555", finalURL, plan)
+		if errors.Is(err, ErrAdGroupAddRefused) {
+			t.Fatalf("err = %v", err)
+		}
+	})
+
 	t.Run("an ambiguous group create is unconfirmed with no id", func(t *testing.T) {
 		f, c := newAdGroupAddServer(t)
 		f.answer("adGroups:mutate", http.StatusBadGateway, `{}`)

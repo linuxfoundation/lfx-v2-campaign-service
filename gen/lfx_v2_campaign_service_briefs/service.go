@@ -2094,8 +2094,8 @@ type Service interface {
 	// campaign must be toggleable and created by this service, and its row must
 	// record its ad groups as a list (409 otherwise). The name, bid, keywords and
 	// ads are checked by the create's rules (400). The campaign is READ first: it
-	// must exist (404), not be REMOVED and be a SEARCH campaign (409: Display and
-	// Demand Gen ad groups are not added here yet); no ad group that is not
+	// must exist and not be REMOVED (404) and be a SEARCH campaign (409: Display
+	// and Demand Gen ad groups are not added here yet); no ad group that is not
 	// REMOVED may have the same name ignoring case, the campaign may have at most
 	// 19 such groups, and its responsive search ads must carry exactly one final
 	// URL, which the new ads copy (409 otherwise). Then the ad group, its ads and

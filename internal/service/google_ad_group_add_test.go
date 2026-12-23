@@ -120,6 +120,8 @@ func TestAddGoogleAdGroup_Outcomes(t *testing.T) {
 			wantCode: 400, wantMsg: "four ads, limit 3"},
 		{name: "an unwritable campaign is 409 with its reason", d: &gAdGroupAddDispatcher{err: refusedAdd{"Search campaigns only", domain.ErrGoogleAdGroupAddUnwritable}},
 			wantCode: 409, wantMsg: "Search campaigns only"},
+		{name: "a create never sent is a definite 503, no cooldown", d: &gAdGroupAddDispatcher{err: fmt.Errorf("x: %w", context.Canceled)},
+			wantCode: 503, wantMsg: "nothing was created"},
 		{name: "a missing campaign is 404", d: &gAdGroupAddDispatcher{err: fmt.Errorf("x: %w", domain.ErrPlatformCampaignAbsent)},
 			wantCode: 404},
 	}

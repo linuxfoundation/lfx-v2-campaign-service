@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"net/url"
 	"strings"
 )
@@ -22,6 +23,10 @@ import (
 // definite 4xx on the adGroups:mutate, not a 429): nothing was created. Google's own error codes
 // are not surfaced.
 var ErrAdGroupAddRefused = errors.New("google ads refused the ad group")
+
+// ErrAdGroupAddNotSent marks an add whose ad group mutate was never sent (the context was done
+// first, or the request did not leave this process): nothing was created.
+var ErrAdGroupAddNotSent = errors.New("the ad group create was not sent")
 
 // SearchAdGroupAddition is one ad group to add to a live Search campaign.
 type SearchAdGroupAddition struct {
@@ -187,7 +192,8 @@ func (e *AdGroupAddIncompleteError) Unconfirmed() bool { return true }
 // attribution matches them.
 //
 // On success it returns the group as created and the create's step lines. A definite refusal of
-// the ad group itself wraps ErrAdGroupAddRefused (nothing was created). Anything else is an
+// the ad group itself wraps ErrAdGroupAddRefused, and a group mutate that was never sent wraps
+// ErrAdGroupAddNotSent: in both, nothing was created. Anything else is an
 // *AdGroupAddIncompleteError carrying what was confirmed.
 func (c *Client) AddSearchAdGroup(ctx context.Context, campaignID, finalURL string, p SearchAdGroupPlan) (AdGroupResult, []string, error) {
 	if err := c.validateAccountIDs(); err != nil {
@@ -216,9 +222,18 @@ func (c *Client) AddSearchAdGroup(ctx context.Context, campaignID, finalURL stri
 		}
 		return group, res.Steps, nil
 	}
-	var ae *apiError
-	if group.ID == "" && !createOutcomeAmbiguous(cerr) && errors.As(cerr, &ae) && isDefiniteClientError(ae) {
-		return AdGroupResult{}, res.Steps, fmt.Errorf("%w: %w", ErrAdGroupAddRefused, cerr)
+	if group.ID == "" && !createOutcomeAmbiguous(cerr) {
+		// Nothing was sent: the context was done before the group's mutate, or the request never
+		// left this process. A definite "not created", never an unconfirmed outcome.
+		if ProbeNotSent(cerr) || RequestNotTransmitted(cerr) || errors.Is(cerr, context.Canceled) || errors.Is(cerr, context.DeadlineExceeded) {
+			return AdGroupResult{}, res.Steps, fmt.Errorf("%w: %w", ErrAdGroupAddNotSent, cerr)
+		}
+		// Google definitely refused the group. 401 and 403 are left to the connection's own
+		// classification rather than called a refusal of this ad group.
+		var ae *apiError
+		if errors.As(cerr, &ae) && isDefiniteClientError(ae) && ae.StatusCode != http.StatusUnauthorized && ae.StatusCode != http.StatusForbidden {
+			return AdGroupResult{}, res.Steps, fmt.Errorf("%w: %w", ErrAdGroupAddRefused, cerr)
+		}
 	}
 	return group, res.Steps, &AdGroupAddIncompleteError{Group: group, err: cerr}
 }

@@ -835,9 +835,9 @@ var (
 	ErrGoogleAdGroupAddRejected = errors.New("the requested ad group was rejected")
 
 	// ErrGoogleAdGroupAddUnwritable indicates an ad group cannot be added to this campaign through
-	// this service, and nothing was created: the campaign was adopted, is removed or is not a Search
-	// campaign, already has an ad group of that name or the service's limit of ad groups, or its
-	// ads do not name one final URL to copy. Mapped to 409.
+	// this service, and nothing was created: the campaign was adopted or is not a Search campaign
+	// (a REMOVED one is ErrPlatformCampaignAbsent, 404), already has an ad group of that name or
+	// the service's limit of ad groups, or its ads do not name one final URL to copy. Mapped to 409.
 	ErrGoogleAdGroupAddUnwritable = errors.New("an ad group could not be added to the campaign")
 
 	// ErrGoogleAssetsUnsupported indicates the campaign's platform has no sitelink, callout or

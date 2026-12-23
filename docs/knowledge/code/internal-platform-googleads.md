@@ -5112,7 +5112,9 @@ mutate when every target is `AdsOnly`. Not probed live; the probe is on #1111.
 padded; refusals are restated without the create's "campaign creation aborted" wording.
 `AddSearchAdGroup` runs `createAdGroupAndAd` for that one plan: the group PAUSED, its ads ENABLED
 inside it (`adGroupPlan.adsEnabled`; the create leaves it false, so its ads stay PAUSED), then its
-keywords. A definite 4xx on the group wraps `ErrAdGroupAddRefused`; any other failure is an
+keywords. A definite 4xx on the group (not 401 or 403) wraps `ErrAdGroupAddRefused`, and a group
+mutate never sent (context done first, request not transmitted) wraps `ErrAdGroupAddNotSent`; any
+other failure is an
 `AdGroupAddIncompleteError` carrying the confirmed `AdGroupResult`. `ListCampaignSearchAdFinalURLs`
 reads the distinct final URLs of the campaign's non-REMOVED responsive search ads. Not probed live;
 the probe is on #1116.

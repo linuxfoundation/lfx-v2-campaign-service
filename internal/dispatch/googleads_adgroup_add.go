@@ -66,6 +66,8 @@ func (e *unconfirmedAdGroupAddError) Unconfirmed() bool { return true }
 func googleAdsAdGroupAddPlan(add model.GoogleSearchAdGroupAdd) (googleads.SearchAdGroupPlan, error) {
 	kws := make([]googleads.Keyword, len(add.Keywords))
 	for i, k := range add.Keywords {
+		// The negative lever's mapping is the platform-neutral Exact/Phrase/Broad one every
+		// keyword lever shares, positive ones included (googleAdsKeywordAdditions uses it too).
 		gmt, ok := googleAdsNegativeMatchType(k.MatchType)
 		if !ok {
 			return googleads.SearchAdGroupPlan{}, googleAdsAdGroupAddRefused(fmt.Sprintf("keyword %d has match type %q; it must be Exact, Phrase or Broad", i+1, k.MatchType),
@@ -102,13 +104,13 @@ func googleAdsResultHasAdGroupList(campaign *model.Campaign) bool {
 //
 // GUARDS, all before any write: the gate (400); the create's rules for the name, bid, keywords and
 // ads (400); provenance, an addressable id and the creating customer (409); creation evidence and
-// a row that records its ad groups as a list (409); the reads — the campaign present (404), not
-// REMOVED and a SEARCH campaign; no ad group of that name (case folded) that is not REMOVED, and
+// a row that records its ad groups as a list (409); the reads — the campaign present and not
+// REMOVED (404), a SEARCH campaign (409); no ad group of that name (case folded) that is not REMOVED, and
 // fewer than googleAdsMaxAdGroupsAfterAdd; exactly one final URL across the campaign's responsive
 // search ads, which the new ads copy so their attribution matches (409).
 //
-// The create is sent once. A definite refusal of the ad group itself created nothing (400). Any
-// other failure returns the confirmed part (AdGroupID empty when the group itself is unconfirmed)
+// The create is sent once. A definite refusal of the ad group itself created nothing (400), nor did
+// a group mutate that was never sent (a plain error, no cooldown). Any other failure returns the confirmed part (AdGroupID empty when the group itself is unconfirmed)
 // beside an error implementing Unconfirmed(); the caller records what it can.
 func (d *GoogleAdsDispatcher) AddGoogleSearchAdGroup(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, add model.GoogleSearchAdGroupAdd) (*model.GoogleAdGroupAddResult, error) {
 	if !googleAdsAdGroupAddEnabled() {
@@ -186,9 +188,14 @@ func (d *GoogleAdsDispatcher) AddGoogleSearchAdGroup(ctx context.Context, projec
 	}
 
 	group, steps, aerr := client.AddSearchAdGroup(ctx, campaignID, urls[0], plan)
-	if aerr != nil && errors.Is(aerr, googleads.ErrAdGroupAddRefused) {
+	switch {
+	case aerr == nil:
+	case errors.Is(aerr, googleads.ErrAdGroupAddRefused):
 		return nil, googleAdsAdGroupAddRefused("Google Ads refused the ad group; nothing was created",
 			aerr, domain.ErrGoogleAdGroupAddRejected)
+	case errors.Is(aerr, googleads.ErrAdGroupAddNotSent):
+		// Definite: nothing was sent, so nothing to record and no cooldown.
+		return nil, fmt.Errorf("google ads ad group add for campaign %s: %w", campaignID, aerr)
 	}
 	out := &model.GoogleAdGroupAddResult{
 		AdGroupID: group.ID, Name: plan.Name(), AdIDs: group.AdIDs, KeywordCriteriaIDs: group.KeywordCriteriaIDs,
@@ -197,7 +204,8 @@ func (d *GoogleAdsDispatcher) AddGoogleSearchAdGroup(ctx context.Context, projec
 	if group.ID != "" {
 		raw, merr := json.Marshal(group)
 		if merr != nil {
-			return nil, &unconfirmedAdGroupAddError{err: fmt.Errorf("ad group %s: encode its record: %w", group.ID, merr)}
+			// The group exists: its ids go back for the 503, without a record to write.
+			return out, &unconfirmedAdGroupAddError{err: fmt.Errorf("ad group %s: encode its record: %w", group.ID, merr)}
 		}
 		out.Group = raw
 	}

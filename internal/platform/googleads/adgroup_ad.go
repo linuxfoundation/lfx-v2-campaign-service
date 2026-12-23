@@ -336,8 +336,10 @@ func precomputeAdGroupAdInputs(in CampaignInput, medium string) (finalURL string
 	return finalURL, ad, adGroupName, keywords, audienceSegments, nil
 }
 
-// createAdGroupAndAd extends a just-created campaign with a PAUSED ad group and a
-// PAUSED responsive search ad. Both are created with a single mutate call each
+// createAdGroupAndAd extends a Search campaign with a PAUSED ad group and its responsive
+// search ads: a just-created campaign (CreateCampaign), or a live one (AddSearchAdGroup, #1116).
+// The ads are PAUSED on the create and ENABLED inside the paused group when plan.adsEnabled is
+// set, which only the live add does. Both are created with a single mutate call each
 // (no idempotency key on either), so the same ambiguous/duplicate classification
 // used for the budget/campaign applies. Unlike the budget/campaign duplicate
 // branches, a DUPLICATE_ADGROUP_NAME on retry does NOT look up the existing ad
@@ -349,11 +351,12 @@ func precomputeAdGroupAdInputs(in CampaignInput, medium string) (finalURL string
 // campaign left in that state needs manual reconciliation, same as a
 // duplicate-budget or duplicate-campaign orphan today.
 //
-// finalURL and every field of plan are resolved by preflightCampaignKind
-// (precomputeAdGroupAdInputs, then validateAdGroupPlans) BEFORE CreateCampaign's
-// first mutate, so this method performs no local validation of its own — by the
-// time it runs, the campaign already exists and there is nothing left to
-// reject before sending. If plan carries no criteria of any kind (keywords,
+// finalURL and every field of plan are resolved before the call — on the create by
+// preflightCampaignKind (precomputeAdGroupAdInputs, then validateAdGroupPlans) BEFORE
+// CreateCampaign's first mutate; on the live add by PlanSearchAdGroupAddition, which applies
+// the per-group rules without the campaign-level input or copy padding — so this method
+// performs no local validation of its own: by the time it runs, the campaign exists and there
+// is nothing left to reject before sending. If plan carries no criteria of any kind (keywords,
 // audiences, negative keywords or income/parental exclusions — all optional), the ad
 // group/ad are created with no criteria, same as pre-GA-4 behavior.
 //
