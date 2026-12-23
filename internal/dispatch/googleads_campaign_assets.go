@@ -190,8 +190,9 @@ func googleAdsAssetChange(change model.GoogleCampaignAssetsChange) googleads.Ass
 // A new sitelink's destination is tagged as at create: the brief's event slug or name, its
 // HubSpot token (an envelope hsToken sent only with the create request is not on record), the
 // project, the bare brief id as fallback, and the campaign's recorded name as utm_term. A
-// destination that already carries a utm_campaign, utm_term or utm_content keeps it, so a
-// sitelink read back and sent again is unchanged.
+// destination that already carries a utm_campaign, utm_term or utm_content keeps it byte for
+// byte (the HubSpot token included), so a sitelink read back and sent again is unchanged. The
+// brief's event details are read only when sitelinks are sent.
 func (d *GoogleAdsDispatcher) WriteGoogleCampaignAssets(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, brief *model.CampaignBrief, change model.GoogleCampaignAssetsChange) (*model.GoogleCampaignAssets, error) {
 	if !googleAdsAssetUpdateEnabled() {
 		return nil, googleAdsAssetsRefused(fmt.Sprintf("Google Ads sitelink, callout and snippet changes are disabled on this deployment (%s is not \"true\"); ask an operator to set it",
@@ -208,9 +209,13 @@ func (d *GoogleAdsDispatcher) WriteGoogleCampaignAssets(ctx context.Context, pro
 	if brief == nil {
 		return nil, fmt.Errorf("write google ads campaign assets: campaign %s: no brief was given", campaignID)
 	}
-	bf, err := decodeBriefFields(brief)
-	if err != nil {
-		return nil, googleAdsAssetsRefused("the brief's fields could not be read, so a new sitelink cannot be tagged", err, domain.ErrGoogleAssetsRejected)
+	// The brief's event fields only tag new sitelinks, so they are read only when sitelinks are
+	// sent: a callout or snippet change, or a clear, does not depend on them.
+	var bf briefFields
+	if len(change.Sitelinks) > 0 {
+		if bf, err = decodeBriefFields(brief); err != nil {
+			return nil, googleAdsAssetsRefused("the brief's event details could not be read, so the new sitelinks cannot be tagged; save the brief's event details again", err, domain.ErrGoogleAssetsRejected)
+		}
 	}
 	camp, err := client.GetCampaignBidStrategy(ctx, campaignID)
 	if err != nil {

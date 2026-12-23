@@ -5804,8 +5804,10 @@ type GoogleSitelinkInput struct {
 	Description1 *string
 	// Second description line, at most 35 characters.
 	Description2 *string
-	// Destination URL. Tagged with the campaign's UTM parameters as at create; a
-	// utm_campaign, utm_term or utm_content already on it is kept.
+	// Destination URL, at most 2084 bytes once tagged (the create path's limit, so
+	// a URL read back fits). Tagged with the campaign's UTM parameters as at
+	// create; a utm_campaign, utm_term or utm_content already on it is kept as
+	// written.
 	FinalURL string
 }
 

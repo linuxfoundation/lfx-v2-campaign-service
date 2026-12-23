@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"net/url"
 	"sort"
 	"strings"
 	"unicode/utf8"
@@ -438,6 +439,13 @@ func PlanAssetChange(channelType string, current *CampaignAssetState, change Ass
 	if err != nil {
 		return AssetChangePlan{}, err
 	}
+	// A sitelink that already names its utm_campaign keeps it byte for byte. At create the
+	// HubSpot token replaces any utm_campaign, but here the token on record (the brief's) may not
+	// be the one the campaign was created with (an envelope hsToken is not recorded), so applying
+	// it would retag an unchanged sitelink and move its clicks to another HubSpot campaign.
+	if err := keepSitelinkCampaignTags(kind, in, asked); err != nil {
+		return AssetChangePlan{}, err
+	}
 	wantByType := map[string]map[string]int{} // field type -> key -> index in asked
 	for _, t := range types {
 		wantByType[assetTypeFieldTypes[t]] = map[string]int{}
@@ -475,6 +483,46 @@ func PlanAssetChange(channelType string, current *CampaignAssetState, change Ass
 		plan.want[fieldType] = keys
 	}
 	return plan, nil
+}
+
+// keepSitelinkCampaignTags re-tags each planned sitelink whose caller URL carries a non-empty
+// utm_campaign with that value as the token, so EncodeQuery writes it back unchanged. validateAssetPlan
+// plans the sitelinks first and in input order, so asked.assets[i] is in.Sitelinks[i].
+func keepSitelinkCampaignTags(kind string, in CampaignInput, asked assetPlan) error {
+	for i, s := range in.Sitelinks {
+		existing := rawQueryValue(strings.TrimSpace(s.FinalURL), "utm_campaign")
+		if existing == "" {
+			continue
+		}
+		tags := in.finalURLTags(utmMediumFor(kind), utmContentSitelink)
+		tags.hsToken = existing
+		text := strings.TrimSpace(s.Text)
+		finalURL, err := buildTaggedFinalURL(fmt.Sprintf("sitelink %q destination URL", text), s.FinalURL, tags)
+		if err != nil {
+			return fmt.Errorf("google-ads sitelink %d is unservable: %w", i, err)
+		}
+		if n := len(finalURL); n > maxFinalURLBytes {
+			return fmt.Errorf("google-ads sitelink %q destination URL is %d bytes, exceeding the %d limit", text, n, maxFinalURLBytes)
+		}
+		asked.assets[i].FinalURLs = []string{finalURL}
+	}
+	return nil
+}
+
+// rawQueryValue is the first non-empty value of key in rawURL's query, as written (not decoded).
+// "" when the URL does not parse or holds none.
+func rawQueryValue(rawURL, key string) string {
+	u, err := url.Parse(rawURL)
+	if err != nil {
+		return ""
+	}
+	for _, part := range strings.Split(u.RawQuery, "&") {
+		k, v, _ := strings.Cut(part, "=")
+		if k == key && v != "" {
+			return v
+		}
+	}
+	return ""
 }
 
 func containsString(list []string, s string) bool {

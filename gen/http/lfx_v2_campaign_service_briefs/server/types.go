@@ -12501,8 +12501,10 @@ type GoogleSitelinkInputRequestBody struct {
 	Description1 *string `form:"description1,omitempty" json:"description1,omitempty" xml:"description1,omitempty"`
 	// Second description line, at most 35 characters.
 	Description2 *string `form:"description2,omitempty" json:"description2,omitempty" xml:"description2,omitempty"`
-	// Destination URL. Tagged with the campaign's UTM parameters as at create; a
-	// utm_campaign, utm_term or utm_content already on it is kept.
+	// Destination URL, at most 2084 bytes once tagged (the create path's limit, so
+	// a URL read back fits). Tagged with the campaign's UTM parameters as at
+	// create; a utm_campaign, utm_term or utm_content already on it is kept as
+	// written.
 	FinalURL *string `form:"final_url,omitempty" json:"final_url,omitempty" xml:"final_url,omitempty"`
 }
 
@@ -24592,8 +24594,8 @@ func ValidateGoogleSitelinkInputRequestBody(body *GoogleSitelinkInputRequestBody
 		}
 	}
 	if body.FinalURL != nil {
-		if utf8.RuneCountInString(*body.FinalURL) > 2048 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("body.final_url", *body.FinalURL, utf8.RuneCountInString(*body.FinalURL), 2048, false))
+		if utf8.RuneCountInString(*body.FinalURL) > 2084 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.final_url", *body.FinalURL, utf8.RuneCountInString(*body.FinalURL), 2084, false))
 		}
 	}
 	return
@@ -24624,8 +24626,8 @@ func validateGoogleSitelinkInputRequestBody(body *GoogleSitelinkInputRequestBody
 		}
 	}
 	if body.FinalURL != nil {
-		if utf8.RuneCountInString(*body.FinalURL) > 2048 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".final_url", *body.FinalURL, utf8.RuneCountInString(*body.FinalURL), 2048, false))
+		if utf8.RuneCountInString(*body.FinalURL) > 2084 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".final_url", *body.FinalURL, utf8.RuneCountInString(*body.FinalURL), 2084, false))
 		}
 	}
 	return

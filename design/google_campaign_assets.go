@@ -18,8 +18,8 @@ var GoogleSitelinkInput = Type("google-sitelink-input", func() {
 	Attribute("text", String, "Link text, at most 25 characters, unique on the campaign (case ignored).", func() { MaxLength(100); Example("Agenda") })
 	Attribute("description1", String, "First description line, at most 35 characters. Both lines or neither.", func() { MaxLength(200); Example("See every session") })
 	Attribute("description2", String, "Second description line, at most 35 characters.", func() { MaxLength(200); Example("Plan your days") })
-	Attribute("final_url", String, "Destination URL. Tagged with the campaign's UTM parameters as at create; a utm_campaign, utm_term or utm_content already on it is kept.", func() {
-		MaxLength(2048)
+	Attribute("final_url", String, "Destination URL, at most 2084 bytes once tagged (the create path's limit, so a URL read back fits). Tagged with the campaign's UTM parameters as at create; a utm_campaign, utm_term or utm_content already on it is kept as written.", func() {
+		MaxLength(2084)
 		Example("https://events.linuxfoundation.org/kubecon/program/schedule/")
 	})
 	Required("text", "final_url")
@@ -149,6 +149,21 @@ func googleCampaignAssetsMethods() {
 				Example([]string{"callouts"})
 			})
 			Required("project_id", "brief_id", "campaign_id")
+			// A whole request the change accepts: distinct sitelink texts and snippet headers,
+			// and nothing both sent and cleared.
+			Example(map[string]any{
+				"project_id":  "cncf",
+				"brief_id":    "6f9619ff-8b86-d011-b42d-00c04fc964ff",
+				"campaign_id": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+				"sitelinks": []map[string]any{
+					{"text": "Agenda", "description1": "See every session", "description2": "Plan your days",
+						"final_url": "https://events.linuxfoundation.org/kubecon/program/schedule/"},
+					{"text": "Venue", "final_url": "https://events.linuxfoundation.org/kubecon/venue/"},
+				},
+				"callouts":            []string{"Free Wi-Fi", "Hands-on labs"},
+				"structured_snippets": []map[string]any{{"header": "Topics", "values": []string{"Kubernetes", "Observability", "Security"}}},
+				"clear":               []string{},
+			})
 		})
 		Result(GoogleCampaignAssets)
 		commonBriefErrors()

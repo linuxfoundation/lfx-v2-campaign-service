@@ -336,3 +336,20 @@ func TestWriteGoogleCampaignAssets_UnclearOutcomesAreUnconfirmed(t *testing.T) {
 		t.Fatalf("5xx: err = %v, want unconfirmed", err)
 	}
 }
+
+// A callout change needs no sitelink tags, so a brief whose event details are gone does not block
+// it; a sitelink change on that brief is refused before Google is written.
+func TestWriteGoogleCampaignAssets_BriefDetailsOnlyForSitelinks(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsAssetUpdateEnabled, "true")
+	bare := &model.CampaignBrief{ID: "b-42", ProjectID: "p1"}
+	f := newGAssetsFake("SEARCH")
+	if _, err := f.serve(t).WriteGoogleCampaignAssets(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(), bare, setCallouts("Free")); err != nil {
+		t.Fatalf("callouts on a brief with no event details: %v", err)
+	}
+	f = newGAssetsFake("SEARCH")
+	_, err := f.serve(t).WriteGoogleCampaignAssets(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign(), bare,
+		model.GoogleCampaignAssetsChange{Set: map[string]bool{"sitelinks": true}, Sitelinks: []model.GoogleSitelink{{Text: "Agenda", FinalURL: "https://e.example.org"}}})
+	if !errors.Is(err, domain.ErrGoogleAssetsRejected) || len(f.sent()) != 0 {
+		t.Fatalf("sitelinks: err = %v mutates %d, want a refusal before any write", err, len(f.sent()))
+	}
+}

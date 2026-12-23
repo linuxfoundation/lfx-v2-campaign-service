@@ -7440,32 +7440,15 @@ paths:
                             callouts:
                                 - Free Wi-Fi
                                 - Hands-on labs
-                            clear:
-                                - callouts
+                            clear: []
                             sitelinks:
                                 - description1: See every session
                                   description2: Plan your days
                                   final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
                                   text: Agenda
-                                - description1: See every session
-                                  description2: Plan your days
-                                  final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
-                                  text: Agenda
-                                - description1: See every session
-                                  description2: Plan your days
-                                  final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
-                                  text: Agenda
+                                - final_url: https://events.linuxfoundation.org/kubecon/venue/
+                                  text: Venue
                             structured_snippets:
-                                - header: Topics
-                                  values:
-                                    - Kubernetes
-                                    - Observability
-                                    - Security
-                                - header: Topics
-                                  values:
-                                    - Kubernetes
-                                    - Observability
-                                    - Security
                                 - header: Topics
                                   values:
                                     - Kubernetes
@@ -39116,9 +39099,9 @@ components:
                     maxLength: 200
                 final_url:
                     type: string
-                    description: Destination URL. Tagged with the campaign's UTM parameters as at create; a utm_campaign, utm_term or utm_content already on it is kept.
+                    description: Destination URL, at most 2084 bytes once tagged (the create path's limit, so a URL read back fits). Tagged with the campaign's UTM parameters as at create; a utm_campaign, utm_term or utm_content already on it is kept as written.
                     example: https://events.linuxfoundation.org/kubecon/program/schedule/
-                    maxLength: 2048
+                    maxLength: 2084
                 text:
                     type: string
                     description: Link text, at most 25 characters, unique on the campaign (case ignored).
@@ -48155,32 +48138,15 @@ components:
                 callouts:
                     - Free Wi-Fi
                     - Hands-on labs
-                clear:
-                    - callouts
+                clear: []
                 sitelinks:
                     - description1: See every session
                       description2: Plan your days
                       final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
                       text: Agenda
-                    - description1: See every session
-                      description2: Plan your days
-                      final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
-                      text: Agenda
-                    - description1: See every session
-                      description2: Plan your days
-                      final_url: https://events.linuxfoundation.org/kubecon/program/schedule/
-                      text: Agenda
+                    - final_url: https://events.linuxfoundation.org/kubecon/venue/
+                      text: Venue
                 structured_snippets:
-                    - header: Topics
-                      values:
-                        - Kubernetes
-                        - Observability
-                        - Security
-                    - header: Topics
-                      values:
-                        - Kubernetes
-                        - Observability
-                        - Security
                     - header: Topics
                       values:
                         - Kubernetes

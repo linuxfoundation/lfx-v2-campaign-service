@@ -6735,8 +6735,10 @@ reads the links (`ListCampaignExtensionAssets`), refuses (409) a paused link of 
 plans with `googleads.PlanAssetChange` (400 for the create path's asset rules). New sitelinks are
 tagged from the brief (event slug or name, `hsToken`, project, brief id) and the row's campaign name. No
 change sends nothing; otherwise one `UpdateCampaignExtensionAssets` and a re-read that must show exactly
-the planned links or the outcome is unconfirmed (503). The service passes the brief and holds the write
-claim across the read, mutate and re-read. Nothing is persisted.
+the planned links or the outcome is unconfirmed (503). The brief's event details are read only when
+sitelinks are sent, and a sitelink that already names its `utm_campaign` keeps it as written. The service
+passes the brief and holds the write claim across the read, mutate and re-read, and for
+`unconfirmedLockCooldown` after an unconfirmed write. Nothing is persisted.
 
 ### Newsletter slot lines under the full rebuild
 

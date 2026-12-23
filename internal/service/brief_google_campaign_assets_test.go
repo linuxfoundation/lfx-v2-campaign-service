@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"strings"
 	"testing"
+	"time"
 
 	briefsclient "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_briefs/client"
 	briefsserver "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_briefs/server"
@@ -56,15 +57,61 @@ func (e *refusedAssets) AssetsRefusalReason() string { return e.reason }
 
 // campaignAssetsService is keywordActionService with brief b1 on file, which the change reads
 // for the new sitelinks' URL tags.
-func campaignAssetsService(t *testing.T, platform model.Provider, d PlatformDispatcher, claimErr error) (*BriefService, *fakeCampaignRepo) {
+func campaignAssetsService(t *testing.T, platform model.Provider, d PlatformDispatcher, claimErr error) (*BriefService, *releaseRecordingRepo) {
 	t.Helper()
 	repo := newFakeBriefRepo()
 	repo.briefs[briefKey("cncf", "b1")] = &model.CampaignBrief{ID: "b1", ProjectID: "cncf", EventSlug: "kubecon"}
-	camps := &fakeCampaignRepo{byID: map[string]*model.Campaign{
+	camps := &releaseRecordingRepo{fakeCampaignRepo: &fakeCampaignRepo{byID: map[string]*model.Campaign{
 		"c1": {ID: "c1", Platform: platform, PlatformCampaignID: "555"},
-	}, claimVersionErr: claimErr}
+	}, claimVersionErr: claimErr}}
 	jobs := newFakeJobRepo()
 	return NewBriefService(repo, camps, jobs, NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{platform: d})), camps
+}
+
+// releaseRecordingRepo records how the claim was released: at once, or after a cooldown.
+type releaseRecordingRepo struct {
+	*fakeCampaignRepo
+	released  int
+	cooldowns []time.Duration
+}
+
+func (r *releaseRecordingRepo) ReleaseCampaignLock(context.Context, domain.CampaignLockToken) error {
+	r.released++
+	return nil
+}
+
+func (r *releaseRecordingRepo) ReleaseCampaignLockAfterCooldown(_ domain.CampaignLockToken, d time.Duration) {
+	r.cooldowns = append(r.cooldowns, d)
+}
+
+// An unconfirmed write keeps the claim for the cooldown, so a following change cannot plan
+// against a read taken before the write lands; any other outcome releases it at once.
+func TestUpdateGoogleCampaignAssets_UnconfirmedHoldsTheClaim(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err          error
+		wantCooldown bool
+	}{
+		"unconfirmed": {unconfirmedBidStrategy{}, true},
+		"refused":     {&refusedAssets{reason: "no", err: fmt.Errorf("x: %w", domain.ErrGoogleAssetsRejected)}, false},
+		"success":     {nil, false},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := &googleCampaignAssetsDispatcher{err: tc.err, state: &model.GoogleCampaignAssets{ChannelType: "SEARCH"}}
+			svc, camps := campaignAssetsService(t, model.ProviderGoogleAds, d, nil)
+			p := assetsPayload()
+			p.Callouts = []string{"Free"}
+			_, _ = svc.UpdateGoogleCampaignAssets(context.Background(), p)
+			if tc.wantCooldown {
+				if len(camps.cooldowns) != 1 || camps.cooldowns[0] != unconfirmedLockCooldown || camps.released != 0 {
+					t.Fatalf("cooldowns %v released %d, want one cooldown release and none at once", camps.cooldowns, camps.released)
+				}
+				return
+			}
+			if len(camps.cooldowns) != 0 || camps.released != 1 {
+				t.Fatalf("cooldowns %v released %d, want one release at once", camps.cooldowns, camps.released)
+			}
+		})
+	}
 }
 
 func assetsPayload() *briefs.UpdateGoogleCampaignAssetsPayload {

@@ -282,3 +282,23 @@ func TestUpdateCampaignExtensionAssets_EmptyPlanSendsNothing(t *testing.T) {
 		t.Fatalf("an empty plan sent %s", path)
 	}
 }
+
+// A sitelink that already names its utm_campaign keeps it byte for byte, even when the brief's
+// HubSpot token differs (the campaign may have been created with an envelope token), so an
+// unchanged round trip sends nothing; a new sitelink with none takes the brief's token.
+func TestPlanAssetChange_KeepsASitelinksOwnCampaignTag(t *testing.T) {
+	tags := testAssetTags
+	tags.HSToken = "52245355-New%20Token"
+	created := "https://e.example.org/agenda?utm_campaign=1111-Old%20Token&utm_content=sitelink-kubecon-na-2027&utm_medium=paid-search&utm_source=google&utm_term=t"
+	cur := mustReadAssets(t, sitelinkRow("501", "Agenda", created))
+	set := map[string]bool{AssetTypeSitelinks: true}
+	plan, err := PlanAssetChange("SEARCH", cur, AssetChange{Set: set, Sitelinks: []Sitelink{{Text: "Agenda", FinalURL: created}}}, tags)
+	if err != nil || !plan.Empty() {
+		t.Fatalf("round trip: plan = %+v err = %v, want nothing sent", plan, err)
+	}
+	plan, err = PlanAssetChange("SEARCH", cur, AssetChange{Set: set, Sitelinks: []Sitelink{
+		{Text: "Agenda", FinalURL: created}, {Text: "Venue", FinalURL: "https://e.example.org/venue"}}}, tags)
+	if err != nil || plan.Added() != 1 || !strings.Contains(plan.creates[0].FinalURLs[0], "utm_campaign=52245355-New%20Token") {
+		t.Fatalf("new sitelink: plan = %+v err = %v, want it tagged with the brief's token", plan, err)
+	}
+}

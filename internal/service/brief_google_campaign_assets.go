@@ -197,9 +197,22 @@ func (s *BriefService) UpdateGoogleCampaignAssets(ctx context.Context, p *briefs
 		}
 		return nil, mapBriefErr(lerr)
 	}
-	defer func() { _ = campaignRepo.ReleaseCampaignLock(context.WithoutCancel(ctx), lockToken) }()
+	releaseNow := true
+	defer func() {
+		if releaseNow {
+			_ = campaignRepo.ReleaseCampaignLock(context.WithoutCancel(ctx), lockToken)
+		}
+	}()
 	st, werr := orch.WriteCampaignGoogleAssets(ctx, p.ProjectID, existing.Platform, existing, brief, change)
 	if werr != nil {
+		// UNCONFIRMED: the mutate may still land. The claim is held for the cooldown, as the bid
+		// and budget writes hold theirs, so a following change cannot plan against a read taken
+		// before it lands (a clear that sees nothing to remove, then the add appearing).
+		var unconfirmed interface{ Unconfirmed() bool }
+		if errors.As(werr, &unconfirmed) && unconfirmed.Unconfirmed() {
+			releaseNow = false
+			campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
+		}
 		return nil, classifyGoogleCampaignAssetsError(ctx, "write", p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, werr)
 	}
 	msg := "google ads campaign assets changed"
