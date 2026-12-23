@@ -84,6 +84,19 @@ func TestGoogleAds_PMaxPageFeedDuplicateCaseKeyIsPreflighted(t *testing.T) {
 	}
 }
 
+// A config that is not an object, or a googleAdsConfig that is not one, fails the typed decode
+// too, but is not the page feed's fault: PreflightCreate must not name the page feed for it.
+func TestGoogleAds_PMaxPageFeedPreflightBlamesOnlyItsOwnField(t *testing.T) {
+	setGateEnv(t, constants.EnvGoogleAdsPMaxPageFeedsEnabled, "true")
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{})
+	for _, raw := range []string{`"not an object"`, `{"googleAdsConfig":"not an object"}`, `{"googleAdsConfig":["x"]}`} {
+		if err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, json.RawMessage(raw)); err != nil &&
+			strings.Contains(err.Error(), "performanceMaxPageFeed") {
+			t.Errorf("PreflightCreate(%s) = %v, want no page feed refusal", raw, err)
+		}
+	}
+}
+
 // With the flag on the pages reach the client (no creative here, so the create stops nowhere
 // near the asset group, but the feed's own refusal for a bad page proves the mapping), and
 // PreflightCreate refuses a wrong shape before any job.

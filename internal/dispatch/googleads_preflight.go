@@ -108,12 +108,15 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 	// Then the feed exactly as Dispatch decodes it: a duplicate key in another case
 	// ("Pages" beside "pages", or two performanceMaxPageFeed spellings) is read by the raw checks
 	// above as its last value only, while the typed decode also fails on an earlier one of the
-	// wrong type. The decoded struct holds this field alone, so a type error is this field's.
+	// wrong type. Only a type error on this field's own path counts: a non-object config or
+	// googleAdsConfig fails the decode too, and is not this field's to name (Dispatch reports it).
 	var typed struct {
 		PerformanceMaxPageFeed *googleAdsPageFeedConfig `json:"performanceMaxPageFeed"`
 	}
 	var typeErr *json.UnmarshalTypeError
-	if err := unmarshalPlatformConfig(config, "googleAdsConfig", &typed); errors.As(err, &typeErr) {
+	if err := unmarshalPlatformConfig(config, "googleAdsConfig", &typed); errors.As(err, &typeErr) &&
+		// Field spells the key as the input did, so the match ignores case as the decode does.
+		strings.HasPrefix(strings.ToLower(typeErr.Field), "performancemaxpagefeed") {
 		return domain.WrapPreflightRefusal(fmt.Errorf(
 			"%w: google-ads: googleAdsConfig.performanceMaxPageFeed must be an object with a pages list of %s",
 			domain.ErrCreateConfigInvalid, pageFeedEntries))
