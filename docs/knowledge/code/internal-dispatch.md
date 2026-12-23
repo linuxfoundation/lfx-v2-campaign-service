@@ -6420,6 +6420,12 @@ document and carousel fields (#665), and a boost with either is refused as under
 `linkedinCreativeCount` is 1 for a boost; the snapshot keeps `format` and `boostPost` and the
 result `boostedPostUrn`.
 
+**LinkedIn video thumbnails (#1044).** `checkLinkedInVideoVariants` also gates
+`variants[].thumbnailAssetId` on `LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` (uuid, only beside a
+`videoAssetId`, one thumbnail per shared video); `resolveLinkedInImages` resolves it in the same
+reservation as a third map (PNG/JPEG, `linkedin.ValidateVideoThumbnail`), passed as
+`CampaignInput.VideoThumbnails`.
+
 **LinkedIn video variants (#586).** `checkLinkedInVideoVariants` (gate `LINKEDIN_ADS_VIDEO_ENABLED`,
 uuid shape, no image alongside, all-or-none) runs in `PreflightCreate` and `Dispatch`.
 `resolveLinkedInImages` now resolves images AND videos under one `AssetReserver` reservation and
@@ -6833,3 +6839,21 @@ an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
 `linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
 `ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
 creative as before.
+
+## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
+
+`LinkedInDispatcher.AddLinkedInCreative` implements `service.LinkedInCreativeAdder`. Before any
+write: an adopted row is `ErrLinkedInCreativeAdopted`; the row's config snapshot must record a single
+image / article create (`linkedInCreativeAddSnapshot`, a video one when its variants were videos;
+any other format is `ErrLinkedInCreativeAddUnfit`); a lead gen create's form and button come back
+through `linkedinLeadGen` with the new variant; `checkLinkedInVideoVariants`, the brief's
+registration URL and `linkedin.ValidateCreativeAdd` refuse the request (`ErrLinkedInCreativeAddInvalid`);
+`resolveLinkedInImages` loads a stored asset; provenance and the connection's org (the dark post's
+author, so a fresh client with the org, not the cached lever one); `GetCampaignSettings` must pass
+`linkedin.CheckCreativeAddFit`; a replaced creative is read with LC1's rules; the creatives are
+counted for the variant number. Then `AddCreative`, and with `activate` one
+`SetCreativeIntendedStatus(ACTIVE)`; a failure after the first write is a
+`model.LinkedInCreativeAddWriteError` (`NewLinkedInCreativeAddWriteError`, its cause unexported). A
+lead gen or video campaign whose feature gate is off now is `ErrLinkedInCreativeAddUnfit` (409): the
+campaign's record needs it, the request cannot omit it. The add's client caps the media waits
+(`linkedInAddImageWait`, `linkedInAddVideoWait`) so the writes fit `creativeAddCallTimeout`.

@@ -1205,6 +1205,7 @@ const (
 	opToggleRedditAdGroupStatus    = "toggle_reddit_ad_group_status"
 	opToggleRedditAdStatus         = "toggle_reddit_ad_status"
 	opToggleLinkedInCreativeStatus = "toggle_linkedin_creative_status"
+	opAddLinkedInCreative          = "add_linkedin_creative"
 	opListRedditEntities           = "list_reddit_entities"
 	opChangeRedditAdCreative       = "change_reddit_ad_creative"
 	opVerifyAccountOrg             = "verify_account_org"

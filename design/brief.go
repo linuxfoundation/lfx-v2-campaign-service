@@ -2573,6 +2573,25 @@ var LinkedInCreativeStatusChange = Type("linkedin-creative-status-change", func(
 	Required("campaign_id", "creative_id", "requested_status", "outcome", "deliberately_paused")
 })
 
+// LinkedInCreativeAdd is the outcome of add-linkedin-creative (cs#1035).
+var LinkedInCreativeAdd = Type("linkedin-creative-add", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("creative_id", String, "The NEW LinkedIn creative's id (the tail of urn:li:sponsoredCreative:{id}): the id toggle-linkedin-creative-status takes.", func() { Example("412345679") })
+	Attribute("post_urn", String, "The dark post the new creative sponsors.", func() { Example("urn:li:share:7012345678901234567") })
+	Attribute("intended_status", String, "The new creative's intendedStatus: DRAFT, or ACTIVE when `activate` was true and LinkedIn confirmed it. LinkedIn reviews a new creative before it serves.", func() {
+		Enum("DRAFT", "ACTIVE")
+		Example("ACTIVE")
+	})
+	Attribute("replaced_creative_id", String, "The creative `replaces_creative_id` named, now PAUSED. Absent when nothing was replaced.", func() { Example("412345678") })
+	Attribute("replaced_outcome", String, "The pause of the replaced creative, as toggle-linkedin-creative-status reports it: APPLIED, or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when nothing was replaced.", func() {
+		Enum("APPLIED", "ALREADY_IN_STATE")
+		Example("APPLIED")
+	})
+	Attribute("deliberately_paused", Boolean, "When replacing: true when the campaign row now holds a DELIBERATE pause of the replaced creative, so toggle-campaign-status ACTIVE leaves it PAUSED. Absent when nothing was replaced.", func() { Example(true) })
+	Attribute("etag", String, "ETag header value: the campaign row's version after this call. Adding a creative records nothing on the row, so it is UNCHANGED unless a replace recorded the old creative's pause.")
+	Required("campaign_id", "creative_id", "post_urn", "intended_status")
+})
+
 // RedditAdCreativeChange is the outcome of change-reddit-ad-creative (cs#945).
 var RedditAdCreativeChange = Type("reddit-ad-creative-change", func() {
 	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
@@ -4978,6 +4997,61 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
 		HTTP(func() {
 			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status")
+			Header("bearer_token:Authorization")
+			Header("if_match:If-Match")
+			Response(StatusOK, func() { Header("etag:ETag") })
+			briefErrorResponses()
+			Response("PreconditionFailed", StatusPreconditionFailed)
+			Response("PreconditionRequired", StatusPreconditionRequired)
+		})
+	})
+
+	Method("add-linkedin-creative", func() {
+		Description("Add ONE new creative to a LinkedIn campaign this service created (cs#1035, LinkedIn brief item LC2). LinkedIn cannot change an existing creative's content (only its status, name and lead form button), so new copy or a new image is a NEW creative: a dark post and a DRAFT creative built exactly as the create builds a variant (the same text normalisation, headline, intro text, description, call-to-action and name rules, the brief's registration URL with the create's UTM parameters, utm_content variant-<n> with n the campaign's creative count + 1, and a stored image or MP4 of THIS brief uploaded the create's way). " +
+			"Refused with 400 before anything else unless the deployment sets LINKEDIN_ADS_CREATIVE_ADD_ENABLED to exactly \"true\" (off by default until a paused probe confirms it). A MUTATION on a live paid campaign, guarded like toggle-linkedin-creative-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
+			"THE NEW CREATIVE MUST MATCH THE CAMPAIGN'S FORMAT, decided before anything is created: the campaign's recorded create must be a single image / article one (or a video one, whose new creative must be a video; 409 while LINKEDIN_ADS_VIDEO_ENABLED is off); text ad, carousel, document and boost campaigns are 409. The campaign is then READ: one LinkedIn reports ARCHIVED, COMPLETED or terminal, as another type than Sponsored Content, or with a format or objective that does not match its record is 409. A lead generation campaign's creative gets the Lead Gen Form button its create recorded (call_to_action is then 400; 409 while LINKEDIN_ADS_LEAD_GEN_ENABLED is off). ADOPTED campaigns are 409. A campaign under another ad account than the connection's is 409. " +
+			"`activate` true sends ONE intendedStatus ACTIVE on the new creative after it is created. REPLACE: `replaces_creative_id` names a creative of this campaign to pause once the new one is ACTIVE; it needs `activate` true and LINKEDIN_ADS_CREATIVE_STATUS_ENABLED (400 otherwise), and is READ before anything is created (409 when LinkedIn reports it under another campaign, or archived, cancelled or removed). After the new creative is confirmed ACTIVE, the old one is paused exactly as toggle-linkedin-creative-status pauses it, which records the deliberate pause on the row; a failure of that pause is answered with toggle-linkedin-creative-status's status code and a message that says the new creative WAS added and is ACTIVE. So the campaign is never left with no active creative; note LinkedIn reviews the new creative before it serves. " +
+			"Every write is sent once and never retried. An image or video LinkedIn is still processing too close to the request's deadline is 503 saying nothing was created (no write is started without time to finish it). A dark post LinkedIn definitely refused is 503 saying nothing was created. A dark post or creative whose outcome is unknown is 503 saying it may exist (no idempotency lookup: check Campaign Manager before retrying) and the write lock is held for a cooldown; a creative LinkedIn refused after its dark post exists is 503 naming the post; an ACTIVE write that failed is 503 naming the new DRAFT creative (UNCONFIRMED when it may have applied). No LinkedIn connection is 404; an unusable connection or one with no ad account or org is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but LinkedIn is 400.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			ifMatchAttr()
+			Attribute("intro_text", String, "The post commentary: required, cut to 600 characters after normalisation, as at create.", func() {
+				MinLength(1)
+				MaxLength(3000)
+				Example("Join the cloud native community in Amsterdam.")
+			})
+			Attribute("headline", String, "The headline: required, cut to 200 characters after normalisation, as at create.", func() {
+				MinLength(1)
+				MaxLength(1000)
+				Example("KubeCon + CloudNativeCon Europe: register now")
+			})
+			Attribute("description", String, "Optional article description (not on a video), cut to 300 characters.", func() { MaxLength(1000) })
+			Attribute("call_to_action", String, "Optional call-to-action label, one of the create's. Not on a lead generation campaign.", func() {
+				Enum("APPLY", "DOWNLOAD", "VIEW_QUOTE", "LEARN_MORE", "SIGN_UP", "SUBSCRIBE", "REGISTER", "JOIN", "ATTEND", "REQUEST_DEMO", "SEE_MORE", "BUY_NOW", "SHOP_NOW")
+				Example("REGISTER")
+			})
+			Attribute("name", String, "Optional creative name; default \"<event> | variant-<n>\".", func() { MaxLength(1000) })
+			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset), uploaded as the article thumbnail. Not on a video campaign.", func() { Format(FormatUUID) })
+			Attribute("video_asset_id", String, "The MP4 stored for THIS brief: required on a video campaign, refused on any other.", func() { Format(FormatUUID) })
+			Attribute("activate", Boolean, "Send intendedStatus ACTIVE on the new creative once it exists. Default false: it stays DRAFT (a later campaign resume activates it).", func() { Default(false) })
+			// Interpolated into a LinkedIn path, so the Pattern is the transport's half of the
+			// path-injection guard linkedin.ValidateCreativeID repeats.
+			Attribute("replaces_creative_id", String, "Optional LinkedIn creative id of this campaign to pause once the new creative is ACTIVE.", func() {
+				Pattern(`^[1-9][0-9]*$`)
+				MaxLength(19)
+				Example("412345678")
+			})
+			Required("project_id", "brief_id", "campaign_id", "intro_text", "headline")
+		})
+		Result(LinkedInCreativeAdd)
+		commonBriefErrors()
+		Error("PreconditionFailed", PreconditionFailedError, "ETag mismatch")
+		Error("PreconditionRequired", PreconditionRequiredError, "If-Match header required")
+		HTTP(func() {
+			POST("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives")
 			Header("bearer_token:Authorization")
 			Header("if_match:If-Match")
 			Response(StatusOK, func() { Header("etag:ETag") })
