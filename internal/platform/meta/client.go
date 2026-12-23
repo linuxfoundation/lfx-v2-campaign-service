@@ -3125,7 +3125,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if err := validateVariantImage(v); err != nil {
 			return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
 		}
-		// A video variant (#550 gap 9): no image alongside, resolved MP4 bytes.
+		// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
 		if err := ValidateVideoVariant(i, v); err != nil {
 			return nil, err
 		}
@@ -4096,8 +4096,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				return partialResult(), fmt.Errorf("meta campaign aborted while creating ad %d (campaign %s created, PAUSED): %w", i+1, campaignID, ctx.Err())
 			}
 			// What a Step may say about verr (#550 gap 9). A video variant has no ImageURL; its
-			// creative carries Meta's thumbnail URL instead, so that is the URL to protect, and a
-			// non-Graph body (a proxy page that may echo the request) is dropped first.
+			// creative carries Meta's thumbnail URL instead (none when the variant brings its own image,
+			// #1031), so that is the URL to protect, and a non-Graph body (a proxy page that may echo the
+			// request) is dropped first.
 			stepURL, stepErr := variant.ImageURL, verr
 			if video.videoID != "" {
 				stepURL, stepErr = video.thumbnail, errors.New(stepSafeErrText(verr, len(verr.Error())))

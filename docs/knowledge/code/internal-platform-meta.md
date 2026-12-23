@@ -1263,12 +1263,14 @@ cascade that skips each held ad's POST (and the ad set's when held); `updateCamp
 ## Video ads (`video.go`, #550 gap 9)
 
 `AdVariant.VideoAssetID` (config) with `VideoBytes`/`VideoMIME` (`json:"-"`, set by the dispatcher)
-makes a variant a video ad. `ValidateVideoVariant` refuses an image alongside, unresolved bytes and
-a non-MP4 before any request. After the ad set exists, `prepareVideos` uploads each distinct video
+makes a variant a video ad. `ValidateVideoVariant` refuses an `imageUrl` alongside, an unresolved
+video or thumbnail asset and a non-MP4 before any request. After the ad set exists, `prepareVideos` uploads each distinct video
 once to `/act_<id>/advideos` (`uploadVideo`: one attempt, multipart `source` framed in place by
 `multipartFramingNamed`), polls `video_status` within one shared wait (`WithVideoPolling`; defaults
 3 s / 60 s) and reads the preferred auto-generated thumbnail; `createVariantAd` then builds
-`videoStorySpec` (`video_data`) instead of `objectStorySpec`. Per-variant video failures are
+`videoStorySpec` (`video_data`) instead of `objectStorySpec`. A variant's own `imageAssetId` (#1031) is
+its thumbnail: `createVariantAd` uploads it to `/adimages` and sends `video_data.image_hash`, and the
+thumbnail read is skipped for a video whose variants all bring one. Per-variant video failures are
 non-fatal Steps lines; a cancelled caller returns the partial. `CampaignResult.VideoIDs` and
 `AdResult.VideoID` record the minted ids. See [Meta Video Ads](../architecture/meta-video-ads.md).
 

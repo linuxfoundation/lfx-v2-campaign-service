@@ -2115,7 +2115,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return err
 	}
-	// The video variants (#550 gap 9): the gate, the id shape and no image alongside.
+	// The video variants (#550 gap 9): the gates, the ids' shape and no imageUrl alongside.
 	if err := checkMetaVideoVariants(cfg); err != nil {
 		return err
 	}
@@ -2328,11 +2328,23 @@ func checkMetaStringFieldShape(config json.RawMessage) error {
 				continue
 			}
 			for i, v := range variants {
+				hasVideo, badImage := false, false
 				for vk, vraw := range v {
 					var str string
-					if strings.EqualFold(vk, "videoAssetId") && !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil {
-						return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+					wrongType := !isJSONNull(vraw) && json.Unmarshal(vraw, &str) != nil
+					switch {
+					case strings.EqualFold(vk, "videoAssetId"):
+						if wrongType {
+							return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId must be a string", domain.ErrCreateConfigInvalid, i))
+						}
+						hasVideo = hasVideo || strings.TrimSpace(str) != ""
+					case strings.EqualFold(vk, "imageAssetId"):
+						badImage = badImage || wrongType
 					}
+				}
+				// The same hole for a video's thumbnail (#1031).
+				if hasVideo && badImage {
+					return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId must be a string", domain.ErrCreateConfigInvalid, i))
 				}
 			}
 		}

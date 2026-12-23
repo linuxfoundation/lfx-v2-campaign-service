@@ -65,6 +65,8 @@ func TestMeta_PreflightCreate_VideoVariants(t *testing.T) {
 				want: `metaConfig.variants[0].imageAssetId: "still.png" is not a valid asset id`},
 			{name: "image url stays refused", config: `{"metaConfig":{"variants":[{"videoAssetId":"` + metaVideoAssetID + `","imageUrl":"https://cdn.example.org/a.png"}]}}`,
 				want: "a video variant carries no imageUrl"},
+			{name: "numeric thumbnail", config: `{"metaConfig":{"variants":[{"imageAssetId":123,"videoAssetId":"` + metaVideoAssetID + `"}]}}`,
+				want: "metaConfig.variants[0].imageAssetId must be a string"},
 		})
 	})
 }
