@@ -2163,6 +2163,30 @@ func BuildListMetaPixelsPayload(lfxV2CampaignServiceConnectionsListMetaPixelsPro
 	return v, nil
 }
 
+// BuildGetMetaAccountSpendingLimitPayload builds the payload for the
+// lfx-v2-campaign-service-connections get-meta-account-spending-limit endpoint
+// from CLI flags.
+func BuildGetMetaAccountSpendingLimitPayload(lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsGetMetaAccountSpendingLimitBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.GetMetaAccountSpendingLimitPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListRedditAdsCustomAudiencesPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-reddit-ads-custom-audiences
 // endpoint from CLI flags.
@@ -3082,6 +3106,125 @@ func BuildCreateLinkedinAdsLeadFormPayload(lfxV2CampaignServiceConnectionsCreate
 	}
 	if body.ThankYou != nil {
 		v.ThankYou = marshalLinkedinAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYou(body.ThankYou)
+	}
+	v.ProjectID = projectID
+	v.AccountID = accountID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildCreateLinkedinAdsConversionRulePayload builds the payload for the
+// lfx-v2-campaign-service-connections create-linkedin-ads-conversion-rule
+// endpoint from CLI flags.
+func BuildCreateLinkedinAdsConversionRulePayload(lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleBody *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleProjectID *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleAccountID *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleBearerToken *string) (*lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload, error) {
+	var err error
+	var body CreateLinkedinAdsConversionRuleRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"attribution_type\": \"LAST_TOUCH_BY_CAMPAIGN\",\n      \"enabled\": true,\n      \"name\": \"KubeCon NA registration page\",\n      \"post_click_window_days\": 30,\n      \"type\": \"KEY_PAGE_VIEW\",\n      \"url_match_rules\": [\n         [\n            {\n               \"match_type\": \"STARTS_WITH\",\n               \"match_value\": \"events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register\"\n            }\n         ]\n      ],\n      \"value_type\": \"NO_VALUE\",\n      \"view_through_window_days\": 7\n   }'")
+		}
+		if !(body.Type == "ADD_TO_CART" || body.Type == "DOWNLOAD" || body.Type == "INSTALL" || body.Type == "KEY_PAGE_VIEW" || body.Type == "LEAD" || body.Type == "PURCHASE" || body.Type == "SIGN_UP" || body.Type == "OTHER") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", body.Type, []any{"ADD_TO_CART", "DOWNLOAD", "INSTALL", "KEY_PAGE_VIEW", "LEAD", "PURCHASE", "SIGN_UP", "OTHER"}))
+		}
+		if body.AttributionType != nil {
+			if !(*body.AttributionType == "LAST_TOUCH_BY_CAMPAIGN" || *body.AttributionType == "LAST_TOUCH_BY_CONVERSION") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.attribution_type", *body.AttributionType, []any{"LAST_TOUCH_BY_CAMPAIGN", "LAST_TOUCH_BY_CONVERSION"}))
+			}
+		}
+		if body.PostClickWindowDays != nil {
+			if !(*body.PostClickWindowDays == 1 || *body.PostClickWindowDays == 7 || *body.PostClickWindowDays == 30) {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.post_click_window_days", *body.PostClickWindowDays, []any{1, 7, 30}))
+			}
+		}
+		if body.ViewThroughWindowDays != nil {
+			if !(*body.ViewThroughWindowDays == 1 || *body.ViewThroughWindowDays == 7 || *body.ViewThroughWindowDays == 30) {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.view_through_window_days", *body.ViewThroughWindowDays, []any{1, 7, 30}))
+			}
+		}
+		if !(body.ValueType == "NO_VALUE" || body.ValueType == "FIXED" || body.ValueType == "DYNAMIC") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.value_type", body.ValueType, []any{"NO_VALUE", "FIXED", "DYNAMIC"}))
+		}
+		if len(body.URLMatchRules) > 10 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules", body.URLMatchRules, len(body.URLMatchRules), 10, false))
+		}
+		for _, e := range body.URLMatchRules {
+			if len(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules[*]", e, len(e), 1, true))
+			}
+			if len(e) > 10 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.url_match_rules[*]", e, len(e), 10, false))
+			}
+			for _, e := range e {
+				if e != nil {
+					if err2 := validateLinkedinAdsConversionURLRuleRequestBody(e, "body.url_match_rules[*][*]"); err2 != nil {
+						err = goa.MergeErrors(err, err2)
+					}
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleProjectID
+	}
+	var accountID *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleAccountID != nil {
+			accountID = lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleAccountID
+			err = goa.MergeErrors(err, goa.ValidatePattern("account_id", *lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleAccountID, "^[0-9]+$"))
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleAccountID) > 64 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("account_id", *lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleAccountID, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleAccountID), 64, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateLinkedinAdsConversionRuleBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateLinkedinAdsConversionRulePayload{
+		Name:                  body.Name,
+		Type:                  body.Type,
+		AttributionType:       body.AttributionType,
+		PostClickWindowDays:   body.PostClickWindowDays,
+		ViewThroughWindowDays: body.ViewThroughWindowDays,
+		ValueType:             body.ValueType,
+		Enabled:               body.Enabled,
+	}
+	if body.Value != nil {
+		v.Value = marshalLinkedinAdsConversionValueRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionValue(body.Value)
+	}
+	if body.URLMatchRules != nil {
+		v.URLMatchRules = make([][]*lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule, len(body.URLMatchRules))
+		for i, val := range body.URLMatchRules {
+			if val == nil {
+				v.URLMatchRules[i] = nil
+				continue
+			}
+			v.URLMatchRules[i] = make([]*lfxv2campaignserviceconnections.LinkedinAdsConversionURLRule, len(val))
+			for j, val := range val {
+				if val == nil {
+					v.URLMatchRules[i][j] = nil
+					continue
+				}
+				v.URLMatchRules[i][j] = marshalLinkedinAdsConversionURLRuleRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsConversionURLRule(val)
+			}
+		}
 	}
 	v.ProjectID = projectID
 	v.AccountID = accountID

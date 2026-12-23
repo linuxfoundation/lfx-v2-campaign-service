@@ -741,6 +741,14 @@ const (
 	// until a validateOnly probe on a paused campaign passes.
 	EnvGoogleAdsAssetUpdateEnabled = "GOOGLE_ADS_ASSET_UPDATE_ENABLED"
 
+	// EnvGoogleAdsPMaxSearchThemesUpdateEnabled opts a deployment IN to the Google Ads Performance
+	// Max search theme change (C20 / G33, #1076): PUT .../campaigns/{campaign_id}/google-asset-groups/
+	// {asset_group_id}/search-themes sets one asset group's search themes in one
+	// assetGroupSignals:mutate of removes and creates. Only the exact value "true" enables it;
+	// otherwise it answers 400 before Google is contacted. The read (GET .../google-search-themes)
+	// is not gated. Off by default until a validateOnly probe on a paused campaign passes.
+	EnvGoogleAdsPMaxSearchThemesUpdateEnabled = "GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
 	// records a conversion event (the conversions objective, #559), the Insights read also requests
@@ -1213,6 +1221,13 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsDisplayContentTargetingEnabled opts a deployment IN to Display placement,
+	// topic and keyword targeting at create (C25, #1088): googleAdsConfig.displayPlacements,
+	// displayTopics and displayKeywords, sent as positive criteria on the Display ad group. Only
+	// the exact value "true" enables it; unset or any other value keeps the three refused before
+	// anything upstream exists. Off until a validateOnly probe accepts it (#1088).
+	EnvGoogleAdsDisplayContentTargetingEnabled = "GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED"
+
 	// EnvGoogleAdsDisplayManualCPCEnabled opts a deployment IN to manual CPC on a Display create
 	// (C9, #1006): googleAdsConfig.biddingStrategy "manual-cpc" with a required cpcBid (and
 	// displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Only the exact
@@ -1225,6 +1240,12 @@ const (
 	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
+	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
+	// negative WEBPAGE campaign criteria. Only the exact value "true" enables it; unset or any other
+	// value refuses the field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxURLExclusionsEnabled = "GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED"
 
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
@@ -1377,6 +1398,14 @@ const (
 	// Off, a video is uploaded exactly as before ("uploadThumbnail": false).
 	EnvLinkedInAdsVideoThumbnailEnabled = "LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED"
 
+	// EnvLinkedInAdsVideoCaptionsEnabled opts a deployment IN to
+	// linkedInConfig.variants[].captionsAssetId and the add-creative captions_asset_id (#1068): a
+	// stored SRT file uploaded as the English captions of the variant's video. Only the exact value
+	// "true" enables it; unset or any other value fails closed, and a request naming one is refused
+	// before anything is sent to LinkedIn. Off, a video is uploaded exactly as before
+	// ("uploadCaptions": false).
+	EnvLinkedInAdsVideoCaptionsEnabled = "LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED"
+
 	// EnvLinkedInAdsCarouselEnabled opts a deployment IN to linkedInConfig.format "carousel"
 	// (#665): a SPONSORED_UPDATES campaign of format CAROUSEL whose one creative is a dark post
 	// carrying linkedInConfig.carouselCards (2 to 10 stored images of the brief, each with its own
@@ -1488,6 +1517,15 @@ const (
 	// the body is read, without contacting LinkedIn. The route is global_marketing_ops only, at the
 	// gateway and in the service. Default off until a live create confirms the documented shape.
 	EnvLinkedInAdsLeadFormCreateEnabled = "LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED"
+
+	// EnvLinkedInAdsConversionCreateEnabled opts a deployment IN to the LinkedIn conversion rule
+	// create (#1073), POST /projects/{project_id}/linkedin-ads/conversion-rules, which creates an
+	// Insight Tag conversion rule on the ad account a LinkedIn create for the project uses
+	// (LinkedIn POST /rest/conversions). Only the exact value "true" enables it; unset or any other
+	// value answers 400 before the body is read, without contacting LinkedIn. The route is
+	// global_marketing_ops only, at the gateway and in the service. Default off until the token's
+	// scope is verified and a live create confirms the documented shape.
+	EnvLinkedInAdsConversionCreateEnabled = "LINKEDIN_ADS_CONVERSION_CREATE_ENABLED"
 
 	// EnvLinkedInAdsTargetCostEnabled opts a deployment IN to linkedInConfig.bidding.targetAmount
 	// (#674): automatic bidding with a target, sent as the campaign's unitCost beside the automated

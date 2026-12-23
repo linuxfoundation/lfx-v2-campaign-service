@@ -284,6 +284,11 @@ func ListMetaPixelsLfxV2CampaignServiceConnectionsPath(projectID string) string 
 	return fmt.Sprintf("/projects/%v/meta-ads/pixels", projectID)
 }
 
+// GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service get-meta-account-spending-limit HTTP endpoint.
+func GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/spending-limit", projectID)
+}
+
 // ListRedditAdsCustomAudiencesLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-reddit-ads-custom-audiences HTTP endpoint.
 func ListRedditAdsCustomAudiencesLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/reddit-ads/custom-audiences", projectID)
@@ -377,6 +382,11 @@ func ForecastLinkedinAdsAudienceLfxV2CampaignServiceConnectionsPath(projectID st
 // CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form HTTP endpoint.
 func CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/lead-form-drafts", projectID)
+}
+
+// CreateLinkedinAdsConversionRuleLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-linkedin-ads-conversion-rule HTTP endpoint.
+func CreateLinkedinAdsConversionRuleLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/linkedin-ads/conversion-rules", projectID)
 }
 
 // GetMicrosoftAdsKeywordsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service get-microsoft-ads-keywords HTTP endpoint.

@@ -3381,6 +3381,13 @@ through on Performance Max, and they ride the same Step 4 batch as negative `age
 refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
 listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
 
+**Performance Max URL exclusions (C11, #1085).** `CampaignInput.PerformanceMaxURLExclusions`
+(`pmax_url_exclusions.go`) are sent in the same Step 4 batch as negative `webpage` criteria, each
+with a generated `criterionName` and one `URL` condition: `CONTAINS` (default) or `EQUALS` (a full
+http(s) URL). They are refused off Performance Max, while `PerformanceMaxFinalURLExpansion` is
+off, past 100 entries, and for an empty, spaced, credential-bearing or malformed entry. Exact repeats collapse. The
+dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the
@@ -3824,6 +3831,17 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
   and every later one listed with its id and no `AdIDs`, and with more than one group the error
   names the later groups created with no ad. The
   dispatcher's status toggle already reads `AdGroups[].AdIDs`, so it cascades over every group.
+
+**Display content targeting (C25, #1088).** `display_content_targeting.go` adds
+`DisplayPlacements` (bare domains, the `validateExcludedPlacements` rules through the shared
+`validatePlacementDomains`), `DisplayTopics` (`topicConstants/{id}`) and `DisplayKeywords` (Search
+keyword text rules, sent BROAD) as positive criteria on the single Display ad group, in one
+`adGroupCriteria:mutate` after the audiences (`createDisplayContentCriteria`, ids in
+`ContentCriteriaIDs`). `displayAdGroupTargetingSetting` now takes the group's plan and adds
+PLACEMENT / TOPIC / KEYWORD bidOnly false for each kind present. Refused off Display, beside
+`DisplayAdGroups`, and unless `CampaignInput.DisplayContentTargeting`
+(GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED) is set. The Display resume reads and matches the
+three kinds. Not probed; the probe is listed on #1088.
 
 **Named gaps, each a client limitation rather than Google's rule — and said so in place.**
 Google accepts MANUAL CPC on Display; this client refused it while the Display ad-group
@@ -4971,6 +4989,20 @@ temporary id, then their links, then the old links' removes, in ONE atomic `goog
 a definite 400 that is not only CONCURRENT_MODIFICATION wraps `ErrAssetsRefused`). Not probed live: the
 probe must confirm the read's fields on v26, a link remove beside the creates, and that a 20-sitelink
 campaign can replace one in one request.
+
+## Search theme read and change (`search_theme_update.go`, C20 / G33, #1076)
+
+`ListSearchThemeAssetGroups` reads a Performance Max campaign's asset groups (not REMOVED, at most
+100; more is refused rather than cut), then their `asset_group_signal` rows, and re-checks every row:
+this campaign, a canonical group id, a signal resource on one of those groups, exactly one of a theme
+or an audience, no theme twice. `PlanSearchThemeChange` runs `validateSearchThemes` (shared with the
+create in `pmax_signals.go`: trimmed, not empty, 80 characters, no case-insensitive repeat, at most
+`maxSearchThemes` = 50) and diffs by exact text: a gone theme is removed, a new one created, so a change
+of case is a remove and a create. `UpdateSearchThemes` sends every remove, then every create, in ONE
+atomic `assetGroupSignals:mutate` (`sendNegativeEdit`'s outcome markers; a definite 400 that is not
+only CONCURRENT_MODIFICATION wraps `ErrSearchThemesRefused`). Audience signals are counted, never
+touched. Not probed live: the probe (on #1076) must confirm the signal read, a remove and a create in
+one request, a case-only change, and a swap at the 50-theme cap.
 
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 

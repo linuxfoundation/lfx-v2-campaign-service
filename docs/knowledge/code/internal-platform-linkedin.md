@@ -1792,6 +1792,22 @@ trimmed. `CreateLeadForm` normalises again, POSTs `/rest/leadForms` once (owner,
 or `customQuestion<n>`), and reads the id from `x-restli-id`; a 2xx without a positive integer id
 is a `transportError`, so `IsOutcomeUnconfirmed` reports it. Not sent to a live account.
 
+## Conversion rule create (`conversion_create.go`, #1073)
+
+`NormalizeConversionRuleDraft` checks a `ConversionRuleDraft` against LinkedIn's documented values
+(li-lms-2026-11 Conversion Tracking): `type` from `ConversionRuleTypes`, `attributionType` from
+`ConversionAttributionTypes` (default LAST_TOUCH_BY_CAMPAIGN), both windows 1, 7 or 30 (defaults
+30 and 7), `valueType` required from `ConversionValueTypes` (a value required with FIXED, refused
+with NO_VALUE, optional with DYNAMIC; a positive decimal amount and an ISO 4217 code), and URL
+rules as OR-of-AND groups of `ConversionMatchTypes` with no protocol. The name, group counts and
+match value length carry this service's own caps. Anything else is refused, never dropped.
+`CreateConversionRule` normalises again; a valued rule reads `CachedAccountCurrency` first and is
+refused (`ErrConversionRuleInvalid`) unless the value's currency is the account's, or
+(`ErrConversionCurrencyUnknown`) when the currency read fails in a way a retry may fix, with no POST
+either way; a read refused on the credential or with a definite 4xx is returned as it is. It
+then POSTs `/rest/conversions` once and reads the id from `x-restli-id`; a 2xx without a positive
+integer id is a `transportError`, so `IsOutcomeUnconfirmed` reports it. Not sent to a live account.
+
 ## Variant name, call to action and description (`variants.go`, #588, #589)
 
 `CreativeVariant` carries three optional strings. `Name` becomes the creative's `name` through

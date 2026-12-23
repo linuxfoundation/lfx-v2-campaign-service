@@ -76,7 +76,7 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`,
    `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`, `linkedin-ads/audiences`,
    `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`,
-   `meta-ads/lead-forms`, `meta-ads/pixels` and `meta-ads/publisher-block-lists`, ruled by `marketing-ops-api` below.
+   `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, ruled by `marketing-ops-api` below.
    The Meta targeting search, `meta-ads/targeting-search` (#550), stays here: it answers Meta's own
    taxonomy, the same for every token, and `TestMetaTargetingSearchIsACampaignManagerRead` pins it
    to `project-api` and off `marketing-ops-api`.
@@ -108,13 +108,15 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `GET /projects/:projectId/linkedin-ads/campaign-groups` (#1066),
    `GET /projects/:projectId/meta-ads/custom-audiences` (#550),
    `GET /projects/:projectId/meta-ads/lead-forms` (#550),
-   `GET /projects/:projectId/meta-ads/pixels` (#834) and
-   `GET /projects/:projectId/meta-ads/publisher-block-lists` (#835) only. The Google four list every
+   `GET /projects/:projectId/meta-ads/pixels` (#834),
+   `GET /projects/:projectId/meta-ads/publisher-block-lists` (#835) and
+   `GET /projects/:projectId/meta-ads/spending-limit` (#1036) only. The Google four list every
    foundation's conversion actions, audiences, user lists and shared negative keyword lists on the
    shared Google Ads customer,
    the Reddit, X and Meta ones every foundation's custom audiences on the shared Reddit, X or
    Meta ad account, the Meta pixel list every foundation's pixels on the shared Meta ad account,
    the Meta Publisher Block List list every foundation's block lists on the same account,
+   the Meta spending limit that account's limit and spend, every foundation's campaigns included,
    and the Microsoft two every foundation's remarketing lists and conversion goals
    on the shared Microsoft Advertising account; the LinkedIn three read the account a LinkedIn create uses, which is the LF system
    account for every project without its own connection, so they can list other foundations'
@@ -143,6 +145,7 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `project-api`), `TestMetaLeadFormsIsAMarketingOpsRead` does the same for `meta-ads/lead-forms`,
    `TestMetaPublisherBlockListsIsAMarketingOpsRead` does the same for
    `meta-ads/publisher-block-lists` (#835),
+   `TestMetaSpendingLimitIsAMarketingOpsRead` does the same for `meta-ads/spending-limit` (#1036),
    `TestMetaPixelsIsAMarketingOpsRead` does the same for `meta-ads/pixels` (#834),
    `TestTwitterCustomAudiencesIsAMarketingOpsRead` does the same for
    `twitter-ads/custom-audiences` (and that `twitter-ads/audience`, the insights read, stays on
@@ -150,14 +153,16 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `microsoft-ads/remarketing-lists` (and that `microsoft-ads/audience` and `microsoft-ads/keywords`
    stay on `project-api`), `TestMicrosoftConversionGoalsIsAMarketingOpsRead` does the same for
    `microsoft-ads/conversion-goals` (#563 gap 7), and `TestMarketingOpsRuleHoldsExactlyItsReads` pins the rule's whole path set.
-5. **`marketing-ops-write-api`** (#947, #1067) — `POST /projects/:projectId/reddit-ads/retargeting-audiences`
-   and `POST /projects/:projectId/linkedin-ads/lead-form-drafts` only: the Reddit retargeting
+5. **`marketing-ops-write-api`** (#947, #1067, #1073) — `POST /projects/:projectId/reddit-ads/retargeting-audiences`,
+   `POST /projects/:projectId/linkedin-ads/lead-form-drafts` and
+   `POST /projects/:projectId/linkedin-ads/conversion-rules` only: the Reddit retargeting
    audience create, which makes an audience on the LF Reddit ad account every foundation shares,
-   and the LinkedIn Lead Gen Form create, which builds a form on the account a LinkedIn create
-   uses (the LF system account for every project without its own). Same `global_marketing_ops` relation and slug/UUID branches
+   the LinkedIn Lead Gen Form create, which builds a form on the account a LinkedIn create
+   uses (the LF system account for every project without its own), and the LinkedIn conversion
+   rule create on that same account. Same `global_marketing_ops` relation and slug/UUID branches
    as `marketing-ops-api`, in a rule of its own so that one stays GET only and no read path
-   admits a write. `TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite` and
-   `TestLinkedInLeadFormCreateIsAMarketingOpsWrite` pin each path to this rule alone, POST only; `parity_test`'s rule extraction and authz checks cover all three
+   admits a write. `TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite`,
+   `TestLinkedInLeadFormCreateIsAMarketingOpsWrite` and `TestLinkedInConversionCreateIsAMarketingOpsWrite` pin each path to this rule alone, POST only; `parity_test`'s rule extraction and authz checks cover all three
    FGA-gated rules.
 6. **`campaigns-placeholder:deny`** — the reserved `/campaigns`, `/campaigns/*`,
    and every other `/_campaigns/*` path (not openapi, not the signed asset route) are routed through Heimdall but are not

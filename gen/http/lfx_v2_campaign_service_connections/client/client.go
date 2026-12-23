@@ -238,6 +238,10 @@ type Client struct {
 	// list-meta-pixels endpoint.
 	ListMetaPixelsDoer goahttp.Doer
 
+	// GetMetaAccountSpendingLimit Doer is the HTTP client used to make requests to
+	// the get-meta-account-spending-limit endpoint.
+	GetMetaAccountSpendingLimitDoer goahttp.Doer
+
 	// ListRedditAdsCustomAudiences Doer is the HTTP client used to make requests
 	// to the list-reddit-ads-custom-audiences endpoint.
 	ListRedditAdsCustomAudiencesDoer goahttp.Doer
@@ -313,6 +317,10 @@ type Client struct {
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
+
+	// CreateLinkedinAdsConversionRule Doer is the HTTP client used to make
+	// requests to the create-linkedin-ads-conversion-rule endpoint.
+	CreateLinkedinAdsConversionRuleDoer goahttp.Doer
 
 	// GetMicrosoftAdsKeywords Doer is the HTTP client used to make requests to the
 	// get-microsoft-ads-keywords endpoint.
@@ -494,6 +502,7 @@ func NewClient(
 		ListMetaLeadFormsDoer:                       doer,
 		ListMetaPublisherBlockListsDoer:             doer,
 		ListMetaPixelsDoer:                          doer,
+		GetMetaAccountSpendingLimitDoer:             doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
 		CreateRedditAdsRetargetingAudienceDoer:      doer,
@@ -513,6 +522,7 @@ func NewClient(
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
 		ForecastLinkedinAdsAudienceDoer:             doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
+		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
 		GetMicrosoftAdsAudienceDoer:                 doer,
 		GetRedditAdsAudienceDoer:                    doer,
@@ -1877,6 +1887,31 @@ func (c *Client) ListMetaPixels() goa.Endpoint {
 	}
 }
 
+// GetMetaAccountSpendingLimit returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// get-meta-account-spending-limit server.
+func (c *Client) GetMetaAccountSpendingLimit() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetMetaAccountSpendingLimitRequest(c.encoder)
+		decodeResponse = DecodeGetMetaAccountSpendingLimitResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetMetaAccountSpendingLimitRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetMetaAccountSpendingLimitDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "get-meta-account-spending-limit", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // ListRedditAdsCustomAudiences returns an endpoint that makes HTTP requests to
 // the lfx-v2-campaign-service-connections service
 // list-reddit-ads-custom-audiences server.
@@ -2343,6 +2378,31 @@ func (c *Client) CreateLinkedinAdsLeadForm() goa.Endpoint {
 		resp, err := c.CreateLinkedinAdsLeadFormDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateLinkedinAdsConversionRule returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// create-linkedin-ads-conversion-rule server.
+func (c *Client) CreateLinkedinAdsConversionRule() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateLinkedinAdsConversionRuleRequest(c.encoder)
+		decodeResponse = DecodeCreateLinkedinAdsConversionRuleResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateLinkedinAdsConversionRuleRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateLinkedinAdsConversionRuleDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
 		}
 		return decodeResponse(resp)
 	}

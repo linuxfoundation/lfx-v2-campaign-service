@@ -3114,8 +3114,16 @@ recovery advice (`recordAdvice`, `errUnconfirmed`, `errClaimLost`, the settle-fa
 caller to re-read the campaign for an ETag and repeat the call (`repeatCallAdvice`), whose 200
 reports `deliberately_paused`, and since cs#911 names `list-reddit-campaign-entities` as the
 alternative (kept on purpose: that read is gated); Meta's wording is unchanged. `classifyRedditEntityError` maps the Reddit sentinels (`ErrRedditEntityInvalid` 400;
-`ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable` 409) and the
-connection errors. The 200 carries `deliberately_paused`, the record after the call.
+`ErrRedditEntityNotRecorded`, `ErrRedditEntityNotInCampaign`, `ErrRedditEntityUnwritable`,
+`ErrRedditEntityStatusChanged` 409) and the connection errors. The optional `expected_status` (#910)
+is passed to the toggler as `expected` (empty when omitted; anything but `ACTIVE`/`PAUSED` is 400
+before the claim). The toggler compares it with its pre-write read BEFORE `beforeWrite`, so a
+mismatch reaches the service with no record written (`intentRecorded` false, no version bump) and
+nothing sent, and `classifyRedditEntityError` answers 409 telling the caller to re-read
+`list-reddit-campaign-entities`. It stops "Hold paused" (PAUSED on an entity read as PAUSED) and
+"Clear LFX pause" (ACTIVE on one read as ACTIVE), meant only to set or clear the record, from
+becoming real Reddit writes when the entity changed in Reddit Ads Manager after the read. A failed
+or unrecognised read keeps its own answer (503). The 200 carries `deliberately_paused`, the record after the call.
 `ToggleCampaignStatus` maps `ErrRedditHeldAdGroupActive` / `ErrRedditHeldAdActive` to 409, and a held
 entity reported under another campaign (`ErrRedditEntityNotInCampaign`) to a 409 advising to recreate
 the campaign: its status endpoint refuses that entity for the same reason, so it cannot clear the
@@ -3240,5 +3248,22 @@ scope, the `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` gate (400), `requireGlobalMar
 a denial, 503 with no checker, no username or a failed check; the shared helper
 `requireMarketingOpsForSegments` also calls), then `linkedin.NormalizeLeadFormDraft` (400, a null
 list element included). `classifyLeadFormCreateError`: an unconfirmed outcome is a 503 saying the
-form may exist, before anything else; a definite 4xx other than 401/403/429 is a 400 with only
-LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.
+form may exist, before anything else; LinkedIn's 403 is a 400 naming `rw_ads` and a non-VIEWER ad
+account role (#1084; it fell through to a 503 before); a definite 4xx other than 401/403/429 is a
+400 with only LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.
+
+## LinkedIn conversion rule create (`linkedin_conversion_create.go`, #1073)
+
+`CreateLinkedinAdsConversionRule` serves `POST .../linkedin-ads/conversion-rules` through the
+`LinkedInConversionRuleCreator` dispatcher capability (`Orchestrator.CreateLinkedInConversionRule`,
+30 s, recorded as `create_linkedin_conversion_rule` only when LinkedIn was reached). Same order as
+the lead form create: the reserved LF scope, the `LINKEDIN_ADS_CONVERSION_CREATE_ENABLED` gate
+(400), `requireGlobalMarketingOps` (403/503), then `linkedin.NormalizeConversionRuleDraft` (400, a
+null URL rule included). `classifyConversionCreateError`: an invalid rule or a value in another
+currency is a 400 and an unreadable account currency a 503 that says nothing was created, both
+before the unconfirmed arm (the currency read is not the POST); an unconfirmed outcome is a 503
+saying the rule may exist; LinkedIn's 403 (a token without the scope, a VIEWER member) is a 400 naming the fix;
+a definite 4xx other than 401/429 is a 400 with only LinkedIn's status and reason; the rest goes
+through `classifyTargetingLookupError`.
+In `cmd/campaign-service`, both LinkedIn creates refuse an `account_id` the decoder would drop
+(`refuseMalformedAccountQuery`) before it can resolve to the default account.

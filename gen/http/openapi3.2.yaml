@@ -6928,6 +6928,160 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-asset-groups/{asset_group_id}/search-themes:
+        put:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: update-google-search-themes lfx-v2-campaign-service-briefs
+            description: 'Set ONE asset group''s SEARCH THEMES on a live Google Ads Performance Max campaign (C20 / G33, #1076). search_themes is the full new list; [] over raw HTTP, or clear_search_themes true, removes every theme. Themes follow the create path (googleAdsConfig.performanceMaxSearchThemes): trimmed, not empty, at most 80 characters, no theme twice (ignoring case), at most 50 per asset group. A theme is kept only when its text is unchanged. The group''s current themes are read, and what to remove and what to create are sent in ONE atomic assetGroupSignals:mutate (removes first). The audience signal and every asset are left as they are. A group already holding exactly the themes asked for is answered with no write; otherwise the group is read again after the write and that read is returned. Nothing is persisted on the campaign row. **400** for a request fault: a theme that breaks the rules, a non-numeric asset group id, Google''s definite refusal, or while GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED is not "true" (before Google is contacted). **404** also when the campaign has no asset group with this id that is not REMOVED. **409** also when the campaign was not created by this service, is REMOVED in Google Ads, or Google did not report its status or channel; nothing was changed. Also **409** while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read after the write does not show it: read the search themes again before retrying. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, is not Performance Max, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#update-google-search-themes
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 356fc24e-dd07-417d-92c7-f08fd265dcc5
+                    format: uuid
+                  example: 356fc24e-dd07-417d-92c7-f08fd265dcc5
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 6f314c20-2707-481d-9a50-5e806738e355
+                    format: uuid
+                  example: 6f314c20-2707-481d-9a50-5e806738e355
+                - name: asset_group_id
+                  in: path
+                  description: Google's asset group id, from get-google-search-themes
+                  required: true
+                  schema:
+                    type: string
+                    description: Google's asset group id, from get-google-search-themes
+                    example: "6543210987"
+                    pattern: ^[0-9]+$
+                    maxLength: 20
+                  example: "6543210987"
+            requestBody:
+                description: Request body for update-google-search-themes.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateGoogleSearchThemesRequestBody'
+                        example:
+                            clear_search_themes: false
+                            search_themes:
+                                - kubecon
+                                - cloud native
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleSearchThemesChange'
+                            example:
+                                added: 1
+                                asset_group:
+                                    asset_group_id: "6543210987"
+                                    asset_group_name: KubeCon EU 2027
+                                    audience_signals: 1
+                                    search_themes:
+                                        - cloud native
+                                        - kubecon
+                                    status: ENABLED
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                platform_campaign_id: "21345678901"
+                                removed: 1
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy:
         get:
             tags:
@@ -7999,6 +8153,145 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-search-themes:
+        get:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: get-google-search-themes lfx-v2-campaign-service-briefs
+            description: 'Read a Google Ads Performance Max campaign''s SEARCH THEMES (C20 / G33, #1076): every asset group that is not REMOVED, with its search themes and how many audience signals it holds, and whether update-google-search-themes accepts the campaign. Three GAQL reads; nothing is persisted and nothing is written, so there is no feature flag. Google Ads only: a campaign on any other platform is **400**. **409** when the campaign is not provisioned, is not Performance Max, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), it belongs to a different customer than the project''s connection, or the connection has no ad account selected or is not usable. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read or its answer could not be trusted.'
+            operationId: lfx-v2-campaign-service-briefs#get-google-search-themes
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: 590961cc-dece-4918-94d6-8897d4c445b1
+                    format: uuid
+                  example: 590961cc-dece-4918-94d6-8897d4c445b1
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: 1a05106a-373b-4681-bc3d-2ea3bafdaef6
+                    format: uuid
+                  example: 1a05106a-373b-4681-bc3d-2ea3bafdaef6
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleSearchThemes'
+                            example:
+                                asset_groups:
+                                    - asset_group_id: "6543210987"
+                                      asset_group_name: KubeCon EU 2027
+                                      audience_signals: 1
+                                      search_themes:
+                                        - cloud native
+                                        - kubecon
+                                      status: ENABLED
+                                    - asset_group_id: "6543210987"
+                                      asset_group_name: KubeCon EU 2027
+                                      audience_signals: 1
+                                      search_themes:
+                                        - cloud native
+                                        - kubecon
+                                      status: ENABLED
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                channel_type: PERFORMANCE_MAX
+                                editable: true
+                                max_search_themes: 50
+                                platform_campaign_id: "21345678901"
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-actions:
         post:
             tags:
@@ -8789,6 +9082,7 @@ paths:
                         example:
                             activate: true
                             call_to_action: REGISTER
+                            captions_asset_id: 52ad59da-c060-46b9-9e2d-6461c9ffebb5
                             description: 9gl
                             headline: 'KubeCon + CloudNativeCon Europe: register now'
                             image_asset_id: eb9bf3cb-73b7-4367-a0e9-137039e4d336
@@ -10368,7 +10662,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: toggle-reddit-ad-group-status lfx-v2-campaign-service-briefs
-            description: 'Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit counterpart of toggle-meta-ad-set-status. Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly "true" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held for the call. The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a ''created_degraded'' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection''s is 409. The entity is then READ (GET /ad_groups/{id}, the top-level single-entity form) and must be reported under the connection''s ad account and THIS campaign (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ad_groups/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign''s write lock is held for a cooldown. No Reddit connection is 404; an unusable connection (including a stored ad account id that cannot address a Reddit request) or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (if recording it fails because the campaign row was modified or deleted by another request, the answer is 409 and NOTHING is sent to Reddit — read the campaign for a fresh ETag before retrying; any other DEFINITE recording failure is 503, also with nothing sent; when the record write''s own outcome is unknown, the pause is still sent (pausing never spends) and the record is settled after Reddit answers, so a 503 on that path can follow a change Reddit applied — read the entity before retrying; withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever''s record rules. After any 503 or 409 do not assume the record: read list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an ERROR response here carries no ETag, yet some 503 paths can have bumped the version), or re-read the campaign for a fresh ETag and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.'
+            description: 'Pause or resume ONE ad group of a Reddit campaign (cs#900), the Reddit counterpart of toggle-meta-ad-set-status. Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly "true" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held for the call. The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a ''created_degraded'' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection''s is 409. The entity is then READ (GET /ad_groups/{id}, the top-level single-entity form) and must be reported under the connection''s ad account and THIS campaign (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. EXPECTED_STATUS (#910, optional): when the body carries expected_status, the configured_status that same read reports must equal it exactly, else the call is 409 (the status changed after the caller''s read; re-read list-reddit-campaign-entities) — checked before the deliberate-pause record is written and before anything is sent, so the record and the ETag are untouched and nothing changes on Reddit. It lets a call meant only to set the record (PAUSED on an entity read as PAUSED) or clear it (ACTIVE on an entity read as ACTIVE) refuse instead of becoming a real Reddit write. A read that fails, or reports ARCHIVED, DELETED or an unrecognised status, keeps its answer above whatever expected_status says. Omitted, nothing changes. When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ad_groups/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign''s write lock is held for a cooldown. No Reddit connection is 404; an unusable connection (including a stored ad account id that cannot address a Reddit request) or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (if recording it fails because the campaign row was modified or deleted by another request, the answer is 409 and NOTHING is sent to Reddit — read the campaign for a fresh ETag before retrying; any other DEFINITE recording failure is 503, also with nothing sent; when the record write''s own outcome is unknown, the pause is still sent (pausing never spends) and the record is settled after Reddit answers, so a 503 on that path can follow a change Reddit applied — read the entity before retrying; withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad group (its ads and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever''s record rules. After any 503 or 409 do not assume the record: read list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an ERROR response here carries no ETag, yet some 503 paths can have bumped the version), or re-read the campaign for a fresh ETag and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.'
             operationId: lfx-v2-campaign-service-briefs#toggle-reddit-ad-group-status
             parameters:
                 - name: project_id
@@ -10425,8 +10719,9 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/ToggleMetaAdSetStatusRequestBody'
+                            $ref: '#/components/schemas/ToggleRedditAdGroupStatusRequestBody'
                         example:
+                            expected_status: ACTIVE
                             status: ACTIVE
             responses:
                 "200":
@@ -10728,7 +11023,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: toggle-reddit-ad-status lfx-v2-campaign-service-briefs
-            description: 'Pause or resume ONE ad of a Reddit campaign (cs#900), the Reddit counterpart of toggle-meta-ad-status. Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly "true" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held for the call. The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a ''created_degraded'' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection''s is 409. The entity is then READ (GET /ads/{id}, the top-level single-entity form) and must be reported under the connection''s ad account and THIS campaign, under the ad group the campaign records it in (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ads/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign''s write lock is held for a cooldown. No Reddit connection is 404; an unusable connection (including a stored ad account id that cannot address a Reddit request) or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (if recording it fails because the campaign row was modified or deleted by another request, the answer is 409 and NOTHING is sent to Reddit — read the campaign for a fresh ETag before retrying; any other DEFINITE recording failure is 503, also with nothing sent; when the record write''s own outcome is unknown, the pause is still sent (pausing never spends) and the record is settled after Reddit answers, so a 503 on that path can follow a change Reddit applied — read the entity before retrying; withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever''s record rules. After any 503 or 409 do not assume the record: read list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an ERROR response here carries no ETag, yet some 503 paths can have bumped the version), or re-read the campaign for a fresh ETag and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.'
+            description: 'Pause or resume ONE ad of a Reddit campaign (cs#900), the Reddit counterpart of toggle-meta-ad-status. Refused with 400 before anything else unless the deployment sets REDDIT_ENTITY_STATUS_ENABLED to exactly "true" (off by default until a live pause and resume are verified). A MUTATION on a live paid campaign, guarded like toggle-campaign-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held for the call. The campaign must be in a toggleable state (409 while it is still provisioning or needs reconciliation; a ''created_degraded'' campaign may still be PAUSED here, never ACTIVATED), must have a platform campaign id (409 when it has none yet), and its stored Reddit campaign id must be valid (409 otherwise). The id must be one this service RECORDED for the campaign when it created it (the ad groups and ads toggle-campaign-status cascades over); any other id, and anything on an ADOPTED campaign (which records none), is 409 with nothing sent. A campaign recorded as created under another ad account than the connection''s is 409. The entity is then READ (GET /ads/{id}, the top-level single-entity form) and must be reported under the connection''s ad account and THIS campaign, under the ad group the campaign records it in (409 otherwise); an entity Reddit reports ARCHIVED or DELETED is 409 — all before anything is written. EXPECTED_STATUS (#910, optional): when the body carries expected_status, the configured_status that same read reports must equal it exactly, else the call is 409 (the status changed after the caller''s read; re-read list-reddit-campaign-entities) — checked before the deliberate-pause record is written and before anything is sent, so the record and the ETag are untouched and nothing changes on Reddit. It lets a call meant only to set the record (PAUSED on an entity read as PAUSED) or clear it (ACTIVE on an entity read as ACTIVE) refuse instead of becoming a real Reddit write. A read that fails, or reports ARCHIVED, DELETED or an unrecognised status, keeps its answer above whatever expected_status says. Omitted, nothing changes. When the read shows the requested configured_status already, NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ads/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a write Reddit definitely refused is 503 saying nothing was changed; a write whose outcome is unknown (a transport failure, a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before retrying — and the campaign''s write lock is held for a cooldown. No Reddit connection is 404; an unusable connection (including a stored ad account id that cannot address a Reddit request) or one with no ad account is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. If the write was APPLIED but the campaign row changed or was deleted concurrently, the answer is 409 stating that the status WAS changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is sent (if recording it fails because the campaign row was modified or deleted by another request, the answer is 409 and NOTHING is sent to Reddit — read the campaign for a fresh ETag before retrying; any other DEFINITE recording failure is 503, also with nothing sent; when the record write''s own outcome is unknown, the pause is still sent (pausing never spends) and the record is settled after Reddit answers, so a 503 on that path can follow a change Reddit applied — read the entity before retrying; withdrawn if Reddit definitely refused it; kept after an UNCONFIRMED outcome, which is treated as paused), toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group and the campaign are still activated) PAUSED while activating the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record — the Meta ad-set lever''s record rules. After any 503 or 409 do not assume the record: read list-reddit-campaign-entities (its `deliberately_paused` and its ETag; an ERROR response here carries no ETag, yet some 503 paths can have bumped the version), or re-read the campaign for a fresh ETag and repeat this call — its 200 reports `deliberately_paused`, and a call that finds the entity already in the requested state sends nothing to Reddit while still setting (pause) or clearing (resume) the record. The 200 reports the record as `deliberately_paused`. Any platform but Reddit is 400.'
             operationId: lfx-v2-campaign-service-briefs#toggle-reddit-ad-status
             parameters:
                 - name: project_id
@@ -10785,8 +11080,9 @@ paths:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/ToggleMetaAdSetStatusRequestBody'
+                            $ref: '#/components/schemas/ToggleRedditAdGroupStatusRequestBody'
                         example:
+                            expected_status: ACTIVE
                             status: ACTIVE
             responses:
                 "200":
@@ -11872,7 +12168,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: toggle-campaign-status lfx-v2-campaign-service-briefs
-            description: 'Pause or resume a campaign on its ad platform (ACTIVE↔PAUSED), then persist the new status. Unlike update-campaign (which only writes the DB row), this dispatches the status change to the platform and updates the row only after the platform confirms. Support is per-platform: a campaign whose platform has no status-toggle dispatcher wired returns 400. Reddit, LinkedIn, Meta, X, Google Ads and Microsoft Ads are wired; HubSpot is not, because an email send has no run state to pause. ONE EXCEPTION to the persist: pausing a campaign in ''created_degraded'' pauses it upstream and returns 200 with the status and ETag UNCHANGED. ''created_degraded'' records that the campaign''s wiring was never verified, and this schema has one status column, so writing ''paused'' would spend the reconciliation marker to record a run state the platform already holds authoritatively. Resuming such a campaign is refused outright (409). ADOPTED campaigns (campaign `adopted: true`) can be paused but not resumed here: a resume is refused 409 with reason=campaign_adopted, distinct from the reason-less 409 for a campaign that is not fully provisioned, and the campaign is resumed in the ad platform''s own UI. On google-ads `display` and `demand-gen` campaigns a resume ALSO needs location targeting (#812), decided in this order and refused with a reason-less 409 that names the missing location targeting: (1) when the create recorded which of its location criteria bound where the campaign serves (targeted locations and radius targets, as opposed to exclusions; every create since #812 records it, as an empty list when no geo was asked), that record decides alone: at least one resumes, none (no geo, or exclusions only) is refused, whatever the config now says; (2) otherwise (a row created before #812, or one whose geo step failed), a config that does not record its geo (no usable `geoTargets` array, e.g. after update-campaign) resumes on a row created before geo was recorded (2026-09-01), and on a newer row is refused whatever criteria were recorded, since those include exclusions, with a 409 saying the targeting cannot be confirmed rather than that there is none (check and save the campaign''s locations again so its config records geoTargets, and step 3 decides); (3) otherwise the config decides: no positive geo or proximity target asked (exclusions alone do not count) is refused, and one asked resumes if any location criterion was recorded and is refused if none was. Step 3 counts any recorded location criterion, an exclusion included, since those rows do not record which is which. Locations added later in the Google Ads UI do not lift the refusal; such a campaign is resumed there. Pausing is never refused for this. Read the pause''s effect from the ad platform, not from this row. META: ACTIVE cascades to the campaign''s recorded ad set and its ads, EXCEPT that a recorded ad set deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the campaign are still activated. That record is this service''s, not Meta''s, so the held ad set is READ first (GET /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-set-status first), and an unreadable one is 503 with the campaign not modified. Likewise every ad deliberately paused through toggle-meta-ad-status (list-meta-ads `deliberately_paused`) is left PAUSED while its siblings, the ad set and the campaign are activated; each held ad is READ first (GET /{ad_id}?fields=id,adset_id,campaign_id,account_id,status), an ad Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-status first), and an unreadable one is 503 with the campaign not modified. REDDIT (cs#900): ACTIVE cascades to every recorded ad group and ad EXCEPT those deliberately paused through toggle-reddit-ad-group-status or toggle-reddit-ad-status, which are left PAUSED while the rest and the campaign are activated. Each held one is READ first (GET /ad_groups/{id} or /ads/{id}) and nothing is written unless Reddit reports it PAUSED (or ARCHIVED/DELETED): one Reddit reports ACTIVE is 409 (pause it, or resume it to clear the record, through that lever first), one Reddit reports under another campaign is 409 (its pause cannot be confirmed, and that lever refuses it for the same reason, so the record cannot be cleared there; recreate the campaign), and an unreadable one is 503 with the campaign not modified. LINKEDIN (cs#982): ACTIVE lifts every creative EXCEPT those deliberately paused through toggle-linkedin-creative-status, which are left as they are while the rest and the campaign are activated. Each held one is READ first and nothing is written unless LinkedIn reports it not serving (PAUSED, DRAFT, or archived/cancelled/removed): one LinkedIn reports ACTIVE is 409, one whose own read reports another campaign is left as it is (not lifted), a campaign whose every creative is held is 409 (resume one first), and an unreadable one is 503 with the campaign not modified. GOOGLE ADS (#1021): ACTIVE enables every recorded ad EXCEPT those deliberately paused through toggle-google-ad-status, which are left PAUSED while the rest, their ad groups and the campaign are enabled. The held ads are READ first (one ad_group_ad read) and nothing is written unless Google reports each one not serving (PAUSED, REMOVED, or no longer listed): one Google reports ENABLED is 409, a campaign whose every recorded ad is held is 409 (resume one first), on Search a resume whose held ads leave no ad group with both an ad and a keyword is 409 (with GOOGLE_ADS_KEYWORD_ADD_ENABLED on, keywords added after create count once a read finds one ENABLED), and an unreadable read is 503 with the campaign not modified. PAUSE cascades to every entity as before.'
+            description: 'Pause or resume a campaign on its ad platform (ACTIVE↔PAUSED), then persist the new status. Unlike update-campaign (which only writes the DB row), this dispatches the status change to the platform and updates the row only after the platform confirms. Support is per-platform: a campaign whose platform has no status-toggle dispatcher wired returns 400. Reddit, LinkedIn, Meta, X, Google Ads and Microsoft Ads are wired; HubSpot is not, because an email send has no run state to pause. ONE EXCEPTION to the persist: pausing a campaign in ''created_degraded'' pauses it upstream and returns 200 with the status and ETag UNCHANGED. ''created_degraded'' records that the campaign''s wiring was never verified, and this schema has one status column, so writing ''paused'' would spend the reconciliation marker to record a run state the platform already holds authoritatively. Resuming such a campaign is refused outright (409). ADOPTED campaigns (campaign `adopted: true`) can be paused but not resumed here: a resume is refused 409 with reason=campaign_adopted, distinct from the reason-less 409 for a campaign that is not fully provisioned, and the campaign is resumed in the ad platform''s own UI. On google-ads `display` and `demand-gen` campaigns a resume ALSO needs location targeting (#812), decided in this order and refused with a reason-less 409 that names the missing location targeting: (1) when the create recorded which of its location criteria bound where the campaign serves (targeted locations and radius targets, as opposed to exclusions; every create since #812 records it, as an empty list when no geo was asked), that record decides alone: at least one resumes, none (no geo, or exclusions only) is refused, whatever the config now says; (2) otherwise (a row created before #812, or one whose geo step failed), a config that does not record its geo (no usable `geoTargets` array, e.g. after update-campaign) resumes on a row created before geo was recorded (2026-09-01), and on a newer row is refused whatever criteria were recorded, since those include exclusions, with a 409 saying the targeting cannot be confirmed rather than that there is none (check and save the campaign''s locations again so its config records geoTargets, and step 3 decides); (3) otherwise the config decides: no positive geo or proximity target asked (exclusions alone do not count) is refused, and one asked resumes if any location criterion was recorded and is refused if none was. Step 3 counts any recorded location criterion, an exclusion included, since those rows do not record which is which. Locations added later do not lift the refusal, with one exception (#1075): with GOOGLE_ADS_LOCATION_UPDATE_ENABLED on, a `display` campaign whose create recorded no bounding criterion is checked against its live locations, and resumes on one ENABLED targeted location or radius target (exclusions and paused targets alone keep the 409; an unreadable read is 503 with the campaign not modified). Pausing is never refused for this. Read the pause''s effect from the ad platform, not from this row. META: ACTIVE cascades to the campaign''s recorded ad set and its ads, EXCEPT that a recorded ad set deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the campaign are still activated. That record is this service''s, not Meta''s, so the held ad set is READ first (GET /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-set-status first), and an unreadable one is 503 with the campaign not modified. Likewise every ad deliberately paused through toggle-meta-ad-status (list-meta-ads `deliberately_paused`) is left PAUSED while its siblings, the ad set and the campaign are activated; each held ad is READ first (GET /{ad_id}?fields=id,adset_id,campaign_id,account_id,status), an ad Meta reports ACTIVE is 409 (pause it, or resume it to clear the record, through toggle-meta-ad-status first), and an unreadable one is 503 with the campaign not modified. REDDIT (cs#900): ACTIVE cascades to every recorded ad group and ad EXCEPT those deliberately paused through toggle-reddit-ad-group-status or toggle-reddit-ad-status, which are left PAUSED while the rest and the campaign are activated. Each held one is READ first (GET /ad_groups/{id} or /ads/{id}) and nothing is written unless Reddit reports it PAUSED (or ARCHIVED/DELETED): one Reddit reports ACTIVE is 409 (pause it, or resume it to clear the record, through that lever first), one Reddit reports under another campaign is 409 (its pause cannot be confirmed, and that lever refuses it for the same reason, so the record cannot be cleared there; recreate the campaign), and an unreadable one is 503 with the campaign not modified. LINKEDIN (cs#982): ACTIVE lifts every creative EXCEPT those deliberately paused through toggle-linkedin-creative-status, which are left as they are while the rest and the campaign are activated. Each held one is READ first and nothing is written unless LinkedIn reports it not serving (PAUSED, DRAFT, or archived/cancelled/removed): one LinkedIn reports ACTIVE is 409, one whose own read reports another campaign is left as it is (not lifted), a campaign whose every creative is held is 409 (resume one first), and an unreadable one is 503 with the campaign not modified. GOOGLE ADS (#1021): ACTIVE enables every recorded ad EXCEPT those deliberately paused through toggle-google-ad-status, which are left PAUSED while the rest, their ad groups and the campaign are enabled. The held ads are READ first (one ad_group_ad read) and nothing is written unless Google reports each one not serving (PAUSED, REMOVED, or no longer listed): one Google reports ENABLED is 409, a campaign whose every recorded ad is held is 409 (resume one first), on Search a resume whose held ads leave no ad group with both an ad and a keyword is 409 (with GOOGLE_ADS_KEYWORD_ADD_ENABLED on, keywords added after create count once a read finds one ENABLED), and an unreadable read is 503 with the campaign not modified. PAUSE cascades to every entity as before.'
             operationId: lfx-v2-campaign-service-briefs#toggle-campaign-status
             parameters:
                 - name: project_id
@@ -12851,7 +13147,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-briefs
             summary: upload-creative-asset lfx-v2-campaign-service-briefs
-            description: 'Upload an image, MP4 video or PDF document asset for a brief so an ad creative can reference it by id. Synchronous: the asset is validated (PNG/JPEG decoded with a size limit; MP4 and PDF checked structurally) and stored, then the asset id is returned. An MP4 (content_type video/mp4, #586) is checked structurally rather than decoded: it must open with an ftyp box of an MP4 brand, its top-level boxes must tile the file exactly, and it must carry moov and mdat boxes; it is stored with no width or height, and only an X campaign (twitterConfig.videoAssetId, #564: the authored tweet''s video or the website card''s media) or a LinkedIn video variant (linkedInConfig.variants[].videoAssetId, #586: all variants or none, a SINGLE_VIDEO campaign, 400 unless LINKEDIN_ADS_VIDEO_ENABLED is "true"; api-catalog LinkedInConfig variant videos) or a Reddit video post (redditConfig.videoAssetId, #549, behind REDDIT_VIDEO_ENABLED) consumes it — every image slot refuses a video asset at dispatch. A PDF (content_type application/pdf, #665) is likewise checked structurally (the PDF header, and the file must end with its final end-of-file marker, within its last 1024 bytes and followed only by whitespace) and stored with no width or height; only a LinkedIn document ad (linkedInConfig.documentAssetId, format "document", 400 unless LINKEDIN_ADS_DOCUMENT_ENABLED is "true") consumes it — every image and video slot refuses a PDF at dispatch, and a signed asset URL never serves one. Re-uploading identical bytes to the same brief returns the existing asset (idempotent). This does not touch any ad platform; the account-scoped Meta image_hash is resolved later, at campaign dispatch. Meta and Microsoft Advertising consume stored assets: a Microsoft Advertising campaign names one by microsoftConfig.imageAssetId, and at dispatch it is uploaded to the ad account''s media library (an account-scoped MediaId) and attached to the campaign as an image ad extension; Microsoft accepts at most 76,800 bytes and 40x20 to 2592x2048 pixels. A Reddit campaign can also reference the asset (redditConfig.imageAssetId, or a carousel card''s carouselCards[].imageAssetId behind REDDIT_CAROUSEL_ENABLED, #661), served to Reddit at a short-lived signed URL when that feature is configured. An X (Twitter) campaign may also reference the asset as the image of its authored tweet (twitterConfig.imageAssetId, at most 5 MiB for X); its X media key is likewise resolved at dispatch. LinkedIn consumes them too: a linkedInConfig variant names one by imageAssetId, and at dispatch it is uploaded once through LinkedIn''s Images API (an organization-owned image URN) and used as that dark post''s article thumbnail; LinkedIn accepts at most 5,000,000 bytes and 640x360 to 7680x4320 (horizontal), 360x360 to 4320x4320 (square) or 360x640 to 2430x4320 (vertical) pixels. A LinkedIn carousel card (linkedInConfig.format "carousel", #665, 400 unless LINKEDIN_ADS_CAROUSEL_ENABLED is "true") names one by carouselCards[].imageAssetId; a carousel takes 2 to 10 cards, each a square (1:1) image of at most 10,000,000 bytes and 4320x4320 pixels. A brief''s library is bounded by a per-brief quota on both count and total stored bytes; an upload that would exceed either is refused with 409 and reason creative_asset_quota_exceeded, and list-creative-assets publishes the ceilings and the current totals so a client can see the headroom before it uploads. A re-upload of identical bytes is idempotent and is NOT judged against the quota, since it stores nothing. An archived brief returns 404, matching every other access to a brief''s children.'
+            description: 'Upload an image, MP4 video or PDF document asset for a brief so an ad creative can reference it by id. Synchronous: the asset is validated (PNG/JPEG decoded with a size limit; MP4 and PDF checked structurally) and stored, then the asset id is returned. An MP4 (content_type video/mp4, #586) is checked structurally rather than decoded: it must open with an ftyp box of an MP4 brand, its top-level boxes must tile the file exactly, and it must carry moov and mdat boxes; it is stored with no width or height, and only an X campaign (twitterConfig.videoAssetId, #564: the authored tweet''s video or the website card''s media) or a LinkedIn video variant (linkedInConfig.variants[].videoAssetId, #586: all variants or none, a SINGLE_VIDEO campaign, 400 unless LINKEDIN_ADS_VIDEO_ENABLED is "true"; api-catalog LinkedInConfig variant videos) or a Reddit video post (redditConfig.videoAssetId, #549, behind REDDIT_VIDEO_ENABLED) consumes it — every image slot refuses a video asset at dispatch. A PDF (content_type application/pdf, #665) is likewise checked structurally (the PDF header, and the file must end with its final end-of-file marker, within its last 1024 bytes and followed only by whitespace) and stored with no width or height; only a LinkedIn document ad (linkedInConfig.documentAssetId, format "document", 400 unless LINKEDIN_ADS_DOCUMENT_ENABLED is "true") consumes it — every image and video slot refuses a PDF at dispatch, and a signed asset URL never serves one. An SRT caption file (content_type application/x-subrip, #1068) is checked structurally (UTF-8, at most 1,000,000 bytes, cues of an index, an HH:MM:SS,mmm --> HH:MM:SS,mmm timing line ending after it starts, and text) and stored with no width or height; only a LinkedIn video variant''s captions (linkedInConfig.variants[].captionsAssetId, or add-creative captions_asset_id, 400 unless LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is "true") consume it, and every other slot refuses it. Re-uploading identical bytes to the same brief returns the existing asset (idempotent). This does not touch any ad platform; the account-scoped Meta image_hash is resolved later, at campaign dispatch. Meta and Microsoft Advertising consume stored assets: a Microsoft Advertising campaign names one by microsoftConfig.imageAssetId, and at dispatch it is uploaded to the ad account''s media library (an account-scoped MediaId) and attached to the campaign as an image ad extension; Microsoft accepts at most 76,800 bytes and 40x20 to 2592x2048 pixels. A Reddit campaign can also reference the asset (redditConfig.imageAssetId, or a carousel card''s carouselCards[].imageAssetId behind REDDIT_CAROUSEL_ENABLED, #661), served to Reddit at a short-lived signed URL when that feature is configured. An X (Twitter) campaign may also reference the asset as the image of its authored tweet (twitterConfig.imageAssetId, at most 5 MiB for X); its X media key is likewise resolved at dispatch. LinkedIn consumes them too: a linkedInConfig variant names one by imageAssetId, and at dispatch it is uploaded once through LinkedIn''s Images API (an organization-owned image URN) and used as that dark post''s article thumbnail; LinkedIn accepts at most 5,000,000 bytes and 640x360 to 7680x4320 (horizontal), 360x360 to 4320x4320 (square) or 360x640 to 2430x4320 (vertical) pixels. A LinkedIn carousel card (linkedInConfig.format "carousel", #665, 400 unless LINKEDIN_ADS_CAROUSEL_ENABLED is "true") names one by carouselCards[].imageAssetId; a carousel takes 2 to 10 cards, each a square (1:1) image of at most 10,000,000 bytes and 4320x4320 pixels. A brief''s library is bounded by a per-brief quota on both count and total stored bytes; an upload that would exceed either is refused with 409 and reason creative_asset_quota_exceeded, and list-creative-assets publishes the ceilings and the current totals so a client can see the headroom before it uploads. A re-upload of identical bytes is idempotent and is NOT judged against the quota, since it stores nothing. An archived brief returns 404, matching every other access to a brief''s children.'
             operationId: lfx-v2-campaign-service-briefs#upload-creative-asset
             parameters:
                 - name: project_id
@@ -12882,7 +13178,7 @@ paths:
                             $ref: '#/components/schemas/UploadCreativeAssetRequestBody'
                         example:
                             bytes: aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=
-                            content_type: video/mp4
+                            content_type: image/png
                             role: image
             responses:
                 "200":
@@ -25094,6 +25390,139 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/linkedin-ads/conversion-rules:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: create-linkedin-ads-conversion-rule lfx-v2-campaign-service-connections
+            description: 'Create a LinkedIn conversion rule on the ad account a LinkedIn create for this project uses (#1073), with LinkedIn POST /rest/conversions, so its id can go into linkedInConfig.conversions without Campaign Manager. Checked before anything is sent: the type, the attribution type, both windows (1, 7 or 30 days), value_type (a value is required with FIXED, refused with NO_VALUE, optional with DYNAMIC; its currency must be the ad account''s, read first) and the URL rules (no protocol); anything else is a 400 and nothing is created. Credentials and account_id resolve as for list-linkedin-ads-conversions. The rule is made on an ad account shared by every project without its own connection, so the route is gated on global_marketing_ops of {project_id} at the gateway (marketing-ops-write-api), and the service checks the same role itself (403 without it, 503 when it cannot be checked). Off (400, before the body is read) unless LINKEDIN_ADS_CONVERSION_CREATE_ENABLED is "true". Not idempotent and never retried: an unclear result is a 503 saying the rule may have been created; check list-linkedin-ads-conversions before trying again. A definite refusal by LinkedIn is a 400 naming only LinkedIn''s status and error code. Nothing is persisted in this service.'
+            operationId: lfx-v2-campaign-service-connections#create-linkedin-ads-conversion-rule
+            parameters:
+                - name: account_id
+                  in: query
+                  description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                  allowEmptyValue: true
+                  schema:
+                    type: string
+                    description: 'The LinkedIn ad account to list. Optional: omitted, the account a create for this project uses; otherwise that account or, while LINKEDIN_ADS_ACCOUNT_SELECTION_ENABLED is on, one of the LF system account''s granted accounts.'
+                    example: "500928401"
+                    pattern: ^[0-9]+$
+                    maxLength: 64
+                  example: "500928401"
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for create-linkedin-ads-conversion-rule.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateLinkedinAdsConversionRuleRequestBody'
+                        example:
+                            attribution_type: LAST_TOUCH_BY_CAMPAIGN
+                            enabled: true
+                            name: KubeCon NA registration page
+                            post_click_window_days: 30
+                            type: KEY_PAGE_VIEW
+                            url_match_rules:
+                                - - match_type: STARTS_WITH
+                                    match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                            value_type: NO_VALUE
+                            view_through_window_days: 7
+            responses:
+                "201":
+                    description: Created response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkedinAdsConversionRuleCreated'
+                            example:
+                                account_id: "512345678"
+                                enabled: true
+                                id: "104012"
+                                name: KubeCon NA registration page
+                                type: KEY_PAGE_VIEW
+                                urn: urn:lla:llaPartnerConversion:104012
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: The caller does not hold global_marketing_ops on the project'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/linkedin-ads/conversions:
         get:
             tags:
@@ -25324,7 +25753,7 @@ paths:
             tags:
                 - lfx-v2-campaign-service-connections
             summary: create-linkedin-ads-lead-form lfx-v2-campaign-service-connections
-            description: 'Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn create for this project uses (#1067), with LinkedIn POST /rest/leadForms (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign Manager. A privacy policy link (https) is required. Every input is checked against LinkedIn''s documented limits before anything is sent (headline 1-60, description up to 160, privacy text up to 2,000, up to 5 consents of up to 500, 1-12 questions with at most 3 custom, prompts up to 100, 2-15 options, up to 20 hidden fields with names up to 250, thank-you message up to 300); anything outside is a 400 and nothing is sent. Credentials and account_id resolve as for list-linkedin-ads-lead-forms. The form is made on an ad account shared by every project without its own connection, so the route is gated on global_marketing_ops of {project_id} at the gateway (marketing-ops-write-api), and the service checks the same role itself (403 without it, 503 when it cannot be checked). Off (400, before the body is read) unless LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED is "true". Not idempotent and never retried: an unclear result is a 503 saying the form may have been created; check list-linkedin-ads-lead-forms before trying again. A definite refusal by LinkedIn is a 400 naming only LinkedIn''s status and error code. Nothing is persisted in this service.'
+            description: 'Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn create for this project uses (#1067), with LinkedIn POST /rest/leadForms (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign Manager. A privacy policy link (https) is required. Every input is checked against LinkedIn''s documented limits before anything is sent (headline 1-60, description up to 160, privacy text up to 2,000, up to 5 consents of up to 500, 1-12 questions with at most 3 custom, prompts up to 100, 2-15 options, up to 20 hidden fields with names up to 250, thank-you message up to 300); anything outside is a 400 and nothing is sent. Credentials and account_id resolve as for list-linkedin-ads-lead-forms. The form is made on an ad account shared by every project without its own connection, so the route is gated on global_marketing_ops of {project_id} at the gateway (marketing-ops-write-api), and the service checks the same role itself (403 without it, 503 when it cannot be checked). Off (400, before the body is read) unless LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED is "true". Not idempotent and never retried: an unclear result is a 503 saying the form may have been created; check list-linkedin-ads-lead-forms before trying again. A definite refusal by LinkedIn is a 400 naming only LinkedIn''s status and error code; its 403 is a 400 naming the rw_ads permission and the non-VIEWER ad account role the connection needs. Nothing is persisted in this service.'
             operationId: lfx-v2-campaign-service-connections#create-linkedin-ads-lead-form
             parameters:
                 - name: account_id
@@ -26355,6 +26784,100 @@ paths:
                                       name: Gambling sites
                                     - id: "2345678901234567"
                                       name: Unrelated news
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/spending-limit:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: get-meta-account-spending-limit lfx-v2-campaign-service-connections
+            description: 'Read the spending limit of the Meta ad account a Meta create for this project uses (#1036), live from the ad account''s spend_cap and amount_spent: the limit, what was spent towards it and what is left, in whole units of the account''s currency. At the limit Meta stops every campaign on the account. No limit set leaves spending_limit and amount_remaining out. Credentials resolve as for a create. 503 when Meta''s answer is not usable, a currency this service does not convert included. The Meta ad account is shared by every foundation, so the figures cover EVERY foundation''s campaigns; like list-meta-custom-audiences it is gated on global_marketing_ops of {project_id}, not campaign_manager. A pure read: nothing is persisted, and the limit can only be changed in Meta Ads Manager.'
+            operationId: lfx-v2-campaign-service-connections#get-meta-account-spending-limit
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/MetaAccountSpendingLimit'
+                            example:
+                                account_id: act_193556282970417
+                                amount_remaining: 8749.5
+                                amount_spent: 41250.5
+                                currency: USD
+                                spending_limit: 50000
                 "400":
                     description: 'BadRequest: Bad request'
                     content:
@@ -29097,6 +29620,11 @@ components:
                         - SEE_MORE
                         - BUY_NOW
                         - SHOP_NOW
+                captions_asset_id:
+                    type: string
+                    description: 'Optional SRT caption file stored for THIS brief (content_type application/x-subrip), uploaded as the new video''s English captions (#1068), checked as variants[].captionsAssetId is at create: only with video_asset_id, and refused with a 400 before anything is created while LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is off. Absent, the video has no captions.'
+                    example: 52ad59da-c060-46b9-9e2d-6461c9ffebb5
+                    format: uuid
                 description:
                     type: string
                     description: Optional article description (not on a video), cut to 300 characters.
@@ -29144,6 +29672,7 @@ components:
             example:
                 activate: true
                 call_to_action: REGISTER
+                captions_asset_id: 52ad59da-c060-46b9-9e2d-6461c9ffebb5
                 description: 9gl
                 headline: 'KubeCon + CloudNativeCon Europe: register now'
                 image_asset_id: eb9bf3cb-73b7-4367-a0e9-137039e4d336
@@ -34390,6 +34919,113 @@ components:
             required:
                 - config
                 - credentials
+        CreateLinkedinAdsConversionRuleRequestBody:
+            type: object
+            properties:
+                attribution_type:
+                    type: string
+                    description: Omitted, LAST_TOUCH_BY_CAMPAIGN (LinkedIn's default)
+                    example: LAST_TOUCH_BY_CAMPAIGN
+                    enum:
+                        - LAST_TOUCH_BY_CAMPAIGN
+                        - LAST_TOUCH_BY_CONVERSION
+                enabled:
+                    type: boolean
+                    description: Omitted, true (LinkedIn's default)
+                    example: true
+                name:
+                    type: string
+                    description: 'The rule''s name in Campaign Manager: 1-256 characters after trimming (this service''s cap)'
+                    example: KubeCon NA registration page
+                post_click_window_days:
+                    type: integer
+                    description: 1, 7 or 30; omitted, 30 (LinkedIn's default)
+                    example: 30
+                    enum:
+                        - 1
+                        - 7
+                        - 30
+                    format: int64
+                type:
+                    type: string
+                    description: The conversion type
+                    example: KEY_PAGE_VIEW
+                    enum:
+                        - ADD_TO_CART
+                        - DOWNLOAD
+                        - INSTALL
+                        - KEY_PAGE_VIEW
+                        - LEAD
+                        - PURCHASE
+                        - SIGN_UP
+                        - OTHER
+                url_match_rules:
+                    type: array
+                    items:
+                        type: array
+                        items:
+                            $ref: '#/components/schemas/LinkedinAdsConversionURLRule'
+                        example:
+                            - match_type: STARTS_WITH
+                              match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                            - match_type: STARTS_WITH
+                              match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                        minItems: 1
+                        maxItems: 10
+                    description: 'Page URL rules: any group matches (OR), all rules in a group must match (AND). 1-10 groups of 1-10 rules; omit for an event-specific rule. An empty list sent over HTTP is refused by the service (Goa would apply a minimum to an absent list too); the generated Go client omits an empty list, which then reads as absent'
+                    example:
+                        - - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                        - - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                        - - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                          - match_type: STARTS_WITH
+                            match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                    maxItems: 10
+                value:
+                    $ref: '#/components/schemas/LinkedinAdsConversionValue'
+                value_type:
+                    type: string
+                    description: NO_VALUE, FIXED (value required) or DYNAMIC (value optional, the fallback when an event carries none)
+                    example: NO_VALUE
+                    enum:
+                        - NO_VALUE
+                        - FIXED
+                        - DYNAMIC
+                view_through_window_days:
+                    type: integer
+                    description: 1, 7 or 30; omitted, 7 (LinkedIn's default)
+                    example: 7
+                    enum:
+                        - 1
+                        - 7
+                        - 30
+                    format: int64
+            description: Request body for create-linkedin-ads-conversion-rule.
+            example:
+                attribution_type: LAST_TOUCH_BY_CAMPAIGN
+                enabled: true
+                name: KubeCon NA registration page
+                post_click_window_days: 30
+                type: KEY_PAGE_VIEW
+                url_match_rules:
+                    - - match_type: STARTS_WITH
+                        match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+                value_type: NO_VALUE
+                view_through_window_days: 7
+            required:
+                - name
+                - type
+                - value_type
         CreateLinkedinAdsLeadFormRequestBody:
             type: object
             properties:
@@ -34757,13 +35393,14 @@ components:
                     format: uuid
                 mime_type:
                     type: string
-                    description: 'Stored MIME type, as verified from the bytes (not merely the declared header). video/mp4 since #586, application/pdf since #665.'
+                    description: 'Stored MIME type, as verified from the bytes (not merely the declared header). video/mp4 since #586, application/pdf since #665, application/x-subrip since #1068.'
                     example: application/pdf
                     enum:
                         - image/png
                         - image/jpeg
                         - video/mp4
                         - application/pdf
+                        - application/x-subrip
                 project_id:
                     type: string
                     description: Owning project
@@ -39093,6 +39730,163 @@ components:
                 - campaign_id
                 - results
                 - removed_count
+        GoogleSearchThemeAssetGroup:
+            type: object
+            properties:
+                asset_group_id:
+                    type: string
+                    description: Google's asset group id
+                    example: "6543210987"
+                asset_group_name:
+                    type: string
+                    description: The asset group's name
+                    example: KubeCon EU 2027
+                audience_signals:
+                    type: integer
+                    description: How many audience signals the group holds. Never changed here.
+                    example: 1
+                    format: int64
+                search_themes:
+                    type: array
+                    items:
+                        type: string
+                        example: Tempore est omnis dolore animi ullam.
+                    description: The search themes, sorted. After a change it is the group read again.
+                    example:
+                        - cloud native
+                        - kubecon
+                status:
+                    type: string
+                    description: 'The asset group''s status: ENABLED or PAUSED (REMOVED groups are not listed).'
+                    example: ENABLED
+            example:
+                asset_group_id: "6543210987"
+                asset_group_name: KubeCon EU 2027
+                audience_signals: 1
+                search_themes:
+                    - cloud native
+                    - kubecon
+                status: ENABLED
+            required:
+                - asset_group_id
+                - asset_group_name
+                - status
+                - search_themes
+                - audience_signals
+        GoogleSearchThemes:
+            type: object
+            properties:
+                asset_groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSearchThemeAssetGroup'
+                    description: The campaign's asset groups that are not REMOVED, sorted by id.
+                    example:
+                        - asset_group_id: "6543210987"
+                          asset_group_name: KubeCon EU 2027
+                          audience_signals: 1
+                          search_themes:
+                            - cloud native
+                            - kubecon
+                          status: ENABLED
+                        - asset_group_id: "6543210987"
+                          asset_group_name: KubeCon EU 2027
+                          audience_signals: 1
+                          search_themes:
+                            - cloud native
+                            - kubecon
+                          status: ENABLED
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type:
+                    type: string
+                    description: 'Google''s advertising_channel_type: PERFORMANCE_MAX.'
+                    example: PERFORMANCE_MAX
+                editable:
+                    type: boolean
+                    description: 'Whether update-google-search-themes accepts this campaign: false when it was not created by this service or is removed.'
+                    example: true
+                max_search_themes:
+                    type: integer
+                    description: The most search themes one asset group may hold.
+                    example: 50
+                    format: int64
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id
+                    example: "21345678901"
+            example:
+                asset_groups:
+                    - asset_group_id: "6543210987"
+                      asset_group_name: KubeCon EU 2027
+                      audience_signals: 1
+                      search_themes:
+                        - cloud native
+                        - kubecon
+                      status: ENABLED
+                    - asset_group_id: "6543210987"
+                      asset_group_name: KubeCon EU 2027
+                      audience_signals: 1
+                      search_themes:
+                        - cloud native
+                        - kubecon
+                      status: ENABLED
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                channel_type: PERFORMANCE_MAX
+                editable: true
+                max_search_themes: 50
+                platform_campaign_id: "21345678901"
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - channel_type
+                - editable
+                - max_search_themes
+                - asset_groups
+        GoogleSearchThemesChange:
+            type: object
+            properties:
+                added:
+                    type: integer
+                    description: How many search themes were created. 0 when nothing changed.
+                    example: 1
+                    format: int64
+                asset_group:
+                    $ref: '#/components/schemas/GoogleSearchThemeAssetGroup'
+                campaign_id:
+                    type: string
+                    description: This service's campaign id
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                platform_campaign_id:
+                    type: string
+                    description: Google's campaign id
+                    example: "21345678901"
+                removed:
+                    type: integer
+                    description: How many search themes were removed. 0 when nothing changed.
+                    example: 1
+                    format: int64
+            example:
+                added: 1
+                asset_group:
+                    asset_group_id: "6543210987"
+                    asset_group_name: KubeCon EU 2027
+                    audience_signals: 1
+                    search_themes:
+                        - cloud native
+                        - kubecon
+                    status: ENABLED
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                platform_campaign_id: "21345678901"
+                removed: 1
+            required:
+                - campaign_id
+                - platform_campaign_id
+                - asset_group
+                - added
+                - removed
         GoogleSharedNegativeListChangeResult:
             type: object
             properties:
@@ -41582,6 +42376,47 @@ components:
                 - name
                 - type
                 - enabled
+        LinkedinAdsConversionRuleCreated:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The LinkedIn ad account the rule was created on: the account a LinkedIn create for this project uses'
+                    example: "512345678"
+                enabled:
+                    type: boolean
+                    description: Whether the rule was created enabled
+                    example: true
+                id:
+                    type: string
+                    description: The new rule's numeric id, in exactly the form linkedInConfig.conversions takes
+                    example: "104012"
+                name:
+                    type: string
+                    description: The rule's name as sent
+                    example: KubeCon NA registration page
+                type:
+                    type: string
+                    description: The conversion type as sent
+                    example: KEY_PAGE_VIEW
+                urn:
+                    type: string
+                    description: urn:lla:llaPartnerConversion:{id}
+                    example: urn:lla:llaPartnerConversion:104012
+            example:
+                account_id: "512345678"
+                enabled: true
+                id: "104012"
+                name: KubeCon NA registration page
+                type: KEY_PAGE_VIEW
+                urn: urn:lla:llaPartnerConversion:104012
+            required:
+                - account_id
+                - id
+                - urn
+                - name
+                - type
+                - enabled
         LinkedinAdsConversionRules:
             type: object
             properties:
@@ -41628,6 +42463,44 @@ components:
                 - account_id
                 - conversions
                 - conversion_count
+        LinkedinAdsConversionURLRule:
+            type: object
+            properties:
+                match_type:
+                    type: string
+                    description: How the page URL is matched
+                    example: STARTS_WITH
+                    enum:
+                        - EXACT
+                        - STARTS_WITH
+                        - CONTAINS
+                match_value:
+                    type: string
+                    description: 'The URL without its protocol: 1-500 characters (this service''s cap)'
+                    example: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+            example:
+                match_type: STARTS_WITH
+                match_value: events.linuxfoundation.org/kubecon-cloudnativecon-north-america/register
+            required:
+                - match_type
+                - match_value
+        LinkedinAdsConversionValue:
+            type: object
+            properties:
+                amount:
+                    type: string
+                    description: A positive decimal, such as 25.00
+                    example: "25.00"
+                currency_code:
+                    type: string
+                    description: ISO 4217; must be the ad account's own currency
+                    example: USD
+            example:
+                amount: "25.00"
+                currency_code: USD
+            required:
+                - amount
+                - currency_code
         LinkedinAdsCreateAccount:
             type: object
             properties:
@@ -43037,6 +43910,42 @@ components:
                 updated_at: Molestiae voluptatem unde iusto blanditiis facere consequuntur.
             required:
                 - id
+        MetaAccountSpendingLimit:
+            type: object
+            properties:
+                account_id:
+                    type: string
+                    description: 'The Meta ad account the limit was read from: the account a Meta create for this project uses'
+                    example: act_193556282970417
+                amount_remaining:
+                    type: number
+                    description: The limit less the amount spent, never below 0. Absent when the account has no limit.
+                    example: 8749.5
+                    format: double
+                amount_spent:
+                    type: number
+                    description: What the account has spent towards the limit; without a limit, its total spend
+                    example: 41250.5
+                    format: double
+                currency:
+                    type: string
+                    description: The account's ISO 4217 currency. Every amount is in whole units of it.
+                    example: USD
+                spending_limit:
+                    type: number
+                    description: The most the account may spend before Meta stops all its ads. Absent when the account has no limit.
+                    example: 50000
+                    format: double
+            example:
+                account_id: act_193556282970417
+                amount_remaining: 8749.5
+                amount_spent: 41250.5
+                currency: USD
+                spending_limit: 50000
+            required:
+                - account_id
+                - currency
+                - amount_spent
         MetaAd:
             type: object
             properties:
@@ -47680,6 +48589,29 @@ components:
                 status: PAUSED
             required:
                 - status
+        ToggleRedditAdGroupStatusRequestBody:
+            type: object
+            properties:
+                expected_status:
+                    type: string
+                    description: 'Optional precondition (#910): the configured_status the caller last read for this entity (list-reddit-campaign-entities). When sent, the pre-write read must report exactly this value, or the call is 409 with NOTHING sent to Reddit and the deliberate-pause record untouched (no ETag bump). Omitted, the call is unchanged.'
+                    example: ACTIVE
+                    enum:
+                        - ACTIVE
+                        - PAUSED
+                status:
+                    type: string
+                    description: Desired configured_status, in Reddit's vocabulary
+                    example: ACTIVE
+                    enum:
+                        - ACTIVE
+                        - PAUSED
+            description: Request body for toggle-reddit-ad-group-status.
+            example:
+                expected_status: ACTIVE
+                status: ACTIVE
+            required:
+                - status
         TwitterAdsAccountMonitor:
             type: object
             properties:
@@ -48395,6 +49327,32 @@ components:
                     - "1014044"
             required:
                 - geo_targets
+        UpdateGoogleSearchThemesRequestBody:
+            type: object
+            properties:
+                clear_search_themes:
+                    type: boolean
+                    description: True to remove every search theme. Use it rather than an empty search_themes from a generated client, which drops an empty list. Refused (400) together with a non-empty search_themes.
+                    default: false
+                    example: false
+                search_themes:
+                    type: array
+                    items:
+                        type: string
+                        example: "6"
+                        minLength: 1
+                        maxLength: 80
+                    description: The full list of search themes for the asset group, each 1 to 80 characters.
+                    example:
+                        - kubecon
+                        - cloud native
+                    maxItems: 50
+            description: Request body for update-google-search-themes.
+            example:
+                clear_search_themes: false
+                search_themes:
+                    - kubecon
+                    - cloud native
         UpdateHubspotRequestBody:
             type: object
             properties:
@@ -48517,12 +49475,13 @@ components:
                 content_type:
                     type: string
                     description: Declared MIME type of the uploaded bytes. The bytes are re-sniffed server-side and must match; the stored mime_type is the verified one.
-                    example: video/mp4
+                    example: image/png
                     enum:
                         - image/png
                         - image/jpeg
                         - video/mp4
                         - application/pdf
+                        - application/x-subrip
                 role:
                     type: string
                     description: 'What the asset is for (#716): "logo" or "image". It marks the asset so the asset plan (get-asset-plan) keeps a logo in logo slots and an image out of them: a logo is eligible only for a logo slot, and an image never fills one. Absent means unset: the asset fills ad-image slots by shape but never a logo slot (#772), so only a logo-role asset makes a logo slot covered. A re-upload of the same bytes fills an unset role and never changes a set one.'
@@ -48533,7 +49492,7 @@ components:
             description: Request body for upload-creative-asset.
             example:
                 bytes: aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=
-                content_type: video/mp4
+                content_type: image/png
                 role: image
             required:
                 - content_type

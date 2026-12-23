@@ -106,7 +106,8 @@ func linkedInAdsLeadFormCreateMethod() {
 			"without it, 503 when it cannot be checked). Off (400, before the body is read) unless " +
 			"LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED is \"true\". Not idempotent and never retried: an unclear result is a 503 " +
 			"saying the form may have been created; check list-linkedin-ads-lead-forms before trying again. A definite " +
-			"refusal by LinkedIn is a 400 naming only LinkedIn's status and error code. Nothing is persisted in this service.")
+			"refusal by LinkedIn is a 400 naming only LinkedIn's status and error code; its 403 is a 400 naming the rw_ads " +
+			"permission and the non-VIEWER ad account role the connection needs. Nothing is persisted in this service.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()

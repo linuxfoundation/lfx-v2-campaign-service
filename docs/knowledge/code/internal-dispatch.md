@@ -1434,10 +1434,23 @@ refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. 
 (`WriteBid`) needs no flag: it keys on MANUAL_CPC and one recorded ad group, so it works on a
 one-group Display campaign and refuses several. `googleads_display_manual_cpc_test.go` pins both.
 
+`GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED` (C25, #1088; `googleAdsDisplayContentTargetingEnabled`)
+is passed to the client as `CampaignInput.DisplayContentTargeting`, whose preflight refuses
+`displayPlacements`, `displayTopics` and `displayKeywords` unless it is exactly `"true"`. The three
+are not account resources, so the marketing-ops gate leaves them ungated.
+`googleads_display_content_targeting_test.go` pins both states.
+
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (C10, #1010; `googleAdsPMaxAgeExclusionsEnabled`) is also
 passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends
 `excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
 Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
+
+`GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (C11, #1085; `googleAdsPMaxURLExclusionsEnabled`) gates
+`performanceMaxUrlExclusions` in `Dispatch` and in `PreflightCreate` (a 400 before any job): any
+non-empty list is refused while it is off. On, the entries map verbatim to
+`CampaignInput.PerformanceMaxURLExclusions`. It names no account resource, so it is in
+`sharedAccountUngatedFields`. The snapshot keeps each entry and its match but none of its url, since a bare path can carry a token. `PreflightCreate` also refuses a non-list value or a non-object entry.
+`googleads_pmax_url_exclusions_test.go` pins both.
 
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
@@ -4374,8 +4387,14 @@ a step line (`googleAdsNoGeoStep`) on both channels, besides the log it already 
 The refusal wraps `domain.ErrCampaignNoLocationTargeting` beside `ErrCampaignNotProvisioned`;
 the status toggle matches it first and answers a 409 naming the missing location targeting, so
 the operator is not sent after an ad group the campaign already has. The gate reads only the
-row: locations added later in the Google Ads UI do not lift it, and such a campaign is enabled
-there.
+row, with one exception: with `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` exactly `"true"`, a **Display**
+row that records `googleAdsGeoNone` (`googleAdsActivationNeedsLiveGeo`) defers the no-location arm
+until the client is resolved and the account checked. Then `googleAdsLiveGeoGate` reads the
+campaign's live locations (`ListCampaignLocations`) and passes on one ENABLED targeted location or one ENABLED
+radius target, whether the location change (#1062) or the Google Ads UI put it there (#1075).
+Exclusions (an excluded radius included) and paused targets alone give the same 409; a failed read refuses with an ordinary error
+(503, nothing changed), as the live keyword read below does. Demand Gen (its locations sit on the ad
+groups), the other geo states, PAUSE and a flag that is off read nothing and keep the row gate.
 
 **A Search row with no recorded keyword reads its live keywords, behind the add flag (#930).**
 The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 keyword add
@@ -4384,8 +4403,8 @@ The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 key
 (`googleAdsActivationNeedsLiveKeywords`, `googleads_activation_keywords.go`) defers that one arm:
 after the client is resolved and the account checked, `googleAdsLiveKeywordsGate` reads each
 recorded ad group's live positive keywords (`ListAdGroupKeywords`) and passes on the first ENABLED
-one, whether the add or the Google Ads UI put it there (unlike the location gate above, which
-reads only the row). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
+one, whether the add or the Google Ads UI put it there (as the location gate above now does for an
+untargeted Display row, #1075). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
 the activation with an ordinary error (503, nothing changed), its cause folded in with `%v` so a
 transport failure on a read is never reported as an unconfirmed status change. Reads only: no
 write, no lock. A row that records keywords, PAUSE, the non-Search channels and a flag that is off
@@ -6429,6 +6448,14 @@ result `boostedPostUrn`.
 reservation as a third map (PNG/JPEG, `linkedin.ValidateVideoThumbnail`), passed as
 `CampaignInput.VideoThumbnails`.
 
+**LinkedIn video captions (#1068).** `checkLinkedInVideoVariants` gates `variants[].captionsAssetId`
+on `LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED` the same way (uuid, only beside a `videoAssetId`, not the
+video or thumbnail, one file per shared video; `variantStringFields` type-checks it).
+`resolveLinkedInImages` now returns a `linkedInStoredMedia` struct whose fourth map holds the SRT
+files (`model.MimeTypeSRT`, at most `linkedin.MaxVideoCaptionsBytes`, `linkedin.ValidateCaptionsSRT`),
+passed as `CampaignInput.VideoCaptions` and, for add-creative's `captions_asset_id`,
+`CreativeAddInput.VideoCaptions`.
+
 **LinkedIn video variants (#586).** `checkLinkedInVideoVariants` (gate `LINKEDIN_ADS_VIDEO_ENABLED`,
 uuid shape, no image alongside, all-or-none) runs in `PreflightCreate` and `Dispatch`.
 `resolveLinkedInImages` now resolves images AND videos under one `AssetReserver` reservation and
@@ -6734,8 +6761,8 @@ re-read must show every location ENABLED. The read refuses Demand Gen (409) rath
 ad-group locations as none. The service holds the campaign's write claim (`ClaimCampaignVersion` at the
 row's current version) across the read, mutate and re-read, so two changes cannot plan against one read
 and together remove every location. Nothing is persisted, so the row's recorded geo criterion ids (the Display
-activation gate's evidence) go stale; an edit never leaves no location, so the gate's answer can only
-err towards refusing a campaign created untargeted.
+activation gate's evidence) go stale; an edit never leaves no location, and a Display campaign created
+untargeted is let through by the gate's live location read under the same flag (#1075).
 
 **Google Ads sitelink, callout and snippet change (C19 / G32, #1069).** `googleads_campaign_assets.go`
 makes `GoogleAdsDispatcher` a `service.GoogleCampaignAssetsReader` and `service.GoogleCampaignAssetsWriter`,
@@ -6750,6 +6777,21 @@ the planned links or the outcome is unconfirmed (503). The brief's event details
 sitelinks are sent, and a sitelink that already names its `utm_campaign` keeps it as written. The service
 passes the brief and holds the write claim across the read, mutate and re-read, and for
 `unconfirmedLockCooldown` after an unconfirmed write. Nothing is persisted.
+
+**Google Ads search theme change (C20 / G33, #1076).** `googleads_search_themes.go` makes
+`GoogleAdsDispatcher` a `service.GoogleSearchThemesReader` and `service.GoogleSearchThemesWriter`, with
+the location change's guards and order. `WriteGoogleSearchThemes` refuses (400) while
+`GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` is not exactly `"true"` or the asset group id is not
+numeric; refuses (409) a campaign without creation evidence, REMOVED, with no reported status, or not
+PERFORMANCE_MAX; reads the asset groups (`ListSearchThemeAssetGroups`) and refuses (404,
+`ErrGoogleAssetGroupAbsent`) a group that is not a live group of the campaign; plans with
+`googleads.PlanSearchThemeChange` (400 for the create's theme rules). No change sends nothing; otherwise
+one `UpdateSearchThemes` and a re-read, which must show exactly the planned themes on that group or the
+outcome is unconfirmed (503). The asset group id is a request field so a campaign with several groups
+(C31) needs no new contract. The service holds the campaign's write claim across the read, mutate and
+re-read, as the location change does, and after an unconfirmed write keeps it for
+`unconfirmedLockCooldown`, as the asset change does, so a following change cannot plan against a stale
+read. Nothing is persisted.
 
 ### Newsletter slot lines under the full rebuild
 
@@ -6822,8 +6864,11 @@ be under the connection's account (`ErrCampaignAccountMismatch`), this campaign 
 ad group the row records it in (`ErrRedditEntityNotInCampaign`). ARCHIVED/DELETED is
 `ErrRedditEntityUnwritable`; an unknown status is a plain error. A connection account id that cannot
 address a request (`reddit.ErrInvalidAccountID`) is mapped by `redditEntityReadAccountUnusable` to
-`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A matching status is
-`ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
+`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A non-empty `expected`
+(the caller's optional `expected_status`, #910) must then equal the read's `configured_status`
+exactly, or the call is `ErrRedditEntityStatusChanged` (409) with nothing sent and `beforeWrite`
+never run; it is checked after those refusals, so an unreadable or unrecognised entity keeps its
+answer, and an empty one skips it. A matching status is `ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
 the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`.
 
 `ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's

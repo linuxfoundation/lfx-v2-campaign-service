@@ -184,6 +184,8 @@ var sharedAccountGatedFields = map[string]bool{
 var sharedAccountUngatedFields = map[string]bool{
 	"budget": true, "channel": true, "campaignName": true, "demandGenAdGroupName": true, "displayAdGroupName": true, "headlines": true, "descriptions": true, "path1": true,
 	"path2": true, "keywords": true, "userInterests": true, "excludedPlacements": true,
+	// C25: Google topic constants, domains and keyword texts, not account resources.
+	"displayPlacements": true, "displayTopics": true, "displayKeywords": true,
 	"negativeKeywords": true, "searchPartners": true, "cpcBid": true, "biddingStrategy": true,
 	"targetCpa": true, "targetRoas": true, "startDate": true,
 	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
@@ -208,6 +210,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"excludedContentLabels": true,
 	// G14: fixed channel names, naming no account resource.
 	"demandGenChannels": true,
+	// C11 (#1085): the caller's own URLs and paths, naming no account resource.
+	"performanceMaxUrlExclusions": true,
 	// G34: tracking text and custom parameters, naming no account resource.
 	"trackingUrlTemplate": true, "finalUrlSuffix": true, "urlCustomParameters": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are

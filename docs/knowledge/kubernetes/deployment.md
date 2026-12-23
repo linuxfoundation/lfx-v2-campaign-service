@@ -289,10 +289,19 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
 
+`GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED` defaults to `"false"` (C25, #1088) and gates
+positive placement, topic and keyword criteria on a Display ad group at create. Only exactly
+`"true"` enables it; off, the three fields are refused before anything upstream exists.
+
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
 `googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
+
+`GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` defaults to `"false"` (C11, #1085) and gates
+`googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
+campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
+refused before anything upstream exists.
 
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
@@ -435,6 +444,13 @@ answers 400 before Google is contacted. The read, `get-google-locations`, is not
 and link removes on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it,
 read per call (`googleAdsAssetUpdateEnabled` in `internal/dispatch/googleads_campaign_assets.go`); off,
 the PUT answers 400 before Google is contacted. The read, `get-google-campaign-assets`, is not gated.
+
+`GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` defaults to `"false"` (C20, #1076) and gates
+`update-google-search-themes`, one `assetGroupSignals:mutate` of search theme removes and creates
+on a live Performance Max asset group. Not yet probed. Only exactly `"true"` enables it, read per
+call (`googleAdsPMaxSearchThemesUpdateEnabled` in `internal/dispatch/googleads_search_themes.go`);
+off, the PUT answers 400 before Google is contacted. The read, `get-google-search-themes`, is not
+gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

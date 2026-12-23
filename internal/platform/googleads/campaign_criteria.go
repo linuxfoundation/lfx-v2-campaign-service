@@ -349,6 +349,9 @@ type criteriaPlan struct {
 	// contentLabels are the content label exclusions (G15), sent as negative CONTENT_LABEL
 	// criteria. Display and Demand Gen only; see validateContentLabelExclusions.
 	contentLabels []contentLabelInfo
+	// urlExclusions are Performance Max URL exclusions (C11, #1085), sent as negative WEBPAGE
+	// criteria. Performance Max only; see validatePerformanceMaxURLExclusions.
+	urlExclusions []webpageInfo
 	// languagesNotSent is how many languages a Search create named that are left out of
 	// languages, because Google no longer takes them there (#977). Not a criterion, so
 	// count ignores it; it only drives searchLanguagesNotSentStep.
@@ -358,7 +361,7 @@ type criteriaPlan struct {
 func (p criteriaPlan) empty() bool { return p.count() == 0 }
 
 func (p criteriaPlan) count() int {
-	return len(p.languages) + len(p.schedules) + len(p.devices) + len(p.ageRanges) + len(p.genders) + len(p.contentLabels)
+	return len(p.languages) + len(p.schedules) + len(p.devices) + len(p.ageRanges) + len(p.genders) + len(p.contentLabels) + len(p.urlExclusions)
 }
 
 // validateCriteriaPlan resolves and bounds every non-location criterion, for the
@@ -519,6 +522,12 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 		return criteriaPlan{}, err
 	}
 	plan.contentLabels = contentLabels
+
+	urlExclusions, err := validatePerformanceMaxURLExclusions(kind, in)
+	if err != nil {
+		return criteriaPlan{}, err
+	}
+	plan.urlExclusions = urlExclusions
 
 	return plan, nil
 }
@@ -1405,6 +1414,9 @@ func criteriaStep(plan criteriaPlan) string {
 	if n := len(plan.contentLabels); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d content label exclusion(s)", n))
 	}
+	if n := len(plan.urlExclusions); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d URL exclusion(s)", n))
+	}
 	return strings.Join(parts, "; ")
 }
 
@@ -1445,6 +1457,9 @@ func criteriaFailureKinds(plan criteriaPlan) (kinds, exposure string) {
 	if len(plan.contentLabels) > 0 {
 		k, e = append(k, "content label"), append(e, "beside the content it was told to exclude")
 	}
+	if len(plan.urlExclusions) > 0 {
+		k, e = append(k, "URL exclusion"), append(e, "with final-URL expansion free to reach the pages it was told to exclude")
+	}
 	if n := len(k); n > 1 {
 		return strings.Join(k[:n-1], ", ") + " or " + k[n-1], strings.Join(e, ", ")
 	}
@@ -1462,7 +1477,8 @@ type campaignCriterionBidModifierUpdate struct {
 }
 
 // createCampaignTargetingCriteria attaches the campaign-level criteria in plan —
-// language, ad schedule, device, demographic and content label (G15) — to a just-created campaign as a single
+// language, ad schedule, device, demographic, content label (G15) and Performance Max URL
+// exclusion (C11) — to a just-created campaign as a single
 // campaignCriteria:mutate. Search, Display, Video and Performance Max send what their
 // preflight admitted; Demand Gen sends its ad schedules, devices (#474) and content label exclusions (G15), its
 // languages going on the ad group. On Performance Max the devices are UPDATES of the rows
@@ -1561,6 +1577,15 @@ func (c *Client) createCampaignTargetingCriteria(ctx context.Context, campaignRe
 			Campaign:     campaignResource,
 			Negative:     true,
 			ContentLabel: &plan.contentLabels[i],
+		}})
+	}
+	// URL exclusions (C11) are negative WEBPAGE criteria: an omitted `negative` would TARGET
+	// the page instead of keeping expansion off it.
+	for i := range plan.urlExclusions {
+		ops = append(ops, mutateOperation{Create: campaignCriterionCreate{
+			Campaign: campaignResource,
+			Negative: true,
+			Webpage:  &plan.urlExclusions[i],
 		}})
 	}
 

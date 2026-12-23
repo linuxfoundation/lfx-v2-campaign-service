@@ -75,6 +75,7 @@ type Server struct {
 	ListMetaLeadForms                       http.Handler
 	ListMetaPublisherBlockLists             http.Handler
 	ListMetaPixels                          http.Handler
+	GetMetaAccountSpendingLimit             http.Handler
 	ListRedditAdsCustomAudiences            http.Handler
 	ListRedditAdsPixels                     http.Handler
 	CreateRedditAdsRetargetingAudience      http.Handler
@@ -94,6 +95,7 @@ type Server struct {
 	SearchLinkedinAdsTargetingEntities      http.Handler
 	ForecastLinkedinAdsAudience             http.Handler
 	CreateLinkedinAdsLeadForm               http.Handler
+	CreateLinkedinAdsConversionRule         http.Handler
 	GetMicrosoftAdsKeywords                 http.Handler
 	GetMicrosoftAdsAudience                 http.Handler
 	GetRedditAdsAudience                    http.Handler
@@ -205,6 +207,7 @@ func New(
 			{"ListMetaLeadForms", "GET", "/projects/{project_id}/meta-ads/lead-forms"},
 			{"ListMetaPublisherBlockLists", "GET", "/projects/{project_id}/meta-ads/publisher-block-lists"},
 			{"ListMetaPixels", "GET", "/projects/{project_id}/meta-ads/pixels"},
+			{"GetMetaAccountSpendingLimit", "GET", "/projects/{project_id}/meta-ads/spending-limit"},
 			{"ListRedditAdsCustomAudiences", "GET", "/projects/{project_id}/reddit-ads/custom-audiences"},
 			{"ListRedditAdsPixels", "GET", "/projects/{project_id}/reddit-ads/pixels"},
 			{"CreateRedditAdsRetargetingAudience", "POST", "/projects/{project_id}/reddit-ads/retargeting-audiences"},
@@ -224,6 +227,7 @@ func New(
 			{"SearchLinkedinAdsTargetingEntities", "GET", "/projects/{project_id}/linkedin-ads/targeting-entities"},
 			{"ForecastLinkedinAdsAudience", "POST", "/projects/{project_id}/linkedin-ads/audience-forecast"},
 			{"CreateLinkedinAdsLeadForm", "POST", "/projects/{project_id}/linkedin-ads/lead-form-drafts"},
+			{"CreateLinkedinAdsConversionRule", "POST", "/projects/{project_id}/linkedin-ads/conversion-rules"},
 			{"GetMicrosoftAdsKeywords", "GET", "/projects/{project_id}/microsoft-ads/keywords"},
 			{"GetMicrosoftAdsAudience", "GET", "/projects/{project_id}/microsoft-ads/audience"},
 			{"GetRedditAdsAudience", "GET", "/projects/{project_id}/reddit-ads/audience"},
@@ -306,6 +310,7 @@ func New(
 		ListMetaLeadForms:                       NewListMetaLeadFormsHandler(e.ListMetaLeadForms, mux, decoder, encoder, errhandler, formatter),
 		ListMetaPublisherBlockLists:             NewListMetaPublisherBlockListsHandler(e.ListMetaPublisherBlockLists, mux, decoder, encoder, errhandler, formatter),
 		ListMetaPixels:                          NewListMetaPixelsHandler(e.ListMetaPixels, mux, decoder, encoder, errhandler, formatter),
+		GetMetaAccountSpendingLimit:             NewGetMetaAccountSpendingLimitHandler(e.GetMetaAccountSpendingLimit, mux, decoder, encoder, errhandler, formatter),
 		ListRedditAdsCustomAudiences:            NewListRedditAdsCustomAudiencesHandler(e.ListRedditAdsCustomAudiences, mux, decoder, encoder, errhandler, formatter),
 		ListRedditAdsPixels:                     NewListRedditAdsPixelsHandler(e.ListRedditAdsPixels, mux, decoder, encoder, errhandler, formatter),
 		CreateRedditAdsRetargetingAudience:      NewCreateRedditAdsRetargetingAudienceHandler(e.CreateRedditAdsRetargetingAudience, mux, decoder, encoder, errhandler, formatter),
@@ -325,6 +330,7 @@ func New(
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesHandler(e.SearchLinkedinAdsTargetingEntities, mux, decoder, encoder, errhandler, formatter),
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceHandler(e.ForecastLinkedinAdsAudience, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormHandler(e.CreateLinkedinAdsLeadForm, mux, decoder, encoder, errhandler, formatter),
+		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleHandler(e.CreateLinkedinAdsConversionRule, mux, decoder, encoder, errhandler, formatter),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsHandler(e.GetMicrosoftAdsKeywords, mux, decoder, encoder, errhandler, formatter),
 		GetMicrosoftAdsAudience:                 NewGetMicrosoftAdsAudienceHandler(e.GetMicrosoftAdsAudience, mux, decoder, encoder, errhandler, formatter),
 		GetRedditAdsAudience:                    NewGetRedditAdsAudienceHandler(e.GetRedditAdsAudience, mux, decoder, encoder, errhandler, formatter),
@@ -414,6 +420,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ListMetaLeadForms = m(s.ListMetaLeadForms)
 	s.ListMetaPublisherBlockLists = m(s.ListMetaPublisherBlockLists)
 	s.ListMetaPixels = m(s.ListMetaPixels)
+	s.GetMetaAccountSpendingLimit = m(s.GetMetaAccountSpendingLimit)
 	s.ListRedditAdsCustomAudiences = m(s.ListRedditAdsCustomAudiences)
 	s.ListRedditAdsPixels = m(s.ListRedditAdsPixels)
 	s.CreateRedditAdsRetargetingAudience = m(s.CreateRedditAdsRetargetingAudience)
@@ -433,6 +440,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.SearchLinkedinAdsTargetingEntities = m(s.SearchLinkedinAdsTargetingEntities)
 	s.ForecastLinkedinAdsAudience = m(s.ForecastLinkedinAdsAudience)
 	s.CreateLinkedinAdsLeadForm = m(s.CreateLinkedinAdsLeadForm)
+	s.CreateLinkedinAdsConversionRule = m(s.CreateLinkedinAdsConversionRule)
 	s.GetMicrosoftAdsKeywords = m(s.GetMicrosoftAdsKeywords)
 	s.GetMicrosoftAdsAudience = m(s.GetMicrosoftAdsAudience)
 	s.GetRedditAdsAudience = m(s.GetRedditAdsAudience)
@@ -522,6 +530,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountListMetaLeadFormsHandler(mux, h.ListMetaLeadForms)
 	MountListMetaPublisherBlockListsHandler(mux, h.ListMetaPublisherBlockLists)
 	MountListMetaPixelsHandler(mux, h.ListMetaPixels)
+	MountGetMetaAccountSpendingLimitHandler(mux, h.GetMetaAccountSpendingLimit)
 	MountListRedditAdsCustomAudiencesHandler(mux, h.ListRedditAdsCustomAudiences)
 	MountListRedditAdsPixelsHandler(mux, h.ListRedditAdsPixels)
 	MountCreateRedditAdsRetargetingAudienceHandler(mux, h.CreateRedditAdsRetargetingAudience)
@@ -541,6 +550,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountSearchLinkedinAdsTargetingEntitiesHandler(mux, h.SearchLinkedinAdsTargetingEntities)
 	MountForecastLinkedinAdsAudienceHandler(mux, h.ForecastLinkedinAdsAudience)
 	MountCreateLinkedinAdsLeadFormHandler(mux, h.CreateLinkedinAdsLeadForm)
+	MountCreateLinkedinAdsConversionRuleHandler(mux, h.CreateLinkedinAdsConversionRule)
 	MountGetMicrosoftAdsKeywordsHandler(mux, h.GetMicrosoftAdsKeywords)
 	MountGetMicrosoftAdsAudienceHandler(mux, h.GetMicrosoftAdsAudience)
 	MountGetRedditAdsAudienceHandler(mux, h.GetRedditAdsAudience)
@@ -3568,6 +3578,61 @@ func NewListMetaPixelsHandler(
 	})
 }
 
+// MountGetMetaAccountSpendingLimitHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint.
+func MountGetMetaAccountSpendingLimitHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/meta-ads/spending-limit", f)
+}
+
+// NewGetMetaAccountSpendingLimitHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "get-meta-account-spending-limit" endpoint.
+func NewGetMetaAccountSpendingLimitHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetMetaAccountSpendingLimitRequest(mux, decoder)
+		encodeResponse = EncodeGetMetaAccountSpendingLimitResponse(encoder)
+		encodeError    = EncodeGetMetaAccountSpendingLimitError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-meta-account-spending-limit")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountListRedditAdsCustomAudiencesHandler configures the mux to serve the
 // "lfx-v2-campaign-service-connections" service
 // "list-reddit-ads-custom-audiences" endpoint.
@@ -4590,6 +4655,61 @@ func NewCreateLinkedinAdsLeadFormHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "create-linkedin-ads-lead-form")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountCreateLinkedinAdsConversionRuleHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint.
+func MountCreateLinkedinAdsConversionRuleHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/linkedin-ads/conversion-rules", f)
+}
+
+// NewCreateLinkedinAdsConversionRuleHandler creates a HTTP handler which loads
+// the HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-conversion-rule" endpoint.
+func NewCreateLinkedinAdsConversionRuleHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeCreateLinkedinAdsConversionRuleRequest(mux, decoder)
+		encodeResponse = EncodeCreateLinkedinAdsConversionRuleResponse(encoder)
+		encodeError    = EncodeCreateLinkedinAdsConversionRuleError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "create-linkedin-ads-conversion-rule")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
 		payload, err := decodeRequest(r)
 		if err != nil {

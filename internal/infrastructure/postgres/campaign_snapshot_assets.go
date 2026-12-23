@@ -54,10 +54,15 @@ const snapshotThumbnailAssetIDKey = "thumbnailassetid"
 // linkedInConfig.documentAssetId (#665), the stored PDF uploaded through the Documents API.
 const snapshotDocumentAssetIDKey = "documentassetid"
 
+// snapshotCaptionsAssetIDKey is the fifth key, LOWERCASED: a LinkedIn video variant's
+// linkedInConfig.variants[].captionsAssetId (#1068), the stored SRT uploaded as its captions.
+const snapshotCaptionsAssetIDKey = "captionsassetid"
+
 // isSnapshotAssetIDKey reports whether k names a stored creative asset.
 func isSnapshotAssetIDKey(k string) bool {
 	return strings.EqualFold(k, snapshotAssetIDKey) || strings.EqualFold(k, snapshotVideoAssetIDKey) ||
-		strings.EqualFold(k, snapshotThumbnailAssetIDKey) || strings.EqualFold(k, snapshotDocumentAssetIDKey)
+		strings.EqualFold(k, snapshotThumbnailAssetIDKey) || strings.EqualFold(k, snapshotDocumentAssetIDKey) ||
+		strings.EqualFold(k, snapshotCaptionsAssetIDKey)
 }
 
 // snapshotAssetIDs returns the creative-asset ids a config snapshot names, in their canonical

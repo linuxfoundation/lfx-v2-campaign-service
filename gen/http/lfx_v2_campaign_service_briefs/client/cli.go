@@ -400,10 +400,10 @@ func BuildUploadCreativeAssetPayload(lfxV2CampaignServiceBriefsUploadCreativeAss
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUploadCreativeAssetBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bytes\": \"aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=\",\n      \"content_type\": \"video/mp4\",\n      \"role\": \"image\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bytes\": \"aVZCT1J3MEtHZ29BQUFBTlNVaEVVZ0FBQUFFQUFBQUJDQUFBQUFDNnBLcmVBQUFBREVsRVFWUUlIV05nWUdBQUFBQUVBQUdiQTNvSkFBQUFBRWxGVGtTdVFtQ0M=\",\n      \"content_type\": \"image/png\",\n      \"role\": \"image\"\n   }'")
 		}
-		if !(body.ContentType == "image/png" || body.ContentType == "image/jpeg" || body.ContentType == "video/mp4" || body.ContentType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content_type", body.ContentType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(body.ContentType == "image/png" || body.ContentType == "image/jpeg" || body.ContentType == "video/mp4" || body.ContentType == "application/pdf" || body.ContentType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content_type", body.ContentType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 		if utf8.RuneCountInString(body.Bytes) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.bytes", body.Bytes, utf8.RuneCountInString(body.Bytes), 1, true))
@@ -2574,10 +2574,15 @@ func BuildToggleRedditAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleReddi
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdGroupStatusBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"expected_status\": \"ACTIVE\",\n      \"status\": \"ACTIVE\"\n   }'")
 		}
 		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if body.ExpectedStatus != nil {
+			if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -2639,7 +2644,8 @@ func BuildToggleRedditAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleReddi
 		}
 	}
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdGroupStatusPayload{
-		Status: body.Status,
+		Status:         body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -2663,10 +2669,15 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleRedditAdStatusBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"expected_status\": \"ACTIVE\",\n      \"status\": \"ACTIVE\"\n   }'")
 		}
 		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if body.ExpectedStatus != nil {
+			if !(*body.ExpectedStatus == "ACTIVE" || *body.ExpectedStatus == "PAUSED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.expected_status", *body.ExpectedStatus, []any{"ACTIVE", "PAUSED"}))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -2728,7 +2739,8 @@ func BuildToggleRedditAdStatusPayload(lfxV2CampaignServiceBriefsToggleRedditAdSt
 		}
 	}
 	v := &lfxv2campaignservicebriefs.ToggleRedditAdStatusPayload{
-		Status: body.Status,
+		Status:         body.Status,
+		ExpectedStatus: body.ExpectedStatus,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -2840,7 +2852,7 @@ func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreati
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddLinkedinCreativeBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"activate\": true,\n      \"call_to_action\": \"REGISTER\",\n      \"description\": \"9gl\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"eb9bf3cb-73b7-4367-a0e9-137039e4d336\",\n      \"intro_text\": \"Join the cloud native community in Amsterdam.\",\n      \"name\": \"gwo\",\n      \"replaces_creative_id\": \"412345678\",\n      \"thumbnail_asset_id\": \"dbde91a3-5d3a-4eaa-9786-83da6d8ccc3e\",\n      \"video_asset_id\": \"4ad97b24-7211-42a9-a2bb-c67421fef23e\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"activate\": true,\n      \"call_to_action\": \"REGISTER\",\n      \"captions_asset_id\": \"52ad59da-c060-46b9-9e2d-6461c9ffebb5\",\n      \"description\": \"9gl\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe: register now\",\n      \"image_asset_id\": \"eb9bf3cb-73b7-4367-a0e9-137039e4d336\",\n      \"intro_text\": \"Join the cloud native community in Amsterdam.\",\n      \"name\": \"gwo\",\n      \"replaces_creative_id\": \"412345678\",\n      \"thumbnail_asset_id\": \"dbde91a3-5d3a-4eaa-9786-83da6d8ccc3e\",\n      \"video_asset_id\": \"4ad97b24-7211-42a9-a2bb-c67421fef23e\"\n   }'")
 		}
 		if utf8.RuneCountInString(body.IntroText) < 1 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.intro_text", body.IntroText, utf8.RuneCountInString(body.IntroText), 1, true))
@@ -2877,6 +2889,9 @@ func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreati
 		}
 		if body.ThumbnailAssetID != nil {
 			err = goa.MergeErrors(err, goa.ValidateFormat("body.thumbnail_asset_id", *body.ThumbnailAssetID, goa.FormatUUID))
+		}
+		if body.CaptionsAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.captions_asset_id", *body.CaptionsAssetID, goa.FormatUUID))
 		}
 		if body.ReplacesCreativeID != nil {
 			err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_creative_id", *body.ReplacesCreativeID, "^[1-9][0-9]*$"))
@@ -2938,6 +2953,7 @@ func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreati
 		ImageAssetID:       body.ImageAssetID,
 		VideoAssetID:       body.VideoAssetID,
 		ThumbnailAssetID:   body.ThumbnailAssetID,
+		CaptionsAssetID:    body.CaptionsAssetID,
 		Activate:           body.Activate,
 		ReplacesCreativeID: body.ReplacesCreativeID,
 	}
@@ -4994,6 +5010,157 @@ func BuildUpdateGoogleCampaignAssetsPayload(lfxV2CampaignServiceBriefsUpdateGoog
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildGetGoogleSearchThemesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-google-search-themes endpoint from CLI
+// flags.
+func BuildGetGoogleSearchThemesPayload(lfxV2CampaignServiceBriefsGetGoogleSearchThemesProjectID *string, lfxV2CampaignServiceBriefsGetGoogleSearchThemesBriefID *string, lfxV2CampaignServiceBriefsGetGoogleSearchThemesCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleSearchThemesBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetGoogleSearchThemesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetGoogleSearchThemesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetGoogleSearchThemesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetGoogleSearchThemesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetGoogleSearchThemesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildUpdateGoogleSearchThemesPayload builds the payload for the
+// lfx-v2-campaign-service-briefs update-google-search-themes endpoint from CLI
+// flags.
+func BuildUpdateGoogleSearchThemesPayload(lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBody *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesProjectID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBriefID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesCampaignID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesAssetGroupID *string, lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBearerToken *string) (*lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload, error) {
+	var err error
+	var body UpdateGoogleSearchThemesRequestBody
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"clear_search_themes\": false,\n      \"search_themes\": [\n         \"kubecon\",\n         \"cloud native\"\n      ]\n   }'")
+		}
+		if len(body.SearchThemes) > 50 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes", body.SearchThemes, len(body.SearchThemes), 50, false))
+		}
+		for _, e := range body.SearchThemes {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
+			if utf8.RuneCountInString(e) > 80 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 80, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var assetGroupID string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesAssetGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --asset-group-id")
+		}
+		assetGroupID = *lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesAssetGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("asset_group_id", assetGroupID, "^[0-9]+$"))
+		if utf8.RuneCountInString(assetGroupID) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("asset_group_id", assetGroupID, utf8.RuneCountInString(assetGroupID), 20, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsUpdateGoogleSearchThemesBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload{
+		ClearSearchThemes: body.ClearSearchThemes,
+	}
+	if body.SearchThemes != nil {
+		v.SearchThemes = make([]string, len(body.SearchThemes))
+		for i, val := range body.SearchThemes {
+			v.SearchThemes[i] = val
+		}
+	}
+	{
+		var zero bool
+		if v.ClearSearchThemes == zero {
+			v.ClearSearchThemes = false
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AssetGroupID = assetGroupID
 	v.BearerToken = bearerToken
 
 	return v, nil

@@ -1206,6 +1206,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `googleAdsConfig.displayPlacements`, `displayTopics`
+  and `displayKeywords` on a Display create (C25, #1088): positive placement,
+  topic and contextual keyword criteria on the Display ad group. Only the exact
+  value `true` enables it; anything else refuses the three before the budget.
+  The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED.value`); enable
+  it per-environment in the ArgoCD overlay once the probe on #1088 passes.
 - `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.excludedAgeRanges` on a Performance Max
   create (C10, #1010), sent as negative age range campaign criteria. Gender
@@ -1213,6 +1221,14 @@ openssl rand -base64 32
   Only the exact value `true` enables it; anything else keeps PMax refusing
   them before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.performanceMaxUrlExclusions` on a
+  Performance Max create (C11, #1085), sent as negative webpage campaign
+  criteria. The create must also set `performanceMaxFinalUrlExpansion: true`.
+  Only the exact value `true` enables it; anything else refuses the field
+  before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
@@ -1322,6 +1338,14 @@ openssl rand -base64 32
   fails closed, and a create naming one is refused with a 400 before a job
   exists. Without one, a video is uploaded exactly as before. The chart sets
   it to `"false"` (`app.environment.LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED.value`).
+- `LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `linkedInConfig.variants[].captionsAssetId` and the
+  add-creative `captions_asset_id` (#1068), a stored SRT file (at most
+  1,000,000 bytes) uploaded as the English captions of the variant's video.
+  Only the exact value `true` enables it; anything else fails closed, and a
+  request naming one is refused with a 400 before anything is sent to
+  LinkedIn. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED.value`).
 - `LINKEDIN_ADS_CALL_TO_ACTION_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `linkedInConfig.variants[].callToAction` (#588), the
   dark post's call-to-action button. Only the exact value `true` enables it;
@@ -1509,7 +1533,9 @@ openssl rand -base64 32
   Video; Demand Gen is refused (its locations sit on the ad group). A change
   that would leave no location is refused. Only the exact value `true` enables
   it; otherwise the PUT answers 400 before Google is contacted. The GET is not
-  gated. The chart sets it to `"false"`
+  gated. With it on, activating a Display campaign created with no location
+  reads its live locations and passes on an ENABLED target or radius (#1075).
+  The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
 - `GOOGLE_ADS_ASSET_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's sitelinks, callouts
@@ -1521,6 +1547,16 @@ openssl rand -base64 32
   otherwise the PUT answers 400 before Google is contacted. The GET is not
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_ASSET_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to changing a live Performance Max asset group's search
+  themes (C20, #1076): `PUT .../campaigns/{campaign_id}/google-asset-groups/{asset_group_id}/search-themes`
+  (`update-google-search-themes`) reads the group's current themes and sends
+  what to remove and what to create in one `assetGroupSignals:mutate`. The
+  create's theme rules apply, including at most 50 per asset group. Only the
+  exact value `true` enables it; otherwise the PUT answers 400 before Google is
+  contacted. The GET (`get-google-search-themes`) is not gated. The chart sets
+  it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn
@@ -1531,6 +1567,18 @@ openssl rand -base64 32
   at the gateway (`marketing-ops-write-api`) and in the service. Only the exact
   value `true` enables it; anything else answers 400 before the body is read.
   Not yet exercised live. The chart sets it to `"false"`.
+- `LINKEDIN_ADS_CONVERSION_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn conversion rule create
+  `POST /projects/{project_id}/linkedin-ads/conversion-rules` (#1073; LinkedIn
+  `POST /rest/conversions`): an Insight Tag conversion rule on the ad account a
+  LinkedIn create uses, whose id then goes into `linkedInConfig.conversions`.
+  The type, attribution type, windows (1, 7 or 30 days), value (against
+  `value_type` and the account's currency) and URL rules are checked before
+  anything is sent. Gated on `global_marketing_ops` at the gateway
+  (`marketing-ops-write-api`) and in the service. Only the exact value `true`
+  enables it; anything else answers 400 before the body is read. Verify the
+  token's scope first (#1073); not yet exercised live. The chart sets it to
+  `"false"`.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional
