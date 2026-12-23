@@ -1055,6 +1055,13 @@ openssl rand -base64 32
   create naming a `videoAssetId` is refused with a 400 before any job exists.
   The chart sets it to `"false"`; enable it per-environment in the ArgoCD
   overlay once Meta's encoding time for a 20-30 MiB MP4 is measured.
+- `META_VIDEO_THUMBNAIL_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to an `imageAssetId` on a Meta video variant (#1031): the
+  stored image is the video's thumbnail (`video_data.image_hash`) instead of
+  the one Meta generates. Needs `META_VIDEO_ENABLED` too. Only the exact
+  value `true` enables it; anything else fails closed, and such a variant is
+  refused with a 400 before any job exists. The chart sets it to `"false"`;
+  enable it per-environment in the ArgoCD overlay.
 - `META_CAROUSEL_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.format: "carousel"` (#550): one Meta ad whose 2-10 cards are
   the variants (`link_data.child_attachments`) instead of one ad per variant.

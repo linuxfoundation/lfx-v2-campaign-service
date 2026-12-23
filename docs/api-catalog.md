@@ -5212,9 +5212,13 @@ videoAssetId?: string            — OPTIONAL id of an MP4 creative asset upload
                                   brief (content_type video/mp4), #550 gap 9. The variant
                                   becomes a VIDEO ad. Refused with a synchronous 400 unless
                                   META_VIDEO_ENABLED is exactly "true"; a non-UUID id, or an
-                                  `imageUrl`/`imageAssetId` alongside it (Meta uses one of the
-                                  video's auto-generated thumbnails), is a synchronous 400 too,
-                                  and so is a video variant on a `leadFormId` create (video
+                                  `imageUrl` alongside it, is a synchronous 400 too. An
+                                  `imageAssetId` alongside it is the video's THUMBNAIL (#1031),
+                                  resolved like any image and sent as `video_data.image_hash`;
+                                  without one Meta uses a thumbnail it generates. It is a
+                                  synchronous 400 unless META_VIDEO_THUMBNAIL_ENABLED is exactly
+                                  "true", or when it is not a UUID. A 400 too
+                                  is a video variant on a `leadFormId` create (video
                                   lead ads are not supported).
                                   Image and video variants may mix in one ad set. Resolved
                                   before anything is created like `imageAssetId` (same brief
@@ -5231,8 +5235,9 @@ videoAssetId?: string            — OPTIONAL id of an MP4 creative asset upload
                                   short so 20 s of the provider call's deadline remain for the
                                   creatives and ads), and the
                                   preferred auto-generated thumbnail (`GET /{video_id}/thumbnails`)
-                                  becomes the creative's image. The creative carries
-                                  `object_story_spec.video_data` {video_id, image_url, message =
+                                  becomes the creative's image, unless the variant has its own
+                                  (no read then). The creative carries
+                                  `object_story_spec.video_data` {video_id, image_url or image_hash, message =
                                   primaryText, title = headline, link_description = description,
                                   call_to_action {type, value.link = the UTM-tagged URL}}. A video
                                   that fails to upload, ends `error`, is still processing when

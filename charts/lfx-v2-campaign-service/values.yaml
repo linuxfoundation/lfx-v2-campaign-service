@@ -1202,6 +1202,16 @@ app:
     META_VIDEO_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to an imageAssetId on a Meta video variant (#1031):
+    # the stored image becomes the video's thumbnail (video_data.image_hash)
+    # instead of the one Meta generates. Needs META_VIDEO_ENABLED too. Off by
+    # default until the payload is verified against a live ad account; set
+    # exactly "true" in lfx-v2-argocd. While off, a video variant with an
+    # imageAssetId is refused with a 400 before any job exists. Any value other
+    # than "true" is off.
+    META_VIDEO_THUMBNAIL_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
     # Meta ad whose 2-10 cards are the variants (link_data.child_attachments)
     # instead of one ad per variant. Off by default until the payload is verified

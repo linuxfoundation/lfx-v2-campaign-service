@@ -189,6 +189,10 @@ cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta v
 create naming one is refused with a 400 before any job exists. See
 [Meta Video Ads](../architecture/meta-video-ads.md).
 
+`META_VIDEO_THUMBNAIL_ENABLED` is the same kind of gate, defaulting to `"false"` (#1031): it opts a
+cluster in to an `imageAssetId` on a video variant, sent as the video's thumbnail. It adds to
+`META_VIDEO_ENABLED`. Off, such a variant is refused with a 400 before any job exists.
+
 `META_CAROUSEL_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 10): it opts a
 cluster in to `metaConfig.format: "carousel"` (one ad whose cards are the variants). Off, a carousel
 create is refused with a 400 before any job exists. See
