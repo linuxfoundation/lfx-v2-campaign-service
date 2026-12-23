@@ -494,6 +494,24 @@ func TestGoogleActionItems_LimitedByBudget(t *testing.T) {
 	}
 }
 
+// A total-budget campaign Google limits by budget is told to raise the total or shorten the
+// flight, never to raise a daily budget it does not have (#962).
+func TestGoogleActionItems_LimitedByTotalBudget(t *testing.T) {
+	row := model.AccountCampaignMetrics{PlatformCampaignID: "c1", Name: "c", Status: "ENABLED", IsSearchChannel: true,
+		PrimaryStatus: "LIMITED", PrimaryStatusReasons: []string{"BUDGET_CONSTRAINED"},
+		TotalBudget: 1500, Spend: 55, Impressions: 85000, Clicks: 900}
+	var got []model.AccountMonitorActionItem
+	for _, it := range googleActionItems(row, 0, model.MonitorPacingNormal, 1, "USD") {
+		if strings.Contains(it.Issue, "limited by Google") {
+			got = append(got, it)
+		}
+	}
+	if len(got) != 1 || !strings.Contains(got[0].Action, "total budget") || !strings.Contains(got[0].Action, "shorten its flight") ||
+		strings.Contains(got[0].Action, "daily budget") {
+		t.Errorf("limited items = %+v, want one advising a larger total or a shorter flight, not a daily budget", got)
+	}
+}
+
 // TestGoogleActionItems_DisapprovedAds pins #847, matching lfx-self-serve#7406's BFF rule: one HIGH
 // item per serving campaign whose primary status reasons include HAS_ADS_DISAPPROVED; none on a
 // PAUSED, REMOVED or ENDED campaign; and it replaces the LIMITED item when it is the only reason.

@@ -109,33 +109,42 @@ func linkedInForecastSegmentInputs(t *conn.LinkedinTargetingUpdate) []string {
 // could read the size of another's segment, alone or intersected with other targeting.
 func (s *ConnectionService) requireMarketingOpsForSegments(ctx context.Context, projectSlug string, fields []string) error {
 	named := strings.Join(fields, ", ")
-	unavailable := &conn.ConnServiceUnavailableError{Code: "503",
-		Message: "could not verify the global_marketing_ops role that " + named + " requires; retry, or omit them"}
+	return s.requireGlobalMarketingOps(ctx, projectSlug, "forecast segment targeting", named,
+		&conn.ConnServiceUnavailableError{Code: "503",
+			Message: "could not verify the global_marketing_ops role that " + named + " requires; retry, or omit them"},
+		&conn.ForbiddenError{Code: "403", Message: "ad segment targeting (audienceMatchingSegments, dynamicSegments) and a selected ad account (bid_pricing.ad_account_id) name " +
+			"resources on the shared LinkedIn ad account and require the global_marketing_ops role on this project: " + named})
+}
+
+// requireGlobalMarketingOps is the connections service's one fail-closed global_marketing_ops
+// check (BriefService.requireGlobalMarketingOps' twin): nil only on a definite grant; unavailable
+// with no checker, no authenticated username or a failed check; forbidden on a definite denial.
+// what and named are what the log lines say is being gated.
+func (s *ConnectionService) requireGlobalMarketingOps(ctx context.Context, projectSlug, what, named string, unavailable, forbidden error) error {
 	s.mu.RLock()
 	checker := s.marketingOps
 	s.mu.RUnlock()
 	if checker == nil {
-		slog.ErrorContext(ctx, "refusing forecast segment targeting: no marketing-ops checker is configured (NATS_URL empty?)",
+		slog.ErrorContext(ctx, "refusing "+what+": no marketing-ops checker is configured (NATS_URL empty?)",
 			"project_id", projectSlug, "fields", named)
 		return unavailable
 	}
 	actor := actorFromCtx(ctx)
 	if actor == nil || actor.Username == "" {
-		slog.ErrorContext(ctx, "refusing forecast segment targeting: the request carries no authenticated username",
+		slog.ErrorContext(ctx, "refusing "+what+": the request carries no authenticated username",
 			"project_id", projectSlug, "fields", named)
 		return unavailable
 	}
 	ok, err := checker.IsGlobalMarketingOps(ctx, projectSlug, actor.Username)
 	if err != nil {
-		slog.ErrorContext(ctx, "refusing forecast segment targeting: the global_marketing_ops check failed",
+		slog.ErrorContext(ctx, "refusing "+what+": the global_marketing_ops check failed",
 			"project_id", projectSlug, "fields", named, "error", err)
 		return unavailable
 	}
 	if !ok {
-		slog.WarnContext(ctx, "refused forecast segment targeting from a caller without global_marketing_ops",
+		slog.WarnContext(ctx, "refused "+what+" from a caller without global_marketing_ops",
 			"project_id", projectSlug, "fields", named)
-		return &conn.ForbiddenError{Code: "403", Message: "ad segment targeting (audienceMatchingSegments, dynamicSegments) and a selected ad account (bid_pricing.ad_account_id) name " +
-			"resources on the shared LinkedIn ad account and require the global_marketing_ops role on this project: " + named}
+		return forbidden
 	}
 	return nil
 }

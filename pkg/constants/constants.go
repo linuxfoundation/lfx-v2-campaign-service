@@ -1465,6 +1465,14 @@ const (
 	// creatives off the live ad account until the paused probe in the PR passes.
 	EnvLinkedInAdsLeadGenEnabled = "LINKEDIN_ADS_LEAD_GEN_ENABLED"
 
+	// EnvLinkedInAdsLeadFormCreateEnabled opts a deployment IN to the LinkedIn Lead Gen Form create
+	// (#1067), POST /projects/{project_id}/linkedin-ads/lead-form-drafts, which builds a DRAFT form
+	// on the ad account a LinkedIn create for the project uses (LinkedIn POST /rest/leadForms). Only
+	// the exact value "true" enables it; unset or any other value answers 400 before
+	// the body is read, without contacting LinkedIn. The route is global_marketing_ops only, at the
+	// gateway and in the service. Default off until a live create confirms the documented shape.
+	EnvLinkedInAdsLeadFormCreateEnabled = "LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED"
+
 	// EnvLinkedInAdsTargetCostEnabled opts a deployment IN to linkedInConfig.bidding.targetAmount
 	// (#674): automatic bidding with a target, sent as the campaign's unitCost beside the automated
 	// optimizationTargetType (MAX_CLICK or MAX_CONVERSION) and costType CPM — the shape the

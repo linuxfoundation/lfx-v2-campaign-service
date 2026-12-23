@@ -300,7 +300,7 @@ func googleAdvice(m model.AccountCampaignMetrics, search, other string) string {
 }
 
 // googlePrimaryStatusReasonBudgetConstrained is the CampaignPrimaryStatusReason Google gives a
-// campaign whose daily budget, not its bids or targeting, is what limits it.
+// campaign whose budget (daily, or a G16 total), not its bids or targeting, is what limits it.
 const googlePrimaryStatusReasonBudgetConstrained = "BUDGET_CONSTRAINED"
 
 // googleLimitedOnlyByBudgetAndPaced reports whether the LIMITED item would only restate the
@@ -356,6 +356,11 @@ func googleLimitedAdvice(m model.AccountCampaignMetrics) string {
 	}
 	for _, r := range m.PrimaryStatusReasons {
 		if r == googlePrimaryStatusReasonBudgetConstrained {
+			// A campaign total budget (G16) has no daily amount to raise (#962): Google spreads
+			// the total over the flight, so more per day means a larger total or a shorter flight.
+			if m.TotalBudget > 0 {
+				return "Raise the campaign's total budget, or shorten its flight, so more is spent each day; or narrow targeting to fit the budget"
+			}
 			return "Raise the daily budget so the campaign can enter every auction it is eligible for, or narrow targeting to fit the budget"
 		}
 	}
