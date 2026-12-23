@@ -2117,6 +2117,50 @@ type Service interface {
 	// or credentials cannot be decrypted. **503** when Google could not be read or
 	// its answer could not be trusted.
 	UpdateGoogleCampaignAssets(context.Context, *UpdateGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error)
+	// Read a Google Ads Performance Max campaign's SEARCH THEMES (C20 / G33,
+	// #1076): every asset group that is not REMOVED, with its search themes and
+	// how many audience signals it holds, and whether update-google-search-themes
+	// accepts the campaign. Three GAQL reads; nothing is persisted and nothing is
+	// written, so there is no feature flag. Google Ads only: a campaign on any
+	// other platform is **400**. **409** when the campaign is not provisioned, is
+	// not Performance Max, its recorded Google id cannot address a request, it
+	// does not record the customer it was created under (re-dispatch), it belongs
+	// to a different customer than the project's connection, or the connection has
+	// no ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleSearchThemes(context.Context, *GetGoogleSearchThemesPayload) (res *GoogleSearchThemes, err error)
+	// Set ONE asset group's SEARCH THEMES on a live Google Ads Performance Max
+	// campaign (C20 / G33, #1076). search_themes is the full new list; [] over raw
+	// HTTP, or clear_search_themes true, removes every theme. Themes follow the
+	// create path (googleAdsConfig.performanceMaxSearchThemes): trimmed, not
+	// empty, at most 80 characters, no theme twice (ignoring case), at most 50 per
+	// asset group. A theme is kept only when its text is unchanged. The group's
+	// current themes are read, and what to remove and what to create are sent in
+	// ONE atomic assetGroupSignals:mutate (removes first). The audience signal and
+	// every asset are left as they are. A group already holding exactly the themes
+	// asked for is answered with no write; otherwise the group is read again after
+	// the write and that read is returned. Nothing is persisted on the campaign
+	// row. **400** for a request fault: a theme that breaks the rules, a
+	// non-numeric asset group id, Google's definite refusal, or while
+	// GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED is not "true" (before Google is
+	// contacted). **404** also when the campaign has no asset group with this id
+	// that is not REMOVED. **409** also when the campaign was not created by this
+	// service, is REMOVED in Google Ads, or Google did not report its status or
+	// channel; nothing was changed. Also **409** while another write to the
+	// campaign is in progress (retry). **503** when the change is unconfirmed,
+	// including when the read after the write does not show it: read the search
+	// themes again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, is not
+	// Performance Max, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	UpdateGoogleSearchThemes(context.Context, *UpdateGoogleSearchThemesPayload) (res *GoogleSearchThemesChange, err error)
 	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
 	// row G20): per conversion action its id and name, conversions, all
 	// conversions and conversion value, plus the campaign's view-through
@@ -2277,7 +2321,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [79]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [81]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5546,6 +5590,19 @@ type GetGoogleLocationsPayload struct {
 	CampaignID string
 }
 
+// GetGoogleSearchThemesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-search-themes method.
+type GetGoogleSearchThemesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetJobPayload is the payload type of the lfx-v2-campaign-service-briefs
 // service get-job method.
 type GetJobPayload struct {
@@ -5821,6 +5878,53 @@ type GoogleNegativeKeywordRemovals struct {
 	Results []*GoogleNegativeKeywordRemovalResult
 	// How many results are APPLIED
 	RemovedCount int
+}
+
+type GoogleSearchThemeAssetGroup struct {
+	// Google's asset group id
+	AssetGroupID string
+	// The asset group's name
+	AssetGroupName string
+	// The asset group's status: ENABLED or PAUSED (REMOVED groups are not listed).
+	Status string
+	// The search themes, sorted. After a change it is the group read again.
+	SearchThemes []string
+	// How many audience signals the group holds. Never changed here.
+	AudienceSignals int
+}
+
+// GoogleSearchThemes is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-search-themes method.
+type GoogleSearchThemes struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type: PERFORMANCE_MAX.
+	ChannelType string
+	// Whether update-google-search-themes accepts this campaign: false when it was
+	// not created by this service or is removed.
+	Editable bool
+	// The most search themes one asset group may hold.
+	MaxSearchThemes int
+	// The campaign's asset groups that are not REMOVED, sorted by id.
+	AssetGroups []*GoogleSearchThemeAssetGroup
+}
+
+// GoogleSearchThemesChange is the result type of the
+// lfx-v2-campaign-service-briefs service update-google-search-themes method.
+type GoogleSearchThemesChange struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// The asset group as read again after the change (or as read, when nothing
+	// changed).
+	AssetGroup *GoogleSearchThemeAssetGroup
+	// How many search themes were created. 0 when nothing changed.
+	Added int
+	// How many search themes were removed. 0 when nothing changed.
+	Removed int
 }
 
 type GoogleSharedNegativeListChangeResult struct {
@@ -7712,6 +7816,27 @@ type UpdateGoogleLocationsPayload struct {
 	// excluded_geo_targets from a generated client, which drops an empty list.
 	// Refused (400) together with a non-empty excluded_geo_targets.
 	ClearExcludedGeoTargets bool
+}
+
+// UpdateGoogleSearchThemesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-search-themes method.
+type UpdateGoogleSearchThemesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Google's asset group id, from get-google-search-themes
+	AssetGroupID string
+	// The full list of search themes for the asset group, each 1 to 80 characters.
+	SearchThemes []string
+	// True to remove every search theme. Use it rather than an empty search_themes
+	// from a generated client, which drops an empty list. Refused (400) together
+	// with a non-empty search_themes.
+	ClearSearchThemes bool
 }
 
 // UpdateWizardSectionsPayload is the payload type of the

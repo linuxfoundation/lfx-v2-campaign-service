@@ -512,6 +512,18 @@ type UpdateGoogleCampaignAssetsRequestBody struct {
 	Clear []string `form:"clear,omitempty" json:"clear,omitempty" xml:"clear,omitempty"`
 }
 
+// UpdateGoogleSearchThemesRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP request body.
+type UpdateGoogleSearchThemesRequestBody struct {
+	// The full list of search themes for the asset group, each 1 to 80 characters.
+	SearchThemes []string `form:"search_themes,omitempty" json:"search_themes,omitempty" xml:"search_themes,omitempty"`
+	// True to remove every search theme. Use it rather than an empty search_themes
+	// from a generated client, which drops an empty list. Refused (400) together
+	// with a non-empty search_themes.
+	ClearSearchThemes *bool `form:"clear_search_themes,omitempty" json:"clear_search_themes,omitempty" xml:"clear_search_themes,omitempty"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -2920,6 +2932,42 @@ type UpdateGoogleCampaignAssetsResponseBody struct {
 	Added int `form:"added" json:"added" xml:"added"`
 	// On a change, how many links were removed. 0 on a read and when nothing
 	// changed.
+	Removed int `form:"removed" json:"removed" xml:"removed"`
+}
+
+// GetGoogleSearchThemesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body.
+type GetGoogleSearchThemesResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// Google's advertising_channel_type: PERFORMANCE_MAX.
+	ChannelType string `form:"channel_type" json:"channel_type" xml:"channel_type"`
+	// Whether update-google-search-themes accepts this campaign: false when it was
+	// not created by this service or is removed.
+	Editable bool `form:"editable" json:"editable" xml:"editable"`
+	// The most search themes one asset group may hold.
+	MaxSearchThemes int `form:"max_search_themes" json:"max_search_themes" xml:"max_search_themes"`
+	// The campaign's asset groups that are not REMOVED, sorted by id.
+	AssetGroups []*GoogleSearchThemeAssetGroupResponseBody `form:"asset_groups" json:"asset_groups" xml:"asset_groups"`
+}
+
+// UpdateGoogleSearchThemesResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body.
+type UpdateGoogleSearchThemesResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The asset group as read again after the change (or as read, when nothing
+	// changed).
+	AssetGroup *GoogleSearchThemeAssetGroupResponseBody `form:"asset_group" json:"asset_group" xml:"asset_group"`
+	// How many search themes were created. 0 when nothing changed.
+	Added int `form:"added" json:"added" xml:"added"`
+	// How many search themes were removed. 0 when nothing changed.
 	Removed int `form:"removed" json:"removed" xml:"removed"`
 }
 
@@ -9199,6 +9247,152 @@ type UpdateGoogleCampaignAssetsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetGoogleSearchThemesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetGoogleSearchThemesBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleSearchThemesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "Conflict" error.
+type GetGoogleSearchThemesConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetGoogleSearchThemesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetGoogleSearchThemesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleSearchThemesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetGoogleSearchThemesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleSearchThemesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "NotFound" error.
+type GetGoogleSearchThemesNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleSearchThemesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetGoogleSearchThemesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetGoogleSearchThemesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-google-search-themes" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetGoogleSearchThemesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateGoogleSearchThemesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "BadRequest" error.
+type UpdateGoogleSearchThemesBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateGoogleSearchThemesConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "Conflict" error.
+type UpdateGoogleSearchThemesConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// UpdateGoogleSearchThemesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type UpdateGoogleSearchThemesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateGoogleSearchThemesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "InternalServerError" error.
+type UpdateGoogleSearchThemesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateGoogleSearchThemesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "NotFound" error.
+type UpdateGoogleSearchThemesNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateGoogleSearchThemesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type UpdateGoogleSearchThemesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// UpdateGoogleSearchThemesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "update-google-search-themes"
+// endpoint HTTP response body for the "Unauthorized" error.
+type UpdateGoogleSearchThemesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetCampaignConversionsByActionBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint HTTP response body for the
@@ -11109,6 +11303,21 @@ type GoogleStructuredSnippetResponseBody struct {
 	Values []string `form:"values" json:"values" xml:"values"`
 	// The link's status (ENABLED, PAUSED)
 	Status string `form:"status" json:"status" xml:"status"`
+}
+
+// GoogleSearchThemeAssetGroupResponseBody is used to define fields on response
+// body types.
+type GoogleSearchThemeAssetGroupResponseBody struct {
+	// Google's asset group id
+	AssetGroupID string `form:"asset_group_id" json:"asset_group_id" xml:"asset_group_id"`
+	// The asset group's name
+	AssetGroupName string `form:"asset_group_name" json:"asset_group_name" xml:"asset_group_name"`
+	// The asset group's status: ENABLED or PAUSED (REMOVED groups are not listed).
+	Status string `form:"status" json:"status" xml:"status"`
+	// The search themes, sorted. After a change it is the group read again.
+	SearchThemes []string `form:"search_themes" json:"search_themes" xml:"search_themes"`
+	// How many audience signals the group holds. Never changed here.
+	AudienceSignals int `form:"audience_signals" json:"audience_signals" xml:"audience_signals"`
 }
 
 // ConversionActionRowResponseBody is used to define fields on response body
@@ -14378,6 +14587,48 @@ func NewUpdateGoogleCampaignAssetsResponseBody(res *lfxv2campaignservicebriefs.G
 		}
 	} else {
 		body.EditableTypes = []string{}
+	}
+	return body
+}
+
+// NewGetGoogleSearchThemesResponseBody builds the HTTP response body from the
+// result of the "get-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesResponseBody(res *lfxv2campaignservicebriefs.GoogleSearchThemes) *GetGoogleSearchThemesResponseBody {
+	body := &GetGoogleSearchThemesResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		ChannelType:        res.ChannelType,
+		Editable:           res.Editable,
+		MaxSearchThemes:    res.MaxSearchThemes,
+	}
+	if res.AssetGroups != nil {
+		body.AssetGroups = make([]*GoogleSearchThemeAssetGroupResponseBody, len(res.AssetGroups))
+		for i, val := range res.AssetGroups {
+			if val == nil {
+				body.AssetGroups[i] = nil
+				continue
+			}
+			body.AssetGroups[i] = marshalLfxv2campaignservicebriefsGoogleSearchThemeAssetGroupToGoogleSearchThemeAssetGroupResponseBody(val)
+		}
+	} else {
+		body.AssetGroups = []*GoogleSearchThemeAssetGroupResponseBody{}
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesResponseBody builds the HTTP response body from
+// the result of the "update-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesResponseBody(res *lfxv2campaignservicebriefs.GoogleSearchThemesChange) *UpdateGoogleSearchThemesResponseBody {
+	body := &UpdateGoogleSearchThemesResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Added:              res.Added,
+		Removed:            res.Removed,
+	}
+	if res.AssetGroup != nil {
+		body.AssetGroup = marshalLfxv2campaignservicebriefsGoogleSearchThemeAssetGroupToGoogleSearchThemeAssetGroupResponseBody(res.AssetGroup)
 	}
 	return body
 }
@@ -21034,6 +21285,162 @@ func NewUpdateGoogleCampaignAssetsUnauthorizedResponseBody(res *lfxv2campaignser
 	return body
 }
 
+// NewGetGoogleSearchThemesBadRequestResponseBody builds the HTTP response body
+// from the result of the "get-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetGoogleSearchThemesBadRequestResponseBody {
+	body := &GetGoogleSearchThemesBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleSearchThemesConflictResponseBody builds the HTTP response body
+// from the result of the "get-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetGoogleSearchThemesConflictResponseBody {
+	body := &GetGoogleSearchThemesConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetGoogleSearchThemesServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-google-search-themes" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetGoogleSearchThemesServiceUnavailableResponseBody {
+	body := &GetGoogleSearchThemesServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleSearchThemesInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-google-search-themes" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetGoogleSearchThemesInternalServerErrorResponseBody {
+	body := &GetGoogleSearchThemesInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleSearchThemesNotFoundResponseBody builds the HTTP response body
+// from the result of the "get-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetGoogleSearchThemesNotFoundResponseBody {
+	body := &GetGoogleSearchThemesNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleSearchThemesPayloadTooLargeResponseBody builds the HTTP response
+// body from the result of the "get-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetGoogleSearchThemesPayloadTooLargeResponseBody {
+	body := &GetGoogleSearchThemesPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetGoogleSearchThemesUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "get-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetGoogleSearchThemesUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetGoogleSearchThemesUnauthorizedResponseBody {
+	body := &GetGoogleSearchThemesUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesBadRequestResponseBody builds the HTTP response
+// body from the result of the "update-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *UpdateGoogleSearchThemesBadRequestResponseBody {
+	body := &UpdateGoogleSearchThemesBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesConflictResponseBody builds the HTTP response
+// body from the result of the "update-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *UpdateGoogleSearchThemesConflictResponseBody {
+	body := &UpdateGoogleSearchThemesConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "update-google-search-themes" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *UpdateGoogleSearchThemesServiceUnavailableResponseBody {
+	body := &UpdateGoogleSearchThemesServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "update-google-search-themes" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *UpdateGoogleSearchThemesInternalServerErrorResponseBody {
+	body := &UpdateGoogleSearchThemesInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesNotFoundResponseBody builds the HTTP response
+// body from the result of the "update-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *UpdateGoogleSearchThemesNotFoundResponseBody {
+	body := &UpdateGoogleSearchThemesNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "update-google-search-themes" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *UpdateGoogleSearchThemesPayloadTooLargeResponseBody {
+	body := &UpdateGoogleSearchThemesPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewUpdateGoogleSearchThemesUnauthorizedResponseBody builds the HTTP response
+// body from the result of the "update-google-search-themes" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewUpdateGoogleSearchThemesUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *UpdateGoogleSearchThemesUnauthorizedResponseBody {
+	body := &UpdateGoogleSearchThemesUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetCampaignConversionsByActionBadRequestResponseBody builds the HTTP
 // response body from the result of the "get-campaign-conversions-by-action"
 // endpoint of the "lfx-v2-campaign-service-briefs" service.
@@ -22748,6 +23155,43 @@ func NewUpdateGoogleCampaignAssetsPayload(body *UpdateGoogleCampaignAssetsReques
 	return v
 }
 
+// NewGetGoogleSearchThemesPayload builds a lfx-v2-campaign-service-briefs
+// service get-google-search-themes endpoint payload.
+func NewGetGoogleSearchThemesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload {
+	v := &lfxv2campaignservicebriefs.GetGoogleSearchThemesPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewUpdateGoogleSearchThemesPayload builds a lfx-v2-campaign-service-briefs
+// service update-google-search-themes endpoint payload.
+func NewUpdateGoogleSearchThemesPayload(body *UpdateGoogleSearchThemesRequestBody, projectID string, briefID string, campaignID string, assetGroupID string, bearerToken *string) *lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload {
+	v := &lfxv2campaignservicebriefs.UpdateGoogleSearchThemesPayload{}
+	if body.ClearSearchThemes != nil {
+		v.ClearSearchThemes = *body.ClearSearchThemes
+	}
+	if body.SearchThemes != nil {
+		v.SearchThemes = make([]string, len(body.SearchThemes))
+		for i, val := range body.SearchThemes {
+			v.SearchThemes[i] = val
+		}
+	}
+	if body.ClearSearchThemes == nil {
+		v.ClearSearchThemes = false
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AssetGroupID = assetGroupID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewGetCampaignConversionsByActionPayload builds a
 // lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action
 // endpoint payload.
@@ -23627,6 +24071,23 @@ func ValidateUpdateGoogleCampaignAssetsRequestBody(body *UpdateGoogleCampaignAss
 	for _, e := range body.Clear {
 		if !(e == "sitelinks" || e == "callouts" || e == "structured_snippets") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.clear[*]", e, []any{"sitelinks", "callouts", "structured_snippets"}))
+		}
+	}
+	return
+}
+
+// ValidateUpdateGoogleSearchThemesRequestBody runs the validations defined on
+// UpdateGoogleSearchThemesRequestBody
+func ValidateUpdateGoogleSearchThemesRequestBody(body *UpdateGoogleSearchThemesRequestBody) (err error) {
+	if len(body.SearchThemes) > 50 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes", body.SearchThemes, len(body.SearchThemes), 50, false))
+	}
+	for _, e := range body.SearchThemes {
+		if utf8.RuneCountInString(e) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 1, true))
+		}
+		if utf8.RuneCountInString(e) > 80 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.search_themes[*]", e, utf8.RuneCountInString(e), 80, false))
 		}
 	}
 	return

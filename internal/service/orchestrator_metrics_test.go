@@ -803,6 +803,22 @@ func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, st
 	return &model.GoogleCampaignAssets{}, nil
 }
 
+// ReadGoogleSearchThemes (C20, #1076).
+func (d upstreamCapableDispatcher) ReadGoogleSearchThemes(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleSearchThemes, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleSearchThemes{}, nil
+}
+
+// WriteGoogleSearchThemes (C20, #1076).
+func (d upstreamCapableDispatcher) WriteGoogleSearchThemes(context.Context, string, model.Provider, *model.Campaign, model.GoogleSearchThemesChange) (*model.GoogleSearchThemesResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleSearchThemesResult{}, nil
+}
+
 // WriteBidStrategy (G27, #954).
 func (d upstreamCapableDispatcher) WriteBidStrategy(context.Context, string, model.Provider, *model.Campaign, model.BidStrategyChange) (*model.GoogleBidStrategy, error) {
 	if d.err != nil {
@@ -1435,6 +1451,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteGoogleCampaignAssets,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.WriteCampaignGoogleAssets(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.GoogleCampaignAssetsChange{})
+				return err
+			},
+		},
+		{
+			name: "read google search themes",
+			op:   opReadGoogleSearchThemes,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleSearchThemes(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google search themes",
+			op:   opWriteGoogleSearchThemes,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleSearchThemes(ctx, "p1", platform, campaign, model.GoogleSearchThemesChange{AssetGroupID: "1", Themes: []string{"k8s"}})
 				return err
 			},
 		},

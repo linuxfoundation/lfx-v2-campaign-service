@@ -369,6 +369,16 @@ func UpdateGoogleCampaignAssetsLfxV2CampaignServiceBriefsPath(projectID string, 
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-campaign-assets", projectID, briefID, campaignID)
 }
 
+// GetGoogleSearchThemesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-search-themes HTTP endpoint.
+func GetGoogleSearchThemesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-search-themes", projectID, briefID, campaignID)
+}
+
+// UpdateGoogleSearchThemesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-google-search-themes HTTP endpoint.
+func UpdateGoogleSearchThemesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, assetGroupID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-asset-groups/%v/search-themes", projectID, briefID, campaignID, assetGroupID)
+}
+
 // GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action HTTP endpoint.
 func GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversions-by-action", projectID, briefID, campaignID)
