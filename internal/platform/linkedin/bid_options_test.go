@@ -135,15 +135,24 @@ func TestCheckBiddingCombination(t *testing.T) {
 		}
 	}
 	built := []campaignBiddingPlan{brandAwarenessBidding(AwarenessGoalReach), brandAwarenessBidding(AwarenessGoalImpressions), videoViewsBidding()}
-	for _, format := range []string{FormatSingleImage, FormatCarousel, FormatDocument} {
+	// Every format CreateCampaign normalises to (a video create is FormatSingleImage with video
+	// assets), every objective, automatic and manual, with and without a target cost.
+	for _, format := range []string{FormatSingleImage, FormatCarousel, FormatDocument, FormatText, FormatBoost} {
 		for _, objective := range []string{"", ObjectiveWebsiteVisit, ObjectiveWebsiteConversion, ObjectiveLeadGeneration, ObjectiveEngagement} {
-			if plan, err := campaignBiddingFor(0, objective, format); err == nil {
+			for _, bid := range []float64{0, 5} {
+				plan, err := campaignBiddingFor(bid, objective, format)
+				if err != nil {
+					continue
+				}
 				built = append(built, plan)
 				if targeted, terr := withTargetCost(plan, 10); terr == nil {
 					built = append(built, targeted)
 				}
 			}
 		}
+	}
+	if len(built) < 40 {
+		t.Fatalf("only %d plans built; the regression loop is not exercising the builders", len(built))
 	}
 	for _, plan := range built {
 		if err := checkBiddingCombination(plan); err != nil {
