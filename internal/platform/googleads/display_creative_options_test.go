@@ -5,6 +5,7 @@ package googleads
 
 import (
 	"context"
+	"net/http"
 	"strings"
 	"testing"
 )
@@ -164,5 +165,116 @@ func TestDisplayOptionsDiffer(t *testing.T) {
 	// A format-only brief: an ad with no colours and the default flexibility matches.
 	if why := displayOptionsDiffer(responsiveDisplayAdInfo{FormatSetting: "NON_NATIVE"}, displayCreativeOptions{formatSetting: "NON_NATIVE"}); why != "" {
 		t.Errorf("format-only brief differs: %q", why)
+	}
+}
+
+// optionsResumeInput is the two-group Display resume brief with C13 colours and a format on the
+// first group's creative.
+func optionsResumeInput(base string) CampaignInput {
+	in := twoDisplayGroupInput(base)
+	in.DisplayResume = true
+	in.ReserveCampaignID = acceptReservation
+	cr := in.DisplayAdGroups[0].Creative
+	cr.MainColor, cr.AccentColor = "#003366", "#FFCC00"
+	cr.FormatSetting = "NON_NATIVE"
+	in.DisplayAdGroups[0].Creative = cr
+	return in
+}
+
+// The resume reads the option fields when a group sets them, and adopts an existing ad whose
+// colours and format are the brief's.
+func TestCreateDisplayCampaign_ResumeAdoptsAnAdWithTheBriefsOptions(t *testing.T) {
+	acct := stuckAccount(t, optionsResumeInput)
+	acct.ads = []resumeFakeAd{acct.placedAd(t, "333", "444")}
+	s, c, base := newResumeServer(t, acct, twoDisplayGroupImages(t))
+	res, err := c.CreateDisplayCampaign(context.Background(), optionsResumeInput(base))
+	if err != nil {
+		t.Fatalf("resume: %v (steps %q)", err, res.Steps)
+	}
+	if !s.searched("responsive_display_ad.main_color") || !s.searched("responsive_display_ad.format_setting") {
+		t.Error("the ads read must select the colour and format fields when the brief sets them")
+	}
+	if got := strings.Join(s.mutated(), ","); got != "assets:mutate,adGroupAds:mutate" {
+		t.Errorf("mutates = %s, want the second group's ad alone", got)
+	}
+}
+
+// An existing ad with another format or other colours is not this brief's ad: the resume is
+// refused, with no write.
+func TestCreateDisplayCampaign_ResumeRefusesAnAdWithOtherOptions(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		alter func(map[string]any)
+	}{
+		{"format", func(ad map[string]any) { ad["formatSetting"] = "NATIVE" }},
+		{"colour", func(ad map[string]any) { ad["mainColor"] = "#000000" }},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			acct := stuckAccount(t, optionsResumeInput)
+			placed := acct.placedAd(t, "333", "444")
+			body := map[string]any{}
+			for k, v := range placed.body {
+				body[k] = v
+			}
+			rda := map[string]any{}
+			for k, v := range body["responsiveDisplayAd"].(map[string]any) {
+				rda[k] = v
+			}
+			tc.alter(rda)
+			body["responsiveDisplayAd"] = rda
+			placed.body = body
+			acct.ads = []resumeFakeAd{placed}
+			s, c, base := newResumeServer(t, acct, twoDisplayGroupImages(t))
+			res, err := c.CreateDisplayCampaign(context.Background(), optionsResumeInput(base))
+			assertResumeRefused(t, res, err, s, "carries other colours or another format")
+		})
+	}
+}
+
+// A brief without options sends the ads read it always has.
+func TestCreateDisplayCampaign_ResumeWithoutOptionsReadsNoOptionFields(t *testing.T) {
+	acct := stuckAccount(t, resumeInput)
+	s, c, base := newResumeServer(t, acct, displayImages(t))
+	if _, err := c.CreateDisplayCampaign(context.Background(), resumeInput(base)); err != nil {
+		t.Fatalf("resume: %v", err)
+	}
+	if s.searched("main_color") || s.searched("format_setting") {
+		t.Error("an options-free brief must not select the option fields")
+	}
+}
+
+// A 5xx on the assets:mutate names the videos it may have created, not only the images.
+func TestCreateDisplayCampaign_UnconfirmedAssetsCountTheVideos(t *testing.T) {
+	adGroupH, _ := capturedMutate(1, displayAdGroupResource)
+	assetH := func(w http.ResponseWriter, _ *http.Request) { w.WriteHeader(http.StatusInternalServerError) }
+	adH, _ := capturedMutate(1, displayAdResource)
+	srv := demandGenTLSServer(t, displayCascade(t, displayImages(t), adGroupH, assetH, adH))
+	c := demandGenClient(t, srv)
+	in := displayInput(srv.URL)
+	cr := in.DisplayCreative
+	cr.YouTubeVideoIDs = []string{"dQw4w9WgXcQ", "abcdefghijk"}
+	in.DisplayCreative = cr
+	_, err := c.CreateDisplayCampaign(context.Background(), in)
+	if err == nil || !strings.Contains(err.Error(), "3 image(s) and 2 YouTube video asset(s) may exist") {
+		t.Fatalf("err = %v, want the UNCONFIRMED text to count the videos", err)
+	}
+}
+
+// A result id repeated across an image and a video is unaccounted for, not a reuse.
+func TestCreateDisplayCampaign_VideoRepeatingAnImageIDIsUnconfirmed(t *testing.T) {
+	adGroupH, _ := capturedMutate(1, displayAdGroupResource)
+	assetH, _ := capturedMutate(4, func(i int) string {
+		return "customers/1234567890/assets/" + []string{"900", "901", "902", "900"}[i]
+	})
+	adH, _ := capturedMutate(1, displayAdResource)
+	srv := demandGenTLSServer(t, displayCascade(t, displayImages(t), adGroupH, assetH, adH))
+	c := demandGenClient(t, srv)
+	in := displayInput(srv.URL)
+	cr := in.DisplayCreative
+	cr.YouTubeVideoIDs = []string{"dQw4w9WgXcQ"}
+	in.DisplayCreative = cr
+	_, err := c.CreateDisplayCampaign(context.Background(), in)
+	if err == nil || !strings.Contains(err.Error(), "UNCONFIRMED") {
+		t.Fatalf("err = %v, want UNCONFIRMED for a video result repeating an image's id", err)
 	}
 }

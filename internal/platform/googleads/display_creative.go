@@ -399,28 +399,36 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 			YouTubeVideoAsset: youTubeVideoAssetCreate{YouTubeVideoID: id},
 		}})
 	}
+	// sent names what this assets:mutate creates, for the operator deciding whether to retry: the
+	// images and, with C13 videos, the YouTube video assets too.
+	sent := fmt.Sprintf("%d image(s)", len(images))
+	madeKind := "image asset(s)"
+	if n := len(plan.options.videoIDs); n > 0 {
+		sent += fmt.Sprintf(" and %d YouTube video asset(s)", n)
+		madeKind = "image and YouTube video asset(s)"
+	}
 	assetResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("assets:mutate"), mutateRequest{Operations: assetOps}, false)
 	if err != nil {
 		// A 5xx or a timeout on a mutating POST is an UNKNOWN outcome, not a failure:
 		// the assets may well have been created, and an operator who believed "failed"
 		// would retry into a second set of account-level image assets.
 		if createOutcomeAmbiguous(err) {
-			return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (%d image(s) may exist; ad group %s created — verify in Google Ads before retrying): %w", len(assetOps), adGroupID, err)
+			return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (%s may exist; ad group %s created — verify in Google Ads before retrying): %w", sent, adGroupID, err)
 		}
-		return nil, "", fmt.Errorf("google-ads display image asset creation failed (%d image(s); ad group %s created): %w", len(assetOps), adGroupID, err)
+		return nil, "", fmt.Errorf("google-ads display image asset creation failed (%s; ad group %s created): %w", sent, adGroupID, err)
 	}
 	var assetResults mutateResponse
 	if uErr := json.Unmarshal(assetResp, &assetResults); uErr != nil {
-		return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx with a malformed mutate response for %d image(s) — assets may exist — verify in Google Ads before retrying)", adGroupID, len(assetOps))
+		return nil, "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx with a malformed mutate response for %s — assets may exist — verify in Google Ads before retrying)", adGroupID, sent)
 	}
 	// EXACT equality, like every other create-path mutate in this package: one operation
-	// per image means a short response leaves images unaccounted for, and an extra
+	// per image (and per C13 video) means a short response leaves images unaccounted for, and an extra
 	// result is a response that does not describe what was sent.
 	if len(assetResults.Results) != len(assetOps) {
 		// The body PARSED, so whatever ids it did carry are real — and they are the only
 		// handle an operator has on assets that may already exist. They go back WITH the
 		// error rather than being dropped alongside it.
-		return c.parsedAssetIDs(assetResults), "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx returned %d result(s) for %d image(s) — assets may exist — verify in Google Ads before retrying)", adGroupID, len(assetResults.Results), len(assetOps))
+		return c.parsedAssetIDs(assetResults), "", fmt.Errorf("google-ads display image asset creation UNCONFIRMED (ad group %s created; 2xx returned %d result(s) for %s — assets may exist — verify in Google Ads before retrying)", adGroupID, len(assetResults.Results), sent)
 	}
 
 	// Positional: result i is the asset for images[i], which carries its slot.
@@ -493,9 +501,6 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 		AllowFlexibleColor:    plan.options.allowFlexibleColor,
 		FormatSetting:         plan.options.formatSetting,
 	}
-	if len(videos) == 0 {
-		ad.YoutubeVideos = nil
-	}
 	adReq := mutateRequest{Operations: []mutateOperation{{Create: displayAdGroupAdCreate{
 		AdGroup: adGroupResource,
 		Status:  "PAUSED",
@@ -504,17 +509,17 @@ func (c *Client) createDisplayAd(ctx context.Context, adGroupResource, adGroupID
 	adResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("adGroupAds:mutate"), adReq, false)
 	if err != nil {
 		if createOutcomeAmbiguous(err) {
-			return assetIDs, "", fmt.Errorf("google-ads display ad creation UNCONFIRMED (ad group %s and %d image asset(s) created; the ad may exist — verify in Google Ads before retrying): %w", adGroupID, len(assetIDs), err)
+			return assetIDs, "", fmt.Errorf("google-ads display ad creation UNCONFIRMED (ad group %s and %d %s created; the ad may exist — verify in Google Ads before retrying): %w", adGroupID, len(assetIDs), madeKind, err)
 		}
 		// A policy refusal names the asset and Google's topic (#833): the operator's only
 		// remedy is to change that copy, and without the name they cannot tell which.
 		var ae *apiError
 		if errors.As(err, &ae) {
 			if why := policyReason(ae.PolicyFindings); why != "" {
-				return assetIDs, "", fmt.Errorf("google-ads display ad creation failed — %s (ad group %s and %d image asset(s) created; ad group %s has no ad): %w", why, adGroupID, len(assetIDs), adGroupID, err)
+				return assetIDs, "", fmt.Errorf("google-ads display ad creation failed — %s (ad group %s and %d %s created; ad group %s has no ad): %w", why, adGroupID, len(assetIDs), madeKind, adGroupID, err)
 			}
 		}
-		return assetIDs, "", fmt.Errorf("google-ads display ad creation failed (ad group %s and %d image asset(s) created): %w", adGroupID, len(assetIDs), err)
+		return assetIDs, "", fmt.Errorf("google-ads display ad creation failed (ad group %s and %d %s created): %w", adGroupID, len(assetIDs), madeKind, err)
 	}
 	var adResults mutateResponse
 	if uErr := json.Unmarshal(adResp, &adResults); uErr != nil || len(adResults.Results) != 1 {
