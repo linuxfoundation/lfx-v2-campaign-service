@@ -139,6 +139,25 @@ func TestPlanAssetChange_DiffsAgainstCurrent(t *testing.T) {
 	}
 }
 
+// A sitelink read back (its tagged URL) and sent again unchanged sends nothing; keeping its text
+// with a new description is a new asset and link plus the old link's removal.
+func TestPlanAssetChange_RoundTripAndSameTextEdit(t *testing.T) {
+	tagged := taggedSitelinkURL(t, "https://e.example.org/agenda")
+	cur := mustReadAssets(t, sitelinkRow("501", "Agenda", tagged))
+	set := map[string]bool{AssetTypeSitelinks: true}
+	plan, err := PlanAssetChange("SEARCH", cur, AssetChange{Set: set, Sitelinks: []Sitelink{{Text: "Agenda", FinalURL: cur.Links[0].Sitelink.FinalURL}}}, testAssetTags)
+	if err != nil || !plan.Empty() {
+		t.Fatalf("round trip: plan = %+v err = %v, want nothing sent", plan, err)
+	}
+	plan, err = PlanAssetChange("SEARCH", cur, AssetChange{Set: set, Sitelinks: []Sitelink{{Text: "Agenda", Description1: "Every session", Description2: "Plan your days", FinalURL: tagged}}}, testAssetTags)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Added() != 1 || plan.creates[0].SitelinkAsset.Description1 != "Every session" || len(plan.remove) != 1 || plan.remove[0] != assetLinkPrefix+"501~SITELINK" {
+		t.Fatalf("same-text edit: plan = %+v", plan)
+	}
+}
+
 func TestPlanAssetChange_RefusesWhatTheCreatePathRefuses(t *testing.T) {
 	cur := &CampaignAssetState{}
 	for name, tc := range map[string]struct {

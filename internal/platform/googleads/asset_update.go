@@ -506,6 +506,17 @@ type tempAssetCreate struct {
 // NOT probed live (#1069): the asset and link creates are the create path's (#461, #474, #477),
 // the remove is a campaignAsset resource name, and the deployment gate stays off until the
 // validateOnly probe on the issue passes. The dispatcher re-reads the links after this call.
+//
+// ORDER (PROBE NEEDED): the adds go first, as the C19 brief asks. The request is atomic, so the
+// order does not decide what a failure leaves behind; what the probe must settle is whether
+// Google checks operations one at a time. If it does, an edit that keeps a sitelink's text (a
+// new description or URL) briefly holds two links with the same text, and an edit on a campaign
+// at the 20 cap briefly holds 21, and either would come back as a definite refusal (nothing
+// changed). Flip the order to removes first if the probe on #1069 shows that.
+//
+// The outcome markers are the negative keyword edits' (notAttemptedNegativeKeywordError,
+// unconfirmedNegativeKeywordError), shared on purpose, as negative_edits.go and
+// location_update.go share them: IsOutcomeUnconfirmed keys on their methods, not their names.
 func (c *Client) UpdateCampaignExtensionAssets(ctx context.Context, campaignID string, plan AssetChangePlan) error {
 	if err := c.validateAccountIDs(); err != nil {
 		return &notAttemptedNegativeKeywordError{err: err}
