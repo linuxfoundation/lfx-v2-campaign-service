@@ -82,7 +82,7 @@ var CampaignRecommendations = Type("campaign-recommendations", func() {
 		Format(FormatDateTime)
 		Example("2026-12-23T10:00:00Z")
 	})
-	Attribute("recommendations", ArrayOf(RecommendationRow), "The campaign's recommendations, by type then resource name; at most 100. Empty when Google has none.", func() {
+	Attribute("recommendations", ArrayOf(RecommendationRow), "The campaign's recommendations, by type then resource name; at most 100. Empty when Google has none. When `truncated`, these are the first 100 Google returned, not the first 100 in this order.", func() {
 		Example([]map[string]any{recommendationRowExample})
 	})
 	Attribute("truncated", Boolean, "True when the campaign had more than 100 recommendations", func() { Example(false) })

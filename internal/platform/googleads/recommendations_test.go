@@ -166,6 +166,7 @@ func TestGetRecommendations_RefusesUntrustedRows(t *testing.T) {
 		{"repeated", nil, []json.RawMessage{recRow(recThisCampaign, "r1", "KEYWORD", ""), recRow(recThisCampaign, "r1", "KEYWORD", "")}, "repeats a recommendation"},
 		{"negative impressions", nil, []json.RawMessage{recRow(recThisCampaign, "r1", "KEYWORD", `{"baseMetrics":{"impressions":-1}}`)}, "not a usable figure"},
 		{"bad cost", nil, []json.RawMessage{recRow(recThisCampaign, "r1", "KEYWORD", `{"potentialMetrics":{"costMicros":"x"}}`)}, "not a usable figure"},
+		{"overlong type", nil, []json.RawMessage{recRow(recThisCampaign, "r1", strings.Repeat("X", 129), "")}, "type longer than"},
 		{"duplicate key", nil, []json.RawMessage{json.RawMessage(`{"recommendation":{},"recommendation":{}}`)}, "same JSON key twice"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

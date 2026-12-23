@@ -34601,7 +34601,7 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/RecommendationRow'
-                    description: The campaign's recommendations, by type then resource name; at most 100. Empty when Google has none.
+                    description: The campaign's recommendations, by type then resource name; at most 100. Empty when Google has none. When `truncated`, these are the first 100 Google returned, not the first 100 in this order.
                     example:
                         - dismissed: false
                           impact:

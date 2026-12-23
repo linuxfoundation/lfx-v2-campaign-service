@@ -41,6 +41,10 @@ const maxRecommendationRows = 100
 // far shorter; the bound keeps a corrupt row from being echoed to an operator.
 const maxRecommendationResourceNameLen = 512
 
+// maxRecommendationTypeLen bounds the RecommendationType echoed to an operator; Google's enum
+// names are far shorter.
+const maxRecommendationTypeLen = 128
+
 // ErrRecommendationResourceName reports a recommendation resource name that is not
 // customers/{this customer}/recommendations/{id}.
 var ErrRecommendationResourceName = errors.New("not a recommendation resource name of this customer")
@@ -225,6 +229,9 @@ func (c *Client) GetRecommendations(ctx context.Context, campaignID string) (*Re
 		}
 		seen[rec.ResourceName] = struct{}{}
 		typ := strings.TrimSpace(rec.Type)
+		if len(typ) > maxRecommendationTypeLen {
+			return nil, fmt.Errorf("%s: a recommendation type longer than %d bytes; refusing to trust this response", describe, maxRecommendationTypeLen)
+		}
 		if typ == "" {
 			// proto3 JSON omits an enum's zero value.
 			typ = "UNSPECIFIED"
@@ -249,8 +256,9 @@ func (c *Client) GetRecommendations(ctx context.Context, campaignID string) (*Re
 		}
 		out.Rows = append(out.Rows, r)
 	}
-	// Google names no order for this read; type then resource name keeps the published order
-	// stable.
+	// The query carries no ORDER BY: whether recommendation fields are sortable is not yet
+	// probed, and an unsortable field would fail the whole read. So a truncated read is
+	// whichever 100 Google returned first; type then resource name only orders those.
 	slices.SortStableFunc(out.Rows, func(a, b RecommendationRow) int {
 		return cmp.Or(cmp.Compare(a.Type, b.Type), cmp.Compare(a.ResourceName, b.ResourceName))
 	})

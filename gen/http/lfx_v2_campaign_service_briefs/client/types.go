@@ -3232,7 +3232,8 @@ type GetCampaignRecommendationsResponseBody struct {
 	// When Google was read (RFC 3339, UTC)
 	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
 	// The campaign's recommendations, by type then resource name; at most 100.
-	// Empty when Google has none.
+	// Empty when Google has none. When `truncated`, these are the first 100 Google
+	// returned, not the first 100 in this order.
 	Recommendations []*RecommendationRowResponseBody `form:"recommendations,omitempty" json:"recommendations,omitempty" xml:"recommendations,omitempty"`
 	// True when the campaign had more than 100 recommendations
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`

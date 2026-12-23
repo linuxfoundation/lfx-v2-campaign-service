@@ -31,6 +31,8 @@ provenance and customer guards:
   resource name `customers/<customer>/recommendations/<id>`, no resource name twice, the score in
   0..1, and every figure finite and non-negative. Anything else is 503.
 - **Cap:** at most 100 rows, ordered by type then resource name; `truncated` when Google had more.
+  The query has no `ORDER BY` until sortability is probed, so a truncated read is the first 100
+  Google returned, not the first 100 in that order.
 - **Unknown types** pass through as sent (an open set); an absent type is `UNSPECIFIED`.
 
 Applying or dismissing a recommendation is part 2 of #1098, behind its own flag.
@@ -39,4 +41,5 @@ Applying or dismissing a recommendation is part 2 of #1098, behind its own flag.
 
 The read is built to Google's documented v26 shape and has not been run against a live account:
 that `recommendation.campaign` is filterable, that `recommendation.impact` is selectable whole,
-and whether dismissed recommendations are returned without a `dismissed` filter.
+whether dismissed recommendations are returned without a `dismissed` filter, and whether
+`recommendation.type` and `recommendation.resource_name` are sortable (for a stable truncated set).

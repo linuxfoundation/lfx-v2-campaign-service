@@ -4319,7 +4319,8 @@ type CampaignRecommendations struct {
 	// When Google was read (RFC 3339, UTC)
 	ReadAt string
 	// The campaign's recommendations, by type then resource name; at most 100.
-	// Empty when Google has none.
+	// Empty when Google has none. When `truncated`, these are the first 100 Google
+	// returned, not the first 100 in this order.
 	Recommendations []*RecommendationRow
 	// True when the campaign had more than 100 recommendations
 	Truncated bool
