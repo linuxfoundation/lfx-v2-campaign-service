@@ -695,6 +695,12 @@ const (
 	// account. Turn it on per environment, in lfx-v2-argocd, once a paused probe passes.
 	EnvMetaScheduleUpdateEnabled = "META_SCHEDULE_UPDATE_ENABLED"
 
+	// EnvMetaTargetingUpdateEnabled opts a deployment IN to update-campaign-targeting for Meta (#981):
+	// the ad set's audience and locations replaced after create. Only the exact value "true" enables
+	// it; anything else answers 400 before any credential is resolved. Each member also needs the flag
+	// create gates it behind. Off by default until a paused live probe passes.
+	EnvMetaTargetingUpdateEnabled = "META_TARGETING_UPDATE_ENABLED"
+
 	// EnvGoogleAdsBidStrategyUpdateEnabled opts a deployment IN to the Google Ads bid strategy
 	// lever (G27, #954): PATCH .../campaigns/{campaign_id}/google-bid-strategy switches a live
 	// Google Ads campaign between the strategies the create path offers, or changes its target CPA
