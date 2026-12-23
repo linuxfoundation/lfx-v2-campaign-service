@@ -1241,6 +1241,12 @@ const (
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
 
+	// EnvGoogleAdsDisplayCreativeOptionsEnabled opts a deployment IN to the C13 options on a
+	// Display creative (#1096): youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and
+	// formatSetting. Only the exact value "true" enables them; unset or any other value refuses
+	// them before anything upstream exists. Off until a validateOnly probe accepts them.
+	EnvGoogleAdsDisplayCreativeOptionsEnabled = "GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact

@@ -1222,6 +1222,12 @@ openssl rand -base64 32
   them before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the Display creative's `youtubeVideoIds`,
+  `mainColor`, `accentColor`, `allowFlexibleColor` and `formatSetting` (C13,
+  #1096). Only the exact value `true` enables them; anything else refuses them
+  before the budget. The chart sets it to `"false"`; enable it per-environment
+  in the ArgoCD overlay once the probe on #1096 passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:

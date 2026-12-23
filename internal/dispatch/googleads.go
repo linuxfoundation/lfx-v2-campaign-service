@@ -1448,6 +1448,14 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("negativeKeywords on Performance Max is",
 			constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled, "negativeKeywords")
 	}
+	// The Display creative options (C13): any video, colour, flexibility or format on any Display
+	// creative, campaign-level or per group, so the refusal never depends on the client's
+	// validation of the values.
+	if set := googleAdsDisplayCreativeOptionsSet(cfg); len(set) > 0 && !googleAdsDisplayCreativeOptionsEnabled() {
+		fields := strings.Join(set, ", ")
+		return nil, googleAdsInputDisabled("youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and formatSetting ("+fields+") are",
+			constants.EnvGoogleAdsDisplayCreativeOptionsEnabled, "them")
+	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
 	// validation of the values.
@@ -2478,6 +2486,43 @@ type googleAdsDisplayCreativeConfig struct {
 	// is optional and Google supplies its own button text when it is omitted.
 	BusinessName     string `json:"businessName"`
 	CallToActionText string `json:"callToActionText"`
+	// The C13 options (#1096): youtubeVideoIds (bare ids, at most 5), mainColor and
+	// accentColor (#RRGGBB, both or neither), allowFlexibleColor (false only with both colours)
+	// and formatSetting (ALL_FORMATS, NON_NATIVE or NATIVE). Any of them is refused unless
+	// GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED is "true" (googleAdsDisplayCreativeOptionsSet);
+	// the value refusals are the client's (googleads.validateDisplayCreativeOptions).
+	YouTubeVideoIDs    []string `json:"youtubeVideoIds"`
+	MainColor          string   `json:"mainColor"`
+	AccentColor        string   `json:"accentColor"`
+	AllowFlexibleColor *bool    `json:"allowFlexibleColor"`
+	FormatSetting      string   `json:"formatSetting"`
+}
+
+// optionsSet reports whether c names any C13 option. A nil creative names none.
+func (c *googleAdsDisplayCreativeConfig) optionsSet() bool {
+	return c != nil && (len(c.YouTubeVideoIDs) > 0 || c.MainColor != "" || c.AccentColor != "" ||
+		c.AllowFlexibleColor != nil || c.FormatSetting != "")
+}
+
+// googleAdsDisplayCreativeOptionsSet names, in config order, the Display creatives that set a
+// C13 option: displayCreative, then each displayAdGroups entry by 1-based position.
+func googleAdsDisplayCreativeOptionsSet(cfg googleAdsConfig) []string {
+	var set []string
+	if cfg.DisplayCreative.optionsSet() {
+		set = append(set, "displayCreative")
+	}
+	for i := range cfg.DisplayAdGroups {
+		if cfg.DisplayAdGroups[i].Creative.optionsSet() {
+			set = append(set, fmt.Sprintf("displayAdGroups entry %d creative", i+1))
+		}
+	}
+	return set
+}
+
+// googleAdsDisplayCreativeOptionsEnabled reports whether this deployment opted in to the C13
+// Display creative options. Read per call. See constants.EnvGoogleAdsDisplayCreativeOptionsEnabled.
+func googleAdsDisplayCreativeOptionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayCreativeOptionsEnabled) == "true"
 }
 
 // googleAdsDisplayCreative maps the display-ad config to the client input, validating
@@ -2497,6 +2542,11 @@ func googleAdsDisplayCreative(in *googleAdsDisplayCreativeConfig) googleads.Disp
 		Descriptions:          in.Descriptions,
 		BusinessName:          in.BusinessName,
 		CallToActionText:      in.CallToActionText,
+		YouTubeVideoIDs:       in.YouTubeVideoIDs,
+		MainColor:             in.MainColor,
+		AccentColor:           in.AccentColor,
+		AllowFlexibleColor:    in.AllowFlexibleColor,
+		FormatSetting:         in.FormatSetting,
 	}
 }
 

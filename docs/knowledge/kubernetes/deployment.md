@@ -298,6 +298,11 @@ positive placement, topic and keyword criteria on a Display ad group at create. 
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` defaults to `"false"` (C13, #1096) and gates the
+Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor` and
+`formatSetting`. Not yet probed. Only exactly `"true"` enables them; off, a create naming any of
+them is refused before anything upstream exists, synchronously from `PreflightCreate` too.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and

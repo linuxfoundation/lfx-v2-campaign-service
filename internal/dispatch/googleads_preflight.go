@@ -40,6 +40,7 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		ExcludedContentLabels json.RawMessage `json:"excludedContentLabels"`
 		CombinedAudiences     json.RawMessage `json:"combinedAudiences"`
 		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
+		DisplayCreative       json.RawMessage `json:"displayCreative"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
 	// A gated list that is not a JSON array at all (a string, an object, a number) is the wrong
@@ -78,7 +79,58 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 				constants.EnvGoogleAdsCombinedAudiencesEnabled, fields)
 		}
 	}
+	// C13 (#1096): any video, colour, flexibility or format option on any Display creative.
+	if !googleAdsDisplayCreativeOptionsEnabled() {
+		if set := googleAdsPreflightDisplayOptionsSet(gated.DisplayCreative, gated.DisplayAdGroups); len(set) > 0 {
+			fields := strings.Join(set, ", ")
+			return googleAdsCreateConfigDisabled("youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and formatSetting ("+fields+") are",
+				constants.EnvGoogleAdsDisplayCreativeOptionsEnabled, "them")
+		}
+	}
 	return domain.ErrPreflightNotApplicable
+}
+
+// googleAdsPreflightDisplayOptionsSet names, as googleAdsDisplayCreativeOptionsSet does, the raw
+// Display creatives that carry a C13 option. A key counts as set when it is present with any
+// value but null, "" or [], so a value of the wrong type is refused by the gate too rather than
+// slipping past it. Each group is decoded on its own, so one malformed entry does not hide
+// another's options.
+func googleAdsPreflightDisplayOptionsSet(campaign, groups json.RawMessage) []string {
+	optionsIn := func(raw json.RawMessage) bool {
+		var c struct {
+			YouTubeVideoIDs    json.RawMessage `json:"youtubeVideoIds"`
+			MainColor          json.RawMessage `json:"mainColor"`
+			AccentColor        json.RawMessage `json:"accentColor"`
+			AllowFlexibleColor json.RawMessage `json:"allowFlexibleColor"`
+			FormatSetting      json.RawMessage `json:"formatSetting"`
+		}
+		if json.Unmarshal(raw, &c) != nil {
+			return false
+		}
+		for _, v := range []json.RawMessage{c.YouTubeVideoIDs, c.MainColor, c.AccentColor, c.AllowFlexibleColor, c.FormatSetting} {
+			if t := strings.TrimSpace(string(v)); t != "" && t != "null" && t != `""` && t != "[]" {
+				return true
+			}
+		}
+		return false
+	}
+	var set []string
+	if optionsIn(campaign) {
+		set = append(set, "displayCreative")
+	}
+	var entries []json.RawMessage
+	if json.Unmarshal(groups, &entries) != nil {
+		return set
+	}
+	for i, raw := range entries {
+		var g struct {
+			Creative json.RawMessage `json:"creative"`
+		}
+		if json.Unmarshal(raw, &g) == nil && optionsIn(g.Creative) {
+			set = append(set, "displayAdGroups entry "+strconv.Itoa(i+1)+" creative")
+		}
+	}
+	return set
 }
 
 // googleAdsPreflightListShape refuses, as a 400 before any job exists, a present, non-null

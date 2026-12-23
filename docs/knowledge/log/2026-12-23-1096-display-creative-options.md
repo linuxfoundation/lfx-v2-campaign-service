@@ -1,0 +1,9 @@
+# 2026-12-23 — Display videos, brand colours and format (#1096)
+
+**Update** — A Display creative (`displayCreative` and each `displayAdGroups[].creative`) now
+takes `youtubeVideoIds` (at most 5), `mainColor` and `accentColor` (both or neither),
+`allowFlexibleColor` and `formatSetting`, sent on the responsive display ad. The videos are created
+in the images' `assets:mutate` (`display_creative.go`, `display_creative_options.go`). The Display
+resume compares the colours and format when the brief sets them. Behind
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED`, off by default. A `validateOnly` probe, listed on
+#1096, is still needed before the flag goes on.

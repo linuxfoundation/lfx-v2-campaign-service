@@ -4402,11 +4402,18 @@ displayCreative?:               — OPTIONAL Display RESPONSIVE DISPLAY AD (LFXV
    longHeadline?: string,         Image entries take both shapes `demandGenCreative` defines — an https
    descriptions?: string[],       URL THIS SERVICE fetches, or {"imageAssetId": "<uuid>"} naming a stored
    businessName?: string,         creative asset, not fetched but checked identically — under exactly
-   callToActionText?: string}     that field's rules (anonymous, no redirects, public IPs only, 5 MiB per
+   callToActionText?: string,     that field's rules (anonymous, no redirects, public IPs only, 5 MiB per
                                   image, 64 MiB per creative, PNG/JPEG/GIF only, every image resolved and
                                   checked BEFORE the first budget mutate). Google never gets the URL.
                                   Two entries of one image list may not carry identical bytes (see
                                   `demandGenCreative`).
+
+   youtubeVideoIds?: string[],    C13 options (#1096), all OPTIONAL and REFUSED unless
+   mainColor?: string,            GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED is "true" (here and
+   accentColor?: string,          on each `displayAdGroups[].creative`): `youtubeVideoIds` bare ids,
+   allowFlexibleColor?: boolean,  at most 5, no repeats; `mainColor` and `accentColor` "#RRGGBB",
+   formatSetting?: string}        both or neither; `allowFlexibleColor` false only with both
+                                  colours; `formatSetting` ALL_FORMATS, NON_NATIVE or NATIVE.
 
                                   FOUR image slots, and they are neither Demand Gen's five nor
                                   Performance Max's five — there is no portrait shape here, and

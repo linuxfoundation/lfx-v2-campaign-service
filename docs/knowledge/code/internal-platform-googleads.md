@@ -3381,6 +3381,15 @@ through on Performance Max, and they ride the same Step 4 batch as negative `age
 refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
 listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
 
+**Display creative options (C13, #1096).** `DisplayCreative` takes `YouTubeVideoIDs` (bare ids,
+at most 5, checked by `validateYouTubeVideoIDs`), `MainColor` and `AccentColor` (`#RRGGBB`, both
+or neither, as Google requires), `AllowFlexibleColor` (false only with both colours) and
+`FormatSetting` (ALL_FORMATS, NON_NATIVE or NATIVE), validated in
+`display_creative_options.go`. The videos are created in the images' `assets:mutate`, after them,
+and referenced as `youtubeVideos`; with no option set the payload is unchanged. The Display resume
+reads and compares the colours and format only when the brief sets them. The dispatcher gates
+them behind GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED. Not yet probed.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the
