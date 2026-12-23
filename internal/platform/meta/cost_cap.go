@@ -20,8 +20,8 @@ const BidStrategyCostCap = "COST_CAP"
 
 // CheckCostCap refuses a cost cap that cannot be valid whatever the account currency. The amount is
 // in whole units of the ad ACCOUNT's currency, like the budget. Nil is no cap. Refused: an amount
-// that is not finite and above zero, is over the bid ceiling, or is above the budget (it could not
-// buy one result); beside a manual bid, the ad set's other bid strategy; on the awareness objective,
+// that is not finite and above zero, is over the bid ceiling, or is not below the budget (it could
+// buy one result at most); beside a manual bid, the ad set's other bid strategy; on the awareness objective,
 // which optimizes for reach; and with an ad schedule, whose day-parting is not standard pacing.
 // A budget of zero or below is not compared: the create refuses that budget itself.
 func CheckCostCap(costCap *float64, objective string, manualBid, scheduled bool, budget float64) error {
@@ -40,8 +40,8 @@ func CheckCostCap(costCap *float64, objective string, manualBid, scheduled bool,
 		return creativeOptionInvalid("costCap", "is not available for the awareness objective, which optimizes for reach")
 	case scheduled:
 		return creativeOptionInvalid("costCap", "cannot be combined with adSchedule; Meta requires standard pacing for a cost cap")
-	case budget > 0 && v > budget:
-		return creativeOptionInvalid("costCap", "%s is above the budget %s, which could not pay for one result", formatAmount(v), formatAmount(budget))
+	case budget > 0 && v >= budget:
+		return creativeOptionInvalid("costCap", "%s is not below the budget %s, which could pay for one result at most", formatAmount(v), formatAmount(budget))
 	}
 	return nil
 }

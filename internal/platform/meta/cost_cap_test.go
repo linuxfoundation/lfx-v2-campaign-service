@@ -68,7 +68,7 @@ func TestCheckCostCap(t *testing.T) {
 		{name: "absent beside everything", objective: "awareness", manual: true, scheduled: true},
 		{name: "traffic", costCap: costCapOf(5), objective: "traffic", budget: 100},
 		{name: "no objective is traffic", costCap: costCapOf(5), budget: 100},
-		{name: "equal to the budget", costCap: costCapOf(100), objective: "conversions", budget: 100},
+		{name: "just below the budget", costCap: costCapOf(99.99), objective: "conversions", budget: 100},
 		{name: "unread budget is not compared", costCap: costCapOf(5), objective: "leads"},
 		{name: "zero", costCap: costCapOf(0), budget: 100, want: "must be a positive amount"},
 		{name: "negative", costCap: costCapOf(-1), budget: 100, want: "must be a positive amount"},
@@ -77,7 +77,8 @@ func TestCheckCostCap(t *testing.T) {
 		{name: "manual bid", costCap: costCapOf(5), manual: true, budget: 100, want: "manual bidding"},
 		{name: "awareness", costCap: costCapOf(5), objective: " Awareness ", budget: 100, want: "awareness objective"},
 		{name: "ad schedule", costCap: costCapOf(5), scheduled: true, budget: 100, want: "adSchedule"},
-		{name: "above the budget", costCap: costCapOf(100.01), budget: 100, want: "above the budget 100"},
+		{name: "equal to the budget", costCap: costCapOf(100), budget: 100, want: "not below the budget 100"},
+		{name: "above the budget", costCap: costCapOf(100.01), budget: 100, want: "not below the budget 100"},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

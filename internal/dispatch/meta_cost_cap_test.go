@@ -44,7 +44,7 @@ func TestMeta_PreflightCreate_CostCap(t *testing.T) {
 				want: "metaConfig.costCap: is not available for the awareness objective"},
 			{name: "ad schedule", config: `{"metaConfig":{"budget":100,"lifetimeBudget":true,"costCap":5,"adSchedule":{"days":[1],"startMinute":540,"endMinute":1020}}}`,
 				want: "metaConfig.costCap: cannot be combined with adSchedule"},
-			{name: "above the budget", config: `{"metaConfig":{"budget":4,"costCap":5}}`, want: "metaConfig.costCap: 5 is above the budget 4"},
+			{name: "above the budget", config: `{"metaConfig":{"budget":4,"costCap":5}}`, want: "metaConfig.costCap: 5 is not below the budget 4"},
 			{name: "a string cap, broken budget", config: `{"metaConfig":{"budget":"lots","costCap":"5"}}`,
 				want: `invalid campaign config: metaConfig: "costCap" must be a number`},
 			{name: "two case-variant keys", config: `{"metaConfig":{"costCap":5,"CostCap":null}}`,

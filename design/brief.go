@@ -3503,7 +3503,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"or other audience Meta does not allow for the category, fail the job before anything is created. " +
 			"So is a metaConfig.costCap (#1038: the average cost per result to aim for, in whole units of the ad " +
 			"account's currency, sent as the ad set's COST_CAP bid strategy) that is not a positive number, is " +
-			"above the budget, is sent with manual bidding, an adSchedule or the awareness objective, or while " +
+			"not below the budget, is sent with manual bidding, an adSchedule or the awareness objective, or while " +
 			"META_COST_CAP_ENABLED is not \"true\"; one finer than the currency's minor unit fails the job before " +
 			"anything is created. " +
 			"So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or FEED_ RELAXED, " +
