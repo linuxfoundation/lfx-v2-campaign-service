@@ -289,7 +289,7 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 	adID := ""
 	creativeID, _, err := c.createVariantCreative(ctx, campaign, v, buildUTMURL(campaign, i), i, uploads, video)
 	if err == nil && ValidateCampaignID(creativeID) != nil {
-		creativeID, err = "", &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: errors.New("Meta answered without a canonical creative id")}
+		creativeID, err = "", &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: errors.New("the answer has no canonical creative id")}
 	}
 	if err == nil {
 		adID, err = c.createCreativeAd(ctx, campaign, in.AdSetID, creativeID, i)
