@@ -47,8 +47,11 @@ func TestListCampaignGroups(t *testing.T) {
 	const page1 = `{"elements":[{"id":12,"account":"urn:li:sponsoredAccount:123456789","name":"zeta","status":"ACTIVE","runSchedule":{"start":1000,"end":2000}},` +
 		`{"id":"urn:li:sponsoredCampaignGroup:11","name":"Alpha","status":"PAUSED","runSchedule":{"start":500}}],"metadata":{"nextPageToken":"p2"}}`
 	const page2 = `{"elements":[{"id":13,"account":"urn:li:sponsoredAccount:123456789","name":"alpha","status":"DRAFT"}],"metadata":{}}`
+	var mu sync.Mutex
 	var queries []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
 		if r.Method != http.MethodGet || !strings.HasSuffix(r.URL.Path, "/adAccounts/123456789/adCampaignGroups") {
 			http.Error(w, "unexpected "+r.Method+" "+r.URL.Path, http.StatusBadRequest)
 			return
@@ -66,6 +69,8 @@ func TestListCampaignGroups(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if len(queries) != 2 || !strings.Contains(queries[0], "search=(status:(values:List(ACTIVE,PAUSED,DRAFT)))") || !strings.Contains(queries[0], "q=search") || strings.Contains(queries[0], "pageToken") || !strings.Contains(queries[1], "pageToken=p2") {
 		t.Fatalf("queries = %q", queries)
 	}
@@ -283,5 +288,21 @@ func TestCreateCampaign_ChosenCampaignGroupKeepsTheCappedGuard(t *testing.T) {
 	defer s.mu.Unlock()
 	if s.writes != 0 {
 		t.Errorf("writes = %d, want none", s.writes)
+	}
+}
+
+// TestCheckChosenCampaignGroup_NameIsTheScheduleLockKey: the name a chosen group's create locks on
+// is the one the end-date update (#873) locks on, readCampaignGroupSchedule's untrimmed name, so a
+// hand-named group with outer spaces still serializes the two.
+func TestCheckChosenCampaignGroup_NameIsTheScheduleLockKey(t *testing.T) {
+	s := &chosenGroupServer{groupBody: `{"id":555,"account":"urn:li:sponsoredAccount:123456789","name":"  Always on ","status":"ACTIVE","runSchedule":{"start":1000}}`}
+	c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(s.start(t).URL), WithClock(fixedClock()))
+	got, err := c.checkChosenCampaignGroup(context.Background(), "123456789", "555", 2000)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want, _, err := c.readCampaignGroupSchedule(context.Background(), "adAccounts/123456789/adCampaignGroups/555", "555")
+	if err != nil || got != want || got != "  Always on " {
+		t.Fatalf("create key %q, schedule key %q (%v); want both the untrimmed name", got, want, err)
 	}
 }

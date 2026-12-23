@@ -447,7 +447,8 @@ func metaMarketingOpsForbiddenMessage(fields []string) string {
 // (#552): audienceMatchingSegments and dynamicSegments (matched and retargeting audiences) in any
 // targeting.include clause ("linkedInConfig.targeting.include[1].dynamicSegments") or in
 // targeting.exclude, conversions, the conversion rules associated with the campaign, and
-// leadGenForm (#664), the Lead Gen Form its creatives open. Ad
+// leadGenForm (#664), the Lead Gen Form its creatives open, and campaignGroupId (#1066), the
+// existing campaign group the campaign is created in. Ad
 // segments and conversion rules belong to the ad account, and the LF system account is the
 // fallback connection of every project without its own, so one foundation's executive director
 // could otherwise target, exclude or attach resources built for another — the same decision as
@@ -478,6 +479,8 @@ func LinkedInMarketingOpsInputs(config json.RawMessage) []string {
 		Conversions []string `json:"conversions"`
 		AdAccountID string   `json:"adAccountId"`
 		LeadGenForm string   `json:"leadGenForm"`
+		// CampaignGroupID is decoded as raw JSON so a mistyped value still counts as set.
+		CampaignGroupID json.RawMessage `json:"campaignGroupId"`
 	}
 	_ = json.Unmarshal(raw, &cfg) // see above: a partial decode is still inspected
 	var set []string
@@ -498,6 +501,12 @@ func LinkedInMarketingOpsInputs(config json.RawMessage) []string {
 	// another foundation may have built in the shared LF account, so it is ops-only too.
 	if strings.TrimSpace(cfg.LeadGenForm) != "" {
 		set = append(set, "linkedInConfig.leadGenForm")
+	}
+	// campaignGroupId (#1066) names a campaign group of the ad account, which on the shared LF
+	// account may be another foundation's; a create in it can also widen its end, lengthening that
+	// group's other open-ended campaigns. Ops-only, like leadGenForm. null and "" are absent.
+	if v := strings.TrimSpace(string(cfg.CampaignGroupID)); v != "" && v != "null" && v != `""` {
+		set = append(set, "linkedInConfig.campaignGroupId")
 	}
 	if cfg.Targeting == nil {
 		return set

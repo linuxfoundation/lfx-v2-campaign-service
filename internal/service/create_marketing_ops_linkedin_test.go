@@ -51,6 +51,10 @@ func TestLinkedInMarketingOpsInputs(t *testing.T) {
 		// #664: a Lead Gen Form is an ad account resource too.
 		{"lead gen form", `{"linkedInConfig":{"objective":"lead_generation","leadGenForm":"42"}}`, []string{"linkedInConfig.leadGenForm"}},
 		{"a blank lead gen form does not count", `{"linkedInConfig":{"leadGenForm":" "}}`, nil},
+		{"chosen campaign group", `{"linkedInConfig":{"campaignGroupId":"555"}}`, []string{"linkedInConfig.campaignGroupId"}},
+		{"a mistyped campaign group still counts", `{"linkedInConfig":{"campaignGroupId":555}}`, []string{"linkedInConfig.campaignGroupId"}},
+		{"a null or empty campaign group does not count", `{"linkedInConfig":{"campaignGroupId":null}}`, nil},
+		{"an empty campaign group does not count", `{"linkedInConfig":{"campaignGroupId":""}}`, nil},
 		{"malformed envelope", `{`, nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

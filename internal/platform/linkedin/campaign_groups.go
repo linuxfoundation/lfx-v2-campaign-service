@@ -235,9 +235,10 @@ func (c *Client) checkChosenCampaignGroup(ctx context.Context, accountID, groupI
 			ErrCampaignGroupUnusable, groupID,
 			time.UnixMilli(*wire.RunSchedule.Start).UTC().Format(time.RFC3339), time.UnixMilli(startMs).UTC().Format(time.RFC3339))
 	}
-	name := strings.TrimSpace(wire.Name)
-	if name == "" {
+	// The name is returned as LinkedIn sent it, untrimmed: it is the eventGroupLocks key, and the
+	// end-date update (#873) takes that lock on the untrimmed name readCampaignGroupSchedule reads.
+	if strings.TrimSpace(wire.Name) == "" {
 		return "", fmt.Errorf("read campaign group %s: the response carries no name", groupID)
 	}
-	return name, nil
+	return wire.Name, nil
 }

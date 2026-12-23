@@ -2189,6 +2189,7 @@ step.
 
 `campaignGroupId?: string` is an existing campaign group of the ad account (its id, or
 `urn:li:sponsoredCampaignGroup:<id>`) the campaign is created in instead of the event's own group.
+Requires `global_marketing_ops` (403), like `leadGenForm`.
 Behind `LINKEDIN_ADS_CAMPAIGN_GROUP_SELECTION_ENABLED` (off: a synchronous `400` naming the flag;
 so is a non-string or malformed value). Before anything is created the group is read and refused
 if it is not in the account, is not ACTIVE, PAUSED or DRAFT, or starts after the campaign. Its end
