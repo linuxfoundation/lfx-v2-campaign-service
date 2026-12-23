@@ -2130,8 +2130,8 @@ type ToggleLinkedinCreativeStatusResponseBody struct {
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
 	// This service's record after the call: true when the campaign row now holds a
 	// DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves
-	// it PAUSED; false after a confirmed resume. It is this service's record, not
-	// LinkedIn's.
+	// it PAUSED; false after a confirmed resume. It is this service's record,
+	// written before LinkedIn is, not LinkedIn's.
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 }
 

@@ -1609,17 +1609,18 @@ type Service interface {
 	// PARTIAL_UPDATE {status: ARCHIVED} is sent, never retried: 200 APPLIED when
 	// LinkedIn confirms it; a definite refusal is 409; a failed read is 503 saying
 	// nothing was changed; an unknown outcome is 503 UNCONFIRMED and the write
-	// lock is held for a cooldown. On APPLIED, and on ALREADY_IN_STATE for a row
-	// that does not record it yet, the campaign row's result records
-	// linkedInArchivedAt and the ETag changes; the row's status is unchanged. If
-	// that row write fails the answer is 409 or 503 saying the campaign IS
-	// archived on LinkedIn; repeating the call records it without writing LinkedIn
-	// again. Afterwards, toggle-campaign-status ACTIVE on the campaign reads
-	// LinkedIn first and is 409 while it is still ARCHIVED (resuming would
-	// un-archive it): un-archive it in Campaign Manager first. No LinkedIn
-	// connection is 404; an unusable connection or one with no ad account is 409;
-	// a problem with the LF system connection, stored-credential decryption or
-	// this service itself is 500. Any platform but LinkedIn is 400.
+	// lock is held for a cooldown. The campaign row's result records
+	// linkedInArchivedAt BEFORE LinkedIn is written (the ETag changes; the row's
+	// status is unchanged): if that row write fails nothing is sent (409 when the
+	// row was modified meanwhile, 503 otherwise). The record stays when the
+	// archive applied or its outcome is unknown, and is withdrawn when it
+	// definitely did not happen. While it stands, toggle-campaign-status reads
+	// LinkedIn first: ACTIVE is 409 unless LinkedIn reports a status other than
+	// ARCHIVED (resuming would un-archive it: un-archive it in Campaign Manager
+	// first), and PAUSED on a campaign LinkedIn reports ARCHIVED sends nothing. No
+	// LinkedIn connection is 404; an unusable connection or one with no ad account
+	// is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but LinkedIn is 400.
 	ArchiveLinkedinCampaign(context.Context, *ArchiveLinkedinCampaignPayload) (res *LinkedinCampaignArchive, err error)
 	// Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW
 	// promoted post the way the create authors an image post (always an IMAGE
@@ -5653,8 +5654,8 @@ type LinkedinCreativeStatusChange struct {
 	Outcome string
 	// This service's record after the call: true when the campaign row now holds a
 	// DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves
-	// it PAUSED; false after a confirmed resume. It is this service's record, not
-	// LinkedIn's.
+	// it PAUSED; false after a confirmed resume. It is this service's record,
+	// written before LinkedIn is, not LinkedIn's.
 	DeliberatelyPaused bool
 	// ETag header value: the campaign row's version after this call. It CHANGES
 	// when the call records or clears the deliberate pause; otherwise it is

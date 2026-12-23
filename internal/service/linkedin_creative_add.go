@@ -301,7 +301,9 @@ func (s *BriefService) classifyLinkedInCreativeAddError(ctx context.Context, pro
 	case errors.Is(aerr, domain.ErrPlatformCampaignAbsent):
 		return &briefs.ConflictError{Code: "409", Message: "LinkedIn reports no such campaign under the connection's ad account" + nothing}
 	}
-	mapped := s.classifyLinkedInCreativeError(ctx, linkedInCreativeLeverNoun, projectID, briefID, campaignID, platform, aerr)
+	noun := linkedInCreativeLeverNoun
+	noun.op = opAddLinkedInCreative
+	mapped := s.classifyLinkedInCreativeError(ctx, noun, projectID, briefID, campaignID, platform, aerr)
 	var unav *briefs.ConnServiceUnavailableError
 	if errors.As(mapped, &unav) {
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the creative could not be added; nothing was created on LinkedIn"}

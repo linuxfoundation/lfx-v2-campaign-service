@@ -3181,10 +3181,11 @@ saying nothing was created.
 
 `ArchiveLinkedinCampaign` serves `archive-linkedin-campaign` behind
 `LINKEDIN_ADS_CAMPAIGN_ARCHIVE_ENABLED` through the `LinkedInCampaignArchiver` dispatcher capability
-(`archive_linkedin_campaign`), with the campaign levers' If-Match, claim and cooldown. APPLIED, or
-ALREADY_IN_STATE on a row with no record, writes `linkedInArchivedAt` into the row's Result
-(`model.WithLinkedInArchivedAt`); the row's status column is left alone. An unconfirmed write holds
-the claim for the cooldown. `classifyLinkedInArchiveError` maps the archive's own sentinels and
+(`archive_linkedin_campaign`), with the campaign levers' If-Match, claim and cooldown. It writes
+`linkedInArchivedAt` into the row's Result BEFORE the LinkedIn write (`model.WithLinkedInArchivedAt`;
+a failed row write sends nothing), keeps it when the archive applied or is unconfirmed, and withdraws
+it (`withdrawLinkedInArchiveRecord`) when the archive definitely did not happen. The row's status
+column is left alone. An unconfirmed write holds the claim for the cooldown. `classifyLinkedInArchiveError` maps the archive's own sentinels and
 delegates the connection classes to `classifyLinkedInCreativeError`.
 
 ## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)

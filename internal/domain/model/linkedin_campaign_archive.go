@@ -38,6 +38,24 @@ func LinkedInArchivedAt(result json.RawMessage) string {
 	return strings.TrimSpace(at)
 }
 
+// WithoutLinkedInArchivedAt returns result without the archive record, every other key kept; a
+// blob that is not an object, or holds no record, is returned unchanged.
+func WithoutLinkedInArchivedAt(result json.RawMessage) json.RawMessage {
+	var fields map[string]json.RawMessage
+	if len(result) == 0 || json.Unmarshal(result, &fields) != nil || fields == nil {
+		return result
+	}
+	if _, ok := fields[LinkedInResultArchivedAtKey]; !ok {
+		return result
+	}
+	delete(fields, LinkedInResultArchivedAtKey)
+	out, err := json.Marshal(fields)
+	if err != nil {
+		return result
+	}
+	return out
+}
+
 // WithLinkedInArchivedAt returns result with the archive time set to at (UTC, RFC 3339), every
 // other key kept. An empty result starts a new object; one that is not an object is an error, so a
 // record is never written over a blob this service cannot read.

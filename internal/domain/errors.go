@@ -989,9 +989,9 @@ var (
 	ErrLinkedInArchiveRefused = errors.New("linkedin refused to archive the campaign")
 
 	// ErrLinkedInArchivedActivate refuses a campaign resume (toggle-campaign-status ACTIVE) on a
-	// LinkedIn campaign this service archived (cs#1040) and LinkedIn still reports ARCHIVED: setting
-	// it ACTIVE would un-archive it and restart paid delivery unannounced. Decided by a read before
-	// any write; mapped to 409.
+	// LinkedIn campaign this service archived or may have archived (cs#1040) when LinkedIn reports it
+	// ARCHIVED or reports no status: setting it ACTIVE would un-archive it and restart paid delivery
+	// unannounced. Decided by a read before any write; mapped to 409.
 	ErrLinkedInArchivedActivate = errors.New("the linkedin campaign is archived; resuming it would un-archive it")
 
 	// ErrLinkedInHeldCreativeActive refuses a LinkedIn campaign ACTIVATE when a creative the row

@@ -166,6 +166,20 @@ func TestToggleStatus_ArchivedCampaignIsNotResumed(t *testing.T) {
 			t.Fatalf("err = %v, writes %q; want ErrLinkedInArchivedActivate and nothing sent", err, api.sent())
 		}
 	})
+	t.Run("no status reported", func(t *testing.T) {
+		api := &liArchiveAPI{campaign: strings.Replace(liCampaignJSON(), `"status":"ACTIVE",`, ``, 1)}
+		err := api.dispatcher(t).ToggleStatus(context.Background(), "proj", model.ProviderLinkedInAds, archived(), model.CampaignRunActive)
+		if !errors.Is(err, domain.ErrLinkedInArchivedActivate) || len(api.sent()) != 0 {
+			t.Fatalf("err = %v, writes %q; want ErrLinkedInArchivedActivate and nothing sent", err, api.sent())
+		}
+	})
+	t.Run("pause of an archived campaign sends nothing", func(t *testing.T) {
+		api := &liArchiveAPI{campaign: liCampaignJSON(liStatus("ARCHIVED"))}
+		err := api.dispatcher(t).ToggleStatus(context.Background(), "proj", model.ProviderLinkedInAds, archived(), model.CampaignRunPaused)
+		if err != nil || len(api.sent()) != 0 {
+			t.Fatalf("err = %v, writes %q; want success with nothing sent (a PAUSED write would un-archive it)", err, api.sent())
+		}
+	})
 	t.Run("read fails", func(t *testing.T) {
 		api := &liArchiveAPI{campaign: liCampaignJSON(), readStatus: http.StatusBadGateway}
 		err := api.dispatcher(t).ToggleStatus(context.Background(), "proj", model.ProviderLinkedInAds, archived(), model.CampaignRunActive)

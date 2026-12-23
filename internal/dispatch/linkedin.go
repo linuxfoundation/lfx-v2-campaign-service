@@ -1564,21 +1564,30 @@ func (d *LinkedInDispatcher) ToggleStatus(ctx context.Context, projectID string,
 	// An ADOPTED row (only ever PAUSE here — ACTIVATE was refused above) addresses the campaign
 	// ALONE, as the siblings do: its creatives are not this service's, and pausing them too would
 	// leave each to be re-activated by hand when the campaign is un-paused in Campaign Manager.
-	// A campaign archived through archive-linkedin-campaign (cs#1040) is not resumed here: ACTIVE on
-	// an ARCHIVED campaign un-archives it, which must be a deliberate step in Campaign Manager. The
-	// record alone does not refuse (the campaign may have been un-archived there since); LinkedIn is
-	// read, and a failed read changes nothing.
-	if liStatus == linkedin.StatusActive && model.LinkedInArchivedAt(campaign.Result) != "" {
+	// A campaign this service archived, or may have archived (cs#1040: the record is written before
+	// the archive and kept when its outcome is unknown), is read first, because any status write on
+	// an ARCHIVED campaign un-archives it. ACTIVATE fails closed: refused unless LinkedIn reports a
+	// status other than ARCHIVED. PAUSE stops spend, so it is never blocked: on a campaign LinkedIn
+	// reports ARCHIVED (already not serving) it sends nothing, and otherwise it pauses as usual.
+	if !linkedInAdopted(campaign) && model.LinkedInArchivedAt(campaign.Result) != "" {
 		current, rerr := client.GetCampaignSettings(ctx, campaign.PlatformCampaignID)
-		if rerr != nil {
+		var status string
+		if rerr == nil && current != nil && current.Status != nil {
+			status = *current.Status
+		}
+		switch {
+		case liStatus == linkedin.StatusActive && rerr != nil:
 			rerr = fmt.Errorf("toggle linkedin campaign status: read the archived campaign: %w (nothing was changed)", rerr)
 			if linkedinConnectionDefect(rerr) {
 				return res.systemScoped(linkedinExpiry(rerr))
 			}
 			return rerr
-		}
-		if current != nil && current.Status != nil && *current.Status == linkedin.StatusArchived {
-			return fmt.Errorf("toggle linkedin campaign status: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrLinkedInArchivedActivate)
+		case liStatus == linkedin.StatusActive && (status == "" || status == linkedin.StatusArchived):
+			return fmt.Errorf("toggle linkedin campaign status: campaign %s reports status %q: %w", campaign.PlatformCampaignID, status, domain.ErrLinkedInArchivedActivate)
+		case liStatus == linkedin.StatusPaused && status == linkedin.StatusArchived:
+			slog.InfoContext(ctx, "linkedin campaign pause sends nothing: the campaign is ARCHIVED and not serving",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID)
+			return nil
 		}
 	}
 	update := client.UpdateCampaignAndCreativesStatus

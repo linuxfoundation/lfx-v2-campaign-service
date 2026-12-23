@@ -119,14 +119,48 @@ func (s *BriefService) ArchiveLinkedinCampaign(ctx context.Context, p *briefs.Ar
 	}()
 	logFields := []any{"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID, "platform", existing.Platform}
 
+	// RECORD BEFORE THE WRITE. linkedInArchivedAt is what makes a later campaign resume read LinkedIn
+	// before it sends ACTIVE (which would un-archive the campaign), so it must exist whenever the
+	// archive MAY have applied: it is written before LinkedIn is, kept on an unconfirmed outcome,
+	// and withdrawn only when the archive definitely did not happen. A row that already records it
+	// (an earlier call) is not rewritten.
+	curVersion := version
+	archivedAt := model.LinkedInArchivedAt(existing.Result)
+	recordedNow := false
+	if archivedAt == "" {
+		now := archiveNow()
+		updated, rerr := model.WithLinkedInArchivedAt(existing.Result, now)
+		if rerr != nil {
+			slog.ErrorContext(ctx, "linkedin campaign archive refused: its record cannot be written on the row", append(logFields, "error", rerr)...)
+			return nil, &briefs.InternalServerError{Code: "500", Message: "the campaign's stored result cannot hold the archive record, so it was not archived; nothing was changed on LinkedIn"}
+		}
+		row := *existing
+		row.Result = updated
+		row.UpdatedBy = attributedActor(ctx, "archive linkedin campaign")
+		pctx, cancel := persistCtxFor(ctx)
+		saved, uerr := campaignRepo.ReplaceCampaign(pctx, &row, version, lockToken, s.campaignIndexPayload(indexer.ActionUpdated))
+		cancel()
+		if uerr != nil {
+			slog.ErrorContext(ctx, "linkedin campaign archive: recording it on the row before the write failed", append(logFields, "error", uerr)...)
+			if errors.Is(uerr, domain.ErrPreconditionFailed) || errors.Is(uerr, domain.ErrNotFound) {
+				return nil, &briefs.ConflictError{Code: "409", Message: "this campaign was modified or deleted by another request meanwhile; nothing was changed on LinkedIn — read it for a fresh ETag and retry"}
+			}
+			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "recording the archive on the campaign failed, so LinkedIn was not written; nothing was archived — read the campaign for a fresh ETag and retry"}
+		}
+		existing, curVersion, archivedAt, recordedNow = saved, saved.Version, now.Format(time.RFC3339), true
+	}
+
 	res, aerr := orch.ArchiveLinkedInCampaign(ctx, p.ProjectID, existing.Platform, existing)
 	if aerr != nil {
 		var unconfirmed interface{ Unconfirmed() bool }
 		if errors.As(aerr, &unconfirmed) && unconfirmed.Unconfirmed() {
-			slog.WarnContext(ctx, "linkedin campaign archive is UNCONFIRMED (the platform may or may not reflect it)", append(logFields, "error", safeErrSummary(aerr))...)
+			slog.WarnContext(ctx, "linkedin campaign archive is UNCONFIRMED (the platform may or may not reflect it); the record stays", append(logFields, "error", safeErrSummary(aerr))...)
 			releaseNow = false
 			campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
 			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "archiving the campaign on LinkedIn is UNCONFIRMED — it may or may not be archived; check it in Campaign Manager before retrying (a retry finds it archived and sends nothing)"}
+		}
+		if recordedNow {
+			s.withdrawLinkedInArchiveRecord(ctx, campaignRepo, existing, curVersion, lockToken, logFields)
 		}
 		return nil, s.classifyLinkedInArchiveError(ctx, p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, aerr, logFields)
 	}
@@ -138,36 +172,14 @@ func (s *BriefService) ArchiveLinkedinCampaign(ctx context.Context, p *briefs.Ar
 		campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
 		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "archiving the campaign on LinkedIn is UNCONFIRMED; check it in Campaign Manager before retrying"}
 	}
-
-	curVersion := version
-	archivedAt := model.LinkedInArchivedAt(existing.Result)
-	if res.Outcome == model.MetaAdSetApplied || archivedAt == "" {
-		now := archiveNow()
-		updated, rerr := model.WithLinkedInArchivedAt(existing.Result, now)
-		if rerr != nil {
-			slog.ErrorContext(ctx, "linkedin campaign archived but its record could not be built", append(logFields, "error", rerr)...)
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign IS archived on LinkedIn, but recording that on the campaign failed; do not retry the archive — read the campaign for a fresh ETag"}
-		}
-		row := *existing
-		row.Result = updated
-		row.UpdatedBy = attributedActor(ctx, "archive linkedin campaign")
-		pctx, cancel := persistCtxFor(ctx)
-		saved, uerr := campaignRepo.ReplaceCampaign(pctx, &row, version, lockToken, s.campaignIndexPayload(indexer.ActionUpdated))
-		cancel()
-		if uerr != nil {
-			slog.ErrorContext(ctx, "linkedin campaign archived on the platform but recording it on the campaign row failed (platform/DB diverged)", append(logFields, "error", uerr)...)
-			if errors.Is(uerr, domain.ErrPreconditionFailed) || errors.Is(uerr, domain.ErrNotFound) {
-				return nil, &briefs.ConflictError{Code: "409", Message: "the campaign IS archived on LinkedIn, but this campaign was modified or deleted by another request meanwhile, so the archive was not recorded; repeat the call with a fresh ETag to record it (LinkedIn is not written again)"}
+	if !recordedNow {
+		if _, verr := campaignRepo.VerifyClaimedVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version, lockToken); verr != nil {
+			slog.ErrorContext(ctx, "linkedin campaign archived, but the campaign row could not be verified at the claimed version", append(logFields, "error", verr)...)
+			if errors.Is(verr, domain.ErrPreconditionFailed) || errors.Is(verr, domain.ErrNotFound) {
+				return nil, &briefs.ConflictError{Code: "409", Message: "the campaign is archived on LinkedIn, but this campaign was modified meanwhile; read it for a fresh ETag"}
 			}
-			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign IS archived on LinkedIn, but recording that on the campaign failed (or is unknown); read the campaign for a fresh ETag and repeat the call to record it (LinkedIn is not written again)"}
+			return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign is archived on LinkedIn, but verifying the campaign failed; read it for a fresh ETag and repeat the call (LinkedIn is not written again)"}
 		}
-		curVersion, archivedAt = saved.Version, now.Format(time.RFC3339)
-	} else if _, verr := campaignRepo.VerifyClaimedVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version, lockToken); verr != nil {
-		slog.ErrorContext(ctx, "linkedin campaign already archived, but the campaign row could not be verified at the claimed version", append(logFields, "error", verr)...)
-		if errors.Is(verr, domain.ErrPreconditionFailed) || errors.Is(verr, domain.ErrNotFound) {
-			return nil, &briefs.ConflictError{Code: "409", Message: "the campaign is archived on LinkedIn, but this campaign was modified meanwhile; read it for a fresh ETag"}
-		}
-		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign is archived on LinkedIn, but verifying the campaign failed; read it for a fresh ETag and repeat the call (LinkedIn is not written again)"}
 	}
 	slog.InfoContext(ctx, "linkedin campaign archived", append(logFields, "outcome", res.Outcome, "previous_status", res.PreviousStatus)...)
 	return &briefs.LinkedinCampaignArchive{
@@ -177,6 +189,20 @@ func (s *BriefService) ArchiveLinkedinCampaign(ctx context.Context, p *briefs.Ar
 		ArchivedAt:     archivedAt,
 		Etag:           optStr(briefETag(curVersion)),
 	}, nil
+}
+
+// withdrawLinkedInArchiveRecord removes the record written before an archive that definitely did
+// not happen. A failure is logged and the record left: it only makes the next resume read LinkedIn
+// first, which is safe.
+func (s *BriefService) withdrawLinkedInArchiveRecord(ctx context.Context, campaignRepo domain.CampaignRepository, c *model.Campaign, version int64, lockToken domain.CampaignLockToken, logFields []any) {
+	row := *c
+	row.Result = model.WithoutLinkedInArchivedAt(c.Result)
+	row.UpdatedBy = attributedActor(ctx, "archive linkedin campaign")
+	pctx, cancel := persistCtxFor(ctx)
+	defer cancel()
+	if _, err := campaignRepo.ReplaceCampaign(pctx, &row, version, lockToken, s.campaignIndexPayload(indexer.ActionUpdated)); err != nil {
+		slog.WarnContext(ctx, "linkedin campaign archive refused, but withdrawing its record failed; a resume will read LinkedIn first", append(logFields, "error", err)...)
+	}
 }
 
 // classifyLinkedInArchiveError maps an archive failure that wrote nothing. Its own sentinels come
@@ -204,7 +230,9 @@ func (s *BriefService) classifyLinkedInArchiveError(ctx context.Context, project
 	case errors.Is(aerr, domain.ErrConnectionAbsent):
 		return &briefs.NotFoundError{Code: "404", Message: "this project has no LinkedIn connection; connect LinkedIn before archiving its campaigns"}
 	}
-	mapped := s.classifyLinkedInCreativeError(ctx, linkedInCreativeLeverNoun, projectID, briefID, campaignID, platform, aerr)
+	noun := linkedInCreativeLeverNoun
+	noun.op = opArchiveLinkedInCampaign
+	mapped := s.classifyLinkedInCreativeError(ctx, noun, projectID, briefID, campaignID, platform, aerr)
 	var unav *briefs.ConnServiceUnavailableError
 	if errors.As(mapped, &unav) {
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign could not be archived; nothing was changed on LinkedIn"}
