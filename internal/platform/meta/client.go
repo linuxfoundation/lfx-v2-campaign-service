@@ -2938,7 +2938,9 @@ type CampaignInput struct {
 	// special_ad_categories and special_ad_category_country. No category sends the empty list, as
 	// before. No countries declares the targeted ones. With a category, targeting Meta does not
 	// allow for it is refused before the first write (CheckSpecialAdCategoryTargeting).
-	SpecialAdCategories        []string
+	SpecialAdCategories []string
+	// SpecialAdCategoryCountries are the countries the category is declared for; empty means the
+	// targeted ones.
 	SpecialAdCategoryCountries []string
 	// BrandSafety is the ad set's brand_safety_content_filter_levels and
 	// excluded_publisher_list_ids (metaConfig.brandSafety, #835), sent in its targeting spec. Nil

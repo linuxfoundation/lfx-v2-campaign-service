@@ -125,7 +125,9 @@ type metaConfig struct {
 	// declared for (empty declares the targeted ones). A category restricts Targeting. Refused while
 	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true" (checkMetaSpecialAdCategories). Null, empty
 	// or absent sends no category.
-	SpecialAdCategories        []string `json:"specialAdCategories,omitempty"`
+	SpecialAdCategories []string `json:"specialAdCategories,omitempty"`
+	// SpecialAdCategoryCountries are the countries the category is declared for; empty means the
+	// targeted ones.
 	SpecialAdCategoryCountries []string `json:"specialAdCategoryCountries,omitempty"`
 	// BrandSafety is the ad set's brand-safety content filter levels and excluded Publisher Block
 	// Lists (#835), sent in its targeting spec; meta.NormalizeBrandSafety's rules. Refused while
