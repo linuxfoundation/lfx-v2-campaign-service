@@ -3201,7 +3201,10 @@ negativeKeywords?:              — OPTIONAL Search keyword EXCLUSIONS, attached
                                   in both. An empty text or unsupported matchType fails the job BEFORE
                                   any Google Ads request is made.
 
-                                  SEARCH ONLY, and REFUSED rather than ignored on every other
+                                  SEARCH, and `performance-max` while the deployment sets
+                                  GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED to exactly "true" (C7,
+                                  #999; otherwise a PMax create naming them is refused before any
+                                  request). REFUSED rather than ignored on every other
                                   `channel`, as `keywords` now is (and `audienceSegments` everywhere
                                   but `display`). An
                                   exclusion exists to STOP spend, so dropping it quietly would leave

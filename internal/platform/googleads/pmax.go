@@ -504,6 +504,21 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		res.Steps = steps
 	}
 
+	// Step 4a: campaign-level negative keywords (C7), in one atomic campaignCriteria:mutate,
+	// the Search cascade's request. After the criteria and BEFORE the asset group, for the
+	// reason Step 4b gives: a failure leaves no group, and the error says so. Absent, nothing
+	// is sent, so every create that predates C7 keeps its payload.
+	if len(pf.negativeKeywords) > 0 {
+		negIDs, negErr := c.createPerformanceMaxNegativeKeywords(ctx, campaignResource, campaignID, pf.negativeKeywords)
+		if negErr != nil {
+			// %w keeps the chain, so IsOutcomeUnconfirmed still reads an ambiguous outcome.
+			return res, fmt.Errorf("%w; the Performance Max asset group was NOT attempted (campaign %s has no asset group)", negErr, campaignID)
+		}
+		res.NegativeKeywordCriteriaIDs = negIDs
+		steps = append(steps, fmt.Sprintf("Negative keywords applied: %d campaign-level exclusions", len(negIDs)))
+		res.Steps = steps
+	}
+
 	// Step 4b: sitelinks, callouts and structured snippets, linked at the CAMPAIGN level
 	// by the same two mutates and the same step sentence the Search cascade uses (#461);
 	// the preflight has already refused every other extension type on this channel.

@@ -3486,6 +3486,19 @@ over 80 characters refused with `stringLengthError` `TOO_LONG`, several themes i
 one audience per group (`ONE_AUDIENCE_ALLOWED_PER_ASSET_GROUP`), and themes with one
 audience in the same request.
 
+### Negative keywords at create (C7, #999)
+
+`CampaignInput.NegativeKeywords` is accepted on Performance Max as well as Search
+(`preflightCampaignKind`; Demand Gen, Video and Display still refuse it), with the same
+`validateNegativeKeywords` rules. `CreatePerformanceMaxCampaign` attaches them at Step 4a,
+after the campaign criteria and before the extensions and the asset group, through
+`createPerformanceMaxNegativeKeywords`: the Search request (`mutateCampaignNegativeKeywords`,
+one atomic `campaignCriteria:mutate`) with a failure sentence that names no positive keywords.
+A failure returns the PAUSED campaign and says the asset group was not attempted. Absent, nothing
+is sent. The dispatcher refuses the list on `performance-max` unless
+`GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` is exactly `"true"`; Search is outside that gate.
+Shared negative keyword lists stay Search only. The shape is not yet probed on PMax.
+
 
 ## Video (YouTube) campaign creation (LFXV2-2665)
 
