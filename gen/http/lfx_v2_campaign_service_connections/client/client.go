@@ -310,6 +310,10 @@ type Client struct {
 	// the forecast-linkedin-ads-audience endpoint.
 	ForecastLinkedinAdsAudienceDoer goahttp.Doer
 
+	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
+	// the create-linkedin-ads-lead-form endpoint.
+	CreateLinkedinAdsLeadFormDoer goahttp.Doer
+
 	// GetMicrosoftAdsKeywords Doer is the HTTP client used to make requests to the
 	// get-microsoft-ads-keywords endpoint.
 	GetMicrosoftAdsKeywordsDoer goahttp.Doer
@@ -508,6 +512,7 @@ func NewClient(
 		GetLinkedinAdsCreateAccountDoer:             doer,
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
 		ForecastLinkedinAdsAudienceDoer:             doer,
+		CreateLinkedinAdsLeadFormDoer:               doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
 		GetMicrosoftAdsAudienceDoer:                 doer,
 		GetRedditAdsAudienceDoer:                    doer,
@@ -2313,6 +2318,31 @@ func (c *Client) ForecastLinkedinAdsAudience() goa.Endpoint {
 		resp, err := c.ForecastLinkedinAdsAudienceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateLinkedinAdsLeadForm returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// create-linkedin-ads-lead-form server.
+func (c *Client) CreateLinkedinAdsLeadForm() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateLinkedinAdsLeadFormRequest(c.encoder)
+		decodeResponse = DecodeCreateLinkedinAdsLeadFormResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateLinkedinAdsLeadFormRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateLinkedinAdsLeadFormDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
 		}
 		return decodeResponse(resp)
 	}

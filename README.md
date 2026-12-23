@@ -1502,6 +1502,16 @@ openssl rand -base64 32
   it; otherwise the PUT answers 400 before Google is contacted. The GET is not
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_LOCATION_UPDATE_ENABLED.value`).
+- `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn Lead Gen Form create
+  `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn
+  `POST /rest/leadForms`, `rw_ads`): a DRAFT form on the ad account a LinkedIn
+  create uses, whose id then goes into `linkedInConfig.leadGenForm`. A privacy
+  policy link is required and every field is checked against LinkedIn's
+  documented limits before anything is sent. Gated on `global_marketing_ops`
+  at the gateway (`marketing-ops-write-api`) and in the service. Only the exact
+  value `true` enables it; anything else answers 400 before the body is read.
+  Not yet exercised live. The chart sets it to `"false"`.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

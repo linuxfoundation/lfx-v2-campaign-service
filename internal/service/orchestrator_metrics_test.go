@@ -23,6 +23,7 @@ import (
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -465,6 +466,13 @@ func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string
 		return nil, true, d.err
 	}
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) CreateLinkedInLeadForm(context.Context, string, model.Provider, linkedin.LeadFormDraft) (*model.LinkedInLeadFormCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInLeadFormCreated{Form: model.LinkedInLeadForm{ID: "1"}}, true, nil
 }
 
 func (d upstreamCapableDispatcher) ForecastLinkedInAudience(context.Context, string, model.Provider, model.LinkedInAudienceForecastQuery) (*model.LinkedInAudienceForecast, bool, error) {
@@ -1117,6 +1125,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListLinkedInLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadLinkedInLeadForms(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "create linkedin lead form",
+			op:   opCreateLinkedInLeadForm,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateLinkedInLeadForm(ctx, "p1", platform, linkedin.LeadFormDraft{})
 				return err
 			},
 		},

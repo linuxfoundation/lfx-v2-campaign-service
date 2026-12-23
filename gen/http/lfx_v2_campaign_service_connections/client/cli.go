@@ -2966,6 +2966,130 @@ func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsFore
 	return v, nil
 }
 
+// BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
+// lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
+// from CLI flags.
+func BuildCreateLinkedinAdsLeadFormPayload(lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBody *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormProjectID *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBearerToken *string) (*lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload, error) {
+	var err error
+	var body CreateLinkedinAdsLeadFormRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"consents\": [\n         {\n            \"required\": false,\n            \"text\": \"Email me about KubeCon + CloudNativeCon\"\n         },\n         {\n            \"required\": false,\n            \"text\": \"Email me about KubeCon + CloudNativeCon\"\n         },\n         {\n            \"required\": false,\n            \"text\": \"Email me about KubeCon + CloudNativeCon\"\n         }\n      ],\n      \"description\": \"One email when the call for proposals opens.\",\n      \"headline\": \"Hear when the KubeCon CFP opens\",\n      \"hidden_fields\": [\n         {\n            \"name\": \"utm_campaign\",\n            \"value\": \"{{CAMPAIGN_NAME}}\"\n         },\n         {\n            \"name\": \"utm_campaign\",\n            \"value\": \"{{CAMPAIGN_NAME}}\"\n         },\n         {\n            \"name\": \"utm_campaign\",\n            \"value\": \"{{CAMPAIGN_NAME}}\"\n         }\n      ],\n      \"legal_disclaimer\": \"You can unsubscribe at any time.\",\n      \"locale\": \"en_US\",\n      \"name\": \"KubeCon NA CFP interest\",\n      \"privacy_policy_url\": \"https://www.linuxfoundation.org/legal/privacy-policy\",\n      \"questions\": [\n         {\n            \"max_response_length\": 300,\n            \"options\": [\n               \"Yes\",\n               \"No\"\n            ],\n            \"predefined_field\": \"EMAIL\",\n            \"question\": \"Work email\",\n            \"response_required\": true,\n            \"type\": \"text\"\n         },\n         {\n            \"max_response_length\": 300,\n            \"options\": [\n               \"Yes\",\n               \"No\"\n            ],\n            \"predefined_field\": \"EMAIL\",\n            \"question\": \"Work email\",\n            \"response_required\": true,\n            \"type\": \"text\"\n         }\n      ],\n      \"thank_you\": {\n         \"call_to_action\": \"VISIT_COMPANY_WEBSITE\",\n         \"landing_page_url\": \"https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/\",\n         \"message\": \"Thanks! We\\'ll be in touch.\"\n      }\n   }'")
+		}
+		if body.Questions == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
+		}
+		if body.Locale != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.locale", *body.Locale, "^[a-z]{2}_[A-Z]{2}$"))
+		}
+		if len(body.Consents) > 5 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.consents", body.Consents, len(body.Consents), 5, false))
+		}
+		if len(body.Questions) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 1, true))
+		}
+		if len(body.Questions) > 12 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 12, false))
+		}
+		for _, e := range body.Questions {
+			if e != nil {
+				if err2 := validateLinkedinAdsLeadFormQuestionRequestBody(e, "body.questions[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if len(body.HiddenFields) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.hidden_fields", body.HiddenFields, len(body.HiddenFields), 20, false))
+		}
+		if body.ThankYou != nil {
+			if err2 := validateLinkedinAdsLeadFormThankYouRequestBody(body.ThankYou, "body.thank_you"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormProjectID
+	}
+	var accountID *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID != nil {
+			accountID = lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID
+			err = goa.MergeErrors(err, goa.ValidatePattern("account_id", *lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID, "^[0-9]+$"))
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID) > 64 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("account_id", *lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID), 64, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload{
+		Name:             body.Name,
+		Locale:           body.Locale,
+		Headline:         body.Headline,
+		Description:      body.Description,
+		PrivacyPolicyURL: body.PrivacyPolicyURL,
+		LegalDisclaimer:  body.LegalDisclaimer,
+	}
+	if body.Consents != nil {
+		v.Consents = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent, len(body.Consents))
+		for i, val := range body.Consents {
+			if val == nil {
+				v.Consents[i] = nil
+				continue
+			}
+			v.Consents[i] = marshalLinkedinAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormConsent(val)
+		}
+	}
+	if body.Questions != nil {
+		v.Questions = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion, len(body.Questions))
+		for i, val := range body.Questions {
+			if val == nil {
+				v.Questions[i] = nil
+				continue
+			}
+			v.Questions[i] = marshalLinkedinAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormQuestion(val)
+		}
+	} else {
+		v.Questions = []*lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion{}
+	}
+	if body.HiddenFields != nil {
+		v.HiddenFields = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField, len(body.HiddenFields))
+		for i, val := range body.HiddenFields {
+			if val == nil {
+				v.HiddenFields[i] = nil
+				continue
+			}
+			v.HiddenFields[i] = marshalLinkedinAdsLeadFormHiddenFieldRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormHiddenField(val)
+		}
+	}
+	if body.ThankYou != nil {
+		v.ThankYou = marshalLinkedinAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYou(body.ThankYou)
+	}
+	v.ProjectID = projectID
+	v.AccountID = accountID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetMicrosoftAdsKeywordsPayload builds the payload for the
 // lfx-v2-campaign-service-connections get-microsoft-ads-keywords endpoint from
 // CLI flags.

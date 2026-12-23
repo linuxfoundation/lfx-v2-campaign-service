@@ -215,6 +215,34 @@ type ForecastLinkedinAdsAudienceRequestBody struct {
 	BidPricing *LinkedinAdsBidPricingRequestRequestBody `form:"bid_pricing,omitempty" json:"bid_pricing,omitempty" xml:"bid_pricing,omitempty"`
 }
 
+// CreateLinkedinAdsLeadFormRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP request body.
+type CreateLinkedinAdsLeadFormRequestBody struct {
+	// The form's name in Campaign Manager: 1-256 characters after trimming (this
+	// service's cap)
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The form's language and country; omitted, en_US. A non-English form serves
+	// only campaigns in that language.
+	Locale *string `form:"locale,omitempty" json:"locale,omitempty" xml:"locale,omitempty"`
+	// The offer headline: 1-60 characters after trimming
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// The offer details: up to 160 characters
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// The privacy policy link: an https URL of up to 2,000 characters
+	PrivacyPolicyURL *string `form:"privacy_policy_url,omitempty" json:"privacy_policy_url,omitempty" xml:"privacy_policy_url,omitempty"`
+	// Custom privacy text: 1-2,000 characters
+	LegalDisclaimer *string `form:"legal_disclaimer,omitempty" json:"legal_disclaimer,omitempty" xml:"legal_disclaimer,omitempty"`
+	// Up to 5 consent checkboxes
+	Consents []*LinkedinAdsLeadFormConsentRequestBody `form:"consents,omitempty" json:"consents,omitempty" xml:"consents,omitempty"`
+	// 1-12 questions, at most 3 of them custom
+	Questions []*LinkedinAdsLeadFormQuestionRequestBody `form:"questions,omitempty" json:"questions,omitempty" xml:"questions,omitempty"`
+	// Up to 20 hidden tracking fields
+	HiddenFields []*LinkedinAdsLeadFormHiddenFieldRequestBody `form:"hidden_fields,omitempty" json:"hidden_fields,omitempty" xml:"hidden_fields,omitempty"`
+	// The message and button shown after submitting; omit for none
+	ThankYou *LinkedinAdsLeadFormThankYouRequestBody `form:"thank_you,omitempty" json:"thank_you,omitempty" xml:"thank_you,omitempty"`
+}
+
 // CreateHubspotCampaignRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service "create-hubspot-campaign"
 // endpoint HTTP request body.
@@ -1364,6 +1392,24 @@ type ForecastLinkedinAdsAudienceResponseBody struct {
 	MinimumAudience int `form:"minimum_audience" json:"minimum_audience" xml:"minimum_audience"`
 	// Present exactly when the request asked for bid_pricing
 	BidPricing *LinkedinAdsBidPricingResponseBody `form:"bid_pricing,omitempty" json:"bid_pricing,omitempty" xml:"bid_pricing,omitempty"`
+}
+
+// CreateLinkedinAdsLeadFormResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body.
+type CreateLinkedinAdsLeadFormResponseBody struct {
+	// The LinkedIn ad account the form was created on: the account a LinkedIn
+	// create for this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// The new form's numeric id, in exactly the form linkedInConfig.leadGenForm
+	// takes
+	ID string `form:"id" json:"id" xml:"id"`
+	// urn:li:adForm:{id}; linkedInConfig.leadGenForm also accepts it
+	Urn string `form:"urn" json:"urn" xml:"urn"`
+	// The form's name as sent
+	Name string `form:"name" json:"name" xml:"name"`
+	// Always DRAFT: a form is published with the campaign that uses it
+	State string `form:"state" json:"state" xml:"state"`
 }
 
 // GetMicrosoftAdsKeywordsResponseBody is the type of the
@@ -6468,6 +6514,83 @@ type ForecastLinkedinAdsAudienceUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// CreateLinkedinAdsLeadFormBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body for the
+// "BadRequest" error.
+type CreateLinkedinAdsLeadFormBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsLeadFormServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body for the
+// "ServiceUnavailable" error.
+type CreateLinkedinAdsLeadFormServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsLeadFormForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body for the
+// "Forbidden" error.
+type CreateLinkedinAdsLeadFormForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsLeadFormInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body for the
+// "InternalServerError" error.
+type CreateLinkedinAdsLeadFormInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsLeadFormNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body for the
+// "NotFound" error.
+type CreateLinkedinAdsLeadFormNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsLeadFormPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body for the
+// "PayloadTooLarge" error.
+type CreateLinkedinAdsLeadFormPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// CreateLinkedinAdsLeadFormUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "create-linkedin-ads-lead-form" endpoint HTTP response body for the
+// "Unauthorized" error.
+type CreateLinkedinAdsLeadFormUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetMicrosoftAdsKeywordsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service "get-microsoft-ads-keywords"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -10100,6 +10223,56 @@ type LinkedinAdsBidPricingRequestRequestBody struct {
 	DailyBudget *float64 `form:"daily_budget,omitempty" json:"daily_budget,omitempty" xml:"daily_budget,omitempty"`
 }
 
+// LinkedinAdsLeadFormConsentRequestBody is used to define fields on request
+// body types.
+type LinkedinAdsLeadFormConsentRequestBody struct {
+	// The checkbox text: 1-500 characters after trimming
+	Text *string `form:"text,omitempty" json:"text,omitempty" xml:"text,omitempty"`
+	// Whether the member must tick it to submit
+	Required *bool `form:"required,omitempty" json:"required,omitempty" xml:"required,omitempty"`
+}
+
+// LinkedinAdsLeadFormQuestionRequestBody is used to define fields on request
+// body types.
+type LinkedinAdsLeadFormQuestionRequestBody struct {
+	// A LinkedIn profile field LinkedIn can prefill. Give this or `type`, not
+	// both; each field at most once.
+	PredefinedField *string `form:"predefined_field,omitempty" json:"predefined_field,omitempty" xml:"predefined_field,omitempty"`
+	// A custom question: text or multiple_choice. At most 3 custom questions per
+	// form.
+	Type *string `form:"type,omitempty" json:"type,omitempty" xml:"type,omitempty"`
+	// The prompt shown to the member: 1-100 characters after trimming
+	Question *string `form:"question,omitempty" json:"question,omitempty" xml:"question,omitempty"`
+	// multiple_choice only: 2-15 distinct options of 1-100 characters
+	Options []string `form:"options,omitempty" json:"options,omitempty" xml:"options,omitempty"`
+	// Text questions only: the longest answer accepted, 1-300 (LinkedIn's default
+	// is 300)
+	MaxResponseLength *int `form:"max_response_length,omitempty" json:"max_response_length,omitempty" xml:"max_response_length,omitempty"`
+	// Whether an answer is required. LinkedIn's default is true.
+	ResponseRequired *bool `form:"response_required,omitempty" json:"response_required,omitempty" xml:"response_required,omitempty"`
+}
+
+// LinkedinAdsLeadFormHiddenFieldRequestBody is used to define fields on
+// request body types.
+type LinkedinAdsLeadFormHiddenFieldRequestBody struct {
+	// The field name: 1-250 characters after trimming, distinct ignoring case
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// The value: 1-2,000 characters (this service's cap), static or one of
+	// LinkedIn's {{...}} tracking parameters
+	Value *string `form:"value,omitempty" json:"value,omitempty" xml:"value,omitempty"`
+}
+
+// LinkedinAdsLeadFormThankYouRequestBody is used to define fields on request
+// body types.
+type LinkedinAdsLeadFormThankYouRequestBody struct {
+	// The thank-you message: 1-300 characters after trimming
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Where the button goes: an https URL of up to 2,000 characters
+	LandingPageURL *string `form:"landing_page_url,omitempty" json:"landing_page_url,omitempty" xml:"landing_page_url,omitempty"`
+	// The button label; omitted, VISIT_COMPANY_WEBSITE
+	CallToAction *string `form:"call_to_action,omitempty" json:"call_to_action,omitempty" xml:"call_to_action,omitempty"`
+}
+
 // NewCreateGoogleAdsResponseBody builds the HTTP response body from the result
 // of the "create-google-ads" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -11259,6 +11432,20 @@ func NewForecastLinkedinAdsAudienceResponseBody(res *lfxv2campaignserviceconnect
 	}
 	if res.BidPricing != nil {
 		body.BidPricing = marshalLfxv2campaignserviceconnectionsLinkedinAdsBidPricingToLinkedinAdsBidPricingResponseBody(res.BidPricing)
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsLeadFormResponseBody builds the HTTP response body from
+// the result of the "create-linkedin-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormResponseBody(res *lfxv2campaignserviceconnections.LinkedinAdsLeadFormCreated) *CreateLinkedinAdsLeadFormResponseBody {
+	body := &CreateLinkedinAdsLeadFormResponseBody{
+		AccountID: res.AccountID,
+		ID:        res.ID,
+		Urn:       res.Urn,
+		Name:      res.Name,
+		State:     res.State,
 	}
 	return body
 }
@@ -17056,6 +17243,83 @@ func NewForecastLinkedinAdsAudienceUnauthorizedResponseBody(res *lfxv2campaignse
 	return body
 }
 
+// NewCreateLinkedinAdsLeadFormBadRequestResponseBody builds the HTTP response
+// body from the result of the "create-linkedin-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *CreateLinkedinAdsLeadFormBadRequestResponseBody {
+	body := &CreateLinkedinAdsLeadFormBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsLeadFormServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-lead-form"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *CreateLinkedinAdsLeadFormServiceUnavailableResponseBody {
+	body := &CreateLinkedinAdsLeadFormServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsLeadFormForbiddenResponseBody builds the HTTP response
+// body from the result of the "create-linkedin-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *CreateLinkedinAdsLeadFormForbiddenResponseBody {
+	body := &CreateLinkedinAdsLeadFormForbiddenResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsLeadFormInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-lead-form"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *CreateLinkedinAdsLeadFormInternalServerErrorResponseBody {
+	body := &CreateLinkedinAdsLeadFormInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsLeadFormNotFoundResponseBody builds the HTTP response
+// body from the result of the "create-linkedin-ads-lead-form" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *CreateLinkedinAdsLeadFormNotFoundResponseBody {
+	body := &CreateLinkedinAdsLeadFormNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsLeadFormPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-lead-form"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *CreateLinkedinAdsLeadFormPayloadTooLargeResponseBody {
+	body := &CreateLinkedinAdsLeadFormPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewCreateLinkedinAdsLeadFormUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "create-linkedin-ads-lead-form"
+// endpoint of the "lfx-v2-campaign-service-connections" service.
+func NewCreateLinkedinAdsLeadFormUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *CreateLinkedinAdsLeadFormUnauthorizedResponseBody {
+	body := &CreateLinkedinAdsLeadFormUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetMicrosoftAdsKeywordsBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-microsoft-ads-keywords" endpoint of the
 // "lfx-v2-campaign-service-connections" service.
@@ -19739,6 +20003,56 @@ func NewForecastLinkedinAdsAudiencePayload(body *ForecastLinkedinAdsAudienceRequ
 	return v
 }
 
+// NewCreateLinkedinAdsLeadFormPayload builds a
+// lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form
+// endpoint payload.
+func NewCreateLinkedinAdsLeadFormPayload(body *CreateLinkedinAdsLeadFormRequestBody, projectID string, accountID *string, bearerToken *string) *lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload {
+	v := &lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload{
+		Name:             *body.Name,
+		Locale:           body.Locale,
+		Headline:         *body.Headline,
+		Description:      body.Description,
+		PrivacyPolicyURL: *body.PrivacyPolicyURL,
+		LegalDisclaimer:  body.LegalDisclaimer,
+	}
+	if body.Consents != nil {
+		v.Consents = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent, len(body.Consents))
+		for i, val := range body.Consents {
+			if val == nil {
+				v.Consents[i] = nil
+				continue
+			}
+			v.Consents[i] = unmarshalLinkedinAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormConsent(val)
+		}
+	}
+	v.Questions = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion, len(body.Questions))
+	for i, val := range body.Questions {
+		if val == nil {
+			v.Questions[i] = nil
+			continue
+		}
+		v.Questions[i] = unmarshalLinkedinAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormQuestion(val)
+	}
+	if body.HiddenFields != nil {
+		v.HiddenFields = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField, len(body.HiddenFields))
+		for i, val := range body.HiddenFields {
+			if val == nil {
+				v.HiddenFields[i] = nil
+				continue
+			}
+			v.HiddenFields[i] = unmarshalLinkedinAdsLeadFormHiddenFieldRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormHiddenField(val)
+		}
+	}
+	if body.ThankYou != nil {
+		v.ThankYou = unmarshalLinkedinAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYou(body.ThankYou)
+	}
+	v.ProjectID = projectID
+	v.AccountID = accountID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewGetMicrosoftAdsKeywordsPayload builds a
 // lfx-v2-campaign-service-connections service get-microsoft-ads-keywords
 // endpoint payload.
@@ -20498,6 +20812,65 @@ func ValidateForecastLinkedinAdsAudienceRequestBody(body *ForecastLinkedinAdsAud
 	return
 }
 
+// ValidateCreateLinkedinAdsLeadFormRequestBody runs the validations defined on
+// CreateLinkedinAdsLeadFormRequestBody
+func ValidateCreateLinkedinAdsLeadFormRequestBody(body *CreateLinkedinAdsLeadFormRequestBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if body.PrivacyPolicyURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("privacy_policy_url", "body"))
+	}
+	if body.Questions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
+	}
+	if body.Locale != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.locale", *body.Locale, "^[a-z]{2}_[A-Z]{2}$"))
+	}
+	if len(body.Consents) > 5 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.consents", body.Consents, len(body.Consents), 5, false))
+	}
+	for _, e := range body.Consents {
+		if e != nil {
+			if err2 := validateLinkedinAdsLeadFormConsentRequestBody(e, "body.consents[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(body.Questions) < 1 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 1, true))
+	}
+	if len(body.Questions) > 12 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 12, false))
+	}
+	for _, e := range body.Questions {
+		if e != nil {
+			if err2 := validateLinkedinAdsLeadFormQuestionRequestBody(e, "body.questions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if len(body.HiddenFields) > 20 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.hidden_fields", body.HiddenFields, len(body.HiddenFields), 20, false))
+	}
+	for _, e := range body.HiddenFields {
+		if e != nil {
+			if err2 := validateLinkedinAdsLeadFormHiddenFieldRequestBody(e, "body.hidden_fields[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	if body.ThankYou != nil {
+		if err2 := validateLinkedinAdsLeadFormThankYouRequestBody(body.ThankYou, "body.thank_you"); err2 != nil {
+			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
 // ValidateCreateHubspotCampaignRequestBody runs the validations defined on
 // CreateHubspotCampaignRequestBody
 func ValidateCreateHubspotCampaignRequestBody(body *CreateHubspotCampaignRequestBody) (err error) {
@@ -21098,6 +21471,146 @@ func validateLinkedinAdsBidPricingRequestRequestBody(body *LinkedinAdsBidPricing
 	if body.BiddingStrategy != nil {
 		if !(*body.BiddingStrategy == "automatic" || *body.BiddingStrategy == "manual") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".bidding_strategy", *body.BiddingStrategy, []any{"automatic", "manual"}))
+		}
+	}
+	return
+}
+
+// ValidateLinkedinAdsLeadFormConsentRequestBody runs the validations defined
+// on linkedin-ads-lead-form-consent
+func ValidateLinkedinAdsLeadFormConsentRequestBody(body *LinkedinAdsLeadFormConsentRequestBody) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", "body"))
+	}
+	return
+}
+
+// validateLinkedinAdsLeadFormConsentRequestBody checks
+// linkedin-ads-lead-form-consent and reports errors using the path supplied by
+// its caller
+func validateLinkedinAdsLeadFormConsentRequestBody(body *LinkedinAdsLeadFormConsentRequestBody, path string) (err error) {
+	if body.Text == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("text", path))
+	}
+	return
+}
+
+// ValidateLinkedinAdsLeadFormQuestionRequestBody runs the validations defined
+// on linkedin-ads-lead-form-question
+func ValidateLinkedinAdsLeadFormQuestionRequestBody(body *LinkedinAdsLeadFormQuestionRequestBody) (err error) {
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", "body"))
+	}
+	if body.PredefinedField != nil {
+		if !(*body.PredefinedField == "FIRST_NAME" || *body.PredefinedField == "LAST_NAME" || *body.PredefinedField == "PHONE_NUMBER" || *body.PredefinedField == "EMAIL" || *body.PredefinedField == "CITY" || *body.PredefinedField == "STATE" || *body.PredefinedField == "COUNTRY" || *body.PredefinedField == "ZIP_CODE" || *body.PredefinedField == "JOB_TITLE" || *body.PredefinedField == "JOB_FUNCTION" || *body.PredefinedField == "SENIORITY" || *body.PredefinedField == "COMPANY_NAME" || *body.PredefinedField == "COMPANY_SIZE" || *body.PredefinedField == "INDUSTRY" || *body.PredefinedField == "DEGREE" || *body.PredefinedField == "FIELD_OF_STUDY" || *body.PredefinedField == "SCHOOL" || *body.PredefinedField == "START_DATE" || *body.PredefinedField == "GRADUATION_DATE" || *body.PredefinedField == "GENDER" || *body.PredefinedField == "WORK_EMAIL" || *body.PredefinedField == "LINKEDIN_PROFILE_LINK" || *body.PredefinedField == "WORK_PHONE_NUMBER") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.predefined_field", *body.PredefinedField, []any{"FIRST_NAME", "LAST_NAME", "PHONE_NUMBER", "EMAIL", "CITY", "STATE", "COUNTRY", "ZIP_CODE", "JOB_TITLE", "JOB_FUNCTION", "SENIORITY", "COMPANY_NAME", "COMPANY_SIZE", "INDUSTRY", "DEGREE", "FIELD_OF_STUDY", "SCHOOL", "START_DATE", "GRADUATION_DATE", "GENDER", "WORK_EMAIL", "LINKEDIN_PROFILE_LINK", "WORK_PHONE_NUMBER"}))
+		}
+	}
+	if body.Type != nil {
+		if !(*body.Type == "text" || *body.Type == "multiple_choice") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"text", "multiple_choice"}))
+		}
+	}
+	if len(body.Options) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError("body.options", body.Options, len(body.Options), 15, false))
+	}
+	if body.MaxResponseLength != nil {
+		if *body.MaxResponseLength < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_response_length", *body.MaxResponseLength, 1, true))
+		}
+		if *body.MaxResponseLength > 300 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.max_response_length", *body.MaxResponseLength, 300, false))
+		}
+	}
+	return
+}
+
+// validateLinkedinAdsLeadFormQuestionRequestBody checks
+// linkedin-ads-lead-form-question and reports errors using the path supplied
+// by its caller
+func validateLinkedinAdsLeadFormQuestionRequestBody(body *LinkedinAdsLeadFormQuestionRequestBody, path string) (err error) {
+	if body.Question == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("question", path))
+	}
+	if body.PredefinedField != nil {
+		if !(*body.PredefinedField == "FIRST_NAME" || *body.PredefinedField == "LAST_NAME" || *body.PredefinedField == "PHONE_NUMBER" || *body.PredefinedField == "EMAIL" || *body.PredefinedField == "CITY" || *body.PredefinedField == "STATE" || *body.PredefinedField == "COUNTRY" || *body.PredefinedField == "ZIP_CODE" || *body.PredefinedField == "JOB_TITLE" || *body.PredefinedField == "JOB_FUNCTION" || *body.PredefinedField == "SENIORITY" || *body.PredefinedField == "COMPANY_NAME" || *body.PredefinedField == "COMPANY_SIZE" || *body.PredefinedField == "INDUSTRY" || *body.PredefinedField == "DEGREE" || *body.PredefinedField == "FIELD_OF_STUDY" || *body.PredefinedField == "SCHOOL" || *body.PredefinedField == "START_DATE" || *body.PredefinedField == "GRADUATION_DATE" || *body.PredefinedField == "GENDER" || *body.PredefinedField == "WORK_EMAIL" || *body.PredefinedField == "LINKEDIN_PROFILE_LINK" || *body.PredefinedField == "WORK_PHONE_NUMBER") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".predefined_field", *body.PredefinedField, []any{"FIRST_NAME", "LAST_NAME", "PHONE_NUMBER", "EMAIL", "CITY", "STATE", "COUNTRY", "ZIP_CODE", "JOB_TITLE", "JOB_FUNCTION", "SENIORITY", "COMPANY_NAME", "COMPANY_SIZE", "INDUSTRY", "DEGREE", "FIELD_OF_STUDY", "SCHOOL", "START_DATE", "GRADUATION_DATE", "GENDER", "WORK_EMAIL", "LINKEDIN_PROFILE_LINK", "WORK_PHONE_NUMBER"}))
+		}
+	}
+	if body.Type != nil {
+		if !(*body.Type == "text" || *body.Type == "multiple_choice") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".type", *body.Type, []any{"text", "multiple_choice"}))
+		}
+	}
+	if len(body.Options) > 15 {
+		err = goa.MergeErrors(err, goa.InvalidLengthError(path+".options", body.Options, len(body.Options), 15, false))
+	}
+	if body.MaxResponseLength != nil {
+		if *body.MaxResponseLength < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".max_response_length", *body.MaxResponseLength, 1, true))
+		}
+		if *body.MaxResponseLength > 300 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".max_response_length", *body.MaxResponseLength, 300, false))
+		}
+	}
+	return
+}
+
+// ValidateLinkedinAdsLeadFormHiddenFieldRequestBody runs the validations
+// defined on linkedin-ads-lead-form-hidden-field
+func ValidateLinkedinAdsLeadFormHiddenFieldRequestBody(body *LinkedinAdsLeadFormHiddenFieldRequestBody) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", "body"))
+	}
+	return
+}
+
+// validateLinkedinAdsLeadFormHiddenFieldRequestBody checks
+// linkedin-ads-lead-form-hidden-field and reports errors using the path
+// supplied by its caller
+func validateLinkedinAdsLeadFormHiddenFieldRequestBody(body *LinkedinAdsLeadFormHiddenFieldRequestBody, path string) (err error) {
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Value == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("value", path))
+	}
+	return
+}
+
+// ValidateLinkedinAdsLeadFormThankYouRequestBody runs the validations defined
+// on linkedin-ads-lead-form-thank-you
+func ValidateLinkedinAdsLeadFormThankYouRequestBody(body *LinkedinAdsLeadFormThankYouRequestBody) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.LandingPageURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("landing_page_url", "body"))
+	}
+	if body.CallToAction != nil {
+		if !(*body.CallToAction == "VISIT_COMPANY_WEBSITE" || *body.CallToAction == "LEARN_MORE" || *body.CallToAction == "VIEW_NOW" || *body.CallToAction == "TRY_NOW") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.call_to_action", *body.CallToAction, []any{"VISIT_COMPANY_WEBSITE", "LEARN_MORE", "VIEW_NOW", "TRY_NOW"}))
+		}
+	}
+	return
+}
+
+// validateLinkedinAdsLeadFormThankYouRequestBody checks
+// linkedin-ads-lead-form-thank-you and reports errors using the path supplied
+// by its caller
+func validateLinkedinAdsLeadFormThankYouRequestBody(body *LinkedinAdsLeadFormThankYouRequestBody, path string) (err error) {
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", path))
+	}
+	if body.LandingPageURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("landing_page_url", path))
+	}
+	if body.CallToAction != nil {
+		if !(*body.CallToAction == "VISIT_COMPANY_WEBSITE" || *body.CallToAction == "LEARN_MORE" || *body.CallToAction == "VIEW_NOW" || *body.CallToAction == "TRY_NOW") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".call_to_action", *body.CallToAction, []any{"VISIT_COMPANY_WEBSITE", "LEARN_MORE", "VIEW_NOW", "TRY_NOW"}))
 		}
 	}
 	return
