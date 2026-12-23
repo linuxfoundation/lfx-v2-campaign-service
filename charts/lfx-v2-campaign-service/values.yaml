@@ -1412,6 +1412,14 @@ app:
     GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to googleAdsConfig.performanceMaxUrlExclusions on a
+    # Performance Max create with final URL expansion on (C11, #1085), sent as
+    # negative WEBPAGE campaign criteria. Off until a validateOnly probe accepts
+    # it; while off, a create naming them is refused before anything upstream
+    # exists. Any value other than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads demographic inputs not yet
     # exercised by a live (persisted) create: googleAdsConfig.observedDemographics
     # (#497), displayDemographics (#499) and demandGenDemographics (#498: its create

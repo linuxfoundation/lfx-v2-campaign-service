@@ -40,16 +40,18 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		ExcludedContentLabels json.RawMessage `json:"excludedContentLabels"`
 		CombinedAudiences     json.RawMessage `json:"combinedAudiences"`
 		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
+		// C11 (#1085): Performance Max URL exclusions.
+		PMaxURLExclusions json.RawMessage `json:"performanceMaxUrlExclusions"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
 	// A gated list that is not a JSON array at all (a string, an object, a number) is the wrong
 	// shape whatever the gate says, and Dispatch's decode would fail it into a generic job error.
 	// Say so here, synchronously, instead of the gate's "disabled" message (#971). null is absent,
 	// as Dispatch reads it.
-	if err := googleAdsPreflightListShape("demandGenChannels", gated.DemandGenChannels); err != nil {
+	if err := googleAdsPreflightListShape("demandGenChannels", "strings", gated.DemandGenChannels); err != nil {
 		return err
 	}
-	if err := googleAdsPreflightListShape("excludedContentLabels", gated.ExcludedContentLabels); err != nil {
+	if err := googleAdsPreflightListShape("excludedContentLabels", "strings", gated.ExcludedContentLabels); err != nil {
 		return err
 	}
 	// G14: any demandGenChannels list at all, `[]` included, whatever its entries hold and on
@@ -78,6 +80,23 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 				constants.EnvGoogleAdsCombinedAudiencesEnabled, fields)
 		}
 	}
+	// C11 (#1085): a performanceMaxUrlExclusions value that is not a list is refused for its
+	// shape (#971), and any non-empty list while the gate is off, whatever its entries hold and
+	// on any channel.
+	if err := googleAdsPreflightListShape("performanceMaxUrlExclusions", urlExclusionEntries, gated.PMaxURLExclusions); err != nil {
+		return err
+	}
+	// Each entry must be an object too: a list of strings passes the list check but fails
+	// Dispatch's decode after the job exists, which this 400 is here to prevent.
+	if err := googleAdsPreflightObjectEntries("performanceMaxUrlExclusions", urlExclusionEntries, gated.PMaxURLExclusions); err != nil {
+		return err
+	}
+	var urlExclusions []json.RawMessage
+	if json.Unmarshal(gated.PMaxURLExclusions, &urlExclusions) == nil && len(urlExclusions) > 0 &&
+		!googleAdsPMaxURLExclusionsEnabled() {
+		return googleAdsCreateConfigDisabled("performanceMaxUrlExclusions is",
+			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
+	}
 	return domain.ErrPreflightNotApplicable
 }
 
@@ -85,7 +104,7 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 // googleAdsConfig list field whose raw value is not a JSON array. Absent and null pass, and so
 // does any array: its entries are left to the gate and to Dispatch. field is a fixed string,
 // never a caller value, and the value itself is never echoed.
-func googleAdsPreflightListShape(field string, raw json.RawMessage) error {
+func googleAdsPreflightListShape(field, entries string, raw json.RawMessage) error {
 	if len(raw) == 0 || isJSONNull(raw) {
 		return nil
 	}
@@ -94,7 +113,28 @@ func googleAdsPreflightListShape(field string, raw json.RawMessage) error {
 		return nil
 	}
 	return domain.WrapPreflightRefusal(fmt.Errorf(
-		"%w: google-ads: googleAdsConfig.%s must be a list of strings", domain.ErrCreateConfigInvalid, field))
+		"%w: google-ads: googleAdsConfig.%s must be a list of %s", domain.ErrCreateConfigInvalid, field, entries))
+}
+
+// urlExclusionEntries names what a performanceMaxUrlExclusions entry is, for the shape refusals.
+const urlExclusionEntries = "objects with a url and an optional match"
+
+// googleAdsPreflightObjectEntries refuses, as a 400 before any job exists, a list field any of
+// whose entries is not a JSON object. A value that is not a list is the list check's to refuse.
+// field and entries are fixed strings, never caller values, and no entry is echoed.
+func googleAdsPreflightObjectEntries(field, entries string, raw json.RawMessage) error {
+	var list []json.RawMessage
+	if json.Unmarshal(raw, &list) != nil {
+		return nil
+	}
+	for _, e := range list {
+		var obj map[string]json.RawMessage
+		if json.Unmarshal(e, &obj) != nil || obj == nil {
+			return domain.WrapPreflightRefusal(fmt.Errorf(
+				"%w: google-ads: googleAdsConfig.%s must be a list of %s", domain.ErrCreateConfigInvalid, field, entries))
+		}
+	}
+	return nil
 }
 
 // googleAdsPreflightCombinedAudiencesSet names the non-empty combinedAudiences lists in the raw
