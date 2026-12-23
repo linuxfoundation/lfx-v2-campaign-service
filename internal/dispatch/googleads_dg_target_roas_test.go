@@ -32,8 +32,8 @@ func TestGoogleAds_DGTargetROASGateOffRefuses(t *testing.T) {
 			}
 			cap.mu.Lock()
 			defer cap.mu.Unlock()
-			if len(cap.campaign) != 0 {
-				t.Error("a refused target ROAS reached the campaign create")
+			if len(cap.budget) != 0 || len(cap.campaign) != 0 {
+				t.Errorf("a refused target ROAS reached Google (budget=%q, campaign=%q); the refusal must land before the budget", cap.budget, cap.campaign)
 			}
 		})
 	}
