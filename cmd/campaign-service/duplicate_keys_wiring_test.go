@@ -200,3 +200,26 @@ func TestDuplicateKeyDecoder_WiredOnAudienceAndExploreServers(t *testing.T) {
 		}
 	}
 }
+
+// TestCreateCampaigns_TrailingByteDoesNotHideARepeat: a byte after the value, which the decode
+// ignores, neither hides the repeat (flag on: still the 400) nor changes the answer (flag off:
+// served, and logged).
+func TestCreateCampaigns_TrailingByteDoesNotHideARepeat(t *testing.T) {
+	for _, strict := range []string{"true", "false"} {
+		t.Run("strict="+strict, func(t *testing.T) {
+			t.Setenv(constants.EnvStrictJSONDuplicateKeysEnabled, strict)
+			logs := captureWarnings(t)
+			h, got := duplicateKeyChain(t)
+			rec := postJSON(h, createCampaignsRoute, repeatedLocationFacet+"!")
+			if strict == "true" && (rec.Code != http.StatusBadRequest || len(*got) != 0) {
+				t.Fatalf("status %d, calls %d; want the repeated-key 400 and no job", rec.Code, len(*got))
+			}
+			if strict == "false" && (rec.Code >= 400 || len(*got) != 1) {
+				t.Fatalf("status %d, calls %d; want served as before", rec.Code, len(*got))
+			}
+			if recs := duplicateKeyRecords(logs()); len(recs) != 1 {
+				t.Errorf("got %d warnings, want 1", len(recs))
+			}
+		})
+	}
+}

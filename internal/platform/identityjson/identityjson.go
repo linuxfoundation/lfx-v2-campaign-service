@@ -103,8 +103,8 @@ func hasDuplicateKeys(b []byte, fold func(string) string) bool {
 // A path joins object keys with "." and marks an array element with its index, so the second
 // "locationFacet" in {"campaigns":[{"config":{"locationFacet":1,"locationFacet":2}}]} is
 // "campaigns[0].config.locationFacet". A key repeated three times is reported twice. Keys are
-// returned as the caller sent them: a caller that writes one into a response or a log line must
-// bound and escape it. Malformed JSON returns nil: the caller's decode reports that.
+// written as sent only when plain (isPlainPathKey) and otherwise as "?", and a path is cut at
+// MaxPathBytes, so a path is safe to put in a log line or a response. Malformed JSON returns nil: the caller's decode reports that.
 func DuplicateKeyPaths(raw []byte, limit int) []string {
 	return duplicateKeyPaths(raw, func(k string) string { return k }, limit)
 }
@@ -187,10 +187,23 @@ func duplicateKeyPaths(b []byte, fold func(string) string, limit int) []string {
 	}
 }
 
+// MaxPathKeyBytes and MaxPathBytes bound each DuplicateKeyPaths path as it is built, so a body of
+// one huge key holding many repeats costs a few hundred bytes per path, not a copy of the key each
+// time: a key longer than MaxPathKeyBytes, or with any byte outside [A-Za-z0-9_-] (a dot included,
+// which would read as a level), is written "?", and a path that reaches MaxPathBytes ends in "...".
+const (
+	MaxPathKeyBytes = 64
+	MaxPathBytes    = 512
+)
+
 // keyPath renders the walk's position: each object's current key, each array's current index.
 func keyPath(stack []keyFrame) string {
 	var sb strings.Builder
 	for _, f := range stack {
+		if sb.Len() >= MaxPathBytes {
+			sb.WriteString("...")
+			break
+		}
 		if f.seen == nil {
 			sb.WriteString("[")
 			sb.WriteString(strconv.Itoa(f.index))
@@ -200,9 +213,28 @@ func keyPath(stack []keyFrame) string {
 		if sb.Len() > 0 {
 			sb.WriteString(".")
 		}
+		if !isPlainPathKey(f.key) {
+			sb.WriteString("?")
+			continue
+		}
 		sb.WriteString(f.key)
 	}
 	return sb.String()
+}
+
+// isPlainPathKey reports whether k is a non-empty key of at most MaxPathKeyBytes ASCII letters,
+// digits, '_' or '-', the only keys a path carries as sent.
+func isPlainPathKey(k string) bool {
+	if k == "" || len(k) > MaxPathKeyBytes {
+		return false
+	}
+	for i := 0; i < len(k); i++ {
+		c := k[i]
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' && c != '-' {
+			return false
+		}
+	}
+	return true
 }
 
 // foldKey maps a key onto the form encoding/json matches struct fields by: case-insensitive,

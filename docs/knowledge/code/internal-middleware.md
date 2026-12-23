@@ -210,15 +210,17 @@ each of its keys (#1005), so a null `objective` is refused as the create refuses
 
 `DuplicateKeyRequestDecoder` is the request decoder of the briefs, audiences and audience-builder
 servers (`cmd/campaign-service/server.go`). For a body Goa decodes as JSON (`application/json`, or
-no Content-Type) it reads the body once (within `MaxBodyBytesPerRoute`'s cap), walks it once with
-`identityjson.DuplicateKeyPaths` (exact key comparison, the walker `identityjson.Check` uses for
-`ConnectionRequestDecoder`), then decodes the same bytes as `goahttp.RequestDecoder` would. Any
+no Content-Type) it decodes the first value exactly as `goahttp.RequestDecoder` does, through a
+`TeeReader` so the body is read no further than before, then walks only that value's bytes
+(`InputOffset`) once with `identityjson.DuplicateKeyPaths` (exact key comparison, the walker `identityjson.Check` uses for
+`ConnectionRequestDecoder`). Trailing bytes the decode ignores neither hide a repeat nor are read. Any
 other body, and the creative-asset upload (`isUploadRequest`, whose pre-auth peak
 `UploadAdmissionWeightBytes` prices without a second buffer), goes to `goahttp.RequestDecoder` untouched.
 
 Phase 1 only logs: `DuplicateKeyReport` (installed with each server's `Use`) writes one warning per
 request after the handler, with `route` (`r.Pattern`), `duplicate_key_paths` (at most 20; a key
-that is longer than 64 bytes or not `[A-Za-z0-9_-]` is written `?`), `refused`, and `principal`, which the
+longer than 64 bytes or not `[A-Za-z0-9_-]` is written `?` as the path is built, and a path is cut
+at 512 bytes), `refused`, and `principal`, which the
 services' `authenticate` notes through `NoteDuplicateKeyPrincipal` because JWTAuth runs after the
 decode. Values are never logged. With `STRICT_JSON_DUPLICATE_KEYS_ENABLED` exactly `true` the
 decode returns an error naming the first path, which Goa answers as a `decode_payload` 400 before

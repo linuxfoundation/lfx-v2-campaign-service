@@ -13,8 +13,6 @@ import (
 	"mime"
 	"net/http"
 	"os"
-	"strconv"
-	"strings"
 
 	goahttp "goa.design/goa/v3/http"
 
@@ -24,11 +22,6 @@ import (
 
 // maxLoggedDuplicateKeys bounds how many repeated key paths one request logs; the walk stops there.
 const maxLoggedDuplicateKeys = 20
-
-// maxDuplicateKeySegment bounds one key of a logged or answered path. A longer key, or one with a
-// character outside [A-Za-z0-9_-], is written as "?": the path is the caller's text, and a log line
-// or a 400 must not carry an arbitrary string of it.
-const maxDuplicateKeySegment = 64
 
 // duplicateKeyWarning is the one log message of a request whose body repeats a key.
 const duplicateKeyWarning = "request body repeats a JSON key; the decoder keeps the last value"
@@ -75,77 +68,33 @@ func (d duplicateKeyDecoder) Decode(v any) error {
 	if d.r.Body == nil {
 		return io.EOF
 	}
-	// MaxBodyBytesPerRoute bounds this read, and a read error (the cap) is returned as the JSON
-	// decoder would have returned it.
-	raw, err := io.ReadAll(d.r.Body)
-	if err != nil {
+	// Decode first, exactly as goahttp.RequestDecoder does (one value, the body read no further
+	// than its decoder reads it, so a tail past the body cap is not newly a 413), keeping a copy
+	// of what was read. A decode error, the cap's included, is returned as before.
+	var seen bytes.Buffer
+	dec := json.NewDecoder(io.TeeReader(d.r.Body, &seen))
+	if err := dec.Decode(v); err != nil {
 		return err
 	}
-	if paths := identityjson.DuplicateKeyPaths(raw, maxLoggedDuplicateKeys); len(paths) > 0 {
-		for i, p := range paths {
-			paths[i] = boundKeyPath(p)
-		}
+	// Walk only the bytes of the value just decoded: a repeat in it is what the decode resolved
+	// silently, and trailing bytes the decode ignored cannot hide it.
+	value := seen.Bytes()[:dec.InputOffset()]
+	// The paths come bounded and plain (identityjson.MaxPathKeyBytes, MaxPathBytes), so they are
+	// safe to log and to answer with.
+	if paths := identityjson.DuplicateKeyPaths(value, maxLoggedDuplicateKeys); len(paths) > 0 {
 		refuse := strictDuplicateKeysEnabled()
 		reportDuplicateKeys(d.r, paths, refuse)
 		if refuse {
 			return fmt.Errorf("request body declares the key %q more than once; send each key once", paths[0])
 		}
 	}
-	// Exactly what goahttp.RequestDecoder does with a JSON body: one value, no trailing check.
-	return json.NewDecoder(bytes.NewReader(raw)).Decode(v)
+	return nil
 }
 
 // strictDuplicateKeysEnabled reports whether this deployment refuses a repeated key. Read per
 // request; only the exact value "true" enables it.
 func strictDuplicateKeysEnabled() bool {
 	return os.Getenv(constants.EnvStrictJSONDuplicateKeysEnabled) == "true"
-}
-
-// boundKeyPath rewrites each key of a dotted path (an array index stays) that is longer than
-// maxDuplicateKeySegment or carries a character outside [A-Za-z0-9_-] as "?".
-func boundKeyPath(p string) string {
-	segs := strings.Split(p, ".")
-	for i, s := range segs {
-		key, idx := s, ""
-		if j := strings.IndexByte(s, '['); j >= 0 && isIndexSuffix(s[j:]) {
-			key, idx = s[:j], s[j:]
-		}
-		if !isPlainKey(key) {
-			key = "?"
-		}
-		segs[i] = key + idx
-	}
-	return strings.Join(segs, ".")
-}
-
-// isIndexSuffix reports whether s is one or more "[<digits>]" groups, as DuplicateKeyPaths writes them.
-func isIndexSuffix(s string) bool {
-	for s != "" {
-		end := strings.IndexByte(s, ']')
-		if s[0] != '[' || end < 2 {
-			return false
-		}
-		if _, err := strconv.Atoi(s[1:end]); err != nil {
-			return false
-		}
-		s = s[end+1:]
-	}
-	return true
-}
-
-// isPlainKey reports whether k is a non-empty key of at most maxDuplicateKeySegment ASCII letters,
-// digits, '_' or '-'. An empty key before an index (a top-level array) is plain too.
-func isPlainKey(k string) bool {
-	if len(k) > maxDuplicateKeySegment {
-		return false
-	}
-	for i := 0; i < len(k); i++ {
-		c := k[i]
-		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' && c != '-' {
-			return false
-		}
-	}
-	return true
 }
 
 // duplicateKeyNote carries one request's repeated keys from the decoder to DuplicateKeyReport, and

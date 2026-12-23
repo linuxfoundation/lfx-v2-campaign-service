@@ -107,19 +107,31 @@ func TestDuplicateKeyRequestDecoder_StrictOnlyOnExactTrue(t *testing.T) {
 	}
 }
 
-func TestBoundKeyPath(t *testing.T) {
-	long := strings.Repeat("k", maxDuplicateKeySegment+1)
-	for in, want := range map[string]string{
-		"input.config.linkedInConfig.locationFacet": "input.config.linkedInConfig.locationFacet",
-		"campaigns[0][2].name":                      "campaigns[0][2].name",
-		"[1].a":                                     "[1].a",
-		"a.<script>":                                "a.?",
-		"a." + long:                                 "a.?",
-		"a b[0].c":                                  "?[0].c",
-		"a\n.c":                                     "?.c",
-	} {
-		if got := boundKeyPath(in); got != want {
-			t.Errorf("boundKeyPath(%q) = %q, want %q", in, got, want)
-		}
+// TestDuplicateKeyRequestDecoder_FirstValueOnly: the walk covers the value Goa decodes, so trailing
+// bytes that the decode ignores neither hide a repeat in it nor are read past it.
+func TestDuplicateKeyRequestDecoder_FirstValueOnly(t *testing.T) {
+	t.Setenv(constants.EnvStrictJSONDuplicateKeysEnabled, "true")
+	captureLog(t)
+	var v any
+	err := DuplicateKeyRequestDecoder(httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"a":1,"a":2} x`))).Decode(&v)
+	if err == nil || !strings.Contains(err.Error(), `"a"`) {
+		t.Errorf("a trailing byte hid the repeat: err = %v", err)
+	}
+	if err := DuplicateKeyRequestDecoder(httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"a":1} {"b":1,"b":2}`))).Decode(&v); err != nil {
+		t.Errorf("a repeat after the decoded value was refused: %v", err)
+	}
+}
+
+// TestDuplicateKeyRequestDecoder_DoesNotReadPastTheValue: a tail beyond the body cap that Goa's
+// decoder never reads is not read here either, so it is not newly a 413.
+func TestDuplicateKeyRequestDecoder_DoesNotReadPastTheValue(t *testing.T) {
+	t.Setenv(constants.EnvStrictJSONDuplicateKeysEnabled, "")
+	captureLog(t)
+	body := `{"a":1}` + strings.Repeat(" ", 64<<10)
+	r := httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(body))
+	r.Body = http.MaxBytesReader(httptest.NewRecorder(), r.Body, 1024)
+	var v any
+	if err := DuplicateKeyRequestDecoder(r).Decode(&v); err != nil {
+		t.Errorf("decode read past the value into the cap: %v", err)
 	}
 }

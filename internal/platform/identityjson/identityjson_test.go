@@ -5,6 +5,7 @@ package identityjson
 
 import (
 	"errors"
+	"strings"
 	"testing"
 )
 
@@ -88,5 +89,21 @@ func TestDuplicateKeyPaths(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestDuplicateKeyPaths_BoundedWhileBuilt: a huge key above many repeats is not copied into each
+// path, and a deep path is cut at MaxPathBytes.
+func TestDuplicateKeyPaths_BoundedWhileBuilt(t *testing.T) {
+	huge := strings.Repeat("k", 1<<20)
+	raw := `{"` + huge + `":{` + strings.Repeat(`"x":1,`, 20) + `"x":1}}`
+	got := DuplicateKeyPaths([]byte(raw), 20)
+	if len(got) != 20 || got[0] != "?.x" {
+		t.Fatalf("got %d paths, first %.80q; want 20 of \"?.x\"", len(got), got[0])
+	}
+	deep := strings.Repeat(`{"abcdefgh":`, 200) + `{"y":1,"y":2}` + strings.Repeat("}", 200)
+	p := DuplicateKeyPaths([]byte(deep), 0)
+	if len(p) != 1 || len(p[0]) > MaxPathBytes+MaxPathKeyBytes+8 || !strings.HasSuffix(p[0], "...") {
+		t.Fatalf("deep path = %d bytes %.40q..., want cut at MaxPathBytes with \"...\"", len(p[0]), p[0])
 	}
 }
