@@ -54,11 +54,12 @@ func TestRecordMetaTargeting_CityRadius(t *testing.T) {
 		keep bool
 	}{
 		{"a city removed", meta.TargetingUpdate{Cities: []string{"2"}}, true},
+		{"a city recorded with spaces", meta.TargetingUpdate{Cities: []string{"1"}}, true},
 		{"cities not named", meta.TargetingUpdate{Locales: []int{6}}, true},
 		{"a city added", meta.TargetingUpdate{Cities: []string{"1", "2", "3"}}, false},
 		{"cities cleared", meta.TargetingUpdate{Cities: []string{}, Countries: []string{"US"}}, false},
 	} {
-		c := &model.Campaign{ConfigSnapshot: json.RawMessage(`{"targeting":{"cities":["1","2"],"cityRadius":{"distance":25,"unit":"mile"}}}`)}
+		c := &model.Campaign{ConfigSnapshot: json.RawMessage(`{"targeting":{"cities":[" 1 ","2"],"cityRadius":{"distance":25,"unit":"mile"}}}`)}
 		recordMetaTargeting(c, tc.u)
 		if got := strings.Contains(string(c.ConfigSnapshot), "cityRadius"); got != tc.keep {
 			t.Errorf("%s: snapshot = %s, want cityRadius kept: %v", tc.name, c.ConfigSnapshot, tc.keep)

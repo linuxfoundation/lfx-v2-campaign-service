@@ -214,7 +214,8 @@ func radiusStillCovers(recorded json.RawMessage, cities []string) bool {
 		return false
 	}
 	for _, c := range cities {
-		if !slices.Contains(held, c) {
+		// The snapshot keeps the caller's own strings; create and the update both trim them.
+		if !slices.ContainsFunc(held, func(h string) bool { return strings.TrimSpace(h) == strings.TrimSpace(c) }) {
 			return false
 		}
 	}
