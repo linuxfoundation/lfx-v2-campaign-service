@@ -132,6 +132,9 @@ func TestToggleStatus_LiveLocationNoneServingIsRefused(t *testing.T) {
 			if !errors.Is(err, domain.ErrCampaignNotProvisioned) || !errors.Is(err, domain.ErrCampaignNoLocationTargeting) {
 				t.Fatalf("want the no-location refusal, got %v", err)
 			}
+			if !strings.Contains(err.Error(), "holds no ENABLED targeted location") || !strings.Contains(err.Error(), "through LFX's location change") {
+				t.Errorf("the live refusal must say what the read found and point back to LFX: %v", err)
+			}
 			if reads, mutates := liveGeoPaths(rec); reads != 1 || mutates != 0 {
 				t.Errorf("want one read and no mutate, got %d reads, %d mutates", reads, mutates)
 			}
@@ -209,5 +212,22 @@ func TestToggleStatus_LiveLocationReadAfterAccountCheck(t *testing.T) {
 	}
 	if paths, _ := rec.seen(); len(paths) != 0 {
 		t.Errorf("nothing may be read or mutated under another account, got %v", paths)
+	}
+}
+
+// With the location change on, the create-time warning on an untargeted Display campaign points to
+// adding locations, not to launching it outside LFX; Demand Gen and the flag off keep the old line.
+func TestGoogleAdsNoGeoStep_FollowsTheLocationChangeFlag(t *testing.T) {
+	cfg := googleAdsConfig{}
+	t.Setenv(constants.EnvGoogleAdsLocationUpdateEnabled, "true")
+	if step := googleAdsNoGeoStep(googleAdsChannelDisplay, cfg); strings.Contains(step, "cannot be activated from LFX") || !strings.Contains(step, "from LFX or in the Google Ads UI") {
+		t.Errorf("Display with the flag on: %q", step)
+	}
+	if step := googleAdsNoGeoStep(googleAdsChannelDemandGen, cfg); !strings.Contains(step, "cannot be activated from LFX") {
+		t.Errorf("Demand Gen keeps the old line: %q", step)
+	}
+	t.Setenv(constants.EnvGoogleAdsLocationUpdateEnabled, "")
+	if step := googleAdsNoGeoStep(googleAdsChannelDisplay, cfg); !strings.Contains(step, "cannot be activated from LFX") {
+		t.Errorf("Display with the flag off keeps the old line: %q", step)
 	}
 }

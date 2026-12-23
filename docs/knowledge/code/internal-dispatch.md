@@ -4390,8 +4390,8 @@ The Search arm's keyword requirement reads `KeywordCriteriaIDs`, and the G28 key
 (`googleAdsActivationNeedsLiveKeywords`, `googleads_activation_keywords.go`) defers that one arm:
 after the client is resolved and the account checked, `googleAdsLiveKeywordsGate` reads each
 recorded ad group's live positive keywords (`ListAdGroupKeywords`) and passes on the first ENABLED
-one, whether the add or the Google Ads UI put it there (unlike the location gate above, which
-reads only the row). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
+one, whether the add or the Google Ads UI put it there (as the location gate above now does for an
+untargeted Display row, #1075). None, or only PAUSED ones, is the same `ErrCampaignNotProvisioned` 409. A failed read refuses
 the activation with an ordinary error (503, nothing changed), its cause folded in with `%v` so a
 transport failure on a read is never reported as an unconfirmed status change. Reads only: no
 write, no lock. A row that records keywords, PAUSE, the non-Search channels and a flag that is off

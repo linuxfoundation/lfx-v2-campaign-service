@@ -240,7 +240,7 @@ func googleAdsLiveGeoGate(ctx context.Context, client *googleads.Client, campaig
 			return nil
 		}
 	}
-	return googleAdsNoGeoRefusal(campaign)
+	return fmt.Errorf("%w: %w: google ads campaign %s cannot be activated because it was created with no location or proximity targeting and holds no ENABLED targeted location or radius target on Google Ads (exclusions and paused targets bound nothing), so it would serve wherever the ad account allows (usually worldwide) — add an enabled location through LFX's location change or the Google Ads UI and retry, or recreate it with geo targets", domain.ErrCampaignNotProvisioned, domain.ErrCampaignNoLocationTargeting, campaignID)
 }
 
 // googleAdsNoGeoStep is the create-time step line for a Display or Demand Gen campaign made
@@ -249,6 +249,11 @@ func googleAdsLiveGeoGate(ctx context.Context, client *googleads.Client, campaig
 func googleAdsNoGeoStep(channel string, cfg googleAdsConfig) string {
 	if !googleAdsGeoGated(channel) || googleAdsHasPositiveGeo(cfg) {
 		return ""
+	}
+	// With the location change on, a Display campaign takes locations from LFX and its ACTIVATE
+	// reads them live (#1075); Demand Gen keeps its locations on the ad groups, which it does not edit.
+	if model.NormalizeVariant(channel) == googleAdsChannelDisplay && googleAdsLocationUpdateEnabled() {
+		return "Warning: no location or proximity targeting was set, so this campaign would serve wherever the ad account allows (usually worldwide); add locations to it (from LFX or in the Google Ads UI) before activating it, or recreate it with geo targets"
 	}
 	return "Warning: no location or proximity targeting was set, so this campaign would serve wherever the ad account allows (usually worldwide); it cannot be activated from LFX — add locations and launch it in the Google Ads UI, or recreate it with geo targets"
 }

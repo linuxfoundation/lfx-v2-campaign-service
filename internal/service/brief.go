@@ -1940,7 +1940,7 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 			// Wrapped alongside ErrCampaignNotProvisioned (#812), and matched first: the campaign
 			// HAS its serving entities, so the general "not fully provisioned" remedy below would
 			// send the operator after an ad group it already has. Fixed text, nothing upstream.
-			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has no location targeting recorded, so it would serve wherever the ad account allows (usually worldwide); nothing was changed — add locations to it in the ad platform's own UI and enable it there, or recreate it with geo targets"}
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has no location targeting recorded, so it would serve wherever the ad account allows (usually worldwide); nothing was changed — add an enabled location to it (from LFX where its location change is enabled, then retry; otherwise in the ad platform's own UI, and enable it there), or recreate it with geo targets"}
 		case errors.Is(terr, ErrCampaignNotProvisioned):
 			// The campaign is not fully provisioned for this toggle — either it has no upstream
 			// platform id yet (still creating / ambiguous create), or it lacks the child entities

@@ -3613,7 +3613,9 @@ func (d *GoogleAdsDispatcher) ListAccounts(ctx context.Context, projectID string
 // refuses, with ErrCampaignNoLocationTargeting beside ErrCampaignNotProvisioned, a campaign
 // whose row shows nothing bounding where it serves. The Result's record of bounding criteria
 // decides first; only a row without it falls back to its config snapshot, its age and its
-// recorded location criteria — googleAdsRecordedGeo states the order.
+// recorded location criteria — googleAdsRecordedGeo states the order. One exception (#1075):
+// with GOOGLE_ADS_LOCATION_UPDATE_ENABLED on, a Display row that records no location is decided
+// after a read-only check of the campaign's live locations (googleAdsLiveGeoGate).
 func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, status string) error {
 	gaStatus, err := googleAdsRunStatus(status)
 	if err != nil {
