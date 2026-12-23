@@ -181,6 +181,9 @@ before any job exists.
 Advantage+ creative feature OPT_OUT (OPT_IN with `metaConfig.advantageCreative: true`) and
 multi-advertiser ads OPT_OUT; off, creatives send neither and `advantageCreative: true` is a 400.
 
+`META_ADVANTAGE_PLACEMENTS_ENABLED` defaults to `"false"` (#1037). On, `metaConfig.advantagePlacements:
+true` sends the ad set without placement fields, so Meta chooses; off, it is a 400.
+
 `META_LEAD_FORMS_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.leadFormId` (an existing Instant Form that makes the `leads` objective an
 `OUTCOME_LEADS` lead ad). The form is read and must be an active form of the connection's Page
