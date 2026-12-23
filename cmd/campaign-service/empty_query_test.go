@@ -163,7 +163,7 @@ func TestRedditTargetingSearchEmptyParamsAreRefusedByTheRealMux(t *testing.T) {
 	}
 }
 
-// #984: the LinkedIn creative and conversion reads refuse an explicitly empty start_date or
+// #984: the LinkedIn creative, conversion and daily reads refuse an explicitly empty start_date or
 // end_date, an invalid escape and a date that is not a calendar day, with the route's typed 400,
 // instead of reading the trailing days; a valid query reaches the endpoint with exactly the dates
 // and days it named.
@@ -181,6 +181,11 @@ func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
 	}
 	briefEndpoints.GetCampaignConversionPerformance = func(_ context.Context, req any) (any, error) {
 		p := req.(*briefsvc.GetCampaignConversionPerformancePayload)
+		got = append(got, seen{p.StartDate, p.EndDate, p.Days})
+		return nil, &briefsvc.ConflictError{Code: "409", Message: "stub"}
+	}
+	briefEndpoints.GetCampaignDailyPerformance = func(_ context.Context, req any) (any, error) {
+		p := req.(*briefsvc.GetCampaignDailyPerformancePayload)
 		got = append(got, seen{p.StartDate, p.EndDate, p.Days})
 		return nil, &briefsvc.ConflictError{Code: "409", Message: "stub"}
 	}
@@ -212,6 +217,7 @@ func TestLinkedInReadRangeBlankDatesAreRefusedByTheRealMux(t *testing.T) {
 	}{
 		{"creative-performance", briefclient.DecodeGetCampaignCreativePerformanceResponse(goahttp.ResponseDecoder, false)},
 		{"conversion-performance", briefclient.DecodeGetCampaignConversionPerformanceResponse(goahttp.ResponseDecoder, false)},
+		{"daily-performance", briefclient.DecodeGetCampaignDailyPerformanceResponse(goahttp.ResponseDecoder, false)},
 	} {
 		do := func(rawQuery string) *httptest.ResponseRecorder {
 			req := httptest.NewRequest(http.MethodGet, "/projects/cncf/briefs/6f9619ff-8b86-d011-b42d-00c04fc964ff/campaigns/6f9619ff-8b86-d011-b42d-00c04fc964fe/"+tc.path+"?"+rawQuery, nil)

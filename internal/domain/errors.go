@@ -755,6 +755,10 @@ var (
 	// read (#938: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrConversionPerformanceUnsupported = errors.New("conversion performance is not supported for this platform")
 
+	// ErrDailyPerformanceUnsupported indicates the campaign's platform has no per-day read (#984:
+	// LinkedIn only). The platform is never contacted; mapped to 400.
+	ErrDailyPerformanceUnsupported = errors.New("daily performance is not supported for this platform")
+
 	// ErrKeywordTargetingInvalid indicates a keyword-targeting removal was refused as a permanent
 	// input fault: empty or over-long, an item naming the wrong field for the platform, the same
 	// keyword twice, a keyword the current targeting does not contain, or a missing or misplaced
