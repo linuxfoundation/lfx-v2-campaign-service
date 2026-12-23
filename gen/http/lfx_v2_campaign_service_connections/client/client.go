@@ -310,6 +310,10 @@ type Client struct {
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
 
+	// CreateLinkedinAdsConversionRule Doer is the HTTP client used to make
+	// requests to the create-linkedin-ads-conversion-rule endpoint.
+	CreateLinkedinAdsConversionRuleDoer goahttp.Doer
+
 	// GetMicrosoftAdsKeywords Doer is the HTTP client used to make requests to the
 	// get-microsoft-ads-keywords endpoint.
 	GetMicrosoftAdsKeywordsDoer goahttp.Doer
@@ -508,6 +512,7 @@ func NewClient(
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
 		ForecastLinkedinAdsAudienceDoer:             doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
+		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
 		GetMicrosoftAdsAudienceDoer:                 doer,
 		GetRedditAdsAudienceDoer:                    doer,
@@ -2313,6 +2318,31 @@ func (c *Client) CreateLinkedinAdsLeadForm() goa.Endpoint {
 		resp, err := c.CreateLinkedinAdsLeadFormDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateLinkedinAdsConversionRule returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// create-linkedin-ads-conversion-rule server.
+func (c *Client) CreateLinkedinAdsConversionRule() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateLinkedinAdsConversionRuleRequest(c.encoder)
+		decodeResponse = DecodeCreateLinkedinAdsConversionRuleResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateLinkedinAdsConversionRuleRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateLinkedinAdsConversionRuleDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-conversion-rule", err)
 		}
 		return decodeResponse(resp)
 	}

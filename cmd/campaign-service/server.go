@@ -192,6 +192,10 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	connServer.CreateLinkedinAdsLeadForm = gateCreateRoute(service.LinkedInLeadFormCreateEnabled, service.LinkedInLeadFormCreateDisabledError,
 		connsvcsvr.EncodeCreateLinkedinAdsLeadFormError(nonEchoingResponseEncoder, nil),
 		connServer.CreateLinkedinAdsLeadForm)
+	// So does the LinkedIn conversion rule create (#1073).
+	connServer.CreateLinkedinAdsConversionRule = gateCreateRoute(service.LinkedInConversionCreateEnabled, service.LinkedInConversionCreateDisabledError,
+		connsvcsvr.EncodeCreateLinkedinAdsConversionRuleError(nonEchoingResponseEncoder, nil),
+		connServer.CreateLinkedinAdsConversionRule)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {

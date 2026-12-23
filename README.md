@@ -1512,6 +1512,18 @@ openssl rand -base64 32
   at the gateway (`marketing-ops-write-api`) and in the service. Only the exact
   value `true` enables it; anything else answers 400 before the body is read.
   Not yet exercised live. The chart sets it to `"false"`.
+- `LINKEDIN_ADS_CONVERSION_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the LinkedIn conversion rule create
+  `POST /projects/{project_id}/linkedin-ads/conversion-rules` (#1073; LinkedIn
+  `POST /rest/conversions`): an Insight Tag conversion rule on the ad account a
+  LinkedIn create uses, whose id then goes into `linkedInConfig.conversions`.
+  The type, attribution type, windows (1, 7 or 30 days), value (against
+  `value_type` and the account's currency) and URL rules are checked before
+  anything is sent. Gated on `global_marketing_ops` at the gateway
+  (`marketing-ops-write-api`) and in the service. Only the exact value `true`
+  enables it; anything else answers 400 before the body is read. Verify the
+  token's scope first (#1073); not yet exercised live. The chart sets it to
+  `"false"`.
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

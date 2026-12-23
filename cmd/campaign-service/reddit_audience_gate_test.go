@@ -113,6 +113,49 @@ func TestLinkedInLeadFormCreateGatedBeforeDecodeByTheRealMux(t *testing.T) {
 	}
 }
 
+// TestLinkedInConversionCreateGatedBeforeDecodeByTheRealMux pins the same gate for the
+// conversion rule create (#1073).
+func TestLinkedInConversionCreateGatedBeforeDecodeByTheRealMux(t *testing.T) {
+	mux, err := buildMux(context.Background(), &config.Config{},
+		svc.NewEndpoints(service.NewCampaignService(nil)),
+		connsvc.NewEndpoints(service.NewConnectionService(nil, nil)),
+		briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil)),
+		audiencesvc.NewEndpoints(service.NewAudienceService(nil)),
+		exploresvc.NewEndpoints(service.NewAudienceExploreService(nil)),
+		nil, nil)
+	if err != nil {
+		t.Fatalf("buildMux: %v", err)
+	}
+	do := func(body string) (int, string) {
+		req := httptest.NewRequest(http.MethodPost, "/projects/cncf/linkedin-ads/conversion-rules", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer test-token")
+		req.Header.Set("Content-Type", "application/json")
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var resp struct {
+			Message string `json:"message"`
+		}
+		_ = json.Unmarshal(rec.Body.Bytes(), &resp)
+		return rec.Code, resp.Message
+	}
+	notSupported := connErrMessageOf(service.LinkedInConversionCreateDisabledError())
+	bodies := []string{"", "{}", `{"name":"n","type":"LEAD","value_type":"NO_VALUE","post_click_window_days":14}`}
+	for _, flag := range []string{"", "TRUE"} {
+		t.Setenv(constants.EnvLinkedInAdsConversionCreateEnabled, flag)
+		for _, body := range bodies {
+			if status, msg := do(body); status != http.StatusBadRequest || msg != notSupported {
+				t.Errorf("flag %q, body %q: %d %q, want the typed 400 %q", flag, body, status, msg, notSupported)
+			}
+		}
+	}
+	t.Setenv(constants.EnvLinkedInAdsConversionCreateEnabled, "true")
+	for _, body := range bodies[1:] {
+		if status, msg := do(body); status != http.StatusBadRequest || msg == notSupported {
+			t.Errorf("flag on, body %q: %d %q, want the decoder's validation 400", body, status, msg)
+		}
+	}
+}
+
 // connErrMessageOf is a connections BadRequestError's message.
 func connErrMessageOf(err error) string {
 	if br, ok := err.(*connsvc.BadRequestError); ok {
