@@ -1815,8 +1815,14 @@ refused rather than reused, before any video is uploaded. Objectives
 and bidding are unchanged (automatic `WEBSITE_VISIT`, manual `WEBSITE_CONVERSION`; LinkedIn allows
 `SINGLE_VIDEO` under both). A video variant's `name` names its creative as for an image
 variant; its `description` is refused (a synchronous `400`), because the description is the
-article's and a video post has no article. `VIDEO_VIEW`, captions and a custom thumbnail are not
-supported yet.
+article's and a video post has no article. Captions are not supported yet.
+
+`variants[].thumbnailAssetId?: string` (#1044, behind `LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED`; off,
+a synchronous `400` naming the flag) is a PNG or JPEG creative asset of this brief, at most
+2,000,000 bytes, uploaded as the thumbnail of the variant's video (`uploadThumbnail: true`, PUT to
+`thumbnailUploadUrl` before `finalizeUpload`). Only on a video variant, and variants sharing a
+video must name the same one or none (a synchronous `400`). Omitted, the video is uploaded as
+before.
 
 #### LinkedInConfig variant name, call to action and description (`linkedInConfig.variants[]`, #588, #589)
 

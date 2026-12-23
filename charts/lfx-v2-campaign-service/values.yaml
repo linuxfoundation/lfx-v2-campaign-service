@@ -1581,6 +1581,14 @@ app:
     LINKEDIN_ADS_VIDEO_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.variants[].thumbnailAssetId
+    # (#1044): a stored PNG or JPEG uploaded as the thumbnail of the variant's
+    # video through the Videos API. While off, a create naming one is refused
+    # before a job exists. Set it to exactly "true" in lfx-v2-argocd once the
+    # paused probe on #1044 passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.format "carousel" (#665): a
     # CAROUSEL campaign whose one creative is a carousel dark post of
     # linkedInConfig.carouselCards (2 to 10 stored images of the brief, each with
