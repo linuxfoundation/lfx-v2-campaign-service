@@ -16180,6 +16180,79 @@ func marshalLfxv2campaignservicebriefsRedditTargetingUpdateToRedditTargetingUpda
 	return res
 }
 
+// marshalLfxv2campaignservicebriefsMetaTargetingUpdateToMetaTargetingUpdateRequestBody
+// builds a value of type *MetaTargetingUpdateRequestBody from a value of type
+// *lfxv2campaignservicebriefs.MetaTargetingUpdate.
+func marshalLfxv2campaignservicebriefsMetaTargetingUpdateToMetaTargetingUpdateRequestBody(v *lfxv2campaignservicebriefs.MetaTargetingUpdate) *MetaTargetingUpdateRequestBody {
+	res := &MetaTargetingUpdateRequestBody{
+		AgeMin:            v.AgeMin,
+		AgeMax:            v.AgeMax,
+		AdvantageAudience: v.AdvantageAudience,
+	}
+	if v.Genders != nil {
+		res.Genders = make([]string, len(v.Genders))
+		for i, val := range v.Genders {
+			res.Genders[i] = val
+		}
+	}
+	if v.CustomAudiences != nil {
+		res.CustomAudiences = make([]string, len(v.CustomAudiences))
+		for i, val := range v.CustomAudiences {
+			res.CustomAudiences[i] = val
+		}
+	}
+	if v.ExcludedCustomAudiences != nil {
+		res.ExcludedCustomAudiences = make([]string, len(v.ExcludedCustomAudiences))
+		for i, val := range v.ExcludedCustomAudiences {
+			res.ExcludedCustomAudiences[i] = val
+		}
+	}
+	if v.Locales != nil {
+		res.Locales = make([]int, len(v.Locales))
+		for i, val := range v.Locales {
+			res.Locales[i] = val
+		}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	}
+	if v.Behaviors != nil {
+		res.Behaviors = make([]string, len(v.Behaviors))
+		for i, val := range v.Behaviors {
+			res.Behaviors[i] = val
+		}
+	}
+	if v.WorkPositions != nil {
+		res.WorkPositions = make([]string, len(v.WorkPositions))
+		for i, val := range v.WorkPositions {
+			res.WorkPositions[i] = val
+		}
+	}
+	if v.Countries != nil {
+		res.Countries = make([]string, len(v.Countries))
+		for i, val := range v.Countries {
+			res.Countries[i] = val
+		}
+	}
+	if v.Regions != nil {
+		res.Regions = make([]string, len(v.Regions))
+		for i, val := range v.Regions {
+			res.Regions[i] = val
+		}
+	}
+	if v.Cities != nil {
+		res.Cities = make([]string, len(v.Cities))
+		for i, val := range v.Cities {
+			res.Cities[i] = val
+		}
+	}
+
+	return res
+}
+
 // marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignservicebriefsLinkedinTargetingUpdate
 // builds a value of type *lfxv2campaignservicebriefs.LinkedinTargetingUpdate
 // from a value of type *LinkedinTargetingUpdateRequestBody.
@@ -16255,6 +16328,79 @@ func marshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTa
 		res.ExcludedGeolocations = make([]string, len(v.ExcludedGeolocations))
 		for i, val := range v.ExcludedGeolocations {
 			res.ExcludedGeolocations[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalMetaTargetingUpdateRequestBodyToLfxv2campaignservicebriefsMetaTargetingUpdate
+// builds a value of type *lfxv2campaignservicebriefs.MetaTargetingUpdate from
+// a value of type *MetaTargetingUpdateRequestBody.
+func marshalMetaTargetingUpdateRequestBodyToLfxv2campaignservicebriefsMetaTargetingUpdate(v *MetaTargetingUpdateRequestBody) *lfxv2campaignservicebriefs.MetaTargetingUpdate {
+	res := &lfxv2campaignservicebriefs.MetaTargetingUpdate{
+		AgeMin:            v.AgeMin,
+		AgeMax:            v.AgeMax,
+		AdvantageAudience: v.AdvantageAudience,
+	}
+	if v.Genders != nil {
+		res.Genders = make([]string, len(v.Genders))
+		for i, val := range v.Genders {
+			res.Genders[i] = val
+		}
+	}
+	if v.CustomAudiences != nil {
+		res.CustomAudiences = make([]string, len(v.CustomAudiences))
+		for i, val := range v.CustomAudiences {
+			res.CustomAudiences[i] = val
+		}
+	}
+	if v.ExcludedCustomAudiences != nil {
+		res.ExcludedCustomAudiences = make([]string, len(v.ExcludedCustomAudiences))
+		for i, val := range v.ExcludedCustomAudiences {
+			res.ExcludedCustomAudiences[i] = val
+		}
+	}
+	if v.Locales != nil {
+		res.Locales = make([]int, len(v.Locales))
+		for i, val := range v.Locales {
+			res.Locales[i] = val
+		}
+	}
+	if v.Interests != nil {
+		res.Interests = make([]string, len(v.Interests))
+		for i, val := range v.Interests {
+			res.Interests[i] = val
+		}
+	}
+	if v.Behaviors != nil {
+		res.Behaviors = make([]string, len(v.Behaviors))
+		for i, val := range v.Behaviors {
+			res.Behaviors[i] = val
+		}
+	}
+	if v.WorkPositions != nil {
+		res.WorkPositions = make([]string, len(v.WorkPositions))
+		for i, val := range v.WorkPositions {
+			res.WorkPositions[i] = val
+		}
+	}
+	if v.Countries != nil {
+		res.Countries = make([]string, len(v.Countries))
+		for i, val := range v.Countries {
+			res.Countries[i] = val
+		}
+	}
+	if v.Regions != nil {
+		res.Regions = make([]string, len(v.Regions))
+		for i, val := range v.Regions {
+			res.Regions[i] = val
+		}
+	}
+	if v.Cities != nil {
+		res.Cities = make([]string, len(v.Cities))
+		for i, val := range v.Cities {
+			res.Cities[i] = val
 		}
 	}
 
