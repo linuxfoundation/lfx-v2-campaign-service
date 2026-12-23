@@ -379,6 +379,11 @@ func ForecastLinkedinAdsAudienceLfxV2CampaignServiceConnectionsPath(projectID st
 	return fmt.Sprintf("/projects/%v/linkedin-ads/audience-forecast", projectID)
 }
 
+// EstimateMetaAdsAudienceLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service estimate-meta-ads-audience HTTP endpoint.
+func EstimateMetaAdsAudienceLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/audience-estimate", projectID)
+}
+
 // CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form HTTP endpoint.
 func CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/lead-form-drafts", projectID)

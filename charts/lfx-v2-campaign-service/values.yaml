@@ -1342,6 +1342,16 @@ app:
     META_NARROW_TARGETING_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Meta audience estimate (#1128):
+    # POST /projects/{id}/meta-ads/audience-estimate checks and builds the
+    # targeting a create would send with the create's own code, then reads
+    # Meta's estimated audience size for it. Read only. Each targeting option
+    # also needs its own create flag. Off, the endpoint answers 400. Off by
+    # default until one estimate is verified against a live ad account. Any
+    # value other than "true" is treated as off.
+    META_AUDIENCE_ESTIMATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting.regions and
     # metaConfig.targeting.cities (#550): Meta geo-location keys added to the ad
     # set's country targeting. Every key is looked up before anything is

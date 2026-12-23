@@ -510,6 +510,13 @@ func (d upstreamCapableDispatcher) ReadMetaSpendingLimit(context.Context, string
 	return &model.MetaSpendingLimit{}, true, nil
 }
 
+func (d upstreamCapableDispatcher) EstimateMetaAudience(context.Context, string, model.Provider, json.RawMessage) (*model.MetaAudienceEstimate, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaAudienceEstimate{}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListMetaPixels(context.Context, string, model.Provider) (*model.MetaPixels, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1211,6 +1218,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadMetaSpendingLimit,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaSpendingLimit(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "estimate meta audience",
+			op:   opEstimateMetaAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaAudienceEstimate(ctx, "p1", platform, nil)
 				return err
 			},
 		},

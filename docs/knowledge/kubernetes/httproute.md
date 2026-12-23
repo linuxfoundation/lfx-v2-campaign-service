@@ -169,7 +169,8 @@ project; `TestGoogleAudiencesIsAMarketingOpsRead`, `TestUserListsIsAMarketingOps
 `TestLinkedInPickersAreMarketingOpsReads` the two LinkedIn pickers (#552), and
 `TestMetaCustomAudiencesIsAMarketingOpsRead` pins `meta-ads/custom-audiences` (#550)
 (`TestMetaTargetingSearchIsACampaignManagerRead` pins its sibling `meta-ads/targeting-search` to
-`project-api`; the route regex carries them as `meta-ads/(custom-audiences|targeting-search|lead-forms|pixels|publisher-block-lists|spending-limit)`;
+`project-api`, and `TestMetaAudienceEstimateIsACampaignManagerRead` does so for
+`meta-ads/audience-estimate` (#1128); the route regex carries them as `meta-ads/(custom-audiences|targeting-search|audience-estimate|lead-forms|pixels|publisher-block-lists|spending-limit)`;
 `TestRedditTargetingSearchIsACampaignManagerRead` pins `reddit-ads/targeting-search` (#870) to
 `project-api` the same way, carried as `reddit-ads/(keywords|custom-audiences|pixels|targeting-search)`),
 `TestMetaLeadFormsIsAMarketingOpsRead` pins `meta-ads/lead-forms` (#550),

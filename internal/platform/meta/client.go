@@ -25,7 +25,6 @@ import (
 	"net/textproto"
 	"net/url"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -3422,86 +3421,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// preflight's "Account verified" line, in the same order as before; each listed entry is
 	// now quoted (or withheld) through callerValueList.
 	//
-	// If the caller supplied geo targets but NONE survive validation (all bogus or
-	// sanctioned), fail rather than silently falling back to US and targeting a
-	// country they didn't ask for. An empty input legitimately defaults to US.
-	allGeo := validateGeoTargets(in.GeoTargets)
-	// "Supplied geos" means NON-BLANK entries: a caller passing only whitespace
-	// (e.g. []string{"   "}) is semantically the same as passing none, which
-	// legitimately defaults to US — so the dropped/fallback checks below must not
-	// treat it as an explicit request and error with an empty "(dropped: )" list.
-	suppliedGeos := 0
-	for _, g := range in.GeoTargets {
-		if strings.TrimSpace(g) != "" {
-			suppliedGeos++
-		}
-	}
-	// Regions, cities and postal codes (#550, gap 13; #1039) are ADDED to the country targeting. With no country
-	// supplied they are the whole targeting: the US default would overlap a US region (Meta refuses
-	// overlapping locations) and would target a country the caller did not ask for.
-	if suppliedGeos == 0 && audience.subCountryGeo() {
-		allGeo = nil
-	}
-	// Surface geos that were supplied but dropped by validateGeoTargets (bogus/
-	// non-ISO codes, or Meta-ineligible/sanctioned countries like IR/CU/KP/RU) as
-	// an explicit step, so a caller who mixed eligible + ineligible codes isn't
-	// left believing an excluded country is being targeted. This mirrors the
-	// regulated-country (SG/TW/KR) step emitted below. Skip the note when the only
-	// difference is the empty-input US fallback.
-	var droppedGeos []string
-	if suppliedGeos > 0 {
-		kept := make(map[string]struct{}, len(allGeo))
-		for _, g := range allGeo {
-			kept[g] = struct{}{}
-		}
-		seenDropped := make(map[string]struct{})
-		for _, g := range in.GeoTargets {
-			up := strings.ToUpper(strings.TrimSpace(g))
-			if up == "" {
-				continue
-			}
-			if _, ok := kept[up]; ok {
-				continue
-			}
-			if _, dup := seenDropped[up]; dup {
-				continue
-			}
-			seenDropped[up] = struct{}{}
-			droppedGeos = append(droppedGeos, up)
-		}
-	}
-	if suppliedGeos > 0 && len(allGeo) == 1 && allGeo[0] == "US" {
-		// Only a real problem if the caller didn't actually ask for US: this means
-		// every supplied geo was invalid or sanctioned and we fell back to US.
-		askedUS := false
-		for _, g := range in.GeoTargets {
-			if strings.EqualFold(strings.TrimSpace(g), "US") {
-				askedUS = true
-				break
-			}
-		}
-		if !askedUS {
-			// NAME the dropped geos in the error (the "Geo targets dropped" step is
-			// discarded when we return nil), so the caller learns exactly which codes
-			// were invalid/ineligible rather than a generic message. A dropped entry is
-			// caller text that failed validation — it can be anything — so each one is
-			// rendered through domain.CallerValue.
-			return nil, domain.PreflightRefusalf("no usable geo targets: all supplied geos are invalid or ineligible for Meta ads targeting (dropped: %s) — refusing to silently fall back to US", callerValueList(droppedGeos))
-		}
-	}
-	geoCountries := make([]string, 0, len(allGeo))
-	skippedGeos := make([]string, 0)
-	for _, g := range allGeo {
-		if regulatedCountries[g] {
-			skippedGeos = append(skippedGeos, g)
-		} else {
-			geoCountries = append(geoCountries, g)
-		}
-	}
-	if len(geoCountries) == 0 && !audience.subCountryGeo() {
-		// skippedGeos holds only codes that passed validateGeoTargets AND are keys of the
-		// fixed regulatedCountries table, so the list is service-vetted, not free caller text.
-		return nil, domain.PreflightRefusalf("meta campaign skipped: all selected geo targets (%s) are regulated and excluded from API targeting; supply at least one eligible (non-regulated) geo target", strings.Join(skippedGeos, ", "))
+	geoCountries, droppedGeos, skippedGeos, err := resolveGeoCountries(in.GeoTargets, audience)
+	if err != nil {
+		return nil, err
 	}
 	// A labelled or later-slot campaign's composed name is bounded (cs-3), BEFORE Step 1's GET:
 	// its inputs are all settled above, so an over-long name costs no upstream round trip and is
@@ -3549,47 +3471,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	// Every custom audience the targeting names is read here, after the account preflight and
-	// before anything is created: an id Meta would refuse at the ad set is refused now instead.
-	if err := c.checkCustomAudiences(ctx, accountID, audience, len(adCategories) > 0); err != nil {
-		return nil, err
-	}
-	// Every interest is validated the same way (#550, gap 7).
-	if err := c.checkInterests(ctx, audience); err != nil {
-		return nil, err
-	}
-	// Every behavior and work position is validated the same way, in one read (#550, gap 7).
-	if err := c.checkDetailedTargeting(ctx, accountID, audience); err != nil {
-		return nil, err
-	}
-	// The Instant Form is read the same way (#550, gap 8): it must be an ACTIVE form of this Page.
-	if err := c.checkLeadForm(ctx, in.LeadFormID); err != nil {
-		return nil, err
-	}
-	// Every excluded Publisher Block List is checked the same way (#835): it must be a block list
-	// of this ad account, or the ad set create would refuse it after the campaign exists.
-	blockListIDs, _ := brandSafety["excluded_publisher_list_ids"].([]string)
-	if err := c.checkPublisherBlockLists(ctx, accountID, blockListIDs); err != nil {
-		return nil, err
-	}
-	// Every region, city and postal code is looked up the same way (#550, gap 13; #1039), and its
-	// parent country must pass the country rules; an excluded one must lie inside a targeted place.
-	// A create that targets no whole country names its campaign after the parent countries.
-	geoParents, err := c.checkGeoLocations(ctx, audience, geoCountries, in.DSABeneficiary != "" && in.DSAPayor != "")
+	// Everything the targeting and the lead form name is read here, after the account preflight and
+	// before anything is created: what Meta would refuse at the ad set is refused now instead.
+	geoParents, adCategoryCountries, err := c.checkTargetingReads(ctx, accountID, targetingReads{
+		audience: audience, leadFormID: in.LeadFormID, brandSafety: brandSafety, geoCountries: geoCountries,
+		dsaDisclosed: in.DSABeneficiary != "" && in.DSAPayor != "", adCategories: adCategories, adCategoryCountries: adCategoryCountries,
+	})
 	if err != nil {
 		return nil, err
 	}
+	// A create that targets no whole country names its campaign after the parent countries.
 	nameGeo := geoCountries
 	if len(nameGeo) == 0 {
 		nameGeo = geoParents
-	}
-	if len(adCategories) > 0 {
-		if adCategoryCountries, err = specialAdCategoryCountries(adCategoryCountries, slices.Concat(geoCountries, geoParents)); err != nil {
-			return nil, err
-		}
-		if err := c.checkAudiencesForSpecialAdCategory(ctx, accountID, audience, adCategories, adCategoryCountries); err != nil {
-			return nil, err
-		}
 	}
 
 	// Resolve the currency offset used to convert the whole-currency-unit budget to
@@ -3910,18 +3804,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	targeting := map[string]any{"geo_locations": adSetGeoLocations(geoCountries, audience)}
-	if excluded := adSetExcludedGeoLocations(audience); excluded != nil {
-		targeting["excluded_geo_locations"] = excluded
-	}
-	for k, v := range placementTargeting {
-		targeting[k] = v
-	}
-	audience.apply(targeting)
-	for k, v := range brandSafety {
-		targeting[k] = v
-	}
-
 	adSetBody := map[string]any{
 		"name":              adSetName,
 		"campaign_id":       campaignID,
@@ -3929,7 +3811,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"billing_event":     "IMPRESSIONS",
 		"optimization_goal": optimizationGoal,
 		"bid_strategy":      "LOWEST_COST_WITHOUT_CAP",
-		"targeting":         targeting,
+		"targeting":         adSetTargeting(geoCountries, audience, placementTargeting, brandSafety),
 		"start_time":        adSetStartTime(startDate, c.timeNow()),
 		"end_time":          in.EndDate + adSetEndSuffix,
 	}

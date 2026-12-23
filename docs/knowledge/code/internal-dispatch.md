@@ -6412,6 +6412,14 @@ must be selected: `ErrAccountNotSelected`, system-scoped on the LF row, and a po
 `linkedinAccountIDUnusable`, both before the count is sent). One `adBudgetPricing` call follows the count; its
 failure fails the read.
 
+**Meta audience estimate (#1128).** `MetaDispatcher` implements `service.MetaAudienceEstimator`
+(`meta_audience_estimate.go`). `metaEstimateInput` decodes a create's `{"metaConfig": …}` and runs
+`PreflightCreate`'s checks, create flags included, for every field that decides the audience, before any
+credential is resolved. A field of the wrong type is a refusal that names it. Credentials, the ad account
+and the Page then resolve as for a create (the LF system connection included), and
+`meta.PrepareAudienceEstimate` and `Client.EstimateAudience` do the rest. `called` is false until Meta is
+asked. The client is built per request, because the cached one carries no Page.
+
 **LinkedIn conversions (#552).** `linkedinConfig.Conversions` is gated by
 `linkedinConversionsEnabled` (`LINKEDIN_ADS_CONVERSIONS_ENABLED`, off by default) and validated by
 `linkedin.ValidateConversions` in `linkedinConversions`, which `PreflightCreate` (synchronous 400)

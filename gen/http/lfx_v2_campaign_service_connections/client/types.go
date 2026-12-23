@@ -215,6 +215,14 @@ type ForecastLinkedinAdsAudienceRequestBody struct {
 	BidPricing *LinkedinAdsBidPricingRequestRequestBody `form:"bid_pricing,omitempty" json:"bid_pricing,omitempty" xml:"bid_pricing,omitempty"`
 }
 
+// EstimateMetaAdsAudienceRequestBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP request body.
+type EstimateMetaAdsAudienceRequestBody struct {
+	// The create's config.metaConfig object (see create-campaigns)
+	MetaConfig any `form:"metaConfig" json:"metaConfig" xml:"metaConfig"`
+}
+
 // CreateLinkedinAdsLeadFormRequestBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP request body.
@@ -1442,6 +1450,30 @@ type ForecastLinkedinAdsAudienceResponseBody struct {
 	MinimumAudience *int `form:"minimum_audience,omitempty" json:"minimum_audience,omitempty" xml:"minimum_audience,omitempty"`
 	// Present exactly when the request asked for bid_pricing
 	BidPricing *LinkedinAdsBidPricingResponseBody `form:"bid_pricing,omitempty" json:"bid_pricing,omitempty" xml:"bid_pricing,omitempty"`
+}
+
+// EstimateMetaAdsAudienceResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body.
+type EstimateMetaAdsAudienceResponseBody struct {
+	// The Meta ad account the estimate was made for: the account a Meta create for
+	// this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// available: Meta gave a size, in the two bounds. not_ready: Meta is still
+	// filling the audience; ask again later. unavailable: Meta gives no size for
+	// this targeting, which does not mean nobody matches.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// Meta's estimate of the people active in the past month who match, lower
+	// bound. Present only when status is available.
+	AudienceSizeLowerBound *int64 `form:"audience_size_lower_bound,omitempty" json:"audience_size_lower_bound,omitempty" xml:"audience_size_lower_bound,omitempty"`
+	// Meta's estimate of the people active in the past month who match, upper
+	// bound. Present only when status is available.
+	AudienceSizeUpperBound *int64 `form:"audience_size_upper_bound,omitempty" json:"audience_size_upper_bound,omitempty" xml:"audience_size_upper_bound,omitempty"`
+	// The whole countries targeted, as the create would send them: a geoTargets
+	// entry Meta does not accept, or that needs a regional declaration, is left
+	// out, and US stands in when no place is named. Empty when only regions,
+	// cities or postal codes are targeted.
+	Countries []string `form:"countries,omitempty" json:"countries,omitempty" xml:"countries,omitempty"`
 }
 
 // CreateLinkedinAdsLeadFormResponseBody is the type of the
@@ -6650,6 +6682,76 @@ type ForecastLinkedinAdsAudienceUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// EstimateMetaAdsAudienceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body for the "BadRequest" error.
+type EstimateMetaAdsAudienceBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// EstimateMetaAdsAudienceServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type EstimateMetaAdsAudienceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// EstimateMetaAdsAudienceForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body for the "Forbidden" error.
+type EstimateMetaAdsAudienceForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// EstimateMetaAdsAudienceInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body for the "InternalServerError" error.
+type EstimateMetaAdsAudienceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// EstimateMetaAdsAudienceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body for the "NotFound" error.
+type EstimateMetaAdsAudienceNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// EstimateMetaAdsAudiencePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type EstimateMetaAdsAudiencePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// EstimateMetaAdsAudienceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint HTTP response body for the "Unauthorized" error.
+type EstimateMetaAdsAudienceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // CreateLinkedinAdsLeadFormBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint HTTP response body for the
@@ -10813,6 +10915,16 @@ func NewForecastLinkedinAdsAudienceRequestBody(p *lfxv2campaignserviceconnection
 	}
 	if p.BidPricing != nil {
 		body.BidPricing = marshalLfxv2campaignserviceconnectionsLinkedinAdsBidPricingRequestToLinkedinAdsBidPricingRequestRequestBody(p.BidPricing)
+	}
+	return body
+}
+
+// NewEstimateMetaAdsAudienceRequestBody builds the HTTP request body from the
+// payload of the "estimate-meta-ads-audience" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewEstimateMetaAdsAudienceRequestBody(p *lfxv2campaignserviceconnections.EstimateMetaAdsAudiencePayload) *EstimateMetaAdsAudienceRequestBody {
+	body := &EstimateMetaAdsAudienceRequestBody{
+		MetaConfig: p.MetaConfig,
 	}
 	return body
 }
@@ -17598,6 +17710,109 @@ func NewForecastLinkedinAdsAudienceUnauthorized(body *ForecastLinkedinAdsAudienc
 	return v
 }
 
+// NewEstimateMetaAdsAudienceMetaAdsAudienceEstimateOK builds a
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint result from a HTTP "OK" response.
+func NewEstimateMetaAdsAudienceMetaAdsAudienceEstimateOK(body *EstimateMetaAdsAudienceResponseBody) *lfxv2campaignserviceconnections.MetaAdsAudienceEstimate {
+	v := &lfxv2campaignserviceconnections.MetaAdsAudienceEstimate{
+		AccountID:              *body.AccountID,
+		Status:                 *body.Status,
+		AudienceSizeLowerBound: body.AudienceSizeLowerBound,
+		AudienceSizeUpperBound: body.AudienceSizeUpperBound,
+	}
+	v.Countries = make([]string, len(body.Countries))
+	for i, val := range body.Countries {
+		v.Countries[i] = val
+	}
+
+	return v
+}
+
+// NewEstimateMetaAdsAudienceBadRequest builds a
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// endpoint BadRequest error.
+func NewEstimateMetaAdsAudienceBadRequest(body *EstimateMetaAdsAudienceBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewEstimateMetaAdsAudienceServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// endpoint ServiceUnavailable error.
+func NewEstimateMetaAdsAudienceServiceUnavailable(body *EstimateMetaAdsAudienceServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewEstimateMetaAdsAudienceForbidden builds a
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// endpoint Forbidden error.
+func NewEstimateMetaAdsAudienceForbidden(body *EstimateMetaAdsAudienceForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
+	v := &lfxv2campaignserviceconnections.ForbiddenError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewEstimateMetaAdsAudienceInternalServerError builds a
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// endpoint InternalServerError error.
+func NewEstimateMetaAdsAudienceInternalServerError(body *EstimateMetaAdsAudienceInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewEstimateMetaAdsAudienceNotFound builds a
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// endpoint NotFound error.
+func NewEstimateMetaAdsAudienceNotFound(body *EstimateMetaAdsAudienceNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewEstimateMetaAdsAudiencePayloadTooLarge builds a
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// endpoint PayloadTooLarge error.
+func NewEstimateMetaAdsAudiencePayloadTooLarge(body *EstimateMetaAdsAudiencePayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewEstimateMetaAdsAudienceUnauthorized builds a
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// endpoint Unauthorized error.
+func NewEstimateMetaAdsAudienceUnauthorized(body *EstimateMetaAdsAudienceUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewCreateLinkedinAdsLeadFormLinkedinAdsLeadFormCreatedCreated builds a
 // "lfx-v2-campaign-service-connections" service
 // "create-linkedin-ads-lead-form" endpoint result from a HTTP "Created"
@@ -21869,6 +22084,26 @@ func ValidateForecastLinkedinAdsAudienceResponseBody(body *ForecastLinkedinAdsAu
 	if body.BidPricing != nil {
 		if err2 := validateLinkedinAdsBidPricingResponseBody(body.BidPricing, "body.bid_pricing"); err2 != nil {
 			err = goa.MergeErrors(err, err2)
+		}
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudienceResponseBody runs the validations defined on
+// EstimateMetaAdsAudienceResponseBody
+func ValidateEstimateMetaAdsAudienceResponseBody(body *EstimateMetaAdsAudienceResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Countries == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("countries", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "available" || *body.Status == "not_ready" || *body.Status == "unavailable") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"available", "not_ready", "unavailable"}))
 		}
 	}
 	return
@@ -28389,6 +28624,90 @@ func ValidateForecastLinkedinAdsAudiencePayloadTooLargeResponseBody(body *Foreca
 // ValidateForecastLinkedinAdsAudienceUnauthorizedResponseBody runs the
 // validations defined on ForecastLinkedinAdsAudienceUnauthorizedResponseBody
 func ValidateForecastLinkedinAdsAudienceUnauthorizedResponseBody(body *ForecastLinkedinAdsAudienceUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudienceBadRequestResponseBody runs the validations
+// defined on EstimateMetaAdsAudienceBadRequestResponseBody
+func ValidateEstimateMetaAdsAudienceBadRequestResponseBody(body *EstimateMetaAdsAudienceBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudienceServiceUnavailableResponseBody runs the
+// validations defined on EstimateMetaAdsAudienceServiceUnavailableResponseBody
+func ValidateEstimateMetaAdsAudienceServiceUnavailableResponseBody(body *EstimateMetaAdsAudienceServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudienceForbiddenResponseBody runs the validations
+// defined on EstimateMetaAdsAudienceForbiddenResponseBody
+func ValidateEstimateMetaAdsAudienceForbiddenResponseBody(body *EstimateMetaAdsAudienceForbiddenResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudienceInternalServerErrorResponseBody runs the
+// validations defined on EstimateMetaAdsAudienceInternalServerErrorResponseBody
+func ValidateEstimateMetaAdsAudienceInternalServerErrorResponseBody(body *EstimateMetaAdsAudienceInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudienceNotFoundResponseBody runs the validations
+// defined on EstimateMetaAdsAudienceNotFoundResponseBody
+func ValidateEstimateMetaAdsAudienceNotFoundResponseBody(body *EstimateMetaAdsAudienceNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudiencePayloadTooLargeResponseBody runs the
+// validations defined on EstimateMetaAdsAudiencePayloadTooLargeResponseBody
+func ValidateEstimateMetaAdsAudiencePayloadTooLargeResponseBody(body *EstimateMetaAdsAudiencePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateEstimateMetaAdsAudienceUnauthorizedResponseBody runs the validations
+// defined on EstimateMetaAdsAudienceUnauthorizedResponseBody
+func ValidateEstimateMetaAdsAudienceUnauthorizedResponseBody(body *EstimateMetaAdsAudienceUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

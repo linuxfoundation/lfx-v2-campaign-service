@@ -1167,6 +1167,12 @@ const (
 	// needs the flag of the top-level list it is named after.
 	EnvMetaNarrowTargetingEnabled = "META_NARROW_TARGETING_ENABLED"
 
+	// EnvMetaAudienceEstimateEnabled opts a deployment IN to the Meta audience estimate (#1128): POST
+	// /projects/{id}/meta-ads/audience-estimate reads Meta's estimated audience size of the ad set a
+	// create would send. Read per request; only the exact value "true" enables it. Every targeting
+	// option in the request still needs its own create flag.
+	EnvMetaAudienceEstimateEnabled = "META_AUDIENCE_ESTIMATE_ENABLED"
+
 	// EnvMetaBehaviorTargetingEnabled opts a deployment IN to metaConfig.targeting.behaviors and
 	// metaConfig.targeting.workPositions (#550, gap 7): detailed targeting ids sent in the ad set's
 	// flexible_spec beside the interests. Same rules as EnvMetaLocaleTargetingEnabled. Each id is
