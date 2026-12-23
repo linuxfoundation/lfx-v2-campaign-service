@@ -76,8 +76,12 @@ func liveGeoRow(criterionID, geo, status string, negative bool) string {
 		`","negative":` + neg + `,"location":{"geoTargetConstant":"geoTargetConstants/` + geo + `"}}}`
 }
 
-func liveGeoRadiusRow(criterionID, status string) string {
-	return `{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"` + criterionID + `","type":"PROXIMITY","status":"` + status + `","negative":false}}`
+func liveGeoRadiusRow(criterionID, status string, negative bool) string {
+	neg := "false"
+	if negative {
+		neg = "true"
+	}
+	return `{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"` + criterionID + `","type":"PROXIMITY","status":"` + status + `","negative":` + neg + `}}`
 }
 
 func liveGeoPaths(rec *toggleRecorder) (reads, mutates int) {
@@ -99,7 +103,7 @@ func TestToggleStatus_LiveLocationLetsUntargetedDisplayActivate(t *testing.T) {
 	t.Setenv(constants.EnvGoogleAdsLocationUpdateEnabled, "true")
 	for name, rows := range map[string][]string{
 		"location": {liveGeoRow("21", "2840", googleads.StatusEnabled, false)},
-		"radius":   {liveGeoRadiusRow("31", googleads.StatusEnabled)},
+		"radius":   {liveGeoRadiusRow("31", googleads.StatusEnabled, false)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d, rec := liveGeoDispatcher(t, http.StatusOK, rows...)
@@ -121,10 +125,11 @@ func TestToggleStatus_LiveLocationLetsUntargetedDisplayActivate(t *testing.T) {
 func TestToggleStatus_LiveLocationNoneServingIsRefused(t *testing.T) {
 	t.Setenv(constants.EnvGoogleAdsLocationUpdateEnabled, "true")
 	for name, rows := range map[string][]string{
-		"none":          nil,
-		"exclusion":     {liveGeoRow("21", "2840", googleads.StatusEnabled, true)},
-		"paused target": {liveGeoRow("21", "2840", googleads.StatusPaused, false)},
-		"paused radius": {liveGeoRadiusRow("31", googleads.StatusPaused)},
+		"none":            nil,
+		"exclusion":       {liveGeoRow("21", "2840", googleads.StatusEnabled, true)},
+		"paused target":   {liveGeoRow("21", "2840", googleads.StatusPaused, false)},
+		"paused radius":   {liveGeoRadiusRow("31", googleads.StatusPaused, false)},
+		"excluded radius": {liveGeoRadiusRow("31", googleads.StatusEnabled, true)},
 	} {
 		t.Run(name, func(t *testing.T) {
 			d, rec := liveGeoDispatcher(t, http.StatusOK, rows...)

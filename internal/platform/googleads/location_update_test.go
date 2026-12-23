@@ -27,7 +27,8 @@ func TestListCampaignLocations_ReadsLocationsAndCountsProximity(t *testing.T) {
 	c, last := negativeKeywordServers(t, func(string) string {
 		return `{"results":[` + locRow("2840", "2840", false) + `,` + locRow("2250", "2250", true) + `,` +
 			`{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"9001","type":"PROXIMITY","status":"ENABLED"}},` +
-			`{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"9002","type":"PROXIMITY","status":"PAUSED"}}]}`
+			`{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"9002","type":"PROXIMITY","status":"PAUSED"}},` +
+			`{"campaign":{"id":"777"},"campaignCriterion":{"criterionId":"9003","type":"PROXIMITY","status":"ENABLED","negative":true}}]}`
 	})
 	st, err := c.ListCampaignLocations(context.Background(), "777")
 	if err != nil {

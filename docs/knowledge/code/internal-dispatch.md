@@ -4379,7 +4379,7 @@ row that records `googleAdsGeoNone` (`googleAdsActivationNeedsLiveGeo`) defers t
 until the client is resolved and the account checked. Then `googleAdsLiveGeoGate` reads the
 campaign's live locations (`ListCampaignLocations`) and passes on one ENABLED targeted location or one ENABLED
 radius target, whether the location change (#1062) or the Google Ads UI put it there (#1075).
-Exclusions and paused targets alone give the same 409; a failed read refuses with an ordinary error
+Exclusions (an excluded radius included) and paused targets alone give the same 409; a failed read refuses with an ordinary error
 (503, nothing changed), as the live keyword read below does. Demand Gen (its locations sit on the ad
 groups), the other geo states, PAUSE and a flag that is off read nothing and keep the row gate.
 
