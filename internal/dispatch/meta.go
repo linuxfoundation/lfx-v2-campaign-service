@@ -1479,8 +1479,8 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	// in the `actions` list as {action_type, value}, and which action type counts is a per-campaign
 	// choice. That choice IS recorded for a campaign this service created with the conversions
 	// objective (CampaignResult.ConversionEvent, #559), so only such a campaign, and only while
-	// META_CONVERSIONS_METRICS_ENABLED is "true", has its actions read; every other campaign
-	// reports conversions as unavailable, as before. Never a guessed action type: a wrong one
+	// META_CONVERSIONS_METRICS_ENABLED is "true", has its conversions counted; every other campaign
+	// reports them as unavailable, even when the extended read (#987) requests actions. Never a guessed action type: a wrong one
 	// would publish a false zero, which the no_conversions rule would flag.
 	actionType := metaConversionActionType(campaign)
 	extended := os.Getenv(constants.EnvMetaExtendedMetricsEnabled) == "true"
@@ -1514,13 +1514,15 @@ func (d *MetaDispatcher) ReadMetrics(ctx context.Context, projectID string, plat
 	return out, nil
 }
 
-// metaUsesLeadForm reports whether the row's config snapshot names the instant form its create
-// attached to every ad (metaConfig.leadFormId, #550).
+// metaUsesLeadForm reports whether the row's create result records the instant form its ads carry
+// (meta.CampaignResult.LeadFormID). The config snapshot is not used: a caller can replace it, which
+// would hide real leads or publish a false zero. A row created before #987 records no form.
 func metaUsesLeadForm(campaign *model.Campaign) bool {
-	var cfg struct {
-		LeadFormID string `json:"leadFormId"`
+	if campaign == nil || len(campaign.Result) == 0 {
+		return false
 	}
-	return json.Unmarshal(campaign.ConfigSnapshot, &cfg) == nil && strings.TrimSpace(cfg.LeadFormID) != ""
+	var blob meta.CampaignResult
+	return json.Unmarshal(campaign.Result, &blob) == nil && blob.LeadFormID != ""
 }
 
 // metaConversionActionType returns the Insights action_type whose count is this campaign's

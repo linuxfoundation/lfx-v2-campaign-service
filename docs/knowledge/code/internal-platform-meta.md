@@ -1510,8 +1510,8 @@ text never echoes a value.
 conversion event (`CampaignResult.ConversionEvent`, set when this service created the ad set with
 the conversions objective), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
 then sets `ConversionsReported`, and `ResolvedConversionsStatus` turns a zero against zero clicks
-into `no_conversions` as for every channel. Any other Meta campaign reads as before: no
-`actions` requested, `ConversionsUnavailable`.
+into `no_conversions` as for every channel. Any other Meta campaign stays
+`ConversionsUnavailable`, and has no `actions` requested unless the extended read below is on.
 
 Not verified live: no Meta call was made, and the action-type mapping is from the reference.
 
@@ -1519,6 +1519,8 @@ Not verified live: no Meta call was made, and the action-type mapping is from th
 `reach`, `frequency` and `actions`. `extendedMetrics` fills `Reach`, `Frequency` (Meta's estimates),
 `LandingPageViews` (`landing_page_view`; nil when not listed, which also happens without a pixel) and
 `OnFacebookLeads` (`onsite_conversion.lead_grouped`; 0 when not listed). An unreadable value leaves its field nil and
-never fails the read; with no delivery all four are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
-`META_EXTENDED_METRICS_ENABLED` is `"true"`, and reports `Leads` only for a row whose snapshot names a `leadFormId`.
+does not fail the read, but a repeated key anywhere in the body fails all of it (`getChecked`); with no delivery all four are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
+`META_EXTENDED_METRICS_ENABLED` is `"true"`, and reports `Leads` only for a row whose
+create result records the form (`CampaignResult.LeadFormID`, set when this run created the ad set). The editable config
+snapshot is not used, so a campaign created before #987 reports no `Leads`.
 ThruPlay is not read: Meta's reference does not document the shape of its field.

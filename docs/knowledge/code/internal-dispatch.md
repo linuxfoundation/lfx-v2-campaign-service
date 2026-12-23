@@ -2331,8 +2331,9 @@ a campaign in a DIFFERENT account, so answering "not provisioned" would explain 
 campaign. This is the same trap `verifyMicrosoftAccountMatch` records at the keyword gate.
 
 **Meta** also implements it: `MetaDispatcher.ReadMetrics` resolves the connection the same way
-`ToggleStatus`/`Dispatch` do, then calls `meta.Client.GetCampaignMetrics`, which issues a single
-`GET /{campaign-id}/insights` Graph API request for `impressions`, `clicks`, `spend` over a
+`ToggleStatus`/`Dispatch` do, then calls `meta.Client.ReadCampaignMetrics`, which issues a single
+`GET /{campaign-id}/insights` Graph API request for `impressions`, `clicks`, `spend` (plus `actions`
+for conversions, and `reach`, `frequency` and `actions` for the extended read, #987) over a
 `date_preset` mapped from `window` (validated against a platform-side allow-list — an invalid
 caller value fails inside the client). The campaign id is validated as digits-only (the same
 `numericIDRE` sibling Meta client methods use) BEFORE string concatenation into the request path,

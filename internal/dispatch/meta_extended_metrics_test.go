@@ -20,13 +20,13 @@ func TestMeta_ReadMetrics_Extended(t *testing.T) {
 		return `{"data":[{"impressions":"1000","clicks":"40","spend":"25.00"` + extra + `}]}`
 	}
 	const actions = `,"actions":[{"action_type":"lead","value":"9"},{"action_type":"onsite_conversion.lead_grouped","value":"4"},{"action_type":"landing_page_view","value":"31"}]`
-	const form = `{"leadFormId":"55"}`
+	const form = `{"CampaignID":"777","LeadFormID":"55"}`
 	for _, tc := range []struct {
-		name, flag, snapshot, body string
-		want                       string // reach frequency landing_page_views leads
+		name, flag, result, body string
+		want                     string // reach frequency landing_page_views leads
 	}{
 		{"all", "true", form, row(`,"reach":"400","frequency":"2.5"` + actions), "400 2.5 31 4"},
-		{"no instant form", "true", `{}`, row(`,"reach":"400","frequency":"2.5"` + actions), "400 2.5 31 -"},
+		{"no instant form", "true", `{"CampaignID":"777"}`, row(`,"reach":"400","frequency":"2.5"` + actions), "400 2.5 31 -"},
 		{"nothing listed", "true", form, row(`,"reach":"400","frequency":"2.5"`), "400 2.5 - 0"},
 		{"unreadable values", "true", form, row(`,"reach":"x","frequency":"NaN","actions":{}`), "- - - -"},
 		{"null values", "true", form, row(`,"reach":null,"frequency":null,"actions":null`), "- - - -"},
@@ -38,7 +38,8 @@ func TestMeta_ReadMetrics_Extended(t *testing.T) {
 			t.Setenv(constants.EnvMetaExtendedMetricsEnabled, tc.flag)
 			d, queries := metaInsightsServer(t, tc.body)
 			camp := metaCampaignWithEvent("")
-			camp.ConfigSnapshot = json.RawMessage(tc.snapshot)
+			// The snapshot always names a form: only the create result may decide.
+			camp.ConfigSnapshot, camp.Result = json.RawMessage(`{"leadFormId":"55"}`), json.RawMessage(tc.result)
 			m, err := d.ReadMetrics(context.Background(), "proj", model.ProviderMetaAds, camp, model.MetricsWindowLast30Days)
 			if err != nil {
 				t.Fatalf("ReadMetrics: %v", err)
@@ -59,6 +60,16 @@ func TestMeta_ReadMetrics_Extended(t *testing.T) {
 				t.Errorf("queries = %v", q)
 			}
 		})
+	}
+}
+
+// A repeated key is refused, not resolved last-wins: it could publish a measured 0 leads.
+func TestMeta_ReadMetrics_ExtendedRefusesARepeatedKey(t *testing.T) {
+	t.Setenv(constants.EnvMetaExtendedMetricsEnabled, "true")
+	d, _ := metaInsightsServer(t, `{"data":[{"impressions":"1000","clicks":"40","spend":"25.00","actions":[{"action_type":"onsite_conversion.lead_grouped","value":"4","value":"0"}]}]}`)
+	camp := &model.Campaign{PlatformCampaignID: "777", Result: []byte(`{"CampaignID":"777","LeadFormID":"55"}`)}
+	if m, err := d.ReadMetrics(context.Background(), "proj", model.ProviderMetaAds, camp, model.MetricsWindowLast30Days); err == nil {
+		t.Fatalf("ReadMetrics = %+v, want an error", m)
 	}
 }
 

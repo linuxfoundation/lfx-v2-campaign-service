@@ -67,7 +67,7 @@ type CampaignMetrics struct {
 	// Ctr is Clicks/Impressions, 0 when Impressions is 0 (never divides by zero).
 	Ctr float64 `json:"ctr"`
 	// Conversions is the count of the requested conversion action over the window (#550 gap 6),
-	// set ONLY by GetCampaignMetricsWithConversions; nil from GetCampaignMetrics. A non-nil 0 is
+	// set ONLY by a read with MetricsOptions.ConversionActionType; nil otherwise. A non-nil 0 is
 	// a measured zero: the row carried no entry for the action (Meta omits empty action lists),
 	// or there was no delivery. Meta's value can be fractional and is kept as is.
 	Conversions *float64 `json:"conversions,omitempty"`
@@ -215,7 +215,8 @@ func findAction(raw json.RawMessage, actionType string) (total float64, found bo
 }
 
 // extendedMetrics fills m's extended fields from an Insights row. A value that cannot be read
-// leaves its field nil: these are additions, and never fail a read whose counters are good.
+// leaves its field nil: these are additions, and never fail a read whose counters are good. (A
+// repeated key anywhere in the body does fail the read, before this: see ReadCampaignMetrics.)
 func extendedMetrics(m *CampaignMetrics, reach, frequency, actions json.RawMessage) {
 	var s string
 	if json.Unmarshal(reach, &s) == nil && s != "" {

@@ -1209,7 +1209,7 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 		Pattern(`^[A-Z]{3}$`)
 		Example("USD")
 	})
-	Attribute("leads", Int64, "Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is \"true\"): on-Facebook leads over the window (action onsite_conversion.lead_grouped), only for a campaign created with an instant form; 0 is a measured zero, and it is ABSENT when the campaign had no delivery. LinkedIn Ads (#820), the rest of this description: lead gen form submissions over the window (Ad Analytics oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn window with no activity, or a response that omitted the metric for part of the campaign — never a measured 0.", func() {
+	Attribute("leads", Int64, "Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is \"true\"): on-Facebook leads over the window (action onsite_conversion.lead_grouped), only for a campaign whose create recorded an instant form (campaigns created before #987 record none); 0 is a measured zero, and it is ABSENT when the campaign had no delivery. LinkedIn Ads (#820), the rest of this description: lead gen form submissions over the window (Ad Analytics oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn window with no activity, or a response that omitted the metric for part of the campaign — never a measured 0.", func() {
 		Minimum(0)
 		Example(14)
 	})

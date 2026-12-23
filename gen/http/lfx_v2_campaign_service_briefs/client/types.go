@@ -1096,12 +1096,13 @@ type GetCampaignMetricsResponseBody struct {
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): on-Facebook
 	// leads over the window (action onsite_conversion.lead_grouped), only for a
-	// campaign created with an instant form; 0 is a measured zero, and it is
-	// ABSENT when the campaign had no delivery. LinkedIn Ads (#820), the rest of
-	// this description: lead gen form submissions over the window (Ad Analytics
-	// oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn
-	// window with no activity, or a response that omitted the metric for part of
-	// the campaign — never a measured 0.
+	// campaign whose create recorded an instant form (campaigns created before
+	// #987 record none); 0 is a measured zero, and it is ABSENT when the campaign
+	// had no delivery. LinkedIn Ads (#820), the rest of this description: lead gen
+	// form submissions over the window (Ad Analytics oneClickLeads). ABSENT when
+	// not measured — every other channel, a LinkedIn window with no activity, or a
+	// response that omitted the metric for part of the campaign — never a measured
+	// 0.
 	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
@@ -8507,12 +8508,13 @@ type CampaignMetricsResponseBody struct {
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
 	// Meta Ads (#987, while META_EXTENDED_METRICS_ENABLED is "true"): on-Facebook
 	// leads over the window (action onsite_conversion.lead_grouped), only for a
-	// campaign created with an instant form; 0 is a measured zero, and it is
-	// ABSENT when the campaign had no delivery. LinkedIn Ads (#820), the rest of
-	// this description: lead gen form submissions over the window (Ad Analytics
-	// oneClickLeads). ABSENT when not measured — every other channel, a LinkedIn
-	// window with no activity, or a response that omitted the metric for part of
-	// the campaign — never a measured 0.
+	// campaign whose create recorded an instant form (campaigns created before
+	// #987 record none); 0 is a measured zero, and it is ABSENT when the campaign
+	// had no delivery. LinkedIn Ads (#820), the rest of this description: lead gen
+	// form submissions over the window (Ad Analytics oneClickLeads). ABSENT when
+	// not measured — every other channel, a LinkedIn window with no activity, or a
+	// response that omitted the metric for part of the campaign — never a measured
+	// 0.
 	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
 	// LinkedIn Ads only (#820): lead gen form opens over the window (Ad Analytics
 	// oneClickLeadFormOpens). ABSENT on the same terms as leads.
