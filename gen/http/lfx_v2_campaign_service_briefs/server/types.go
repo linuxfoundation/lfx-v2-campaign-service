@@ -2485,6 +2485,35 @@ type GetCampaignConversionPerformanceResponseBody struct {
 	ConversionRules []*ConversionRulePerformanceRowResponseBody `form:"conversion_rules" json:"conversion_rules" xml:"conversion_rules"`
 }
 
+// GetCampaignDailyPerformanceResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body.
+type GetCampaignDailyPerformanceResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The number of days in the window: the trailing days requested, or the days
+	// in start_date..end_date
+	Days int `form:"days" json:"days" xml:"days"`
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
+	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
+	// Last UTC day of the window, inclusive: today, or the requested end_date
+	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
+	// ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not
+	// be read; a failed currency read never fails the days.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// Every day LinkedIn reported activity for the campaign in the window, oldest
+	// first. A day with no delivery is ABSENT (LinkedIn omits it), so read a
+	// missing day as no delivery.
+	Daily []*DailyPerformanceRowResponseBody `form:"daily" json:"daily" xml:"daily"`
+}
+
 // GetGoogleBidStrategyResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-bid-strategy" endpoint
 // HTTP response body.
@@ -7852,6 +7881,80 @@ type GetCampaignConversionPerformanceUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignDailyPerformanceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignDailyPerformanceBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignDailyPerformanceConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignDailyPerformanceConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignDailyPerformanceServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignDailyPerformanceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignDailyPerformanceInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-daily-performance" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignDailyPerformanceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignDailyPerformanceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignDailyPerformanceNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignDailyPerformancePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignDailyPerformancePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignDailyPerformanceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignDailyPerformanceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleBidStrategyBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-bid-strategy" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -9551,6 +9654,29 @@ type ConversionRulePerformanceRowResponseBody struct {
 	// `currency`). ABSENT when LinkedIn did not report it or it would not parse:
 	// not measured, never 0.
 	ConversionValue *float64 `form:"conversion_value,omitempty" json:"conversion_value,omitempty" xml:"conversion_value,omitempty"`
+}
+
+// DailyPerformanceRowResponseBody is used to define fields on response body
+// types.
+type DailyPerformanceRowResponseBody struct {
+	// The UTC day these counters cover
+	Date string `form:"date" json:"date" xml:"date"`
+	// Impressions that day
+	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
+	// Clicks that day
+	Clicks int64 `form:"clicks" json:"clicks" xml:"clicks"`
+	// clicks / impressions, in percent; 0 when there were no impressions
+	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
+	// costInLocalCurrency, in the ad account's own currency (named by `currency`).
+	// ABSENT when LinkedIn's value was null or would not parse: not measured,
+	// never 0.
+	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
+	// externalWebsiteConversions. ABSENT when LinkedIn did not report it.
+	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// oneClickLeadFormOpens. ABSENT when LinkedIn did not report it.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 }
 
 // ConversionActionRowResponseBody is used to define fields on response body
@@ -12285,6 +12411,35 @@ func NewGetCampaignConversionPerformanceResponseBody(res *lfxv2campaignservicebr
 		}
 	} else {
 		body.ConversionRules = []*ConversionRulePerformanceRowResponseBody{}
+	}
+	return body
+}
+
+// NewGetCampaignDailyPerformanceResponseBody builds the HTTP response body
+// from the result of the "get-campaign-daily-performance" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformanceResponseBody(res *lfxv2campaignservicebriefs.CampaignDailyPerformance) *GetCampaignDailyPerformanceResponseBody {
+	body := &GetCampaignDailyPerformanceResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		Platform:           res.Platform,
+		Days:               res.Days,
+		WindowStart:        res.WindowStart,
+		WindowEnd:          res.WindowEnd,
+		Currency:           res.Currency,
+		ReadAt:             res.ReadAt,
+	}
+	if res.Daily != nil {
+		body.Daily = make([]*DailyPerformanceRowResponseBody, len(res.Daily))
+		for i, val := range res.Daily {
+			if val == nil {
+				body.Daily[i] = nil
+				continue
+			}
+			body.Daily[i] = marshalLfxv2campaignservicebriefsDailyPerformanceRowToDailyPerformanceRowResponseBody(val)
+		}
+	} else {
+		body.Daily = []*DailyPerformanceRowResponseBody{}
 	}
 	return body
 }
@@ -17957,6 +18112,84 @@ func NewGetCampaignConversionPerformanceUnauthorizedResponseBody(res *lfxv2campa
 	return body
 }
 
+// NewGetCampaignDailyPerformanceBadRequestResponseBody builds the HTTP
+// response body from the result of the "get-campaign-daily-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformanceBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignDailyPerformanceBadRequestResponseBody {
+	body := &GetCampaignDailyPerformanceBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignDailyPerformanceConflictResponseBody builds the HTTP response
+// body from the result of the "get-campaign-daily-performance" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformanceConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignDailyPerformanceConflictResponseBody {
+	body := &GetCampaignDailyPerformanceConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignDailyPerformanceServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-daily-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformanceServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignDailyPerformanceServiceUnavailableResponseBody {
+	body := &GetCampaignDailyPerformanceServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignDailyPerformanceInternalServerErrorResponseBody builds the
+// HTTP response body from the result of the "get-campaign-daily-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformanceInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignDailyPerformanceInternalServerErrorResponseBody {
+	body := &GetCampaignDailyPerformanceInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignDailyPerformanceNotFoundResponseBody builds the HTTP response
+// body from the result of the "get-campaign-daily-performance" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformanceNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignDailyPerformanceNotFoundResponseBody {
+	body := &GetCampaignDailyPerformanceNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignDailyPerformancePayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-campaign-daily-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformancePayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignDailyPerformancePayloadTooLargeResponseBody {
+	body := &GetCampaignDailyPerformancePayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignDailyPerformanceUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-campaign-daily-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignDailyPerformanceUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignDailyPerformanceUnauthorizedResponseBody {
+	body := &GetCampaignDailyPerformanceUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleBidStrategyBadRequestResponseBody builds the HTTP response body
 // from the result of the "get-google-bid-strategy" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -19370,6 +19603,22 @@ func NewGetCampaignSearchTermsPayload(projectID string, briefID string, campaign
 // endpoint payload.
 func NewGetCampaignConversionPerformancePayload(projectID string, briefID string, campaignID string, days *int, startDate *string, endDate *string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload {
 	v := &lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.Days = days
+	v.StartDate = startDate
+	v.EndDate = endDate
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetCampaignDailyPerformancePayload builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint payload.
+func NewGetCampaignDailyPerformancePayload(projectID string, briefID string, campaignID string, days *int, startDate *string, endDate *string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignDailyPerformancePayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignDailyPerformancePayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID

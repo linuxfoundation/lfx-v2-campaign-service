@@ -314,6 +314,11 @@ func GetCampaignConversionPerformanceLfxV2CampaignServiceBriefsPath(projectID st
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversion-performance", projectID, briefID, campaignID)
 }
 
+// GetCampaignDailyPerformanceLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-daily-performance HTTP endpoint.
+func GetCampaignDailyPerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/daily-performance", projectID, briefID, campaignID)
+}
+
 // GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-bid-strategy HTTP endpoint.
 func GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-bid-strategy", projectID, briefID, campaignID)

@@ -2485,6 +2485,35 @@ type GetCampaignConversionPerformanceResponseBody struct {
 	ConversionRules []*ConversionRulePerformanceRowResponseBody `form:"conversion_rules,omitempty" json:"conversion_rules,omitempty" xml:"conversion_rules,omitempty"`
 }
 
+// GetCampaignDailyPerformanceResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body.
+type GetCampaignDailyPerformanceResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// LinkedIn's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The number of days in the window: the trailing days requested, or the days
+	// in start_date..end_date
+	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
+	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
+	// Last UTC day of the window, inclusive: today, or the requested end_date
+	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
+	// ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not
+	// be read; a failed currency read never fails the days.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When LinkedIn was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// Every day LinkedIn reported activity for the campaign in the window, oldest
+	// first. A day with no delivery is ABSENT (LinkedIn omits it), so read a
+	// missing day as no delivery.
+	Daily []*DailyPerformanceRowResponseBody `form:"daily,omitempty" json:"daily,omitempty" xml:"daily,omitempty"`
+}
+
 // GetGoogleBidStrategyResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-bid-strategy" endpoint
 // HTTP response body.
@@ -7852,6 +7881,80 @@ type GetCampaignConversionPerformanceUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignDailyPerformanceBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignDailyPerformanceBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignDailyPerformanceConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignDailyPerformanceConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignDailyPerformanceServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignDailyPerformanceServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignDailyPerformanceInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-daily-performance" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignDailyPerformanceInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignDailyPerformanceNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignDailyPerformanceNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignDailyPerformancePayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignDailyPerformancePayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignDailyPerformanceUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignDailyPerformanceUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetGoogleBidStrategyBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-bid-strategy" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -9551,6 +9654,29 @@ type ConversionRulePerformanceRowResponseBody struct {
 	// `currency`). ABSENT when LinkedIn did not report it or it would not parse:
 	// not measured, never 0.
 	ConversionValue *float64 `form:"conversion_value,omitempty" json:"conversion_value,omitempty" xml:"conversion_value,omitempty"`
+}
+
+// DailyPerformanceRowResponseBody is used to define fields on response body
+// types.
+type DailyPerformanceRowResponseBody struct {
+	// The UTC day these counters cover
+	Date *string `form:"date,omitempty" json:"date,omitempty" xml:"date,omitempty"`
+	// Impressions that day
+	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Clicks that day
+	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// clicks / impressions, in percent; 0 when there were no impressions
+	Ctr *float64 `form:"ctr,omitempty" json:"ctr,omitempty" xml:"ctr,omitempty"`
+	// costInLocalCurrency, in the ad account's own currency (named by `currency`).
+	// ABSENT when LinkedIn's value was null or would not parse: not measured,
+	// never 0.
+	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
+	// externalWebsiteConversions. ABSENT when LinkedIn did not report it.
+	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it.
+	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
+	// oneClickLeadFormOpens. ABSENT when LinkedIn did not report it.
+	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 }
 
 // ConversionActionRowResponseBody is used to define fields on response body
@@ -18450,6 +18576,118 @@ func NewGetCampaignConversionPerformanceUnauthorized(body *GetCampaignConversion
 	return v
 }
 
+// NewGetCampaignDailyPerformanceCampaignDailyPerformanceOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-daily-performance"
+// endpoint result from a HTTP "OK" response.
+func NewGetCampaignDailyPerformanceCampaignDailyPerformanceOK(body *GetCampaignDailyPerformanceResponseBody) *lfxv2campaignservicebriefs.CampaignDailyPerformance {
+	v := &lfxv2campaignservicebriefs.CampaignDailyPerformance{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		Days:               *body.Days,
+		WindowStart:        *body.WindowStart,
+		WindowEnd:          *body.WindowEnd,
+		Currency:           body.Currency,
+		ReadAt:             *body.ReadAt,
+	}
+	v.Daily = make([]*lfxv2campaignservicebriefs.DailyPerformanceRow, len(body.Daily))
+	for i, val := range body.Daily {
+		if val == nil {
+			v.Daily[i] = nil
+			continue
+		}
+		v.Daily[i] = unmarshalDailyPerformanceRowResponseBodyToLfxv2campaignservicebriefsDailyPerformanceRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignDailyPerformanceBadRequest builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint BadRequest error.
+func NewGetCampaignDailyPerformanceBadRequest(body *GetCampaignDailyPerformanceBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignDailyPerformanceConflict builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint Conflict error.
+func NewGetCampaignDailyPerformanceConflict(body *GetCampaignDailyPerformanceConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignDailyPerformanceServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint ServiceUnavailable error.
+func NewGetCampaignDailyPerformanceServiceUnavailable(body *GetCampaignDailyPerformanceServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignDailyPerformanceInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint InternalServerError error.
+func NewGetCampaignDailyPerformanceInternalServerError(body *GetCampaignDailyPerformanceInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignDailyPerformanceNotFound builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint NotFound error.
+func NewGetCampaignDailyPerformanceNotFound(body *GetCampaignDailyPerformanceNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignDailyPerformancePayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint PayloadTooLarge error.
+func NewGetCampaignDailyPerformancePayloadTooLarge(body *GetCampaignDailyPerformancePayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignDailyPerformanceUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-campaign-daily-performance
+// endpoint Unauthorized error.
+func NewGetCampaignDailyPerformanceUnauthorized(body *GetCampaignDailyPerformanceUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetGoogleBidStrategyGoogleBidStrategyOK builds a
 // "lfx-v2-campaign-service-briefs" service "get-google-bid-strategy" endpoint
 // result from a HTTP "OK" response.
@@ -21457,6 +21695,60 @@ func ValidateGetCampaignConversionPerformanceResponseBody(body *GetCampaignConve
 	for _, e := range body.ConversionRules {
 		if e != nil {
 			if err2 := validateConversionRulePerformanceRowResponseBody(e, "body.conversion_rules[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignDailyPerformanceResponseBody runs the validations defined
+// on GetCampaignDailyPerformanceResponseBody
+func ValidateGetCampaignDailyPerformanceResponseBody(body *GetCampaignDailyPerformanceResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.Days == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("days", "body"))
+	}
+	if body.WindowStart == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_start", "body"))
+	}
+	if body.WindowEnd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_end", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Daily == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("daily", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "linkedin-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"linkedin-ads"}))
+		}
+	}
+	if body.WindowStart != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_start", *body.WindowStart, goa.FormatDate))
+	}
+	if body.WindowEnd != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_end", *body.WindowEnd, goa.FormatDate))
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Daily {
+		if e != nil {
+			if err2 := validateDailyPerformanceRowResponseBody(e, "body.daily[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -27940,6 +28232,97 @@ func ValidateGetCampaignConversionPerformanceUnauthorizedResponseBody(body *GetC
 	return
 }
 
+// ValidateGetCampaignDailyPerformanceBadRequestResponseBody runs the
+// validations defined on GetCampaignDailyPerformanceBadRequestResponseBody
+func ValidateGetCampaignDailyPerformanceBadRequestResponseBody(body *GetCampaignDailyPerformanceBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignDailyPerformanceConflictResponseBody runs the validations
+// defined on GetCampaignDailyPerformanceConflictResponseBody
+func ValidateGetCampaignDailyPerformanceConflictResponseBody(body *GetCampaignDailyPerformanceConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignDailyPerformanceServiceUnavailableResponseBody runs the
+// validations defined on
+// GetCampaignDailyPerformanceServiceUnavailableResponseBody
+func ValidateGetCampaignDailyPerformanceServiceUnavailableResponseBody(body *GetCampaignDailyPerformanceServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignDailyPerformanceInternalServerErrorResponseBody runs the
+// validations defined on
+// GetCampaignDailyPerformanceInternalServerErrorResponseBody
+func ValidateGetCampaignDailyPerformanceInternalServerErrorResponseBody(body *GetCampaignDailyPerformanceInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignDailyPerformanceNotFoundResponseBody runs the validations
+// defined on GetCampaignDailyPerformanceNotFoundResponseBody
+func ValidateGetCampaignDailyPerformanceNotFoundResponseBody(body *GetCampaignDailyPerformanceNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignDailyPerformancePayloadTooLargeResponseBody runs the
+// validations defined on GetCampaignDailyPerformancePayloadTooLargeResponseBody
+func ValidateGetCampaignDailyPerformancePayloadTooLargeResponseBody(body *GetCampaignDailyPerformancePayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignDailyPerformanceUnauthorizedResponseBody runs the
+// validations defined on GetCampaignDailyPerformanceUnauthorizedResponseBody
+func ValidateGetCampaignDailyPerformanceUnauthorizedResponseBody(body *GetCampaignDailyPerformanceUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetGoogleBidStrategyBadRequestResponseBody runs the validations
 // defined on GetGoogleBidStrategyBadRequestResponseBody
 func ValidateGetGoogleBidStrategyBadRequestResponseBody(body *GetGoogleBidStrategyBadRequestResponseBody) (err error) {
@@ -30765,6 +31148,48 @@ func validateConversionRulePerformanceRowResponseBody(body *ConversionRulePerfor
 	}
 	if body.RuleID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".rule_id", *body.RuleID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// ValidateDailyPerformanceRowResponseBody runs the validations defined on
+// daily-performance-row
+func ValidateDailyPerformanceRowResponseBody(body *DailyPerformanceRowResponseBody) (err error) {
+	if body.Date == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("date", "body"))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", "body"))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", "body"))
+	}
+	if body.Ctr == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", "body"))
+	}
+	if body.Date != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.date", *body.Date, goa.FormatDate))
+	}
+	return
+}
+
+// validateDailyPerformanceRowResponseBody checks daily-performance-row and
+// reports errors using the path supplied by its caller
+func validateDailyPerformanceRowResponseBody(body *DailyPerformanceRowResponseBody, path string) (err error) {
+	if body.Date == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("date", path))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", path))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", path))
+	}
+	if body.Ctr == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ctr", path))
+	}
+	if body.Date != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat(path+".date", *body.Date, goa.FormatDate))
 	}
 	return
 }
