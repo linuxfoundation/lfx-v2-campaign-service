@@ -31,6 +31,16 @@ func TestGoogleAds_PreflightCreate(t *testing.T) {
 			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen"}}`, ""},
 		{"demandGenChannels null", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
 			`{"googleAdsConfig":{"budget":50,"demandGenChannels":null}}`, ""},
+		// A value that is not a list is refused for its shape, gate on or off, not with the
+		// gate's "disabled" message (#971).
+		{"demandGenChannels string, gate off", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":"GMAIL"}}`, "demandGenChannels must be a list"},
+		{"demandGenChannels object, gate off", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":{"GMAIL":true}}}`, "demandGenChannels must be a list"},
+		{"demandGenChannels number, gate on", "true", constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":7}}`, "demandGenChannels must be a list"},
+		{"demandGenChannels wrong-typed entries, gate off", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
+			`{"googleAdsConfig":{"budget":50,"demandGenChannels":[7]}}`, "demandGenChannels is disabled"},
 		// An unrelated wrong-typed field before the gated list must not skip the gate (#967 review).
 		{"demandGenChannels after a wrong-typed creative", unsetEnv, constants.EnvGoogleAdsDemandGenChannelsEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","demandGenAdGroups":[{"name":"G","creative":{"marketingImages":[42]}}],"demandGenChannels":["GMAIL"]}}`,
@@ -41,6 +51,10 @@ func TestGoogleAds_PreflightCreate(t *testing.T) {
 		{"excludedContentLabels after a wrong-typed creative", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","demandGenAdGroups":[{"name":"G","creative":{"marketingImages":[42]}}],"excludedContentLabels":["TRAGEDY"]}}`,
 			"excludedContentLabels is disabled"},
+		{"excludedContentLabels string", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":"TRAGEDY"}}`, "excludedContentLabels must be a list"},
+		{"excludedContentLabels object, gate on", "true", constants.EnvGoogleAdsContentSuitabilityEnabled,
+			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":{"TRAGEDY":true}}}`, "excludedContentLabels must be a list"},
 		{"excludedContentLabels empty list", unsetEnv, constants.EnvGoogleAdsContentSuitabilityEnabled,
 			`{"googleAdsConfig":{"budget":50,"channel":"display","excludedContentLabels":[]}}`, ""},
 		{"excludedContentLabels gate on", "true", constants.EnvGoogleAdsContentSuitabilityEnabled,
@@ -70,8 +84,13 @@ func TestGoogleAds_PreflightCreate(t *testing.T) {
 			if !errors.Is(err, domain.ErrCreateConfigInvalid) || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("PreflightCreate = %v, want ErrCreateConfigInvalid containing %q", err, tc.want)
 			}
-			if msg, ok := domain.AsPreflightRefusal(err); !ok || !strings.Contains(msg, tc.key) {
-				t.Errorf("refusal = %q (%v), want a preflight refusal naming %s", msg, ok, tc.key)
+			msg, ok := domain.AsPreflightRefusal(err)
+			if !ok {
+				t.Fatalf("PreflightCreate = %v, want a preflight refusal", err)
+			}
+			// A gate refusal names its flag; a shape refusal (#971) does not mention a gate.
+			if gate := strings.Contains(tc.want, "disabled"); gate != strings.Contains(msg, tc.key) {
+				t.Errorf("refusal = %q, naming %s = %v, want %v", msg, tc.key, !gate, gate)
 			}
 		})
 	}

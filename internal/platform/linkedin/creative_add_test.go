@@ -223,3 +223,42 @@ func TestCheckCreativeAddFit(t *testing.T) {
 		})
 	}
 }
+
+// A named thumbnail (#1059) needs a video and the stored image itself: refused, never dropped.
+func TestValidateCreativeAdd_Thumbnail(t *testing.T) {
+	png := ImageUpload{Data: testPNG(t, 1280, 720), MimeType: "image/png"}
+	base := func() CreativeAddInput {
+		in := addInput()
+		in.Video = true
+		in.Variant.VideoAssetID = "v1"
+		in.Variant.ImageAssetID = ""
+		in.Videos = map[string]VideoUpload{"v1": {Data: testMP4(80_000), MimeType: "video/mp4"}}
+		in.Variant.ThumbnailAssetID = "t1"
+		return in
+	}
+	for name, tc := range map[string]struct {
+		mut  func(*CreativeAddInput)
+		want string // "" = accepted
+	}{
+		"supplied":     {func(in *CreativeAddInput) { in.VideoThumbnails = map[string]ImageUpload{"t1": png} }, ""},
+		"not supplied": {func(*CreativeAddInput) {}, `stored thumbnail asset "t1" was not supplied`},
+		"not an image": {func(in *CreativeAddInput) {
+			in.VideoThumbnails = map[string]ImageUpload{"t1": {Data: []byte("not a png"), MimeType: "image/png"}}
+		}, `thumbnail asset "t1": linkedin: image not accepted`},
+	} {
+		t.Run(name, func(t *testing.T) {
+			in := base()
+			tc.mut(&in)
+			err := ValidateCreativeAdd(in)
+			if tc.want == "" {
+				if err != nil {
+					t.Fatalf("refused: %v", err)
+				}
+				return
+			}
+			if !errors.Is(err, ErrCreativeAddInvalid) || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("got %v, want a refusal containing %q", err, tc.want)
+			}
+		})
+	}
+}

@@ -1316,6 +1316,9 @@ decodes only the gated keys as raw JSON (so an unrelated wrong-typed field, such
 `marketingImages` entry, cannot stop the decode before the gated list is read), refused through `googleAdsCreateConfigDisabled` (the same
 sentence wrapped in `domain.ErrCreateConfigInvalid`), so the create endpoint answers 400 before any
 job exists; `ErrPreflightNotApplicable` otherwise, and the `Dispatch` guard stays as the backstop.
+A `demandGenChannels` or `excludedContentLabels` value that is not a JSON array at all is refused
+there first, gate on or off, as "must be a list of strings" (`googleAdsPreflightListShape`, #971),
+not with the gate's "disabled" message and not as a 202 whose decode fails into a generic job error.
 Pinned by `TestGoogleAds_DemandGenChannelsGate`, `TestGoogleAds_PreflightCreate` and
 `TestGoogleAds_DemandGenChannelsReachTheAdGroup`.
 
@@ -6887,7 +6890,9 @@ registration URL and `linkedin.ValidateCreativeAdd` refuse the request (`ErrLink
 `resolveLinkedInImages` loads a stored asset; provenance and the connection's org (the dark post's
 author, so a fresh client with the org, not the cached lever one); `GetCampaignSettings` must pass
 `linkedin.CheckCreativeAddFit`; a replaced creative is read with LC1's rules; the creatives are
-counted for the variant number. Then `AddCreative`, and with `activate` one
+counted for the variant number. A `thumbnail_asset_id` (#1059) goes onto the variant's
+`ThumbnailAssetID`, so `checkLinkedInVideoVariants` gates it and `resolveLinkedInImages` resolves it
+with the video into `CreativeAddInput.VideoThumbnails`. Then `AddCreative`, and with `activate` one
 `SetCreativeIntendedStatus(ACTIVE)`; a failure after the first write is a
 `model.LinkedInCreativeAddWriteError` (`NewLinkedInCreativeAddWriteError`, its cause unexported). A
 lead gen or video campaign whose feature gate is off now is `ErrLinkedInCreativeAddUnfit` (409): the
