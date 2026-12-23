@@ -92,6 +92,9 @@ func TestPreflight_PMaxURLExclusionRefusals(t *testing.T) {
 		"scheme-less credentials": {func(in *CampaignInput) {
 			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "u:p@e.example.org/x"}}
 		}, "carries credentials"},
+		"scheme-less credentials before a nested URL": {func(in *CampaignInput) {
+			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "user:pass@e.example.org/r?next=https://public.example.org/x"}}
+		}, "carries credentials"},
 		"credentials with a bad escape": {func(in *CampaignInput) {
 			in.PerformanceMaxURLExclusions = []URLExclusion{{URL: "https://u:p@e.example.org/%zz"}}
 		}, "carries credentials"},
@@ -109,7 +112,7 @@ func TestPreflight_PMaxURLExclusionRefusals(t *testing.T) {
 	}
 	// A '@' in a path is not user info.
 	in0 := pmaxURLExclusionInput("https://img.example.org")
-	in0.PerformanceMaxURLExclusions = []URLExclusion{{URL: "/@team/page"}}
+	in0.PerformanceMaxURLExclusions = []URLExclusion{{URL: "/@team/page"}, {URL: "careers@2x"}, {URL: "@team"}}
 	if _, err := c.preflightCampaignKind(campaignKindPerformanceMax, in0); err != nil {
 		t.Errorf("path with @: %v", err)
 	}

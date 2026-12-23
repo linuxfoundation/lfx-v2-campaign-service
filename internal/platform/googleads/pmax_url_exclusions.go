@@ -6,6 +6,7 @@ package googleads
 import (
 	"fmt"
 	"net/url"
+	"regexp"
 	"strings"
 	"unicode"
 )
@@ -135,20 +136,30 @@ func urlExclusionCondition(i int, e URLExclusion) (webpageConditionInfo, error) 
 	}
 }
 
+// urlSchemePrefix matches a scheme at the very start of a value ("https://"), and only there, so
+// a "://" nested in a query ("?next=https://…") is never taken for the value's own.
+var urlSchemePrefix = regexp.MustCompile(`^[A-Za-z][A-Za-z0-9+.-]*://`)
+
 // urlExclusionHasUserinfo reports whether raw names user info before its host. It reads the text
 // rather than trusting url.Parse, which sets no User for a scheme-less "user:pass@host/x" and
-// fails outright on a bad escape: the authority is what follows a leading "scheme://" or "//"
-// (or the start, when there is neither) up to the first '/', '?' or '#', and any '@' in it is
-// user info. A '@' later in a path ("/@team") is not.
+// fails outright on a bad escape. With a leading scheme or "//", the authority runs to the first
+// '/', '?' or '#', and any '@' in it is user info. Without either, the value is a path or a
+// substring, so only the "user:pass@host" shape counts: an '@' with a ':' before it, ahead of the
+// first '/', '?' or '#'. A plain substring such as "careers@2x" or "/@team" is not user info.
 func urlExclusionHasUserinfo(raw string) bool {
-	s := raw
-	if i := strings.Index(s, "://"); i >= 0 {
-		s = s[i+3:]
-	} else {
-		s = strings.TrimPrefix(s, "//")
+	authority := func(s string) string {
+		if j := strings.IndexAny(s, "/?#"); j >= 0 {
+			return s[:j]
+		}
+		return s
 	}
-	if j := strings.IndexAny(s, "/?#"); j >= 0 {
-		s = s[:j]
+	if m := urlSchemePrefix.FindStringIndex(raw); m != nil {
+		return strings.Contains(authority(raw[m[1]:]), "@")
 	}
-	return strings.Contains(s, "@")
+	if rest, ok := strings.CutPrefix(raw, "//"); ok {
+		return strings.Contains(authority(rest), "@")
+	}
+	auth := authority(raw)
+	at := strings.Index(auth, "@")
+	return at > 0 && strings.Contains(auth[:at], ":")
 }
