@@ -42,8 +42,9 @@ type CaptionsUpload struct {
 }
 
 // srtTimingRE is an SRT cue's timing line: HH:MM:SS,mmm --> HH:MM:SS,mmm, optionally followed by
-// position settings, which LinkedIn may ignore.
-var srtTimingRE = regexp.MustCompile(`^(\d{2,}):([0-5]\d):([0-5]\d),(\d{3}) --> (\d{2,}):([0-5]\d):([0-5]\d),(\d{3})(?:[ \t].*)?$`)
+// position settings, which LinkedIn may ignore. Hours are two or three digits, so no timestamp can
+// overflow srtMillis.
+var srtTimingRE = regexp.MustCompile(`^(\d{2,3}):([0-5]\d):([0-5]\d),(\d{3}) --> (\d{2,3}):([0-5]\d):([0-5]\d),(\d{3})(?:[ \t].*)?$`)
 
 // ValidateCaptionsSRT reports whether data is a structurally valid SRT caption file: UTF-8 (a
 // leading BOM allowed) with no NUL byte, at most MaxVideoCaptionsBytes, and one or more cues, each
@@ -106,8 +107,8 @@ func ValidateCaptionsSRT(data []byte) error {
 	return nil
 }
 
-// srtMillis is an SRT timestamp's [hours, minutes, seconds, millis] as milliseconds. The regexp has
-// already bounded every part, and hours of any digit count fit an int64 for any real file.
+// srtMillis is an SRT timestamp's [hours, minutes, seconds, millis] as milliseconds. srtTimingRE has
+// already bounded every part to at most three digits, so ParseInt cannot fail and nothing overflows.
 func srtMillis(p []string) int64 {
 	var parts [4]int64
 	for i, s := range p {

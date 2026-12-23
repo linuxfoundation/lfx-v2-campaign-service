@@ -48,6 +48,8 @@ func TestValidateCaptionsSRT(t *testing.T) {
 		"end before start":          {"1\n00:00:02,000 --> 00:00:01,000\nHi\n", false},
 		"end equals start":          {"1\n00:00:01,000 --> 00:00:01,000\nHi\n", false},
 		"minutes out of range":      {"1\n00:60:00,000 --> 00:61:00,000\nHi\n", false},
+		"three-digit hours":         {"1\n100:00:00,000 --> 100:00:01,000\nHi\n", true},
+		"overflowing hours":         {"1\n99999999999999999999:00:00,000 --> 00:00:01,000\nHi\n", false},
 		"no text":                   {"1\n00:00:00,000 --> 00:00:01,000\n", false},
 		"second cue broken":         {"1\n00:00:00,000 --> 00:00:01,000\nHi\n\n2\nnot a timing line\nHi\n", false},
 		"not UTF-8":                 {"1\n00:00:00,000 --> 00:00:01,000\n\xff\xfe\n", false},

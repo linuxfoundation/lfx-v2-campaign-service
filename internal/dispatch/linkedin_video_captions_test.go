@@ -99,13 +99,14 @@ func TestLinkedInVideoCaptions_RefusedBeforeAnythingIsCreated(t *testing.T) {
 	}{
 		{"feature off", "", liVideoAndCaptionsAssets, []string{good}, true, constants.EnvLinkedInAdsVideoCaptionsEnabled},
 		{"feature misspelled", "TRUE", liVideoAndCaptionsAssets, []string{good}, true, constants.EnvLinkedInAdsVideoCaptionsEnabled},
+		{"numeric id", "true", liVideoAndCaptionsAssets, []string{liVariant(`"videoAssetId":"` + msAssetID + `","captionsAssetId":7`)}, true, "captionsAssetId"},
 		{"malformed id", "true", liVideoAndCaptionsAssets, []string{liCaptionsVariant("not-a-uuid")}, true, "captionsAssetId \"not-a-uuid\" is not a valid asset id"},
 		{"without a video", "true", liVideoAndCaptionsAssets, []string{liVariant(`"captionsAssetId":"` + liCaptionsAssetID + `"`)}, true, "captionsAssetId without a videoAssetId"},
 		{"two caption files for one video", "true", liVideoAndCaptionsAssets, []string{good, liVariant(`"videoAssetId":"` + msAssetID + `"`)}, true, "different captionsAssetId"},
 		{"captions are the video", "true", liVideoAndCaptionsAssets, []string{liCaptionsVariant(msAssetID)}, true, "as its captionsAssetId and as its video or thumbnail"},
 		{"captions are the thumbnail", "true", liVideoAndCaptionsAssets, []string{liVariant(`"videoAssetId":"` + msAssetID + `","thumbnailAssetId":"` + liThumbAssetID + `","captionsAssetId":"` + liThumbAssetID + `"`)}, true, "as its captionsAssetId and as its video or thumbnail"},
 		{"captions are a PNG", "true", withAsset(func(a *model.CreativeAsset) { a.MimeType = model.MimeTypePNG }), []string{good}, false, "captions are an SRT file"},
-		{"captions are not a usable SRT", "true", withAsset(func(a *model.CreativeAsset) { a.Bytes = []byte("WEBVTT\n") }), []string{good}, false, "not a usable SRT file"},
+		{"captions are not a usable SRT", "true", withAsset(func(a *model.CreativeAsset) { a.Bytes = []byte("WEBVTT\n") }), []string{good}, false, "creative asset " + liCaptionsAssetID + ": linkedin-ads: the video captions are not a usable SRT file"},
 		{"captions over the ceiling", "true", withAsset(func(a *model.CreativeAsset) { a.Bytes = append(a.Bytes, make([]byte, 1_000_000)...) }), []string{good}, false, "video captions are at most"},
 		{"captions missing", "true", func(t *testing.T) *multiCreativeAssets {
 			a := liVideoAndCaptionsAssets(t)

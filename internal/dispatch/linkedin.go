@@ -535,8 +535,8 @@ func linkedinCallToActionEnabled() bool {
 // variantStringFields are the optional per-variant strings checkVariantsShape type-checks.
 // videoAssetId (#586) is one too: a wrong-typed one would decode to "" in the best-effort
 // pre-flight decode, skip the video gate and its 400, and fail the job in Dispatch's strict decode.
-// thumbnailAssetId (#1044) likewise.
-var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId", "thumbnailAssetId"}
+// thumbnailAssetId (#1044) and captionsAssetId (#1068) likewise.
+var variantStringFields = []string{"name", "callToAction", "description", "videoAssetId", "thumbnailAssetId", "captionsAssetId"}
 
 // checkVariantsShape refuses a linkedInConfig.variants entry whose name, callToAction or description
 // (#588, #589) is not a JSON string, explicit null included. encoding/json skips a wrong-typed field
