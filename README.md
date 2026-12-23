@@ -1166,6 +1166,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to target ROAS on Demand Gen (C8, #1002): `biddingStrategy`
+  `target-roas`, or a `targetRoas` under `maximize-conversion-value`, at create
+  and on `update-google-bid-strategy`, sent as the standalone `targetRoas`
+  strategy. Only the exact value `true` enables it; anything else keeps Demand
+  Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:

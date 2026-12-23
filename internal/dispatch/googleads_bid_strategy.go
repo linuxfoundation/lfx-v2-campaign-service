@@ -112,7 +112,7 @@ func googleAdsBidStrategyModel(st *googleads.BidStrategyState) *model.GoogleBidS
 		TargetROAS:  st.TargetROAS,
 	}
 	if !st.Portfolio && !strings.EqualFold(st.Status, googleads.StatusRemoved) {
-		out.AllowedStrategies = googleads.AllowedBidStrategies(st.ChannelType)
+		out.AllowedStrategies = googleads.AllowedBidStrategies(st.ChannelType, googleAdsDGTargetROASEnabled())
 	}
 	return out
 }
@@ -188,7 +188,8 @@ func (d *GoogleAdsDispatcher) WriteBidStrategy(ctx context.Context, projectID st
 		return nil, googleAdsBidStrategyRefused("Google Ads did not report the campaign's type, so which strategies it takes cannot be established",
 			fmt.Errorf("campaign %s reported no advertising_channel_type", campaignID), domain.ErrBidStrategyUnwritable)
 	}
-	plan, err := googleads.PlanBidStrategyChange(st.ChannelType, change.Strategy, change.TargetCPA, change.TargetROAS)
+	plan, err := googleads.PlanBidStrategyChange(st.ChannelType, change.Strategy, change.TargetCPA, change.TargetROAS,
+		googleAdsDGTargetROASEnabled())
 	if err != nil {
 		// The planner's text is service-authored: it names the strategy, the channel and the bound.
 		return nil, googleAdsBidStrategyRefused(strings.TrimPrefix(err.Error(), "google-ads: "), err, domain.ErrBidStrategyRejected)

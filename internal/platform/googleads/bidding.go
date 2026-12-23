@@ -124,6 +124,17 @@ type targetCPA struct {
 	TargetCpaMicros int64 `json:"targetCpaMicros"`
 }
 
+// targetROAS is `campaign.target_roas`, the standalone strategy the note at the top of this file
+// says Google folded into maximizeConversionValue. Demand Gen is the only channel this client
+// sends it on, and only while GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8, #1002): the standalone
+// form is the one Demand Gen accepted for target CPA (see targetCPA), so it is the documented
+// shape built first. NOT PROBED: the validateOnly probe of this payload, the folded form and a
+// control is listed on #1002, and the flag stays off until it passes. No omitempty: this arm is
+// rendered only when a target exists.
+type targetROAS struct {
+	TargetRoas float64 `json:"targetRoas"`
+}
+
 // maximizeConversionValue is `campaign.maximize_conversion_value`, with the same
 // omitted-versus-zero argument as maximizeConversions: no TargetRoas means "maximize value
 // within the budget", and minTargetROAS keeps an accepted target clear of the unset zero.
@@ -148,6 +159,9 @@ type biddingFields struct {
 	// biddingPlan.standaloneTargetCPA. Probed at v23 only; the v26 re-probe is listed on #996
 	// (see targetCPA).
 	TargetCpa *targetCPA `json:"targetCpa,omitempty"`
+	// TargetRoas is set on Demand Gen only, behind GOOGLE_ADS_DG_TARGET_ROAS_ENABLED; see
+	// targetROAS and biddingPlan.standaloneTargetROAS.
+	TargetRoas *targetROAS `json:"targetRoas,omitempty"`
 }
 
 // biddingPlan is the validated, resolved bidding intent: which strategy, its target if it
@@ -173,6 +187,10 @@ type biddingPlan struct {
 	// the channels whose probes refused the folded form; Search and Performance Max refuse
 	// the standalone form instead (see targetCPA).
 	standaloneTargetCPA bool
+	// standaloneTargetROAS renders a target ROAS as the standalone `targetRoas` strategy rather
+	// than as maximizeConversionValue.targetRoas. Set on Demand Gen only (C8), which reaches a
+	// target ROAS only with GOOGLE_ADS_DG_TARGET_ROAS_ENABLED on; see targetROAS.
+	standaloneTargetROAS bool
 }
 
 // fields renders the plan as the payload half of a campaign create. Exactly one strategy
@@ -191,6 +209,10 @@ func (p biddingPlan) fields() biddingFields {
 		}
 		f.MaximizeConversions = &maximizeConversions{TargetCpaMicros: p.targetCPAMicros}
 	case biddingMaximizeConversionValue, biddingTargetROAS:
+		if p.standaloneTargetROAS && p.targetROAS != 0 {
+			f.TargetRoas = &targetROAS{TargetRoas: p.targetROAS}
+			break
+		}
 		f.MaximizeConversionValue = &maximizeConversionValue{TargetRoas: p.targetROAS}
 	}
 	return f
@@ -270,16 +292,31 @@ func defaultBiddingStrategy(kind string) string {
 // BIDDING_STRATEGY_TYPE_INCOMPATIBLE_WITH_SHARED_BUDGET for DEMAND_GEN + maximizeConversions,
 // and that refusal was about a SHARED budget, not the channel; see the note in demandgen.go.
 //
-// TARGET ROAS IS REFUSED because it was not probed: the accepted maximize-conversion-value
-// payload carried no target, and the folded target CPA is refused here, so the folded
-// targetRoas cannot be assumed to pass. validateBiddingPlan refuses `target-roas` (absent
-// from this set) and a TargetROAS under `maximize-conversion-value` on this channel.
-// Widening this set is a live-API question, not a code-reading one.
+// TARGET ROAS is not probed: the accepted maximize-conversion-value payload carried no target,
+// and the folded target CPA is refused here, so the folded targetRoas cannot be assumed to pass.
+// It is offered only while GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8, #1002;
+// demandGenBiddingStrategiesWithTargetROAS), sent as the standalone `targetRoas` (see
+// targetROAS). With the flag off validateBiddingPlan refuses `target-roas` (absent from this
+// set) and a TargetROAS under `maximize-conversion-value` on this channel, as before.
 var demandGenBiddingStrategies = map[string]bool{
 	biddingMaximizeClicks:          true,
 	biddingMaximizeConversions:     true,
 	biddingTargetCPA:               true,
 	biddingMaximizeConversionValue: true,
+}
+
+// demandGenBiddingStrategiesWithTargetROAS is demandGenBiddingStrategies plus target ROAS, the
+// set while GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8).
+var demandGenBiddingStrategiesWithTargetROAS = unionStrategies(demandGenBiddingStrategies,
+	map[string]bool{biddingTargetROAS: true})
+
+// demandGenStrategies is Demand Gen's set for this deployment: targetROAS is
+// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED, passed in by the dispatcher.
+func demandGenStrategies(targetROAS bool) map[string]bool {
+	if targetROAS {
+		return demandGenBiddingStrategiesWithTargetROAS
+	}
+	return demandGenBiddingStrategies
 }
 
 // performanceMaxBiddingStrategies is the set this client will send on PERFORMANCE_MAX.
@@ -452,7 +489,7 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	var allowed map[string]bool
 	switch kind {
 	case campaignKindDemandGen:
-		allowed = demandGenBiddingStrategies
+		allowed = demandGenStrategies(in.DemandGenTargetROAS)
 	case campaignKindPerformanceMax:
 		allowed = performanceMaxBiddingStrategies
 	case campaignKindVideo:
@@ -479,7 +516,13 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		// would have to be found and extended again by whoever adds the sixth.
 		reason := "which is the only combination verified against the live API; the others were rejected AFTER the budget was created"
 		if kind == campaignKindDemandGen {
-			reason = "the set verified by validateOnly probes; target ROAS was not probed on this channel, and an unverified strategy fails AFTER the budget is created"
+			// The target ROAS clause follows the same flag value that chose `allowed`, so the
+			// message never calls target ROAS off while listing it.
+			roasNote := "target ROAS was not probed on this channel and is off on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED)"
+			if in.DemandGenTargetROAS {
+				roasNote = "target ROAS is enabled on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED) but not yet probed"
+			}
+			reason = "the set verified by validateOnly probes; " + roasNote + ", and an unverified strategy fails AFTER the budget is created"
 		}
 		if kind == campaignKindDisplay {
 			reason = "the automated strategies verified by a validateOnly probe; manual CPC is refused because this client's Display ad group carries no bid to send, not because Google refuses it"
@@ -503,8 +546,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// BEFORE the strategy-carries-a-target arms: under any strategy, the answer on this
 	// channel is "omit it", and the generic arm would send a caller on maximize-clicks to a
 	// strategy that refuses the same target, one mistake in two round trips.
-	if in.TargetROAS != 0 && kind == campaignKindDemandGen {
-		return biddingPlan{}, fmt.Errorf("google-ads: a target ROAS is not supported on %s (this client has verified %q there only without a target); omit TargetROAS", kind, biddingMaximizeConversionValue)
+	// With GOOGLE_ADS_DG_TARGET_ROAS_ENABLED on (C8) the target is accepted and sent as the
+	// standalone targetRoas (standaloneTargetROAS below), so this refusal applies only while off.
+	if in.TargetROAS != 0 && kind == campaignKindDemandGen && !in.DemandGenTargetROAS {
+		return biddingPlan{}, fmt.Errorf("google-ads: a target ROAS is not supported on %s on this deployment (GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is off; this client has verified %q there only without a target); omit TargetROAS", kind, biddingMaximizeConversionValue)
 	}
 	takesCPA := strategy == biddingMaximizeConversions || strategy == biddingTargetCPA
 	takesROAS := strategy == biddingMaximizeConversionValue || strategy == biddingTargetROAS
@@ -590,6 +635,8 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		targetROAS:          targetROAS,
 		conversionActions:   conversionActions,
 		standaloneTargetCPA: kind == campaignKindDemandGen || kind == campaignKindDisplay,
+		// Reached with a target only while the Demand Gen flag is on; see the refusal above.
+		standaloneTargetROAS: kind == campaignKindDemandGen,
 	}, nil
 }
 

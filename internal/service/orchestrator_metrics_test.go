@@ -686,6 +686,14 @@ func (d upstreamCapableDispatcher) ReadConversionPerformance(context.Context, st
 	return &model.CampaignConversionPerformance{}, nil
 }
 
+// ReadDailyPerformance (#984).
+func (d upstreamCapableDispatcher) ReadDailyPerformance(context.Context, string, model.Provider, *model.Campaign, model.ReadWindow) (*model.CampaignDailyPerformance, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignDailyPerformance{}, nil
+}
+
 // ReadBidStrategy (G27, #954).
 func (d upstreamCapableDispatcher) ReadBidStrategy(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleBidStrategy, error) {
 	if d.err != nil {
@@ -1182,6 +1190,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadConversionPerformance,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignConversionPerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
+				return err
+			},
+		},
+		{
+			name: "read daily performance",
+			op:   opReadDailyPerformance,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignDailyPerformance(ctx, "p1", platform, campaign, model.TrailingDays(30))
 				return err
 			},
 		},
