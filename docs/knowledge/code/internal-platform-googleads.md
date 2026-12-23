@@ -4075,7 +4075,7 @@ parameters with unique alphanumeric keys of 1–16 characters (Google's limits),
 `utmcampaign` in any case (the account template fills utm_campaign from it, #828), and values of
 1–200 bytes of UTF-8 (the Google Ads API's limit, so 100 `é` fit and 101 do not) without
 whitespace, `&`, `=`, `?` or `#` (which would add query keys when substituted). A value whose
-`{_key}` tag sits in an https:// template's authority also may not hold `@`, `/` or `\`
+`{_key}` tag sits in an https:// template's authority also may not hold `@`, `/`, `\`, `{` or `}`
 (`inAuthority`, #962): substituted, it would carry userinfo that `hasUserinfo` cannot see in the
 unexpanded template, or end the host early. Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
 and the "campaign tracking set" row of `TestCreateDisplayCampaign_ResumeRefusals`. Accepted, the

@@ -166,7 +166,7 @@ func (f trackingFields) set() bool {
 //     MaxCustomParameterKeyLen characters that is not one of reservedCustomParameterKeys, and a
 //     value of 1 to MaxCustomParameterValueLen bytes of valid UTF-8 without whitespace,
 //     customParameterValueForbidden or unescapedLPURLTag, and, when the template's authority uses
-//     its {_key} tag, without customParameterAuthorityForbidden (#962).
+//     its {_key} tag, without customParameterAuthorityForbidden (#962: @, /, \, { or }).
 //
 // Caller text is not echoed in the errors, only which rule it broke.
 func validateURLTracking(t URLTracking) (trackingFields, error) {
@@ -248,7 +248,7 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must not use {unescapedlpurl}; the unescaped final URL repeats the LFX utm_ keys", i)
 		}
 		if inAuthority(t.TrackingURLTemplate, p.Key) && strings.ContainsAny(p.Value, customParameterAuthorityForbidden) {
-			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must not hold @, / or \\; trackingUrlTemplate puts it before the host's end", i)
+			return f, fmt.Errorf("google-ads: urlCustomParameters[%d] value must not hold @, /, \\ or a {tag}; trackingUrlTemplate uses it in the URL authority", i)
 		}
 		f.URLCustomParameters = append(f.URLCustomParameters, customParameter(p))
 	}
@@ -258,8 +258,10 @@ func validateURLTracking(t URLTracking) (trackingFields, error) {
 // customParameterAuthorityForbidden is what a custom parameter value substituted into an https://
 // template's authority may not hold (#962): `@` would turn the text before it into userinfo, a
 // credential riding in every click URL that hasUserinfo cannot see in the unexpanded template, and
-// `/` or `\` would end the host early so the rest of the value moves the redirect elsewhere.
-const customParameterAuthorityForbidden = "@/\\"
+// `/` or `\` would end the host early so the rest of the value moves the redirect elsewhere. `{`
+// and `}` are refused too: a {tag} in the value (`{_other}`, `{lpurl}`, a ValueTrack tag) would
+// expand at click time into text this check never sees, those characters included.
+const customParameterAuthorityForbidden = "@/\\{}"
 
 // inAuthority reports whether an https:// template uses the custom parameter key's tag ({_key},
 // compared without case) in its authority, where Google substitutes the value before the click.

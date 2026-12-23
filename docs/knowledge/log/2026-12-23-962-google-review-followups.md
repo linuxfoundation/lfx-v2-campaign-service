@@ -8,5 +8,5 @@
 - `googleLimitedAdvice` (G16): a `LIMITED`/`BUDGET_CONSTRAINED` campaign on a total budget is told
   to raise the total or shorten the flight, not to raise a daily budget it does not have.
 - `validateURLTracking` (G34): a custom parameter value whose `{_key}` tag is in an https://
-  template's authority is refused when it holds `@`, `/` or `\`. Before this, `https://{_host}/…`
+  template's authority is refused when it holds `@`, `/`, `\` or a `{tag}` (which would expand at click time). Before this, `https://{_host}/…`
   with a `host` value carrying userinfo passed the unexpanded-template check.
