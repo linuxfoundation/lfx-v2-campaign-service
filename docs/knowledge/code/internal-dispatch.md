@@ -6859,7 +6859,8 @@ before any mutate. A held ad ENABLED on Google is `ErrGoogleHeldAdActive`, every
 `ErrGoogleAllAdsHeld` (409); a held ad no longer listed or REMOVED is left alone. Held ads are dropped
 from the cascade, and a group left with none is enabled alone (`AdGroupStatusTarget.NoAds`). On
 Search the ads left must sit in an ad group with a keyword: with recorded keyword ids, no such group is
-`ErrGoogleHeldAdsLeaveNoKeywords` (409); the #930 live keyword read runs after the hold filter and reads
+`ErrGoogleHeldAdsLeaveNoKeywords` (409), unless `GOOGLE_ADS_KEYWORD_ADD_ENABLED` is on and a live read
+finds an ENABLED keyword in a group left with an ad (`googleAdsHeldKeywordsFallback`); the #930 live keyword read runs after the hold filter and reads
 only the groups left with an ad (`googleAdsServableTargets`), so it refuses with
 `ErrCampaignNotProvisioned`. PAUSE cascades to every ad as before. `googleads_ad_status_test.go` pins
 each case.

@@ -592,8 +592,10 @@ type Service interface {
 	// ad_group_ad read) and nothing is written unless Google reports each one not
 	// serving (PAUSED, REMOVED, or no longer listed): one Google reports ENABLED
 	// is 409, a campaign whose every recorded ad is held is 409 (resume one
-	// first), and an unreadable read is 503 with the campaign not modified. PAUSE
-	// cascades to every entity as before.
+	// first), on Search a resume whose held ads leave no ad group with both an ad
+	// and a keyword is 409 (with GOOGLE_ADS_KEYWORD_ADD_ENABLED on, keywords added
+	// after create count once a read finds one ENABLED), and an unreadable read is
+	// 503 with the campaign not modified. PAUSE cascades to every entity as before.
 	ToggleCampaignStatus(context.Context, *ToggleCampaignStatusPayload) (res *Campaign, err error)
 	// Change how much a campaign may spend, on its ad platform, then persist the
 	// new amount. A MUTATION on a live paid campaign, dispatched to the platform

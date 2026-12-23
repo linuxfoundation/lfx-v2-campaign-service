@@ -3687,7 +3687,9 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 			// campaign is enabled with nothing able to serve (the keyword gate above passed on
 			// every group, held ones included). The live arm below checks the same on a read.
 			if keywordsProvisioned && googleAdsSearchArm(campaign) && !googleAdsServableGroupRecordsKeywords(campaign, targets) {
-				return fmt.Errorf("toggle google ads campaign status: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrGoogleHeldAdsLeaveNoKeywords)
+				if kErr := googleAdsHeldKeywordsFallback(ctx, client, campaign, targets); kErr != nil {
+					return kErr
+				}
 			}
 		}
 	}

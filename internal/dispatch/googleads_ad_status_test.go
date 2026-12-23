@@ -371,6 +371,14 @@ func TestToggleStatus_ResumeRefusesWhenHeldAdsLeaveNoKeywordedGroup(t *testing.T
 			t.Fatalf("err = %v, mutates %v; want ErrGoogleHeldAdsLeaveNoKeywords and nothing written", err, a.mutates())
 		}
 	})
+	t.Run("recorded keywords, flag on, no live keyword on the unheld group", func(t *testing.T) {
+		t.Setenv(constants.EnvGoogleAdsKeywordAddEnabled, "true")
+		a := api()
+		err := gAdDispatcher(t, a).ToggleStatus(context.Background(), "p1", model.ProviderGoogleAds, row(`,"keywordCriteriaIds":["9"]`), model.CampaignRunActive)
+		if !errors.Is(err, domain.ErrGoogleHeldAdsLeaveNoKeywords) || len(a.mutates()) != 0 {
+			t.Fatalf("err = %v, mutates %v; want ErrGoogleHeldAdsLeaveNoKeywords and nothing written", err, a.mutates())
+		}
+	})
 	t.Run("live keywords", func(t *testing.T) {
 		t.Setenv(constants.EnvGoogleAdsKeywordAddEnabled, "true")
 		a := api()
@@ -380,6 +388,35 @@ func TestToggleStatus_ResumeRefusesWhenHeldAdsLeaveNoKeywordedGroup(t *testing.T
 			t.Fatalf("err = %v, mutates %v; want ErrCampaignNotProvisioned and nothing written", err, a.mutates())
 		}
 	})
+}
+
+// TestToggleStatus_ResumeReadsAddedKeywordsOfTheUnheldGroup: group 333 records the only keyword
+// ids and every ad in it is held, but group 444 holds an ENABLED keyword added after create
+// (add-keyword-targeting records no id). With GOOGLE_ADS_KEYWORD_ADD_ENABLED on, the resume reads
+// 444's live keywords and goes ahead, enabling only 444's ad.
+func TestToggleStatus_ResumeReadsAddedKeywordsOfTheUnheldGroup(t *testing.T) {
+	t.Setenv(constants.EnvGoogleAdsKeywordAddEnabled, "true")
+	api := &gAdAPI{channel: "SEARCH", campaignStatus: "PAUSED", keywordGroups: map[string]bool{"444": true}, ads: []googleads.CampaignAd{
+		{AdGroupID: "333", AdGroupStatus: "PAUSED", AdID: "21", Status: "PAUSED"},
+		{AdGroupID: "333", AdGroupStatus: "PAUSED", AdID: "22", Status: "PAUSED"},
+		{AdGroupID: "444", AdGroupStatus: "PAUSED", AdID: "31", Status: "PAUSED"},
+	}}
+	campaign := gAdCampaign("")
+	campaign.Result = []byte(`{"customerId":"1234567890","campaignId":"777","campaignBudgetId":"555",` +
+		`"adGroups":[{"name":"G","id":"333","adIds":["21","22"],"keywordCriteriaIds":["9"]},` +
+		`{"name":"H","id":"444","adIds":["31"]}],"userPausedAdGroupAdIds":["333~21","333~22"]}`)
+	if err := gAdDispatcher(t, api).ToggleStatus(context.Background(), "p1", model.ProviderGoogleAds, campaign, model.CampaignRunActive); err != nil {
+		t.Fatalf("ToggleStatus: %v", err)
+	}
+	var adMutate string
+	for _, m := range api.mutates() {
+		if strings.Contains(m, "adGroupAds:mutate") {
+			adMutate = m
+		}
+	}
+	if !strings.Contains(adMutate, "444~31") || strings.Contains(adMutate, "333~") {
+		t.Fatalf("ad mutate = %q, want only 444~31", adMutate)
+	}
 }
 
 func TestToggleStatus_ResumeHeldAdRefusals(t *testing.T) {

@@ -329,3 +329,22 @@ func googleAdsServableGroupRecordsKeywords(campaign *model.Campaign, targets []g
 	}
 	return false
 }
+
+// googleAdsHeldKeywordsFallback decides a Search resume whose groups with recorded keywords have
+// every ad held. With GOOGLE_ADS_KEYWORD_ADD_ENABLED on, a keyword added after create
+// (add-keyword-targeting, which records no criterion id) may sit in a group left with an ad, so
+// those groups' live keywords are read (googleAdsLiveKeywordsGate): one ENABLED is nil. Otherwise,
+// or when the read finds none, it is ErrGoogleHeldAdsLeaveNoKeywords. A failed read stays the
+// gate's ordinary error (503, nothing changed).
+func googleAdsHeldKeywordsFallback(ctx context.Context, client *googleads.Client, campaign *model.Campaign, targets []googleads.AdGroupStatusTarget) error {
+	refused := fmt.Errorf("toggle google ads campaign status: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrGoogleHeldAdsLeaveNoKeywords)
+	servable := googleAdsServableTargets(targets)
+	if !googleAdsKeywordAddEnabled() || len(servable) == 0 {
+		return refused
+	}
+	err := googleAdsLiveKeywordsGate(ctx, client, campaign, servable)
+	if errors.Is(err, domain.ErrCampaignNotProvisioned) {
+		return refused
+	}
+	return err
+}
