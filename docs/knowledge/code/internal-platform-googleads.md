@@ -3374,6 +3374,13 @@ The rows do not wait for an asset group: 24410310689, created by this service an
 never given one, carries all four. Not verified live: that they exist the instant
 `campaigns:mutate` returns (`change_event` does not log Google's own rows).
 
+**Performance Max age exclusions (C10, #1010).** While `CampaignInput.PMaxAgeExclusions`
+(GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED) is set, `validateCriteriaPlan` lets `ExcludedAgeRanges`
+through on Performance Max, and they ride the same Step 4 batch as negative `ageRange` creates
+(the shape Search and Video send). Excluding all seven ranges, `UNDETERMINED` included, is
+refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
+listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the

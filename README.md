@@ -1182,6 +1182,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.excludedAgeRanges` on a Performance Max
+  create (C10, #1010), sent as negative age range campaign criteria. Gender
+  exclusions stay refused on PMax, and excluding every age range is refused.
+  Only the exact value `true` enables it; anything else keeps PMax refusing
+  them before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:

@@ -236,6 +236,16 @@ func deviceTypesFor(kind string) map[string]struct{} {
 	return deviceTypes
 }
 
+// numAgeRangeTypes is the number of distinct AGE_RANGE_* values ageRangeTypes maps to: an
+// exclusion list that long, after dedupe, excludes every age range (C10).
+var numAgeRangeTypes = func() int {
+	distinct := make(map[string]struct{}, len(ageRangeTypes))
+	for _, enum := range ageRangeTypes {
+		distinct[enum] = struct{}{}
+	}
+	return len(distinct)
+}()
+
 // ageRangeTypes maps both the friendly spelling a caller is likely to write and
 // Google's own enum name to the enum. Both spellings are accepted because the
 // config blob is hand-written by whoever builds a brief, and "18-24" failing
@@ -407,12 +417,15 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	// it, but a campaign excluded from every device cannot serve anywhere, and nobody
 	// building a paid campaign means that.
 	//
-	// Campaign-level demographic exclusions are the half that is genuinely absent: this
-	// client attaches no demographic exclusion on Performance Max. Demographics can reach
+	// Campaign-level demographic exclusions were the half that was genuinely absent: this
+	// client attached no demographic exclusion on Performance Max. Demographics can reach
 	// it as dimensions of an Audience used as an asset group signal (#461), but a signal
-	// is a hint and not an exclusion, so it is no substitute. They are refused, not
-	// dropped, so an operator never reads "campaign created" while an exclusion they asked
-	// for is nowhere upstream.
+	// is a hint and not an exclusion, so it is no substitute. C10 (#1010) admits AGE
+	// exclusions as campaign criteria, in the Step 4 batch, behind
+	// GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED (not yet probed); excluding every age range is
+	// refused, as excluding every device is. Gender exclusions are still refused (their probe
+	// is listed on #1010), and household income waits. Refused, not dropped, so an operator
+	// never reads "campaign created" while an exclusion they asked for is nowhere upstream.
 	//
 	// Video and Display both take the UN-NARROWED set — every one of the five kinds,
 	// where Search sends no languages (#977) — and that is why the Demand Gen arm above names one channel
@@ -444,8 +457,11 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 		if allPerformanceMaxDevicesExcluded(excluded) {
 			return criteriaPlan{}, fmt.Errorf("google-ads: device bid modifiers exclude every device (DESKTOP, MOBILE, TABLET and CONNECTED_TV) on %s, so the campaign could not serve anywhere; keep at least one device unexcluded", kind)
 		}
-		if len(in.ExcludedAgeRanges)+len(in.ExcludedGenders) > 0 {
-			return criteriaPlan{}, fmt.Errorf("google-ads: campaign-level demographic exclusions are not supported on %s (this client attaches no demographic exclusion there; an audience signal can carry demographics, but as a hint, not an exclusion); omit ExcludedAgeRanges and ExcludedGenders, or create a Search campaign to exclude demographics", kind)
+		if len(in.ExcludedGenders) > 0 {
+			return criteriaPlan{}, fmt.Errorf("google-ads: gender exclusions are not supported on %s (this client attaches no gender exclusion there; an audience signal can carry demographics, but as a hint, not an exclusion); omit ExcludedGenders, or use a Search, Video or Display campaign to exclude genders", kind)
+		}
+		if len(in.ExcludedAgeRanges) > 0 && !in.PMaxAgeExclusions {
+			return criteriaPlan{}, fmt.Errorf("google-ads: campaign-level age exclusions are not supported on %s on this deployment (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is off); omit ExcludedAgeRanges, or use a Search, Video or Display campaign to exclude demographics", kind)
 		}
 	}
 
@@ -484,6 +500,11 @@ func validateCriteriaPlan(kind string, in CampaignInput) (criteriaPlan, error) {
 	ageRanges, err := validateExcludedAgeRanges(in.ExcludedAgeRanges)
 	if err != nil {
 		return criteriaPlan{}, err
+	}
+	// Excluding every age range, UNDETERMINED included, leaves a Performance Max campaign no one
+	// to serve, so it is refused before the budget rather than created dark (C10).
+	if kind == campaignKindPerformanceMax && len(ageRanges) == numAgeRangeTypes {
+		return criteriaPlan{}, fmt.Errorf("google-ads: ExcludedAgeRanges excludes every age range (UNDETERMINED included) on %s, so the campaign could not serve anyone; keep at least one age range unexcluded", kind)
 	}
 	plan.ageRanges = ageRanges
 

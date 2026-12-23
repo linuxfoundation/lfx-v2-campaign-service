@@ -2643,8 +2643,9 @@ entries below marked SEARCH ONLY are REFUSED, not ignored, on any other `channel
 entry states which channels accept it, because the channels do not refuse the same set:
 `performance-max` takes proximity that `demand-gen` refuses, takes the sitelink, callout and
 structured-snippet extensions at the campaign level (#461), takes device exclusions
-(`bidModifier` 0) but refuses any other device modifier (#500), and refuses demographic
-exclusions; `demand-gen` takes languages on its ad group, ad schedules,
+(`bidModifier` 0) but refuses any other device modifier (#500), refuses gender exclusions, and
+takes `excludedAgeRanges` only where GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is exactly "true" (C10,
+#1010; excluding every age range is refused); `demand-gen` takes languages on its ad group, ad schedules,
 device exclusions and sitelinks at the campaign level (#474), refuses demographic
 exclusions, and is the only channel that takes `demandGenAudience`. Each is validated
 BEFORE the first budget mutate, so a refused value cannot strand a paid campaign — and the
@@ -3547,7 +3548,8 @@ languages?: string[]            — OPTIONAL languages the campaign targets (LFX
 
                                   ACCEPTED on `performance-max`, which Google documents as taking
                                   LANGUAGE, LOCATION and AD_SCHEDULE campaign criteria. Only
-                                  `excludedAgeRanges` and `excludedGenders` are refused there, plus
+                                  `excludedGenders` is refused there, and `excludedAgeRanges` unless
+                                  GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED is "true" (C10), plus
                                   any `deviceBidModifiers` entry whose `bidModifier` is not 0 (#500);
                                   refusing languages too would be an over-refusal of something
                                   Google accepts.
@@ -3683,8 +3685,13 @@ excludedGenders?: string[]        campaign criteria on `search` and `video`, and
                                   is eligible for every bucket.
 
                                   REFUSED rather than ignored on `demand-gen` (the message says to
-                                  put them inside the Audience; see `languages`) AND on
-                                  `performance-max`; ACCEPTED on `video` and `display`.
+                                  put them inside the Audience; see `languages`); ACCEPTED on `video`
+                                  and `display`. On `performance-max` `excludedGenders` is REFUSED, and
+                                  `excludedAgeRanges` is accepted as negative campaign criteria (ids in
+                                  `targetingCriterionIds`) only where the deployment sets
+                                  GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED to exactly "true" (C10,
+                                  #1010; not yet probed), and refused otherwise. Excluding every age
+                                  range, UNDETERMINED included, is refused there.
 excludedContentLabels?:         — OPTIONAL content suitability (G15, #966): Google content labels the
   string[]                        campaign's ads stay away from, each sent as a negative
                                   `CONTENT_LABEL` campaign criterion in the campaign's targeting
