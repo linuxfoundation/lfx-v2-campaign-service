@@ -2161,8 +2161,8 @@ type ToggleLinkedinCreativeStatusResponseBody struct {
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
 	// This service's record after the call: true when the campaign row now holds a
 	// DELIBERATE pause of this creative, so toggle-campaign-status ACTIVE leaves
-	// it PAUSED; false after a confirmed resume. It is this service's record, not
-	// LinkedIn's.
+	// it PAUSED; false after a confirmed resume. It is this service's record,
+	// written before LinkedIn is, not LinkedIn's.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
 }
 
@@ -2191,6 +2191,24 @@ type AddLinkedinCreativeResponseBody struct {
 	// the replaced creative, so toggle-campaign-status ACTIVE leaves it PAUSED.
 	// Absent when nothing was replaced.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
+}
+
+// ArchiveLinkedinCampaignResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body.
+type ArchiveLinkedinCampaignResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The campaign's status on LinkedIn as the pre-write read observed it (PAUSED,
+	// DRAFT, COMPLETED or ARCHIVED).
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// APPLIED — LinkedIn confirmed the campaign ARCHIVED. ALREADY_IN_STATE — the
+	// read showed it ARCHIVED already, so NOTHING WAS SENT. (A write whose outcome
+	// is unknown is never a 200: it is a 503 saying the archive is unconfirmed.)
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
+	// When this service recorded the archive (RFC 3339, UTC): the campaign row's
+	// linkedInArchivedAt. It is this service's record, not LinkedIn's.
+	ArchivedAt *string `form:"archived_at,omitempty" json:"archived_at,omitempty" xml:"archived_at,omitempty"`
 }
 
 // ChangeRedditAdCreativeResponseBody is the type of the
@@ -6708,6 +6726,99 @@ type AddLinkedinCreativePreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "add-linkedin-creative" endpoint
 // HTTP response body for the "Unauthorized" error.
 type AddLinkedinCreativeUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "BadRequest" error.
+type ArchiveLinkedinCampaignBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "Conflict" error.
+type ArchiveLinkedinCampaignConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ArchiveLinkedinCampaignServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ArchiveLinkedinCampaignServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ArchiveLinkedinCampaignInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "NotFound" error.
+type ArchiveLinkedinCampaignNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ArchiveLinkedinCampaignPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "PreconditionFailed" error.
+type ArchiveLinkedinCampaignPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "PreconditionRequired" error.
+type ArchiveLinkedinCampaignPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ArchiveLinkedinCampaignUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ArchiveLinkedinCampaignUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -17768,6 +17879,128 @@ func NewAddLinkedinCreativeUnauthorized(body *AddLinkedinCreativeUnauthorizedRes
 	return v
 }
 
+// NewArchiveLinkedinCampaignLinkedinCampaignArchiveOK builds a
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint result from a HTTP "OK" response.
+func NewArchiveLinkedinCampaignLinkedinCampaignArchiveOK(body *ArchiveLinkedinCampaignResponseBody, etag *string) *lfxv2campaignservicebriefs.LinkedinCampaignArchive {
+	v := &lfxv2campaignservicebriefs.LinkedinCampaignArchive{
+		CampaignID:     *body.CampaignID,
+		PreviousStatus: body.PreviousStatus,
+		Outcome:        *body.Outcome,
+		ArchivedAt:     *body.ArchivedAt,
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignBadRequest builds a lfx-v2-campaign-service-briefs
+// service archive-linkedin-campaign endpoint BadRequest error.
+func NewArchiveLinkedinCampaignBadRequest(body *ArchiveLinkedinCampaignBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignConflict builds a lfx-v2-campaign-service-briefs
+// service archive-linkedin-campaign endpoint Conflict error.
+func NewArchiveLinkedinCampaignConflict(body *ArchiveLinkedinCampaignConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign endpoint
+// ServiceUnavailable error.
+func NewArchiveLinkedinCampaignServiceUnavailable(body *ArchiveLinkedinCampaignServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignInternalServerError builds a
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign endpoint
+// InternalServerError error.
+func NewArchiveLinkedinCampaignInternalServerError(body *ArchiveLinkedinCampaignInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignNotFound builds a lfx-v2-campaign-service-briefs
+// service archive-linkedin-campaign endpoint NotFound error.
+func NewArchiveLinkedinCampaignNotFound(body *ArchiveLinkedinCampaignNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign endpoint
+// PayloadTooLarge error.
+func NewArchiveLinkedinCampaignPayloadTooLarge(body *ArchiveLinkedinCampaignPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignPreconditionFailed builds a
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign endpoint
+// PreconditionFailed error.
+func NewArchiveLinkedinCampaignPreconditionFailed(body *ArchiveLinkedinCampaignPreconditionFailedResponseBody) *lfxv2campaignservicebriefs.PreconditionFailedError {
+	v := &lfxv2campaignservicebriefs.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignPreconditionRequired builds a
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign endpoint
+// PreconditionRequired error.
+func NewArchiveLinkedinCampaignPreconditionRequired(body *ArchiveLinkedinCampaignPreconditionRequiredResponseBody) *lfxv2campaignservicebriefs.PreconditionRequiredError {
+	v := &lfxv2campaignservicebriefs.PreconditionRequiredError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewArchiveLinkedinCampaignUnauthorized builds a
+// lfx-v2-campaign-service-briefs service archive-linkedin-campaign endpoint
+// Unauthorized error.
+func NewArchiveLinkedinCampaignUnauthorized(body *ArchiveLinkedinCampaignUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewChangeRedditAdCreativeRedditAdCreativeChangeOK builds a
 // "lfx-v2-campaign-service-briefs" service "change-reddit-ad-creative"
 // endpoint result from a HTTP "OK" response.
@@ -23258,6 +23491,29 @@ func ValidateAddLinkedinCreativeResponseBody(body *AddLinkedinCreativeResponseBo
 		if !(*body.ReplacedOutcome == "APPLIED" || *body.ReplacedOutcome == "ALREADY_IN_STATE") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.replaced_outcome", *body.ReplacedOutcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
 		}
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignResponseBody runs the validations defined on
+// ArchiveLinkedinCampaignResponseBody
+func ValidateArchiveLinkedinCampaignResponseBody(body *ArchiveLinkedinCampaignResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.ArchivedAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("archived_at", "body"))
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
+		}
+	}
+	if body.ArchivedAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.archived_at", *body.ArchivedAt, goa.FormatDateTime))
 	}
 	return
 }
@@ -28953,6 +29209,120 @@ func ValidateAddLinkedinCreativePreconditionRequiredResponseBody(body *AddLinked
 // ValidateAddLinkedinCreativeUnauthorizedResponseBody runs the validations
 // defined on AddLinkedinCreativeUnauthorizedResponseBody
 func ValidateAddLinkedinCreativeUnauthorizedResponseBody(body *AddLinkedinCreativeUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignBadRequestResponseBody runs the validations
+// defined on ArchiveLinkedinCampaignBadRequestResponseBody
+func ValidateArchiveLinkedinCampaignBadRequestResponseBody(body *ArchiveLinkedinCampaignBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignConflictResponseBody runs the validations
+// defined on ArchiveLinkedinCampaignConflictResponseBody
+func ValidateArchiveLinkedinCampaignConflictResponseBody(body *ArchiveLinkedinCampaignConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignServiceUnavailableResponseBody runs the
+// validations defined on ArchiveLinkedinCampaignServiceUnavailableResponseBody
+func ValidateArchiveLinkedinCampaignServiceUnavailableResponseBody(body *ArchiveLinkedinCampaignServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignInternalServerErrorResponseBody runs the
+// validations defined on ArchiveLinkedinCampaignInternalServerErrorResponseBody
+func ValidateArchiveLinkedinCampaignInternalServerErrorResponseBody(body *ArchiveLinkedinCampaignInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignNotFoundResponseBody runs the validations
+// defined on ArchiveLinkedinCampaignNotFoundResponseBody
+func ValidateArchiveLinkedinCampaignNotFoundResponseBody(body *ArchiveLinkedinCampaignNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignPayloadTooLargeResponseBody runs the
+// validations defined on ArchiveLinkedinCampaignPayloadTooLargeResponseBody
+func ValidateArchiveLinkedinCampaignPayloadTooLargeResponseBody(body *ArchiveLinkedinCampaignPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignPreconditionFailedResponseBody runs the
+// validations defined on ArchiveLinkedinCampaignPreconditionFailedResponseBody
+func ValidateArchiveLinkedinCampaignPreconditionFailedResponseBody(body *ArchiveLinkedinCampaignPreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignPreconditionRequiredResponseBody runs the
+// validations defined on
+// ArchiveLinkedinCampaignPreconditionRequiredResponseBody
+func ValidateArchiveLinkedinCampaignPreconditionRequiredResponseBody(body *ArchiveLinkedinCampaignPreconditionRequiredResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateArchiveLinkedinCampaignUnauthorizedResponseBody runs the validations
+// defined on ArchiveLinkedinCampaignUnauthorizedResponseBody
+func ValidateArchiveLinkedinCampaignUnauthorizedResponseBody(body *ArchiveLinkedinCampaignUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

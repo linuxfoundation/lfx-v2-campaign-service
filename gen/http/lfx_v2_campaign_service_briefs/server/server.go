@@ -62,6 +62,7 @@ type Server struct {
 	ToggleRedditAdStatus             http.Handler
 	ToggleLinkedinCreativeStatus     http.Handler
 	AddLinkedinCreative              http.Handler
+	ArchiveLinkedinCampaign          http.Handler
 	ChangeRedditAdCreative           http.Handler
 	DeleteCampaign                   http.Handler
 	AbandonCampaign                  http.Handler
@@ -167,6 +168,7 @@ func New(
 			{"ToggleRedditAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status"},
 			{"ToggleLinkedinCreativeStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status"},
 			{"AddLinkedinCreative", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives"},
+			{"ArchiveLinkedinCampaign", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-archive"},
 			{"ChangeRedditAdCreative", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/creative"},
 			{"DeleteCampaign", "DELETE", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}"},
 			{"AbandonCampaign", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/abandon"},
@@ -244,6 +246,7 @@ func New(
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusHandler(e.ToggleRedditAdStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleLinkedinCreativeStatus:     NewToggleLinkedinCreativeStatusHandler(e.ToggleLinkedinCreativeStatus, mux, decoder, encoder, errhandler, formatter),
 		AddLinkedinCreative:              NewAddLinkedinCreativeHandler(e.AddLinkedinCreative, mux, decoder, encoder, errhandler, formatter),
+		ArchiveLinkedinCampaign:          NewArchiveLinkedinCampaignHandler(e.ArchiveLinkedinCampaign, mux, decoder, encoder, errhandler, formatter),
 		ChangeRedditAdCreative:           NewChangeRedditAdCreativeHandler(e.ChangeRedditAdCreative, mux, decoder, encoder, errhandler, formatter),
 		DeleteCampaign:                   NewDeleteCampaignHandler(e.DeleteCampaign, mux, decoder, encoder, errhandler, formatter),
 		AbandonCampaign:                  NewAbandonCampaignHandler(e.AbandonCampaign, mux, decoder, encoder, errhandler, formatter),
@@ -328,6 +331,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.ToggleRedditAdStatus = m(s.ToggleRedditAdStatus)
 	s.ToggleLinkedinCreativeStatus = m(s.ToggleLinkedinCreativeStatus)
 	s.AddLinkedinCreative = m(s.AddLinkedinCreative)
+	s.ArchiveLinkedinCampaign = m(s.ArchiveLinkedinCampaign)
 	s.ChangeRedditAdCreative = m(s.ChangeRedditAdCreative)
 	s.DeleteCampaign = m(s.DeleteCampaign)
 	s.AbandonCampaign = m(s.AbandonCampaign)
@@ -412,6 +416,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountToggleRedditAdStatusHandler(mux, h.ToggleRedditAdStatus)
 	MountToggleLinkedinCreativeStatusHandler(mux, h.ToggleLinkedinCreativeStatus)
 	MountAddLinkedinCreativeHandler(mux, h.AddLinkedinCreative)
+	MountArchiveLinkedinCampaignHandler(mux, h.ArchiveLinkedinCampaign)
 	MountChangeRedditAdCreativeHandler(mux, h.ChangeRedditAdCreative)
 	MountDeleteCampaignHandler(mux, h.DeleteCampaign)
 	MountAbandonCampaignHandler(mux, h.AbandonCampaign)
@@ -2702,6 +2707,61 @@ func NewAddLinkedinCreativeHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "add-linkedin-creative")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountArchiveLinkedinCampaignHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "archive-linkedin-campaign"
+// endpoint.
+func MountArchiveLinkedinCampaignHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-archive", f)
+}
+
+// NewArchiveLinkedinCampaignHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "archive-linkedin-campaign" endpoint.
+func NewArchiveLinkedinCampaignHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeArchiveLinkedinCampaignRequest(mux, decoder)
+		encodeResponse = EncodeArchiveLinkedinCampaignResponse(encoder)
+		encodeError    = EncodeArchiveLinkedinCampaignError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "archive-linkedin-campaign")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

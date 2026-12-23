@@ -1036,6 +1036,28 @@ var (
 	// little of the request's deadline was left to write; nothing was created. Mapped to 503.
 	ErrLinkedInCreativeAddNoTime = errors.New("the new creative's media took too long to process; nothing was created")
 
+	// ErrLinkedInArchiveUnsupported indicates archive-linkedin-campaign (cs#1040) on a platform
+	// whose dispatcher cannot archive.
+	ErrLinkedInArchiveUnsupported = errors.New("archiving is supported for LinkedIn campaigns only")
+
+	// ErrLinkedInArchiveActive refuses archiving a campaign LinkedIn reports ACTIVE: it is paused
+	// first. Decided by a read before any write; mapped to 409.
+	ErrLinkedInArchiveActive = errors.New("the linkedin campaign is active; pause it before archiving it")
+
+	// ErrLinkedInArchiveUnwritable refuses a campaign that cannot be archived here: adopted,
+	// terminal on LinkedIn, or reporting no status. Decided before any write; mapped to 409.
+	ErrLinkedInArchiveUnwritable = errors.New("the linkedin campaign cannot be archived here")
+
+	// ErrLinkedInArchiveRefused marks LinkedIn's definite refusal of the ARCHIVED write; nothing
+	// changed. Mapped to 409.
+	ErrLinkedInArchiveRefused = errors.New("linkedin refused to archive the campaign")
+
+	// ErrLinkedInArchivedActivate refuses a campaign resume (toggle-campaign-status ACTIVE) on a
+	// LinkedIn campaign this service archived or may have archived (cs#1040) when LinkedIn reports it
+	// ARCHIVED or reports no status: setting it ACTIVE would un-archive it and restart paid delivery
+	// unannounced. Decided by a read before any write; mapped to 409.
+	ErrLinkedInArchivedActivate = errors.New("the linkedin campaign is archived; resuming it would un-archive it")
+
 	// ErrLinkedInHeldCreativeActive refuses a LinkedIn campaign ACTIVATE when a creative the row
 	// holds as deliberately paused is ACTIVE on LinkedIn: activating the campaign would let it
 	// serve, so nothing is written; mapped to 409 (cs#982). The operator pauses the creative, or

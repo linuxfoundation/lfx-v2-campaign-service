@@ -2956,6 +2956,62 @@ func BuildAddLinkedinCreativePayload(lfxV2CampaignServiceBriefsAddLinkedinCreati
 	return v, nil
 }
 
+// BuildArchiveLinkedinCampaignPayload builds the payload for the
+// lfx-v2-campaign-service-briefs archive-linkedin-campaign endpoint from CLI
+// flags.
+func BuildArchiveLinkedinCampaignPayload(lfxV2CampaignServiceBriefsArchiveLinkedinCampaignProjectID *string, lfxV2CampaignServiceBriefsArchiveLinkedinCampaignBriefID *string, lfxV2CampaignServiceBriefsArchiveLinkedinCampaignCampaignID *string, lfxV2CampaignServiceBriefsArchiveLinkedinCampaignBearerToken *string, lfxV2CampaignServiceBriefsArchiveLinkedinCampaignIfMatch *string) (*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsArchiveLinkedinCampaignProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsArchiveLinkedinCampaignProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsArchiveLinkedinCampaignBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsArchiveLinkedinCampaignBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsArchiveLinkedinCampaignCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsArchiveLinkedinCampaignCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsArchiveLinkedinCampaignBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsArchiveLinkedinCampaignBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsArchiveLinkedinCampaignIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsArchiveLinkedinCampaignIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildChangeRedditAdCreativePayload builds the payload for the
 // lfx-v2-campaign-service-briefs change-reddit-ad-creative endpoint from CLI
 // flags.
