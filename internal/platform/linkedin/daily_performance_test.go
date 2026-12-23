@@ -59,18 +59,23 @@ func TestCampaignDailyPerformance_RequestAndRows(t *testing.T) {
 
 // An answer that could be partial or ambiguous is refused, never reported in part: a next page,
 // another campaign, a day outside the window, a multi-day, missing or impossible dateRange, a
-// repeated day, a repeated key or a null count.
+// repeated day, a repeated key, a null or negative count, clicks without impressions, or more than
+// one pivot value.
 func TestCampaignDailyPerformance_RefusesUntrustedAnswers(t *testing.T) {
 	for name, body := range map[string]string{
-		"next page":          `{"elements":[` + dailyElement(1, "") + `],"paging":{"links":[{"rel":"next","href":"/x"}]}}`,
-		"another campaign":   `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:778"],"dateRange":{"start":{"year":2026,"month":11,"day":1},"end":{"year":2026,"month":11,"day":1}}}]}`,
-		"outside window":     `{"elements":[` + dailyElement(9, "") + `]}`,
-		"multi-day element":  `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:777"],"dateRange":{"start":{"year":2026,"month":11,"day":1},"end":{"year":2026,"month":11,"day":2}}}]}`,
-		"no dateRange":       `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:777"]}]}`,
-		"not a calendar day": `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:777"],"dateRange":{"start":{"year":2026,"month":11,"day":31},"end":{"year":2026,"month":11,"day":31}}}]}`,
-		"repeated day":       `{"elements":[` + dailyElement(2, "") + `,` + dailyElement(2, "") + `]}`,
-		"repeated key":       `{"elements":[` + dailyElement(2, "") + `],"elements":[]}`,
-		"null impressions":   `{"elements":[` + dailyElement(2, `,"impressions":null`) + `]}`,
+		"next page":                  `{"elements":[` + dailyElement(1, "") + `],"paging":{"links":[{"rel":"next","href":"/x"}]}}`,
+		"another campaign":           `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:778"],"dateRange":{"start":{"year":2026,"month":11,"day":1},"end":{"year":2026,"month":11,"day":1}}}]}`,
+		"outside window":             `{"elements":[` + dailyElement(9, "") + `]}`,
+		"multi-day element":          `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:777"],"dateRange":{"start":{"year":2026,"month":11,"day":1},"end":{"year":2026,"month":11,"day":2}}}]}`,
+		"no dateRange":               `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:777"]}]}`,
+		"not a calendar day":         `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:777"],"dateRange":{"start":{"year":2026,"month":11,"day":31},"end":{"year":2026,"month":11,"day":31}}}]}`,
+		"repeated day":               `{"elements":[` + dailyElement(2, "") + `,` + dailyElement(2, "") + `]}`,
+		"repeated key":               `{"elements":[` + dailyElement(2, "") + `],"elements":[]}`,
+		"negative impressions":       `{"elements":[` + dailyElement(2, `,"impressions":-1,"clicks":0`) + `]}`,
+		"negative clicks":            `{"elements":[` + dailyElement(2, `,"impressions":10,"clicks":-1`) + `]}`,
+		"clicks without impressions": `{"elements":[` + dailyElement(2, `,"impressions":0,"clicks":3`) + `]}`,
+		"two pivot values":           `{"elements":[{"pivotValues":["urn:li:sponsoredCampaign:777","urn:li:sponsoredCampaign:777"],"dateRange":{"start":{"year":2026,"month":11,"day":2},"end":{"year":2026,"month":11,"day":2}}}]}`,
+		"null impressions":           `{"elements":[` + dailyElement(2, `,"impressions":null`) + `]}`,
 	} {
 		srv, _ := creativePerfServer(t, http.StatusOK, body)
 		_, err := creativePerfClient(srv.URL).CampaignDailyPerformance(context.Background(), "512345678", "777",
