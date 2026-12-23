@@ -4551,7 +4551,7 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
    userInterests?,                `name` is REQUIRED and is a label: the ad group is named
    combinedAudiences?,            `<event> - Display Network | <name>` (`<name>` alone when
    excludedAudienceSegments?,     `campaignName` is set, #766), at most 255 characters, and
-   cpcBid?}[]
+   cpcBid?, cpmBid?}[]
                                   two names equal under simple case folding (Go's
                                   `strings.EqualFold`, so `ſ` matches `s` and KELVIN SIGN matches
                                   `k`) are refused, as on Search's `adGroups`. `creative` is
@@ -4567,6 +4567,8 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
                                   what is refused. `cpcBid` is that group's manual CPC bid, under the
                                   campaign-level `cpcBid` rules and flag (C9, #1006); omitted, the group
                                   inherits the campaign-level one.
+                                  `cpmBid` is that group's viewable CPM bid, under the campaign-level
+                                  `cpmBid` rules and flag (C27 part 2, #1104); omitted, it inherits too.
 
                                   A group's `audienceSegments`, `customAudiences`,
                                   `customAffinities` and `excludedAudienceSegments` sit behind the

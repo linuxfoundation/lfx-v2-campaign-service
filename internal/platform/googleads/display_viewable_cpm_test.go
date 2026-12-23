@@ -5,6 +5,7 @@ package googleads
 
 import (
 	"context"
+	"math"
 	"strings"
 	"testing"
 )
@@ -143,7 +144,19 @@ func TestPreflight_DisplayViewableCPMRefusals(t *testing.T) {
 			in := single()
 			in.DisplayViewableCPM, in.DisplayManualCPC, in.BiddingStrategy, in.CPMBid, in.CPCBid = true, true, biddingManualCPM, 4, 1
 			return in
-		}(), "a CPC bid is ignored by the \"manual-cpm\" bidding strategy"},
+		}(), "a CPC bid is not used by the \"manual-cpm\" bidding strategy, which bids per thousand viewable impressions"},
+		"flag on, group cpc bid under manual cpm": {campaignKindDisplay, func() CampaignInput {
+			in := listed()
+			in.DisplayViewableCPM, in.DisplayManualCPC, in.BiddingStrategy, in.CPMBid = true, true, biddingManualCPM, 4
+			in.DisplayAdGroups[0].CPCBid = 1
+			return in
+		}(), "a CPC bid is not used by the \"manual-cpm\""},
+		"flag on, device modifier under manual cpm": {campaignKindDisplay, func() CampaignInput {
+			in := single()
+			in.DisplayViewableCPM, in.BiddingStrategy, in.CPMBid = true, biddingManualCPM, 4
+			in.DeviceBidModifiers = []DeviceBidModifier{{Device: "MOBILE", BidModifier: 1.2}}
+			return in
+		}(), "not probed, #1104"},
 		"flag on, group bid out of range": {campaignKindDisplay, func() CampaignInput {
 			in := listed()
 			in.DisplayViewableCPM, in.BiddingStrategy, in.CPMBid = true, biddingManualCPM, 4
@@ -152,7 +165,7 @@ func TestPreflight_DisplayViewableCPMRefusals(t *testing.T) {
 		}(), "Display ad group 2: google-ads: cpm bid"},
 		"flag on, bid not finite": {campaignKindDisplay, func() CampaignInput {
 			in := single()
-			in.DisplayViewableCPM, in.BiddingStrategy, in.CPMBid = true, biddingManualCPM, -1
+			in.DisplayViewableCPM, in.BiddingStrategy, in.CPMBid = true, biddingManualCPM, math.Inf(1)
 			return in
 		}(), "cpm bid"},
 		"search, manual cpm": {campaignKindSearch, func() CampaignInput {
@@ -160,6 +173,11 @@ func TestPreflight_DisplayViewableCPMRefusals(t *testing.T) {
 			in.DisplayViewableCPM, in.BiddingStrategy = true, biddingManualCPM
 			return in
 		}(), "viewable CPM is a Display strategy"},
+		"video, manual cpm": {campaignKindVideo, func() CampaignInput {
+			in := demandGenInput()
+			in.DisplayViewableCPM, in.BiddingStrategy = true, biddingManualCPM
+			return in
+		}(), "viewable CPM is a Display strategy); omit BiddingStrategy for the channel default, or create a Display campaign"},
 		"search, cpm bid": {campaignKindSearch, func() CampaignInput {
 			in := demandGenInput()
 			in.DisplayViewableCPM, in.CPMBid = true, 4

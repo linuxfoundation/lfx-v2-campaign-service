@@ -51,8 +51,8 @@ import (
 //     sign and VALUE, what this input's targeting plan would create: the location, radius,
 //     language, schedule and device (with their bid adjustments), demographic bracket, list,
 //     audience, interest or placement each targets. A brief whose targeting changed between
-//     the attempts does not match. Under manual CPC each ad group's bid must be this brief's
-//     (C9). The bidding strategy and conversion goal are not compared:
+//     the attempts does not match. Under manual CPC (C9) or viewable CPM (C27 part 2) each ad
+//     group's bid of that kind must be this brief's. The bidding strategy and conversion goal are not compared:
 //     the resume says so in a warning, and a brief that changed those since the first attempt
 //     is finished with the first attempt's. The criteria steps all
 //     run before the first ad and each is one atomic mutate, so a full match is what shows the

@@ -620,9 +620,6 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		if strategy == biddingManualCPM && kind == campaignKindDisplay {
 			reason = "viewable CPM is off on this deployment (GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED), not refused by Google"
 		}
-		if strategy == biddingManualCPM && kind != campaignKindDisplay {
-			reason = "viewable CPM is a Display strategy"
-		}
 		if strategy == biddingTargetImpressionShare && kind == campaignKindSearch {
 			reason = "target impression share is off on this deployment (GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED), not refused by Google"
 		}
@@ -632,6 +629,12 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		remedy := "omit BiddingStrategy for the channel default, or create a Search campaign"
 		if kind == campaignKindSearch {
 			remedy = "omit BiddingStrategy for the channel default, or choose another Search strategy"
+		}
+		// Viewable CPM off Display (C27 part 2): the channel is the reason on every channel, Video's
+		// unverified set included, and Search is not the remedy, since it does not take it either.
+		if strategy == biddingManualCPM && kind != campaignKindDisplay {
+			reason = "viewable CPM is a Display strategy"
+			remedy = "omit BiddingStrategy for the channel default, or create a Display campaign"
 		}
 		return biddingPlan{}, fmt.Errorf("google-ads: bidding strategy %q is not supported on %s (this client sends only %s there, %s); %s", strategy, kind, strings.Join(sortedKeys(allowed), ", "), reason, remedy)
 	}
@@ -701,6 +704,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// a caller who wants their bid honoured names manual-cpc, which is also Search's default (on
 	// Display it is reachable only behind GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED, whose flag-off
 	// refusal of any bid comes earlier in the preflight).
+	// Viewable CPM (C27 part 2) is manual too, so its refusal says what it bids instead.
+	if strategy == biddingManualCPM && (in.CPCBid != 0 || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) {
+		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is not used by the %q bidding strategy, which bids per thousand viewable impressions (cpmBid); omit cpcBid and every displayAdGroups cpcBid", biddingManualCPM)
+	}
 	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups) || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) {
 		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is ignored by the %q bidding strategy (Google keeps the ad-group bid but never bids it while the campaign bids automatically); omit the CPC bid, or use %q", strategy, biddingManualCPC)
 	}
@@ -732,6 +739,11 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// the modifier to exclude the device, or name manual-cpc to bid by device.
 	if strategy != biddingManualCPC {
 		for i, d := range in.DeviceBidModifiers {
+			// Viewable CPM is manual bidding, and Google may honour a device adjustment under it;
+			// it stays refused only because no probe has shown that (C27 part 2, #1104).
+			if d.BidModifier != 0 && strategy == biddingManualCPM {
+				return biddingPlan{}, fmt.Errorf("google-ads: device bid modifier %d adjusts the bid by %v, which this client does not yet send with the %q bidding strategy (not probed, #1104); set it to 0 to exclude the device instead", i, d.BidModifier, biddingManualCPM)
+			}
 			if d.BidModifier != 0 {
 				return biddingPlan{}, fmt.Errorf("google-ads: device bid modifier %d adjusts the bid by %v, which the %q bidding strategy ignores (Google stores the adjustment and never bids it while the campaign bids automatically); set it to 0 to exclude the device instead, or use %q to bid by device", i, d.BidModifier, strategy, biddingManualCPC)
 			}
