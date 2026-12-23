@@ -15517,6 +15517,167 @@ func EncodeGetCampaignPlacementsError(encoder func(context.Context, http.Respons
 	}
 }
 
+// EncodeGetCampaignRecommendationsResponse returns an encoder for responses
+// returned by the lfx-v2-campaign-service-briefs get-campaign-recommendations
+// endpoint.
+func EncodeGetCampaignRecommendationsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignservicebriefs.CampaignRecommendations)
+		enc := encoder(ctx, w)
+		body := NewGetCampaignRecommendationsResponseBody(res)
+		w.WriteHeader(http.StatusOK)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeGetCampaignRecommendationsRequest returns a decoder for requests sent
+// to the lfx-v2-campaign-service-briefs get-campaign-recommendations endpoint.
+func DecodeGetCampaignRecommendationsRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload, error) {
+		var payload *lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload
+		var (
+			projectID   string
+			briefID     string
+			campaignID  string
+			bearerToken *string
+			err         error
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		briefID = params["brief_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		campaignID = params["campaign_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewGetCampaignRecommendationsPayload(projectID, briefID, campaignID, bearerToken)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeGetCampaignRecommendationsError returns an encoder for errors returned
+// by the get-campaign-recommendations lfx-v2-campaign-service-briefs endpoint.
+func EncodeGetCampaignRecommendationsError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignservicebriefs.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignRecommendationsBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignservicebriefs.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignRecommendationsConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignservicebriefs.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignRecommendationsServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignservicebriefs.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignRecommendationsInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignservicebriefs.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignRecommendationsNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignservicebriefs.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignRecommendationsPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignservicebriefs.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewGetCampaignRecommendationsUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetGoogleCampaignNegativesResponse returns an encoder for responses
 // returned by the lfx-v2-campaign-service-briefs get-google-campaign-negatives
 // endpoint.
@@ -17697,6 +17858,52 @@ func marshalLfxv2campaignservicebriefsPlacementRowToPlacementRowResponseBody(v *
 		Clicks:        v.Clicks,
 		CostMicros:    v.CostMicros,
 		Conversions:   v.Conversions,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsRecommendationRowToRecommendationRowResponseBody
+// builds a value of type *RecommendationRowResponseBody from a value of type
+// *lfxv2campaignservicebriefs.RecommendationRow.
+func marshalLfxv2campaignservicebriefsRecommendationRowToRecommendationRowResponseBody(v *lfxv2campaignservicebriefs.RecommendationRow) *RecommendationRowResponseBody {
+	res := &RecommendationRowResponseBody{
+		ResourceName: v.ResourceName,
+		Type:         v.Type,
+		Dismissed:    v.Dismissed,
+	}
+	if v.Impact != nil {
+		res.Impact = marshalLfxv2campaignservicebriefsRecommendationImpactToRecommendationImpactResponseBody(v.Impact)
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsRecommendationImpactToRecommendationImpactResponseBody
+// builds a value of type *RecommendationImpactResponseBody from a value of
+// type *lfxv2campaignservicebriefs.RecommendationImpact.
+func marshalLfxv2campaignservicebriefsRecommendationImpactToRecommendationImpactResponseBody(v *lfxv2campaignservicebriefs.RecommendationImpact) *RecommendationImpactResponseBody {
+	res := &RecommendationImpactResponseBody{}
+	if v.Base != nil {
+		res.Base = marshalLfxv2campaignservicebriefsRecommendationMetricsToRecommendationMetricsResponseBody(v.Base)
+	}
+	if v.Potential != nil {
+		res.Potential = marshalLfxv2campaignservicebriefsRecommendationMetricsToRecommendationMetricsResponseBody(v.Potential)
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignservicebriefsRecommendationMetricsToRecommendationMetricsResponseBody
+// builds a value of type *RecommendationMetricsResponseBody from a value of
+// type *lfxv2campaignservicebriefs.RecommendationMetrics.
+func marshalLfxv2campaignservicebriefsRecommendationMetricsToRecommendationMetricsResponseBody(v *lfxv2campaignservicebriefs.RecommendationMetrics) *RecommendationMetricsResponseBody {
+	res := &RecommendationMetricsResponseBody{
+		Impressions:      v.Impressions,
+		Clicks:           v.Clicks,
+		CostMicros:       v.CostMicros,
+		Conversions:      v.Conversions,
+		ConversionsValue: v.ConversionsValue,
 	}
 
 	return res
