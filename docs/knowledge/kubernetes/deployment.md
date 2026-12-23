@@ -262,6 +262,11 @@ keeps a request shape no validateOnly probe has yet accepted off the shared acco
 `"true"` enables it; off, a create naming one, on any channel, is refused before anything upstream
 exists.
 
+`GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` defaults to `"false"` (C7, #999) and gates
+`googleAdsConfig.negativeKeywords` on a Performance Max create, sent as campaign-level negative
+keyword criteria as on Search. Search is not gated. Not yet probed. Only exactly `"true"` enables
+it; off, a PMax create naming them is refused before anything upstream exists.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` defaults to `"false"` (C8, #1002) and adds target ROAS to
 Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`), at create and on
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
