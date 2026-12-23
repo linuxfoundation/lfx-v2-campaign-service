@@ -7035,8 +7035,9 @@ group (`ListAdGroupKeywords`); a refusal is `ErrGoogleAdGroupNotServable` with a
 fails or disagrees is unconfirmed. `googleAdsCampaignActiveAfter` says whether a pause leaves the
 campaign with no active group. `ToggleStatus` ACTIVE also honours `userPausedAdGroupIds`
 (`googleAdsHeldAdGroups`): `googleAdsHoldTargets` reads the groups, a held group ENABLED on Google is
-`ErrGoogleHeldAdGroupActive`, every group held is `ErrGoogleAllAdGroupsHeld` (409), and held groups
-are dropped from the cascade with their ads. `googleads_adgroup_status_test.go` pins each case.
+`ErrGoogleHeldAdGroupActive`, every group held is `ErrGoogleAllAdGroupsHeld` (409). A held group
+Google reports PAUSED stays PAUSED while its unheld ads are enabled beneath it
+(`AdGroupStatusTarget.AdsOnly`), so resuming the group later serves them. `googleads_adgroup_status_test.go` pins each case.
 
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 

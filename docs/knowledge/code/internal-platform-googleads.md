@@ -5079,5 +5079,6 @@ ad mutate when no ad remains. Not probed live; the probe is on #1021.
 more is refused), including groups with no ad, under the same row guards as `ListCampaignAds`.
 `UpdateAdGroupStatus` sends one `adGroups:mutate` with mask `status` for one group, the first stage
 of the campaign cascade: a definite 400 wraps `ErrAdGroupStatusRefused`; a retried 429, transport
-failure, 5xx or a 2xx that does not name the group is unconfirmed. Not probed live; the probe is on
-#1111.
+failure, 5xx or a 2xx that does not name the group is unconfirmed. An `AdGroupStatusTarget` with
+`AdsOnly` toggles the group's ads without the group, and `UpdateAdGroupsAndAdsStatus` sends no group
+mutate when every target is `AdsOnly`. Not probed live; the probe is on #1111.

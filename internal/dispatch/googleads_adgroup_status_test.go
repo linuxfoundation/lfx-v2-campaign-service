@@ -230,7 +230,8 @@ func TestToggleGoogleAdGroupStatus_WriteOutcomes(t *testing.T) {
 }
 
 // TestToggleStatus_ResumeLeavesAHeldAdGroupPaused: a campaign resume enables every group but the
-// held one, after reading Google to prove it is paused.
+// held one, after reading Google to prove it is paused, and enables the held group's ads beneath it
+// (its own pause cascade paused them), so a later group resume serves them.
 func TestToggleStatus_ResumeLeavesAHeldAdGroupPaused(t *testing.T) {
 	api := twoGroupSearchAPI()
 	api.campaignStatus, api.groups[0].Status, api.groups[1].Status = "PAUSED", "PAUSED", "PAUSED"
@@ -242,8 +243,33 @@ func TestToggleStatus_ResumeLeavesAHeldAdGroupPaused(t *testing.T) {
 	if len(groups) != 1 || strings.Contains(groups[0], "adGroups/333") || !strings.Contains(groups[0], "adGroups/334") {
 		t.Fatalf("group mutates %v; want only 334 enabled", groups)
 	}
-	if len(ads) != 1 || strings.Contains(ads[0], "333~") || !strings.Contains(ads[0], "334~31") {
-		t.Fatalf("ad mutates %v; want only 334's ad enabled", ads)
+	if len(ads) != 1 || !strings.Contains(ads[0], "333~21") || !strings.Contains(ads[0], "334~31") || strings.Contains(ads[0], `"PAUSED"`) {
+		t.Fatalf("ad mutates %v; want both groups' ads enabled, the held group itself left PAUSED", ads)
+	}
+	// A held ad inside the held group stays paused too.
+	api = twoGroupSearchAPI()
+	api.campaignStatus, api.groups[0].Status, api.groups[1].Status = "PAUSED", "PAUSED", "PAUSED"
+	api.ads[0].Status, api.ads[1].Status = "PAUSED", "PAUSED"
+	if err := gAdDispatcher(t, api).ToggleStatus(context.Background(), "p1", model.ProviderGoogleAds,
+		twoGroupCampaign(`,"userPausedAdGroupIds":["333"],"userPausedAdGroupAdIds":["333~21"]`), model.CampaignRunActive); err != nil {
+		t.Fatalf("ToggleStatus: %v", err)
+	}
+	if _, ads := groupMutates(api); len(ads) != 1 || strings.Contains(ads[0], "333~21") {
+		t.Fatalf("ad mutates %v; a held ad in a held group must stay paused", ads)
+	}
+}
+
+// TestToggleStatus_ResumeAHeldGroupRemovedOnGoogleIsDropped: a held group Google no longer reports
+// PAUSED is not touched, nor are its ads.
+func TestToggleStatus_ResumeAHeldGroupRemovedOnGoogleIsDropped(t *testing.T) {
+	api := twoGroupSearchAPI()
+	api.campaignStatus, api.groups[0].Status, api.groups[1].Status = "PAUSED", "REMOVED", "PAUSED"
+	if err := gAdDispatcher(t, api).ToggleStatus(context.Background(), "p1", model.ProviderGoogleAds,
+		twoGroupCampaign(`,"userPausedAdGroupIds":["333"]`), model.CampaignRunActive); err != nil {
+		t.Fatalf("ToggleStatus: %v", err)
+	}
+	if _, ads := groupMutates(api); len(ads) != 1 || strings.Contains(ads[0], "333~") {
+		t.Fatalf("ad mutates %v; a held group Google reports REMOVED is left alone with its ads", ads)
 	}
 }
 

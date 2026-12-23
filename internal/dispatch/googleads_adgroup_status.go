@@ -105,7 +105,7 @@ func (d *GoogleAdsDispatcher) ToggleGoogleAdGroupStatus(ctx context.Context, pro
 	if target.Status != googleads.StatusEnabled && target.Status != googleads.StatusPaused {
 		return nil, fmt.Errorf("%s: ad group %s reports a status this service does not recognise; nothing was changed", op, adGroupID)
 	}
-	out := &model.GoogleAdGroupStatusResult{AdGroupID: adGroupID, PreviousStatus: target.Status}
+	out := &model.GoogleAdGroupStatusResult{AdGroupID: adGroupID, PreviousStatus: target.Status, CampaignStatus: ads.Status}
 	for _, a := range ads.Ads {
 		if a.AdGroupID == adGroupID && a.Status == googleads.StatusEnabled {
 			out.EnabledAds++

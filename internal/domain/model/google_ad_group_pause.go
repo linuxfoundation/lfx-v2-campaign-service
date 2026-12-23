@@ -27,6 +27,8 @@ type GoogleAdGroupStatusResult struct {
 	// PreviousStatus is the ad group's status the pre-write read observed (ENABLED or PAUSED).
 	PreviousStatus string
 	Outcome        string
+	// CampaignStatus is the campaign's status the pre-write read observed (ENABLED or PAUSED).
+	CampaignStatus string
 	// EnabledAds counts the ads of this ad group Google reported ENABLED before the change.
 	EnabledAds int
 	// OtherEnabledAdGroups counts the OTHER ad groups of the campaign Google reported ENABLED.

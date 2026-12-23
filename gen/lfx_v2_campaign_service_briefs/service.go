@@ -1997,16 +1997,18 @@ type Service interface {
 	UpdateGoogleBidStrategy(context.Context, *UpdateGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error)
 	// List a Google Ads campaign's ADS (C17, #1021): each ad's id, type and
 	// status, its ad group's id, name and status, and whether this service holds a
-	// deliberate pause of it. One campaign read and one ad_group_ad read; nothing
-	// is written, so there is no feature flag. The ETag is the campaign row's, for
-	// toggle-google-ad-status. Google Ads only: any other platform is **400**.
-	// **409** when the campaign is not provisioned, its recorded Google id cannot
-	// address a request, it does not record the customer it was created under
-	// (re-dispatch), or it belongs to a different customer than the project's
-	// connection; an unusable connection or one with no ad account is 409. **404**
-	// with no connection, or when Google holds no campaign with this id. **500**
-	// when the LF system connection is missing or unusable or credentials cannot
-	// be decrypted. **503** when Google could not be read.
+	// deliberate pause of it (deliberately_paused) or of its ad group
+	// (ad_group_deliberately_paused, #1111). One campaign read and one ad_group_ad
+	// read; nothing is written, so there is no feature flag. The ETag is the
+	// campaign row's, for toggle-google-ad-status and
+	// toggle-google-ad-group-status. Google Ads only: any other platform is
+	// **400**. **409** when the campaign is not provisioned, its recorded Google
+	// id cannot address a request, it does not record the customer it was created
+	// under (re-dispatch), or it belongs to a different customer than the
+	// project's connection; an unusable connection or one with no ad account is
+	// 409. **404** with no connection, or when Google holds no campaign with this
+	// id. **500** when the LF system connection is missing or unusable or
+	// credentials cannot be decrypted. **503** when Google could not be read.
 	ListGoogleAds(context.Context, *ListGoogleAdsPayload) (res *GoogleCampaignAds, err error)
 	// Pause or resume ONE ad of a Google Ads campaign (C17 step 1, G31, #1021),
 	// the Google counterpart of toggle-linkedin-creative-status. Refused with 400
@@ -2067,17 +2069,18 @@ type Service interface {
 	// (campaign_left_without_active_ad_group, with a warning). A DELIBERATE PAUSE
 	// SURVIVES A CAMPAIGN PAUSE/RESUME: it is recorded on the campaign row before
 	// it is sent (withdrawn if Google definitely refused it, kept after an
-	// UNCONFIRMED outcome), toggle-campaign-status ACTIVE leaves the group PAUSED,
-	// and only a CONFIRMED resume here clears it. After any 503 or 409 re-read
-	// list-google-ads (ad_group_deliberately_paused, fresh ETag) and repeat this
-	// call. Google Ads only: any other platform is **400**. **409** when the
-	// campaign is not provisioned, its recorded Google id cannot address a
-	// request, it does not record the customer it was created under (re-dispatch),
-	// or it belongs to a different customer than the project's connection; an
-	// unusable connection or one with no ad account is 409. **404** with no
-	// connection, or when Google holds no campaign with this id. **500** when the
-	// LF system connection is missing or unusable or credentials cannot be
-	// decrypted. **503** when Google could not be read.
+	// UNCONFIRMED outcome), toggle-campaign-status ACTIVE leaves the group PAUSED
+	// (while enabling its ads beneath it, so they serve once the group is
+	// resumed), and only a CONFIRMED resume here clears it. After any 503 or 409
+	// re-read list-google-ads (ad_group_deliberately_paused, fresh ETag) and
+	// repeat this call. Google Ads only: any other platform is **400**. **409**
+	// when the campaign is not provisioned, its recorded Google id cannot address
+	// a request, it does not record the customer it was created under
+	// (re-dispatch), or it belongs to a different customer than the project's
+	// connection; an unusable connection or one with no ad account is 409. **404**
+	// with no connection, or when Google holds no campaign with this id. **500**
+	// when the LF system connection is missing or unusable or credentials cannot
+	// be decrypted. **503** when Google could not be read.
 	ToggleGoogleAdGroupStatus(context.Context, *ToggleGoogleAdGroupStatusPayload) (res *GoogleAdGroupStatusChange, err error)
 	// Read a Google Ads campaign's LOCATIONS (C18 / G30, #1060): its targeted and
 	// excluded geo target constants, how many radius targets it holds, and whether
@@ -6086,8 +6089,8 @@ type GoogleCampaignAds struct {
 	// Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty
 	// on Performance Max, which has no ads.
 	Ads []*GoogleCampaignAd
-	// ETag header value: the campaign row's version, for toggle-google-ad-status's
-	// If-Match.
+	// ETag header value: the campaign row's version, for the If-Match of
+	// toggle-google-ad-status and toggle-google-ad-group-status.
 	Etag *string
 }
 

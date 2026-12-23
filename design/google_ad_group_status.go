@@ -52,8 +52,8 @@ func googleAdGroupStatusMethods() {
 			"UNCONFIRMED, and the write lock is held for a cooldown. The 200 says whether the campaign is left with no active " +
 			"ad group (campaign_left_without_active_ad_group, with a warning). A DELIBERATE PAUSE SURVIVES A CAMPAIGN " +
 			"PAUSE/RESUME: it is recorded on the campaign row before it is sent (withdrawn if Google definitely refused it, kept " +
-			"after an UNCONFIRMED outcome), toggle-campaign-status ACTIVE leaves the group PAUSED, and only a CONFIRMED resume " +
-			"here clears it. After any 503 or 409 re-read list-google-ads (ad_group_deliberately_paused, fresh ETag) and repeat " +
+			"after an UNCONFIRMED outcome), toggle-campaign-status ACTIVE leaves the group PAUSED (while enabling its ads beneath it, " +
+			"so they serve once the group is resumed), and only a CONFIRMED resume here clears it. After any 503 or 409 re-read list-google-ads (ad_group_deliberately_paused, fresh ETag) and repeat " +
 			"this call. " + googleAdErrorsDoc)
 		Payload(func() {
 			bearerToken()

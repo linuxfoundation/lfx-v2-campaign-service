@@ -247,9 +247,12 @@ func googleAdsHeldAds(campaign *model.Campaign) map[string]bool {
 // and ad group is READ first, and nothing is written unless Google reports it not serving. A held
 // ad ENABLED on Google is ErrGoogleHeldAdActive, a held ad group ENABLED is
 // ErrGoogleHeldAdGroupActive; one Google no longer lists, or reports REMOVED, is left alone; an
-// unreadable list fails closed. Held ad groups are removed from targets with their ads; held ads
-// are removed from their group, and a group left with none is toggled alone (NoAds). A campaign
-// left with no ad group is ErrGoogleAllAdGroupsHeld, and one left with no ad ErrGoogleAllAdsHeld.
+// unreadable list fails closed. A held ad group Google reports PAUSED stays PAUSED, but its
+// unheld ads are enabled beneath it (AdsOnly), so resuming the group later serves them rather than
+// finding them still paused by the campaign's own pause cascade; one not listed or REMOVED is
+// dropped. Held ads are removed from their group, and a group left with none is toggled alone
+// (NoAds). A campaign left with no ad group to enable is ErrGoogleAllAdGroupsHeld, and one left
+// with no ad in such a group ErrGoogleAllAdsHeld.
 // Reads only.
 func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaign *model.Campaign, targets []googleads.AdGroupStatusTarget, held, heldGroups map[string]bool) ([]googleads.AdGroupStatusTarget, error) {
 	const op = "toggle google ads campaign status"
@@ -274,6 +277,7 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 			return nil, fmt.Errorf("%s: held ad %s reports a status this service does not recognise (nothing was changed)", op, k)
 		}
 	}
+	heldPaused := map[string]bool{}
 	if len(heldGroups) > 0 {
 		groups, gerr := client.ListCampaignAdGroups(ctx, campaign.PlatformCampaignID)
 		if gerr != nil {
@@ -286,7 +290,9 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 		for id := range heldGroups {
 			st, listed := groupStatus[id]
 			switch {
-			case !listed, st == googleads.StatusPaused, st == googleads.StatusRemoved:
+			case st == googleads.StatusPaused && listed:
+				heldPaused[id] = true
+			case !listed, st == googleads.StatusRemoved:
 			case st == googleads.StatusEnabled:
 				return nil, fmt.Errorf("%s: held ad group %s is ENABLED on Google Ads: %w", op, id, domain.ErrGoogleHeldAdGroupActive)
 			default:
@@ -295,11 +301,21 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 		}
 	}
 	out := make([]googleads.AdGroupStatusTarget, 0, len(targets))
-	remaining := 0
+	remaining, groupsLeft := 0, 0
 	for _, t := range targets {
 		if heldGroups[t.AdGroupID] {
+			kept := make([]string, 0, len(t.AdIDs))
+			for _, id := range t.AdIDs {
+				if !held[model.GoogleAdKey(t.AdGroupID, id)] {
+					kept = append(kept, id)
+				}
+			}
+			if heldPaused[t.AdGroupID] && len(kept) > 0 {
+				out = append(out, googleads.AdGroupStatusTarget{AdGroupID: t.AdGroupID, AdIDs: kept, AdsOnly: true})
+			}
 			continue
 		}
+		groupsLeft++
 		kept := make([]string, 0, len(t.AdIDs))
 		for _, id := range t.AdIDs {
 			if !held[model.GoogleAdKey(t.AdGroupID, id)] {
@@ -309,7 +325,7 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 		remaining += len(kept)
 		out = append(out, googleads.AdGroupStatusTarget{AdGroupID: t.AdGroupID, AdIDs: kept, NoAds: len(kept) == 0})
 	}
-	if len(out) == 0 {
+	if groupsLeft == 0 {
 		return nil, fmt.Errorf("%s: every recorded ad group of campaign %s is held: %w", op, campaign.PlatformCampaignID, domain.ErrGoogleAllAdGroupsHeld)
 	}
 	if remaining == 0 {
@@ -323,7 +339,7 @@ func googleAdsHoldTargets(ctx context.Context, client *googleads.Client, campaig
 func googleAdsServableTargets(targets []googleads.AdGroupStatusTarget) []googleads.AdGroupStatusTarget {
 	out := make([]googleads.AdGroupStatusTarget, 0, len(targets))
 	for _, t := range targets {
-		if !t.NoAds && len(t.AdIDs) > 0 {
+		if !t.NoAds && !t.AdsOnly && len(t.AdIDs) > 0 {
 			out = append(out, t)
 		}
 	}

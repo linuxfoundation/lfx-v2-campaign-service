@@ -276,7 +276,9 @@ func (s *BriefService) ToggleGoogleAdGroupStatus(ctx context.Context, p *briefs.
 	case res.LeftWithoutActiveAdGroup:
 		slog.WarnContext(ctx, "google ad group pause leaves its campaign with no active ad group", logFields...)
 		out.Warning = optionalString(googleAdGroupLeftWithoutActiveWarning)
-	case status == model.MetaAdSetStatusActive && res.EnabledAds == 0:
+	// While the campaign is PAUSED its own pause cascade paused every ad, and the next campaign
+	// resume enables the group's ads; the warning is for a group that serves nothing now.
+	case status == model.MetaAdSetStatusActive && res.EnabledAds == 0 && res.CampaignStatus != "PAUSED":
 		out.Warning = optionalString(googleAdGroupNoEnabledAdWarning)
 	}
 	return out, nil

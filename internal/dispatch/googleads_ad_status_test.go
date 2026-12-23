@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
@@ -77,7 +78,7 @@ func gAdDispatcher(t *testing.T, api *gAdAPI) *GoogleAdsDispatcher {
 			}
 			if strings.Contains(r.URL.Path, "adGroups:mutate") && api.groupMutateStatus != 0 {
 				w.WriteHeader(api.groupMutateStatus)
-				_, _ = io.WriteString(w, `{"error":{"code":400,"status":"INVALID_ARGUMENT"}}`)
+				_, _ = fmt.Fprintf(w, `{"error":{"code":%d}}`, api.groupMutateStatus)
 				return
 			}
 			var req struct {

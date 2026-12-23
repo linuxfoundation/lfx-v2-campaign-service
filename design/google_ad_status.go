@@ -30,7 +30,7 @@ var GoogleCampaignAds = Type("google-campaign-ads", func() {
 	Attribute("campaign_id", String, "This service's campaign id", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
 	Attribute("platform_campaign_id", String, "Google's campaign id", func() { Example("21345678901") })
 	Attribute("ads", ArrayOf(GoogleCampaignAd), "Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty on Performance Max, which has no ads.")
-	Attribute("etag", String, "ETag header value: the campaign row's version, for toggle-google-ad-status's If-Match.")
+	Attribute("etag", String, "ETag header value: the campaign row's version, for the If-Match of toggle-google-ad-status and toggle-google-ad-group-status.")
 	Required("campaign_id", "platform_campaign_id", "ads")
 })
 
@@ -78,8 +78,9 @@ const googleAdErrorsDoc = "Google Ads only: any other platform is **400**. **409
 func googleAdStatusMethods() {
 	Method("list-google-ads", func() {
 		Description("List a Google Ads campaign's ADS (C17, #1021): each ad's id, type and status, its ad group's id, name and " +
-			"status, and whether this service holds a deliberate pause of it. One campaign read and one ad_group_ad read; " +
-			"nothing is written, so there is no feature flag. The ETag is the campaign row's, for toggle-google-ad-status. " +
+			"status, and whether this service holds a deliberate pause of it (deliberately_paused) or of its ad group " +
+			"(ad_group_deliberately_paused, #1111). One campaign read and one ad_group_ad read; " +
+			"nothing is written, so there is no feature flag. The ETag is the campaign row's, for toggle-google-ad-status and toggle-google-ad-group-status. " +
 			googleAdErrorsDoc)
 		Payload(func() {
 			bearerToken()

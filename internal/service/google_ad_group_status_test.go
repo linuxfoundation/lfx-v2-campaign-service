@@ -172,6 +172,14 @@ func TestToggleGoogleAdGroupStatus_Warnings(t *testing.T) {
 	if err != nil || res.Warning == nil || !strings.Contains(*res.Warning, "no enabled ad") {
 		t.Fatalf("got %+v, %v; want a resumed group with no enabled ad reported", res, err)
 	}
+	// On a PAUSED campaign every ad is paused by its cascade and the next campaign resume enables
+	// them, so there is nothing to warn about.
+	d = &gAdGroupServiceDispatcher{sends: true, toggle: &model.GoogleAdGroupStatusResult{AdGroupID: "333", PreviousStatus: "PAUSED", Outcome: model.MetaAdSetApplied, CampaignStatus: "PAUSED"}}
+	s, _ = adSetService(gAdRow(), model.ProviderGoogleAds, d)
+	res, err = s.ToggleGoogleAdGroupStatus(context.Background(), gAdGroupPayload("ACTIVE"))
+	if err != nil || res.Warning != nil {
+		t.Fatalf("got %+v, %v; want no warning on a paused campaign", res, err)
+	}
 }
 
 func TestListGoogleAds_ReportsTheAdGroupRecord(t *testing.T) {
