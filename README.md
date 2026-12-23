@@ -1387,6 +1387,15 @@ openssl rand -base64 32
   answers 400 before LinkedIn is contacted. A campaign resume honours an
   existing record whatever the flag says. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_CREATIVE_STATUS_ENABLED.value`).
+- `LINKEDIN_ADS_CREATIVE_ADD_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to adding ONE creative to a live LinkedIn campaign (cs#1035),
+  `POST .../campaigns/{campaign_id}/linkedin-creatives` (`add-linkedin-creative`):
+  a dark post and a DRAFT creative built as the create builds a variant,
+  matching the campaign's format, optionally activated, optionally replacing
+  another creative (paused through `toggle-linkedin-creative-status`, so that
+  flag must be on too). Only the exact value `true` enables it; otherwise it
+  answers 400 before LinkedIn is contacted. The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_CREATIVE_ADD_ENABLED.value`).
 - `REDDIT_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Reddit arm of the same end-date lever (#903),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/schedule`,
