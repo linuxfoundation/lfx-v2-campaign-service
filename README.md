@@ -1459,6 +1459,15 @@ openssl rand -base64 32
   gated. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once a paused probe campaign passes.
+- `GOOGLE_ADS_AD_STATUS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to pausing or resuming ONE ad of a Google Ads campaign (C17, #1021),
+  `POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/status`
+  (`toggle-google-ad-status`). A deliberate pause is recorded on the campaign
+  row, and a campaign resume leaves that ad PAUSED, as on LinkedIn, Reddit and
+  Meta. Only the exact value `true` enables the lever; otherwise it answers 400
+  before Google is contacted. The list read (`list-google-ads`) and a campaign
+  resume's honouring of an existing record are not gated. The chart sets it to
+  `"false"` (`app.environment.GOOGLE_ADS_AD_STATUS_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_GEN_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to LinkedIn Lead Gen Form campaigns (#664): `linkedInConfig.objective`
   `"lead_generation"` with `linkedInConfig.leadGenForm` (and the optional

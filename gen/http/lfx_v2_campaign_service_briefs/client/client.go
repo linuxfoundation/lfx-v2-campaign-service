@@ -277,6 +277,14 @@ type Client struct {
 	// update-google-bid-strategy endpoint.
 	UpdateGoogleBidStrategyDoer goahttp.Doer
 
+	// ListGoogleAds Doer is the HTTP client used to make requests to the
+	// list-google-ads endpoint.
+	ListGoogleAdsDoer goahttp.Doer
+
+	// ToggleGoogleAdStatus Doer is the HTTP client used to make requests to the
+	// toggle-google-ad-status endpoint.
+	ToggleGoogleAdStatusDoer goahttp.Doer
+
 	// GetCampaignConversionsByAction Doer is the HTTP client used to make requests
 	// to the get-campaign-conversions-by-action endpoint.
 	GetCampaignConversionsByActionDoer goahttp.Doer
@@ -391,6 +399,8 @@ func NewClient(
 		GetCampaignDailyPerformanceDoer:      doer,
 		GetGoogleBidStrategyDoer:             doer,
 		UpdateGoogleBidStrategyDoer:          doer,
+		ListGoogleAdsDoer:                    doer,
+		ToggleGoogleAdStatusDoer:             doer,
 		GetCampaignConversionsByActionDoer:   doer,
 		GetCampaignResultsByChannelDoer:      doer,
 		GetCampaignAssetResultsDoer:          doer,
@@ -1970,6 +1980,54 @@ func (c *Client) UpdateGoogleBidStrategy() goa.Endpoint {
 		resp, err := c.UpdateGoogleBidStrategyDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "update-google-bid-strategy", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListGoogleAds returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service list-google-ads server.
+func (c *Client) ListGoogleAds() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListGoogleAdsRequest(c.encoder)
+		decodeResponse = DecodeListGoogleAdsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListGoogleAdsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListGoogleAdsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "list-google-ads", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ToggleGoogleAdStatus returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status server.
+func (c *Client) ToggleGoogleAdStatus() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeToggleGoogleAdStatusRequest(c.encoder)
+		decodeResponse = DecodeToggleGoogleAdStatusResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildToggleGoogleAdStatusRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ToggleGoogleAdStatusDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "toggle-google-ad-status", err)
 		}
 		return decodeResponse(resp)
 	}

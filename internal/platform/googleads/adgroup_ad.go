@@ -606,6 +606,10 @@ func (c *Client) createAdGroupsAndAds(ctx context.Context, campaignResource, cam
 type AdGroupStatusTarget struct {
 	AdGroupID string
 	AdIDs     []string
+	// NoAds marks a group toggled WITHOUT any of its ads: a campaign resume whose every ad of this
+	// group is held as deliberately paused (#1021) enables the group and leaves its ads PAUSED.
+	// AdIDs must then be empty; otherwise it must not be.
+	NoAds bool
 }
 
 // UpdateAdGroupAndAdStatus toggles ONE ad group and ONE ad, and is a thin wrapper
@@ -669,7 +673,10 @@ func (c *Client) UpdateAdGroupsAndAdsStatus(ctx context.Context, targets []AdGro
 		if !numericID(adGroupID) {
 			return fmt.Errorf("google-ads: ad group id %q is not numeric", adGroupID)
 		}
-		if len(t.AdIDs) == 0 {
+		if t.NoAds != (len(t.AdIDs) == 0) {
+			if t.NoAds {
+				return fmt.Errorf("google-ads: cannot update ad group/ad status: ad group %s is marked NoAds but names ad ids", adGroupID)
+			}
 			return fmt.Errorf("google-ads: cannot update ad group/ad status: ad group %s has no ad ids", adGroupID)
 		}
 		if !seenGroups[adGroupID] {
@@ -726,6 +733,11 @@ func (c *Client) UpdateAdGroupsAndAdsStatus(ctx context.Context, targets []AdGro
 	// before retrying" rather than "nothing changed".
 	if err := c.checkStatusMutateResults(groupResp, "adGroups", "ad group", wantGroups, true); err != nil {
 		return &partialCascadeError{stage: "ad group", err: err}
+	}
+
+	// Every group was NoAds (each of its ads held as deliberately paused, #1021): no ad to send.
+	if len(adOps) == 0 {
+		return nil
 	}
 
 	// Deliberately NOT routed through doRequestCounted (#347), though it is an idempotent

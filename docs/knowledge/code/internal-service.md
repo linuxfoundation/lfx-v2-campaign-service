@@ -3164,6 +3164,18 @@ row's `userPausedCreativeIds` (`model.WithLinkedInUserPausedCreative`). `classif
 maps the dispatcher's sentinels, the in-review refusal to a 409. `toggleCampaignStatus` maps the
 held-creative refusals of a LinkedIn ACTIVATE to 409.
 
+## Google Ads per-ad pause/resume (`google_ad_status.go`, C17 #1021)
+
+`ToggleGoogleAdStatus` serves `toggle-google-ad-status` behind `GOOGLE_ADS_AD_STATUS_ENABLED`, with the
+LinkedIn creative lever's If-Match, claim, cooldown and record contract and the same record machinery
+(`writeMetaAdSetRecord`, driven by `googleAdPauseRecord`; the noun `googleAdLeverNoun`, whose list
+read is `list-google-ads`). The record is the row's `userPausedAdGroupAdIds`, composite
+`{adGroupId}~{adId}` keys (`model.WithGoogleUserPausedAd`). The 200 carries
+`ad_group_left_without_active_ad` and a `warning` when the ad group serves nothing after the call.
+`ListGoogleAds` serves `list-google-ads` (not gated) with each ad's `deliberately_paused` and the row
+ETag. `classifyGoogleAdError` maps both; `toggleCampaignStatus` maps the held-ad refusals of a Google
+ACTIVATE to 409.
+
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 
 `AddLinkedinCreative` serves `add-linkedin-creative` behind `LINKEDIN_ADS_CREATIVE_ADD_ENABLED`

@@ -458,6 +458,14 @@ type UpdateGoogleBidStrategyRequestBody struct {
 	TargetRoas *float64 `form:"target_roas,omitempty" json:"target_roas,omitempty" xml:"target_roas,omitempty"`
 }
 
+// ToggleGoogleAdStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP request body.
+type ToggleGoogleAdStatusRequestBody struct {
+	// Desired status: ACTIVE (Google ENABLED) or PAUSED
+	Status string `form:"status" json:"status" xml:"status"`
+}
+
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "remove-google-negative-keywords"
 // endpoint HTTP request body.
@@ -2659,6 +2667,58 @@ type UpdateGoogleBidStrategyResponseBody struct {
 	// changed here (not created by this service, removed, portfolio, or a channel
 	// this service does not create).
 	AllowedStrategies []string `form:"allowed_strategies,omitempty" json:"allowed_strategies,omitempty" xml:"allowed_strategies,omitempty"`
+}
+
+// ListGoogleAdsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body.
+type ListGoogleAdsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// Every ad of the campaign, REMOVED ones included, by ad group then ad. Empty
+	// on Performance Max, which has no ads.
+	Ads []*GoogleCampaignAdResponseBody `form:"ads,omitempty" json:"ads,omitempty" xml:"ads,omitempty"`
+}
+
+// ToggleGoogleAdStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body.
+type ToggleGoogleAdStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The ad's ad group id
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// The ad id whose status was addressed
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// The status requested
+	RequestedStatus *string `form:"requested_status,omitempty" json:"requested_status,omitempty" xml:"requested_status,omitempty"`
+	// The ad's status the pre-write read observed, in Google's vocabulary (ENABLED
+	// or PAUSED).
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// The ad group's status the pre-write read observed (ENABLED or PAUSED). A
+	// PAUSED ad group serves no ad, whatever the ad's own status.
+	AdGroupStatus *string `form:"ad_group_status,omitempty" json:"ad_group_status,omitempty" xml:"ad_group_status,omitempty"`
+	// APPLIED — Google confirmed the change. ALREADY_IN_STATE — the pre-write read
+	// showed the ad already at the requested status, so NOTHING WAS SENT. (A write
+	// whose outcome is unknown is never a 200: it is a 503 saying the change is
+	// unconfirmed.)
+	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
+	// How many OTHER ads of the same ad group Google reported ENABLED before the
+	// change.
+	OtherEnabledAdsInAdGroup *int `form:"other_enabled_ads_in_ad_group,omitempty" json:"other_enabled_ads_in_ad_group,omitempty" xml:"other_enabled_ads_in_ad_group,omitempty"`
+	// True when, after this change, the ad group has no ad that is ENABLED on
+	// Google or, while the campaign is PAUSED, that its next resume would enable:
+	// it serves nothing. Always false on a resume.
+	AdGroupLeftWithoutActiveAd *bool `form:"ad_group_left_without_active_ad,omitempty" json:"ad_group_left_without_active_ad,omitempty" xml:"ad_group_left_without_active_ad,omitempty"`
+	// A sentence for the operator when ad_group_left_without_active_ad is true;
+	// absent otherwise.
+	Warning *string `form:"warning,omitempty" json:"warning,omitempty" xml:"warning,omitempty"`
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad, so toggle-campaign-status ACTIVE leaves it
+	// PAUSED; false after a confirmed resume.
+	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
 }
 
 // GetCampaignConversionsByActionResponseBody is the type of the
@@ -8386,6 +8446,172 @@ type UpdateGoogleBidStrategyUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListGoogleAdsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "BadRequest" error.
+type ListGoogleAdsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "Conflict" error.
+type ListGoogleAdsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ListGoogleAdsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type ListGoogleAdsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "InternalServerError" error.
+type ListGoogleAdsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "NotFound" error.
+type ListGoogleAdsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type ListGoogleAdsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListGoogleAdsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint HTTP
+// response body for the "Unauthorized" error.
+type ListGoogleAdsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "BadRequest" error.
+type ToggleGoogleAdStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "Conflict" error.
+type ToggleGoogleAdStatusConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ToggleGoogleAdStatusServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ToggleGoogleAdStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ToggleGoogleAdStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "NotFound" error.
+type ToggleGoogleAdStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ToggleGoogleAdStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "PreconditionFailed" error.
+type ToggleGoogleAdStatusPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "PreconditionRequired" error.
+type ToggleGoogleAdStatusPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ToggleGoogleAdStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ToggleGoogleAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetCampaignConversionsByActionBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint HTTP response body for the
@@ -10236,6 +10462,26 @@ type DailyPerformanceRowResponseBody struct {
 	// LinkedIn's oneClickLeadFormOpens. ABSENT when LinkedIn did not report it,
 	// and always on Meta.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
+}
+
+// GoogleCampaignAdResponseBody is used to define fields on response body types.
+type GoogleCampaignAdResponseBody struct {
+	// Google's ad group id
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// The ad group's name as Google reports it
+	AdGroupName *string `form:"ad_group_name,omitempty" json:"ad_group_name,omitempty" xml:"ad_group_name,omitempty"`
+	// The ad group's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	AdGroupStatus *string `form:"ad_group_status,omitempty" json:"ad_group_status,omitempty" xml:"ad_group_status,omitempty"`
+	// Google's ad id (unique together with its ad group)
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// Google's ad type, verbatim (RESPONSIVE_SEARCH_AD, RESPONSIVE_DISPLAY_AD, ...)
+	AdType *string `form:"ad_type,omitempty" json:"ad_type,omitempty" xml:"ad_type,omitempty"`
+	// The ad's status as Google reports it (ENABLED, PAUSED, REMOVED)
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// True when this service holds a DELIBERATE pause of the ad
+	// (toggle-google-ad-status), so toggle-campaign-status ACTIVE leaves it
+	// PAUSED. This service's record, not Google's.
+	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
 }
 
 // ConversionActionRowResponseBody is used to define fields on response body
@@ -12121,6 +12367,16 @@ func NewUpdateGoogleBidStrategyRequestBody(p *lfxv2campaignservicebriefs.UpdateG
 		Strategy:   p.Strategy,
 		TargetCpa:  p.TargetCpa,
 		TargetRoas: p.TargetRoas,
+	}
+	return body
+}
+
+// NewToggleGoogleAdStatusRequestBody builds the HTTP request body from the
+// payload of the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleGoogleAdStatusPayload) *ToggleGoogleAdStatusRequestBody {
+	body := &ToggleGoogleAdStatusRequestBody{
+		Status: p.Status,
 	}
 	return body
 }
@@ -19753,6 +20009,234 @@ func NewUpdateGoogleBidStrategyUnauthorized(body *UpdateGoogleBidStrategyUnautho
 	return v
 }
 
+// NewListGoogleAdsGoogleCampaignAdsOK builds a
+// "lfx-v2-campaign-service-briefs" service "list-google-ads" endpoint result
+// from a HTTP "OK" response.
+func NewListGoogleAdsGoogleCampaignAdsOK(body *ListGoogleAdsResponseBody, etag *string) *lfxv2campaignservicebriefs.GoogleCampaignAds {
+	v := &lfxv2campaignservicebriefs.GoogleCampaignAds{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+	}
+	v.Ads = make([]*lfxv2campaignservicebriefs.GoogleCampaignAd, len(body.Ads))
+	for i, val := range body.Ads {
+		if val == nil {
+			v.Ads[i] = nil
+			continue
+		}
+		v.Ads[i] = unmarshalGoogleCampaignAdResponseBodyToLfxv2campaignservicebriefsGoogleCampaignAd(val)
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewListGoogleAdsBadRequest builds a lfx-v2-campaign-service-briefs service
+// list-google-ads endpoint BadRequest error.
+func NewListGoogleAdsBadRequest(body *ListGoogleAdsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsConflict builds a lfx-v2-campaign-service-briefs service
+// list-google-ads endpoint Conflict error.
+func NewListGoogleAdsConflict(body *ListGoogleAdsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service list-google-ads endpoint ServiceUnavailable error.
+func NewListGoogleAdsServiceUnavailable(body *ListGoogleAdsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsInternalServerError builds a lfx-v2-campaign-service-briefs
+// service list-google-ads endpoint InternalServerError error.
+func NewListGoogleAdsInternalServerError(body *ListGoogleAdsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsNotFound builds a lfx-v2-campaign-service-briefs service
+// list-google-ads endpoint NotFound error.
+func NewListGoogleAdsNotFound(body *ListGoogleAdsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service list-google-ads endpoint PayloadTooLarge error.
+func NewListGoogleAdsPayloadTooLarge(body *ListGoogleAdsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListGoogleAdsUnauthorized builds a lfx-v2-campaign-service-briefs service
+// list-google-ads endpoint Unauthorized error.
+func NewListGoogleAdsUnauthorized(body *ListGoogleAdsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewToggleGoogleAdStatusGoogleAdStatusChangeOK builds a
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-status" endpoint
+// result from a HTTP "OK" response.
+func NewToggleGoogleAdStatusGoogleAdStatusChangeOK(body *ToggleGoogleAdStatusResponseBody, etag *string) *lfxv2campaignservicebriefs.GoogleAdStatusChange {
+	v := &lfxv2campaignservicebriefs.GoogleAdStatusChange{
+		CampaignID:                 *body.CampaignID,
+		AdGroupID:                  *body.AdGroupID,
+		AdID:                       *body.AdID,
+		RequestedStatus:            *body.RequestedStatus,
+		PreviousStatus:             body.PreviousStatus,
+		AdGroupStatus:              body.AdGroupStatus,
+		Outcome:                    *body.Outcome,
+		OtherEnabledAdsInAdGroup:   *body.OtherEnabledAdsInAdGroup,
+		AdGroupLeftWithoutActiveAd: *body.AdGroupLeftWithoutActiveAd,
+		Warning:                    body.Warning,
+		DeliberatelyPaused:         *body.DeliberatelyPaused,
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewToggleGoogleAdStatusBadRequest builds a lfx-v2-campaign-service-briefs
+// service toggle-google-ad-status endpoint BadRequest error.
+func NewToggleGoogleAdStatusBadRequest(body *ToggleGoogleAdStatusBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusConflict builds a lfx-v2-campaign-service-briefs
+// service toggle-google-ad-status endpoint Conflict error.
+func NewToggleGoogleAdStatusConflict(body *ToggleGoogleAdStatusConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status endpoint
+// ServiceUnavailable error.
+func NewToggleGoogleAdStatusServiceUnavailable(body *ToggleGoogleAdStatusServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusInternalServerError builds a
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status endpoint
+// InternalServerError error.
+func NewToggleGoogleAdStatusInternalServerError(body *ToggleGoogleAdStatusInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusNotFound builds a lfx-v2-campaign-service-briefs
+// service toggle-google-ad-status endpoint NotFound error.
+func NewToggleGoogleAdStatusNotFound(body *ToggleGoogleAdStatusNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status endpoint
+// PayloadTooLarge error.
+func NewToggleGoogleAdStatusPayloadTooLarge(body *ToggleGoogleAdStatusPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusPreconditionFailed builds a
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status endpoint
+// PreconditionFailed error.
+func NewToggleGoogleAdStatusPreconditionFailed(body *ToggleGoogleAdStatusPreconditionFailedResponseBody) *lfxv2campaignservicebriefs.PreconditionFailedError {
+	v := &lfxv2campaignservicebriefs.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusPreconditionRequired builds a
+// lfx-v2-campaign-service-briefs service toggle-google-ad-status endpoint
+// PreconditionRequired error.
+func NewToggleGoogleAdStatusPreconditionRequired(body *ToggleGoogleAdStatusPreconditionRequiredResponseBody) *lfxv2campaignservicebriefs.PreconditionRequiredError {
+	v := &lfxv2campaignservicebriefs.PreconditionRequiredError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewToggleGoogleAdStatusUnauthorized builds a lfx-v2-campaign-service-briefs
+// service toggle-google-ad-status endpoint Unauthorized error.
+func NewToggleGoogleAdStatusUnauthorized(body *ToggleGoogleAdStatusUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetCampaignConversionsByActionCampaignConversionsByActionOK builds a
 // "lfx-v2-campaign-service-briefs" service
 // "get-campaign-conversions-by-action" endpoint result from a HTTP "OK"
@@ -23047,6 +23531,68 @@ func ValidateUpdateGoogleBidStrategyResponseBody(body *UpdateGoogleBidStrategyRe
 	if body.Strategy != nil {
 		if !(*body.Strategy == "manual-cpc" || *body.Strategy == "maximize-clicks" || *body.Strategy == "maximize-conversions" || *body.Strategy == "target-cpa" || *body.Strategy == "maximize-conversion-value" || *body.Strategy == "target-roas") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.strategy", *body.Strategy, []any{"manual-cpc", "maximize-clicks", "maximize-conversions", "target-cpa", "maximize-conversion-value", "target-roas"}))
+		}
+	}
+	return
+}
+
+// ValidateListGoogleAdsResponseBody runs the validations defined on
+// ListGoogleAdsResponseBody
+func ValidateListGoogleAdsResponseBody(body *ListGoogleAdsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Ads == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ads", "body"))
+	}
+	for _, e := range body.Ads {
+		if e != nil {
+			if err2 := validateGoogleCampaignAdResponseBody(e, "body.ads[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusResponseBody runs the validations defined on
+// ToggleGoogleAdStatusResponseBody
+func ValidateToggleGoogleAdStatusResponseBody(body *ToggleGoogleAdStatusResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.RequestedStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("requested_status", "body"))
+	}
+	if body.Outcome == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("outcome", "body"))
+	}
+	if body.OtherEnabledAdsInAdGroup == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("other_enabled_ads_in_ad_group", "body"))
+	}
+	if body.AdGroupLeftWithoutActiveAd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_left_without_active_ad", "body"))
+	}
+	if body.DeliberatelyPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", "body"))
+	}
+	if body.RequestedStatus != nil {
+		if !(*body.RequestedStatus == "ACTIVE" || *body.RequestedStatus == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.requested_status", *body.RequestedStatus, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	if body.Outcome != nil {
+		if !(*body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
 		}
 	}
 	return
@@ -30072,6 +30618,208 @@ func ValidateUpdateGoogleBidStrategyUnauthorizedResponseBody(body *UpdateGoogleB
 	return
 }
 
+// ValidateListGoogleAdsBadRequestResponseBody runs the validations defined on
+// ListGoogleAdsBadRequestResponseBody
+func ValidateListGoogleAdsBadRequestResponseBody(body *ListGoogleAdsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsConflictResponseBody runs the validations defined on
+// ListGoogleAdsConflictResponseBody
+func ValidateListGoogleAdsConflictResponseBody(body *ListGoogleAdsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateListGoogleAdsServiceUnavailableResponseBody runs the validations
+// defined on ListGoogleAdsServiceUnavailableResponseBody
+func ValidateListGoogleAdsServiceUnavailableResponseBody(body *ListGoogleAdsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsInternalServerErrorResponseBody runs the validations
+// defined on ListGoogleAdsInternalServerErrorResponseBody
+func ValidateListGoogleAdsInternalServerErrorResponseBody(body *ListGoogleAdsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsNotFoundResponseBody runs the validations defined on
+// ListGoogleAdsNotFoundResponseBody
+func ValidateListGoogleAdsNotFoundResponseBody(body *ListGoogleAdsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsPayloadTooLargeResponseBody runs the validations
+// defined on ListGoogleAdsPayloadTooLargeResponseBody
+func ValidateListGoogleAdsPayloadTooLargeResponseBody(body *ListGoogleAdsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListGoogleAdsUnauthorizedResponseBody runs the validations defined
+// on ListGoogleAdsUnauthorizedResponseBody
+func ValidateListGoogleAdsUnauthorizedResponseBody(body *ListGoogleAdsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusBadRequestResponseBody runs the validations
+// defined on ToggleGoogleAdStatusBadRequestResponseBody
+func ValidateToggleGoogleAdStatusBadRequestResponseBody(body *ToggleGoogleAdStatusBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusConflictResponseBody runs the validations
+// defined on ToggleGoogleAdStatusConflictResponseBody
+func ValidateToggleGoogleAdStatusConflictResponseBody(body *ToggleGoogleAdStatusConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusServiceUnavailableResponseBody runs the
+// validations defined on ToggleGoogleAdStatusServiceUnavailableResponseBody
+func ValidateToggleGoogleAdStatusServiceUnavailableResponseBody(body *ToggleGoogleAdStatusServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusInternalServerErrorResponseBody runs the
+// validations defined on ToggleGoogleAdStatusInternalServerErrorResponseBody
+func ValidateToggleGoogleAdStatusInternalServerErrorResponseBody(body *ToggleGoogleAdStatusInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusNotFoundResponseBody runs the validations
+// defined on ToggleGoogleAdStatusNotFoundResponseBody
+func ValidateToggleGoogleAdStatusNotFoundResponseBody(body *ToggleGoogleAdStatusNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusPayloadTooLargeResponseBody runs the validations
+// defined on ToggleGoogleAdStatusPayloadTooLargeResponseBody
+func ValidateToggleGoogleAdStatusPayloadTooLargeResponseBody(body *ToggleGoogleAdStatusPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusPreconditionFailedResponseBody runs the
+// validations defined on ToggleGoogleAdStatusPreconditionFailedResponseBody
+func ValidateToggleGoogleAdStatusPreconditionFailedResponseBody(body *ToggleGoogleAdStatusPreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusPreconditionRequiredResponseBody runs the
+// validations defined on ToggleGoogleAdStatusPreconditionRequiredResponseBody
+func ValidateToggleGoogleAdStatusPreconditionRequiredResponseBody(body *ToggleGoogleAdStatusPreconditionRequiredResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateToggleGoogleAdStatusUnauthorizedResponseBody runs the validations
+// defined on ToggleGoogleAdStatusUnauthorizedResponseBody
+func ValidateToggleGoogleAdStatusUnauthorizedResponseBody(body *ToggleGoogleAdStatusUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetCampaignConversionsByActionBadRequestResponseBody runs the
 // validations defined on GetCampaignConversionsByActionBadRequestResponseBody
 func ValidateGetCampaignConversionsByActionBadRequestResponseBody(body *GetCampaignConversionsByActionBadRequestResponseBody) (err error) {
@@ -33064,6 +33812,48 @@ func validateDailyPerformanceRowResponseBody(body *DailyPerformanceRowResponseBo
 	}
 	if body.Date != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".date", *body.Date, goa.FormatDate))
+	}
+	return
+}
+
+// ValidateGoogleCampaignAdResponseBody runs the validations defined on
+// google-campaign-ad
+func ValidateGoogleCampaignAdResponseBody(body *GoogleCampaignAdResponseBody) (err error) {
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", "body"))
+	}
+	if body.AdGroupStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_status", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.DeliberatelyPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", "body"))
+	}
+	return
+}
+
+// validateGoogleCampaignAdResponseBody checks google-campaign-ad and reports
+// errors using the path supplied by its caller
+func validateGoogleCampaignAdResponseBody(body *GoogleCampaignAdResponseBody, path string) (err error) {
+	if body.AdGroupID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", path))
+	}
+	if body.AdGroupStatus == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_status", path))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", path))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
+	}
+	if body.DeliberatelyPaused == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("deliberately_paused", path))
 	}
 	return
 }
