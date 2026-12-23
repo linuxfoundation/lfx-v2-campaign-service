@@ -423,7 +423,7 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		// without audience input it stays absent, demographic targeting (#499) or not. Per
 		// group: each group with audiences carries it, as the 2026-11-03 validateOnly probe of
 		// two groups did. See displayAdGroupCreate.
-		adGroupCreateVal.TargetingSetting = displayAdGroupTargetingSetting(g.targeting.audienceCount() > 0)
+		adGroupCreateVal.TargetingSetting = displayAdGroupTargetingSetting(g.targeting)
 		adGroupReq := mutateRequest{Operations: []mutateOperation{{Create: adGroupCreateVal}}}
 		adGroupResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("adGroups:mutate"), adGroupReq, false)
 		if err != nil {
@@ -518,6 +518,19 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 				return res, audErr
 			}
 			steps = append(steps, fmt.Sprintf("Audience targeting applied: %d ad group criteria (%s) — attached as targeting (AUDIENCE bidOnly false), not observation", len(audienceIDs), displayAudienceStep(g.targeting))+tag)
+			res.Steps = steps
+		}
+
+		// The placements, topics and keywords (C25), one atomic mutate after the audiences.
+		if g.targeting.contentCount() > 0 {
+			contentIDs, cErr := c.createDisplayContentCriteria(ctx, adGroupResource, adGroupID, g.targeting)
+			if k == 0 {
+				res.ContentCriteriaIDs = contentIDs
+			}
+			if cErr != nil {
+				return res, cErr
+			}
+			steps = append(steps, fmt.Sprintf("Content targeting applied: %d ad group criteria (%s) — attached as targeting, not observation", len(contentIDs), displayContentStep(g.targeting))+tag)
 			res.Steps = steps
 		}
 

@@ -90,6 +90,8 @@ type displayResumeGroup struct {
 	// an exclusion and a targeting complement are the same type and sign, so which field each
 	// belongs to cannot be told from the read.
 	audienceIDs, excludedAudienceIDs []string
+	// contentIDs are the group's placement, topic and keyword criteria (C25).
+	contentIDs []string
 }
 
 func (g *displayResumeGroup) recordCriterion(cr resumeCriterion) {
@@ -99,6 +101,8 @@ func (g *displayResumeGroup) recordCriterion(cr resumeCriterion) {
 	case cr.Type == "USER_LIST", cr.Type == "CUSTOM_AUDIENCE", cr.Type == "CUSTOM_AFFINITY", cr.Type == "USER_INTEREST",
 		cr.Type == "COMBINED_AUDIENCE":
 		g.audienceIDs = append(g.audienceIDs, cr.CriterionID)
+	case !cr.Negative && (cr.Type == "PLACEMENT" || cr.Type == "TOPIC" || cr.Type == "KEYWORD"):
+		g.contentIDs = append(g.contentIDs, cr.CriterionID)
 	}
 }
 
@@ -238,6 +242,10 @@ func parentalValue(p parentalStatusInfo) string   { return p.Type }
 func languageValue(l languageInfo) string         { return l.LanguageConstant }
 func contentLabelValue(c contentLabelInfo) string { return c.Type }
 
+// keywordValue renders a keyword criterion as text and match type, so a Display keyword read
+// back with another match type does not match the brief's BROAD one (C25).
+func keywordValue(k keywordInfo) string { return k.MatchType + " " + k.Text }
+
 // displayResumeCampaignCriteria is what the create's campaign-level criteria steps send for
 // this plan: geo, the remaining campaign criteria, the placement exclusions and the
 // campaign-level user-list exclusions, in the shapes createCampaignGeoTargeting,
@@ -301,6 +309,13 @@ func displayResumeAdGroupCriteria(pf *campaignPreflight, g displayGroupPlan) cri
 	m.addValues("USER_INTEREST", false, g.targeting.userInterests)
 	m.addValues("COMBINED_AUDIENCE", false, g.targeting.combinedAudiences)
 	m.addValues("USER_LIST", true, g.targeting.excludedUserLists)
+	// The content criteria (C25, createDisplayContentCriteria); a keyword keys on its text and
+	// match type, always BROAD.
+	m.addValues("PLACEMENT", false, g.targeting.placements)
+	m.addValues("TOPIC", false, g.targeting.topics)
+	for _, text := range g.targeting.contentKeywords {
+		m.addValues("KEYWORD", false, []string{keywordValue(keywordInfo{Text: text, MatchType: MatchTypeBroad})})
+	}
 	return m
 }
 
@@ -367,6 +382,10 @@ type resumeCriterion struct {
 	UserInterest   userInterestInfo   `json:"userInterest"`
 	// CombinedAudience is read for the #972 criteria.
 	CombinedAudience combinedAudienceInfo `json:"combinedAudience"`
+	// Topic and Keyword are read for the C25 content criteria (Placement above serves both
+	// the campaign exclusions and the ad group's positive placements).
+	Topic   topicInfo   `json:"topic"`
+	Keyword keywordInfo `json:"keyword"`
 }
 
 // key is the criterion's comparison key, its value rendered as the expected-criteria builders
@@ -407,6 +426,10 @@ func (cr resumeCriterion) key() criterionKey {
 		k.value = cr.UserInterest.UserInterestCategory
 	case "COMBINED_AUDIENCE":
 		k.value = cr.CombinedAudience.CombinedAudience
+	case "TOPIC":
+		k.value = cr.Topic.TopicConstant
+	case "KEYWORD":
+		k.value = keywordValue(cr.Keyword)
 	}
 	return k
 }
@@ -610,7 +633,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			// On, optimized targeting reaches people outside the named audiences.
 			return nil, fmt.Sprintf("ad group %q has optimized targeting %s and this brief asks for it %s", g.name, onOff(row.AdGroup.OptimizedTargetingEnabled), onOff(pf.displayOptimizedTargeting))
 		}
-		if !restrictionsHold(row.AdGroup.TargetingSetting.TargetRestrictions, displayAdGroupTargetingSetting(g.targeting.audienceCount() > 0)) {
+		if !restrictionsHold(row.AdGroup.TargetingSetting.TargetRestrictions, displayAdGroupTargetingSetting(g.targeting)) {
 			// An AUDIENCE restriction left bid-only only observes the audiences, so the ad would
 			// serve to everyone the rest of the targeting allows.
 			return nil, fmt.Sprintf("ad group %q's targeting setting is not the one this brief's audiences need", g.name)
@@ -712,7 +735,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"ad_group_criterion.income_range.type, ad_group_criterion.parental_status.type, "+
 			"ad_group_criterion.user_list.user_list, ad_group_criterion.custom_audience.custom_audience, "+
 			"ad_group_criterion.custom_affinity.custom_affinity, ad_group_criterion.user_interest.user_interest_category, "+
-			"ad_group_criterion.combined_audience.combined_audience "+
+			"ad_group_criterion.combined_audience.combined_audience, ad_group_criterion.placement.url, "+
+			"ad_group_criterion.topic.topic_constant, ad_group_criterion.keyword.text, ad_group_criterion.keyword.match_type "+
 			"FROM ad_group_criterion WHERE campaign.id = "+campaignID+" AND ad_group_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -761,6 +785,7 @@ func (c *Client) runDisplayResume(ctx context.Context, pf *campaignPreflight, mu
 	res.ExcludedPlacementCriteriaIDs = plan.placementIDs
 	res.ExcludedAudienceCriteriaIDs = plan.excludedAudienceIDs
 	res.AudienceCriteriaIDs = plan.groups[0].audienceIDs
+	res.ContentCriteriaIDs = plan.groups[0].contentIDs
 	res.AdGroupName = pf.displayGroups[0].name
 	res.AdGroupID = plan.groups[0].id
 	res.AdID = plan.groups[0].adID
