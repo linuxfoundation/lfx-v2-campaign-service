@@ -28,8 +28,8 @@ func TestGoogleAds_DisplayManualCPCGateOffRefuses(t *testing.T) {
 			opts, cap := targetingServers(t)
 			d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
 			_, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, json.RawMessage(displayManualCPCConfig))
-			if err == nil || !strings.Contains(err.Error(), "a CPC bid is not supported on") {
-				t.Fatalf("err = %v, want the Display CPC bid refusal", err)
+			if err == nil || !strings.Contains(err.Error(), "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED") {
+				t.Fatalf("err = %v, want the Display CPC bid refusal naming the flag", err)
 			}
 			cap.mu.Lock()
 			defer cap.mu.Unlock()

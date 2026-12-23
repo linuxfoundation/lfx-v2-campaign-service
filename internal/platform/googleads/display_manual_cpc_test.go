@@ -100,7 +100,7 @@ func TestPreflight_DisplayManualCPCRefusals(t *testing.T) {
 			in := single()
 			in.BiddingStrategy, in.CPCBid = biddingManualCPC, 1
 			return in
-		}(), "a CPC bid is not supported on"},
+		}(), "a CPC bid is not supported on Display Campaign on this deployment (manual CPC on Display is off: GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED)"},
 		"flag off, manual cpc without a bid": {func() CampaignInput {
 			in := single()
 			in.BiddingStrategy = biddingManualCPC
@@ -140,7 +140,7 @@ func TestPreflight_DisplayManualCPCRefusals(t *testing.T) {
 			in := listed()
 			in.DisplayAdGroups[1].CPCBid = 1
 			return in
-		}(), "Display where the deployment enables manual CPC"},
+		}(), "manual CPC on Display is off: GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

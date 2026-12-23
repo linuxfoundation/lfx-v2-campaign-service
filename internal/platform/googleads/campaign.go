@@ -2141,6 +2141,9 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// A per-group Display bid is fenced here too, so a flag-off caller hears the flag rather
 	// than the bidding plan's "use manual-cpc", which the flag would then refuse.
 	if (in.CPCBid != 0 || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) && kind != campaignKindSearch && (kind != campaignKindDisplay || !in.DisplayManualCPC) {
+		if kind == campaignKindDisplay {
+			return nil, fmt.Errorf("google-ads: a CPC bid is not supported on %s on this deployment (manual CPC on Display is off: GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED); omit CPCBid and every DisplayAdGroups CPCBid, or create a Search campaign for manual bidding", kind)
+		}
 		return nil, fmt.Errorf("google-ads: a CPC bid is not supported on %s (only Search bids manually here, and Display where the deployment enables manual CPC; the other channels have no manual bidding strategy and their ad-group payloads carry no bid); omit CPCBid, or create a Search campaign for manual bidding", kind)
 	}
 	cpcBidMicros, err := validateCPCBid(in.CPCBid)

@@ -123,9 +123,6 @@ func (a *resumeAccount) placedAd(t *testing.T, adGroupID, adID string) resumeFak
 // pinned in the orchestrator and repository tests, and here only whether the resume asks first.
 func acceptReservation(context.Context, string) error { return nil }
 
-// resumeInput is a Display input whose targeting reaches every criteria step the check counts:
-// a geo target, a placement exclusion and a campaign-level user-list exclusion on the campaign,
-// and an audience on the ad group.
 // manualCPCResumeInput is resumeInput bidding manual CPC (C9), 1.50 on its one group.
 func manualCPCResumeInput(base string) CampaignInput {
 	in := resumeInput(base)
@@ -133,6 +130,9 @@ func manualCPCResumeInput(base string) CampaignInput {
 	return in
 }
 
+// resumeInput is a Display input whose targeting reaches every criteria step the check counts:
+// a geo target, a placement exclusion and a campaign-level user-list exclusion on the campaign,
+// and an audience on the ad group.
 func resumeInput(base string) CampaignInput {
 	in := displayInput(base)
 	in.GeoTargets = []string{"US"}
