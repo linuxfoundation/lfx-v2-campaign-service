@@ -484,6 +484,14 @@ type CampaignInput struct {
 	// caller (C10, #1010): it lets a Performance Max create send ExcludedAgeRanges as negative
 	// ageRange campaign criteria. Off, PMax refuses them as before. Ignored on other channels.
 	PMaxAgeExclusions bool
+	// PMaxCallAssets, PMaxPromotionAssets, PMaxPriceAssets and PMaxLeadFormAssets are the C15 flags
+	// (#1102), set by the dispatcher from GOOGLE_ADS_PMAX_{CALL,PROMOTION,PRICE,LEAD_FORM}_ASSETS_ENABLED,
+	// not the caller. Each lets a Performance Max create send that extension type as a campaign
+	// asset; off, PMax refuses it as before. Ignored on other channels.
+	PMaxCallAssets      bool
+	PMaxPromotionAssets bool
+	PMaxPriceAssets     bool
+	PMaxLeadFormAssets  bool
 	// ExcludedContentLabels are Google content labels to keep the campaign's ads away from
 	// (G15): ContentLabelType names such as SEXUALLY_SUGGESTIVE, TRAGEDY or SOCIAL_ISSUES, sent
 	// as negative CONTENT_LABEL campaign criteria. Optional; empty sends nothing, as before G15.

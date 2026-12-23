@@ -202,8 +202,9 @@ func TestValidateAssetPlan_PerformanceMaxTakesTheThreeVerifiedTypes(t *testing.T
 			in := sampleInput()
 			set(&in)
 			_, err := validateAssetPlan(campaignKindPerformanceMax, in)
-			if err == nil || !strings.Contains(err.Error(), "supported on Search campaigns only, not on "+campaignKindPerformanceMax) {
-				t.Errorf("err = %v, want %s refused on Performance Max", name, err)
+			// Refused while its C15 flag (#1102) is off, naming the flag.
+			if err == nil || !strings.Contains(err.Error(), "are not enabled on "+campaignKindPerformanceMax+" on this deployment") {
+				t.Errorf("err = %v, want %s refused on Performance Max", err, name)
 			}
 			if _, err := validateAssetPlan(campaignKindSearch, in); err != nil {
 				t.Errorf("Search must still accept %s: %v", name, err)
@@ -302,7 +303,9 @@ func pmaxSignalServer(t *testing.T, rec *recorded, signalH, extAssetH, extLinkH 
 		case strings.HasSuffix(r.URL.Path, "campaignAssets:mutate"):
 			rec.put("extensionLinks", body)
 			extLinkH(w, r)
-		case strings.HasSuffix(r.URL.Path, "/assets:mutate") && (strings.Contains(body, "sitelinkAsset") || strings.Contains(body, "calloutAsset") || strings.Contains(body, "structuredSnippetAsset")):
+		case strings.HasSuffix(r.URL.Path, "/assets:mutate") && (strings.Contains(body, "sitelinkAsset") || strings.Contains(body, "calloutAsset") || strings.Contains(body, "structuredSnippetAsset") ||
+			// The four C15 types (#1102), behind their flags.
+			strings.Contains(body, `"callAsset"`) || strings.Contains(body, "promotionAsset") || strings.Contains(body, "priceAsset") || strings.Contains(body, "leadFormAsset")):
 			rec.put("extensionAssets", body)
 			extAssetH(w, r)
 		case strings.HasSuffix(r.URL.Path, "/assets:mutate"):

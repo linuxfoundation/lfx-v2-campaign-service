@@ -3987,7 +3987,11 @@ leadForms?:                     — OPTIONAL lead form (LFXV2-2665). The one ext
                                   `search` AND on `performance-max` (#461), where they are created and
                                   linked to the campaign by the same two requests and the same rules
                                   as on Search; `sitelinks` alone is accepted on `demand-gen` too
-                                  (above). The other four extension fields are SEARCH ONLY. All
+                                  (above). The other four extension fields are SEARCH ONLY, except
+                                  that each is also accepted on `performance-max`, linked the same
+                                  way, while its own flag is exactly "true" (C15, #1102):
+                                  GOOGLE_ADS_PMAX_{CALL,PROMOTION,PRICE,LEAD_FORM}_ASSETS_ENABLED.
+                                  Off, that type is refused on PMax naming its flag. All
                                   seven are REFUSED, not ignored, on every channel that does not take
                                   them. Omitted/empty, no assets are created and the ad serves with
                                   no extensions — the pre-LFXV2-2665 behaviour.

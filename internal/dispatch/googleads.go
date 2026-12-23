@@ -1121,6 +1121,12 @@ func googleAdsPMaxAgeExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
 }
 
+// googleAdsFlagOn reports whether env is exactly "true". Read per call. The C15 Performance Max
+// asset flags (#1102) use it, one per extension type.
+func googleAdsFlagOn(env string) bool {
+	return os.Getenv(env) == "true"
+}
+
 // googleAdsPMaxURLExclusionsEnabled reports whether this deployment opted in to URL exclusions
 // on a Performance Max create (C11). Read per call. See constants.EnvGoogleAdsPMaxURLExclusionsEnabled.
 func googleAdsPMaxURLExclusionsEnabled() bool {
@@ -1677,7 +1683,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DeviceBidModifiers: deviceBidModifiers,
 		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
 		// The client refuses age exclusions on Performance Max unless this is on (C10).
-		PMaxAgeExclusions:        googleAdsPMaxAgeExclusionsEnabled(),
+		PMaxAgeExclusions: googleAdsPMaxAgeExclusionsEnabled(),
+		// C15 (#1102): each Performance Max extension type behind its own flag; the client
+		// refuses a type whose flag is off, naming it.
+		PMaxCallAssets:           googleAdsFlagOn(constants.EnvGoogleAdsPMaxCallAssetsEnabled),
+		PMaxPromotionAssets:      googleAdsFlagOn(constants.EnvGoogleAdsPMaxPromotionAssetsEnabled),
+		PMaxPriceAssets:          googleAdsFlagOn(constants.EnvGoogleAdsPMaxPriceAssetsEnabled),
+		PMaxLeadFormAssets:       googleAdsFlagOn(constants.EnvGoogleAdsPMaxLeadFormAssetsEnabled),
 		ExcludedGenders:          cfg.ExcludedGenders,
 		ExcludedContentLabels:    cfg.ExcludedContentLabels,
 		ExcludedIncomeRanges:     cfg.ExcludedIncomeRanges,
