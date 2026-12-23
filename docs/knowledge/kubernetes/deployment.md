@@ -181,6 +181,9 @@ before any job exists.
 Advantage+ creative feature OPT_OUT (OPT_IN with `metaConfig.advantageCreative: true`) and
 multi-advertiser ads OPT_OUT; off, creatives send neither and `advantageCreative: true` is a 400.
 
+`META_ADVANTAGE_PLACEMENTS_ENABLED` defaults to `"false"` (#1037). On, `metaConfig.advantagePlacements:
+true` sends the ad set without placement fields, so Meta chooses; off, it is a 400.
+
 `META_LEAD_FORMS_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.leadFormId` (an existing Instant Form that makes the `leads` objective an
 `OUTCOME_LEADS` lead ad). The form is read and must be an active form of the connection's Page
@@ -280,10 +283,22 @@ exists.
 keyword criteria as on Search. Search is not gated. Not yet probed. Only exactly `"true"` enables
 it; off, a PMax create naming them is refused before anything upstream exists.
 
+`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` defaults to `"false"` (C28, #974) and gates user
+interests, life events and detailed demographics in a Demand Gen demographic Audience. Not yet
+probed. Only exactly `"true"` enables it; off, they are refused before anything upstream exists.
+
 `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` defaults to `"false"` (C8, #1002) and adds target ROAS to
 Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`), at create and on
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
 exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
+
+`GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` defaults to `"false"` (C27, #1093) and gates
+`target-impression-share` on a Search create, sent as `targetImpressionShare`. Not yet probed. Only
+exactly `"true"` enables it; off, the strategy is refused before anything upstream exists.
+
+`GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
+(affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
+`"true"` enables it; off, they are refused before anything upstream exists.
 
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` defaults to `"false"` (C9, #1006) and gates manual CPC on a
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
@@ -457,6 +472,12 @@ on a live Performance Max asset group. Not yet probed. Only exactly `"true"` ena
 call (`googleAdsPMaxSearchThemesUpdateEnabled` in `internal/dispatch/googleads_search_themes.go`);
 off, the PUT answers 400 before Google is contacted. The read, `get-google-search-themes`, is not
 gated.
+
+`GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (C18, #1079) and gates
+`update-google-ad-schedules`, one `campaignCriteria:mutate` of ad schedule removes, bid modifier updates
+and creates on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per
+call (`googleAdsAdScheduleUpdateEnabled` in `internal/dispatch/googleads_ad_schedules.go`); off, the
+PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

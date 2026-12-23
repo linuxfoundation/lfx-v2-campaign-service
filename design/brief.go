@@ -3510,6 +3510,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META_ADVANTAGE_CREATIVE_ENABLED is not \"true\" (#831); while the flag is on every Meta creative " +
 			"sets each Advantage+ creative feature OPT_IN (advantageCreative true) or OPT_OUT (false or absent) " +
 			"and multi-advertiser ads OPT_OUT, at create only. " +
+			"So is a metaConfig.advantagePlacements (#1037: Meta chooses among all placements) that is not a boolean, or " +
+			"true beside a placements entry or while META_ADVANTAGE_PLACEMENTS_ENABLED is not \"true\". " +
 			"So is a metaConfig.leadFormId (an existing Instant Form, #550) on an objective other than leads, " +
 			"that is not a numeric id, with manual bidding, with a callToAction a form cannot carry, or while " +
 			"META_LEAD_FORMS_ENABLED is not \"true\"; with leads it makes an OUTCOME_LEADS lead ad, and the form " +
@@ -5336,6 +5338,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	googleLocationsMethods()
 	googleCampaignAssetsMethods()
 	googleSearchThemesMethods()
+	googleAdSchedulesMethods()
 
 	// The Google conversions-by-action read (#952). Same reason.
 	conversionsByActionMethod()

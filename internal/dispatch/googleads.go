@@ -381,7 +381,7 @@ type googleAdsConfig struct {
 	// AudienceSegments are optional EXISTING Google Ads audience resource names (GA-4)
 	// — Customer Match user-list resources the caller has already built elsewhere,
 	// not created by this dispatcher. "search" attaches them as observation-only
-	// criteria (see googleads.validateAudienceSegments for the accepted shapes);
+	// criteria (see googleads.validateSearchAudienceSegments for the accepted shapes);
 	// "display" attaches them as TARGETING criteria and requires each to be on the
 	// campaign's own account (#462, googleads.validateDisplayAudienceList). Refused on
 	// every other channel: on "demand-gen" because Google refuses a user list on an
@@ -526,6 +526,15 @@ type googleAdsConfig struct {
 	// including on "demand-gen" unless GOOGLE_ADS_DG_TARGET_ROAS_ENABLED is on (C8), when it
 	// is sent as the standalone `targetRoas` strategy.
 	TargetROAS float64 `json:"targetRoas"`
+	// ImpressionShareLocation, ImpressionSharePercent and MaxCPCBidLimit are the target
+	// impression share on "search" (C27, #1093): REQUIRED under biddingStrategy
+	// "target-impression-share", refused under any other, and that strategy is refused unless
+	// GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED is on. Location is anywhere-on-page,
+	// top-of-page or absolute-top-of-page; percent is 1..100; the limit is the CPC ceiling in
+	// the account currency.
+	ImpressionShareLocation string  `json:"impressionShareLocation"`
+	ImpressionSharePercent  float64 `json:"impressionSharePercent"`
+	MaxCPCBidLimit          float64 `json:"maxCpcBidLimit"`
 	// ConversionActions are the conversion actions the campaign should optimize
 	// toward, as bare numeric ids or full `customers/<id>/conversionActions/<id>`
 	// resource names. Absent means the campaign inherits the ACCOUNT's conversion
@@ -864,6 +873,12 @@ type googleAdsDemandGenDemographicsConfig struct {
 	ParentalStatuses []string `json:"parentalStatuses"`
 	AudienceSegments []string `json:"audienceSegments"`
 	CustomAudiences  []string `json:"customAudiences"`
+	// UserInterests, LifeEvents and DetailedDemographics are Google-defined segments put in the
+	// same Audience (C28, #974), refused unless GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED is on.
+	// Google reference data, so not part of googleAdsDemandGenDemographicSegmentsSet.
+	UserInterests        []string `json:"userInterests"`
+	LifeEvents           []string `json:"lifeEvents"`
+	DetailedDemographics []string `json:"detailedDemographics"`
 }
 
 // googleAdsDemandGenDemographics maps the config verbatim; every refusal is the client's.
@@ -878,6 +893,10 @@ func googleAdsDemandGenDemographics(in *googleAdsDemandGenDemographicsConfig) *g
 		ParentalStatuses: in.ParentalStatuses,
 		AudienceSegments: in.AudienceSegments,
 		CustomAudiences:  in.CustomAudiences,
+		// C28.
+		UserInterests:        in.UserInterests,
+		LifeEvents:           in.LifeEvents,
+		DetailedDemographics: in.DetailedDemographics,
 	}
 }
 
@@ -1100,6 +1119,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsSearchSegmentsEnabled reports whether this deployment opted in to affinity, in-market
+// and custom segments in a Search create's audienceSegments (C26). Read per call, like the gates
+// above. See constants.EnvGoogleAdsSearchSegmentsEnabled.
+func googleAdsSearchSegmentsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsSearchSegmentsEnabled) == "true"
+}
+
 // googleAdsDisplayContentTargetingEnabled reports whether this deployment opted in to Display
 // placement, topic and keyword targeting at create (C25). Read per call, like the gates above.
 // See constants.EnvGoogleAdsDisplayContentTargetingEnabled.
@@ -1157,11 +1183,25 @@ func googleAdsPMaxNegativeKeywordsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled) == "true"
 }
 
+// googleAdsDGAudienceSegmentsEnabled reports whether this deployment opted in to user interests,
+// life events and detailed demographics in a Demand Gen demographic Audience (C28). Read per
+// call, like the gates around it. See constants.EnvGoogleAdsDGAudienceSegmentsEnabled.
+func googleAdsDGAudienceSegmentsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDGAudienceSegmentsEnabled) == "true"
+}
+
 // googleAdsDGTargetROASEnabled reports whether this deployment opted in to target ROAS on Demand
 // Gen (C8), at create and on the live bid strategy change. Read per call, like the gates above.
 // See constants.EnvGoogleAdsDGTargetROASEnabled.
 func googleAdsDGTargetROASEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDGTargetROASEnabled) == "true"
+}
+
+// googleAdsTargetImpressionShareEnabled reports whether this deployment opted in to target
+// impression share on a Search create (C27). Read per call, like the gates above. See
+// constants.EnvGoogleAdsTargetImpressionShareEnabled.
+func googleAdsTargetImpressionShareEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsTargetImpressionShareEnabled) == "true"
 }
 
 // googleAdsFrequencyCapEnabled reports whether this deployment opted in to
@@ -1653,7 +1693,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		Keywords:          googleAdsKeywords(cfg.Keywords),
 		NegativeKeywords:  googleAdsKeywords(cfg.NegativeKeywords),
 		SearchPartners:    cfg.SearchPartners,
-		AudienceSegments:  cfg.AudienceSegments,
+		// The client refuses userInterests and customAudiences in a Search create's
+		// audienceSegments unless this is on (C26).
+		SearchSegments:   googleAdsSearchSegmentsEnabled(),
+		AudienceSegments: cfg.AudienceSegments,
 		// Mapped verbatim once the deployment gate above has passed, as AudienceSegments and
 		// GeoTargets are: the channel fence and the account check are the client's preflight's.
 		DemandGenAudience: cfg.DemandGenAudience,
@@ -1662,9 +1705,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DemandGenAdGroupName: cfg.DemandGenAdGroupName,
 		// Mapped verbatim once both gates above have passed (#498).
 		DemandGenDemographics: googleAdsDemandGenDemographics(cfg.DemandGenDemographics),
-		GeoTargets:            cfg.GeoTargets,
-		CPCBid:                cfg.CPCBid,
-		StartDate:             cfg.StartDate,
+		// The client refuses user interests, life events and detailed demographics in a
+		// demographic Audience unless this is on (C28).
+		DemandGenAudienceSegments: googleAdsDGAudienceSegmentsEnabled(),
+		GeoTargets:                cfg.GeoTargets,
+		CPCBid:                    cfg.CPCBid,
+		StartDate:                 cfg.StartDate,
 		// Passed through verbatim for the same reason the targeting inputs below are:
 		// which strategies a channel accepts, which targets a strategy carries, and
 		// whether a conversion action belongs to this account are all decided by the
@@ -1678,7 +1724,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// The client refuses manual CPC and a bid on Display unless this is on (C9).
 		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
 		ConversionActions: cfg.ConversionActions,
-		EndDate:           cfg.EndDate,
+		// The client refuses target impression share unless this is on (C27).
+		TargetImpressionShare:   googleAdsTargetImpressionShareEnabled(),
+		ImpressionShareLocation: cfg.ImpressionShareLocation,
+		ImpressionSharePercent:  cfg.ImpressionSharePercent,
+		MaxCPCBidLimit:          cfg.MaxCPCBidLimit,
+		EndDate:                 cfg.EndDate,
 		// Mapped verbatim once the gate above has passed; the channel, date and duration
 		// refusals are the client's preflight's (validateTotalBudget).
 		LifetimeBudget: cfg.LifetimeBudget,

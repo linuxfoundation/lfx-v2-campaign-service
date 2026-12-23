@@ -138,6 +138,11 @@ type metaConfig struct {
 	// only while META_ADVANTAGE_CREATIVE_ENABLED is "true" (metaCreativeEnrollment); off, true is
 	// refused and nothing is sent.
 	AdvantageCreative bool `json:"advantageCreative"`
+	// AdvantagePlacements is Advantage+ placements (#1037): the ad set is sent without placement
+	// fields and Meta chooses among all of them. Refused with placements, and while
+	// META_ADVANTAGE_PLACEMENTS_ENABLED is not "true" (checkMetaAdvantagePlacements). omitempty keeps
+	// the snapshot of a config without it as it was.
+	AdvantagePlacements bool `json:"advantagePlacements,omitempty"`
 }
 
 // metaCreativeOptionDisabled refuses a creative option this deployment has not opted in to. It
@@ -206,6 +211,23 @@ func checkMetaAdvantageCreative(cfg metaConfig) error {
 		return metaCreativeOptionDisabled("advantageCreative", constants.EnvMetaAdvantageCreativeEnabled)
 	}
 	return nil
+}
+
+// checkMetaAdvantagePlacements refuses metaConfig.advantagePlacements true while
+// META_ADVANTAGE_PLACEMENTS_ENABLED is not exactly "true" (read per call), and otherwise beside a
+// chosen placement (meta.CheckAutomaticPlacements).
+func checkMetaAdvantagePlacements(cfg metaConfig) error {
+	if cfg.AdvantagePlacements && os.Getenv(constants.EnvMetaAdvantagePlacementsEnabled) != "true" {
+		return metaCreativeOptionDisabled("advantagePlacements", constants.EnvMetaAdvantagePlacementsEnabled)
+	}
+	return meta.CheckAutomaticPlacements(metaPlacements(cfg))
+}
+
+// metaPlacements is meta.CampaignInput.Placements for cfg.
+func metaPlacements(cfg metaConfig) meta.Placement {
+	p := cfg.Placements
+	p.Automatic = cfg.AdvantagePlacements
+	return p
 }
 
 // metaCreativeEnrollment is meta.CampaignInput.CreativeEnrollment for cfg: "" while the flag is
@@ -1134,6 +1156,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	if err := checkMetaAdvantageCreative(cfg); err != nil {
 		return nil, notCreated(err)
 	}
+	// The Advantage+ placements gate (#1037), before any Meta request.
+	if err := checkMetaAdvantagePlacements(cfg); err != nil {
+		return nil, notCreated(err)
+	}
 	// Recorded ONLY on a successful dispatch whose client confirms it created the entity that
 	// carries the bid (result.BidApplied). A reused entity keeps its existing bidding, and a
 	// partial may not have reached it, so both leave the strategy and bid NULL ("not recorded").
@@ -1208,7 +1234,7 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 		LifetimeBudget:  cfg.LifetimeBudget,
 		StartDate:       cfg.StartDate,
 		EndDate:         cfg.EndDate,
-		Placements:      cfg.Placements,
+		Placements:      metaPlacements(cfg),
 		PixelID:         cfg.PixelID,
 		InstagramUserID: cfg.InstagramUserID,
 		DSABeneficiary:  cfg.DSABeneficiary,
@@ -2234,6 +2260,10 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaAdvantageCreative(cfg); err != nil {
 		return err
 	}
+	// The Advantage+ placements opt-in (#1037), type-checked the same way.
+	if err := checkMetaAdvantagePlacements(cfg); err != nil {
+		return err
+	}
 	return domain.ErrPreflightNotApplicable
 }
 
@@ -2265,8 +2295,8 @@ func metaConfigFields(config json.RawMessage) (map[string]json.RawMessage, []str
 	return platformCfg, keys
 }
 
-// metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831).
-var metaBoolConfigKeys = []string{"advantageCreative"}
+// metaBoolConfigKeys are the boolean fields checkMetaBoolFieldShape type-checks (#831, #1037).
+var metaBoolConfigKeys = []string{"advantageCreative", "advantagePlacements"}
 
 // checkMetaBoolFieldShape refuses a metaBoolConfigKeys field (matched case-insensitively, as
 // encoding/json matches keys) whose raw JSON is neither a boolean nor null: the best-effort decode

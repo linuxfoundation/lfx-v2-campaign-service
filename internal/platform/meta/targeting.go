@@ -268,7 +268,9 @@ func normalizeNumericIDs(field, what string, ids []string, limit int) ([]string,
 // placement, which serves in mobile apps only (Meta's placement guide), so Meta would refuse the ad
 // set after the campaign exists. t must be NormalizeAudienceTargeting's output (lower-cased,
 // de-duplicated); placements are the caller's, merged with the defaults here. Other placement and
-// device pairings are left to Meta until a live probe says which it refuses.
+// device pairings are left to Meta until a live probe says which it refuses. Automatic placements
+// (#1037) pass: Meta documents placement and device choices as combined, so it should leave out what
+// the devices cannot serve.
 func CheckDevicePlacements(t *AudienceTargeting, placements Placement) error {
 	if t == nil || len(t.DevicePlatforms) != 1 || t.DevicePlatforms[0] != "desktop" {
 		return nil

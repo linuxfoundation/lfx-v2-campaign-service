@@ -316,6 +316,8 @@ Each optimization action is scoped to a single campaign under its brief and is i
 | PUT | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-campaign-assets` | `campaign_manager` | JSON | **Set a live Google Ads campaign's sitelinks, callouts and/or structured snippets (C19, #1069, `update-google-campaign-assets`).** Body: `sitelinks`, `callouts`, `structured_snippets` (each the full new list; absent keeps it) and `clear`. Create path's asset rules; one `googleAds:mutate`, adds before removes. 400 while `GOOGLE_ADS_ASSET_UPDATE_ENABLED` is not `true` or for a refused list; 409 for an adopted, removed or other-channel campaign or a paused link; 503 when unconfirmed. |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-search-themes` | `campaign_manager` | JSON | **Read a PMax campaign's asset groups and search themes (C20, #1076, `get-google-search-themes`).** Not gated. |
 | PUT | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-asset-groups/{asset_group_id}/search-themes` | `campaign_manager` | JSON | **Set one asset group's search themes (C20, #1076, `update-google-search-themes`).** Body `search_themes` (full list, max 50) or `clear_search_themes`. One `assetGroupSignals:mutate`. 400 while `GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED` is not `true`; 503 when unconfirmed. |
+| GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-ad-schedules` | `campaign_manager` | JSON | **Read a Google Ads campaign's ad schedule (C18, #1079, `get-google-ad-schedules`).** Not gated. |
+| PUT | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/google-ad-schedules` | `campaign_manager` | JSON | **Set a live Google Ads campaign's ad schedule (C18, #1079, `update-google-ad-schedules`).** Body `ad_schedules` (full list) or `clear_ad_schedules`. One `campaignCriteria:mutate`. 400 while `GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` is not `true`; 409 for an adopted, removed or other-channel campaign; 503 when unconfirmed. |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/conversions-by-action` | `campaign_manager` | JSON | **Read a Google Ads campaign's conversions by conversion action (#952, `get-campaign-conversions-by-action`).** After the search terms read's live-campaign check, one GAQL query on `campaign` segmented by `segments.conversion_action` and one unsegmented query for view-through conversions, both filtered on the campaign's Google id, over the account monitor's trailing `days` (7..90, default 30) UTC days. Per action: `conversion_action_id`, `conversion_action_name` (absent when Google returned none), `conversions`, `all_conversions` and `conversions_value` (in `currency`, the customer's own, absent when not named consistently); at most 100 by conversions, `truncated` when there were more. `view_through_conversions` is campaign-level, because Google cannot segment it by action. Read live, never persisted, no flag. Guards and statuses are the search terms read's; **503** also for an action owned by neither this customer nor its conversion-tracking owner, a repeated action, an unusable figure or more than one view-through row. See [conversions-by-action-google](knowledge/architecture/conversions-by-action-google.md). |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/results-by-channel` | `campaign_manager` | JSON | **Read a Google Ads Performance Max or Demand Gen campaign's results by channel (#1026, `get-campaign-results-by-channel`).** One `campaign` GAQL query segmented by `segments.ad_network_type` over the trailing `days` (7..90, default 30). Per network: `network` (Google's value, open set), `label`, `impressions`, `clicks`, `cost_micros` (in `currency`) and `conversions`; plus `campaign_type`. Read live, no flag. **400** for another platform or campaign type; **409**/**404**/**500** as the search terms read; **503** for an untrusted answer (no campaign type, another campaign, a repeated network, more than 50 rows, a bad metric). See [results-by-channel-google](knowledge/architecture/results-by-channel-google.md). |
 | GET | `/projects/{projectId}/briefs/{briefId}/campaigns/{id}/asset-results` | `campaign_manager` | JSON | **Read a Google Ads Search, Demand Gen or Performance Max campaign's results per asset (#1034, `get-campaign-asset-results`).** `ad_group_ad_asset_view` (per ad: `performance_label`, `pinned_field`, `enabled`) or, for PMax, `asset_group_asset` (per asset group: `status`); each row has the asset, its `field_type`, impressions, clicks, `cost_micros` and conversions; fields the view lacks are absent and named in `missing_fields`. Trailing `days` (7..90, default 30), at most 200 (`truncated`). Read live, no flag. **400** for another platform, Display (no per-asset data for responsive display ads) or another type; other statuses as the results by channel read. See [asset-results-google](knowledge/architecture/asset-results-google.md). |
@@ -2908,7 +2910,8 @@ keywords?: {text, matchType,    — OPTIONAL positive Search keyword criteria (G
                                   ad group to hang them on. Accepting them elsewhere would
                                   validate every term and then discard the lot.
 audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTING Customer Match /
-                                  remarketing user lists (`customers/{id}/userLists/{id}`) to attach to
+                                  remarketing user lists (`customers/{id}/userLists/{id}`; on Search with
+                                  the C26 flag, also user interests and custom audiences) to attach to
                                   the ad group. This client does not create audiences. At most 20
                                   entries; duplicates are deduped. Each id must be in canonical form
                                   — `userLists/011` is refused rather than deduped against
@@ -2921,9 +2924,11 @@ audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTI
                                   group's `targetingSetting.targetRestrictions` (AUDIENCE, bidOnly) on
                                   the ad group create so these segments stay observation-only rather
                                   than Google's default of restricting delivery to the audience alone.
-                                  Only `.../userLists/{id}` is accepted; any other shape
-                                  (customAudiences, userInterest, combinedAudience, etc.) is rejected,
-                                  since Search takes no custom audiences.
+                                  Only `.../userLists/{id}` is accepted; any other shape is rejected,
+                                  except that where GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED is exactly
+                                  `"true"` (C26, #1091; not yet probed) `.../userInterests/{id}`
+                                  (affinity, in-market) and `.../customAudiences/{id}` (custom
+                                  segments) are observed the same way, here and on `adGroups[]`.
 
                                   On `display` (#462) they are attached as TARGETING, the point on a
                                   channel with no keywords: when any Display audience list is given,
@@ -3001,7 +3006,15 @@ demandGenDemographics?:         — OPTIONAL, DEMAND GEN ONLY (#498). Demographi
                                   nobody").
                                   `audienceSegments` are EXISTING user lists,
                                   `customers/<this account>/userLists/<id>`, at most 20, put in the
-                                  same Audience. `customAudiences` (#516) are EXISTING custom
+                                  same Audience. C28 (#974), behind
+                                  GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED (off: refused before the
+                                  budget; not yet probed): `userInterests`
+                                  (`customers/<this account>/userInterests/<id>`), `lifeEvents`
+                                  (`.../lifeEvents/<id>`) and `detailedDemographics`
+                                  (`.../detailedDemographics/<id>`), Google-defined segments put in
+                                  the same dimension after the custom audiences; not marketing-ops
+                                  gated; at most 20 segments of every kind together when any is set.
+                                  `customAudiences` (#516) are EXISTING custom
                                   audiences, `customers/<this account>/customAudiences/<id>`, at
                                   most 20, deduped, put in the SAME `audienceSegments` dimension
                                   after the user lists (`{customAudience: {customAudience}}`), as
@@ -3428,6 +3441,7 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                     target-cpa                 ..., at a target cost per conversion
                                     maximize-conversion-value  most conversion VALUE the budget allows
                                     target-roas                ..., at a target return on ad spend
+                                    target-impression-share    show in a page location (Search, flag; C27)
 
                                   `target-cpa`/`target-roas` are the UI's names for
                                   `maximize-conversions`/`maximize-conversion-value` WITH a target
@@ -3508,6 +3522,14 @@ targetRoas?: number             — OPTIONAL target return on ad spend. A RATIO,
                                   400% is commonly mis-typed. Refusing it would refuse a target Google
                                   accepts, so the ratio spelling is documented here and named in the
                                   out-of-range error rather than guessed at.
+impressionShareLocation?: string — C27 (#1093), Search only, behind
+impressionSharePercent?: number    GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED (off: the strategy is
+maxCpcBidLimit?: number            refused before the budget; not yet probed). All three REQUIRED with
+                                  `biddingStrategy: "target-impression-share"`, refused with any other:
+                                  location `anywhere-on-page` | `top-of-page` | `absolute-top-of-page`;
+                                  percent 1..100 of auctions; limit the CPC ceiling in account
+                                  currency (cpcBid bounds). Sent as `targetImpressionShare`. A
+                                  `cpcBid` is refused with it. Not offered on update-google-bid-strategy.
 conversionActions?: string[]    — OPTIONAL the conversion actions THIS campaign optimizes toward,
                                   overriding the account-level conversion goals. Each entry is either a
                                   bare numeric id (`987654321`) or the full resource name
@@ -4979,11 +5001,17 @@ placements?: object             — Which feeds to run on; ALL keys optional boo
                                   NOTE: `MessengerInbox: true` is REJECTED — Meta removed the
                                   Messenger Inbox placement (Nov 2025), so the client fails the
                                   dispatch job pre-create if it is enabled. Leave it false/omitted.
+advantagePlacements?: boolean  — OPTIONAL Advantage+ placements (#1037). true sends the ad set
+                                  without any placement field, so Meta chooses among all its
+                                  placements, Instagram included. A synchronous 400: with any
+                                  `placements` entry (on or off), while
+                                  META_ADVANTAGE_PLACEMENTS_ENABLED is not exactly "true", or when
+                                  it is not a boolean. false or absent keeps `placements`.
 instagramUserId?: string        — Instagram account id (IGSID, numeric) bound to each ad creative as
                                   the top-level `instagram_user_id` adcreative field (Meta Graph
                                   v22.0+; legacy `instagram_actor_id`). Sent only when an Instagram
                                   placement is enabled (InstagramFeed, Stories or Reels — the default
-                                  `placements` enable Instagram Feed). Meta will not PUBLISH an
+                                  `placements` enable Instagram Feed — or advantagePlacements). Meta will not PUBLISH an
                                   Instagram placement without it ("Please add Instagram account"),
                                   though the ad is created. A non-numeric value is a synchronous 400.
                                   A non-string JSON type (for any of instagramUserId, dsaBeneficiary,

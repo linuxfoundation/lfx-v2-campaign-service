@@ -733,6 +733,14 @@ const (
 	// probe on a paused campaign passes.
 	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
 
+	// EnvGoogleAdsAdScheduleUpdateEnabled opts a deployment IN to the Google Ads ad schedule change
+	// (C18 / G30, #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live campaign's
+	// ad schedule in one campaignCriteria:mutate of removes, bid modifier updates and creates. Only
+	// the exact value "true" enables it; otherwise it answers 400 before Google is contacted. The
+	// read (GET of the same path) is not gated. Off by default until a validateOnly probe on a
+	// paused campaign passes.
+	EnvGoogleAdsAdScheduleUpdateEnabled = "GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvGoogleAdsAssetUpdateEnabled opts a deployment IN to the Google Ads sitelink, callout and
 	// structured snippet change (C19 / G32, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
 	// sets a live campaign's links of those types in one googleAds:mutate of asset creates, link
@@ -1178,6 +1186,12 @@ const (
 	// no account resource.
 	EnvMetaAdvantageCreativeEnabled = "META_ADVANTAGE_CREATIVE_ENABLED"
 
+	// EnvMetaAdvantagePlacementsEnabled opts a deployment IN to metaConfig.advantagePlacements
+	// (#1037): the ad set is sent without placement fields, so Meta chooses among all its placements.
+	// Off, a true is refused with a 400 before any job exists. Only the exact value "true" enables
+	// it. It names no account resource.
+	EnvMetaAdvantagePlacementsEnabled = "META_ADVANTAGE_PLACEMENTS_ENABLED"
+
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the
 	// endpoint 400 before the campaign is even read. The campaign resume honours a per-ad
@@ -1220,6 +1234,14 @@ const (
 	// upstream exists. Like EnvGoogleAdsDemographicTargetingEnabled it keeps an unverified request
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
+
+	// EnvGoogleAdsSearchSegmentsEnabled opts a deployment IN to affinity and in-market
+	// (customers/{id}/userInterests/{id}) and custom (customers/{id}/customAudiences/{id})
+	// segments in a Search create's googleAdsConfig.audienceSegments and adGroups[].audienceSegments
+	// (C26, #1091), observed on the ad group like user lists. Only the exact value "true" enables
+	// it; otherwise they are refused before anything upstream exists. Off until a validateOnly
+	// probe accepts them (#1091).
+	EnvGoogleAdsSearchSegmentsEnabled = "GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED"
 
 	// EnvGoogleAdsDisplayContentTargetingEnabled opts a deployment IN to Display placement,
 	// topic and keyword targeting at create (C25, #1088): googleAdsConfig.displayPlacements,
@@ -1274,6 +1296,23 @@ const (
 	// other value keeps Demand Gen refusing a target ROAS before anything upstream exists. Off
 	// until a validateOnly probe on Demand Gen accepts the payload (listed on #1002).
 	EnvGoogleAdsDGTargetROASEnabled = "GOOGLE_ADS_DG_TARGET_ROAS_ENABLED"
+
+	// EnvGoogleAdsDGAudienceSegmentsEnabled opts a deployment IN to user interests, life events
+	// and detailed demographics in a Demand Gen demographic Audience (C28, #974):
+	// googleAdsConfig.demandGenDemographics and demandGenAdGroups[].demographics
+	// userInterests, lifeEvents and detailedDemographics, sent in the Audience's audienceSegments
+	// dimension. Only the exact value "true" enables it; otherwise they are refused before
+	// anything upstream exists. Off until a validateOnly probe accepts them (#974).
+	EnvGoogleAdsDGAudienceSegmentsEnabled = "GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED"
+
+	// EnvGoogleAdsTargetImpressionShareEnabled opts a deployment IN to target impression share
+	// on a Search create (C27, #1093): googleAdsConfig.biddingStrategy
+	// "target-impression-share" with its required impressionShareLocation,
+	// impressionSharePercent and maxCpcBidLimit, sent as campaign.targetImpressionShare. Only
+	// the exact value "true" enables it; otherwise the strategy is refused before anything
+	// upstream exists. The live bid strategy change does not offer it. Off until a
+	// validateOnly probe accepts it (#1093).
+	EnvGoogleAdsTargetImpressionShareEnabled = "GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED"
 
 	// EnvGoogleAdsDemographicTargetingEnabled opts a deployment IN to the Google Ads demographic
 	// inputs not yet exercised by a live (persisted) create: googleAdsConfig.observedDemographics

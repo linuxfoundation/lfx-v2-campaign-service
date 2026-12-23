@@ -188,6 +188,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"displayPlacements": true, "displayTopics": true, "displayKeywords": true,
 	"negativeKeywords": true, "searchPartners": true, "cpcBid": true, "biddingStrategy": true,
 	"targetCpa": true, "targetRoas": true, "startDate": true,
+	// C27: a bid location, a percent and a CPC ceiling, not account resources.
+	"impressionShareLocation": true, "impressionSharePercent": true, "maxCpcBidLimit": true,
 	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
 	// G16: a boolean that names no account resource.
 	"lifetimeBudget": true,
@@ -223,7 +225,12 @@ var sharedAccountUngatedFields = map[string]bool{
 	"demandGenDemographics.genders":          true,
 	"demandGenDemographics.incomeRanges":     true,
 	"demandGenDemographics.parentalStatuses": true,
-	"adGroups[].name":                        true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
+	// C28: Google-defined segments (user interests, life events, detailed demographics).
+	"demandGenDemographics.userInterests": true, "demandGenDemographics.lifeEvents": true,
+	"demandGenDemographics.detailedDemographics":     true,
+	"demandGenAdGroups[].demographics.userInterests": true, "demandGenAdGroups[].demographics.lifeEvents": true,
+	"demandGenAdGroups[].demographics.detailedDemographics": true,
+	"adGroups[].name": true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
 	"adGroups[].ads": true, "adGroups[].negativeKeywords": true,
 	"displayAdGroups[].name": true, "displayAdGroups[].creative": true,
 	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true,
