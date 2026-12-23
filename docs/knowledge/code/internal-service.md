@@ -3222,3 +3222,15 @@ non-empty `bid_pricing.ad_account_id` joins the segment inputs in `requireMarket
 (`global_marketing_ops`, as the create gates `adAccountId`). It passes down as `model.LinkedInBidPricingQuery`
 (`linkedInBidPricingQuery`) and the answer goes out as `bid_pricing`, each amount absent when
 LinkedIn left it out (`linkedInAdsMoney`).
+
+## LinkedIn Lead Gen Form create (`linkedin_lead_form_create.go`, #1067)
+
+`CreateLinkedinAdsLeadForm` serves `POST .../linkedin-ads/lead-form-drafts` through the
+`LinkedInLeadFormCreator` dispatcher capability (`Orchestrator.CreateLinkedInLeadForm`, 30 s,
+recorded as `create_linkedin_lead_form` only when LinkedIn was reached). Order: the reserved LF
+scope, the `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` gate (400), `requireGlobalMarketingOps` (403 on
+a denial, 503 with no checker, no username or a failed check; the shared helper
+`requireMarketingOpsForSegments` also calls), then `linkedin.NormalizeLeadFormDraft` (400, a null
+list element included). `classifyLeadFormCreateError`: an unconfirmed outcome is a 503 saying the
+form may exist, before anything else; a definite 4xx other than 401/403/429 is a 400 with only
+LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.

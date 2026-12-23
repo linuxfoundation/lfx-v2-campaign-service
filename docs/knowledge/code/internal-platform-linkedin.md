@@ -1764,6 +1764,21 @@ refusal; any other failure a plain error, nothing created. `createCreative` adds
 and sorts by name then id. All shapes are from the li-lms-2026-11 docs; none has been sent to a
 live account.
 
+## Lead Gen Form create (`lead_form_create.go`, #1067)
+
+`NormalizeLeadFormDraft` checks a `LeadFormDraft` against LinkedIn's documented limits (the API
+schema plus the Campaign Manager "Lead Gen Form specifications" page): headline 1-60, description
+up to 160, an https privacy policy link (required), privacy text up to 2,000, up to 5 consents of
+up to 500, 1-12 questions with at most 3 custom (prompts up to 100, `predefined_field` from
+`LeadFormPredefinedFields`, each once; multiple choice 2-15 distinct options; text answer length
+1-300), up to 20 hidden fields with distinct names up to 250, and an optional thank-you message
+up to 300 with an https landing page and a `LeadFormThankYouCallToActions` button. The name,
+option text and hidden value carry this service's own caps. Anything outside is refused, never
+trimmed. `CreateLeadForm` normalises again, POSTs `/rest/leadForms` once (owner, creationLocale,
+`state: DRAFT`, localized content keyed by the locale; questions named by their predefined field
+or `customQuestion<n>`), and reads the id from `x-restli-id`; a 2xx without a positive integer id
+is a `transportError`, so `IsOutcomeUnconfirmed` reports it. Not sent to a live account.
+
 ## Variant name, call to action and description (`variants.go`, #588, #589)
 
 `CreativeVariant` carries three optional strings. `Name` becomes the creative's `name` through
