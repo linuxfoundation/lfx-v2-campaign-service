@@ -66,7 +66,8 @@ func (s *LocationState) Disabled() []LocationCriterion {
 type LocationState struct {
 	// Locations are the LOCATION criteria, targeted and excluded, sorted by geo target constant.
 	Locations []LocationCriterion
-	// ProximityCount is how many ENABLED radius (PROXIMITY) criteria the campaign holds; they are
+	// ProximityCount is how many ENABLED, targeted (not negative) radius (PROXIMITY) criteria the
+	// campaign holds; they are
 	// never changed here, but one keeps the campaign bounded.
 	ProximityCount int
 }
@@ -166,8 +167,9 @@ func (c *Client) ListCampaignLocations(ctx context.Context, campaignID string) (
 		}
 		switch cr.Type {
 		case criterionTypeProximity:
-			// Only an ENABLED radius bounds where the campaign serves.
-			if cr.Status == StatusEnabled {
+			// Only an ENABLED, targeted radius bounds where the campaign serves: an excluded one
+			// (negative) bounds nothing, as an excluded location does not.
+			if cr.Status == StatusEnabled && !cr.Negative {
 				st.ProximityCount++
 			}
 			continue
