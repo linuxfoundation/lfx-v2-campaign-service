@@ -82,6 +82,10 @@ func TestDuplicateKeyRequestDecoder_SkipsNonJSON(t *testing.T) {
 	if _, ok := DuplicateKeyRequestDecoder(r).(duplicateKeyDecoder); !ok {
 		t.Fatal("an application/json body with parameters skipped the walk")
 	}
+	up := httptest.NewRequest(http.MethodPost, "/projects/p/briefs/b/creative-assets", strings.NewReader(`{"a":1,"a":2}`))
+	if _, ok := DuplicateKeyRequestDecoder(up).(duplicateKeyDecoder); ok {
+		t.Fatal("the creative-asset upload was given the JSON walk; its peak is priced without it")
+	}
 	if buf.Len() != 0 {
 		t.Errorf("logged %q", buf.String())
 	}

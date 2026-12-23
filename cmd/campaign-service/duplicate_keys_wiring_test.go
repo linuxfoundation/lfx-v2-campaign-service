@@ -37,7 +37,9 @@ func duplicateKeyChain(t *testing.T) (http.Handler, *[]*briefsvc.CreateCampaigns
 	t.Helper()
 	briefEndpoints := briefsvc.NewEndpoints(service.NewBriefService(nil, nil, nil, nil))
 	var got []*briefsvc.CreateCampaignsPayload
-	briefEndpoints.CreateCampaigns = func(_ context.Context, req any) (any, error) {
+	briefEndpoints.CreateCampaigns = func(ctx context.Context, req any) (any, error) {
+		// Stands in for JWTAuth, which notes the verified principal the same way (service.authenticate).
+		middleware.NoteDuplicateKeyPrincipal(ctx, "jdoe")
 		got = append(got, req.(*briefsvc.CreateCampaignsPayload))
 		return &briefsvc.JobCreateResponse{JobID: "j", Status: "queued"}, nil
 	}
@@ -129,6 +131,10 @@ func TestCreateCampaigns_RepeatedKeyIsLoggedAndDecodedAsBefore(t *testing.T) {
 	}
 	if w["refused"] != false {
 		t.Errorf("refused = %v, want false", w["refused"])
+	}
+	// Only DuplicateKeyReport (the servers' Use) logs after the endpoint, so only it can name the principal.
+	if w["principal"] != "jdoe" {
+		t.Errorf("principal = %v, want the one noted after the decode", w["principal"])
 	}
 	line, _ := json.Marshal(w)
 	if bytes.Contains(line, []byte("profileLocations")) || bytes.Contains(line, []byte(`"locations"`)) {

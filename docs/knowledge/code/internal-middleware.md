@@ -213,7 +213,8 @@ servers (`cmd/campaign-service/server.go`). For a body Goa decodes as JSON (`app
 no Content-Type) it reads the body once (within `MaxBodyBytesPerRoute`'s cap), walks it once with
 `identityjson.DuplicateKeyPaths` (exact key comparison, the walker `identityjson.Check` uses for
 `ConnectionRequestDecoder`), then decodes the same bytes as `goahttp.RequestDecoder` would. Any
-other body goes to `goahttp.RequestDecoder` untouched.
+other body, and the creative-asset upload (`isUploadRequest`, whose pre-auth peak
+`UploadAdmissionWeightBytes` prices without a second buffer), goes to `goahttp.RequestDecoder` untouched.
 
 Phase 1 only logs: `DuplicateKeyReport` (installed with each server's `Use`) writes one warning per
 request after the handler, with `route` (`r.Pattern`), `duplicate_key_paths` (at most 20; a key

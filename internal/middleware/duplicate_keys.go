@@ -45,9 +45,12 @@ const duplicateKeyWarning = "request body repeats a JSON key; the decoder keeps 
 // keys and are refused per field there.
 //
 // A body that is not JSON (a Content-Type other than application/json, or none, which Goa also
-// decodes as JSON) is passed to goahttp.RequestDecoder untouched.
+// decodes as JSON) is passed to goahttp.RequestDecoder untouched, and so is the creative-asset
+// upload (isUploadRequest): its body is up to MaxRequestBodyBytes of base64, and a second buffer
+// and token walk would raise the pre-auth peak that UploadAdmissionWeightBytes prices. Its keys
+// are a fixed few typed fields, with no config map a repeat could hide in.
 func DuplicateKeyRequestDecoder(r *http.Request) goahttp.Decoder {
-	if !isJSONContentType(r.Header.Get("Content-Type")) {
+	if isUploadRequest(r) || !isJSONContentType(r.Header.Get("Content-Type")) {
 		return goahttp.RequestDecoder(r)
 	}
 	return duplicateKeyDecoder{r: r}
@@ -138,7 +141,7 @@ func isPlainKey(k string) bool {
 	}
 	for i := 0; i < len(k); i++ {
 		c := k[i]
-		if !(c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z' || c >= '0' && c <= '9' || c == '_' || c == '-') {
+		if (c < 'a' || c > 'z') && (c < 'A' || c > 'Z') && (c < '0' || c > '9') && c != '_' && c != '-' {
 			return false
 		}
 	}
