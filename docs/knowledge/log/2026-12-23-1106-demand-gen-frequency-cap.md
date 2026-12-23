@@ -6,3 +6,5 @@
 are off by default. Off, Demand Gen refuses the cap before the budget, naming the flag. This is
 C16's first setting. Google's documentation still does not place `frequency_caps` on Demand Gen,
 so the flag waits on the validateOnly probe listed on #1106.
+
+**Update** — The `FrequencyCap` type doc, the dispatch field comment and the other-channel refusal no longer call the cap Display only.

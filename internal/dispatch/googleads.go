@@ -814,7 +814,8 @@ type googleAdsConfig struct {
 	// (googleads.validateDemandGenChannels).
 	DemandGenChannels []string `json:"demandGenChannels"`
 	// FrequencyCap caps how often one user sees the campaign's ads (G13): {impressions,
-	// timeUnit} with timeUnit day, week or month. DISPLAY ONLY. Any frequencyCap object at all is
+	// timeUnit} with timeUnit day, week or month. Display, and Demand Gen while
+	// GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED is also "true" (C16, #1106). Any frequencyCap object at all is
 	// refused unless GOOGLE_ADS_FREQUENCY_CAP_ENABLED is "true" (googleAdsFrequencyCapEnabled);
 	// the range, unit and channel refusals are the client's preflight's
 	// (googleads.validateFrequencyCap).
