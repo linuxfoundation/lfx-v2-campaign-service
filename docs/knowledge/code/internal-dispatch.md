@@ -6420,6 +6420,12 @@ document and carousel fields (#665), and a boost with either is refused as under
 `linkedinCreativeCount` is 1 for a boost; the snapshot keeps `format` and `boostPost` and the
 result `boostedPostUrn`.
 
+**LinkedIn video thumbnails (#1044).** `checkLinkedInVideoVariants` also gates
+`variants[].thumbnailAssetId` on `LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED` (uuid, only beside a
+`videoAssetId`, one thumbnail per shared video); `resolveLinkedInImages` resolves it in the same
+reservation as a third map (PNG/JPEG, `linkedin.ValidateVideoThumbnail`), passed as
+`CampaignInput.VideoThumbnails`.
+
 **LinkedIn video variants (#586).** `checkLinkedInVideoVariants` (gate `LINKEDIN_ADS_VIDEO_ENABLED`,
 uuid shape, no image alongside, all-or-none) runs in `PreflightCreate` and `Dispatch`.
 `resolveLinkedInImages` now resolves images AND videos under one `AssetReserver` reservation and
