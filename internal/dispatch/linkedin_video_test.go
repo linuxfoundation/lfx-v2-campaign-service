@@ -85,6 +85,10 @@ func newLIVideoAPI(t *testing.T) *liVideoAPI {
 			if bytes.Contains(body, []byte(`"uploadThumbnail":true`)) {
 				thumb = `,"thumbnailUploadUrl":"` + a.srv.URL + `/dms-uploads/THUMB/1?sig=t"`
 			}
+			// And a captions upload URL only when captions are asked for (#1068).
+			if bytes.Contains(body, []byte(`"uploadCaptions":true`)) {
+				thumb += `,"captionsUploadUrl":"` + a.srv.URL + `/dms-uploads/CAPT/1?sig=c"`
+			}
 			_, _ = io.WriteString(w, `{"value":{"uploadUrlsExpireAt":1,"video":"urn:li:video:VID1","uploadToken":"tok-1","uploadInstructions":[`+
 				`{"uploadUrl":"`+a.srv.URL+`/dms-uploads/VID1/1?sig=x","firstByte":0,"lastByte":59999},`+
 				`{"uploadUrl":"`+a.srv.URL+`/dms-uploads/VID1/2?sig=y","firstByte":60000,"lastByte":99999}]`+thumb+`}}`)

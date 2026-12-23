@@ -9,7 +9,7 @@ import (
 )
 
 // Creative-asset MIME types. These mirror the CHECK constraint on
-// creative_assets.mime_type (migrations 000028, 000057 and 000059) and the upload contract's Enum.
+// creative_assets.mime_type (migrations 000028, 000057, 000059 and 000067) and the upload contract's Enum.
 // All must move together: each is the same allow-list enforced at a different layer
 // (contract decode, handler validation, database).
 const (
@@ -28,6 +28,10 @@ const (
 	// document ad (linkedInConfig.documentAssetId) consumes it; every image and video consumer
 	// refuses an asset of this type.
 	MimeTypePDF = "application/pdf"
+	// MimeTypeSRT is the verified content type of an SRT caption file upload (#1068). Only a
+	// LinkedIn video variant's captions (linkedInConfig.variants[].captionsAssetId) consume it;
+	// every image, video and document consumer refuses an asset of this type.
+	MimeTypeSRT = "application/x-subrip"
 )
 
 // IsImageMimeType reports whether mimeType is one an image slot accepts (PNG or JPEG). Every
@@ -44,6 +48,8 @@ func AssetKindPhrase(mimeType string) string {
 		return "a video"
 	case MimeTypePDF:
 		return "a PDF document"
+	case MimeTypeSRT:
+		return "an SRT caption file"
 	case MimeTypePNG, MimeTypeJPEG:
 		return "an image"
 	}

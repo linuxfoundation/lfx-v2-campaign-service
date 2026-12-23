@@ -149,10 +149,23 @@ A video creative added to a live campaign (`add-linkedin-creative`) takes the sa
 `thumbnail_asset_id` (#1059), with the same flag, checks and upload. `linkedin.ValidateCreativeAdd`
 refuses a named thumbnail that was not supplied, so it is refused and never silently dropped.
 
+## Captions (#1068)
+
+`linkedInConfig.variants[].captionsAssetId` (add-creative: `captions_asset_id`), behind
+`LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED` (off by default), names a stored SRT file
+(`application/x-subrip`, migration 000067) as the video's English captions: one file per video,
+no language field. The upload and dispatch both run `linkedin.ValidateCaptionsSRT` (UTF-8, at most
+1,000,000 bytes, cues of a positive index, a forward `HH:MM:SS,mmm --> HH:MM:SS,mmm` line and
+text). The rules and the wire follow the thumbnail exactly: video variants only, one file per
+shared video, resolved and reserved before anything is created, `uploadCaptions: true`, the
+response's `captionsUploadUrl` must be a LinkedIn host, and the file is PUT there
+(`application/octet-stream`) after the parts and the thumbnail and before `finalizeUpload`.
+`snapshotAssetIDs` extracts a `captionsAssetId` key, so a stored SRT a campaign names is guarded
+from deletion. Not live-verified: the paused probe on #1068 checks `captionsUploadUrl`.
+
 ## Not done here (#586 follow-ups)
 
-- Captions (SRT). (The call to action is the variant's `callToAction`,
-  #588, or `REGISTER` when it names none.)
+- (The call to action is the variant's `callToAction`, #588, or `REGISTER` when it names none.)
 - Decoupling the Videos API upload from create (pre-upload at asset-store time or an earlier job
   phase, then reference the `AVAILABLE` URN), if the processing-time measurement above shows the
   60 s wait is routinely too short.
