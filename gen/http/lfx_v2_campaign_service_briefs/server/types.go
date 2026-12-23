@@ -2459,6 +2459,14 @@ type GetCampaignSearchTermsResponseBody struct {
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
 	// When Google was read (RFC 3339, UTC)
 	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// The Google view read: search_term_view (one row per ad group and term), or
+	// campaign_search_term_view for a Performance Max campaign (one row per term;
+	// search_term_view holds no Performance Max data).
+	Source string `form:"source" json:"source" xml:"source"`
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. Empty for search_term_view; [ad_group_id, status,
+	// added, excluded] for campaign_search_term_view.
+	MissingFields []string `form:"missing_fields" json:"missing_fields" xml:"missing_fields"`
 	// The campaign's search terms with activity in the window, by impressions
 	// descending; at most 200. Google does not report every query (it withholds
 	// low-volume ones), so these need not add up to the campaign's totals. Empty
@@ -9660,22 +9668,26 @@ type LinkedinEngagementResponseBody struct {
 // SearchTermRowResponseBody is used to define fields on response body types.
 type SearchTermRowResponseBody struct {
 	// The query a person searched that triggered the campaign's ad
-	// (search_term_view.search_term), as Google reported it.
+	// (search_term_view.search_term, or campaign_search_term_view.search_term for
+	// Performance Max), as Google reported it.
 	SearchTerm string `form:"search_term" json:"search_term" xml:"search_term"`
 	// Google's id of the ad group the term triggered an ad in. A term that
-	// triggered ads in two ad groups is two rows.
-	AdGroupID string `form:"ad_group_id" json:"ad_group_id" xml:"ad_group_id"`
+	// triggered ads in two ad groups is two rows. ABSENT on Performance Max rows,
+	// which Google reports per campaign (named in the envelope's `missing_fields`).
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
 	// Google's targeting status of the term (search_term_view.status): ADDED
 	// (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED
 	// (both), NONE (neither). UNKNOWN when Google returned no status or one
-	// outside this list.
-	Status string `form:"status" json:"status" xml:"status"`
+	// outside this list. ABSENT on Performance Max rows: campaign_search_term_view
+	// reports no status (named in `missing_fields`).
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	// True when the term is already a targeted keyword (status ADDED or
-	// ADDED_EXCLUDED).
-	Added bool `form:"added" json:"added" xml:"added"`
+	// ADDED_EXCLUDED). ABSENT when `status` is.
+	Added *bool `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
 	// True when the term already matches a negative keyword (status EXCLUDED or
-	// ADDED_EXCLUDED); adding it as a negative again changes nothing.
-	Excluded bool `form:"excluded" json:"excluded" xml:"excluded"`
+	// ADDED_EXCLUDED); adding it as a negative again changes nothing. ABSENT when
+	// `status` is.
+	Excluded *bool `form:"excluded,omitempty" json:"excluded,omitempty" xml:"excluded,omitempty"`
 	// Impressions over the window
 	Impressions int64 `form:"impressions" json:"impressions" xml:"impressions"`
 	// Clicks over the window
@@ -12458,7 +12470,16 @@ func NewGetCampaignSearchTermsResponseBody(res *lfxv2campaignservicebriefs.Campa
 		WindowEnd:          res.WindowEnd,
 		Currency:           res.Currency,
 		ReadAt:             res.ReadAt,
+		Source:             res.Source,
 		Truncated:          res.Truncated,
+	}
+	if res.MissingFields != nil {
+		body.MissingFields = make([]string, len(res.MissingFields))
+		for i, val := range res.MissingFields {
+			body.MissingFields[i] = val
+		}
+	} else {
+		body.MissingFields = []string{}
 	}
 	if res.Terms != nil {
 		body.Terms = make([]*SearchTermRowResponseBody, len(res.Terms))
