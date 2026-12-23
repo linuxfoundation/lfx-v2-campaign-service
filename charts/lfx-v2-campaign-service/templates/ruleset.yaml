@@ -74,7 +74,8 @@ spec:
     # conversion-action, audience, user and shared negative keyword lists, the Reddit, Meta and X custom-audience lists, the
     # Microsoft remarketing lists and conversion goals, the LinkedIn ad-segment and conversion-rule
     # pickers and the Meta Instant Form list, gated on `global_marketing_ops`
-    # (marketing-ops-api below). The projectId is
+    # (marketing-ops-api below), and the Reddit retargeting audience create, gated on it by
+    # marketing-ops-write-api, as is the LinkedIn lead form create. The projectId is
     # captured from the URL and the authorizer checks it against `project:{id}`.
     #
     # When OpenFGA is disabled (local dev only) all requests are allowed, matching
@@ -85,13 +86,15 @@ spec:
     # google-ads/conversion-actions, google-ads/audiences, google-ads/user-lists,
     # google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists, microsoft-ads/conversion-goals, linkedin-ads/audiences,
-    # linkedin-ads/conversions, linkedin-ads/lead-forms, meta-ads/custom-audiences,
+    # linkedin-ads/conversions, linkedin-ads/lead-forms, linkedin-ads/campaign-groups, meta-ads/custom-audiences,
     # meta-ads/lead-forms, meta-ads/pixels and meta-ads/publisher-block-lists
-    # (marketing-ops-api below). This is a
+    # (marketing-ops-api below), and reddit-ads/retargeting-audiences and linkedin-ads/lead-form-drafts
+    # (marketing-ops-write-api). This is a
     # SINGLE rule covering every other routed family — connections, briefs, campaigns
     # (under a brief), jobs, the google-ads reads and create-form lookups,
     # meta-ads, reddit-ads, twitter-ads and linkedin-ads audience, the meta-ads targeting-search
-    # read (#550), the linkedin-ads targeting-entities typeahead (#585), reddit-ads keywords, and
+    # read (#550), the linkedin-ads targeting-entities typeahead (#585) and audience-forecast (#985),
+    # reddit-ads keywords, and
     # hubspot UTM — because they share the exact same
     # authorization (D2:
     # campaign_manager on project:{projectId}, reads AND writes). Keeping them in one
@@ -218,7 +221,13 @@ spec:
           # the per-ad pause/resume /campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status (#550),
           # and the Reddit /campaigns/{id}/reddit-ad-groups/{adGroupId}/status and
           # /campaigns/{id}/reddit-ads/{adId}/status (cs#900) with their read-only list
-          # /campaigns/{id}/reddit-entities (cs#911);
+          # /campaigns/{id}/reddit-entities (cs#911) and the per-ad creative change
+          # /campaigns/{id}/reddit-ads/{adId}/creative (cs#945), and the LinkedIn per-creative
+          # pause/resume /campaigns/{id}/linkedin-creatives/{creativeId}/status (cs#982) and its
+          # add /campaigns/{id}/linkedin-creatives (cs#1035), the
+          # Google Ads per-ad pause/resume /campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status
+          # with its list /campaigns/{id}/google-ads (#1021), and the LinkedIn campaign archive
+          # /campaigns/{id}/linkedin-archive (cs#1040);
           # parity_test.go pins each so a narrowing of ** fails loudly.
           # Event-page pre-fill (LFXV2-3043). A campaign_manager read that creates
           # nothing, but it is NOT under /briefs/** — it is a sibling of it, so the
@@ -297,6 +306,11 @@ spec:
           # like the Google geo-targets search, NOT marketing-ops-api with the account pickers
           # linkedin-ads/audiences|conversions, which list resources on the shared LF account.
           - path: /projects/:projectId/linkedin-ads/targeting-entities
+          # LinkedIn audience forecast (#985): a rounded member count for the targeting a create
+          # would send, checked by the create's own pre-flight. campaign_manager like the create
+          # itself; ad segment facets also need global_marketing_ops, checked in the service as the
+          # create checks them. POST only because the targeting is a nested body; a pure read.
+          - path: /projects/:projectId/linkedin-ads/audience-forecast
           # Reddit targeting search (#870): Reddit's own taxonomy (geolocations, interests), the
           # same for every token and naming nothing any ad account holds, so campaign_manager like
           # the Meta targeting search, NOT marketing-ops-api with reddit-ads/custom-audiences|pixels,
@@ -440,6 +454,9 @@ spec:
           # The LinkedIn Lead Gen Form list (#664), for linkedInConfig.leadGenForm: the
           # forms of the same account, so other foundations' forms too.
           - path: /projects/:projectId/linkedin-ads/lead-forms
+          # The LinkedIn campaign group list (#1066), for linkedInConfig.campaignGroupId: the
+          # groups of the same account, so other foundations' groups too.
+          - path: /projects/:projectId/linkedin-ads/campaign-groups
           # The LinkedIn adoption candidate list (#581): every foundation's campaigns in an
           # account the LF system LinkedIn row addresses (its default account or a grant).
           - path: /projects/:projectId/linkedin-ads/adoptable-campaigns
@@ -458,6 +475,55 @@ spec:
           # excludedPublisherListIds picker. The shared LF Meta ad account lists every
           # foundation's block lists.
           - path: /projects/:projectId/meta-ads/publisher-block-lists
+      execute:
+        - authenticator: oidc
+        - authenticator: anonymous_authenticator
+        {{- if .Values.app.use_oidc_contextualizer }}
+        - contextualizer: oidc_contextualizer
+        {{- end }}
+        {{- if .Values.openfga.enabled }}
+        # The same slug/UUID branches as project-api; see the comment there.
+        {{- $uuidRe := "^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$" }}
+        - contextualizer: project_slug_resolver_contextualizer
+          if: '!Request.URL.Captures.projectId.matches("{{ $uuidRe }}")'
+          config:
+            values:
+              slug: "{{ "{{- .Request.URL.Captures.projectId -}}" }}"
+        - authorizer: openfga_check
+          if: '!Request.URL.Captures.projectId.matches("{{ $uuidRe }}")'
+          config:
+            values:
+              relation: global_marketing_ops
+              object: "project:{{ "{{- .Outputs.project_slug_resolver_contextualizer.uid -}}" }}"
+        - authorizer: openfga_check
+          if: 'Request.URL.Captures.projectId.matches("{{ $uuidRe }}")'
+          config:
+            values:
+              relation: global_marketing_ops
+              object: "project:{{ "{{- .Request.URL.Captures.projectId -}}" }}"
+        {{- else }}
+        - authorizer: allow_all
+        {{- end }}
+        - finalizer: create_jwt
+          config:
+            values:
+              aud: {{ .Values.app.audience }}
+
+    # The marketing-ops WRITES: creating a Reddit retargeting custom audience on the LF Reddit ad
+    # account every foundation shares (#947), and building a LinkedIn Lead Gen Form on the ad
+    # account a LinkedIn create uses, the LF system account for every project without its own
+    # (#1067). A project's executive_director (part of campaign_manager) must not do either for
+    # another foundation. Its own rule, POST only, so
+    # marketing-ops-api stays GET only and no read path admits a write. Same global_marketing_ops
+    # relation and slug/UUID branches; parity_test.go pins it.
+    - id: "rule:lfx:lfx-v2-campaign-service:marketing-ops-write-api"
+      allow_encoded_slashes: 'off'
+      match:
+        methods:
+          - POST
+        routes:
+          - path: /projects/:projectId/reddit-ads/retargeting-audiences
+          - path: /projects/:projectId/linkedin-ads/lead-form-drafts
       execute:
         - authenticator: oidc
         - authenticator: anonymous_authenticator

@@ -13,6 +13,7 @@ import (
 	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -245,8 +246,8 @@ func TestCreateCampaign_VideoVariantRefusalsSendNothing(t *testing.T) {
 		v    AdVariant
 		want string
 	}{
-		{"image url alongside", withImage, "carries no imageUrl or imageAssetId"},
-		{"image asset alongside", withAsset, "carries no imageUrl or imageAssetId"},
+		{"image url alongside", withImage, "carries no imageUrl"},
+		{"unresolved thumbnail", withAsset, "its thumbnail asset (imageAssetId) was not resolved to stored bytes"},
 		{"unresolved asset", unresolved, "was not resolved to stored bytes"},
 		{"not an mp4", notMP4, "only video/mp4 videos are supported"},
 	} {
@@ -263,6 +264,77 @@ func TestCreateCampaign_VideoVariantRefusalsSendNothing(t *testing.T) {
 			if res != nil || !errors.As(err, &refusal) || !errors.Is(err, domain.ErrCreateConfigInvalid) ||
 				!strings.Contains(err.Error(), "metaConfig.variants[0].videoAssetId: ") || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("CreateCampaign = %+v, %v; want a config-invalid refusal containing %q", res, err, tc.want)
+			}
+		})
+	}
+}
+
+// TestCreateCampaign_VideoThumbnailFromAStoredImage: a video variant's own image is uploaded once and
+// sent as video_data.image_hash, with no image_url. It needs no thumbnail from Meta, so a video that
+// has none fails only the variant that relied on it, and a video whose variants all have an image is
+// never asked for one.
+func TestCreateCampaign_VideoThumbnailFromAStoredImage(t *testing.T) {
+	custom := videoVariant("Custom")
+	custom.ImageAssetID, custom.ImageBytes, custom.ImageMIME = "6f1c2d3e-4a5b-4c7d-8e9f-0a1b2c3d4e5e", []byte("PNG"), "image/png"
+	for _, tc := range []struct {
+		name          string
+		variants      []AdVariant
+		thumbs        string
+		wantReads     int
+		wantCreatives []map[string]any // the thumbnail fields of each creative, in order
+	}{
+		{"every variant has an image", []AdVariant{custom, custom}, `{"data":[]}`, 0,
+			[]map[string]any{{"image_hash": "HASH_OK"}, {"image_hash": "HASH_OK"}}},
+		{"mixed, Meta has a thumbnail", []AdVariant{custom, videoVariant("Meta's")}, `{"data":[{"uri":"https://scontent.example/t.jpg"}]}`, 1,
+			[]map[string]any{{"image_hash": "HASH_OK"}, {"image_url": "https://scontent.example/t.jpg"}}},
+		{"mixed, Meta has none", []AdVariant{videoVariant("Meta's"), custom}, `{"data":[]}`, 1,
+			[]map[string]any{{"image_hash": "HASH_OK"}}},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			vs := newVideoServer(t, "ready")
+			vs.thumbs = tc.thumbs
+			next := vs.handler()
+			var images, reads int32
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if strings.HasSuffix(r.URL.Path, "/adimages") {
+					atomic.AddInt32(&images, 1)
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, `{"images":{"creative.png":{"hash":"HASH_OK"}}}`)
+					return
+				}
+				if strings.HasSuffix(r.URL.Path, "/thumbnails") {
+					atomic.AddInt32(&reads, 1)
+				}
+				next.ServeHTTP(w, r)
+			}))
+			defer srv.Close()
+			in := metaFieldInput()
+			in.Variants = tc.variants
+			var sleeps int32
+			res, err := videoClient(srv.URL, &sleeps).CreateCampaign(context.Background(), in)
+			if err != nil {
+				t.Fatalf("CreateCampaign: %v", err)
+			}
+			vs.mu.Lock()
+			defer vs.mu.Unlock()
+			if images != 1 || int(reads) != tc.wantReads || vs.uploads != 1 {
+				t.Errorf("%d image uploads, %d thumbnail reads, %d video uploads; want 1, %d, 1", images, reads, vs.uploads, tc.wantReads)
+			}
+			if res.AdCount != len(tc.wantCreatives) || len(vs.creatives) != len(tc.wantCreatives) {
+				t.Fatalf("AdCount = %d with %d creatives, want %d; steps: %v", res.AdCount, len(vs.creatives), len(tc.wantCreatives), res.Steps)
+			}
+			for i, want := range tc.wantCreatives {
+				spec, _ := vs.creatives[i]["object_story_spec"].(map[string]any)
+				data, _ := spec["video_data"].(map[string]any)
+				got := map[string]any{}
+				for _, k := range []string{"image_hash", "image_url"} {
+					if v, ok := data[k]; ok {
+						got[k] = v
+					}
+				}
+				if !reflect.DeepEqual(got, want) || data["video_id"] != "9100000000001" {
+					t.Errorf("creative %d video_data = %v, want thumbnail %v", i+1, data, want)
+				}
 			}
 		})
 	}
@@ -540,7 +612,7 @@ func TestPrepareVideos_DeadCallerAbortsBeforeTheUploadClamp(t *testing.T) {
 	defer cancel()
 	var sleeps int32
 	var steps []string
-	out, err := videoClient(srv.URL, &sleeps).prepareVideos(ctx, []AdVariant{videoVariant("Keynote")}, &steps, map[string]string{})
+	out, err := videoClient(srv.URL, &sleeps).prepareVideos(ctx, []AdVariant{videoVariant("Keynote")}, nil, &steps, map[string]string{})
 	if err == nil || !errors.Is(err, context.DeadlineExceeded) || out != nil {
 		t.Fatalf("prepareVideos = %v, %v; want an abort carrying the expired deadline", out, err)
 	}
@@ -590,6 +662,71 @@ func TestCreateCampaign_VideoThumbnailReadsLeaveTimeForTheAds(t *testing.T) {
 	}
 	if steps := strings.Join(res.Steps, "\n"); !strings.Contains(steps, "ran out of the time left before the ads") || !strings.Contains(steps, "no creative or ad was created for variant 2") {
 		t.Fatalf("steps %q do not report the thumbnail budget on variant 2", steps)
+	}
+}
+
+// TestCreateCampaign_VideoThumbnailUploadLeavesTimeForTheAds: a video variant's own thumbnail (#1031)
+// is uploaded under the same budget as the thumbnail reads, and beside them. A stalled upload fails
+// only its own variant and a stalled read only the variants that need it: the other kind and the
+// image variant still get their ads (PR #1042 review).
+func TestCreateCampaign_VideoThumbnailUploadLeavesTimeForTheAds(t *testing.T) {
+	for _, tc := range []struct {
+		stalled string
+		want    []int // the variants that get an ad
+		step    string
+	}{
+		{"/adimages", []int{2, 3}, "image upload did not complete, so no creative or ad was created for variant 1"},
+		{"/thumbnails", []int{1, 3}, "no creative or ad was created for variant 2"},
+	} {
+		t.Run(tc.stalled, func(t *testing.T) {
+			vs := newVideoServer(t, "ready")
+			inner := vs.handler()
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				switch {
+				case strings.HasSuffix(r.URL.Path, tc.stalled):
+					_, _ = io.Copy(io.Discard, r.Body) // the server sees the client leave only once the body is read
+					select {
+					case <-r.Context().Done():
+					case <-time.After(5 * time.Second):
+					}
+					w.WriteHeader(http.StatusServiceUnavailable)
+				case strings.HasSuffix(r.URL.Path, "/adimages"):
+					w.Header().Set("Content-Type", "application/json")
+					_, _ = io.WriteString(w, `{"images":{"creative.png":{"hash":"HASH_OK"}}}`)
+				default:
+					inner.ServeHTTP(w, r)
+				}
+			}))
+			defer srv.Close()
+			var sleeps int32
+			c := videoClient(srv.URL, &sleeps)
+			c.videoWaitReserve, c.videoAdReserve = 2*time.Second, time.Second
+			c.httpClient.Timeout = 0 // no upload gate: the deadline here is far below a request timeout
+			ctx, cancel := context.WithTimeout(context.Background(), 3*time.Second)
+			defer cancel()
+			custom := videoVariant("Custom")
+			custom.ImageAssetID, custom.ImageBytes, custom.ImageMIME = "6f1c2d3e-4a5b-4c7d-8e9f-0a1b2c3d4e5e", []byte("PNG"), "image/png"
+			in := metaFieldInput()
+			in.Variants = []AdVariant{
+				custom,
+				videoVariant("Meta's"),
+				{PrimaryText: "Join us", Headline: "Image", ImageURL: "https://cdn.example.org/a.png"},
+			}
+			res, err := c.CreateCampaign(ctx, in)
+			if err != nil {
+				t.Fatalf("CreateCampaign: %v (a stalled thumbnail is a degraded success)", err)
+			}
+			var got []int
+			for _, ad := range res.Ads {
+				got = append(got, ad.Variant)
+			}
+			if !reflect.DeepEqual(got, tc.want) {
+				t.Errorf("variants with an ad = %v, want %v; steps: %v", got, tc.want, res.Steps)
+			}
+			if steps := strings.Join(res.Steps, "\n"); !strings.Contains(steps, tc.step) {
+				t.Errorf("steps %q do not report %q", steps, tc.step)
+			}
+		})
 	}
 }
 

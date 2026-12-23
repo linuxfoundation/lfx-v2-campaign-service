@@ -35,7 +35,8 @@ func kwtAddPayload(keywords ...string) *briefs.AddKeywordTargetingPayload {
 	return &briefs.AddKeywordTargetingPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Keywords: keywords}
 }
 
-// The add is X and Reddit only (#891): every other platform is 400 before the dispatcher.
+// The add is X, Reddit and Google Ads (G28) only: every other platform is 400 before the
+// dispatcher, and so is a Google campaign sent the X/Reddit `keywords` list.
 func TestAddKeywordTargeting_OtherPlatformsAre400WithoutContactingTheDispatcher(t *testing.T) {
 	for _, p := range []model.Provider{model.ProviderGoogleAds, model.ProviderMicrosoftAds, model.ProviderMetaAds, model.ProviderLinkedInAds} {
 		d := &kwtAddDispatcher{}
@@ -179,4 +180,112 @@ func addErrMessage(err error) string {
 		return e.Message
 	}
 	return ""
+}
+
+// gkwAddDispatcher stands in for the Google Ads keyword add adapter (G28).
+type gkwAddDispatcher struct {
+	kwtDispatcher
+	gotAdGroup  string
+	gotKeywords []model.KeywordAddition
+	adGroup     string
+}
+
+func (d *gkwAddDispatcher) AddGoogleKeywords(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, adGroupID string, keywords []model.KeywordAddition) (string, []model.KeywordTargetingOutcome, error) {
+	d.reached, d.gotAdGroup, d.gotKeywords = true, adGroupID, keywords
+	if d.err != nil {
+		return "", nil, d.err
+	}
+	return d.adGroup, d.outcomes, nil
+}
+
+func gkwAddPayload(adGroup *string, entries ...*briefs.KeywordAdditionInput) *briefs.AddKeywordTargetingPayload {
+	return &briefs.AddKeywordTargetingPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", KeywordEntries: entries, AdGroupID: adGroup}
+}
+
+func gkwEntry(text, matchType string, bid ...float64) *briefs.KeywordAdditionInput {
+	e := &briefs.KeywordAdditionInput{Text: text, MatchType: matchType}
+	if len(bid) > 0 {
+		e.CpcBid = &bid[0]
+	}
+	return e
+}
+
+// Google Ads reaches its adapter with the entries and the named ad group, and the answer carries
+// the validated text, the match type and the ad group written to; a duplicate entry is answered once.
+func TestAddKeywordTargeting_GoogleReachesItsAdapter(t *testing.T) {
+	d := &gkwAddDispatcher{adGroup: "654", kwtDispatcher: kwtDispatcher{outcomes: []model.KeywordTargetingOutcome{
+		{Outcome: model.KeywordOutcomeApplied, CriterionID: "21"},
+		{Outcome: model.KeywordOutcomeFailed, ErrorCode: model.KeywordTargetingErrRejected},
+	}}}
+	s := keywordActionService(t, model.ProviderGoogleAds, d)
+	ag := "654"
+	res, err := s.AddKeywordTargeting(context.Background(), gkwAddPayload(&ag, gkwEntry(" ebpf ", "Exact", 1.5), gkwEntry("EBPF", "Exact", 1.5), gkwEntry("cloud native", "Phrase")))
+	if err != nil || !d.reached || d.gotAdGroup != "654" || len(d.gotKeywords) != 3 || d.gotKeywords[0].CPCBid != 1.5 {
+		t.Fatalf("AddKeywordTargeting = %v (reached %v, ad group %q, keywords %+v)", err, d.reached, d.gotAdGroup, d.gotKeywords)
+	}
+	body, _ := json.Marshal(briefsserver.NewAddKeywordTargetingResponseBody(res))
+	want := `{"campaign_id":"c1","ad_group_id":"654","results":[{"keyword":"ebpf","criterion_id":"21","outcome":"APPLIED","match_type":"Exact"},` +
+		`{"keyword":"cloud native","outcome":"FAILED","error_code":"REJECTED","match_type":"Phrase"}],"applied_count":1}`
+	if string(body) != want {
+		t.Errorf("wire body = %s\nwant       %s", body, want)
+	}
+}
+
+// What is refused before the adapter: X/Reddit's `keywords` on Google, Google's fields on X, and
+// a malformed entry list.
+func TestAddKeywordTargeting_GoogleRefusesBeforeTheAdapter(t *testing.T) {
+	ag := "654"
+	for name, tc := range map[string]struct {
+		platform model.Provider
+		p        *briefs.AddKeywordTargetingPayload
+	}{
+		"keywords on google":       {model.ProviderGoogleAds, kwtAddPayload("ebpf")},
+		"no entries":               {model.ProviderGoogleAds, gkwAddPayload(nil)},
+		"invalid character":        {model.ProviderGoogleAds, gkwAddPayload(nil, gkwEntry("c++", "Broad"))},
+		"two bids for one keyword": {model.ProviderGoogleAds, gkwAddPayload(nil, gkwEntry("a", "Exact", 1), gkwEntry("a", "Exact", 2))},
+		"entries on x":             {model.ProviderTwitterAds, &briefs.AddKeywordTargetingPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Keywords: []string{"a"}, KeywordEntries: []*briefs.KeywordAdditionInput{gkwEntry("a", "Exact")}}},
+		"ad group on reddit":       {model.ProviderRedditAds, &briefs.AddKeywordTargetingPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", Keywords: []string{"a"}, AdGroupID: &ag}},
+	} {
+		d := &gkwAddDispatcher{}
+		s := keywordActionService(t, tc.platform, d)
+		_, err := s.AddKeywordTargeting(context.Background(), tc.p)
+		if _, ok := err.(*briefs.BadRequestError); !ok || d.reached {
+			t.Errorf("%s: want 400 without the adapter, got %T %v (reached %v)", name, err, err, d.reached)
+		}
+	}
+}
+
+// The Google refusals each get their own answer.
+func TestAddKeywordTargeting_GoogleClassifiesAdapterErrors(t *testing.T) {
+	for _, tc := range []struct {
+		err      error
+		status   string
+		contains string
+	}{
+		{fmt.Errorf("x: %w", domain.ErrKeywordAddAdGroupNotOwned), "400", "ad_group_id"},
+		{fmt.Errorf("x: %w", domain.ErrKeywordAddNotSearch), "409", "Search campaign only"},
+		{fmt.Errorf("x: %w", domain.ErrKeywordAddBidNotManualCPC), "409", "Manual CPC"},
+		{fmt.Errorf("x: %w: %w", domain.ErrCampaignSeveralAdGroups, domain.ErrKeywordTargetingUnaddressable), "409", "name one with ad_group_id"},
+		{fmt.Errorf("x: %w", domain.ErrPlatformCampaignAbsent), "404", "no longer exists"},
+		{fmt.Errorf("x: %w", domain.ErrKeywordTargetingUnsupported), "400", "not enabled"},
+		{&testUnconfirmed{}, "503", "campaign's keywords"},
+	} {
+		d := &gkwAddDispatcher{kwtDispatcher: kwtDispatcher{err: tc.err}}
+		s := keywordActionService(t, model.ProviderGoogleAds, d)
+		_, err := s.AddKeywordTargeting(context.Background(), gkwAddPayload(nil, gkwEntry("ebpf", "Exact")))
+		status, msg := "", ""
+		switch e := err.(type) {
+		case *briefs.BadRequestError:
+			status, msg = "400", e.Message
+		case *briefs.ConflictError:
+			status, msg = "409", e.Message
+		case *briefs.NotFoundError:
+			status, msg = "404", e.Message
+		case *briefs.ConnServiceUnavailableError:
+			status, msg = "503", e.Message
+		}
+		if status != tc.status || !strings.Contains(msg, tc.contains) {
+			t.Errorf("%v: got %s %q, want %s containing %q", tc.err, status, msg, tc.status, tc.contains)
+		}
+	}
 }

@@ -360,7 +360,8 @@ var (
 
 	// ErrScheduleUnsupported indicates the campaign's platform has no schedule-write capability
 	// wired (no dispatcher, or the dispatcher is not a ScheduleWriter). The platform is never
-	// contacted. Maps to 400. LinkedIn alone implements it (#873).
+	// contacted. Maps to 400. LinkedIn (#873), Reddit, Google Ads and
+	// Meta (#979) implement it.
 	ErrScheduleUnsupported = errors.New("schedule updates are not supported for this platform")
 
 	// ErrScheduleUnwritable indicates the campaign's end date cannot be changed through this
@@ -713,6 +714,140 @@ var (
 	// performance read (#917: LinkedIn only). The platform is never contacted; mapped to 400.
 	ErrCreativePerformanceUnsupported = errors.New("creative performance is not supported for this platform")
 
+	// ErrSearchTermsUnsupported indicates the campaign's platform has no search terms read (#935:
+	// Google Ads only). The platform is never contacted; mapped to 400.
+	ErrSearchTermsUnsupported = errors.New("search terms are not supported for this platform")
+
+	// ErrBidStrategyUnsupported indicates the campaign's platform has no bid strategy lever (G27,
+	// #954: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrBidStrategyUnsupported = errors.New("bid strategy changes are not supported for this platform")
+
+	// ErrBidStrategyRejected indicates a requested bid strategy change was refused and the
+	// platform was NOT changed: by the deployment gate, by the create path's strategy and target
+	// rules for the campaign's channel, or by the platform's definite refusal. Mapped to 400.
+	ErrBidStrategyRejected = errors.New("the requested bid strategy was rejected")
+
+	// ErrBidStrategyUnwritable indicates the campaign's bid strategy cannot be changed through
+	// this service and was NOT changed: it was adopted, is removed, is on a portfolio strategy,
+	// or Google did not report what the change needs. Mapped to 409.
+	ErrBidStrategyUnwritable = errors.New("the campaign's bid strategy could not be changed")
+
+	// ErrGoogleAdStatusUnsupported indicates a per-ad status change or ad list (C17, #1021) on a
+	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrGoogleAdStatusUnsupported = errors.New("ad status changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleAdInvalid indicates an ad group or ad id that cannot name a Google Ads resource.
+	// Refused before any connection work; mapped to 400 (#1021).
+	ErrGoogleAdInvalid = errors.New("not a valid google ads ad group or ad id")
+
+	// ErrGoogleAdNotInCampaign indicates Google does not report the ad under the campaign (or under
+	// the named ad group). Decided by a read BEFORE any write, so nothing was changed; mapped to 409.
+	ErrGoogleAdNotInCampaign = errors.New("google ads does not report the ad under this campaign")
+
+	// ErrGoogleAdUnwritable indicates the ad, its ad group or its campaign is REMOVED, the campaign
+	// has no ads (Performance Max), or Google did not report what the change needs. Nothing was
+	// changed; mapped to 409 (#1021).
+	ErrGoogleAdUnwritable = errors.New("the ad's status cannot be changed")
+
+	// ErrGoogleAdNotCreatedHere refuses a per-ad change on a campaign this service did not create
+	// (adopted, or no recorded budget): its ads are changed in Google Ads. Mapped to 409 (#1021).
+	ErrGoogleAdNotCreatedHere = errors.New("the campaign was not created by this service; its ads are changed in Google Ads")
+
+	// ErrGoogleHeldAdActive refuses a Google Ads campaign ACTIVATE when an ad the row holds as
+	// deliberately paused is ENABLED on Google: activating the campaign would let it serve, so
+	// nothing is written; mapped to 409 (#1021).
+	ErrGoogleHeldAdActive = errors.New("a deliberately paused ad of the campaign is ENABLED on Google Ads")
+
+	// ErrGoogleAllAdsHeld refuses a Google Ads campaign ACTIVATE whose every recorded ad is held as
+	// deliberately paused: it would be enabled with nothing to serve. Nothing is written; 409.
+	ErrGoogleAllAdsHeld = errors.New("every ad of the campaign is deliberately paused")
+
+	// ErrGoogleHeldAdsLeaveNoKeywords refuses a Google Ads Search campaign ACTIVATE whose only ad
+	// groups with keywords have every ad held as deliberately paused: the ads left to enable sit in
+	// groups with no keyword, so the campaign would be enabled with nothing able to serve. Decided
+	// by reads before any write; 409.
+	ErrGoogleHeldAdsLeaveNoKeywords = errors.New("the deliberately paused ads leave no ad group with both an ad and a keyword")
+
+	// ErrGoogleLocationsUnsupported indicates the campaign's platform has no location read or
+	// change (C18, #1060: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrGoogleLocationsUnsupported = errors.New("location changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleLocationsRejected indicates a requested location change was refused and the
+	// campaign was NOT changed: by the deployment gate, by the create path's geo rules, because it
+	// would leave the campaign with no location, or by Google's definite refusal. Mapped to 400.
+	ErrGoogleLocationsRejected = errors.New("the requested locations were rejected")
+
+	// ErrGoogleLocationsUnwritable indicates the campaign's locations cannot be changed through
+	// this service and were NOT changed: it was adopted, is removed, is Demand Gen (locations on
+	// the ad group), is a channel the create path does not make, or Google did not report what
+	// the change needs. Mapped to 409.
+	ErrGoogleLocationsUnwritable = errors.New("the campaign's locations could not be changed")
+
+	// ErrGoogleAssetsUnsupported indicates the campaign's platform has no sitelink, callout or
+	// snippet read or change (C19, #1069: Google Ads only). The platform is never contacted; 400.
+	ErrGoogleAssetsUnsupported = errors.New("asset changes are supported for Google Ads campaigns only")
+
+	// ErrGoogleAssetsRejected indicates a requested sitelink, callout or snippet change was
+	// refused and the campaign was NOT changed: by the deployment gate, by the create path's
+	// asset rules, or by Google's definite refusal. Mapped to 400.
+	ErrGoogleAssetsRejected = errors.New("the requested assets were rejected")
+
+	// ErrGoogleAssetsUnwritable indicates the campaign's sitelinks, callouts and snippets cannot
+	// be changed through this service and were NOT changed: it was adopted, is removed, is a
+	// channel that takes none of them, holds a paused link of a type being changed, or Google did
+	// not report what the change needs. Mapped to 409.
+	ErrGoogleAssetsUnwritable = errors.New("the campaign's assets could not be changed")
+
+	// ErrConversionsByActionUnsupported indicates the campaign's platform has no conversions by
+	// conversion action read (#952: Google Ads only). The platform is never contacted; mapped to 400.
+	ErrConversionsByActionUnsupported = errors.New("conversions by action are not supported for this platform")
+
+	// ErrAudienceDimensionInvalid indicates a Google audience read named a dimension the read does
+	// not serve, or named one twice (#1043). Google is never contacted; mapped to 400.
+	ErrAudienceDimensionInvalid = errors.New("audience dimension is not supported")
+
+	// ErrResultsByChannelUnsupported indicates the results by channel read (#1026) does not serve
+	// this campaign: another platform (never contacted), or a Google Ads campaign that Google
+	// holds as a type other than Performance Max or Demand Gen. Mapped to 400.
+	ErrResultsByChannelUnsupported = errors.New("results by channel are not supported for this campaign")
+
+	// ErrAssetResultsUnsupported indicates the results per asset read (#1034) does not serve this
+	// campaign: another platform (never contacted), or a Google Ads campaign Google holds as a type
+	// other than Search, Demand Gen or Performance Max. Mapped to 400.
+	ErrAssetResultsUnsupported = errors.New("results per asset are not supported for this campaign")
+
+	// ErrAssetResultsDisplay marks the unsupported case of a Display campaign (#1034): Google does
+	// not report responsive display ads per asset. Always joined with ErrAssetResultsUnsupported.
+	ErrAssetResultsDisplay = errors.New("results per asset are not reported by Google for responsive display ads")
+
+	// ErrPlacementsUnsupported indicates the placements read (#1028) does not serve this
+	// campaign: another platform (never contacted), or a Google Ads campaign that Google holds as
+	// a type other than Display, Demand Gen or Performance Max. Mapped to 400.
+	ErrPlacementsUnsupported = errors.New("placements are not supported for this campaign")
+
+	// ErrGoogleNegativesUnsupported indicates the Google negative keyword edits (G29, #955) do not
+	// serve this campaign: another platform, or GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is not
+	// "true" for a write. Google is never contacted; mapped to 400.
+	ErrGoogleNegativesUnsupported = errors.New("google negative keyword edits are not supported or not enabled for this campaign")
+
+	// ErrGoogleNegativesInvalid indicates a Google negative keyword edit (G29, #955) was refused
+	// before anything was written: a malformed request, a criterion or shared list that is not this
+	// campaign's, or a shared list the account does not hold as an ENABLED negative keyword list.
+	// Mapped to 400.
+	ErrGoogleNegativesInvalid = errors.New("the google negative keyword edit is not valid")
+
+	// ErrGoogleSharedNegativeListLimit indicates an attach would leave the campaign with more than
+	// 20 shared negative keyword lists (G29, #955). Nothing was written; mapped to 409.
+	ErrGoogleSharedNegativeListLimit = errors.New("the campaign would hold more than 20 shared negative keyword lists")
+
+	// ErrConversionPerformanceUnsupported indicates the campaign's platform has no per-conversion-rule
+	// read (#938: LinkedIn only). The platform is never contacted; mapped to 400.
+	ErrConversionPerformanceUnsupported = errors.New("conversion performance is not supported for this platform")
+
+	// ErrDailyPerformanceUnsupported indicates the campaign's platform has no per-day read (LinkedIn
+	// #984 and Meta #1009 have one). The platform is never contacted; mapped to 400.
+	ErrDailyPerformanceUnsupported = errors.New("daily performance is not supported for this platform")
+
 	// ErrKeywordTargetingInvalid indicates a keyword-targeting removal was refused as a permanent
 	// input fault: empty or over-long, an item naming the wrong field for the platform, the same
 	// keyword twice, a keyword the current targeting does not contain, or a missing or misplaced
@@ -738,6 +873,21 @@ var (
 	// ErrKeywordTargetingUnaddressable, which sets the status; the service checks it first to say
 	// why. Mapped to 409 with nothing changed.
 	ErrNoKeywordAdGroup = errors.New("the campaign has no keyword ad group")
+
+	// ErrKeywordAddNotSearch indicates a Google Ads positive keyword add (G28, #926) refused
+	// because the campaign is not a Search campaign: only Search ad groups serve on keywords this
+	// way. Decided from a READ before any write, so nothing was changed. Mapped to 409.
+	ErrKeywordAddNotSearch = errors.New("keywords can be added to a Google Ads Search campaign only")
+
+	// ErrKeywordAddBidNotManualCPC indicates a Google Ads keyword add (G28) carrying a CPC bid on
+	// a campaign whose bidding strategy is not Manual CPC: Google would store the bid and never
+	// use it (the create path refuses the same, #869). Nothing was changed. Mapped to 409.
+	ErrKeywordAddBidNotManualCPC = errors.New("a keyword CPC bid applies under Manual CPC bidding only")
+
+	// ErrKeywordAddAdGroupNotOwned indicates a Google Ads keyword add (G28) naming an ad group
+	// this service did not record creating for the campaign. Refused before Google is contacted;
+	// mapped to 400.
+	ErrKeywordAddAdGroupNotOwned = errors.New("the ad group is not one this service created for the campaign")
 
 	// ErrKeywordTargetingChanged indicates a Reddit removal whose revision no longer matches the
 	// ad group's targeting: someone changed it since the caller read it. Nothing was written;
@@ -843,6 +993,16 @@ var (
 	// written; mapped to 409.
 	ErrRedditEntityStatusChanged = errors.New("reddit reports another configured_status than the caller expected")
 
+	// ErrRedditAdCreativeUnsupported indicates a creative change of one ad (cs#945) on a campaign
+	// whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrRedditAdCreativeUnsupported = errors.New("ad creative changes are supported for Reddit campaigns only")
+
+	// ErrRedditAdCreativeInvalid indicates a new ad creative (cs#945) this service refuses: its
+	// headline, call to action, image or click URL breaks the create path's rules, or it names a
+	// stored image asset that cannot be used. Decided before any write; the wrapped
+	// domain.PreflightRefusal carries the operator-safe reason. Mapped to 400.
+	ErrRedditAdCreativeInvalid = errors.New("the new reddit ad creative is not valid")
+
 	// ErrRedditHeldAdGroupActive refuses a Reddit campaign ACTIVATE when an ad group the row holds as
 	// deliberately paused is ACTIVE on Reddit: activating the campaign would let it serve, so nothing
 	// is written; mapped to 409 (cs#900). The operator pauses the ad group, or clears the record by
@@ -852,6 +1012,84 @@ var (
 	// ErrRedditHeldAdActive is ErrRedditHeldAdGroupActive for an ad held through
 	// toggle-reddit-ad-status (cs#900).
 	ErrRedditHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Reddit")
+
+	// ErrLinkedInCreativeStatusUnsupported indicates a per-creative status change (cs#982) on a
+	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.
+	ErrLinkedInCreativeStatusUnsupported = errors.New("creative status changes are supported for LinkedIn campaigns only")
+
+	// ErrLinkedInCreativeInvalid indicates a creative id that cannot name a LinkedIn creative.
+	// Refused before any connection work; mapped to 400 (cs#982).
+	ErrLinkedInCreativeInvalid = errors.New("not a valid linkedin creative id")
+
+	// ErrLinkedInCreativeNotInCampaign indicates LinkedIn reports the creative under another
+	// campaign than the row's. Decided by a read BEFORE any write, so nothing was changed; mapped to
+	// 409 (cs#982).
+	ErrLinkedInCreativeNotInCampaign = errors.New("linkedin does not report the creative under this campaign")
+
+	// ErrLinkedInCreativeUnwritable indicates the creative is archived, cancelled, pending deletion
+	// or removed on LinkedIn, so a pause/resume cannot address it. Nothing was changed; mapped to
+	// 409 (cs#982).
+	ErrLinkedInCreativeUnwritable = errors.New("the creative's status cannot be changed")
+
+	// ErrLinkedInCreativeInReview indicates LinkedIn refused to pause a creative it is still
+	// reviewing (its documented 400). Nothing was changed; mapped to 409 (cs#982).
+	ErrLinkedInCreativeInReview = errors.New("the creative is in review on LinkedIn and cannot be paused")
+
+	// ErrLinkedInCreativeAdopted refuses a per-creative change on an ADOPTED LinkedIn campaign: the
+	// campaign toggle never addresses its creatives, so they are changed in Campaign Manager.
+	// Decided before any request; mapped to 409 (cs#982).
+	ErrLinkedInCreativeAdopted = errors.New("the campaign was adopted; its creatives are changed in LinkedIn Campaign Manager")
+
+	// ErrLinkedInCreativeAddUnsupported indicates add-linkedin-creative (cs#1035) on a platform
+	// whose dispatcher cannot add a creative.
+	ErrLinkedInCreativeAddUnsupported = errors.New("adding a creative is supported for LinkedIn campaigns only")
+
+	// ErrLinkedInCreativeAddInvalid indicates a new creative refused because of the REQUEST (its copy,
+	// its image or video, its call to action) before anything was sent.
+	ErrLinkedInCreativeAddInvalid = errors.New("the new linkedin creative is not valid")
+
+	// ErrLinkedInCreativeAddUnfit indicates a campaign that cannot take a new creative here,
+	// whatever the request: its format is one this lever does not build (text ad, carousel,
+	// document, boost), LinkedIn reports one that does not match the row, or it has ended. Decided
+	// before anything was sent.
+	ErrLinkedInCreativeAddUnfit = errors.New("the linkedin campaign cannot take a new creative here")
+
+	// ErrLinkedInCreativeAddNoTime indicates an add whose media took so long to process that too
+	// little of the request's deadline was left to write; nothing was created. Mapped to 503.
+	ErrLinkedInCreativeAddNoTime = errors.New("the new creative's media took too long to process; nothing was created")
+
+	// ErrLinkedInArchiveUnsupported indicates archive-linkedin-campaign (cs#1040) on a platform
+	// whose dispatcher cannot archive.
+	ErrLinkedInArchiveUnsupported = errors.New("archiving is supported for LinkedIn campaigns only")
+
+	// ErrLinkedInArchiveActive refuses archiving a campaign LinkedIn reports ACTIVE: it is paused
+	// first. Decided by a read before any write; mapped to 409.
+	ErrLinkedInArchiveActive = errors.New("the linkedin campaign is active; pause it before archiving it")
+
+	// ErrLinkedInArchiveUnwritable refuses a campaign that cannot be archived here: adopted,
+	// terminal on LinkedIn, or reporting no status. Decided before any write; mapped to 409.
+	ErrLinkedInArchiveUnwritable = errors.New("the linkedin campaign cannot be archived here")
+
+	// ErrLinkedInArchiveRefused marks LinkedIn's definite refusal of the ARCHIVED write; nothing
+	// changed. Mapped to 409.
+	ErrLinkedInArchiveRefused = errors.New("linkedin refused to archive the campaign")
+
+	// ErrLinkedInArchivedActivate refuses a campaign resume (toggle-campaign-status ACTIVE) on a
+	// LinkedIn campaign this service archived or may have archived (cs#1040) when LinkedIn reports it
+	// ARCHIVED or reports no status: setting it ACTIVE would un-archive it and restart paid delivery
+	// unannounced. Decided by a read before any write; mapped to 409.
+	ErrLinkedInArchivedActivate = errors.New("the linkedin campaign is archived; resuming it would un-archive it")
+
+	// ErrLinkedInHeldCreativeActive refuses a LinkedIn campaign ACTIVATE when a creative the row
+	// holds as deliberately paused is ACTIVE on LinkedIn: activating the campaign would let it
+	// serve, so nothing is written; mapped to 409 (cs#982). The operator pauses the creative, or
+	// clears the record by resuming it, through toggle-linkedin-creative-status first.
+	ErrLinkedInHeldCreativeActive = errors.New("a deliberately paused creative of the campaign is ACTIVE on LinkedIn")
+
+	// ErrLinkedInAllCreativesHeld refuses a LinkedIn campaign ACTIVATE whose every creative is held
+	// as deliberately paused: it would be active with nothing to serve. Nothing is written; mapped
+	// to 409 (cs#982).
+	ErrLinkedInAllCreativesHeld = errors.New("every creative of the campaign is deliberately paused")
 
 	// ErrStoredPlatformIDInvalid indicates the campaign row's stored platform campaign id is not a
 	// valid id for its platform, so nothing under it can be addressed. Decided locally — the

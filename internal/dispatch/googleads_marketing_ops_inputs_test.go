@@ -33,6 +33,7 @@ func dispatcherSharedAccountInputs(cfg googleAdsConfig) []string {
 		}
 	}
 	set = append(set, googleAdsDisplayAudienceFieldsSet(cfg)...)
+	set = append(set, googleAdsCombinedAudienceFieldsSet(cfg)...)
 	if len(cfg.AudienceSegments) > 0 &&
 		strings.ToLower(strings.TrimSpace(cfg.Channel)) != googleAdsChannelDisplay {
 		set = append(set, "audienceSegments")
@@ -123,6 +124,11 @@ func TestSharedAccountInputDetectionAgreesWithTheCreateGate(t *testing.T) {
 		`{"googleAdsConfig":{"demandGenAdGroups":[{"name":"a","demographics":{"customAudiences":[" "]}}]}}`,
 		`{"googleAdsConfig":{"demandGenAdGroups":[{"name":"a","Demographics":{"AudienceSegments":["x"]}}]}}`,
 		`{"googleAdsConfig":{"demandGenDemographics":{"audienceSegments":["a"]},"demandGenAdGroups":[{"name":"a","audience":"x","demographics":{"audienceSegments":["b"],"customAudiences":["c"]}},{"name":"b"}]}}`,
+		// #972: combined audiences, at both levels and on any channel.
+		`{"googleAdsConfig":{"channel":"display","combinedAudiences":["customers/1/combinedAudiences/2"]}}`,
+		`{"googleAdsConfig":{"channel":"search","combinedAudiences":[" "]}}`,
+		`{"googleAdsConfig":{"combinedAudiences":[]}}`,
+		`{"googleAdsConfig":{"displayAdGroups":[{"name":"a"},{"name":"b","combinedAudiences":["c"],"customAudiences":["d"]}]}}`,
 		`{"microsoftConfig":{"budget":5}}`,
 		`{"GoogleAdsConfig":{"demandGenAudience":"customers/1/audiences/2"}}`,
 	} {
@@ -162,6 +168,9 @@ var sharedAccountGatedFields = map[string]bool{
 	"demandGenDemographics.audienceSegments":     true,
 	"demandGenDemographics.customAudiences":      true,
 	"campaignAudienceSegments":                   true,
+	// #972: existing combined audiences, at both levels.
+	"combinedAudiences":                   true,
+	"displayAdGroups[].combinedAudiences": true,
 	// #518: the same two lists in each demandGenAdGroups entry's own demographics.
 	"demandGenAdGroups[].demographics.audienceSegments": true,
 	"demandGenAdGroups[].demographics.customAudiences":  true,
@@ -178,7 +187,9 @@ var sharedAccountUngatedFields = map[string]bool{
 	"negativeKeywords": true, "searchPartners": true, "cpcBid": true, "biddingStrategy": true,
 	"targetCpa": true, "targetRoas": true, "startDate": true,
 	"endDate": true, "geoTargets": true, "excludedGeoTargets": true, "geoTargetType": true, "proximityTargets": true,
-	"languages": true, "adSchedules": true, "deviceBidModifiers": true, "excludedAgeRanges": true,
+	// G16: a boolean that names no account resource.
+	"lifetimeBudget": true,
+	"languages":      true, "adSchedules": true, "deviceBidModifiers": true, "excludedAgeRanges": true,
 	"excludedGenders": true, "excludedIncomeRanges": true, "excludedParentalStatuses": true,
 	"sitelinks": true, "callouts": true, "structuredSnippets": true, "callExtensions": true,
 	"promotions": true, "prices": true, "leadForms": true, "demandGenCreative": true,
@@ -193,6 +204,12 @@ var sharedAccountUngatedFields = map[string]bool{
 	"displayOptimizedTargeting": true, "performanceMaxFinalUrlExpansion": true,
 	// G13: a number and a time unit, naming no account resource.
 	"frequencyCap": true,
+	// G15: Google's own content label enum, naming no account resource.
+	"excludedContentLabels": true,
+	// G14: fixed channel names, naming no account resource.
+	"demandGenChannels": true,
+	// G34: tracking text and custom parameters, naming no account resource.
+	"trackingUrlTemplate": true, "finalUrlSuffix": true, "urlCustomParameters": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are
 	// gated above.
 	"displayDemographics":                    true,
@@ -203,8 +220,8 @@ var sharedAccountUngatedFields = map[string]bool{
 	"adGroups[].name":                        true, "adGroups[].cpcBid": true, "adGroups[].keywords": true,
 	"adGroups[].ads": true, "adGroups[].negativeKeywords": true,
 	"displayAdGroups[].name": true, "displayAdGroups[].creative": true,
-	"displayAdGroups[].userInterests": true,
-	"demandGenAdGroups[].name":        true, "demandGenAdGroups[].creative": true,
+	"displayAdGroups[].userInterests": true, "displayAdGroups[].cpcBid": true,
+	"demandGenAdGroups[].name": true, "demandGenAdGroups[].creative": true,
 	"demandGenAdGroups[].videoCreative": true, "demandGenAdGroups[].ads": true,
 	// #518: a group's own demographic brackets, ungated like the campaign-level ones.
 	"demandGenAdGroups[].demographics.ageRanges":        true,

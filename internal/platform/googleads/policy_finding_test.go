@@ -16,7 +16,7 @@ import (
 // policyFindingBody is the shape Google answers adGroupAds:mutate with when it disapproves
 // ad text: a POLICY_FINDING on the second headline under one topic, and the violating text
 // echoed back in trigger — caller copy, which must never reach a message.
-const policyFindingBody = `{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure","errors":[
+const policyFindingBody = `{"error":{"code":400,"status":"INVALID_ARGUMENT","details":[{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure","errors":[
 {"errorCode":{"policyFindingError":"POLICY_FINDING"},
  "message":"The resource has been disapproved since the policy summary includes policy topics of type PROHIBITED.",
  "trigger":{"stringValue":"Register now SECRET-COPY"},
@@ -26,7 +26,7 @@ const policyFindingBody = `{"error":{"code":400,"status":"INVALID_ARGUMENT","det
 // policyViolationBody is the other policy shape: POLICY_ERROR on the long headline, naming the
 // policy in key.policyName and externalPolicyName. The second error is an ordinary field error
 // that must not be read as a policy finding.
-const policyViolationBody = `{"error":{"code":400,"details":[{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure","errors":[
+const policyViolationBody = `{"error":{"code":400,"details":[{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure","errors":[
 {"errorCode":{"policyViolationError":"POLICY_ERROR"},
  "location":{"fieldPathElements":[{"fieldName":"operations","index":0},{"fieldName":"create"},{"fieldName":"ad"},{"fieldName":"responsive_display_ad"},{"fieldName":"long_headline"},{"fieldName":"text"}]},
  "details":{"policyViolationDetails":{"externalPolicyName":"Capitalization","key":{"policyName":"capitalization","violatingText":"SECRET-COPY"}}}},

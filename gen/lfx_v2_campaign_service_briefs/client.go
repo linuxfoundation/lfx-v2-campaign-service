@@ -15,126 +15,170 @@ import (
 
 // Client is the "lfx-v2-campaign-service-briefs" service client.
 type Client struct {
-	CreateBriefEndpoint                    goa.Endpoint
-	FindBriefEndpoint                      goa.Endpoint
-	GetBriefEndpoint                       goa.Endpoint
-	UpdateBriefEndpoint                    goa.Endpoint
-	ApproveBriefEndpoint                   goa.Endpoint
-	DeleteBriefEndpoint                    goa.Endpoint
-	FetchEventURLEndpoint                  goa.Endpoint
-	UploadCreativeAssetEndpoint            goa.Endpoint
-	ListCreativeAssetsEndpoint             goa.Endpoint
-	GetCreativeAssetEndpoint               goa.Endpoint
-	GetAssetPlanEndpoint                   goa.Endpoint
-	DeleteCreativeAssetEndpoint            goa.Endpoint
-	CreateCampaignsEndpoint                goa.Endpoint
-	CreateSendWorkflowEndpoint             goa.Endpoint
-	AdoptCampaignEndpoint                  goa.Endpoint
-	GetCampaignEndpoint                    goa.Endpoint
-	GetCampaignMetricsEndpoint             goa.Endpoint
-	GetCampaignSettingsEndpoint            goa.Endpoint
-	GetBriefMetricsEndpoint                goa.Endpoint
-	GenerateEmailCopyEndpoint              goa.Endpoint
-	UpdateCampaignEndpoint                 goa.Endpoint
-	ToggleCampaignStatusEndpoint           goa.Endpoint
-	UpdateCampaignBudgetEndpoint           goa.Endpoint
-	UpdateCampaignBidEndpoint              goa.Endpoint
-	UpdateCampaignTargetingEndpoint        goa.Endpoint
-	GetCampaignTargetingEndpoint           goa.Endpoint
-	UpdateCampaignScheduleEndpoint         goa.Endpoint
-	ApplyKeywordActionsEndpoint            goa.Endpoint
-	AddNegativeKeywordsEndpoint            goa.Endpoint
-	GetKeywordTargetingEndpoint            goa.Endpoint
-	GetCampaignAdStrengthEndpoint          goa.Endpoint
-	RemoveKeywordTargetingEndpoint         goa.Endpoint
-	AddKeywordTargetingEndpoint            goa.Endpoint
-	ListMetaAdSetsEndpoint                 goa.Endpoint
-	ListMetaAdsEndpoint                    goa.Endpoint
-	ToggleMetaAdSetStatusEndpoint          goa.Endpoint
-	ToggleMetaAdStatusEndpoint             goa.Endpoint
-	ListRedditCampaignEntitiesEndpoint     goa.Endpoint
-	ToggleRedditAdGroupStatusEndpoint      goa.Endpoint
-	ToggleRedditAdStatusEndpoint           goa.Endpoint
-	DeleteCampaignEndpoint                 goa.Endpoint
-	AbandonCampaignEndpoint                goa.Endpoint
-	GetJobEndpoint                         goa.Endpoint
-	StartEmailWizardPlanEndpoint           goa.Endpoint
-	PlanEmailWizardEndpoint                goa.Endpoint
-	GenerateWizardContentEndpoint          goa.Endpoint
-	UpdateWizardSectionsEndpoint           goa.Endpoint
-	CloneWizardEmailEndpoint               goa.Endpoint
-	SetWizardSendListEndpoint              goa.Endpoint
-	ChatWizardTurnEndpoint                 goa.Endpoint
-	GetWizardSessionEndpoint               goa.Endpoint
-	GetEmailConfigurationEndpoint          goa.Endpoint
-	ResolveEmailConfigurationEndpoint      goa.Endpoint
-	ValidateEmailConfigurationEndpoint     goa.Endpoint
-	ApproveEmailConfigurationEndpoint      goa.Endpoint
-	StageEmailConfigurationEndpoint        goa.Endpoint
-	GetCampaignCreativePerformanceEndpoint goa.Endpoint
+	CreateBriefEndpoint                      goa.Endpoint
+	FindBriefEndpoint                        goa.Endpoint
+	GetBriefEndpoint                         goa.Endpoint
+	UpdateBriefEndpoint                      goa.Endpoint
+	ApproveBriefEndpoint                     goa.Endpoint
+	DeleteBriefEndpoint                      goa.Endpoint
+	FetchEventURLEndpoint                    goa.Endpoint
+	UploadCreativeAssetEndpoint              goa.Endpoint
+	ListCreativeAssetsEndpoint               goa.Endpoint
+	GetCreativeAssetEndpoint                 goa.Endpoint
+	GetAssetPlanEndpoint                     goa.Endpoint
+	DeleteCreativeAssetEndpoint              goa.Endpoint
+	CreateCampaignsEndpoint                  goa.Endpoint
+	CreateSendWorkflowEndpoint               goa.Endpoint
+	AdoptCampaignEndpoint                    goa.Endpoint
+	GetCampaignEndpoint                      goa.Endpoint
+	GetCampaignMetricsEndpoint               goa.Endpoint
+	GetCampaignSettingsEndpoint              goa.Endpoint
+	GetBriefMetricsEndpoint                  goa.Endpoint
+	GenerateEmailCopyEndpoint                goa.Endpoint
+	UpdateCampaignEndpoint                   goa.Endpoint
+	ToggleCampaignStatusEndpoint             goa.Endpoint
+	UpdateCampaignBudgetEndpoint             goa.Endpoint
+	UpdateCampaignBidEndpoint                goa.Endpoint
+	UpdateCampaignTargetingEndpoint          goa.Endpoint
+	GetCampaignTargetingEndpoint             goa.Endpoint
+	UpdateCampaignScheduleEndpoint           goa.Endpoint
+	ApplyKeywordActionsEndpoint              goa.Endpoint
+	AddNegativeKeywordsEndpoint              goa.Endpoint
+	GetKeywordTargetingEndpoint              goa.Endpoint
+	GetCampaignAdStrengthEndpoint            goa.Endpoint
+	RemoveKeywordTargetingEndpoint           goa.Endpoint
+	AddKeywordTargetingEndpoint              goa.Endpoint
+	ListMetaAdSetsEndpoint                   goa.Endpoint
+	ListMetaAdsEndpoint                      goa.Endpoint
+	ToggleMetaAdSetStatusEndpoint            goa.Endpoint
+	ToggleMetaAdStatusEndpoint               goa.Endpoint
+	ListRedditCampaignEntitiesEndpoint       goa.Endpoint
+	ToggleRedditAdGroupStatusEndpoint        goa.Endpoint
+	ToggleRedditAdStatusEndpoint             goa.Endpoint
+	ToggleLinkedinCreativeStatusEndpoint     goa.Endpoint
+	AddLinkedinCreativeEndpoint              goa.Endpoint
+	ArchiveLinkedinCampaignEndpoint          goa.Endpoint
+	ChangeRedditAdCreativeEndpoint           goa.Endpoint
+	DeleteCampaignEndpoint                   goa.Endpoint
+	AbandonCampaignEndpoint                  goa.Endpoint
+	GetJobEndpoint                           goa.Endpoint
+	StartEmailWizardPlanEndpoint             goa.Endpoint
+	PlanEmailWizardEndpoint                  goa.Endpoint
+	GenerateWizardContentEndpoint            goa.Endpoint
+	UpdateWizardSectionsEndpoint             goa.Endpoint
+	CloneWizardEmailEndpoint                 goa.Endpoint
+	SetWizardSendListEndpoint                goa.Endpoint
+	ChatWizardTurnEndpoint                   goa.Endpoint
+	GetWizardSessionEndpoint                 goa.Endpoint
+	GetEmailConfigurationEndpoint            goa.Endpoint
+	ResolveEmailConfigurationEndpoint        goa.Endpoint
+	ValidateEmailConfigurationEndpoint       goa.Endpoint
+	ApproveEmailConfigurationEndpoint        goa.Endpoint
+	StageEmailConfigurationEndpoint          goa.Endpoint
+	GetCampaignCreativePerformanceEndpoint   goa.Endpoint
+	GetCampaignSearchTermsEndpoint           goa.Endpoint
+	GetCampaignConversionPerformanceEndpoint goa.Endpoint
+	GetCampaignDailyPerformanceEndpoint      goa.Endpoint
+	GetGoogleBidStrategyEndpoint             goa.Endpoint
+	UpdateGoogleBidStrategyEndpoint          goa.Endpoint
+	ListGoogleAdsEndpoint                    goa.Endpoint
+	ToggleGoogleAdStatusEndpoint             goa.Endpoint
+	GetGoogleLocationsEndpoint               goa.Endpoint
+	UpdateGoogleLocationsEndpoint            goa.Endpoint
+	GetGoogleCampaignAssetsEndpoint          goa.Endpoint
+	UpdateGoogleCampaignAssetsEndpoint       goa.Endpoint
+	GetCampaignConversionsByActionEndpoint   goa.Endpoint
+	GetCampaignResultsByChannelEndpoint      goa.Endpoint
+	GetCampaignAssetResultsEndpoint          goa.Endpoint
+	GetCampaignPlacementsEndpoint            goa.Endpoint
+	GetGoogleCampaignNegativesEndpoint       goa.Endpoint
+	RemoveGoogleNegativeKeywordsEndpoint     goa.Endpoint
+	ChangeGoogleSharedNegativeListsEndpoint  goa.Endpoint
 }
 
 // NewClient initializes a "lfx-v2-campaign-service-briefs" service client
 // given the endpoints.
-func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance goa.Endpoint) *Client {
+func NewClient(createBrief, findBrief, getBrief, updateBrief, approveBrief, deleteBrief, fetchEventURL, uploadCreativeAsset, listCreativeAssets, getCreativeAsset, getAssetPlan, deleteCreativeAsset, createCampaigns, createSendWorkflow, adoptCampaign, getCampaign, getCampaignMetrics, getCampaignSettings, getBriefMetrics, generateEmailCopy, updateCampaign, toggleCampaignStatus, updateCampaignBudget, updateCampaignBid, updateCampaignTargeting, getCampaignTargeting, updateCampaignSchedule, applyKeywordActions, addNegativeKeywords, getKeywordTargeting, getCampaignAdStrength, removeKeywordTargeting, addKeywordTargeting, listMetaAdSets, listMetaAds, toggleMetaAdSetStatus, toggleMetaAdStatus, listRedditCampaignEntities, toggleRedditAdGroupStatus, toggleRedditAdStatus, toggleLinkedinCreativeStatus, addLinkedinCreative, archiveLinkedinCampaign, changeRedditAdCreative, deleteCampaign, abandonCampaign, getJob, startEmailWizardPlan, planEmailWizard, generateWizardContent, updateWizardSections, cloneWizardEmail, setWizardSendList, chatWizardTurn, getWizardSession, getEmailConfiguration, resolveEmailConfiguration, validateEmailConfiguration, approveEmailConfiguration, stageEmailConfiguration, getCampaignCreativePerformance, getCampaignSearchTerms, getCampaignConversionPerformance, getCampaignDailyPerformance, getGoogleBidStrategy, updateGoogleBidStrategy, listGoogleAds, toggleGoogleAdStatus, getGoogleLocations, updateGoogleLocations, getGoogleCampaignAssets, updateGoogleCampaignAssets, getCampaignConversionsByAction, getCampaignResultsByChannel, getCampaignAssetResults, getCampaignPlacements, getGoogleCampaignNegatives, removeGoogleNegativeKeywords, changeGoogleSharedNegativeLists goa.Endpoint) *Client {
 	return &Client{
-		CreateBriefEndpoint:                    createBrief,
-		FindBriefEndpoint:                      findBrief,
-		GetBriefEndpoint:                       getBrief,
-		UpdateBriefEndpoint:                    updateBrief,
-		ApproveBriefEndpoint:                   approveBrief,
-		DeleteBriefEndpoint:                    deleteBrief,
-		FetchEventURLEndpoint:                  fetchEventURL,
-		UploadCreativeAssetEndpoint:            uploadCreativeAsset,
-		ListCreativeAssetsEndpoint:             listCreativeAssets,
-		GetCreativeAssetEndpoint:               getCreativeAsset,
-		GetAssetPlanEndpoint:                   getAssetPlan,
-		DeleteCreativeAssetEndpoint:            deleteCreativeAsset,
-		CreateCampaignsEndpoint:                createCampaigns,
-		CreateSendWorkflowEndpoint:             createSendWorkflow,
-		AdoptCampaignEndpoint:                  adoptCampaign,
-		GetCampaignEndpoint:                    getCampaign,
-		GetCampaignMetricsEndpoint:             getCampaignMetrics,
-		GetCampaignSettingsEndpoint:            getCampaignSettings,
-		GetBriefMetricsEndpoint:                getBriefMetrics,
-		GenerateEmailCopyEndpoint:              generateEmailCopy,
-		UpdateCampaignEndpoint:                 updateCampaign,
-		ToggleCampaignStatusEndpoint:           toggleCampaignStatus,
-		UpdateCampaignBudgetEndpoint:           updateCampaignBudget,
-		UpdateCampaignBidEndpoint:              updateCampaignBid,
-		UpdateCampaignTargetingEndpoint:        updateCampaignTargeting,
-		GetCampaignTargetingEndpoint:           getCampaignTargeting,
-		UpdateCampaignScheduleEndpoint:         updateCampaignSchedule,
-		ApplyKeywordActionsEndpoint:            applyKeywordActions,
-		AddNegativeKeywordsEndpoint:            addNegativeKeywords,
-		GetKeywordTargetingEndpoint:            getKeywordTargeting,
-		GetCampaignAdStrengthEndpoint:          getCampaignAdStrength,
-		RemoveKeywordTargetingEndpoint:         removeKeywordTargeting,
-		AddKeywordTargetingEndpoint:            addKeywordTargeting,
-		ListMetaAdSetsEndpoint:                 listMetaAdSets,
-		ListMetaAdsEndpoint:                    listMetaAds,
-		ToggleMetaAdSetStatusEndpoint:          toggleMetaAdSetStatus,
-		ToggleMetaAdStatusEndpoint:             toggleMetaAdStatus,
-		ListRedditCampaignEntitiesEndpoint:     listRedditCampaignEntities,
-		ToggleRedditAdGroupStatusEndpoint:      toggleRedditAdGroupStatus,
-		ToggleRedditAdStatusEndpoint:           toggleRedditAdStatus,
-		DeleteCampaignEndpoint:                 deleteCampaign,
-		AbandonCampaignEndpoint:                abandonCampaign,
-		GetJobEndpoint:                         getJob,
-		StartEmailWizardPlanEndpoint:           startEmailWizardPlan,
-		PlanEmailWizardEndpoint:                planEmailWizard,
-		GenerateWizardContentEndpoint:          generateWizardContent,
-		UpdateWizardSectionsEndpoint:           updateWizardSections,
-		CloneWizardEmailEndpoint:               cloneWizardEmail,
-		SetWizardSendListEndpoint:              setWizardSendList,
-		ChatWizardTurnEndpoint:                 chatWizardTurn,
-		GetWizardSessionEndpoint:               getWizardSession,
-		GetEmailConfigurationEndpoint:          getEmailConfiguration,
-		ResolveEmailConfigurationEndpoint:      resolveEmailConfiguration,
-		ValidateEmailConfigurationEndpoint:     validateEmailConfiguration,
-		ApproveEmailConfigurationEndpoint:      approveEmailConfiguration,
-		StageEmailConfigurationEndpoint:        stageEmailConfiguration,
-		GetCampaignCreativePerformanceEndpoint: getCampaignCreativePerformance,
+		CreateBriefEndpoint:                      createBrief,
+		FindBriefEndpoint:                        findBrief,
+		GetBriefEndpoint:                         getBrief,
+		UpdateBriefEndpoint:                      updateBrief,
+		ApproveBriefEndpoint:                     approveBrief,
+		DeleteBriefEndpoint:                      deleteBrief,
+		FetchEventURLEndpoint:                    fetchEventURL,
+		UploadCreativeAssetEndpoint:              uploadCreativeAsset,
+		ListCreativeAssetsEndpoint:               listCreativeAssets,
+		GetCreativeAssetEndpoint:                 getCreativeAsset,
+		GetAssetPlanEndpoint:                     getAssetPlan,
+		DeleteCreativeAssetEndpoint:              deleteCreativeAsset,
+		CreateCampaignsEndpoint:                  createCampaigns,
+		CreateSendWorkflowEndpoint:               createSendWorkflow,
+		AdoptCampaignEndpoint:                    adoptCampaign,
+		GetCampaignEndpoint:                      getCampaign,
+		GetCampaignMetricsEndpoint:               getCampaignMetrics,
+		GetCampaignSettingsEndpoint:              getCampaignSettings,
+		GetBriefMetricsEndpoint:                  getBriefMetrics,
+		GenerateEmailCopyEndpoint:                generateEmailCopy,
+		UpdateCampaignEndpoint:                   updateCampaign,
+		ToggleCampaignStatusEndpoint:             toggleCampaignStatus,
+		UpdateCampaignBudgetEndpoint:             updateCampaignBudget,
+		UpdateCampaignBidEndpoint:                updateCampaignBid,
+		UpdateCampaignTargetingEndpoint:          updateCampaignTargeting,
+		GetCampaignTargetingEndpoint:             getCampaignTargeting,
+		UpdateCampaignScheduleEndpoint:           updateCampaignSchedule,
+		ApplyKeywordActionsEndpoint:              applyKeywordActions,
+		AddNegativeKeywordsEndpoint:              addNegativeKeywords,
+		GetKeywordTargetingEndpoint:              getKeywordTargeting,
+		GetCampaignAdStrengthEndpoint:            getCampaignAdStrength,
+		RemoveKeywordTargetingEndpoint:           removeKeywordTargeting,
+		AddKeywordTargetingEndpoint:              addKeywordTargeting,
+		ListMetaAdSetsEndpoint:                   listMetaAdSets,
+		ListMetaAdsEndpoint:                      listMetaAds,
+		ToggleMetaAdSetStatusEndpoint:            toggleMetaAdSetStatus,
+		ToggleMetaAdStatusEndpoint:               toggleMetaAdStatus,
+		ListRedditCampaignEntitiesEndpoint:       listRedditCampaignEntities,
+		ToggleRedditAdGroupStatusEndpoint:        toggleRedditAdGroupStatus,
+		ToggleRedditAdStatusEndpoint:             toggleRedditAdStatus,
+		ToggleLinkedinCreativeStatusEndpoint:     toggleLinkedinCreativeStatus,
+		AddLinkedinCreativeEndpoint:              addLinkedinCreative,
+		ArchiveLinkedinCampaignEndpoint:          archiveLinkedinCampaign,
+		ChangeRedditAdCreativeEndpoint:           changeRedditAdCreative,
+		DeleteCampaignEndpoint:                   deleteCampaign,
+		AbandonCampaignEndpoint:                  abandonCampaign,
+		GetJobEndpoint:                           getJob,
+		StartEmailWizardPlanEndpoint:             startEmailWizardPlan,
+		PlanEmailWizardEndpoint:                  planEmailWizard,
+		GenerateWizardContentEndpoint:            generateWizardContent,
+		UpdateWizardSectionsEndpoint:             updateWizardSections,
+		CloneWizardEmailEndpoint:                 cloneWizardEmail,
+		SetWizardSendListEndpoint:                setWizardSendList,
+		ChatWizardTurnEndpoint:                   chatWizardTurn,
+		GetWizardSessionEndpoint:                 getWizardSession,
+		GetEmailConfigurationEndpoint:            getEmailConfiguration,
+		ResolveEmailConfigurationEndpoint:        resolveEmailConfiguration,
+		ValidateEmailConfigurationEndpoint:       validateEmailConfiguration,
+		ApproveEmailConfigurationEndpoint:        approveEmailConfiguration,
+		StageEmailConfigurationEndpoint:          stageEmailConfiguration,
+		GetCampaignCreativePerformanceEndpoint:   getCampaignCreativePerformance,
+		GetCampaignSearchTermsEndpoint:           getCampaignSearchTerms,
+		GetCampaignConversionPerformanceEndpoint: getCampaignConversionPerformance,
+		GetCampaignDailyPerformanceEndpoint:      getCampaignDailyPerformance,
+		GetGoogleBidStrategyEndpoint:             getGoogleBidStrategy,
+		UpdateGoogleBidStrategyEndpoint:          updateGoogleBidStrategy,
+		ListGoogleAdsEndpoint:                    listGoogleAds,
+		ToggleGoogleAdStatusEndpoint:             toggleGoogleAdStatus,
+		GetGoogleLocationsEndpoint:               getGoogleLocations,
+		UpdateGoogleLocationsEndpoint:            updateGoogleLocations,
+		GetGoogleCampaignAssetsEndpoint:          getGoogleCampaignAssets,
+		UpdateGoogleCampaignAssetsEndpoint:       updateGoogleCampaignAssets,
+		GetCampaignConversionsByActionEndpoint:   getCampaignConversionsByAction,
+		GetCampaignResultsByChannelEndpoint:      getCampaignResultsByChannel,
+		GetCampaignAssetResultsEndpoint:          getCampaignAssetResults,
+		GetCampaignPlacementsEndpoint:            getCampaignPlacements,
+		GetGoogleCampaignNegativesEndpoint:       getGoogleCampaignNegatives,
+		RemoveGoogleNegativeKeywordsEndpoint:     removeGoogleNegativeKeywords,
+		ChangeGoogleSharedNegativeListsEndpoint:  changeGoogleSharedNegativeLists,
 	}
 }
 
@@ -980,6 +1024,94 @@ func (c *Client) ToggleRedditAdStatus(ctx context.Context, p *ToggleRedditAdStat
 	return ires.(*RedditEntityStatusChange), nil
 }
 
+// ToggleLinkedinCreativeStatus calls the "toggle-linkedin-creative-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// ToggleLinkedinCreativeStatus may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) ToggleLinkedinCreativeStatus(ctx context.Context, p *ToggleLinkedinCreativeStatusPayload) (res *LinkedinCreativeStatusChange, err error) {
+	var ires any
+	ires, err = c.ToggleLinkedinCreativeStatusEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LinkedinCreativeStatusChange), nil
+}
+
+// AddLinkedinCreative calls the "add-linkedin-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// AddLinkedinCreative may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) AddLinkedinCreative(ctx context.Context, p *AddLinkedinCreativePayload) (res *LinkedinCreativeAdd, err error) {
+	var ires any
+	ires, err = c.AddLinkedinCreativeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LinkedinCreativeAdd), nil
+}
+
+// ArchiveLinkedinCampaign calls the "archive-linkedin-campaign" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+// ArchiveLinkedinCampaign may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) ArchiveLinkedinCampaign(ctx context.Context, p *ArchiveLinkedinCampaignPayload) (res *LinkedinCampaignArchive, err error) {
+	var ires any
+	ires, err = c.ArchiveLinkedinCampaignEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*LinkedinCampaignArchive), nil
+}
+
+// ChangeRedditAdCreative calls the "change-reddit-ad-creative" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// ChangeRedditAdCreative may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) ChangeRedditAdCreative(ctx context.Context, p *ChangeRedditAdCreativePayload) (res *RedditAdCreativeChange, err error) {
+	var ires any
+	ires, err = c.ChangeRedditAdCreativeEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*RedditAdCreativeChange), nil
+}
+
 // DeleteCampaign calls the "delete-campaign" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
 // DeleteCampaign may return the following errors:
@@ -1319,4 +1451,370 @@ func (c *Client) GetCampaignCreativePerformance(ctx context.Context, p *GetCampa
 		return
 	}
 	return ires.(*CampaignCreativePerformance), nil
+}
+
+// GetCampaignSearchTerms calls the "get-campaign-search-terms" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetCampaignSearchTerms may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignSearchTerms(ctx context.Context, p *GetCampaignSearchTermsPayload) (res *CampaignSearchTerms, err error) {
+	var ires any
+	ires, err = c.GetCampaignSearchTermsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignSearchTerms), nil
+}
+
+// GetCampaignConversionPerformance calls the
+// "get-campaign-conversion-performance" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetCampaignConversionPerformance may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignConversionPerformance(ctx context.Context, p *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error) {
+	var ires any
+	ires, err = c.GetCampaignConversionPerformanceEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignConversionPerformance), nil
+}
+
+// GetCampaignDailyPerformance calls the "get-campaign-daily-performance"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// GetCampaignDailyPerformance may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignDailyPerformance(ctx context.Context, p *GetCampaignDailyPerformancePayload) (res *CampaignDailyPerformance, err error) {
+	var ires any
+	ires, err = c.GetCampaignDailyPerformanceEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignDailyPerformance), nil
+}
+
+// GetGoogleBidStrategy calls the "get-google-bid-strategy" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetGoogleBidStrategy may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleBidStrategy(ctx context.Context, p *GetGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error) {
+	var ires any
+	ires, err = c.GetGoogleBidStrategyEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleBidStrategy), nil
+}
+
+// UpdateGoogleBidStrategy calls the "update-google-bid-strategy" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+// UpdateGoogleBidStrategy may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) UpdateGoogleBidStrategy(ctx context.Context, p *UpdateGoogleBidStrategyPayload) (res *GoogleBidStrategy, err error) {
+	var ires any
+	ires, err = c.UpdateGoogleBidStrategyEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleBidStrategy), nil
+}
+
+// ListGoogleAds calls the "list-google-ads" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// ListGoogleAds may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) ListGoogleAds(ctx context.Context, p *ListGoogleAdsPayload) (res *GoogleCampaignAds, err error) {
+	var ires any
+	ires, err = c.ListGoogleAdsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleCampaignAds), nil
+}
+
+// ToggleGoogleAdStatus calls the "toggle-google-ad-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// ToggleGoogleAdStatus may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "PreconditionFailed" (type *PreconditionFailedError): ETag mismatch
+//   - "PreconditionRequired" (type *PreconditionRequiredError): If-Match header required
+//   - error: internal error
+func (c *Client) ToggleGoogleAdStatus(ctx context.Context, p *ToggleGoogleAdStatusPayload) (res *GoogleAdStatusChange, err error) {
+	var ires any
+	ires, err = c.ToggleGoogleAdStatusEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleAdStatusChange), nil
+}
+
+// GetGoogleLocations calls the "get-google-locations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetGoogleLocations may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleLocations(ctx context.Context, p *GetGoogleLocationsPayload) (res *GoogleLocations, err error) {
+	var ires any
+	ires, err = c.GetGoogleLocationsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleLocations), nil
+}
+
+// UpdateGoogleLocations calls the "update-google-locations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// UpdateGoogleLocations may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) UpdateGoogleLocations(ctx context.Context, p *UpdateGoogleLocationsPayload) (res *GoogleLocations, err error) {
+	var ires any
+	ires, err = c.UpdateGoogleLocationsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleLocations), nil
+}
+
+// GetGoogleCampaignAssets calls the "get-google-campaign-assets" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+// GetGoogleCampaignAssets may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleCampaignAssets(ctx context.Context, p *GetGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error) {
+	var ires any
+	ires, err = c.GetGoogleCampaignAssetsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleCampaignAssets), nil
+}
+
+// UpdateGoogleCampaignAssets calls the "update-google-campaign-assets"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// UpdateGoogleCampaignAssets may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) UpdateGoogleCampaignAssets(ctx context.Context, p *UpdateGoogleCampaignAssetsPayload) (res *GoogleCampaignAssets, err error) {
+	var ires any
+	ires, err = c.UpdateGoogleCampaignAssetsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleCampaignAssets), nil
+}
+
+// GetCampaignConversionsByAction calls the
+// "get-campaign-conversions-by-action" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetCampaignConversionsByAction may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignConversionsByAction(ctx context.Context, p *GetCampaignConversionsByActionPayload) (res *CampaignConversionsByAction, err error) {
+	var ires any
+	ires, err = c.GetCampaignConversionsByActionEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignConversionsByAction), nil
+}
+
+// GetCampaignResultsByChannel calls the "get-campaign-results-by-channel"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// GetCampaignResultsByChannel may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignResultsByChannel(ctx context.Context, p *GetCampaignResultsByChannelPayload) (res *CampaignResultsByChannel, err error) {
+	var ires any
+	ires, err = c.GetCampaignResultsByChannelEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignResultsByChannel), nil
+}
+
+// GetCampaignAssetResults calls the "get-campaign-asset-results" endpoint of
+// the "lfx-v2-campaign-service-briefs" service.
+// GetCampaignAssetResults may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignAssetResults(ctx context.Context, p *GetCampaignAssetResultsPayload) (res *CampaignAssetResults, err error) {
+	var ires any
+	ires, err = c.GetCampaignAssetResultsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignAssetResults), nil
+}
+
+// GetCampaignPlacements calls the "get-campaign-placements" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// GetCampaignPlacements may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetCampaignPlacements(ctx context.Context, p *GetCampaignPlacementsPayload) (res *CampaignPlacements, err error) {
+	var ires any
+	ires, err = c.GetCampaignPlacementsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*CampaignPlacements), nil
+}
+
+// GetGoogleCampaignNegatives calls the "get-google-campaign-negatives"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// GetGoogleCampaignNegatives may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) GetGoogleCampaignNegatives(ctx context.Context, p *GetGoogleCampaignNegativesPayload) (res *GoogleCampaignNegatives, err error) {
+	var ires any
+	ires, err = c.GetGoogleCampaignNegativesEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleCampaignNegatives), nil
+}
+
+// RemoveGoogleNegativeKeywords calls the "remove-google-negative-keywords"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+// RemoveGoogleNegativeKeywords may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - error: internal error
+func (c *Client) RemoveGoogleNegativeKeywords(ctx context.Context, p *RemoveGoogleNegativeKeywordsPayload) (res *GoogleNegativeKeywordRemovals, err error) {
+	var ires any
+	ires, err = c.RemoveGoogleNegativeKeywordsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleNegativeKeywordRemovals), nil
+}
+
+// ChangeGoogleSharedNegativeLists calls the
+// "change-google-shared-negative-lists" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+// ChangeGoogleSharedNegativeLists may return the following errors:
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "Conflict" (type *ConflictError): Conflict
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "Forbidden" (type *ForbiddenError): The caller lacks global_marketing_ops
+//   - error: internal error
+func (c *Client) ChangeGoogleSharedNegativeLists(ctx context.Context, p *ChangeGoogleSharedNegativeListsPayload) (res *GoogleSharedNegativeListChanges, err error) {
+	var ires any
+	ires, err = c.ChangeGoogleSharedNegativeListsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*GoogleSharedNegativeListChanges), nil
 }

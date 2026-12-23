@@ -493,6 +493,19 @@ in Campaign Manager. Pinned by `group_capped_test.go` (including
 `TestCreateCampaign_InterleavedCreatesCannotWidenUnderACappedCampaign`) and
 `TestCreateCampaign_LifetimeBudgetWithDailyCap` (no `end`; an uncapped lifetime keeps it).
 
+**A create may choose an existing campaign group (#1066).** `CampaignInput.CampaignGroupID`
+(`campaign_groups.go`) replaces `findOrCreateCampaignGroup`: `checkChosenCampaignGroup` reads the
+group before anything is created and refuses (`ErrCampaignGroupUnusable`, a PreflightRefusal) one
+LinkedIn reports missing, one whose `account` is absent or another account's, one not ACTIVE,
+PAUSED or DRAFT, and one starting after the campaign. `eventGroupLocks` is then keyed on the
+group's own name, and the group is a reused one: `ensureCampaignGroupCoversEnd` and the
+`group_capped.go` guards apply unchanged. A chosen group carries no brief id, so the campaign name
+gets `" | " + briefShortID` instead (no brief id: refused before any request), and another brief's
+campaign there is never found by name. `ListCampaignGroups` is the picker read; a page with no
+`metadata` block fails it. The role gate counts every `campaignGroupId` spelling
+(`anyKeyOccurrenceSet`), so a second key holding null cannot hide one. Pinned by
+`campaign_groups_test.go` and `create_marketing_ops_linkedin_test.go`.
+
 **An uncapped lifetime budget on a fixed schedule has a per-day floor (#633).** LinkedIn spreads
 the total over the flight and needs $10 a day, so `ValidateFixedScheduleLifetime(total, startMs,
 endMs)` (`budget_flight.go`) refuses a total under max($100, $10 × days) at wire precision. Days
@@ -921,7 +934,14 @@ so `AccountCampaignRow.Spend` and the budgets share one currency on any account.
 `oneClickLeads` and `oneClickLeadFormOpens` (#820) into `AccountCampaignRow.Leads` /
 `LeadFormOpens`, nil when the element omits them, reports a negative, or the campaign had no
 activity; the single-campaign metrics read projects the same two and publishes each total only
-when every element carried it (`leadCounter`). It also
+when every element carried it (`leadCounter`). Since #931 it also projects `videoViews`,
+`videoCompletions`, `landingPageClicks`, `totalEngagements`, `documentFirstQuartileCompletions` and
+`documentCompletions` (13 fields in all, within the finder's 20-metric limit) into
+`AccountCampaignRow.Engagement` (`model.LinkedInEngagement`), each read by `wholeCount`, which matches the number's text
+(digits, optionally `.0…`), so no float rounding can make a fraction a count: nil when
+the element omits it or reports a null, a negative, a fraction, an exponent or a non-number, so an odd value
+costs only that count, never the read. The per-creative read (`creative_performance.go`) shares
+the field list and the decode. It also
 projects `pivotValues` by name: at LinkedIn-Version 202611 the finder returns only projected
 fields, and without it every row arrived with no campaign URN and the whole read failed to decode
 (prod v1.0.38, #580).
@@ -945,6 +965,28 @@ counts as spent (LinkedIn stops a lifetime budget a little short of its total, f
 $999.70 of $1,000), and a spent total gives unknown pacing rather than 0% underspending. The read
 is best-effort: a failure is logged and leaves the field nil, and the rules fall back to the whole
 total.
+
+**Reach (#931, off).** `reach.go`'s `FillAccountReach` (pivot=CAMPAIGN, filtered by the account)
+and `FillCreativeReach` (pivot=CREATIVE, filtered by the campaign and the account) each make ONE
+more Ad Analytics call projecting `approximateMemberReach,pivotValues` over the rows' own window,
+and set `Engagement.Reach` and `Frequency` (impressions / reach, nil when reach is 0) through
+`LinkedInEngagement.SetReach`. The dispatcher calls them only when `LINKEDIN_ADS_REACH_ENABLED` is
+exactly `"true"`, and the creative read calls it last, after the currency. The call has its own
+5-second timeout (`sideReadTimeout`) inside the caller's deadline, so a slow answer delays only reach.
+No call is made for a window over LinkedIn's documented 92-day reach limit. A
+response that repeats a key, offers a next page, reaches the 15,000-element ceiling, or has an
+element naming other than one pivot value of the read's type, or one twice, is refused whole.
+Best-effort like the spend before the window: a failure or refusal is logged and leaves reach and
+frequency nil; an element with an absent, null, negative or fractional reach leaves that row's nil.
+The call and its checks are `side_read.go`'s `readSideCounts` / `decodeSideCounts`, shared with the member counts.
+
+**Member counts (#1008, off).** `member_counts.go`'s `FillAccountMemberCounts` and
+`FillCreativeMemberCounts` read `memberFollows` and `memberProfileClicks` (202610, some ad types
+only) in ONE more side read each, on reach's pivots, filters, window, timeout and refusal rules
+(no 92-day limit), and set `Engagement.MemberFollows` and `MemberProfileClicks`. Their own call,
+not the main projection, because one field LinkedIn rejects fails a whole Ad Analytics read. The
+dispatcher calls them only when `LINKEDIN_ADS_MEMBER_METRICS_ENABLED` is exactly `"true"`. A
+failure leaves both nil; a value that is not a measured count leaves that row's nil, never 0.
 
 **Creative counts (#693, off).** `monitor_creatives.go`'s `FillCreativeCounts` sets
 `AccountCampaignRow.CreativeCount` on the ACTIVE, trustworthily read rows from the creatives finder
@@ -1461,7 +1503,8 @@ until it expires. The offset parameters are LinkedIn's documented ones but not v
 `SearchTargetingEntities` runs LinkedIn's typeahead finder, `GET adTargetingEntities?q=typeahead&facet=urn%3Ali%3AadTargetingFacet%3A<key>&query=<text>&queryVersion=QUERY_USES_URNS`
 (Ad Targeting › Find Entities by Typeahead; locale left at LinkedIn's en_US default), for the
 `GET .../linkedin-ads/targeting-entities` picker. `typeaheadFacets` serves `skills`, `groups`,
-`titles`, `interests`, `industries` and `employers`, each with its pattern taken from
+`titles`, `interests`, `industries` and `employers`, and the search-gated facets of #1015
+(whatever their deployment gate: the search is a read), each with its pattern taken from
 `targetingFacets` (so a URN offered is one `ValidateTargeting` accepts), plus `locations` with
 `geoURNRE` for `geoTargets`. `NormalizeTypeaheadQuery` (trim, then `MinTypeaheadQueryLen` = 2
 to `MaxTypeaheadQueryLen` = 100 runes, valid UTF-8, no control characters) is the one query check,
@@ -1476,6 +1519,49 @@ error never carries the search text (`scrubQuery`): the `*url.Error`'s URL is cu
 path, and because `doRequest` wraps a pre-send dial failure (DNS, connection refused) with
 `fmt.Errorf("%w")`, which has already copied the full URL into its message, the returned error's
 message is rebuilt with that URL cut too, while it still unwraps to the original chain.
+
+## Audience forecast (`audience_forecast.go`, #985)
+
+`AudienceCount` runs LinkedIn's Audience Counts finder,
+`GET audienceCounts?q=targetingCriteriaV2&targetingCriteria=(include:(and:List(...)),exclude:(or:(...)))`,
+for `POST .../linkedin-ads/audience-forecast`. The criteria are the create's:
+`ForecastTargetingCriteria` calls `customTargetingCriteria` (geo clause first under the location
+facet, the caller's clauses, the employer exclusions merged into `exclude.employers`), adding
+`{interfaceLocales: [UpdateLocale]}` when no clause names `interfaceLocales`, as
+`PrepareTargetingUpdate` does: a create sends the campaign locale en_US instead, and
+`audienceCounts` takes no locale, so without it the count would cover every interface language.
+That runs after the dispatcher's create pre-flight (`linkedinTargeting`, `ValidateLocationFacet`)
+and `ValidateForecastGeoURNs` (`geoURNRE`, 1 to 100, repeats dropped, as the targeting update). `restliValue`
+renders the map in Rest.li 2.0 syntax with every key and value through `restliEncode`, keys
+sorted, and `targetingCriteria` joins `preEncodedParams`; the output matches LinkedIn's encoded
+sample byte for byte. LinkedIn answers `total: 0` under 300 members (`MinAudienceSize`), so
+`parseAudienceCount` reports a 0 as `BelowMinimum`, never as a count; a body with no elements or a
+total that is not a whole non-negative number (`wholeCount`), or a repeated key
+(`identityjson.Check`), is an error. Sent with `withSendOnce`, as the typeahead is.
+
+`doRequest` tunnels any GET whose query string is over `maxQueryStringBytes` (4000), which
+LinkedIn would refuse with 414 past 4 KB: 100 geos and 100 skills already pass it. The request is
+LinkedIn's documented query tunnel, a POST with `X-HTTP-Method-Override: GET`, content type
+`application/x-www-form-urlencoded` and the unchanged query string as its body. It is still a GET
+for retries (send-once callers stay send-once) and error messages.
+
+## Suggested bid (`bid_pricing.go`, #1005)
+
+`BidPricing` runs LinkedIn's Ad Budget Pricing finder, `GET adBudgetPricing?q=criteriaV2`, for the
+audience forecast's `bid_pricing`, on the create's ad account and with the forecast's own criteria
+(`ForecastTargetingCriteria`). `PrepareBidPricing` decides the rest with the create's code:
+`NormalizeFormat`, the text format's manual-only rule (`errTextNeedsManualBid`, shared with
+`CreateCampaign`), `campaignTypeFor` and `createBidding`, the create's bidding decision extracted
+from `CreateCampaign` (document objective, engagement, brand awareness, `campaignBiddingFor`,
+`withTargetCost`), whose plan gives `bidType` (the costType), `objectiveType` and
+`optimizationTargetType`. A manual price uses `pricingManualBid` as a stand-in bid: only the plan's
+enums are read. A lead generation price refuses the formats `ValidateLeadGen` refuses
+(`leadGenFormatError`, shared), without requiring the form. `matchType` is `EXACT` and `currency` `USD`. A daily budget follows
+`ValidateBudgetAmount`'s daily rules and is sent as `dailyBudget=(amount:…,currencyCode:USD)`
+(`dailyBudget` joins `preEncodedParams`). `parseBidPricing` needs exactly one element and reads its
+`suggestedBid`, `bidLimits` and `dailyBudgetLimits`: an amount LinkedIn leaves out stays nil, a
+present one must be a decimal string with a known ISO-4217 code (`golang.org/x/text/currency`), and a body with no elements, no
+amounts or a repeated key is an error. Sent with `withSendOnce`.
 
 ## Targeting entity names (`targeting_entity_names.go`, #887)
 
@@ -1595,6 +1681,84 @@ runs it before the campaign group. A campaign reused by name keeps its settings,
 gets a warning step. `GetCampaignSettings` reads both into `CampaignSettings`, nil when not
 reported. Neither has been sent as `true` to a live account.
 
+## Creative rotation (`creative_rotation.go`, #963)
+
+`CampaignInput.CreativeSelection` is `OPTIMIZED`, `ROUND_ROBIN` or `""` (not chosen).
+`createSponsoredCampaign` writes it with `applyCreativeSelection` only when chosen, so the zero
+value is the body every create sent before. `ValidateCreativeSelection` refuses any other value,
+and `CreateCampaign` runs it before the campaign group. LinkedIn refuses OPTIMIZED only on
+SPONSORED_INMAILS and Connected TV campaigns, which this client never creates. A campaign reused
+by name keeps its rotation, and the result gets a warning step.
+
+## Brand awareness (`brand_awareness.go`, #983)
+
+`CampaignInput.Objective` `ObjectiveBrandAwareness` with `AwarenessGoal` `reach` or `impressions`
+creates `BRAND_AWARENESS` / `MAX_REACH` or `MAX_IMPRESSION` (singular, as LinkedIn's API enum tables
+spell it), costType CPM, no unitCost, name segment `Awareness`. `ValidateBrandAwareness` refuses a
+missing goal, carousel reach, text, document, boost, a manual bid and a target cost before the
+campaign group; a goal with another objective is refused too. The name-reuse lookup reuses a
+same-name campaign only when it reports `BRAND_AWARENESS` and exactly the requested goal. Not yet
+live-verified (probe on #983).
+
+## Video views (`video_views.go`, #1000)
+
+`CampaignInput.Objective` `ObjectiveVideoView` creates `VIDEO_VIEW` (singular, as LinkedIn's
+allowable combinations page and create example spell it) / `MAX_VIDEO_VIEW`, costType `CPV`, no
+unitCost, name segment `Video Views`, for a video create only. `ValidateVideoViews` refuses any
+other create, a manual bid and a target cost before the campaign group. The name-reuse lookup
+reuses a same-name campaign only when it reports `VIDEO_VIEW` and `MAX_VIDEO_VIEW`. Not yet
+live-verified (probe on #1000).
+
+## Bidding options and allowable combinations (`bid_options.go`, #1014)
+
+`withManualCostType` turns a manual Website visits or Website conversions plan into costType `CPM`
+(`CampaignInput.ManualCostType`). `withCostCap` turns an automatic plan into cost cap bidding: the
+`CAP_COST_AND_MAXIMIZE_*` target `costCapTarget` picks for its objective, costType `CPM`, unitCost =
+`CampaignInput.CostCap` at whole cents (`ValidateCostCap`). `checkBiddingCombination` then refuses
+every plan whose objectiveType and optimizationTargetType LinkedIn's "Ad Budget Type Allowable
+Combinations" does not allow (`allowedTargets`, plus the `MAX_REACH` pairings this service already
+sends), and a manual, target cost or cost cap plan without a unitCost above zero, before any POST.
+The name-reuse lookup takes the plan's costType: a cost cap create reuses only a campaign reporting
+the same `CAP_COST_AND_*` target and objectiveType, and no other create reuses a cost cap campaign;
+a manual CPM create reuses only a campaign reporting costType `CPM` and a manual target, and a
+manual CPC create never one reporting `CPM`. Not yet
+live-verified (probe on #1014).
+
+## Extra targeting facets (`targeting_criteria.go`, #975)
+
+`ageRanges`, `genders` and `yearsOfExperienceRanges` are `createOnly` entries of `targetingFacets`,
+each a fixed value set (`ageRangeValues`, `genderValues`, `yearsOfExperienceValues`, 1 to 12).
+`ageRanges` and `genders` are include-only (LinkedIn's "Special Note"); `yearsOfExperienceRanges`
+takes at most two values (a lower and an optional upper limit). `ValidateTargeting` (a create)
+accepts them; `PrepareTargetingUpdate` calls `validateTargeting` with `facetScope.create` false, so
+the update lever refuses them as unknown facets and lists only the other facets, as before. The
+deployment gate is in `internal/dispatch`.
+
+## Search-based targeting facets (`targeting_criteria.go`, #1015)
+
+`schools`, `degrees`, `fieldsOfStudy`, `titlesPast`, `employersPast` and `followedCompanies` are
+`searchGated` entries of `targetingFacets` (schools, past employers and followed companies take
+`urn:li:organization:<id>`; degrees `urn:li:degree:<id>`; fields of study
+`urn:li:fieldOfStudy:<id>`; past titles `urn:li:title:<id>`), none include-only. `validateTargeting`
+takes a `facetScope{create, search}`: `ValidateTargeting` accepts every facet (`allFacets`),
+`ValidateCreateTargeting` takes both gates, and `PrepareTargetingUpdate` fails closed on them; the
+dispatcher calls `PrepareGatedTargetingUpdate` with its gate, and the returned `TargetingUpdate`
+records it (`SearchFacets`) so `UpdateCampaignTargeting`'s re-check accepts what was prepared. Out
+of scope, a gated facet is an unknown facet and the accepted list does not offer it.
+`SearchTargetingFacetsUsed` / `SearchTargetingFacetKeys` name them for the gate. Included
+`titlesPast` and `employersPast` follow the `titles` and `employers` combination rules.
+
+## List-based targeting facets (`targeting_criteria.go`, `targeting_entity_lists.go`, #1047)
+
+`memberBehaviors` (`urn:li:memberBehavior:<id>`), `buyerGroups`
+(`urn:li:standardizedProductCategory:<id>`), `companyCategory` (`urn:li:organizationRankingList:<id>`)
+and `growthRate` (LinkedIn's five ranges, an enum) are `listGated` entries of `targetingFacets`, none
+include-only, gated exactly like the search-gated ones: `facetScope` gains `list`,
+`ValidateCreateTargeting` and `PrepareGatedTargetingUpdate` take a `listFacets` gate, and
+`TargetingUpdate.ListFacets` records it. `ListTargetingEntities` runs LinkedIn's
+`q=adTargetingFacet` finder (sent once) for one of them and keeps only entries a create accepts,
+dropping `isTargetable: false`. `revenue` is not added: its value shape is undocumented.
+
 ## Lead Gen Form campaigns (`lead_gen.go`, #664)
 
 `CampaignInput.LeadGen` (a form id and a button label) with `Objective` `ObjectiveLeadGeneration`
@@ -1612,6 +1776,21 @@ refusal; any other failure a plain error, nothing created. `createCreative` adds
 `preEncodedParams`) with `offsetWalk`, leaves out archived forms, fails on a form of another owner,
 and sorts by name then id. All shapes are from the li-lms-2026-11 docs; none has been sent to a
 live account.
+
+## Lead Gen Form create (`lead_form_create.go`, #1067)
+
+`NormalizeLeadFormDraft` checks a `LeadFormDraft` against LinkedIn's documented limits (the API
+schema plus the Campaign Manager "Lead Gen Form specifications" page): headline 1-60, description
+up to 160, an https privacy policy link (required), privacy text up to 2,000, up to 5 consents of
+up to 500, 1-12 questions with at most 3 custom (prompts up to 100, `predefined_field` from
+`LeadFormPredefinedFields`, each once; multiple choice 2-15 distinct options; text answer length
+1-300), up to 20 hidden fields with distinct names up to 250, and an optional thank-you message
+up to 300 with an https landing page and a `LeadFormThankYouCallToActions` button. The name,
+option text and hidden value carry this service's own caps. Anything outside is refused, never
+trimmed. `CreateLeadForm` normalises again, POSTs `/rest/leadForms` once (owner, creationLocale,
+`state: DRAFT`, localized content keyed by the locale; questions named by their predefined field
+or `customQuestion<n>`), and reads the id from `x-restli-id`; a 2xx without a positive integer id
+is a `transportError`, so `IsOutcomeUnconfirmed` reports it. Not sent to a live account.
 
 ## Variant name, call to action and description (`variants.go`, #588, #589)
 
@@ -1683,3 +1862,38 @@ the group's, a daily-only one included, then
 (`withSendOnce`; LinkedIn makes the start immutable). A definite 400/422 is `ErrScheduleUpdateRefused`;
 `ScheduleUpdateReason` returns the client-safe sentence. `readCampaignGroupSchedule` now also returns
 the group's name. Not probed live.
+
+## Pause or resume one creative (`creative_status.go`, cs#982)
+
+`GetCreativeState` reads ONE creative (`GET /adAccounts/{a}/creatives/{urn}`, held to
+`identityjson` and checked to describe the creative asked for; an answer with no usable campaign is
+`ErrCreativeUnreadable`) and returns its campaign, account and `intendedStatus`. `SetCreativeIntendedStatus` sends one `PARTIAL_UPDATE` of `intendedStatus`
+(`withSendOnce`): LinkedIn's in-review 400 (`isInReviewPauseRejection`) is `ErrCreativeInReview`, any
+other 400/422 `ErrCreativeStatusRefused`, an ambiguous outcome `IsOutcomeUnconfirmed`.
+`ActivateCampaignAndCreativesHolding` is the ACTIVATE cascade for a row holding deliberately paused
+creatives: it discovers the campaign's creatives with every finder page held to `identityjson` (so a
+repeated key cannot hide a held creative), reads each held one first (ACTIVE
+`ErrHeldCreativeActive`; PAUSED, DRAFT, a terminal status, or a read reporting another campaign is
+left as it is, so the record can always be cleared), refuses a campaign whose every creative is held (`ErrAllCreativesHeld`), then lifts the
+rest (`applyCreativesStatus`, the loop `updateCreativesStatus` now shares) and the campaign last.
+Not probed live.
+
+## Add one creative (`creative_add.go`, cs#1035)
+
+`AddCreative` builds ONE creative under an existing campaign exactly as `CreateCampaign` builds a
+variant: `ValidateCreativeAdd` (the create's per-variant check, `validateVariantContent`, now shared,
+plus `ValidateVariantFields`, the video/image kind and no call to action on lead gen), then
+`uploadVariantImages` or `uploadVariantVideos`, `createDarkPost` or `createVideoDarkPost` and
+`createCreative` (DRAFT, the lead gen button when given), every write `withSendOnce`. A failure after
+the dark post may exist is a `CreativeAddError` naming it (its cause unexported, reachable through
+`Unwrap`). With less than `CreativeAddWriteReserve` of the context's deadline left once the media is
+ready, nothing is written (`ErrCreativeAddNoTime`). `CheckCreativeAddFit` decides from the
+campaign read (now carrying `type` and `format`) whether it takes the creative;
+`CountCampaignCreatives` is the strict finder's count. Not probed live.
+
+## Archive a campaign (`campaign_archive.go`, cs#1040)
+
+`DecideArchive` reads a `CampaignSettings`: ACTIVE is `ErrArchiveActive`, PAUSED, DRAFT and COMPLETED
+are archived, ARCHIVED sends nothing, anything else is `ErrArchiveUnwritable`. `ArchiveCampaign`
+sends one `PARTIAL_UPDATE {status: ARCHIVED}` (`withSendOnce`); a 400/422 is `ErrArchiveRefused`, an
+ambiguous outcome `IsOutcomeUnconfirmed`. Not probed live.

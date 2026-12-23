@@ -1693,7 +1693,7 @@ func BuildGetGoogleAdsKeywordsPayload(lfxV2CampaignServiceConnectionsGetGoogleAd
 // BuildGetGoogleAdsAudiencePayload builds the payload for the
 // lfx-v2-campaign-service-connections get-google-ads-audience endpoint from
 // CLI flags.
-func BuildGetGoogleAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload, error) {
+func BuildGetGoogleAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceDimensions *string, lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -1714,6 +1714,26 @@ func BuildGetGoogleAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetGoogleAd
 			}
 		}
 	}
+	var dimensions []string
+	{
+		if lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceDimensions != nil {
+			err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceDimensions), &dimensions)
+			if err != nil {
+				return nil, fmt.Errorf("invalid JSON for dimensions, \nerror: %s, \nexample of valid JSON:\n%s", err, "'[\n      \"country\",\n      \"hour\"\n   ]'")
+			}
+			if len(dimensions) > 6 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 6, false))
+			}
+			for _, e := range dimensions {
+				if !(e == "age" || e == "gender" || e == "device" || e == "country" || e == "hour" || e == "day_of_week") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"age", "gender", "device", "country", "hour", "day_of_week"}))
+				}
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceConnectionsGetGoogleAdsAudienceBearerToken != nil {
@@ -1723,6 +1743,7 @@ func BuildGetGoogleAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetGoogleAd
 	v := &lfxv2campaignserviceconnections.GetGoogleAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v, nil
@@ -2190,6 +2211,97 @@ func BuildListRedditAdsPixelsPayload(lfxV2CampaignServiceConnectionsListRedditAd
 	return v, nil
 }
 
+// BuildCreateRedditAdsRetargetingAudiencePayload builds the payload for the
+// lfx-v2-campaign-service-connections create-reddit-ads-retargeting-audience
+// endpoint from CLI flags.
+func BuildCreateRedditAdsRetargetingAudiencePayload(lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBody *string, lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceProjectID *string, lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBearerToken *string) (*lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload, error) {
+	var err error
+	var body CreateRedditAdsRetargetingAudienceRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"conversion_events\": [\n         \"PAGE_VISIT\",\n         \"SIGN_UP\"\n      ],\n      \"lookback_window_days\": 30,\n      \"name\": \"KubeCon NA site visitors 30d\",\n      \"type\": \"PIXEL_RETARGETING\"\n   }'")
+		}
+		if !(body.Type == "PIXEL_RETARGETING" || body.Type == "ENGAGEMENT_RETARGETING") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", body.Type, []any{"PIXEL_RETARGETING", "ENGAGEMENT_RETARGETING"}))
+		}
+		if body.LookbackWindowDays < 1 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lookback_window_days", body.LookbackWindowDays, 1, true))
+		}
+		if body.LookbackWindowDays > 180 {
+			err = goa.MergeErrors(err, goa.InvalidRangeError("body.lookback_window_days", body.LookbackWindowDays, 180, false))
+		}
+		if len(body.ConversionEvents) > 8 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.conversion_events", body.ConversionEvents, len(body.ConversionEvents), 8, false))
+		}
+		for _, e := range body.ConversionEvents {
+			if !(e == "PAGE_VISIT" || e == "VIEW_CONTENT" || e == "SEARCH" || e == "ADD_TO_CART" || e == "ADD_TO_WISHLIST" || e == "PURCHASE" || e == "LEAD" || e == "SIGN_UP") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.conversion_events[*]", e, []any{"PAGE_VISIT", "VIEW_CONTENT", "SEARCH", "ADD_TO_CART", "ADD_TO_WISHLIST", "PURCHASE", "LEAD", "SIGN_UP"}))
+			}
+		}
+		if len(body.TrackingTypes) > 7 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.tracking_types", body.TrackingTypes, len(body.TrackingTypes), 7, false))
+		}
+		for _, e := range body.TrackingTypes {
+			if !(e == "IMPRESSIONS" || e == "CLICKS" || e == "UPVOTES" || e == "COMMENT_SUBMISSIONS" || e == "VIDEO_WATCHED_50_PERCENT" || e == "VIDEO_WATCHED_100_PERCENT" || e == "VIDEO_STARTED") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.tracking_types[*]", e, []any{"IMPRESSIONS", "CLICKS", "UPVOTES", "COMMENT_SUBMISSIONS", "VIDEO_WATCHED_50_PERCENT", "VIDEO_WATCHED_100_PERCENT", "VIDEO_STARTED"}))
+			}
+		}
+		if len(body.CampaignIds) > 500 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.campaign_ids", body.CampaignIds, len(body.CampaignIds), 500, false))
+		}
+		for _, e := range body.CampaignIds {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.campaign_ids[*]", e, "^[A-Za-z0-9_]{1,64}$"))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateRedditAdsRetargetingAudienceBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateRedditAdsRetargetingAudiencePayload{
+		Name:               body.Name,
+		Type:               body.Type,
+		LookbackWindowDays: body.LookbackWindowDays,
+	}
+	if body.ConversionEvents != nil {
+		v.ConversionEvents = make([]string, len(body.ConversionEvents))
+		for i, val := range body.ConversionEvents {
+			v.ConversionEvents[i] = val
+		}
+	}
+	if body.TrackingTypes != nil {
+		v.TrackingTypes = make([]string, len(body.TrackingTypes))
+		for i, val := range body.TrackingTypes {
+			v.TrackingTypes[i] = val
+		}
+	}
+	if body.CampaignIds != nil {
+		v.CampaignIds = make([]string, len(body.CampaignIds))
+		for i, val := range body.CampaignIds {
+			v.CampaignIds[i] = val
+		}
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildSearchRedditAdsTargetingPayload builds the payload for the
 // lfx-v2-campaign-service-connections search-reddit-ads-targeting endpoint
 // from CLI flags.
@@ -2348,7 +2460,7 @@ func BuildListMicrosoftAdsConversionGoalsPayload(lfxV2CampaignServiceConnections
 // BuildGetMetaAdsAudiencePayload builds the payload for the
 // lfx-v2-campaign-service-connections get-meta-ads-audience endpoint from CLI
 // flags.
-func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload, error) {
+func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceWindow *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions *string, lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -2369,6 +2481,26 @@ func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAud
 			}
 		}
 	}
+	var dimensions []string
+	{
+		if lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions != nil {
+			err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsGetMetaAdsAudienceDimensions), &dimensions)
+			if err != nil {
+				return nil, fmt.Errorf("invalid JSON for dimensions, \nerror: %s, \nexample of valid JSON:\n%s", err, "'[\n      \"age_gender\",\n      \"placement\"\n   ]'")
+			}
+			if len(dimensions) > 3 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("dimensions", dimensions, len(dimensions), 3, false))
+			}
+			for _, e := range dimensions {
+				if !(e == "age_gender" || e == "placement" || e == "country" || e == "region" || e == "device" || e == "hour") {
+					err = goa.MergeErrors(err, goa.InvalidEnumValueError("dimensions[*]", e, []any{"age_gender", "placement", "country", "region", "device", "hour"}))
+				}
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceConnectionsGetMetaAdsAudienceBearerToken != nil {
@@ -2378,6 +2510,7 @@ func BuildGetMetaAdsAudiencePayload(lfxV2CampaignServiceConnectionsGetMetaAdsAud
 	v := &lfxv2campaignserviceconnections.GetMetaAdsAudiencePayload{}
 	v.ProjectID = projectID
 	v.Window = window
+	v.Dimensions = dimensions
 	v.BearerToken = bearerToken
 
 	return v, nil
@@ -2576,6 +2709,45 @@ func BuildListLinkedinAdsLeadFormsPayload(lfxV2CampaignServiceConnectionsListLin
 	return v, nil
 }
 
+// BuildListLinkedinAdsCampaignGroupsPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-linkedin-ads-campaign-groups
+// endpoint from CLI flags.
+func BuildListLinkedinAdsCampaignGroupsPayload(lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsProjectID *string, lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID *string, lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsBearerToken *string) (*lfxv2campaignserviceconnections.ListLinkedinAdsCampaignGroupsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsProjectID
+	}
+	var accountID *string
+	{
+		if lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID != nil {
+			accountID = lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID
+			err = goa.MergeErrors(err, goa.ValidatePattern("account_id", *lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID, "^[0-9]+$"))
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID) > 64 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("account_id", *lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsAccountID), 64, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListLinkedinAdsCampaignGroupsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListLinkedinAdsCampaignGroupsPayload{}
+	v.ProjectID = projectID
+	v.AccountID = accountID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildListLinkedinAdsAdoptableCampaignsPayload builds the payload for the
 // lfx-v2-campaign-service-connections list-linkedin-ads-adoptable-campaigns
 // endpoint from CLI flags.
@@ -2658,28 +2830,27 @@ func BuildSearchLinkedinAdsTargetingEntitiesPayload(lfxV2CampaignServiceConnecti
 			return nil, fmt.Errorf("missing required flag --facet")
 		}
 		facet = *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesFacet
-		if !(facet == "employers" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "skills" || facet == "titles") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"employers", "groups", "industries", "interests", "locations", "skills", "titles"}))
+		if !(facet == "degrees" || facet == "employers" || facet == "employersPast" || facet == "fieldsOfStudy" || facet == "followedCompanies" || facet == "groups" || facet == "industries" || facet == "interests" || facet == "locations" || facet == "schools" || facet == "skills" || facet == "titles" || facet == "titlesPast" || facet == "buyerGroups" || facet == "companyCategory" || facet == "growthRate" || facet == "memberBehaviors") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("facet", facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast", "buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}))
 		}
 		if err != nil {
 			return nil, err
 		}
 	}
-	var query string
+	var query *string
 	{
-		if lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery == nil {
-			return nil, fmt.Errorf("missing required flag --query")
-		}
-		query = *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery
-		err = goa.MergeErrors(err, goa.ValidatePattern("query", query, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
-		if utf8.RuneCountInString(query) < 2 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 2, true))
-		}
-		if utf8.RuneCountInString(query) > 100 {
-			err = goa.MergeErrors(err, goa.InvalidLengthError("query", query, utf8.RuneCountInString(query), 100, false))
-		}
-		if err != nil {
-			return nil, err
+		if lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery != nil {
+			query = lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery
+			err = goa.MergeErrors(err, goa.ValidatePattern("query", *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery, "^\\P{Cc}*[^\\s\\p{Cc}]\\P{Cc}*$"))
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery) < 2 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery), 2, true))
+			}
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery) > 100 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("query", *lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsSearchLinkedinAdsTargetingEntitiesQuery), 100, false))
+			}
+			if err != nil {
+				return nil, err
+			}
 		}
 	}
 	var bearerToken *string
@@ -2692,6 +2863,228 @@ func BuildSearchLinkedinAdsTargetingEntitiesPayload(lfxV2CampaignServiceConnecti
 	v.ProjectID = projectID
 	v.Facet = facet
 	v.Query = query
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildForecastLinkedinAdsAudiencePayload builds the payload for the
+// lfx-v2-campaign-service-connections forecast-linkedin-ads-audience endpoint
+// from CLI flags.
+func BuildForecastLinkedinAdsAudiencePayload(lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBody *string, lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceProjectID *string, lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBearerToken *string) (*lfxv2campaignserviceconnections.ForecastLinkedinAdsAudiencePayload, error) {
+	var err error
+	var body ForecastLinkedinAdsAudienceRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"bid_pricing\": {\n         \"bidding_strategy\": \"automatic\",\n         \"daily_budget\": 50,\n         \"format\": \"single_image\",\n         \"objective\": \"traffic\"\n      },\n      \"employer_exclusions\": [\n         \"urn:li:organization:1337\"\n      ],\n      \"geo_targets\": [\n         \"urn:li:geo:103644278\",\n         \"urn:li:geo:103644278\"\n      ],\n      \"location_facet\": \"locations\",\n      \"targeting\": {\n         \"exclude\": {\n            \"employers\": [\n               \"urn:li:organization:1337\"\n            ]\n         },\n         \"include\": [\n            {\n               \"skills\": [\n                  \"urn:li:skill:17\"\n               ]\n            },\n            {\n               \"seniorities\": [\n                  \"urn:li:seniority:5\",\n                  \"urn:li:seniority:6\"\n               ]\n            }\n         ]\n      }\n   }'")
+		}
+		if body.GeoTargets == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
+		}
+		if body.Targeting == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("targeting", "body"))
+		}
+		if len(body.GeoTargets) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 1, true))
+		}
+		if len(body.GeoTargets) > 100 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.geo_targets", body.GeoTargets, len(body.GeoTargets), 100, false))
+		}
+		for _, e := range body.GeoTargets {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.geo_targets[*]", e, "^urn:li:geo:[0-9]+$"))
+		}
+		if body.LocationFacet != nil {
+			if !(*body.LocationFacet == "locations" || *body.LocationFacet == "profileLocations") {
+				err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.location_facet", *body.LocationFacet, []any{"locations", "profileLocations"}))
+			}
+		}
+		if body.Targeting != nil {
+			if err2 := validateLinkedinTargetingUpdateRequestBody(body.Targeting, "body.targeting"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if len(body.EmployerExclusions) > 200 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions", body.EmployerExclusions, len(body.EmployerExclusions), 200, false))
+		}
+		for _, e := range body.EmployerExclusions {
+			if utf8.RuneCountInString(e) < 1 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.employer_exclusions[*]", e, utf8.RuneCountInString(e), 1, true))
+			}
+		}
+		if body.BidPricing != nil {
+			if err2 := validateLinkedinAdsBidPricingRequestRequestBody(body.BidPricing, "body.bid_pricing"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsForecastLinkedinAdsAudienceBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ForecastLinkedinAdsAudiencePayload{
+		LocationFacet: body.LocationFacet,
+	}
+	if body.GeoTargets != nil {
+		v.GeoTargets = make([]string, len(body.GeoTargets))
+		for i, val := range body.GeoTargets {
+			v.GeoTargets[i] = val
+		}
+	} else {
+		v.GeoTargets = []string{}
+	}
+	if body.Targeting != nil {
+		v.Targeting = marshalLinkedinTargetingUpdateRequestBodyToLfxv2campaignserviceconnectionsLinkedinTargetingUpdate(body.Targeting)
+	}
+	if body.EmployerExclusions != nil {
+		v.EmployerExclusions = make([]string, len(body.EmployerExclusions))
+		for i, val := range body.EmployerExclusions {
+			v.EmployerExclusions[i] = val
+		}
+	}
+	if body.BidPricing != nil {
+		v.BidPricing = marshalLinkedinAdsBidPricingRequestRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsBidPricingRequest(body.BidPricing)
+	}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildCreateLinkedinAdsLeadFormPayload builds the payload for the
+// lfx-v2-campaign-service-connections create-linkedin-ads-lead-form endpoint
+// from CLI flags.
+func BuildCreateLinkedinAdsLeadFormPayload(lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBody *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormProjectID *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID *string, lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBearerToken *string) (*lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload, error) {
+	var err error
+	var body CreateLinkedinAdsLeadFormRequestBody
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"consents\": [\n         {\n            \"required\": false,\n            \"text\": \"Email me about KubeCon + CloudNativeCon\"\n         },\n         {\n            \"required\": false,\n            \"text\": \"Email me about KubeCon + CloudNativeCon\"\n         },\n         {\n            \"required\": false,\n            \"text\": \"Email me about KubeCon + CloudNativeCon\"\n         }\n      ],\n      \"description\": \"One email when the call for proposals opens.\",\n      \"headline\": \"Hear when the KubeCon CFP opens\",\n      \"hidden_fields\": [\n         {\n            \"name\": \"utm_campaign\",\n            \"value\": \"{{CAMPAIGN_NAME}}\"\n         },\n         {\n            \"name\": \"utm_campaign\",\n            \"value\": \"{{CAMPAIGN_NAME}}\"\n         },\n         {\n            \"name\": \"utm_campaign\",\n            \"value\": \"{{CAMPAIGN_NAME}}\"\n         }\n      ],\n      \"legal_disclaimer\": \"You can unsubscribe at any time.\",\n      \"locale\": \"en_US\",\n      \"name\": \"KubeCon NA CFP interest\",\n      \"privacy_policy_url\": \"https://www.linuxfoundation.org/legal/privacy-policy\",\n      \"questions\": [\n         {\n            \"max_response_length\": 300,\n            \"options\": [\n               \"Yes\",\n               \"No\"\n            ],\n            \"predefined_field\": \"EMAIL\",\n            \"question\": \"Work email\",\n            \"response_required\": true,\n            \"type\": \"text\"\n         },\n         {\n            \"max_response_length\": 300,\n            \"options\": [\n               \"Yes\",\n               \"No\"\n            ],\n            \"predefined_field\": \"EMAIL\",\n            \"question\": \"Work email\",\n            \"response_required\": true,\n            \"type\": \"text\"\n         }\n      ],\n      \"thank_you\": {\n         \"call_to_action\": \"VISIT_COMPANY_WEBSITE\",\n         \"landing_page_url\": \"https://events.linuxfoundation.org/kubecon-cloudnativecon-north-america/\",\n         \"message\": \"Thanks! We\\'ll be in touch.\"\n      }\n   }'")
+		}
+		if body.Questions == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("questions", "body"))
+		}
+		if body.Locale != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.locale", *body.Locale, "^[a-z]{2}_[A-Z]{2}$"))
+		}
+		if len(body.Consents) > 5 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.consents", body.Consents, len(body.Consents), 5, false))
+		}
+		if len(body.Questions) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 1, true))
+		}
+		if len(body.Questions) > 12 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.questions", body.Questions, len(body.Questions), 12, false))
+		}
+		for _, e := range body.Questions {
+			if e != nil {
+				if err2 := validateLinkedinAdsLeadFormQuestionRequestBody(e, "body.questions[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if len(body.HiddenFields) > 20 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.hidden_fields", body.HiddenFields, len(body.HiddenFields), 20, false))
+		}
+		if body.ThankYou != nil {
+			if err2 := validateLinkedinAdsLeadFormThankYouRequestBody(body.ThankYou, "body.thank_you"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormProjectID
+	}
+	var accountID *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID != nil {
+			accountID = lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID
+			err = goa.MergeErrors(err, goa.ValidatePattern("account_id", *lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID, "^[0-9]+$"))
+			if utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID) > 64 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("account_id", *lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID, utf8.RuneCountInString(*lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormAccountID), 64, false))
+			}
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsCreateLinkedinAdsLeadFormBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.CreateLinkedinAdsLeadFormPayload{
+		Name:             body.Name,
+		Locale:           body.Locale,
+		Headline:         body.Headline,
+		Description:      body.Description,
+		PrivacyPolicyURL: body.PrivacyPolicyURL,
+		LegalDisclaimer:  body.LegalDisclaimer,
+	}
+	if body.Consents != nil {
+		v.Consents = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormConsent, len(body.Consents))
+		for i, val := range body.Consents {
+			if val == nil {
+				v.Consents[i] = nil
+				continue
+			}
+			v.Consents[i] = marshalLinkedinAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormConsent(val)
+		}
+	}
+	if body.Questions != nil {
+		v.Questions = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion, len(body.Questions))
+		for i, val := range body.Questions {
+			if val == nil {
+				v.Questions[i] = nil
+				continue
+			}
+			v.Questions[i] = marshalLinkedinAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormQuestion(val)
+		}
+	} else {
+		v.Questions = []*lfxv2campaignserviceconnections.LinkedinAdsLeadFormQuestion{}
+	}
+	if body.HiddenFields != nil {
+		v.HiddenFields = make([]*lfxv2campaignserviceconnections.LinkedinAdsLeadFormHiddenField, len(body.HiddenFields))
+		for i, val := range body.HiddenFields {
+			if val == nil {
+				v.HiddenFields[i] = nil
+				continue
+			}
+			v.HiddenFields[i] = marshalLinkedinAdsLeadFormHiddenFieldRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormHiddenField(val)
+		}
+	}
+	if body.ThankYou != nil {
+		v.ThankYou = marshalLinkedinAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsLinkedinAdsLeadFormThankYou(body.ThankYou)
+	}
+	v.ProjectID = projectID
+	v.AccountID = accountID
 	v.BearerToken = bearerToken
 
 	return v, nil

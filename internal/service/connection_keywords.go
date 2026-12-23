@@ -12,6 +12,7 @@ import (
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/reddit"
@@ -75,6 +76,8 @@ func (s *ConnectionService) classifyInsightsErrorFor(ctx context.Context, projec
 	switch {
 	case errors.Is(err, domain.ErrKeywordInsightsUnsupported):
 		return &conn.BadRequestError{Code: "400", Message: "keyword and audience insights are not supported for this platform"}
+	case errors.Is(err, domain.ErrAudienceDimensionInvalid):
+		return &conn.BadRequestError{Code: "400", Message: googleAudienceDimensionsMessage}
 	case errors.Is(err, domain.ErrMetricsWindowUnsupported):
 		// The adapter's wrapped detail is logged, never concatenated into the client-facing
 		// message: it can carry an allow-list of internal GAQL literals.
@@ -414,9 +417,30 @@ func (s *ConnectionService) resolvePlatformCampaignRef(ctx context.Context, proj
 	}, nil
 }
 
+// googleAudienceDimensionsMessage is the fixed 400 text for a malformed dimension list.
+const googleAudienceDimensionsMessage = "dimensions must name 1 to 6 distinct values of age, gender, device, country, hour, day_of_week"
+
+// resolveGoogleAudienceDimensions validates the optional dimension list (#1043). nil (the
+// parameter omitted) stays nil: the default age, gender, device read, unchanged. A present list
+// must be non-empty and pass googleads.ValidateAudienceDimensions (known and distinct, which
+// bounds it at the vocabulary's size), kept in request order; anything else is a 400 before any
+// credential is looked up or Google is contacted. The client's table is the one vocabulary. Over HTTP
+// an empty list cannot arrive (no values decode as nil, the default read; `dimensions=` decodes as
+// one empty value, refused): the empty-list check is for in-process callers.
+func resolveGoogleAudienceDimensions(dimensions []string) ([]string, error) {
+	if dimensions == nil {
+		return nil, nil
+	}
+	if len(dimensions) == 0 || googleads.ValidateAudienceDimensions(dimensions) != nil {
+		return nil, &conn.BadRequestError{Code: "400", Message: googleAudienceDimensionsMessage}
+	}
+	return append([]string(nil), dimensions...), nil
+}
+
 // GetGoogleAdsAudience reads Google Ads demographics across the project's OWN campaigns.
 //
-// Age, gender and device arrive in one flat array discriminated by `dimension`. Each
+// Age, gender and device by default, or the breakdowns named in `dimensions` (#1043), arrive in
+// one flat array discriminated by `dimension`. Each
 // dimension independently covers the same traffic, so a consumer must total within a
 // dimension and never across them — stated on the design type as well, because the flat
 // array makes the mistake easy to reach.
@@ -432,7 +456,18 @@ func (s *ConnectionService) GetGoogleAdsAudience(ctx context.Context, p *conn.Ge
 	if err != nil {
 		return nil, err
 	}
-	ai, aerr := orch.ReadAudienceInsights(ctx, p.ProjectID, model.ProviderGoogleAds, window)
+	dimensions, derr := resolveGoogleAudienceDimensions(p.Dimensions)
+	if derr != nil {
+		return nil, derr
+	}
+	var ai *model.AudienceInsights
+	var aerr error
+	if dimensions == nil {
+		// Omitted: the read it has always been, through the shared insights capability.
+		ai, aerr = orch.ReadAudienceInsights(ctx, p.ProjectID, model.ProviderGoogleAds, window)
+	} else {
+		ai, aerr = orch.ReadGoogleAudienceInsights(ctx, p.ProjectID, model.ProviderGoogleAds, window, dimensions)
+	}
 	if aerr != nil {
 		return nil, s.classifyInsightsError(ctx, p.ProjectID, aerr)
 	}

@@ -100,8 +100,17 @@ func (d *LinkedInDispatcher) WriteTargeting(ctx context.Context, projectID strin
 	}
 	snap := linkedinTargetingSnapshot(campaign.ConfigSnapshot)
 
-	// THE REQUEST — a pure function of it and the row, refused before any call (400).
-	update, err := linkedin.PrepareTargetingUpdate(&linkedin.Targeting{Include: change.Include, Exclude: change.Exclude}, change.GeoTargets, exclusions)
+	// THE REQUEST — a pure function of it and the row, refused before any call (400). The
+	// search-based facets (#1015) are refused by name first while their deployment gate is off.
+	requested := &linkedin.Targeting{Include: change.Include, Exclude: change.Exclude}
+	if msg := linkedinSearchTargetingFacetsRefusal(requested, "targeting:"); msg != "" {
+		return targetingRejected(msg, errors.New("deployment gate off"))
+	}
+	// So are the list-based facets (#1047).
+	if msg := linkedinListTargetingFacetsRefusal(requested, "targeting:"); msg != "" {
+		return targetingRejected(msg, errors.New("deployment gate off"))
+	}
+	update, err := linkedin.PrepareGatedTargetingUpdate(requested, change.GeoTargets, exclusions, linkedinSearchTargetingFacetsEnabled(), linkedinListTargetingFacetsEnabled())
 	if err != nil {
 		reason, _ := linkedin.TargetingUpdateReason(err)
 		return targetingRejected("targeting: "+reason, err)

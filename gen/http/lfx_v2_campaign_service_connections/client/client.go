@@ -246,6 +246,10 @@ type Client struct {
 	// list-reddit-ads-pixels endpoint.
 	ListRedditAdsPixelsDoer goahttp.Doer
 
+	// CreateRedditAdsRetargetingAudience Doer is the HTTP client used to make
+	// requests to the create-reddit-ads-retargeting-audience endpoint.
+	CreateRedditAdsRetargetingAudienceDoer goahttp.Doer
+
 	// SearchRedditAdsTargeting Doer is the HTTP client used to make requests to
 	// the search-reddit-ads-targeting endpoint.
 	SearchRedditAdsTargetingDoer goahttp.Doer
@@ -286,6 +290,10 @@ type Client struct {
 	// the list-linkedin-ads-lead-forms endpoint.
 	ListLinkedinAdsLeadFormsDoer goahttp.Doer
 
+	// ListLinkedinAdsCampaignGroups Doer is the HTTP client used to make requests
+	// to the list-linkedin-ads-campaign-groups endpoint.
+	ListLinkedinAdsCampaignGroupsDoer goahttp.Doer
+
 	// ListLinkedinAdsAdoptableCampaigns Doer is the HTTP client used to make
 	// requests to the list-linkedin-ads-adoptable-campaigns endpoint.
 	ListLinkedinAdsAdoptableCampaignsDoer goahttp.Doer
@@ -297,6 +305,14 @@ type Client struct {
 	// SearchLinkedinAdsTargetingEntities Doer is the HTTP client used to make
 	// requests to the search-linkedin-ads-targeting-entities endpoint.
 	SearchLinkedinAdsTargetingEntitiesDoer goahttp.Doer
+
+	// ForecastLinkedinAdsAudience Doer is the HTTP client used to make requests to
+	// the forecast-linkedin-ads-audience endpoint.
+	ForecastLinkedinAdsAudienceDoer goahttp.Doer
+
+	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
+	// the create-linkedin-ads-lead-form endpoint.
+	CreateLinkedinAdsLeadFormDoer goahttp.Doer
 
 	// GetMicrosoftAdsKeywords Doer is the HTTP client used to make requests to the
 	// get-microsoft-ads-keywords endpoint.
@@ -480,6 +496,7 @@ func NewClient(
 		ListMetaPixelsDoer:                          doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
+		CreateRedditAdsRetargetingAudienceDoer:      doer,
 		SearchRedditAdsTargetingDoer:                doer,
 		ListTwitterAdsCustomAudiencesDoer:           doer,
 		ListMicrosoftAdsRemarketingListsDoer:        doer,
@@ -490,9 +507,12 @@ func NewClient(
 		ListLinkedinAdsAudiencesDoer:                doer,
 		ListLinkedinAdsConversionsDoer:              doer,
 		ListLinkedinAdsLeadFormsDoer:                doer,
+		ListLinkedinAdsCampaignGroupsDoer:           doer,
 		ListLinkedinAdsAdoptableCampaignsDoer:       doer,
 		GetLinkedinAdsCreateAccountDoer:             doer,
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
+		ForecastLinkedinAdsAudienceDoer:             doer,
+		CreateLinkedinAdsLeadFormDoer:               doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
 		GetMicrosoftAdsAudienceDoer:                 doer,
 		GetRedditAdsAudienceDoer:                    doer,
@@ -1906,6 +1926,31 @@ func (c *Client) ListRedditAdsPixels() goa.Endpoint {
 	}
 }
 
+// CreateRedditAdsRetargetingAudience returns an endpoint that makes HTTP
+// requests to the lfx-v2-campaign-service-connections service
+// create-reddit-ads-retargeting-audience server.
+func (c *Client) CreateRedditAdsRetargetingAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateRedditAdsRetargetingAudienceRequest(c.encoder)
+		decodeResponse = DecodeCreateRedditAdsRetargetingAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateRedditAdsRetargetingAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateRedditAdsRetargetingAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-reddit-ads-retargeting-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // SearchRedditAdsTargeting returns an endpoint that makes HTTP requests to the
 // lfx-v2-campaign-service-connections service search-reddit-ads-targeting
 // server.
@@ -2153,6 +2198,31 @@ func (c *Client) ListLinkedinAdsLeadForms() goa.Endpoint {
 	}
 }
 
+// ListLinkedinAdsCampaignGroups returns an endpoint that makes HTTP requests
+// to the lfx-v2-campaign-service-connections service
+// list-linkedin-ads-campaign-groups server.
+func (c *Client) ListLinkedinAdsCampaignGroups() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListLinkedinAdsCampaignGroupsRequest(c.encoder)
+		decodeResponse = DecodeListLinkedinAdsCampaignGroupsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListLinkedinAdsCampaignGroupsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListLinkedinAdsCampaignGroupsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-linkedin-ads-campaign-groups", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // ListLinkedinAdsAdoptableCampaigns returns an endpoint that makes HTTP
 // requests to the lfx-v2-campaign-service-connections service
 // list-linkedin-ads-adoptable-campaigns server.
@@ -2223,6 +2293,56 @@ func (c *Client) SearchLinkedinAdsTargetingEntities() goa.Endpoint {
 		resp, err := c.SearchLinkedinAdsTargetingEntitiesDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "search-linkedin-ads-targeting-entities", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ForecastLinkedinAdsAudience returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// forecast-linkedin-ads-audience server.
+func (c *Client) ForecastLinkedinAdsAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeForecastLinkedinAdsAudienceRequest(c.encoder)
+		decodeResponse = DecodeForecastLinkedinAdsAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildForecastLinkedinAdsAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ForecastLinkedinAdsAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateLinkedinAdsLeadForm returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service
+// create-linkedin-ads-lead-form server.
+func (c *Client) CreateLinkedinAdsLeadForm() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateLinkedinAdsLeadFormRequest(c.encoder)
+		decodeResponse = DecodeCreateLinkedinAdsLeadFormResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateLinkedinAdsLeadFormRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateLinkedinAdsLeadFormDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-linkedin-ads-lead-form", err)
 		}
 		return decodeResponse(resp)
 	}

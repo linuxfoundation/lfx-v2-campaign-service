@@ -116,6 +116,8 @@ func TestLinkedIn_ReadTargeting_SaysWhyItIsNotEditable(t *testing.T) {
 	badFacet.Result = []byte(`{"accountId":"123456789","employerExclusions":["urn:li:organization:208777"],"locationFacet":"everywhere"}`)
 	refused := strings.Replace(liTargetingCriteriaJSON, `"urn:li:adTargetingFacet:skills":["urn:li:skill:17"]`,
 		`"urn:li:adTargetingFacet:titles":["urn:li:title:1"],"urn:li:adTargetingFacet:seniorities":["urn:li:seniority:3"]`, 1)
+	extraFacet := strings.Replace(liTargetingCriteriaJSON, `"urn:li:adTargetingFacet:skills":["urn:li:skill:17"]`,
+		`"urn:li:adTargetingFacet:skills":["urn:li:skill:17"],"urn:li:adTargetingFacet:ageRanges":["urn:li:ageRange:(25,34)"]`, 1)
 	canceled := func(s string) string { return strings.Replace(s, `"status":"ACTIVE"`, `"status":"CANCELED"`, 1) }
 	noStatus := func(s string) string { return strings.Replace(s, `"status":"ACTIVE",`, ``, 1) }
 	noAccount := func(s string) string {
@@ -133,6 +135,7 @@ func TestLinkedIn_ReadTargeting_SaysWhyItIsNotEditable(t *testing.T) {
 		{"no recorded exclusions", liTargetingCriteriaJSON, "employer exclusions", unrecorded, nil},
 		{"facet differs from recorded", liTargetingCriteriaJSON, "by locations, but an update would send them as profileLocations", permanent, nil},
 		{"unknown recorded facet", liTargetingCriteriaJSON, "location facet this service does not send", badFacet, nil},
+		{"create-only facet (#975)", extraFacet, "targets by ageRanges, which the targeting update does not carry", liTargetingRow(), nil},
 		{"combination the update refuses", refused, "an update would refuse this targeting as read: LinkedIn does not accept included titles", liTargetingRow(), nil},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

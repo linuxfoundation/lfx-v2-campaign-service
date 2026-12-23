@@ -425,11 +425,12 @@ type BidWriter interface {
 
 // TargetingWriter is an OPTIONAL dispatcher capability (#666): REPLACE an existing campaign's
 // audience targeting ON THE AD PLATFORM. Type-asserted like BidWriter, so a dispatcher without it
-// yields ErrTargetingUnsupported -> 400. LinkedIn and Reddit (#903) implement it.
+// yields ErrTargetingUnsupported -> 400. LinkedIn, Reddit (#903) and Meta (#981) implement it.
 //
 // BidWriter's rules apply: confirm before persisting, never report an unconfirmed write as
-// success, and enforce the account-identity invariant before the write. The change is the WHOLE
-// targeting, never a delta, because the platform's write replaces it wholesale.
+// success, and enforce the account-identity invariant before the write. LinkedIn's change is the WHOLE
+// targeting, never a delta, because the platform's write replaces it wholesale; Reddit's and Meta's name
+// members, a nil one is left as the platform holds it, and the adapter merges.
 type TargetingWriter interface {
 	// WriteTargeting replaces the campaign's targeting on the platform. Returns nil ONLY when the
 	// platform confirmed it. The adapter MAY update campaign.ConfigSnapshot to record what it
@@ -448,7 +449,8 @@ type TargetingReader interface {
 
 // ScheduleWriter is an OPTIONAL dispatcher capability (#873): change an existing campaign's END DATE
 // ON THE AD PLATFORM. Type-asserted like TargetingWriter, so a dispatcher without it yields
-// ErrScheduleUnsupported -> 400. LinkedIn, Reddit (#903) and Google Ads (#925) implement it.
+// ErrScheduleUnsupported -> 400. LinkedIn, Reddit (#903), Google Ads (#925)
+// and Meta (#979) implement it.
 //
 // BidWriter's rules apply: confirm before persisting, never report an unconfirmed write as
 // success, and enforce the account-identity invariant before the write.
@@ -1172,44 +1174,48 @@ func (o *Orchestrator) SetIndexer(p indexer.Publisher) {
 // is a secondary shape guard at the recording boundary, which degrades an id-shaped
 // or otherwise derived string to a bounded token rather than minting series.
 const (
-	opToggleStatus               = "toggle_status"
-	opReadMetrics                = "read_metrics"
-	opLookupCampaign             = "lookup_campaign"
-	opReadSettings               = "read_settings"
-	opWriteBudget                = "write_budget"
-	opWriteBid                   = "write_bid"
-	opWriteTargeting             = "write_targeting"
-	opReadTargeting              = "read_targeting"
-	opWriteSchedule              = "write_schedule"
-	opListAccounts               = "list_accounts"
-	opListAccountCampaignMetrics = "list_account_campaign_metrics"
-	opSearchEmails               = "search_emails"
-	opPreflightCreate            = "preflight_create"
-	opSearchCampaign             = "search_campaign"
-	opCreateCampaign             = "create_campaign"
-	opUploadImage                = "upload_image"
-	opReadKeywords               = "read_keywords"
-	opReadAudience               = "read_audience"
-	opKeywordActions             = "keyword_actions"
-	opNegativeKeywords           = "negative_keywords"
-	opReadKeywordTargeting       = "read_keyword_targeting"
-	opReadAdStrength             = "read_ad_strength"
-	opRemoveKeywordTargeting     = "remove_keyword_targeting"
-	opAddKeywordTargeting        = "add_keyword_targeting"
-	opReadMetaAdSets             = "read_meta_ad_sets"
-	opToggleMetaAdSetStatus      = "toggle_meta_ad_set_status"
-	opReadMetaAds                = "read_meta_ads"
-	opToggleMetaAdStatus         = "toggle_meta_ad_status"
-	opToggleRedditAdGroupStatus  = "toggle_reddit_ad_group_status"
-	opToggleRedditAdStatus       = "toggle_reddit_ad_status"
-	opListRedditEntities         = "list_reddit_entities"
-	opVerifyAccountOrg           = "verify_account_org"
-	opProbeConnection            = "probe_connection"
-	opListAccountCampaigns       = "list_account_campaigns"
-	opSubmitAccountReport        = "submit_account_report"
-	opCheckAccountReport         = "check_account_report"
-	opReadAccountCurrency        = "read_account_currency"
-	opReadAccountDeliveryTotals  = "read_account_delivery_totals"
+	opToggleStatus                 = "toggle_status"
+	opReadMetrics                  = "read_metrics"
+	opLookupCampaign               = "lookup_campaign"
+	opReadSettings                 = "read_settings"
+	opWriteBudget                  = "write_budget"
+	opWriteBid                     = "write_bid"
+	opWriteTargeting               = "write_targeting"
+	opReadTargeting                = "read_targeting"
+	opWriteSchedule                = "write_schedule"
+	opListAccounts                 = "list_accounts"
+	opListAccountCampaignMetrics   = "list_account_campaign_metrics"
+	opSearchEmails                 = "search_emails"
+	opPreflightCreate              = "preflight_create"
+	opSearchCampaign               = "search_campaign"
+	opCreateCampaign               = "create_campaign"
+	opUploadImage                  = "upload_image"
+	opReadKeywords                 = "read_keywords"
+	opReadAudience                 = "read_audience"
+	opKeywordActions               = "keyword_actions"
+	opNegativeKeywords             = "negative_keywords"
+	opReadKeywordTargeting         = "read_keyword_targeting"
+	opReadAdStrength               = "read_ad_strength"
+	opRemoveKeywordTargeting       = "remove_keyword_targeting"
+	opAddKeywordTargeting          = "add_keyword_targeting"
+	opReadMetaAdSets               = "read_meta_ad_sets"
+	opToggleMetaAdSetStatus        = "toggle_meta_ad_set_status"
+	opReadMetaAds                  = "read_meta_ads"
+	opToggleMetaAdStatus           = "toggle_meta_ad_status"
+	opToggleRedditAdGroupStatus    = "toggle_reddit_ad_group_status"
+	opToggleRedditAdStatus         = "toggle_reddit_ad_status"
+	opToggleLinkedInCreativeStatus = "toggle_linkedin_creative_status"
+	opAddLinkedInCreative          = "add_linkedin_creative"
+	opArchiveLinkedInCampaign      = "archive_linkedin_campaign"
+	opListRedditEntities           = "list_reddit_entities"
+	opChangeRedditAdCreative       = "change_reddit_ad_creative"
+	opVerifyAccountOrg             = "verify_account_org"
+	opProbeConnection              = "probe_connection"
+	opListAccountCampaigns         = "list_account_campaigns"
+	opSubmitAccountReport          = "submit_account_report"
+	opCheckAccountReport           = "check_account_report"
+	opReadAccountCurrency          = "read_account_currency"
+	opReadAccountDeliveryTotals    = "read_account_delivery_totals"
 )
 
 // recordUpstream times one upstream platform call. It is called ONLY after the
@@ -4935,10 +4941,11 @@ type KeywordInsightsReader interface {
 	ReadAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error)
 }
 
-// MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's age+gender and placement
-// audience breakdowns for the campaigns a project OWNS, live from the platform. Type-asserted
-// like KeywordInsightsReader, so a dispatcher without it — every platform but Meta — yields
-// ErrKeywordInsightsUnsupported → 400, the same answer the Google audience read gives an
+// MetaAudienceReader is an OPTIONAL dispatcher capability: Meta's audience breakdowns for the
+// campaigns a project OWNS, live from the platform. dimensions names the breakdowns to read
+// (age_gender, placement, country, region, device, hour); none means age_gender and placement.
+// Type-asserted like KeywordInsightsReader, so a dispatcher without it — every platform but Meta —
+// yields ErrKeywordInsightsUnsupported → 400, the same answer the Google audience read gives an
 // unsupported platform.
 //
 // Separate from KeywordInsightsReader because its result is a different shape (a combined
@@ -4948,7 +4955,7 @@ type KeywordInsightsReader interface {
 // the orchestrator, and the adapter must refuse the whole read on any provenance mismatch
 // rather than drop entries.
 type MetaAudienceReader interface {
-	ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.MetaAudienceInsights, error)
+	ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions ...string) (*model.MetaAudienceInsights, error)
 }
 
 // TwitterAudienceReader is an OPTIONAL dispatcher capability: X's age, gender and platform
@@ -5233,10 +5240,43 @@ func (o *Orchestrator) ReadAudienceInsights(ctx context.Context, projectID strin
 		})
 }
 
+// GoogleAudienceDimensionsReader is an OPTIONAL dispatcher capability (#1043, Google Ads only):
+// ReadAudienceInsights with the breakdowns named in dimensions, in order. Type-asserted, so a
+// dispatcher without it is ErrKeywordInsightsUnsupported → 400 when dimensions are named.
+type GoogleAudienceDimensionsReader interface {
+	ReadGoogleAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions []string) (*model.AudienceInsights, error)
+}
+
+// ReadGoogleAudienceInsights is ReadAudienceInsights with the breakdowns named in dimensions
+// (#1043): the same readScopedAudience sequence (empty scope answers empty WITHOUT contacting
+// Google), only the capability differs.
+func (o *Orchestrator) ReadGoogleAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, dimensions []string) (*model.AudienceInsights, error) {
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordInsightsUnsupported, platform)
+	}
+	reader, ok := d.(GoogleAudienceDimensionsReader)
+	if !ok {
+		return nil, fmt.Errorf("%w: %s", domain.ErrKeywordInsightsUnsupported, platform)
+	}
+	return readScopedAudience(ctx, o, projectID, platform,
+		func(callCtx context.Context, scope []model.ProjectCampaignScope) (*model.AudienceInsights, error) {
+			return reader.ReadGoogleAudienceInsights(callCtx, projectID, platform, window, scope, dimensions)
+		},
+		func() *model.AudienceInsights {
+			return &model.AudienceInsights{Window: window, Buckets: []model.AudienceBucket{}}
+		},
+		func(ai *model.AudienceInsights) {
+			if ai.Buckets == nil {
+				ai.Buckets = []model.AudienceBucket{}
+			}
+		})
+}
+
 // ReadMetaAudienceInsights reads Meta audience breakdowns across the project's OWN campaigns.
 // Same shape as ReadAudienceInsights — capability check, then readScopedAudience — only the
 // capability and the result type differ.
-func (o *Orchestrator) ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow) (*model.MetaAudienceInsights, error) {
+func (o *Orchestrator) ReadMetaAudienceInsights(ctx context.Context, projectID string, platform model.Provider, window model.MetricsWindow, dimensions ...string) (*model.MetaAudienceInsights, error) {
 	d, ok := o.dispatchers[platform]
 	if !ok {
 		return nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordInsightsUnsupported, platform)
@@ -5247,7 +5287,7 @@ func (o *Orchestrator) ReadMetaAudienceInsights(ctx context.Context, projectID s
 	}
 	return readScopedAudience(ctx, o, projectID, platform,
 		func(callCtx context.Context, scope []model.ProjectCampaignScope) (*model.MetaAudienceInsights, error) {
-			return reader.ReadMetaAudienceInsights(callCtx, projectID, platform, window, scope)
+			return reader.ReadMetaAudienceInsights(callCtx, projectID, platform, window, scope, dimensions...)
 		},
 		func() *model.MetaAudienceInsights {
 			return &model.MetaAudienceInsights{Window: window, Buckets: []model.MetaAudienceBucket{}}
@@ -5554,6 +5594,47 @@ func (o *Orchestrator) AddKeywordTargeting(ctx context.Context, projectID string
 		return nil, &unconfirmedOutcomeCountError{platform: string(platform), got: len(outcomes), want: len(keywords)}
 	}
 	return outcomes, nil
+}
+
+// GoogleKeywordAdder is an OPTIONAL dispatcher capability (G28, #926, Google Ads only): add
+// POSITIVE keyword criteria, each with its match type and optional CPC bid, to one ad group this
+// service created for a live Search campaign. adGroupID "" means the campaign's only recorded ad
+// group. It returns the ad group written to and exactly one outcome per keyword after normalization
+// (googleads.ValidateKeywordAdditions), in order, or an error when no keyword got a definite
+// answer. Type-asserted like KeywordTargetingAdder, whose X/Reddit string list cannot carry a match
+// type.
+type GoogleKeywordAdder interface {
+	AddGoogleKeywords(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, adGroupID string, keywords []model.KeywordAddition) (string, []model.KeywordTargetingOutcome, error)
+}
+
+// AddGoogleKeywords routes a Google Ads positive keyword add to its dispatcher, with the
+// KeywordTargetingAdder path's timeout, metrics and outcome-count check. want is the number of
+// distinct keywords the service validated, which the adapter must answer one-for-one.
+func (o *Orchestrator) AddGoogleKeywords(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, adGroupID string, keywords []model.KeywordAddition, want int) (string, []model.KeywordTargetingOutcome, error) {
+	if campaign == nil {
+		return "", nil, ErrCampaignNotProvisioned
+	}
+	d, ok := o.dispatchers[platform]
+	if !ok {
+		return "", nil, fmt.Errorf("%w: no dispatcher registered for platform %s", domain.ErrKeywordTargetingUnsupported, platform)
+	}
+	adder, ok := d.(GoogleKeywordAdder)
+	if !ok {
+		return "", nil, fmt.Errorf("%w: %s", domain.ErrKeywordTargetingUnsupported, platform)
+	}
+	callCtx, cancel := context.WithTimeout(ctx, toggleCallTimeout)
+	defer cancel()
+	callCtx, lockWaited := domain.WithLockWaitRecorder(callCtx)
+	start := time.Now()
+	written, outcomes, aerr := adder.AddGoogleKeywords(callCtx, projectID, platform, campaign, adGroupID, keywords)
+	o.recordLockedUpstream(ctx, platform, opAddKeywordTargeting, start, lockWaited(), aerr)
+	if aerr != nil {
+		return "", nil, aerr
+	}
+	if len(outcomes) != want {
+		return "", nil, &unconfirmedOutcomeCountError{platform: string(platform), got: len(outcomes), want: want}
+	}
+	return written, outcomes, nil
 }
 
 // ReadKeywordTargeting reads a campaign's keyword targeting through its dispatcher's

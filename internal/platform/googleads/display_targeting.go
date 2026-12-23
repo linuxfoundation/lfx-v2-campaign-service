@@ -62,6 +62,8 @@ var displayAudienceCollections = map[string]string{
 	"customAudiences": "CustomAudiences",
 	"customInterests": "CustomAffinities",
 	"userInterests":   "UserInterests",
+	// #972: combined audiences, sent as combinedAudience criteria.
+	"combinedAudiences": "CombinedAudiences",
 }
 
 // customAudienceInfo, customAffinityInfo and userInterestInfo are the criterion
@@ -81,8 +83,14 @@ type userInterestInfo struct {
 	UserInterestCategory string `json:"userInterestCategory"`
 }
 
+// combinedAudienceInfo is Google's CombinedAudienceInfo: the `combinedAudience` criterion
+// naming a customers/{id}/combinedAudiences/{id} resource (#972).
+type combinedAudienceInfo struct {
+	CombinedAudience string `json:"combinedAudience"`
+}
+
 // displayAudienceCriterionCreate is the create payload for a Display ad group's
-// audience criteria. Exactly one of the four arms is set per operation.
+// audience criteria. Exactly one of the five arms is set per operation.
 //
 // It is a separate type from adGroupCriterionCreate (targeting.go) for the reason
 // geo.go gives for its own payloads: one type per criterion shape. That type is the
@@ -95,6 +103,8 @@ type displayAudienceCriterionCreate struct {
 	CustomAudience *customAudienceInfo `json:"customAudience,omitempty"`
 	CustomAffinity *customAffinityInfo `json:"customAffinity,omitempty"`
 	UserInterest   *userInterestInfo   `json:"userInterest,omitempty"`
+	// CombinedAudience is the #972 arm; see combinedAudienceInfo.
+	CombinedAudience *combinedAudienceInfo `json:"combinedAudience,omitempty"`
 }
 
 // placementInfo is the "placement" criterion payload: a website, by domain.
@@ -114,13 +124,15 @@ type campaignNegativePlacementCreate struct {
 }
 
 // displayTargetingPlan is the validated Display audience and placement intent: the
-// four segment lists, each already shape- and account-checked and deduplicated, and
+// five segment lists, each already shape- and account-checked and deduplicated, and
 // the placement exclusions as the bare domains that will be sent.
 type displayTargetingPlan struct {
-	userLists          []string
-	customAudiences    []string
-	customAffinities   []string
-	userInterests      []string
+	userLists        []string
+	customAudiences  []string
+	customAffinities []string
+	userInterests    []string
+	// combinedAudiences are the existing combined audiences targeted (#972).
+	combinedAudiences  []string
 	excludedPlacements []string
 	// excludedUserLists are the user lists excluded at THIS plan's level (#475): the
 	// campaign's on the campaign-level plan, a named ad group's on that group's plan. See
@@ -130,7 +142,8 @@ type displayTargetingPlan struct {
 
 // audienceCount is how many ad-group audience criteria the plan creates.
 func (p displayTargetingPlan) audienceCount() int {
-	return len(p.userLists) + len(p.customAudiences) + len(p.customAffinities) + len(p.userInterests)
+	return len(p.userLists) + len(p.customAudiences) + len(p.customAffinities) + len(p.userInterests) +
+		len(p.combinedAudiences)
 }
 
 // validateDisplayTargeting resolves the Display audience and placement inputs for the
@@ -157,9 +170,10 @@ func validateDisplayTargeting(kind, customerID string, in CampaignInput) (displa
 			{"CustomAudiences", len(in.CustomAudiences)},
 			{"CustomAffinities", len(in.CustomAffinities)},
 			{"UserInterests", len(in.UserInterests)},
+			{"CombinedAudiences", len(in.CombinedAudiences)},
 		} {
 			if f.n > 0 {
-				return displayTargetingPlan{}, fmt.Errorf("google-ads: %s are not supported on %s (this client attaches custom audiences, custom affinities and user interests only on the Display cascade); omit %s, or create a Display campaign to target them", f.field, kind, f.field)
+				return displayTargetingPlan{}, fmt.Errorf("google-ads: %s are not supported on %s (this client attaches custom audiences, custom affinities, user interests and combined audiences only on the Display cascade); omit %s, or create a Display campaign to target them", f.field, kind, f.field)
 			}
 		}
 		if len(in.ExcludedPlacements) > 0 {
@@ -184,6 +198,9 @@ func validateDisplayTargeting(kind, customerID string, in CampaignInput) (displa
 		return displayTargetingPlan{}, err
 	}
 	if plan.userInterests, err = validateDisplayAudienceList("UserInterests", "userInterests", customerID, in.UserInterests); err != nil {
+		return displayTargetingPlan{}, err
+	}
+	if plan.combinedAudiences, err = validateDisplayAudienceList("CombinedAudiences", "combinedAudiences", customerID, in.CombinedAudiences); err != nil {
 		return displayTargetingPlan{}, err
 	}
 	if plan.excludedPlacements, err = validateExcludedPlacements(in.ExcludedPlacements); err != nil {
@@ -246,7 +263,7 @@ func validateDisplayAudienceList(field, collection, customerID string, names []s
 			return nil, fmt.Errorf("google-ads: %s entry %q is not a customers/{customerId}/%s/{id} resource name", field, name, collection)
 		}
 		if parts[2] == "audiences" {
-			return nil, fmt.Errorf("google-ads: %s entry %q is an Audience resource, which a Display ad group refuses (it is not audience-grouped and takes segments directly); name the segments themselves — user lists in AudienceSegments, custom audiences in CustomAudiences, custom affinities in CustomAffinities, user interests in UserInterests", field, name)
+			return nil, fmt.Errorf("google-ads: %s entry %q is an Audience resource, which a Display ad group refuses (it is not audience-grouped and takes segments directly); name the segments themselves — user lists in AudienceSegments, custom audiences in CustomAudiences, custom affinities in CustomAffinities, user interests in UserInterests, combined audiences in CombinedAudiences", field, name)
 		}
 		if parts[2] != collection {
 			if owner, ok := displayAudienceCollections[parts[2]]; ok {
@@ -368,7 +385,7 @@ func placementDomain(s string) bool {
 // displayAudienceStep summarises the audience criteria for the step list, naming only
 // the kinds that were asked for.
 func displayAudienceStep(plan displayTargetingPlan) string {
-	parts := make([]string, 0, 4)
+	parts := make([]string, 0, 5)
 	if n := len(plan.userLists); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d user list(s)", n))
 	}
@@ -380,6 +397,9 @@ func displayAudienceStep(plan displayTargetingPlan) string {
 	}
 	if n := len(plan.userInterests); n > 0 {
 		parts = append(parts, fmt.Sprintf("%d user interest(s)", n))
+	}
+	if n := len(plan.combinedAudiences); n > 0 {
+		parts = append(parts, fmt.Sprintf("%d combined audience(s)", n))
 	}
 	return strings.Join(parts, "; ")
 }
@@ -415,7 +435,7 @@ func displayAdGroupTargetingSetting(audiences bool) *targetingSetting {
 
 // createDisplayAudienceCriteria attaches the plan's audience segments to a
 // just-created Display ad group as ONE adGroupCriteria:mutate, in the order user
-// lists, custom audiences, custom affinities, user interests. One batch so the set
+// lists, custom audiences, custom affinities, user interests, combined audiences. One batch so the set
 // shares one atomic outcome: an ad group that got its user lists and not its interest
 // categories would be targeted at a narrower audience than the caller named, with
 // nothing on it to say so.
@@ -467,6 +487,11 @@ func (c *Client) createDisplayAudienceCriteria(ctx context.Context, adGroupResou
 	for _, name := range plan.userInterests {
 		ops = append(ops, mutateOperation{Create: displayAudienceCriterionCreate{
 			AdGroup: adGroupResource, Status: StatusEnabled, UserInterest: &userInterestInfo{UserInterestCategory: name},
+		}})
+	}
+	for _, name := range plan.combinedAudiences {
+		ops = append(ops, mutateOperation{Create: displayAudienceCriterionCreate{
+			AdGroup: adGroupResource, Status: StatusEnabled, CombinedAudience: &combinedAudienceInfo{CombinedAudience: name},
 		}})
 	}
 

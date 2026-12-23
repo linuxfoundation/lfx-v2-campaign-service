@@ -85,18 +85,41 @@ type BidChange struct {
 
 // TargetingChange is a request to REPLACE an existing campaign's audience targeting on its ad
 // platform: the payload of the TargetingWriter capability (#666). A REQUEST, never an
-// observation. It is the whole targeting, never a delta: the platform's write replaces the
-// criteria wholesale, so a caller that wants one facet changed sends the rest as it sees them.
-// The shape is LinkedIn's (the only platform wired): Include is the ANDed list of ORed facet
+// observation. Exactly one platform's shape is set.
+//
+// Include, Exclude and GeoTargets are LinkedIn's, and are the WHOLE targeting, never a delta: the
+// platform's write replaces the criteria wholesale, so a caller that wants one facet changed sends
+// the rest as it sees them. Include is the ANDed list of ORed facet
 // clauses, Exclude the ORed exclusions, GeoTargets the location URNs, each in LinkedIn's URN form.
 //
-// Reddit (#903) is the Reddit shape instead, set when the request names reddit_targeting: the
-// Include/Exclude/GeoTargets members are then empty, and Reddit is nil on every LinkedIn request.
+// Reddit (#903, reddit_targeting) and Meta (#981, meta_targeting) are PER-MEMBER replacements: a nil
+// member is left as the platform holds it, and the adapter does the merge.
 type TargetingChange struct {
 	Include    []map[string][]string
 	Exclude    map[string][]string
 	GeoTargets []string
 	Reddit     *RedditTargetingChange
+	Meta       *MetaTargetingChange
+}
+
+// MetaTargetingChange is update-campaign-targeting's meta_targeting (#981): the audience members of
+// the ad set this service created for a Meta campaign. A nil member is left as Meta holds it; a
+// non-nil one replaces it, and an EMPTY list clears it. Ages clear by naming Meta's defaults, 18 and
+// 65. The ids are Meta's own.
+type MetaTargetingChange struct {
+	AgeMin                  *int
+	AgeMax                  *int
+	Genders                 []string
+	CustomAudiences         []string
+	ExcludedCustomAudiences []string
+	AdvantageAudience       *bool
+	Locales                 []int
+	Interests               []string
+	Behaviors               []string
+	WorkPositions           []string
+	Countries               []string
+	Regions                 []string
+	Cities                  []string
 }
 
 // RedditTargetingChange is update-campaign-targeting's reddit_targeting (#903): the audience
@@ -161,8 +184,8 @@ type RedditTargetingReadback struct {
 
 // ScheduleChange is a request to change an existing campaign's END DATE on its ad platform: the
 // payload of the ScheduleWriter capability (#873). A REQUEST, never an observation. EndDate is a
-// YYYY-MM-DD calendar date; the campaign runs through the end of that day, UTC on LinkedIn and Reddit,
-// in the ad account's time zone on Google Ads. The start is never
+// YYYY-MM-DD calendar date; the campaign runs through the end of that day, UTC on LinkedIn and Meta and
+// in the ad account's time zone on Google Ads; a Reddit campaign ends at 00:00 UTC of it. The start is never
 // changed (LinkedIn's runSchedule.start is immutable) except on Google Ads (#925): StartDate, a
 // YYYY-MM-DD date or empty for "unchanged", moves the start of a campaign that has not started.
 // The service refuses a StartDate for every other platform before the dispatcher is reached.
@@ -962,13 +985,22 @@ type CampaignMetrics struct {
 	// currency, read from the ad account; "" when that read failed or named no well-formed code.
 	// Every other adapter leaves it "", which says nothing about the currency.
 	Currency string
-	// Leads and LeadFormOpens are LinkedIn only (#820): lead gen form submissions
+	// LandingPageViews is Meta only (#987), while META_EXTENDED_METRICS_ENABLED is "true": Meta's
+	// landing_page_view action. nil when Meta lists none, which also happens without a pixel.
+	LandingPageViews *int64
+	// Meta also sets Leads (#987, same flag): on-Facebook leads of a campaign created with an instant
+	// form, where 0 is a measured zero in a window with delivery.
+	//
+	// Leads and LeadFormOpens are otherwise LinkedIn only (#820): lead gen form submissions
 	// (oneClickLeads) and form opens (oneClickLeadFormOpens) over Window. nil when not
 	// measured — every other channel, a LinkedIn window with no activity, or a response in which
 	// any element omitted the metric — never a measured zero.
 	Leads         *int64
 	LeadFormOpens *int64
-	// Reach and Frequency are Reddit only (#868), and only while
+	// Reach and Frequency on Meta (#987, while META_EXTENDED_METRICS_ENABLED is "true") are Meta's own
+	// estimates for the campaign over Window; nil without delivery or when unreadable.
+	//
+	// They are otherwise Reddit only (#868), and only while
 	// REDDIT_EXTENDED_METRICS_ENABLED is "true": Reddit's unique users who saw the ad and its own
 	// average number of times each of them saw it, over Window. Neither adds across report rows,
 	// so both are set only when the report was exactly one row for the campaign over the window;

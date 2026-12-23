@@ -117,7 +117,7 @@ var GoogleAdsSharedNegativeKeywordLists = Type("google-ads-shared-negative-keywo
 
 // GoogleAdsAudienceResource is one entry of the audience read (#496).
 var GoogleAdsAudienceResource = Type("google-ads-audience-resource", func() {
-	Attribute("resource_name", String, "customers/{customerId}/{customAudiences|combinedAudiences|audiences|userInterests|customInterests}/{id}, in exactly the form the create inputs accept: a custom_audience in googleAdsConfig.customAudiences (Display), an audience in demandGenAudience or performanceMaxAudienceSignal, a user_interest in userInterests (Display), a custom_interest in customAffinities (Display, campaign-level or a displayAdGroups entry). No create input accepts a combined_audience today. The customer is the account a Google create for this project uses.", func() {
+	Attribute("resource_name", String, "customers/{customerId}/{customAudiences|combinedAudiences|audiences|userInterests|customInterests}/{id}, in exactly the form the create inputs accept: a custom_audience in googleAdsConfig.customAudiences (Display), an audience in demandGenAudience or performanceMaxAudienceSignal, a user_interest in userInterests (Display), a custom_interest in customAffinities (Display, campaign-level or a displayAdGroups entry), a combined_audience in combinedAudiences (Display, campaign-level or a displayAdGroups entry). The customer is the account a Google create for this project uses.", func() {
 		Example("customers/8666746580/customAudiences/123")
 	})
 	Attribute("id", String, "The entry's numeric id (user_interest_id for a user_interest)", func() { Example("123") })

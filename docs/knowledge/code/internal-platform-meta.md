@@ -583,11 +583,20 @@ zero). The return type `CampaignMetrics` is distinct from the domain type
 `model.CampaignMetrics` (an application-level platform-agnostic staging area), converted at
 the dispatcher boundary.
 
+## Daily performance read (`daily_performance.go`, #1009)
+
+`CampaignDailyPerformance` reads one campaign's delivery per day with `time_range` and
+`time_increment=1`, up to 5 pages of 500 rows, all or nothing. See
+[Meta Daily Performance](../architecture/meta-daily-performance.md).
+
 ## Audience insights read (`audience.go`, LFXV2-2665)
 
-`GetAudienceInsights(ctx, accountID, window, campaignIDs)` issues, per breakdown,
+`GetAudienceInsights(ctx, accountID, window, campaignIDs, dimensions...)` issues, per breakdown,
 `GET /act_<id>/insights?level=campaign&fields=campaign_id,impressions,clicks,spend,account_currency&breakdowns=<b>&date_preset=<p>&filtering=[{"field":"campaign.id","operator":"IN","value":[<ids>]}]&limit=500`
-with `<b>` = `age,gender` then `publisher_platform,platform_position`. The window uses the
+with `<b>` = `age,gender` then `publisher_platform,platform_position` when no dimension is named. Named dimensions
+(#1003) are read instead, in order: also `country`, `region`, `device` (`device_platform`; Meta's reference says
+`impression_device` cannot be requested by itself) and `hour` (`hourly_stats_aggregated_by_advertiser_time_zone`). Those four
+set `Value`. An unknown or repeated token is `ErrAudienceDimensionInvalid` before any request. The window uses the
 metrics read's `datePresetFor` map (Meta resolves it in the account's timezone). Before any
 request: `ValidateAccountID`, a non-empty scope of canonical ids (`ErrAudienceScopeInvalid`),
 de-duplicated, at most `MaxAudienceCampaigns` (250, a local URL bound — not a documented Meta
@@ -599,20 +608,21 @@ at ANY level under the decoder's own folding (case, KELVIN SIGN → `k`, LONG S 
 malformed UTF-8 and unpaired surrogates — so `{"data":[…],"data":[]}` or `"Data":[]` cannot read as
 Meta's authoritative empty answer, and a repeated `paging` cannot end the walk early. Every row is
 then checked: `campaign_id` in the requested scope, `account_currency` a consistent
-ISO 4217 code, each breakdown value present and matching `^[A-Za-z0-9][A-Za-z0-9_+\-]{0,63}$`
+ISO 4217 code, each breakdown value present and matching `^[A-Za-z0-9][A-Za-z0-9_+\-]{0,63}$`, or for a region any printable
+name of at most 200 bytes without angle brackets, or for an hour `HH:00:00 - HH:59:59`
 (kept verbatim, else the read fails — values never echoed), no repeated (campaign, segment),
 counters via `parseMetricInt`/`parseSpendMicros` (spend → micros, the helper the metrics read
 now shares). The counters are decoded RAW: an ABSENT `impressions`/`clicks`/`spend` is a measured
 0, as in the metrics read (Meta omits zero counters), but an explicit JSON `null` or a non-string
 value fails the read rather than publishing an authoritative zero. Rows are summed per segment
 across campaigns with an overflow check; CTR is computed after aggregation; order is impressions
-descending then values. Any failure — including either breakdown's — returns no rows. No
+descending then values. Any failure — including any one breakdown's — returns no rows. No
 conversions: Meta has no scalar conversions metric (the campaign metrics read takes them from a
 recorded event's action type; see below).
 
-The whole call runs under the orchestrator's `metricsCallTimeout` (20s) — both breakdowns, up to
-2×20 sequential pages and any 429 backoff — the same budget as the Google audience read, so a very
-large project can 503 consistently on timeout. The earlier row-only `rejectDuplicateKeys`
+The whole call runs under the orchestrator's `metricsCallTimeout` (20s) — every
+requested breakdown (at most three), up to 20 sequential pages each, and any 429 backoff — the
+same budget as the Google audience read, so a very large project can 503 consistently on timeout. The earlier row-only `rejectDuplicateKeys`
 (a pairwise `strings.EqualFold` scan, quadratic in keys and blind to the page envelope) was
 replaced by the page-level `identityjson.Check` above (#283 review). Two tests guard it, and
 neither uses an absolute wall-clock bound (#285).
@@ -1036,14 +1046,16 @@ returns the existing `ErrInvalidAdSetID`. Tests: `ad_sets_test.go`.
 ## Ad review, delivery issues and rankings (`ad_review.go`, Meta brief E4/E5)
 
 Read-only additions to reads that already exist. The ad-set listing also asks for `issues_info`
-(`AdSetSummary.Issues`); the ad listing under one ad set (`ListAdSetAds`, `ads.go`) also asks for
+(`AdSetSummary.Issues`) and `learning_stage_info` (`AdSetSummary.Learning`, #993: `status`, and `conversions` since the last
+significant edit, left nil on SUCCESS because Meta documents a constant 0 there; `last_sig_edit_ts` is not read, its
+unit is undocumented; Meta sends the object only for active, non-Dynamic-Creative ad sets on eligible accounts); the ad listing under one ad set (`ListAdSetAds`, `ads.go`) also asks for
 `ad_review_feedback` and `issues_info` (`AdSummary.ReviewReasons`, `Issues`), and its level=ad
 Insights read for `quality_ranking`, `engagement_rate_ranking` and `conversion_rate_ranking`. The
 account monitor's campaign list also asks for `effective_status` (`AccountCampaignRow.EffectiveStatus`;
 `Status` stays the configured status, which reads ACTIVE for a campaign Meta will not deliver).
 Review reason keys, descriptions and issue texts are Meta's free text: `cleanText` strips control
 characters and bounds them (200 bytes for a key, 1000 for a text), at most 10 per ad or ad set. A
-malformed `ad_review_feedback`, `issues_info` or ranking value is dropped, never failing the read it
+malformed `ad_review_feedback`, `issues_info`, `learning_stage_info` or ranking value is dropped, never failing the read it
 rides on; a ranking or effective_status is kept only when it is an enum-shaped token.
 Both reads that carry `ad_review_feedback` (`ListAdSetAds`'s listing and `ReadAdReview`) use
 `getCheckedFeedback`, not `getChecked`: reason keys are map keys that Go keys exactly, so two that
@@ -1084,6 +1096,35 @@ Both bid encoders (`CreateBidMinorUnits`, `bidToMinorUnits`) refuse a product pa
 cannot be represented (`bidCapMinor > MaxInt64/5`) before forming the product; under the exact
 bound no encoded bid reaches it, so it is a backstop against a later change to that bound
 (PR #332 review).
+
+## Special ad category (`special_ad_category.go`, #1029)
+
+`CampaignInput.SpecialAdCategories` and `SpecialAdCategoryCountries` are sent as the campaign's
+`special_ad_categories` and `special_ad_category_country`. Without a category the body is unchanged:
+an empty `special_ad_categories` and no country. `NormalizeSpecialAdCategories` accepts `HOUSING`,
+`EMPLOYMENT` and `FINANCIAL_PRODUCTS_SERVICES`; `CREDIT` is refused with its replacement named, and
+`ISSUES_ELECTIONS_POLITICS` because it also needs Page and user authorization and an
+`authorization_category` on every creative.
+
+Meta judges a category's targeting at the ad set POST, after the campaign exists, so
+`CheckSpecialAdCategoryTargeting` applies its rules before any request: default ages only, no single
+gender, no interests (Meta allows only an approved list, which this service does not read), behaviors
+or work positions, and no cities (Meta requires a radius, which this service does not send).
+Advantage+ audience is refused as untested. `checkCustomAudiences` refuses a `LOOKALIKE` audience, included
+or excluded. `checkAudiencesForSpecialAdCategory` then asks Meta about each named audience
+(`is_eligible_for_sac_campaigns`, with the ad account, categories and countries), because some customer
+lists may not be used in a category: false is a refusal, and an answer without true or false stops the
+create. Meta documents the inputs but not the answer's shape; it is read as a boolean, unverified live. The rules apply in every country, which is stricter than Meta outside the US, Canada and
+Europe. Omitted countries become the targeted ones, a region's country included; supplied ones must
+cover them.
+
+A campaign reused by name must already hold the same categories and countries
+(`checkReusedSpecialAdCategories`). `update-campaign-targeting` applies the same rules to a campaign
+Meta lists in a category, and refuses a location change, since the declared countries may not cover the
+new ones; naming the locations the ad set already targets is not a change, and a targeting it already has
+is recorded without a write. `SpecialAdCategoryOf` reads the category and its countries from Meta on every such update, never from the config
+snapshot, which `update-campaign` can replace; it also covers one set in Ads Manager. `NONE` and
+`ISSUES_ELECTIONS_POLITICS` restrict no targeting here, and a failed read stops the update.
 
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 
@@ -1205,6 +1246,16 @@ object on its own (`decodeMetaFrequencyCap`, sharing `decodeMetaConfigObject` wi
 best-effort one, which can leave a partly filled cap behind a type error. Not live-verified: the
 payload and the 1–90 bounds.
 
+`CampaignInput.AttributionSetting` (`metaConfig.attributionSetting`, #964: `clickThroughDays`,
+`viewThroughDays`, `engagedViewDays`) is sent as the ad set's `attribution_spec` (`CLICK_THROUGH`,
+then `VIEW_THROUGH` and `ENGAGED_VIDEO_VIEW` when set). Only the conversions objective's ad set
+optimizes for a pixel event, so `NormalizeAttributionSetting` (`attribution.go`) refuses it on every
+other objective, a click-through window other than 1 or 7 days, a view-through or engaged-view
+window other than 0 or 1, and engaged-view without view-through. A reused ad set keeps its own
+window, with a warning step. The dispatcher gates it behind `META_ATTRIBUTION_SETTING_ENABLED`
+(default off) and `PreflightCreate` decodes it on its own (`decodeMetaAttributionSetting`). Not
+live-verified: the payload.
+
 `CampaignInput.AdSchedule` (`metaConfig.adSchedule`, gap 16: `days` 0–6 plus `startMinute` /
 `endMinute`) is sent as the ad set's `adset_schedule`
 (`[{"start_minute","end_minute","days","timezone_type":"ADVERTISER"}]`) with `pacing_type:
@@ -1251,12 +1302,14 @@ cascade that skips each held ad's POST (and the ad set's when held); `updateCamp
 ## Video ads (`video.go`, #550 gap 9)
 
 `AdVariant.VideoAssetID` (config) with `VideoBytes`/`VideoMIME` (`json:"-"`, set by the dispatcher)
-makes a variant a video ad. `ValidateVideoVariant` refuses an image alongside, unresolved bytes and
-a non-MP4 before any request. After the ad set exists, `prepareVideos` uploads each distinct video
+makes a variant a video ad. `ValidateVideoVariant` refuses an `imageUrl` alongside, an unresolved
+video or thumbnail asset and a non-MP4 before any request. After the ad set exists, `prepareVideos` uploads each distinct video
 once to `/act_<id>/advideos` (`uploadVideo`: one attempt, multipart `source` framed in place by
 `multipartFramingNamed`), polls `video_status` within one shared wait (`WithVideoPolling`; defaults
 3 s / 60 s) and reads the preferred auto-generated thumbnail; `createVariantAd` then builds
-`videoStorySpec` (`video_data`) instead of `objectStorySpec`. Per-variant video failures are
+`videoStorySpec` (`video_data`) instead of `objectStorySpec`. A variant's own `imageAssetId` (#1031) is
+its thumbnail: `prepareVideos` uploads it to `/adimages` beside the thumbnail reads, the creative sends `video_data.image_hash`, and the
+thumbnail read is skipped for a video whose variants all bring one. Per-variant video failures are
 non-fatal Steps lines; a cancelled caller returns the partial. `CampaignResult.VideoIDs` and
 `AdResult.VideoID` record the minted ids. See [Meta Video Ads](../architecture/meta-video-ads.md).
 
@@ -1449,6 +1502,31 @@ each checked per row; another account is `ErrAdAccountMismatch`), the account cu
 the Insights walk fails past `adInsightsMaxPages`. The caller proves the ad set is the campaign's
 first (`GetAdSetState`). See [Meta Ad Read Under an Ad Set](../architecture/meta-ads.md).
 
+## Ad-set end date (`schedule_update.go`, #979)
+
+`UpdateAdSetEndDate(ctx, adSetID, endDate)` sends `POST /{ad_set_id}` with `end_time` only: 23:59:59 UTC of
+the date, the instant the create sends (`AdSetEndTime`, `adSetEndSuffix`). It goes through `postConfirmedOnce`, shared with
+the ad-set and ad status writes: sent once, and applied only on a 2xx with `success: true`. Its error is
+judged by `ClassifyAdSetWrite`, so anything but Meta's own definite refusal is unconfirmed. A definite
+refusal with Graph code 100 is also `ErrScheduleRefused`, except subcode 33 (object missing or hidden),
+which says nothing about the date. `GetCampaignSettings` reads the ad set's own `status` for the lever's
+guard. Not verified live.
+
+## Ad-set targeting update (`targeting_update.go`, #981)
+
+`TargetingUpdate` names members by presence: nil is left alone, an empty list clears. `NormalizeTargetingUpdate` runs
+the create's `NormalizeAudienceTargeting` on them, and refuses an ineligible country instead of dropping it as the
+create does. `GetAdSetTargeting` reads `targeting` and the DSA disclosures; a missing targeting is
+`ErrTargetingUnreadable`, never "none". `PlanTargetingUpdate` (no requests) merges into a copy of the read: unnamed
+members are kept, a list entry that stays keeps Meta's object (a city's radius), detailed lists go into the single
+`flexible_spec` entry (`ErrTargetingNarrowed` for more than one, or for any `detailedMembers` held at the top level),
+turning Advantage+ on over held custom audiences needs the request to name them (which is what the service gates on), and an audience restriction with no Advantage+
+setting gets the create's explicit `0`. Rules that span members (ages, Advantage+ limits, include/exclude overlap, one
+location left) are judged on the result. `Changed` ignores key order and the order of set-like lists.
+`CheckPlannedTargeting` runs the create's lookups on the named ids, and the geography rules on the whole resulting
+location list. `UpdateAdSetTargeting` is one `postConfirmedOnce`; `refusedParameter` (shared with the end date) marks
+`ErrTargetingRefused`.
+
 ## Conversions in the metrics read (`metrics.go`, #550 gap 6)
 
 `GetCampaignMetricsWithConversions` is `GetCampaignMetrics` with `actions` added to the Insights
@@ -1475,7 +1553,17 @@ text never echoes a value.
 conversion event (`CampaignResult.ConversionEvent`, set when this service created the ad set with
 the conversions objective), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
 then sets `ConversionsReported`, and `ResolvedConversionsStatus` turns a zero against zero clicks
-into `no_conversions` as for every channel. Any other Meta campaign reads as before: no
-`actions` requested, `ConversionsUnavailable`.
+into `no_conversions` as for every channel. Any other Meta campaign stays
+`ConversionsUnavailable`, and has no `actions` requested unless the extended read below is on.
 
 Not verified live: no Meta call was made, and the action-type mapping is from the reference.
+
+**Extended read (#987).** `ReadCampaignMetrics` takes `MetricsOptions`; with `Extended` the same one request also asks for
+`reach`, `frequency` and `actions`. `extendedMetrics` fills `Reach`, `Frequency` (Meta's estimates),
+`LandingPageViews` (`landing_page_view`; nil when not listed, which also happens without a pixel) and
+`OnFacebookLeads` (`onsite_conversion.lead_grouped`; 0 when not listed). An unreadable value leaves its field nil and
+does not fail the read, but a repeated key anywhere in the body fails all of it (`getChecked`); with no delivery (an empty list, or a row without impressions) all four are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
+`META_EXTENDED_METRICS_ENABLED` is `"true"`, and reports `Leads` only for a row whose
+create result records the form (`CampaignResult.LeadFormID`, set when this run created the ad set). The editable config
+snapshot is not used, so a campaign created before #987 reports no `Leads`.
+ThruPlay is not read: Meta's reference does not document the shape of its field.

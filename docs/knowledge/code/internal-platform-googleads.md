@@ -1,7 +1,7 @@
 ---
 type: "Go Package"
 title: "internal/platform/googleads"
-description: "Google Ads API REST client: OAuth2 refresh-token auth, request layer with 429 retry, GAQL search (GA-1), PAUSED campaign creation via campaignBudget→campaign :mutate with the no-idempotency-key ambiguity contract (GA-2), Responsive Search Ad copy generation + redacted final-URL building (GA-3a), ad group + responsive search ad creation (Campaign->AdGroup->Ad, create-then-catch-duplicate idempotency, composite AdGroupAd resourceName) (GA-3b), a dispatcher-level status-toggle cascade over whichever serving resources the campaign actually has — the ad group/ad on Search, Demand Gen, Video and Display, the asset group on Performance Max — behind a channel-specific activation gate (GA-3c), keyword/audience-segment targeting on that ad group via adGroupCriteria:mutate, with ad-group-level targetingSetting keeping audience criteria observation-only rather than restrictive (GA-4), read-only campaign metrics via GAQL googleAds:search with a validated campaign id and window allow-list (GA-5), ad-account discovery — customers:listAccessibleCustomers plus manager (MCC) hierarchy expansion via customer_client, on an account-agnostic request path that validates only the manager id so a caller with no customer id yet can still enumerate; geo/location targeting from ISO alpha-2 country codes resolved to Google geo target constants, attached at campaign level for Search and ad-group level for Demand Gen (LFXV2-3283); project-scoped keyword-performance and age/gender/device audience reads plus atomic pause/remove keyword actions over adGroupCriteria:mutate, with a truncation-signalling row cap, per-dimension bucket aggregation, and resource-name verification on every applied mutation (LFXV2-2641); and a read-only campaign settings readback via GAQL with campaign_budget attributed from campaign, whose every field is optional so a setting Google did not return stays ABSENT rather than defaulting to zero (LFXV2-3067); and Search serving readiness — an optional manual CPC bid on the ad group (0 means unset, no default invented), an optional campaign flight window rendered into the v23 startDateTime/endDateTime request fields on both channels, and optional campaign-level negative keywords batched into one atomic campaignCriteria:mutate with negative:true, all three validated before the first paid mutate and each a no-op when absent; and Search campaign completeness — geo exclusions on both channels, raw geo target constant ids alongside country codes so a caller can target a city, region or postal code, Search-only proximity radius targeting, campaign-level language/ad-schedule/device/demographic criteria (of which Demand Gen takes languages on its ad group and ad schedules and device exclusions at campaign level, and refuses demographics) whose schedule bid modifier is pointer-typed so unset stays distinct from a value (0.1..10.0; 0 is a device-only exclusion), sitelink/callout/structured-snippet extension assets linked by the resource name the create returned, and multiple themed ad groups each carrying multiple responsive search ads that inherit the campaign-level fields PER FIELD, every one of them optional, refused on Demand Gen where it is a Search capability, and validated before the first paid mutate (LFXV2-2665); Demand Gen ad-group audience and language criteria — one existing Audience checked against this account, plus languages, in one atomic adGroupCriteria:mutate after geo (#459); and Demand Gen ad creation — an optional caller-supplied creative (marketing/square/portrait/tall-portrait/logo image URLs, 1-5 headlines and 1-5 descriptions refused rather than truncated, business name, call to action) whose locally-decidable half validates in the PURE preflight while its images are fetched by this service over a hardened credential-free transport (https only, no redirects, public-IP dial guard, 5 MiB cap, decoder-set format allowlist, geometry checked against the decoded image) and uploaded as base64 image assets still BEFORE the first budget mutate, then assembled into a PAUSED DemandGenMultiAssetAd whose asset ids are reported even when the ad create fails, refused on Search as the mirror of every Search-only field (LFXV2-2665); and selectable bidding with conversion selection — one of six UI-vocabulary strategies (manual-cpc, maximize-clicks, maximize-conversions, target-cpa, maximize-conversion-value, target-roas) resolved in the pure preflight into a single proto oneof carried by an anonymously-embedded biddingFields on both channel payloads, defaulting byte-identically to the legacy per-channel payloads, with a target CPA in micros and a target ROAS as a RATIO inside Google's own documented bounds, a CPC bid refused under any automated strategy at campaign or ad-group level, Demand Gen limited to the four strategies validateOnly probes accepted, its target CPA sent as a standalone targetCpa, and conversion actions applied on every channel as a campaign-level conversion goal after the create, one shared custom goal per action set with the campaign's goal config pointed at it and a failure reported as a partial result, replacing campaign.selective_optimization (bare ids qualified to the campaign's account, foreign-account names refused, duplicates deduplicated) alongside a strictly read-only ListConversionActions for building a picker (LFXV2-2665); and Performance Max campaign creation — a third channel whose creative is an ASSET GROUP rather than an ad (the assets first, then the group together with its assetGroupAssets links carrying an AssetFieldType in ONE atomic googleAds:mutate under a temporary group resource name, because Google refuses a non-retail asset group created on its own) created over two mutates against positional responses, with both marketing image shapes and a square logo required rather than reciprocal, headlines/long headlines/descriptions kept as three distinct asset field types, a PERFORMANCE_MAX shell that sends brandGuidelinesEnabled false explicitly so an account with Brand Guidelines on does not reject the create for unlinked business-name and logo assets after the budget has already been paid for, sends no networkSettings and bids maximize-conversions by default, with v23's removal of url_expansion_opt_out answered by opting out of FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION through campaign.asset_automation_settings at create, so the opt-out ships with the campaign rather than waiting on a manual per-campaign toggle in the Google Ads UI, campaign-level geo as on Search, a PAUSED asset group, and an empty creative supported as a campaign that says NO ASSET GROUP rather than one that silently cannot serve (LFXV2-2665); and creative-URL containment across the three channels that carry caller-supplied URLs — Video is the exception, referencing a YouTube video by id and fetching nothing — every image-fetch error renders the URL through redactURLForError and wraps its cause in redactedCause so a signed query string reaches neither the message nor the *url.Error underneath it, every image asset (Display, Demand Gen, Performance Max, Search) is named from a hash of its bytes, never its source URL, because Google refuses an unnamed image asset and a URL-derived label would export the URL to Google as a permanent asset label (#491), a 64 MiB running total caps the whole creative rather than only each image, and a 5xx on the Demand Gen assets:mutate reports UNCONFIRMED rather than failed (LFXV2-2665); and Video (YouTube) — CREATION IS REFUSED, because the Google Ads API cannot create or mutate a Video campaign at all: CreateVideoCampaign returns the ErrVideoCreateUnsupported sentinel in its FIRST statement, before any request, so not one orphaned budget is stranded, while fetching, reporting, ADOPTION, the activation gate, the variant slot and monitoring are untouched — only creation is impossible; the cascade is RETAINED unexported, unreachable and still fully tested, preserving the channel's shape against the day Google supports it: a fourth channel whose shell is VIDEO/VIDEO_ACTION bidding maximize-conversions by default and accepting only that strategy or target-cpa, the narrowest set VIDEO_ACTION documents and one this client has NOT verified against the live API, whose creative is a VIDEO_RESPONSIVE ad built from YouTube video ids the caller already owns — no URL, no fetch phase and no network at all before the budget mutate, which is what lets the whole Video preflight stay pure — with 1-5 YouTube videos, 1-5 headlines (15), long headlines (90) and descriptions (70) each kept as its own asset field type and 0-5 call-to-action texts (10) where ABSENT means Google's default and empty means no text, campaign-level geo including proximity and the whole un-narrowed campaign-criteria set exactly as on Search, conversion actions accepted, keywords/audience segments/CPC bid/negative keywords refused, a PAUSED ad group as on every channel (#535) and a PAUSED ad over two mutates whose ids are reported even when the ad create fails, under a PAUSED campaign, and its own adoption slot so a VIDEO campaign is never filed as the default one (LFXV2-2665); and Display campaign creation — a fifth channel whose shell is DISPLAY with NO advertisingChannelSubType at all (the deliberate contrast with Video's pinned VIDEO_ACTION), a PAUSED DISPLAY_STANDARD ad group (#535) and a PAUSED responsive display ad whose longHeadline is a SCALAR rather than a list — the one place this channel's shape departs from its siblings — built from marketing, square marketing, logo and square logo images this service fetches over the same hardened transport BEFORE the first budget mutate, with a landscape AND a square marketing image each required and the two logo arrays capped at five combined (Google states both rules on ResponsiveDisplayAdInfo), 1-5 headlines (30), 1-5 descriptions (90), a required long headline (90) and business name (25) and an optional call to action, campaign-level geo including proximity and the whole campaign-criteria set as on Video, conversion actions accepted, user-list audience segments plus custom audiences, custom affinities and user interests on this account accepted as targeting criteria and bare-domain placement exclusions as campaign-level negatives (#462), several named ad groups each with its own creative and audiences, and user-list exclusions on the campaign and on a named ad group (#475), keywords/CPC bid/negative keywords/extensions/the Search ad-group list refused, five automated bidding strategies live-verified by a validateOnly probe on 2026-11-11 (#578, a target CPA sent as the standalone targetCpa), manual CPC and CONNECTED_TV refused as named limitations of this client rather than of Google, and its own adoption slot (LFXV2-2665); and the remaining extension types — call, promotion and price assets created and linked by the same two-mutate account-asset shape as sitelinks, with vanity phone numbers refused because Google rejects them, both of a promotion's Google oneofs enforced locally (exactly one discount arm, at most one eligibility arm), a percentage sent as micros of a FRACTION so 25% is 250,000, the serving and redemption windows ordered INDEPENDENTLY because an offer may outlive the ad, 3..8 price offerings each carrying its own tagged and bounded destination, and the occasion/type/qualifier/unit enums checked for SHAPE only on the structured-snippet-header precedent — all SEARCH only, and location extensions left as a NAMED gap because they cannot be created through this API at all, image extensions having since arrived as the #477 Search campaign assets (LFXV2-2665); and lead form extensions — the seventh asset type and the only one that changes WHERE THE LEAD GOES, collecting the user's details inside Google rather than at the registration URL, at most ONE per campaign because Google links a single form and a second would be created as an asset and then refused at the link, with business name/headline/description/call-to-action description required and rune-bounded, at least one de-duplicated input-type field because a form collecting nothing cannot generate a lead, a post-submit headline and description that are ALL-OR-NOTHING while the post-submit button stands alone, the call-to-action/intent/field enums SHAPE-checked on the same precedent, and a REQUIRED privacy-policy URL run through validateServableURL — split out of buildTaggedFinalURL so one implementation decides what this client will send — validated and snapshot-reduced like every other caller URL but deliberately NOT UTM-tagged, since a policy read is not an ad click (LFXV2-2665). Plus the two post-create levers this client exposes without a create: an ad group max CPC bid write through adGroups:mutate carrying cpc_bid_micros under the create path's own 0.01-100,000 bound, sent retry-safe because re-applying the same amount converges, and confirmed by checking that the returned resource name is an adGroups name in this account and names the ad group that was asked for; and campaign-level negative KEYWORD criteria through campaignCriteria:mutate, which is ATOMIC with no partialFailure, so a GAQL read of the campaign's live negatives (REMOVED is excluded by default) runs first and a negative already present is reported as such rather than failing the whole batch (LFXV2-2665); and budget-name ADOPTION on all five creating channels — a CampaignBudgetError DUPLICATE_NAME at campaignBudgets:mutate no longer dead-ends the brief, because a non-shared budget left behind by a failed attempt has no Google Ads UI surface to delete it from and the composed name is deterministic, so the name would block that brief forever; instead the budget holding the name is looked up by GAQL and reused only after every scoping gate passes — it is in this customer, live, explicitly non-shared with an OMITTED sharing flag refused rather than read as false, DAILY/STANDARD/STANDARD so its amount means what the create meant, carries a positive amount, has reference_count 0, is confirmed unattached a second time from the campaign side because reference_count counts campaigns ACTIVELY using a budget and this client creates every campaign PAUSED, and is the only live budget of that name — with zero rows treated as a CONTRADICTION of Google's own refusal rather than a clean absence, an amount differing from the brief aligned through UpdateCampaignBudget and recorded in the steps rather than silently inherited, and a declined reuse leaving the previous already-exists refusal, its partial result and Performance Max's final-URL-expansion hedge exactly as they were (LFXV2-2665). ImageSlotCatalog() republishes the same per-channel image geometry the create path enforces -- built from the existing slot tables, never re-typed -- as a platform-agnostic creative.Catalog, including the shared marketing-image ceilings, Display's combined logo ceiling, the Search ad images' combined twenty (#538) and Demand Gen's reciprocal landscape-or-square requirement no per-slot minimum can express (LFXV2-2665). Search campaign assets and shared negative keyword lists (#477): square and landscape AD_IMAGE images, at most twenty together (#538), one square BUSINESS_LOGO and one BUSINESS_NAME text asset, fetched through the shared image pipeline before the budget mutate and created with their campaign links in ONE atomic googleAds:mutate under temporary asset ids, and EXISTING shared negative keyword lists attached by resource name through campaignSharedSets:mutate, never created or edited, with another account's set refused before the budget; both Search only, both under the partial-result and UNCONFIRMED contracts."
+description: "Google Ads API REST client: OAuth2 refresh-token auth, request layer with 429 retry, GAQL search (GA-1), PAUSED campaign creation via campaignBudget→campaign :mutate with the no-idempotency-key ambiguity contract (GA-2), Responsive Search Ad copy generation + redacted final-URL building (GA-3a), ad group + responsive search ad creation (Campaign->AdGroup->Ad, create-then-catch-duplicate idempotency, composite AdGroupAd resourceName) (GA-3b), a dispatcher-level status-toggle cascade over whichever serving resources the campaign actually has — the ad group/ad on Search, Demand Gen, Video and Display, the asset group on Performance Max — behind a channel-specific activation gate (GA-3c), keyword/audience-segment targeting on that ad group via adGroupCriteria:mutate, with ad-group-level targetingSetting keeping audience criteria observation-only rather than restrictive (GA-4), read-only campaign metrics via GAQL googleAds:search with a validated campaign id and window allow-list (GA-5), ad-account discovery — customers:listAccessibleCustomers plus manager (MCC) hierarchy expansion via customer_client, on an account-agnostic request path that validates only the manager id so a caller with no customer id yet can still enumerate; geo/location targeting from ISO alpha-2 country codes resolved to Google geo target constants, attached at campaign level for Search and ad-group level for Demand Gen (LFXV2-3283); project-scoped keyword-performance and age/gender/device audience reads plus atomic pause/remove keyword actions over adGroupCriteria:mutate, with a truncation-signalling row cap, per-dimension bucket aggregation, and resource-name verification on every applied mutation (LFXV2-2641); and a read-only campaign settings readback via GAQL with campaign_budget attributed from campaign, whose every field is optional so a setting Google did not return stays ABSENT rather than defaulting to zero (LFXV2-3067); and Search serving readiness — an optional manual CPC bid on the ad group (0 means unset, no default invented), an optional campaign flight window rendered into the v23 startDateTime/endDateTime request fields on both channels, and optional campaign-level negative keywords batched into one atomic campaignCriteria:mutate with negative:true, all three validated before the first paid mutate and each a no-op when absent; and Search campaign completeness — geo exclusions on both channels, raw geo target constant ids alongside country codes so a caller can target a city, region or postal code, Search-only proximity radius targeting, campaign-level language/ad-schedule/device/demographic criteria (of which Demand Gen takes languages on its ad group and ad schedules and device exclusions at campaign level, and refuses demographics) whose schedule bid modifier is pointer-typed so unset stays distinct from a value (0.1..10.0; 0 is a device-only exclusion), sitelink/callout/structured-snippet extension assets linked by the resource name the create returned, and multiple themed ad groups each carrying multiple responsive search ads that inherit the campaign-level fields PER FIELD, every one of them optional, refused on Demand Gen where it is a Search capability, and validated before the first paid mutate (LFXV2-2665); Demand Gen ad-group audience and language criteria — one existing Audience checked against this account, plus languages, in one atomic adGroupCriteria:mutate after geo (#459); and Demand Gen ad creation — an optional caller-supplied creative (marketing/square/portrait/tall-portrait/logo image URLs, 1-5 headlines and 1-5 descriptions refused rather than truncated, business name, call to action) whose locally-decidable half validates in the PURE preflight while its images are fetched by this service over a hardened credential-free transport (https only, no redirects, public-IP dial guard, 5 MiB cap, decoder-set format allowlist, geometry checked against the decoded image) and uploaded as base64 image assets still BEFORE the first budget mutate, then assembled into a PAUSED DemandGenMultiAssetAd whose asset ids are reported even when the ad create fails, refused on Search as the mirror of every Search-only field (LFXV2-2665); and selectable bidding with conversion selection — one of six UI-vocabulary strategies (manual-cpc, maximize-clicks, maximize-conversions, target-cpa, maximize-conversion-value, target-roas) resolved in the pure preflight into a single proto oneof carried by an anonymously-embedded biddingFields on both channel payloads, defaulting byte-identically to the legacy per-channel payloads, with a target CPA in micros and a target ROAS as a RATIO inside Google's own documented bounds, a CPC bid refused under any automated strategy at campaign or ad-group level, Demand Gen limited to the four strategies validateOnly probes accepted, its target CPA sent as a standalone targetCpa, and conversion actions applied on every channel as a campaign-level conversion goal after the create, one shared custom goal per action set with the campaign's goal config pointed at it and a failure reported as a partial result, replacing campaign.selective_optimization (bare ids qualified to the campaign's account, foreign-account names refused, duplicates deduplicated) alongside a strictly read-only ListConversionActions for building a picker (LFXV2-2665); and Performance Max campaign creation — a third channel whose creative is an ASSET GROUP rather than an ad (the assets first, then the group together with its assetGroupAssets links carrying an AssetFieldType in ONE atomic googleAds:mutate under a temporary group resource name, because Google refuses a non-retail asset group created on its own) created over two mutates against positional responses, with both marketing image shapes and a square logo required rather than reciprocal, headlines/long headlines/descriptions kept as three distinct asset field types, a PERFORMANCE_MAX shell that sends brandGuidelinesEnabled false explicitly so an account with Brand Guidelines on does not reject the create for unlinked business-name and logo assets after the budget has already been paid for, sends no networkSettings and bids maximize-conversions by default, with v23's removal of url_expansion_opt_out answered by opting out of FINAL_URL_EXPANSION_TEXT_ASSET_AUTOMATION through campaign.asset_automation_settings at create, so the opt-out ships with the campaign rather than waiting on a manual per-campaign toggle in the Google Ads UI, campaign-level geo as on Search, a PAUSED asset group, and an empty creative supported as a campaign that says NO ASSET GROUP rather than one that silently cannot serve (LFXV2-2665); and creative-URL containment across the three channels that carry caller-supplied URLs — Video is the exception, referencing a YouTube video by id and fetching nothing — every image-fetch error renders the URL through redactURLForError and wraps its cause in redactedCause so a signed query string reaches neither the message nor the *url.Error underneath it, every image asset (Display, Demand Gen, Performance Max, Search) is named from a hash of its bytes, never its source URL, because Google refuses an unnamed image asset and a URL-derived label would export the URL to Google as a permanent asset label (#491), a 64 MiB running total caps the whole creative rather than only each image, and a 5xx on the Demand Gen assets:mutate reports UNCONFIRMED rather than failed (LFXV2-2665); and Video (YouTube) — CREATION IS REFUSED, because the Google Ads API cannot create or mutate a Video campaign at all: CreateVideoCampaign returns the ErrVideoCreateUnsupported sentinel in its FIRST statement, before any request, so not one orphaned budget is stranded, while fetching, reporting, ADOPTION, the activation gate, the variant slot and monitoring are untouched — only creation is impossible; the cascade is RETAINED unexported, unreachable and still fully tested, preserving the channel's shape against the day Google supports it: a fourth channel whose shell is VIDEO/VIDEO_ACTION bidding maximize-conversions by default and accepting only that strategy or target-cpa, the narrowest set VIDEO_ACTION documents and one this client has NOT verified against the live API, whose creative is a VIDEO_RESPONSIVE ad built from YouTube video ids the caller already owns — no URL, no fetch phase and no network at all before the budget mutate, which is what lets the whole Video preflight stay pure — with 1-5 YouTube videos, 1-5 headlines (15), long headlines (90) and descriptions (70) each kept as its own asset field type and 0-5 call-to-action texts (10) where ABSENT means Google's default and empty means no text, campaign-level geo including proximity and the whole un-narrowed campaign-criteria set exactly as on Search, conversion actions accepted, keywords/audience segments/CPC bid/negative keywords refused, a PAUSED ad group as on every channel (#535) and a PAUSED ad over two mutates whose ids are reported even when the ad create fails, under a PAUSED campaign, and its own adoption slot so a VIDEO campaign is never filed as the default one (LFXV2-2665); and Display campaign creation — a fifth channel whose shell is DISPLAY with NO advertisingChannelSubType at all (the deliberate contrast with Video's pinned VIDEO_ACTION), a PAUSED DISPLAY_STANDARD ad group (#535) and a PAUSED responsive display ad whose longHeadline is a SCALAR rather than a list — the one place this channel's shape departs from its siblings — built from marketing, square marketing, logo and square logo images this service fetches over the same hardened transport BEFORE the first budget mutate, with a landscape AND a square marketing image each required and the two logo arrays capped at five combined (Google states both rules on ResponsiveDisplayAdInfo), 1-5 headlines (30), 1-5 descriptions (90), a required long headline (90) and business name (25) and an optional call to action, campaign-level geo including proximity and the whole campaign-criteria set as on Video, conversion actions accepted, user-list audience segments plus custom audiences, custom affinities and user interests on this account accepted as targeting criteria and bare-domain placement exclusions as campaign-level negatives (#462), several named ad groups each with its own creative and audiences, and user-list exclusions on the campaign and on a named ad group (#475), keywords/negative keywords/extensions/the Search ad-group list refused, five automated bidding strategies live-verified by a validateOnly probe on 2026-11-11 (#578, a target CPA sent as the standalone targetCpa), manual CPC with a per-ad-group CPC bid only behind GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED (C9), CONNECTED_TV refused as a named limitation of this client rather than of Google, and its own adoption slot (LFXV2-2665); and the remaining extension types — call, promotion and price assets created and linked by the same two-mutate account-asset shape as sitelinks, with vanity phone numbers refused because Google rejects them, both of a promotion's Google oneofs enforced locally (exactly one discount arm, at most one eligibility arm), a percentage sent as micros of a FRACTION so 25% is 250,000, the serving and redemption windows ordered INDEPENDENTLY because an offer may outlive the ad, 3..8 price offerings each carrying its own tagged and bounded destination, and the occasion/type/qualifier/unit enums checked for SHAPE only on the structured-snippet-header precedent — all SEARCH only, and location extensions left as a NAMED gap because they cannot be created through this API at all, image extensions having since arrived as the #477 Search campaign assets (LFXV2-2665); and lead form extensions — the seventh asset type and the only one that changes WHERE THE LEAD GOES, collecting the user's details inside Google rather than at the registration URL, at most ONE per campaign because Google links a single form and a second would be created as an asset and then refused at the link, with business name/headline/description/call-to-action description required and rune-bounded, at least one de-duplicated input-type field because a form collecting nothing cannot generate a lead, a post-submit headline and description that are ALL-OR-NOTHING while the post-submit button stands alone, the call-to-action/intent/field enums SHAPE-checked on the same precedent, and a REQUIRED privacy-policy URL run through validateServableURL — split out of buildTaggedFinalURL so one implementation decides what this client will send — validated and snapshot-reduced like every other caller URL but deliberately NOT UTM-tagged, since a policy read is not an ad click (LFXV2-2665). Plus the two post-create levers this client exposes without a create: an ad group max CPC bid write through adGroups:mutate carrying cpc_bid_micros under the create path's own 0.01-100,000 bound, sent retry-safe because re-applying the same amount converges, and confirmed by checking that the returned resource name is an adGroups name in this account and names the ad group that was asked for; and campaign-level negative KEYWORD criteria through campaignCriteria:mutate, which is ATOMIC with no partialFailure, so a GAQL read of the campaign's live negatives (REMOVED is excluded by default) runs first and a negative already present is reported as such rather than failing the whole batch (LFXV2-2665); and budget-name ADOPTION on all five creating channels — a CampaignBudgetError DUPLICATE_NAME at campaignBudgets:mutate no longer dead-ends the brief, because a non-shared budget left behind by a failed attempt has no Google Ads UI surface to delete it from and the composed name is deterministic, so the name would block that brief forever; instead the budget holding the name is looked up by GAQL and reused only after every scoping gate passes — it is in this customer, live, explicitly non-shared with an OMITTED sharing flag refused rather than read as false, DAILY/STANDARD/STANDARD so its amount means what the create meant, carries a positive amount, has reference_count 0, is confirmed unattached a second time from the campaign side because reference_count counts campaigns ACTIVELY using a budget and this client creates every campaign PAUSED, and is the only live budget of that name — with zero rows treated as a CONTRADICTION of Google's own refusal rather than a clean absence, an amount differing from the brief aligned through UpdateCampaignBudget and recorded in the steps rather than silently inherited, and a declined reuse leaving the previous already-exists refusal, its partial result and Performance Max's final-URL-expansion hedge exactly as they were (LFXV2-2665). ImageSlotCatalog() republishes the same per-channel image geometry the create path enforces -- built from the existing slot tables, never re-typed -- as a platform-agnostic creative.Catalog, including the shared marketing-image ceilings, Display's combined logo ceiling, the Search ad images' combined twenty (#538) and Demand Gen's reciprocal landscape-or-square requirement no per-slot minimum can express (LFXV2-2665). Search campaign assets and shared negative keyword lists (#477): square and landscape AD_IMAGE images, at most twenty together (#538), one square BUSINESS_LOGO and one BUSINESS_NAME text asset, fetched through the shared image pipeline before the budget mutate and created with their campaign links in ONE atomic googleAds:mutate under temporary asset ids, and EXISTING shared negative keyword lists attached by resource name through campaignSharedSets:mutate, never created or edited, with another account's set refused before the budget; both Search only, both under the partial-result and UNCONFIRMED contracts."
 resource: "internal/platform/googleads"
 tags:
   - platform-client
@@ -401,7 +401,8 @@ this client does not perform; mirrors the meta client's `Budget`.) The
 campaign create also sets `containsEuPoliticalAdvertising:
 DOES_NOT_CONTAIN_EU_POLITICAL_ADVERTISING` — v23 REQUIRES this on every create
 (omitting it fails with `FieldError.REQUIRED`, and since 2026-04-01 an account with
-any undeclared campaign has ALL mutate calls rejected). It also sets
+any undeclared campaign has ALL mutate calls rejected). v26 makes it optional for some
+campaigns that do not target the EU; it is still sent on every create (#996). It also sets
 `networkSettings` with `targetGoogleSearch: true` (search/content networks
 explicitly false): a SEARCH campaign that targets NO network — which is what an
 omitted `networkSettings` resolves to (proto3 bools default false) — is rejected with
@@ -1344,7 +1345,9 @@ and the two mean opposite things to an operator. The readback is partial in a wa
 metrics read is not — `campaign_budget` is a separate resource joined onto the campaign,
 so its fields can be missing while the campaign's own fields are present.
 
-**The field names are version-scoped to v23, and two are not the request-side spellings:**
+**The field names are version-scoped to the client's API version (`googleAdsAPIVersion`; v26
+since #996, every field re-checked as Selectable in the v26 reference), and two are not the
+request-side spellings:**
 
 * `campaign.start_date_time` / `campaign.end_date_time` — in v23 these REPLACED
   `campaign.start_date` / `campaign.end_date`, which are rejected as unrecognized. Format
@@ -1949,6 +1952,14 @@ targets in one `campaignCriteria:mutate` (Search), and 500 + 500 in one
 the geo and negative-keyword calls — the same reasoning the negatives section
 gives: a shared mutate would make either list's failure discard the other, and
 each call's failure sentence would then be false for the other's contents.
+
+**Search sends no languages (#977).** Google ends manual language targeting on Search in
+January 2027 and then refuses the criterion with `OPERATION_NOT_PERMITTED_FOR_CONTEXT`. In
+this one batch that would lose the schedules, devices and demographics too, and stop the
+create before its ad group. So `validateCriteriaPlan` validates the list on Search, leaves it
+out of the plan and counts it in `languagesNotSent`, and the cascade adds the step
+`Languages not applied: N requested, …`. It is dropped rather than refused because self-serve
+sends EN by default. Display, Video, Performance Max and Demand Gen still send theirs.
 
 `Languages` resolve ISO 639-1 codes or raw numeric constant ids by the same
 shape test the geo list uses, deduped by resolved id — and, exactly as on the
@@ -2782,7 +2793,9 @@ group").
 
 **Bidding.** `demandGenBiddingStrategies` holds `maximize-clicks` (still the default),
 `maximize-conversions`, `target-cpa` and `maximize-conversion-value`. A target CPA renders as
-the standalone `targetCpa` strategy on this channel; target ROAS is refused. See "Bidding
+the standalone `targetCpa` strategy on this channel; target ROAS is refused unless
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` is on (C8, #1002), when it renders as the standalone
+`targetRoas`. See "Bidding
 strategies" below. The conversion-goal step (#436) runs as before: under a conversion
 strategy it is what the campaign bids toward, and with no `ConversionActions` the campaign
 bids toward the account's goals, so it needs conversions recorded there.
@@ -3361,6 +3374,13 @@ The rows do not wait for an asset group: 24410310689, created by this service an
 never given one, carries all four. Not verified live: that they exist the instant
 `campaigns:mutate` returns (`change_event` does not log Google's own rows).
 
+**Performance Max age exclusions (C10, #1010).** While `CampaignInput.PMaxAgeExclusions`
+(GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED) is set, `validateCriteriaPlan` lets `ExcludedAgeRanges`
+through on Performance Max, and they ride the same Step 4 batch as negative `ageRange` creates
+(the shape Search and Video send). Excluding all seven ranges, `UNDETERMINED` included, is
+refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
+listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the
@@ -3475,6 +3495,19 @@ over 80 characters refused with `stringLengthError` `TOO_LONG`, several themes i
 one audience per group (`ONE_AUDIENCE_ALLOWED_PER_ASSET_GROUP`), and themes with one
 audience in the same request.
 
+### Negative keywords at create (C7, #999)
+
+`CampaignInput.NegativeKeywords` is accepted on Performance Max as well as Search
+(`preflightCampaignKind`; Demand Gen, Video and Display still refuse it), with the same
+`validateNegativeKeywords` rules. `CreatePerformanceMaxCampaign` attaches them at Step 4a,
+after the campaign criteria and before the extensions and the asset group, through
+`createPerformanceMaxNegativeKeywords`: the Search request (`mutateCampaignNegativeKeywords`,
+one atomic `campaignCriteria:mutate`) with a failure sentence that names no positive keywords.
+A failure returns the PAUSED campaign and says the asset group was not attempted. Absent, nothing
+is sent. The dispatcher refuses the list on `performance-max` unless
+`GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED` is exactly `"true"`; Search is outside that gate.
+Shared negative keyword lists stay Search only. The shape is not yet probed on PMax.
+
 
 ## Video (YouTube) campaign creation (LFXV2-2665)
 
@@ -3534,7 +3567,7 @@ widening the set later needs to know which channels have evidence behind them an
 have only Google's documentation. Conversion actions ARE accepted here and become a
 campaign-level goal after the create, as on every channel (#436).
 
-**Targeting is the un-narrowed Search set, deliberately.** Geo is attached at CAMPAIGN
+**Targeting is the un-narrowed set, deliberately (Search sends no languages, #977).** Geo is attached at CAMPAIGN
 level, proximity included, and all five campaign-criteria kinds — languages, ad schedules,
 device bid modifiers, excluded age ranges, excluded genders — are attached on the criteria
 step. That is why the two fences that name Demand Gen by name (`geo.go`'s proximity
@@ -3644,7 +3677,7 @@ the PROBED spelling, because Google's own matching is irregular ("learn more" re
 "LEARN MORE" accepted on Display only). An unaccepted value fails the pure preflight; blank
 sends none. This replaces the earlier 30-rune bound on both ad types.
 
-**Targeting is the un-narrowed Search set, as on Video.** Campaign-level geo INCLUDING
+**Targeting is the un-narrowed set, as on Video.** Campaign-level geo INCLUDING
 proximity, and all five campaign-criteria kinds. Conversion actions are ACCEPTED and become
 a campaign-level goal after the create, as on every channel (#436). Keywords, campaign-level
 negative keywords, a CPC bid and extension assets are all REFUSED by the pre-existing
@@ -3751,7 +3784,7 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
 - **Preflight.** `validateDisplayAdGroups` runs last in `preflightCampaignKind`. Without the
   list it returns ONE group built from the campaign-level creative and audience lists, named
   `displayAdGroupName`, which keeps that path byte-identical. With it: the campaign-level
-  `DisplayCreative` and four audience lists must be empty; each group is named
+  `DisplayCreative` and five audience lists (`CombinedAudiences` since #972) must be empty; each group is named
   `"<event> - Display Network | <label>"` (the label alone on a convention-named campaign,
   #766), held to 255 characters (`namedAdGroupNameTooLong`,
   which the Search and Demand Gen lists share, names the group and says to shorten `EventName`
@@ -3793,10 +3826,15 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
   dispatcher's status toggle already reads `AdGroups[].AdIDs`, so it cascades over every group.
 
 **Named gaps, each a client limitation rather than Google's rule — and said so in place.**
-Google accepts MANUAL CPC on Display; this client refuses it, because the Display ad-group
-payload carries no bid field and `cpcBid` is refused off Search. The five automated
+Google accepts MANUAL CPC on Display; this client refused it while the Display ad-group
+payload carried no bid field. C9 (#1006) adds `cpcBidMicros` to `displayAdGroupCreate` and
+admits `manual-cpc` (`displayBiddingStrategiesWithManualCPC`) only while
+`CampaignInput.DisplayManualCPC` (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED) is set: the bid is
+`CPCBid`, or `DisplayAdGroup.CPCBid` per group, and `preflightCampaignKind` refuses any Display
+group left without one; a bid under an automated strategy is still refused. The live bid
+strategy change keeps `displayBiddingStrategies`, without manual CPC. The five automated
 strategies it does accept were live-verified by a validateOnly probe on 2026-11-11 (#578),
-and the refusal message names manual CPC as this client's limitation. `CONNECTED_TV` is the second: Google supports TV screens on Display and Video
+and, with the flag off, the refusal message names manual CPC as this client's limitation. `CONNECTED_TV` is the second: Google supports TV screens on Display and Video
 campaigns, so the `deviceTypes` omission that merely restated an upstream rule while Search
 was the only kind reaching that map became this client's own limitation the moment Video
 and Display started reaching it (Demand Gen takes CONNECTED_TV since #474, on its own
@@ -3937,6 +3975,18 @@ retry `CampaignInput.DisplayResumeOnly` holds the row's campaign id: a found cam
 id is refused the same way, and finding no campaign of the name returns `(nil, err)` before the
 budget step, so a reclaimed retry never creates a campaign.
 
+**Demand Gen channel controls ride on every ad group (`demandgen_channels.go`, G14, #965).**
+`CampaignInput.DemandGenChannels` (the dispatcher's `googleAdsConfig.demandGenChannels` behind
+`GOOGLE_ADS_DEMAND_GEN_CHANNELS_ENABLED`) is checked by `validateDemandGenChannels` in the shared
+preflight, after the Demand Gen ad groups: refused off Demand Gen, empty, with a value other than
+the six v23 `DemandGenSelectedChannels` booleans (`YOUTUBE_IN_STREAM`, `YOUTUBE_IN_FEED`,
+`YOUTUBE_SHORTS`, `DISCOVER`, `GMAIL`, `DISPLAY`; Maps came after v23) or a repeated one, and when
+it selects only `YOUTUBE_IN_STREAM` while any group holds an image ad, since Demand Gen image ads
+have no in-stream format. Accepted, `demandGenAdGroupCreate.DemandGenAdGroupSettings` carries
+`{channelControls: {selectedChannels: {...all six booleans}}}` on every group and a
+`Demand Gen channels:` step follows each ad group step; without the list the field is omitted and
+the ad group create is the one sent before, which Google serves on all channels.
+
 **A frequency cap rides on the Display campaign (`frequency_cap.go`, G13, #918).**
 `CampaignInput.FrequencyCap` (`{Impressions, TimeUnit}`, the dispatcher's
 `googleAdsConfig.frequencyCap` behind `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`) is checked by
@@ -3951,6 +4001,88 @@ and its help center describes frequency capping for Display and Video only, so i
 validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.frequency_caps` and
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
+
+**Content label exclusions are campaign criteria (`content_labels.go`, G15, #966).**
+`CampaignInput.ExcludedContentLabels` (the dispatcher's `googleAdsConfig.excludedContentLabels`
+behind `GOOGLE_ADS_CONTENT_SUITABILITY_ENABLED`) is resolved by `validateContentLabelExclusions`
+inside `validateCriteriaPlan`: refused on every channel but Display and Demand Gen, and for any
+name outside `contentLabelTypes` (Google's ContentLabelTypeEnum at v23 minus UNSPECIFIED, UNKNOWN
+and the BRAND_SUITABILITY_* values, which wait on a validateOnly probe). Accepted, each label is a
+`{negative: true, contentLabel: {type}}` create in the same `campaignCriteria:mutate` as the
+schedules and devices (`createCampaignTargetingCriteria`), on both channels, and the step names
+"N content label exclusion(s)". Performance Max is refused because Google's Performance Max
+criteria guide does not list content labels; Video because Google's help center says new Video
+campaigns take content exclusions at the account level only. The Display resume (#839) reads
+`campaign_criterion.content_label.type` and counts the labels like any other campaign criterion.
+No live create has sent one yet: the flag stays off until a paused create has.
+
+**Combined audiences on Display (`display_targeting.go`, #972).** `CampaignInput.CombinedAudiences`
+and `DisplayAdGroup.CombinedAudiences` (the dispatcher's `combinedAudiences` behind
+`GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED`) are a fifth Display segment list: checked by
+`validateDisplayAudienceList` with the `combinedAudiences` collection (shape, this account, canonical
+id, at most 20, deduped), refused off Display, and sent as `{combinedAudience: {combinedAudience}}`
+creates after the user interests in the same `createDisplayAudienceCriteria` mutate. Google's
+AdGroupCriterion has a `combined_audience` (CombinedAudienceInfo) arm, and Google's criteria guide
+lists combined audiences at the campaign and ad group levels; no validateOnly probe has sent one, so
+the flag stays off until a paused create has. The Display resume (#839) reads
+`ad_group_criterion.combined_audience.combined_audience` and counts them as `COMBINED_AUDIENCE`.
+
+**A campaign total budget at create (`total_budget.go`, G16, #956).** `CampaignInput.LifetimeBudget`
+(the dispatcher's `googleAdsConfig.lifetimeBudget` behind `GOOGLE_ADS_TOTAL_BUDGET_ENABLED`) makes
+`Budget` the total for the flight. `validateTotalBudget` in the shared preflight refuses it on
+Display and Video (Google offers total budgets on Search, Performance Max, Demand Gen, Shopping and
+YouTube; this client's Video campaign is a Video action campaign), without both `StartDate` and
+`EndDate` (Google's `END_DATE_TIME_REQUIRED_FOR_TOTAL_BUDGET` would land after the budget), and for
+a flight outside 3..90 days, both days counted (365 on Demand Gen; Google's
+`DURATION_TOO_LONG_FOR_TOTAL_BUDGET`). Accepted, the Search, Performance Max and Demand Gen
+cascades send the budget through `campaignBudgetCreate.withTotal`: `period: CUSTOM_PERIOD` and
+`totalAmountMicros` instead of `amountMicros`, still `explicitlyShared: false`, and the step
+reads `… total for the flight`. A daily budget's body is unchanged (`amountMicros` is
+`omitempty`, and a daily amount is always > 0). A total-budget create never adopts an existing
+budget: its DUPLICATE_NAME arm goes through `reuseBudgetForCreate`, which refuses before any
+lookup (the reuse path adopts only a DAILY budget and aligns its daily amount, so adopting one
+would spend the whole-flight total every day). A 2xx that names no budget goes through
+`budgetFromTotalCreateResponse`, which refuses instead of calling the unreadable-2xx recovery
+(`budget_lookup.go`): that recovery accepts a DAILY budget at the amount passed in, the total here,
+so a stale same-named daily budget at that amount would be attached. Either way a total-budget
+orphan must be removed in Google Ads before a retry, as before #540's reuse existed. Pinned by
+`TestCreateCampaign_TotalBudgetNeverReusesABudget`,
+`TestCreateCampaign_TotalBudgetUnreadableCreateNeverRecovers` and the per-channel
+`…_TotalBudgetOnTheBudget` wire tests (Search, Performance Max, Demand Gen). The account monitor
+reads `campaign_budget.total_amount_micros` into `AccountCampaignRow.BudgetTotalUSD`
+(`model.AccountCampaignMetrics.TotalBudget`), so `EvaluateGoogleMonitor` reports a total-budget
+campaign's pacing as unknown and raises no placeholder-daily-budget item for its 0 daily amount
+(`TestListAccountCampaigns_ReadsTotalBudget`, `TestEvaluateGoogleMonitor_TotalBudgetIsNotAPlaceholder`).
+
+**Caller tracking rides on every campaign create (`tracking.go`, G34, #953).**
+`CampaignInput.Tracking` (`{TrackingURLTemplate, FinalURLSuffix, CustomParameters}`, the
+dispatcher's googleAdsConfig fields behind `GOOGLE_ADS_TRACKING_ENABLED`) is checked by
+`validateURLTracking` in the shared preflight: a template must start with a final-URL tag
+(`{lpurl}` and its variants) or https:// and contain one; a suffix is `key=value` pairs joined by
+`&` with no leading `?`/`&` and no `#`; neither may hold whitespace, run past 2048 characters, or
+set one of the utm_ keys `buildTaggedFinalURL` puts on every final URL (the automatic UTMs stay
+and are never duplicated, the template checked across every `?`/`&` part after its base, each
+parameter name percent-decoded first and refused when it holds a `{tag}` or a malformed escape,
+in `checkTrackingKeys`: `utm%5Fsource` and `utm_{_k}` would both reach the landing page as an
+LFX key). A template may not hold `{unescapedlpurl}` anywhere, nor a custom parameter value
+(LFX final URLs already carry a utm_ query, so the unescaped insertion repeats every LFX key),
+and an https:// template must name a redirect host (`hasEmptyHost`: `https://?url={lpurl}` and
+`https:///r?…` are refused, a `{_host}` tag is not) and may not carry userinfo (`hasUserinfo`); a suffix may not hold a
+final-URL tag or `{ignore}`, which Google rejects there only on the campaign mutate, after the
+budget; the template, suffix and values must be valid UTF-8, since `json.Marshal` would rewrite a
+bad byte to U+FFFD after the checks passed. At most 8 custom
+parameters with unique alphanumeric keys of 1–16 characters (Google's limits), none of them
+`utmcampaign` in any case (the account template fills utm_campaign from it, #828), and values of
+1–200 bytes of UTF-8 (the Google Ads API's limit, so 100 `é` fit and 101 do not) without
+whitespace, `&`, `=`, `?` or `#` (which would add query keys when substituted). A value whose
+`{_key}` tag sits in an https:// template's authority also may not hold `@`, `/`, `\`, `{` or `}`
+(`inAuthority`, #962): substituted, it would carry userinfo that `hasUserinfo` cannot see in the
+unexpanded template, or end the host early. Pinned by `TestValidateURLTracking_*`, `TestCampaignCreate_TrackingOnEveryChannel`
+and the "campaign tracking set" row of `TestCreateDisplayCampaign_ResumeRefusals`. Accepted, the
+embedded `trackingFields` puts `trackingUrlTemplate`, `finalUrlSuffix` and `urlCustomParameters`
+on all five channel payloads and a `Campaign tracking set:` step follows the campaign step; the
+zero value omits all three. The Display resume (#839) refuses a brief with tracking set, since it
+writes no campaign field.
 
 
 ## Click tracking: one owner per utm parameter, and utm_medium per channel (#476, #828)
@@ -4200,6 +4332,16 @@ stub server answers whatever fixture a test wrote regardless of the SELECT, so t
 needs a test of its own; asserting `campaign.id` appears anywhere in the query text matches the
 WHERE clause and proves nothing about the SELECT.
 
+**Location and time breakdowns (#1043, C23).** `GetAudienceInsights(ctx, window, campaignIDs,
+dimensions...)` reads the named breakdowns in order; none is `DefaultAudienceDimensions` (age,
+gender, device), so the default read sends the same three queries. `country` selects
+`geographic_view.country_criterion_id` FROM `geographic_view` (one row per country, location
+type and campaign, summed per country), `hour` `segments.hour` FROM `campaign` (not selectable
+with `geographic_view` at v26; an INT32 read as a number, absent is hour 0, outside 0-23 fails
+the read) and `day_of_week` `segments.day_of_week` FROM `campaign`. An unknown or repeated name
+is `ErrAudienceDimensionUnknown` (`ValidateAudienceDimensions`) before Google is contacted. Each
+new query carries the scope predicate and the per-row campaign check.
+
 **The narrowing has to be swept across every surface that DESCRIBES these reads, not only the
 one that performs them.** The scope predicate landed with the type godocs, method godocs, test
 rationales, the API catalog row and this file still calling the results "account-wide", "the
@@ -4428,6 +4570,18 @@ them falling through to the DEFINITE-failure 503 ("could not be applied"), telli
 retry a batch Google may already have run. The dispatcher preserves the marker rather than
 returning the client error raw, mirroring the status-toggle path.
 
+## Positive keyword add on a live ad group (`keyword_add.go`, G28 #926)
+
+`ValidateKeywordAdditions` is the create path's `validateKeywordList` plus the negative add's
+character rule, whitespace collapsed, and 1–`MaxKeywordAdditions` (20) distinct keywords.
+`ListAdGroupKeywords` reads one ad group's live positive KEYWORD criteria from `ad_group_criterion`
+and refuses the read when any row names another campaign or ad group, a negative, a non-keyword
+criterion, a malformed id or an unknown match type. `AddAdGroupKeyword` sends ONE create (ENABLED,
+`cpcBidMicros` when bid) through `adGroupCriteria:mutate`, non-idempotent and without
+`partialFailure`; a boundary refusal or pre-send failure is `NotAttempted`, an ambiguous answer or
+an acknowledgement naming another ad group is UNCONFIRMED, any other error is Google's refusal.
+Pinned by `keyword_add_test.go`. Not exercised against a live account.
+
 ## Account-monitor read
 
 `monitor.go`'s `ListAccountCampaigns` backs the account-scoped
@@ -4446,6 +4600,15 @@ were replaced by the shared `pacingLabelFor` in `monitor_shared.go`
 no longer drops a campaign whose name merely begins with those two letters. The
 low-CTR pair is now the named `googleLowCtrPct`/`googleMinImpressions` rather than
 inline literals — same values, same behaviour.
+
+**Campaign flight (#932).** `readFlightDates`, an attribute-only enrichment query beside
+`readPrimaryStatus`, reads `campaign.start_date_time` and `campaign.end_date_time` (the v23+
+names; `start_date`/`end_date` are rejected) for the read's campaigns, and each
+`AccountCampaignRow` carries them as `StartDate`/`EndDate`, the account-local YYYY-MM-DD day
+(`monitorCalendarDay`). It is fail-soft: a refused query leaves the dates absent and the read
+succeeds. Either is `""` when Google sent none (an open-ended campaign has no end)
+or a value that is not a `yyyy-MM-dd HH:mm:ss` date-time. The dispatcher puts them on the
+monitor row's `start_date`/`end_date`, and `EvaluateGoogleMonitor` paces from them (#789).
 
 **Scoped read (#744).** `ListAccountCampaignsIn(ctx, customerID, days, campaignIDs)` is the
 same read for the given campaign ids only, behind `GoogleAdsDispatcher.ReadAccountMonitorIn`
@@ -4686,6 +4849,54 @@ UTF-8, surrogate and duplicate-key guards. A strength outside `adStrengthValues`
 `UNKNOWN`, and a missing one stays nil. Blank suggestions are dropped and the list is capped at
 20.
 
+**Search terms (#935, `search_terms.go`).** `GetSearchTerms(ctx, campaignID, window)` runs the same
+campaign check as `GetAdStrength`, then one `search_term_view` search over the window
+(`segments.date BETWEEN`, not selected, so one row per ad group and term), ordered by impressions
+and capped at `maxSearchTermRows` (200) with a probe row. Every row passes `assertCampaignInScope`
+and `decodeGuardedRow`; a missing term, a non-canonical ad group id, a repeated (ad group, term) or a negative metric
+fails the read. A status outside `searchTermStatusValues` becomes `UNKNOWN`.
+`SearchTermAdded` / `SearchTermExcluded` derive the flags. The campaign check
+(`readLiveCampaign`) also reads the channel type; a `PERFORMANCE_MAX` campaign is read from
+`campaign_search_term_view` instead (#1022), with no ad group or status per row and
+`campaignViewMissingFields` reported as `MissingFields`. See
+[Google Ads Search Terms Read](../architecture/search-terms-google.md).
+
+**Results by channel (#1026, `results_by_channel.go`).** `GetResultsByChannel(ctx, campaignID,
+window)` runs `readLiveCampaign` with the channel type, refuses any type but Performance Max and
+Demand Gen with `ErrResultsByChannelCampaignType`, then one `campaign` search segmented by
+`segments.ad_network_type` over the window. `AdNetworkTypeLabel` maps the v26 networks to labels
+and passes an unknown one through. A repeated network, a foreign campaign, a negative metric or
+more than `maxResultsByChannelRows` (50) rows fails the read. See
+[Google Ads Results by Channel Read](../architecture/results-by-channel-google.md).
+
+**Results per asset (#1034, `asset_results.go`).** `GetAssetResults(ctx, campaignID, window)` runs
+`readLiveCampaign` with the channel type, refuses Display with `ErrAssetResultsDisplay` (joined with
+`ErrAssetResultsCampaignType`) and any other type but Search, Demand Gen and Performance Max with
+`ErrAssetResultsCampaignType`, then one search on `ad_group_ad_asset_view` (per ad) or
+`asset_group_asset` (per asset group). The view's unreported fields stay empty and are named in
+`MissingFields`. A repeated slot, a foreign campaign, a non-canonical id or a negative metric fails
+the read; more than `maxAssetResultRows` (200) sets `Truncated`. See
+[Google Ads Results per Asset Read](../architecture/asset-results-google.md).
+
+**Placements (#1028, `placements.go`).** `GetPlacements(ctx, campaignID, window)` runs
+`readLiveCampaign` with the channel type, refuses any type but Display, Demand Gen and Performance
+Max with `ErrPlacementsCampaignType`, then one search on `detail_placement_view` (per ad group, four
+metrics) or `performance_max_placement_view` (impressions only; `pmaxPlacementMissingFields` names
+the rest, which stay nil). A repeated placement, a foreign campaign, a negative metric or a missing
+placement fails the read; more than `maxPlacementRows` (200) sets `Truncated`. See
+[Google Ads Placements Read](../architecture/placements-google.md).
+
+**Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
+campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
+search segmented by `segments.conversion_action` over the window, ordered by conversions then all
+conversions, sorted locally (probe row included, id last) and only then capped at
+`maxConversionsByActionRows` (100), then one unsegmented search for
+`metrics.view_through_conversions`. Every row passes `assertCampaignInScope` and
+`decodeGuardedRow`; an action that is not a canonical resource of this customer or of its conversion-tracking owner
+(`customer.conversion_tracking_setting.google_ads_conversion_customer`), a repeated action id, an
+unusable figure or more than one view-through row fails the read. See
+[Google Ads Conversions by Action Read](../architecture/conversions-by-action-google.md).
+
 ## Flight-date update (`schedule_update.go`, #925)
 
 `UpdateCampaignSchedule` sends one `campaigns:mutate` updating `end_date_time` (mask `end_date_time`),
@@ -4697,3 +4908,77 @@ a definite 400 is `ErrScheduleRefused` (a 401/403/404, or a 400 that is only CON
 Google holds the dates in (an absent zone is `ErrCustomerTimeZoneNotReported`, a 409), and `ParseCampaignDateTime` reads a start/end in it. `Now` exposes the
 client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DATE_IF_ALREADY_STARTED`,
 `CANNOT_SET_DATE_TO_PAST`. Not probed live; the dispatcher's gate is off by default.
+
+## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
+
+**Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
+as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and
+`AllowedBidStrategies`, adds `target-roas` (and a target under `maximize-conversion-value`) to
+Demand Gen's set (`demandGenStrategies`). Both the create and the live change send it as the
+standalone `targetRoas: {targetRoas}` (`biddingPlan.standaloneTargetROAS`), the form Demand Gen
+accepted for target CPA, and the live change masks `target_roas.target_roas`. Off, Demand Gen
+refuses a target ROAS as before. Not probed; the probe is on #1002.
+
+`GetCampaignBidStrategy` reads `bidding_strategy_type`, `bidding_strategy` (portfolio), the channel,
+the status and the four target fields in one GAQL query (REMOVED included; identity, duplicate-key and
+UTF-8 guards). It names the strategy in the create path's vocabulary: MAXIMIZE_CONVERSIONS with a
+target is `target-cpa`, MAXIMIZE_CONVERSION_VALUE with one is `target-roas`. `PlanBidStrategyChange`
+maps the channel to its create kind and runs `validateBiddingPlan`, so a live change follows the
+create path's strategy sets and target bounds. `UpdateCampaignBidStrategy` sends one `campaigns:mutate`
+with the plan's one strategy field, always masked by a leaf: `manual_cpc.enhanced_cpc_enabled`,
+`target_spend.cpc_bid_ceiling_micros` (both messages have subfields, and Google refuses a
+whole-message mask on an update with FIELD_HAS_SUBFIELDS), or the target leaf
+(`maximize_conversions.target_cpa_micros`, `target_cpa.target_cpa_micros`,
+`maximize_conversion_value.target_roas`). The leaf is omitted from the body, so a change with no target
+clears it. Outcomes are
+`UpdateCampaignSchedule`'s, with `ErrBidStrategyRefused`. The plan names itself in the read's
+vocabulary too (`maximize-conversions` with a target CPA is `target-cpa`), so a repeat of the current
+state matches and sends nothing. A strategy the channel does not offer is refused with its own sentence
+listing the channel's strategies, not the create path's. Not probed live; the gate is off by default.
+The probe, on a paused campaign, must switch from a different strategy into each of the five masks
+(`manual-cpc`, `maximize-clicks`, `maximize-conversions` with no target, `target-cpa` on Search and on
+Display, `maximize-conversion-value` with and without a target ROAS) and confirm the leaf mask selects
+the new strategy. The dispatcher re-reads after every write, so a leaf mask Google accepts without
+switching is reported as unconfirmed, not as written.
+
+## Location read and change (`location_update.go`, C18 / G30, #1060)
+
+`ListCampaignLocations` reads the campaign's LOCATION and PROXIMITY criteria (not REMOVED) and
+re-checks every row: this campaign, a canonical criterion id, a `geoTargetConstants/{id}`, no location
+twice. `PlanLocationChange` runs `validateGeoPlan` for the channel's create kind (country codes or
+constant ids, 500 per list, no place both targeted and excluded), keeps the current exclusions when
+none are given, refuses Demand Gen and a result with no targeted location and no radius target, and
+diffs against the read: a gone location or one changing polarity is removed, a new one created.
+`UpdateCampaignLocations` sends every remove, then every create, in ONE atomic `campaignCriteria:mutate`
+(sent once, `sendNegativeEdit`'s outcome markers; a definite 400 that is not only
+CONCURRENT_MODIFICATION wraps `ErrLocationsRefused`). Only an ENABLED radius target counts towards the
+no-location rule.
+Languages, proximity and the geo target type setting are never touched. Not probed live: the probe
+must confirm a remove and a create in one request, the criterion id of a created location, and a
+polarity flip (remove then create of the same place) in one request.
+
+## Sitelink, callout and snippet read and change (`asset_update.go`, C19 / G32, #1069)
+
+`ListCampaignExtensionAssets` reads the campaign-level SITELINK, CALLOUT and STRUCTURED_SNIPPET
+`campaign_asset` links (not REMOVED) with their asset content and re-checks every row: this campaign, a
+link name naming this campaign, the row's asset and field type, the content the field type needs, no
+link twice. A link whose `source` is reported and is not ADVERTISER is Google's own: counted, never
+removed. `PlanAssetChange` refuses a channel outside `AssetEditableTypes` (Search and Performance Max all
+three, Demand Gen sitelinks only), a type the channel does not take and a type holding a paused link,
+runs `validateAssetPlan` on the full new list of each type sent, and diffs by content (text,
+descriptions, final URLs, header, values). `UpdateCampaignExtensionAssets` sends the new assets by
+temporary id, then their links, then the old links' removes, in ONE atomic `googleAds:mutate` (sent once;
+a definite 400 that is not only CONCURRENT_MODIFICATION wraps `ErrAssetsRefused`). Not probed live: the
+probe must confirm the read's fields on v26, a link remove beside the creates, and that a 20-sitelink
+campaign can replace one in one request.
+
+## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
+
+`ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED
+included, ordered by ad group then ad, at most 1000; more is refused rather than cut). Every row must
+name the campaign, carry numeric ids and appear once, under the duplicate-key and UTF-8 guards.
+`UpdateAdStatus` sends one `adGroupAds:mutate` with mask `status` for one `{adGroupId}~{adId}`, the
+operation the campaign cascade already sends per ad: a definite 400 wraps `ErrAdStatusRefused`; a
+retried 429, transport failure, 5xx or a 2xx that does not name the ad is unconfirmed. An
+`AdGroupStatusTarget` with `NoAds` toggles the group alone, and `UpdateAdGroupsAndAdsStatus` sends no
+ad mutate when no ad remains. Not probed live; the probe is on #1021.

@@ -34,7 +34,7 @@ const (
 	maxAdStrengthActionItems = 20
 )
 
-// adStrengthValues is Google's AdStrengthEnum (v23). A value outside it is reported as
+// adStrengthValues is Google's AdStrengthEnum (v23; unchanged at v26). A value outside it is reported as
 // UNKNOWN rather than passed through, so the API can declare a closed enum without a new
 // upstream value failing the whole response.
 var adStrengthValues = map[string]struct{}{
@@ -42,8 +42,8 @@ var adStrengthValues = map[string]struct{}{
 	"POOR": {}, "AVERAGE": {}, "GOOD": {}, "EXCELLENT": {},
 }
 
-// policyApprovalStatusValues is Google's PolicyApprovalStatusEnum (v23) and
-// policyReviewStatusValues its PolicyReviewStatusEnum (v23), for the ad's policy summary (#814).
+// policyApprovalStatusValues is Google's PolicyApprovalStatusEnum and
+// policyReviewStatusValues its PolicyReviewStatusEnum (both v23; unchanged at v26), for the ad's policy summary (#814).
 // A value outside either is reported as UNKNOWN, as adStrengthValues does.
 var (
 	policyApprovalStatusValues = map[string]struct{}{
@@ -173,11 +173,17 @@ func cleanActionItems(items []string) []string {
 // unmarshalling: names and suggestions are shown to an operator, so a row that would decode
 // with substituted characters, or that declares a key twice, is refused rather than shown.
 func (c *Client) decodeAdStrengthRow(raw json.RawMessage, i int, what string, into any) error {
+	return c.decodeGuardedRow(raw, i, "ad strength", what, into)
+}
+
+// decodeGuardedRow is decodeAdStrengthRow for any read that shows a row's text to an operator
+// (the ad strength and search terms reads): op names the read in the error.
+func (c *Client) decodeGuardedRow(raw json.RawMessage, i int, op, what string, into any) error {
 	if !utf8.Valid(raw) || hasUnpairedSurrogateEscape(raw) {
-		return fmt.Errorf("google-ads ad strength: %s row %d cannot survive JSON decoding intact (malformed UTF-8 or an unpaired surrogate escape)", what, i)
+		return fmt.Errorf("google-ads %s: %s row %d cannot survive JSON decoding intact (malformed UTF-8 or an unpaired surrogate escape)", op, what, i)
 	}
 	if hasDuplicateKeys(raw) {
-		return fmt.Errorf("google-ads ad strength: %s row %d declares the same JSON key twice; refusing to trust this response", what, i)
+		return fmt.Errorf("google-ads %s: %s row %d declares the same JSON key twice; refusing to trust this response", op, what, i)
 	}
 	if err := json.Unmarshal(raw, into); err != nil {
 		return &transportError{

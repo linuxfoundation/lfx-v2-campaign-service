@@ -1336,7 +1336,7 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 	Attribute("total_budget", Float64, "Lifetime/total budget in the account's currency, 0 when the campaign is funded by budget_day instead.", func() { Example(0) })
 	Attribute("start_date", String, "The campaign's flight start date, RFC 3339 date-only (YYYY-MM-DD). Empty when the platform did not report one.", func() { Example("2026-08-01") })
 	Attribute("end_date", String, "The campaign's flight end date, RFC 3339 date-only (YYYY-MM-DD). Empty when the platform did not report one.", func() { Example("2026-11-30") })
-	Attribute("pacing_unknown", Boolean, "True when pacing could not be computed at all: either the flight dates needed for pacing_pct were unavailable, or the campaign has no usable budget to pace against. A renderer MUST NOT treat pacing_pct as meaningful when this is true.", func() { Example(false) })
+	Attribute("pacing_unknown", Boolean, "True when pacing could not be computed at all: the flight dates needed for pacing_pct were unavailable, the campaign has no usable budget to pace against, or (Google Ads) it is paused or ran less than one full day of the window. A renderer MUST NOT treat pacing_pct as meaningful when this is true.", func() { Example(false) })
 	Attribute("is_search_channel", Boolean, "Google Ads only: true when the campaign's advertising_channel_type is SEARCH. Always false for LinkedIn/Meta/Reddit rows.", func() { Example(true) })
 	Attribute("fetch_failed", Boolean, "True when some part of this row's upstream data could not be trusted. WHICH part is not conveyed, and it is NOT always the metrics. The shapes it takes include: a per-campaign metrics read that failed or could not be parsed, leaving that read's delivery metrics (spend, impressions, clicks, ctr) either at their zero value or partial — real but incomplete, where a platform sums several upstream rows per campaign and keeps what the rows that did parse contributed — while fields sourced from a different call — a budget read from the campaign list, say — may still be real; zero or partial, those metrics are unsuitable for pacing or action-item evaluation; a budget or flight value that was present but unparseable alongside metrics that were read fine; and a spend that could not be parsed while impressions and clicks are real. Read those as examples rather than a closed set — every platform sets this flag and each has its own partial cases. A renderer MUST NOT treat ANY of this row's fields, zero or not, as a fully trusted reading.", func() { Example(false) })
 	Attribute("pacing_pct", Float64, "spend / expected-spend * 100. Meaningless when pacing_unknown is true.", func() { Example(42) })
@@ -1360,6 +1360,7 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 		Minimum(0)
 		Example(52)
 	})
+	Attribute("engagement", LinkedInEngagement, "LinkedIn Ads only (#931): video, landing page, document and total engagement counts, and reach and frequency, over the window. ABSENT when nothing was measured for the campaign (every other platform, or a LinkedIn campaign with no activity in the window).")
 	// Reddit (#858) and Meta (Meta brief E4). OPTIONAL: absent means not read, which a renderer
 	// must keep apart from a measured 0.
 	Attribute("ads_rejected", Int, "Reddit and Meta Ads only: how many of the campaign's ads the platform's review rejected (Reddit ad effective_status REJECTED, #858; Meta ad effective_status DISAPPROVED). Read only where the deployment enables the platform's ad review read (REDDIT_MONITOR_AD_REVIEW_ENABLED, META_MONITOR_AD_REVIEW_ENABLED); ABSENT when it was not read or the read failed, never a measured 0.", func() {
@@ -1412,8 +1413,8 @@ var AccountMonitorCampaign = Type("account-monitor-campaign", func() {
 	Required("platform_campaign_id", "name", "status", "spend", "impressions", "clicks", "ctr",
 		"budget_day", "total_budget", "start_date", "end_date", "pacing_unknown",
 		"is_search_channel", "fetch_failed", "pacing_pct", "pacing_label")
-	// No whole-row example: composed from the attribute examples above it would pair Google's
-	// campaign_url with flight dates Google never reports — a row no platform returns. Each
+	// No whole-row example: composed from the attribute examples above it would pair one
+	// platform's fields with another's (Google's campaign_url beside a LinkedIn flight). Each
 	// monitor method's response example shows rows in its own platform's shape
 	// (design/account_monitor_examples.go).
 	Meta("openapi:example", "false")
@@ -1906,18 +1907,27 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	})
 
 	Method("get-google-ads-audience", func() {
-		Description("Read Google Ads audience demographics — age, gender and device — for this project's " +
+		Description("Read Google Ads audience demographics — age, gender and device, or the breakdowns named in " +
+			"`dimensions`, which adds country, hour of day and day of week (#1043) — for this project's " +
 			"own campaigns, live from the platform. Scoped to the campaigns this service holds for the " +
 			"project, NOT to the connected ad account, which is a Google Ads customer shared across " +
-			"foundations. A pure read-through; nothing is persisted. The three " +
-			"breakdowns are returned in one array discriminated by `dimension`. Each breakdown covers the " +
+			"foundations. A pure read-through; nothing is persisted. The " +
+			"breakdowns read are returned in one array discriminated by `dimension`. Each breakdown covers the " +
 			"SAME traffic independently, so impressions must be totalled within a dimension, never across " +
-			"them. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are " +
+			"them; country can total less: geographic_view has no row for traffic Google could not place in a country. Google's UNDETERMINED/UNKNOWN buckets are returned as-is rather than dropped: they are " +
 			"real unattributed traffic, and hiding them would make the buckets silently under-sum.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()
 			Attribute("window", String, "Platform-agnostic reporting window; defaults to last_30_days when omitted", metricsWindowEnum)
+			Attribute("dimensions", ArrayOf(String, func() {
+				Enum("age", "gender", "device", "country", "hour", "day_of_week")
+			}), "The breakdowns to read, 1 to 6 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age, gender, device, exactly as before; an unknown or repeated value, including an empty `dimensions=`, is 400. country is geographic_view.country_criterion_id (a geo target constant id, e.g. 2840); hour is segments.hour (0-23, the account's time zone); day_of_week is segments.day_of_week (e.g. MONDAY).", func() {
+				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
+				// refusing the default read. An empty list is refused by the service instead.
+				MaxLength(6)
+				Example([]string{"country", "hour"})
+			})
 			Required("project_id")
 		})
 		Result(GoogleAdsAudience)
@@ -1933,6 +1943,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Param("window")
+			Param("dimensions")
 			Response(StatusOK)
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
@@ -1950,21 +1961,29 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	microsoftAdsLookupMethods()
 
 	Method("get-meta-ads-audience", func() {
-		Description("Read Meta audience insights — age and gender (one combined breakdown) and placement " +
-			"(publisher_platform and platform_position) — for this project's own campaigns, live from the " +
+		Description("Read Meta audience insights — by default age and gender (one combined breakdown) and placement " +
+			"(publisher_platform and platform_position); `dimensions` picks the breakdowns instead (#1003) — for this project's own campaigns, live from the " +
 			"Meta Marketing API Insights edge of the connected ad account. Scoped to the campaigns this " +
 			"service holds for the project, NOT to the ad account: the request filters on those campaign " +
 			"ids and every returned row is checked against them, because the account is shared across " +
 			"foundations. A pure read-through; nothing is persisted. A project with no Meta campaigns of " +
-			"its own receives an empty `buckets` array and Meta is not contacted. Both breakdowns must load " +
+			"its own receives an empty `buckets` array and Meta is not contacted. Every breakdown read must load " +
 			"or the request fails (503): each covers the same traffic independently, and one presented " +
-			"without the other is a partial picture. Spend is in the account's own currency " +
+			"without the others is a partial picture. Spend is in the account's own currency " +
 			"(`account_currency`); no FX conversion is performed. There is no conversions counter: Meta " +
 			"reports conversions only as per-action-type entries, not as one scalar.")
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()
 			Attribute("window", String, "Platform-agnostic reporting window; defaults to last_30_days when omitted", metricsWindowEnum)
+			Attribute("dimensions", ArrayOf(String, func() {
+				Enum("age_gender", "placement", "country", "region", "device", "hour")
+			}), "The breakdowns to read, 1 to 3 distinct values; repeat the parameter for several. The buckets come back grouped by dimension in this order. Omitted means age_gender, placement. An empty, repeated or unknown value, or more than 3, is 400 before any credential is looked up. hour is the hour of the day in the ad account's time zone, summed over the window.", func() {
+				// No MinLength: Goa would apply it to an omitted parameter too (nil has length 0),
+				// refusing the default read. An empty list is refused by the service instead.
+				MaxLength(3)
+				Example([]string{"age_gender", "placement"})
+			})
 			Required("project_id")
 		})
 		Result(MetaAdsAudience)
@@ -1980,6 +1999,7 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Param("window")
+			Param("dimensions")
 			Response(StatusOK)
 			Response("NotFound", StatusNotFound)
 			Response("Conflict", StatusConflict)
@@ -2042,6 +2062,9 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	linkedInAdsAudienceMethod()
 	// The LinkedIn picker reads (#552) are declared in design/linkedin_lookups.go.
 	linkedInAdsLookupMethods()
+	// The LinkedIn audience forecast (#985) is declared in design/linkedin_audience_forecast.go.
+	linkedInAdsAudienceForecastMethod()
+	linkedInAdsLeadFormCreateMethod()
 
 	Method("get-microsoft-ads-keywords", func() {
 		Description("Read Microsoft Advertising keyword performance for this project's own campaigns, in " +

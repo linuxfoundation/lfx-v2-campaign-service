@@ -38,6 +38,12 @@ type AccountCampaignRow struct {
 	// when a row carried a value that is not a usable non-negative number.
 	ConversionValue *float64
 	BudgetDailyUSD  float64
+	// BudgetTotalUSD is campaign_budget.total_amount_micros (G16, #956): the whole-flight amount of
+	// a campaign total budget (period CUSTOM_PERIOD), in the account currency. 0 on a daily
+	// budget, whose BudgetDailyUSD is set instead; Google sends only one of the two amounts, so a
+	// total-budget campaign reads BudgetDailyUSD 0 and the rule engine must not call that a
+	// placeholder daily budget.
+	BudgetTotalUSD float64
 	// PrimaryStatus is campaign.primary_status (#814): Google's own verdict on whether and how the
 	// campaign is serving — ELIGIBLE, LIMITED, LEARNING, PAUSED, NOT_ELIGIBLE and so on
 	// (CampaignPrimaryStatusEnum, v23). Status (campaign.status) only ever holds ENABLED, PAUSED
@@ -66,6 +72,12 @@ type AccountCampaignRow struct {
 	// row cannot restore a code an earlier row contradicted. The dispatcher decides whether the
 	// account has one currency it can vouch for.
 	CurrencyCode string
+	// StartDate and EndDate are campaign.start_date_time / campaign.end_date_time (#932) as
+	// YYYY-MM-DD calendar days in the ad account's time zone, the zone Google reads them in. ""
+	// when Google sent none (an open-ended campaign has no end) or a value that is not a
+	// 'yyyy-MM-dd HH:mm:ss' date-time: absent, never a guessed day.
+	StartDate string
+	EndDate   string
 	// FetchFailed marks a row some part of whose upstream data could not be trusted: either its
 	// GAQL metrics fields could not be parsed (round-19 review), or its campaign_budget.
 	// amount_micros was present but unparseable alongside otherwise-good metrics (round-24/25
@@ -91,7 +103,8 @@ type monitorGaqlRow struct {
 		AdvertisingChannelType string `json:"advertisingChannelType"`
 	} `json:"campaign"`
 	CampaignBudget struct {
-		AmountMicros string `json:"amountMicros"`
+		AmountMicros      string `json:"amountMicros"`
+		TotalAmountMicros string `json:"totalAmountMicros"`
 	} `json:"campaignBudget"`
 	Metrics struct {
 		Impressions string   `json:"impressions"`
@@ -104,7 +117,7 @@ type monitorGaqlRow struct {
 	} `json:"metrics"`
 }
 
-// campaignPrimaryStatusValues is Google's CampaignPrimaryStatusEnum (v23). A value outside it is
+// campaignPrimaryStatusValues is Google's CampaignPrimaryStatusEnum (v23; unchanged at v26). A value outside it is
 // reported as UNKNOWN rather than passed through, so the API can declare a closed enum without a
 // new upstream value failing the whole response.
 var campaignPrimaryStatusValues = map[string]struct{}{
@@ -133,6 +146,17 @@ func cleanPrimaryStatusReasons(reasons []string) []string {
 		}
 	}
 	return out
+}
+
+// monitorCalendarDay is the YYYY-MM-DD calendar day of a campaign.start_date_time or
+// end_date_time value ('yyyy-MM-dd HH:mm:ss', account-local), or "" for an empty value or any
+// other shape. Only the date is kept: it is the account's own day, compared as a day downstream.
+func monitorCalendarDay(dateTime string) string {
+	t, ok := ParseCampaignDateTime(dateTime, time.UTC)
+	if !ok {
+		return ""
+	}
+	return t.Format(campaignDateOnlyLayout)
 }
 
 // monitorCurrencyField is customer.currency_code when the raw field is a JSON string, and "" for
@@ -255,9 +279,10 @@ const (
 	// campaign is, with no metrics. monitorMetricsSelect adds the window's metrics.
 	//
 	// campaign.primary_status and primary_status_reasons (#814) are NOT here: readPrimaryStatus
-	// reads them in a query of their own, so a refusal of those fields costs only the status.
+	// reads them in a query of their own, so a refusal of those fields costs only the status. The
+	// flight dates (#932) are read the same way, by readFlightDates.
 	monitorAttributeSelect = "SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, " +
-		"campaign.advertising_channel_type, campaign_budget.amount_micros"
+		"campaign.advertising_channel_type, campaign_budget.amount_micros, campaign_budget.total_amount_micros"
 	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value"
 	// monitorCampaignFilter is the scoped read's (ListAccountCampaignsIn) channel-type and status
 	// filter: the project's own ENABLED and PAUSED campaigns. The account read keeps the same
@@ -292,6 +317,12 @@ const (
 // "0111" would come back from Google as 111 and never match the scope. None left (nil or empty campaignIDs included) answers with no rows
 // and no upstream call.
 func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, days int, campaignIDs map[string]bool) ([]AccountCampaignRow, error) {
+	return c.ListAccountCampaignsInWindowFor(ctx, customerID, c.MonitorWindow(days), campaignIDs)
+}
+
+// ListAccountCampaignsInWindowFor is ListAccountCampaignsIn over an already-resolved window, so a
+// caller can pace over exactly the days the read covered (#789).
+func (c *Client) ListAccountCampaignsInWindowFor(ctx context.Context, customerID string, window model.MonitorWindow, campaignIDs map[string]bool) ([]AccountCampaignRow, error) {
 	ids := make([]string, 0, len(campaignIDs))
 	for id, ok := range campaignIDs {
 		if ok && canonicalCampaignID(id) != "" {
@@ -304,9 +335,7 @@ func (c *Client) ListAccountCampaignsIn(ctx context.Context, customerID string, 
 	sort.Strings(ids)
 	in := "campaign.id IN (" + strings.Join(ids, ", ") + ")"
 
-	end := c.now().UTC()
-	start := end.AddDate(0, 0, -(days - 1))
-	startDate, endDate := start.Format("2006-01-02"), end.Format("2006-01-02")
+	startDate, endDate := window.Start.Format("2006-01-02"), window.End.Format("2006-01-02")
 	metricsQuery := fmt.Sprintf(
 		monitorMetricsSelect+" FROM campaign WHERE segments.date BETWEEN '%s' AND '%s' AND "+monitorCampaignFilter+" AND "+in,
 		startDate, endDate,
@@ -349,7 +378,56 @@ func enrichmentContext(ctx context.Context) (context.Context, context.CancelFunc
 // own short deadline (enrichmentContext), and a failure of either leaves only its fields absent.
 func (c *Client) enrichMonitorRows(ctx context.Context, customerID, startDate, endDate string, rows []AccountCampaignRow) {
 	c.readPrimaryStatus(ctx, customerID, rows)
+	c.readFlightDates(ctx, customerID, rows)
 	c.readSearchImpressionShare(ctx, customerID, startDate, endDate, rows)
+}
+
+// flightDatesRow is one row of readFlightDates's query.
+type flightDatesRow struct {
+	Campaign struct {
+		ID            string `json:"id"`
+		StartDateTime string `json:"startDateTime"`
+		EndDateTime   string `json:"endDateTime"`
+	} `json:"campaign"`
+}
+
+// readFlightDates fills StartDate and EndDate (#932) on rows from an attribute-only query of
+// campaign.start_date_time and campaign.end_date_time, the v23+ names (campaign.start_date and
+// end_date are rejected; see CampaignSettingsReadback.StartDateTime). Fail-soft, as
+// readPrimaryStatus: a refused query, an undecodable row or a campaign returned twice leaves the
+// dates absent, and the rule engine then paces the whole window, as it did before #789.
+func (c *Client) readFlightDates(ctx context.Context, customerID string, rows []AccountCampaignRow) {
+	idx, ids := monitorRowIndex(rows, func(AccountCampaignRow) bool { return true })
+	if len(ids) == 0 {
+		return
+	}
+	qctx, cancel := enrichmentContext(ctx)
+	defer cancel()
+	raw, err := c.gaqlSearchForCustomer(qctx, customerID,
+		"SELECT campaign.id, campaign.start_date_time, campaign.end_date_time FROM campaign WHERE campaign.id IN ("+strings.Join(ids, ", ")+")")
+	if err != nil {
+		slog.WarnContext(ctx, "google-ads flight date read failed; dates left absent", "error", err, "campaigns", len(ids))
+		return
+	}
+	decoded := make([]flightDatesRow, 0, len(raw))
+	seen := make(map[string]int)
+	for _, r := range raw {
+		var row flightDatesRow
+		if err := json.Unmarshal(r, &row); err != nil {
+			slog.WarnContext(ctx, "google-ads flight date row would not decode; dates left absent", "error", err)
+			return
+		}
+		decoded = append(decoded, row)
+		seen[row.Campaign.ID]++
+	}
+	for _, row := range decoded {
+		i, ok := idx[row.Campaign.ID]
+		if !ok || seen[row.Campaign.ID] != 1 {
+			continue
+		}
+		rows[i].StartDate = monitorCalendarDay(row.Campaign.StartDateTime)
+		rows[i].EndDate = monitorCalendarDay(row.Campaign.EndDateTime)
+	}
 }
 
 // primaryStatusRow is one row of readPrimaryStatus's query. The two fields are enums, so REST
@@ -522,6 +600,7 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 		}
 		existing, ok := byID[id]
 		budgetUSD, budgetOK := microsToUSD(row.CampaignBudget.AmountMicros)
+		totalUSD, totalOK := microsToUSD(row.CampaignBudget.TotalAmountMicros)
 		currency := monitorCurrencyField(row.Customer.CurrencyCode)
 		if !ok {
 			existing = &AccountCampaignRow{
@@ -552,8 +631,11 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 			existing.BudgetDailyUSD = budgetUSD
 			budgetTrusted[id] = true
 		}
-		if !budgetOK {
-			// A present but unparseable amount_micros is malformed upstream data, not a
+		if totalOK && existing.BudgetTotalUSD == 0 {
+			existing.BudgetTotalUSD = totalUSD
+		}
+		if !budgetOK || !totalOK {
+			// A present but unparseable amount_micros (or total_amount_micros) is malformed upstream data, not a
 			// legitimate "no budget set" (that's the empty-string / -1-sentinel case, which
 			// budgetOK still reports true for). Mark FetchFailed so the rule engine treats
 			// this row's budget as unknown rather than a real $0 (round-24 review). Checked on

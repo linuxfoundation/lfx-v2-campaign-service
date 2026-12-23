@@ -209,6 +209,26 @@ func ToggleRedditAdStatusLfxV2CampaignServiceBriefsPath(projectID string, briefI
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ads/%v/status", projectID, briefID, campaignID, adID)
 }
 
+// ToggleLinkedinCreativeStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service toggle-linkedin-creative-status HTTP endpoint.
+func ToggleLinkedinCreativeStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, creativeID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/linkedin-creatives/%v/status", projectID, briefID, campaignID, creativeID)
+}
+
+// AddLinkedinCreativeLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service add-linkedin-creative HTTP endpoint.
+func AddLinkedinCreativeLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/linkedin-creatives", projectID, briefID, campaignID)
+}
+
+// ArchiveLinkedinCampaignLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service archive-linkedin-campaign HTTP endpoint.
+func ArchiveLinkedinCampaignLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/linkedin-archive", projectID, briefID, campaignID)
+}
+
+// ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-reddit-ad-creative HTTP endpoint.
+func ChangeRedditAdCreativeLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/reddit-ads/%v/creative", projectID, briefID, campaignID, adID)
+}
+
 // DeleteCampaignLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service delete-campaign HTTP endpoint.
 func DeleteCampaignLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v", projectID, briefID, campaignID)
@@ -292,4 +312,94 @@ func StageEmailConfigurationLfxV2CampaignServiceBriefsPath(projectID string, bri
 // GetCampaignCreativePerformanceLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-creative-performance HTTP endpoint.
 func GetCampaignCreativePerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/creative-performance", projectID, briefID, campaignID)
+}
+
+// GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-search-terms HTTP endpoint.
+func GetCampaignSearchTermsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/search-terms", projectID, briefID, campaignID)
+}
+
+// GetCampaignConversionPerformanceLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversion-performance HTTP endpoint.
+func GetCampaignConversionPerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversion-performance", projectID, briefID, campaignID)
+}
+
+// GetCampaignDailyPerformanceLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-daily-performance HTTP endpoint.
+func GetCampaignDailyPerformanceLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/daily-performance", projectID, briefID, campaignID)
+}
+
+// GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-bid-strategy HTTP endpoint.
+func GetGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-bid-strategy", projectID, briefID, campaignID)
+}
+
+// UpdateGoogleBidStrategyLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-google-bid-strategy HTTP endpoint.
+func UpdateGoogleBidStrategyLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-bid-strategy", projectID, briefID, campaignID)
+}
+
+// ListGoogleAdsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service list-google-ads HTTP endpoint.
+func ListGoogleAdsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ads", projectID, briefID, campaignID)
+}
+
+// ToggleGoogleAdStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service toggle-google-ad-status HTTP endpoint.
+func ToggleGoogleAdStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adGroupID string, adID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups/%v/ads/%v/status", projectID, briefID, campaignID, adGroupID, adID)
+}
+
+// GetGoogleLocationsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-locations HTTP endpoint.
+func GetGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-locations", projectID, briefID, campaignID)
+}
+
+// UpdateGoogleLocationsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-google-locations HTTP endpoint.
+func UpdateGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-locations", projectID, briefID, campaignID)
+}
+
+// GetGoogleCampaignAssetsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-campaign-assets HTTP endpoint.
+func GetGoogleCampaignAssetsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-campaign-assets", projectID, briefID, campaignID)
+}
+
+// UpdateGoogleCampaignAssetsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-google-campaign-assets HTTP endpoint.
+func UpdateGoogleCampaignAssetsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-campaign-assets", projectID, briefID, campaignID)
+}
+
+// GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action HTTP endpoint.
+func GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversions-by-action", projectID, briefID, campaignID)
+}
+
+// GetCampaignResultsByChannelLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-results-by-channel HTTP endpoint.
+func GetCampaignResultsByChannelLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/results-by-channel", projectID, briefID, campaignID)
+}
+
+// GetCampaignAssetResultsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-asset-results HTTP endpoint.
+func GetCampaignAssetResultsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/asset-results", projectID, briefID, campaignID)
+}
+
+// GetCampaignPlacementsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-placements HTTP endpoint.
+func GetCampaignPlacementsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/placements", projectID, briefID, campaignID)
+}
+
+// GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-campaign-negatives HTTP endpoint.
+func GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-negatives", projectID, briefID, campaignID)
+}
+
+// RemoveGoogleNegativeKeywordsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service remove-google-negative-keywords HTTP endpoint.
+func RemoveGoogleNegativeKeywordsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/negative-keywords/removals", projectID, briefID, campaignID)
+}
+
+// ChangeGoogleSharedNegativeListsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-google-shared-negative-lists HTTP endpoint.
+func ChangeGoogleSharedNegativeListsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/shared-negative-lists", projectID, briefID, campaignID)
 }

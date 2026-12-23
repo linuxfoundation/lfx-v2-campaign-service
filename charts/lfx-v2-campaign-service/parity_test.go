@@ -31,6 +31,7 @@ import (
 	"path/filepath"
 	"regexp"
 	"regexp/syntax"
+	"slices"
 	"strings"
 	"testing"
 )
@@ -147,6 +148,25 @@ const projectAPIRuleID = "rule:lfx:lfx-v2-campaign-service:project-api"
 // project's executive_director (part of campaign_manager) must not see (#486).
 const marketingOpsRuleID = "rule:lfx:lfx-v2-campaign-service:marketing-ops-api"
 
+// marketingOpsWriteRuleID is the third FGA-gated rule: global_marketing_ops like
+// marketing-ops-api, on POST only, for the one write on the shared LF account the
+// executive_director must not make (#947, the Reddit retargeting audience create). Its own rule
+// keeps marketing-ops-api GET only.
+const marketingOpsWriteRuleID = "rule:lfx:lfx-v2-campaign-service:marketing-ops-write-api"
+
+// redditRetargetingAudiencesPath is the Reddit retargeting audience create (#947). It makes an
+// audience on the shared LF Reddit ad account, so it is ruled by marketing-ops-write-api only, on
+// POST only, and TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite pins that.
+const redditRetargetingAudiencesPath = "/projects/:projectId/reddit-ads/retargeting-audiences"
+
+// linkedInLeadFormDraftsPath is the LinkedIn Lead Gen Form create (#1067). It writes a form on the
+// account a LinkedIn create uses, the LF system account for every project without its own, so it
+// is ruled by marketing-ops-write-api only, on POST only.
+const linkedInLeadFormDraftsPath = "/projects/:projectId/linkedin-ads/lead-form-drafts"
+
+// marketingOpsWritePaths is every path the marketing-ops-write-api rule must hold, in order.
+var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath}
+
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
 // TestConversionActionsIsAMarketingOpsRead pins that.
@@ -246,6 +266,30 @@ func TestLinkedInTargetingTypeaheadIsACampaignManagerRead(t *testing.T) {
 	}
 }
 
+// The LinkedIn audience forecast (#985) is a campaign_manager read, like the create whose targeting
+// it forecasts, and the route forwards it.
+func TestLinkedInAudienceForecastIsACampaignManagerRead(t *testing.T) {
+	ruleset := helmTemplate(t, "templates/ruleset.yaml")
+	const path = "/projects/p1/linkedin-ads/audience-forecast"
+	matched := false
+	for _, p := range rulePatterns(t, ruleset, projectAPIRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			matched = true
+		}
+	}
+	if !matched {
+		t.Errorf("%s rule must match %s", projectAPIRuleID, path)
+	}
+	for _, p := range rulePatterns(t, ruleset, marketingOpsRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			t.Errorf("%s rule pattern %s matches %s; the forecast is a campaign_manager read", marketingOpsRuleID, p, path)
+		}
+	}
+	if !extractRouteRegex(t, helmTemplate(t, "templates/httproute.yaml")).MatchString(path) {
+		t.Errorf("the route regex does not forward %s", path)
+	}
+}
+
 // metaCustomAudiencesPath is the Meta custom-audience read (#550). It lists every foundation's
 // audiences on the shared Meta ad account, so it is ruled by marketing-ops-api only, and
 // TestMetaCustomAudiencesIsAMarketingOpsRead pins that.
@@ -299,13 +343,15 @@ const (
 	linkedInConversionsPath = "/projects/:projectId/linkedin-ads/conversions"
 	// linkedInLeadFormsPath lists the Lead Gen Forms of the same account (#664).
 	linkedInLeadFormsPath = "/projects/:projectId/linkedin-ads/lead-forms"
+	// linkedInCampaignGroupsPath lists the campaign groups of the same account (#1066).
+	linkedInCampaignGroupsPath = "/projects/:projectId/linkedin-ads/campaign-groups"
 	// linkedInAdoptablePath lists every foundation's campaigns in an account the LF system
 	// LinkedIn row addresses (#581), so it is ruled by marketing-ops-api only.
 	linkedInAdoptablePath = "/projects/:projectId/linkedin-ads/adoptable-campaigns"
 )
 
 // marketingOpsPaths is every path the marketing-ops-api rule must hold, in order, and nothing else.
-var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath, metaPixelsPath, metaPublisherBlockListsPath}
+var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInCampaignGroupsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath, metaPixelsPath, metaPublisherBlockListsPath}
 
 // ruleBlock isolates one rendered Heimdall rule (from its `- id: "<id>"` line up to
 // the next `- id:` or EOF) so path/authorizer extraction is scoped to a SINGLE rule.
@@ -341,7 +387,8 @@ func ruleBlock(t *testing.T, ruleset, ruleID string) string {
 // Callers pin both rules' authorizers (assertFGARulesAuthz).
 func extractRulePatterns(t *testing.T, ruleset string) []string {
 	t.Helper()
-	return append(rulePatterns(t, ruleset, projectAPIRuleID), rulePatterns(t, ruleset, marketingOpsRuleID)...)
+	pats := append(rulePatterns(t, ruleset, projectAPIRuleID), rulePatterns(t, ruleset, marketingOpsRuleID)...)
+	return append(pats, rulePatterns(t, ruleset, marketingOpsWriteRuleID)...)
 }
 
 // rulePatterns pulls the /projects/ Traefik path patterns out of one rule block.
@@ -443,6 +490,7 @@ func TestLinkedInPickersAreMarketingOpsReads(t *testing.T) {
 	assertMarketingOpsRead(t, linkedInAudiencesPath, "/projects/p1/linkedin-ads/audiences")
 	assertMarketingOpsRead(t, linkedInConversionsPath, "/projects/p1/linkedin-ads/conversions")
 	assertMarketingOpsRead(t, linkedInLeadFormsPath, "/projects/p1/linkedin-ads/lead-forms")
+	assertMarketingOpsRead(t, linkedInCampaignGroupsPath, "/projects/p1/linkedin-ads/campaign-groups")
 }
 
 // TestLinkedInAdoptableCampaignsIsAMarketingOpsRead pins the #581 adoption candidate list: it
@@ -723,11 +771,59 @@ func assertMarketingOpsAuthz(t *testing.T, ruleset string) {
 	assertRuleAuthz(t, ruleset, marketingOpsRuleID, "global_marketing_ops")
 }
 
-// assertFGARulesAuthz pins both FGA-gated rules, the ones extractRulePatterns reads.
+// assertFGARulesAuthz pins the three FGA-gated rules, the ones extractRulePatterns reads.
 func assertFGARulesAuthz(t *testing.T, ruleset string) {
 	t.Helper()
 	assertProjectAPIAuthz(t, ruleset)
 	assertMarketingOpsAuthz(t, ruleset)
+	assertRuleAuthz(t, ruleset, marketingOpsWriteRuleID, "global_marketing_ops")
+}
+
+// TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite pins WHERE the Reddit retargeting
+// audience create is ruled (#947): marketing-ops-write-api holds exactly this path, on POST only,
+// gated on global_marketing_ops; neither project-api nor marketing-ops-api matches it; the path
+// appears once in the RuleSet; and the route forwards it.
+func TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, redditRetargetingAudiencesPath, "/projects/p1/reddit-ads/retargeting-audiences")
+}
+
+// TestLinkedInLeadFormCreateIsAMarketingOpsWrite pins the same for the LinkedIn Lead Gen Form
+// create (#1067).
+func TestLinkedInLeadFormCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, linkedInLeadFormDraftsPath, "/projects/p1/linkedin-ads/lead-form-drafts")
+}
+
+// assertMarketingOpsWrite pins one marketing-ops write: marketing-ops-write-api holds exactly
+// marketingOpsWritePaths, on POST only, gated on global_marketing_ops; neither project-api nor
+// marketing-ops-api matches path; pattern appears once in the RuleSet; and the route forwards it.
+func assertMarketingOpsWrite(t *testing.T, pattern, path string) {
+	t.Helper()
+	ruleset := helmTemplate(t, "templates/ruleset.yaml")
+	assertRuleAuthz(t, ruleset, marketingOpsWriteRuleID, "global_marketing_ops")
+	if got := rulePatterns(t, ruleset, marketingOpsWriteRuleID); !slices.Equal(got, marketingOpsWritePaths) {
+		t.Errorf("%s rule must hold exactly %v, got %v", marketingOpsWriteRuleID, marketingOpsWritePaths, got)
+	}
+	for _, id := range []string{projectAPIRuleID, marketingOpsRuleID} {
+		for _, p := range rulePatterns(t, ruleset, id) {
+			if ruleMatcher(t, p).MatchString(path) {
+				t.Errorf("%s rule pattern %s matches %s; only global_marketing_ops may write to the shared account", id, p, path)
+			}
+		}
+	}
+	if n := strings.Count(ruleset, "- path: "+pattern+"\n"); n != 1 {
+		t.Errorf("%s appears %d times in the rendered RuleSet, want once (marketing-ops-write-api only)", pattern, n)
+	}
+	block := ruleBlock(t, ruleset, marketingOpsWriteRuleID)
+	m, r := strings.Index(block, "methods:"), strings.Index(block, "routes:")
+	if m < 0 || r < m {
+		t.Fatalf("%s rule must carry match.methods before match.routes:\n%s", marketingOpsWriteRuleID, block)
+	}
+	if methods := block[m:r]; strings.Count(methods, "- ") != 1 || !strings.Contains(methods, "- POST") {
+		t.Errorf("%s rule must match POST only:\n%s", marketingOpsWriteRuleID, methods)
+	}
+	if !extractRouteRegex(t, helmTemplate(t, "templates/httproute.yaml")).MatchString(path) {
+		t.Errorf("the route regex does not forward %s", path)
+	}
 }
 
 // openfgaCheckEntries splits a rule block into its individual `- authorizer:
@@ -957,6 +1053,12 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// rows fail if a narrowing drops either.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/keyword-targeting", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/keyword-targeting/removals", true},
+		// The Google negatives read and its two spend-affecting mutations, negative keyword removal
+		// and shared negative list attach / detach (G29, #955): all three inherit the briefs match
+		// and the campaign_manager rule; these rows fail if a narrowing drops any.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-negatives", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/negative-keywords/removals", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/shared-negative-lists", true},
 		// The X positive keyword add (#564 gap 12, add-keyword-targeting), the removal's
 		// counterpart and the same depth: it can WIDEN delivery on a live line item. It inherits
 		// the briefs match and the campaign_manager rule; this row fails if a narrowing drops it.
@@ -980,9 +1082,27 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// campaign_manager rule; these rows fail if a narrowing drops them.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ad-groups/2054937812345678901/status", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ads/2054937812345678999/status", true},
+		// The LinkedIn per-creative pause/resume (cs#982) inherits the same briefs match and
+		// campaign_manager rule; this row fails if a narrowing drops it.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives/412345678/status", true},
+		// The Google Ads per-ad pause/resume and its list (#1021) inherit the same briefs match and
+		// campaign_manager rule; these rows fail if a narrowing drops them.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-groups/150000000001/ads/700000000001/status", true},
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ads", true},
+		// The Google Ads location read and change (#1060) inherit the same briefs match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-locations", true},
+		// The Google Ads sitelink, callout and snippet read and change (#1069), the same match.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-campaign-assets", true},
+		// The LinkedIn creative add (cs#1035), the collection path of the same family.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
+		// The LinkedIn campaign archive (cs#1040).
+		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-archive", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment
 		// below the campaign, inherits the same briefs match and campaign_manager rule as the levers.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-entities", true},
+		// The per-ad creative change (cs#945), a spend-affecting mutation beside the per-ad status
+		// lever, inherits the same briefs match and campaign_manager rule.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ads/2054937812345678999/creative", true},
 		// campaign_audiences (LFXV2-2783) is subordinate to a brief, so it inherits both
 		// the HTTPRoute `briefs(/.*)?` match and the Heimdall `/briefs/**` campaign_manager
 		// rule — no separate route/rule entry. These rows pin that coverage so a future
@@ -1065,6 +1185,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/linkedin-ads/conversions/x", false},
 		{"/projects/p1/linkedin-ads/lead-forms", true},
 		{"/projects/p1/linkedin-ads/lead-forms/x", false},
+		{"/projects/p1/linkedin-ads/campaign-groups", true},
+		{"/projects/p1/linkedin-ads/campaign-groups/x", false},
 		// The LinkedIn targeting typeahead (#585): a campaign_manager read at the base path only.
 		{"/projects/p1/linkedin-ads/targeting-entities", true},
 		{"/projects/p1/linkedin-ads/targeting-entities/x", false},

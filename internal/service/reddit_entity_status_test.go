@@ -202,7 +202,7 @@ func TestRedditLeverAdvice_NamesNoListRead(t *testing.T) {
 			errMessage(pauseRecordErr(n, errMetaAdSetRecordUnknown, true, "paused")),
 		}
 		for _, m := range msgs {
-			if strings.Contains(m, "read the "+n.many) || !strings.Contains(m, repeatCallAdvice) || !strings.Contains(m, "list-reddit-campaign-entities") || strings.Contains(m, "Meta") {
+			if strings.Contains(m, "read the "+n.many) || !strings.Contains(m, n.repeatAdvice()) || !strings.Contains(m, "list-reddit-campaign-entities") || strings.Contains(m, "Meta") {
 				t.Errorf("%s advice %q", n.one, m)
 			}
 		}

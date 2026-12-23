@@ -55,8 +55,13 @@ import (
 const (
 	// googleAdsAPIVersion is the Google Ads API version segment in the URL path.
 	// Google deprecates ~3 versions/year; bump deliberately and re-verify the
-	// GAQL field set when doing so. (Known-good per the ported TS client: v23.)
-	googleAdsAPIVersion = "v23"
+	// GAQL field set when doing so. v26 since #996 (sunsets November 2027); v23,
+	// the version the TS port shipped with, sunsets February 2027. The v24, v25
+	// and v26 breaking changes touch no field, enum, resource or report column
+	// this client sends or selects, and every field it selects is Selectable at
+	// v26 (field reference, 2026-12-22): the audit is on #996 and in
+	// docs/knowledge/log/2026-12-23-996-google-ads-api-v26.md.
+	googleAdsAPIVersion = "v26"
 
 	// googleAdsBaseURL is the Google Ads REST base (version appended per request).
 	googleAdsBaseURL = "https://googleads.googleapis.com"

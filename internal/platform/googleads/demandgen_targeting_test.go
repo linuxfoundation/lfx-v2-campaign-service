@@ -436,7 +436,7 @@ func TestCreateDemandGenCampaign_AudienceLanguageFailureIsAPartialResult(t *test
 // The category key is this fixture's choice, not the probe's: the client classifies the
 // failure by HTTP status alone, so it does not change what the tests below exercise.
 const oneAudienceFailureBody = `{"error":{"code":3,"status":"INVALID_ARGUMENT","details":[` +
-	`{"@type":"type.googleapis.com/google.ads.googleads.v23.errors.GoogleAdsFailure",` +
+	`{"@type":"type.googleapis.com/google.ads.googleads.v26.errors.GoogleAdsFailure",` +
 	`"errors":[{"errorCode":{"criterionError":"ONE_AUDIENCE_ALLOWED_PER_AD_GROUP"},"message":"boom"}]}]}}`
 
 // A definite failure names only what the ad group is missing out of what was ASKED for:

@@ -51,7 +51,8 @@ import (
 //     sign and VALUE, what this input's targeting plan would create: the location, radius,
 //     language, schedule and device (with their bid adjustments), demographic bracket, list,
 //     audience, interest or placement each targets. A brief whose targeting changed between
-//     the attempts does not match. The bidding strategy and conversion goal are not compared:
+//     the attempts does not match. Under manual CPC each ad group's bid must be this brief's
+//     (C9). The bidding strategy and conversion goal are not compared:
 //     the resume says so in a warning, and a brief that changed those since the first attempt
 //     is finished with the first attempt's. The criteria steps all
 //     run before the first ad and each is one atomic mutate, so a full match is what shows the
@@ -95,7 +96,8 @@ func (g *displayResumeGroup) recordCriterion(cr resumeCriterion) {
 	switch {
 	case cr.Type == "USER_LIST" && cr.Negative:
 		g.excludedAudienceIDs = append(g.excludedAudienceIDs, cr.CriterionID)
-	case cr.Type == "USER_LIST", cr.Type == "CUSTOM_AUDIENCE", cr.Type == "CUSTOM_AFFINITY", cr.Type == "USER_INTEREST":
+	case cr.Type == "USER_LIST", cr.Type == "CUSTOM_AUDIENCE", cr.Type == "CUSTOM_AFFINITY", cr.Type == "USER_INTEREST",
+		cr.Type == "COMBINED_AUDIENCE":
 		g.audienceIDs = append(g.audienceIDs, cr.CriterionID)
 	}
 }
@@ -229,11 +231,12 @@ func typeValues[T any](items []T, typ func(T) string) []string {
 	return out
 }
 
-func ageValue(a ageRangeInfo) string            { return a.Type }
-func genderValue(g genderInfo) string           { return g.Type }
-func incomeValue(r incomeRangeInfo) string      { return r.Type }
-func parentalValue(p parentalStatusInfo) string { return p.Type }
-func languageValue(l languageInfo) string       { return l.LanguageConstant }
+func ageValue(a ageRangeInfo) string              { return a.Type }
+func genderValue(g genderInfo) string             { return g.Type }
+func incomeValue(r incomeRangeInfo) string        { return r.Type }
+func parentalValue(p parentalStatusInfo) string   { return p.Type }
+func languageValue(l languageInfo) string         { return l.LanguageConstant }
+func contentLabelValue(c contentLabelInfo) string { return c.Type }
 
 // displayResumeCampaignCriteria is what the create's campaign-level criteria steps send for
 // this plan: geo, the remaining campaign criteria, the placement exclusions and the
@@ -262,6 +265,7 @@ func displayResumeCampaignCriteria(pf *campaignPreflight) criterionCounts {
 	}
 	m.addValues("AGE_RANGE", true, typeValues(pf.criteria.ageRanges, ageValue))
 	m.addValues("GENDER", true, typeValues(pf.criteria.genders, genderValue))
+	m.addValues("CONTENT_LABEL", true, typeValues(pf.criteria.contentLabels, contentLabelValue))
 	m.addValues("PLACEMENT", true, pf.displayTargeting.excludedPlacements)
 	m.addValues("USER_LIST", true, pf.displayTargeting.excludedUserLists)
 	return m
@@ -295,6 +299,7 @@ func displayResumeAdGroupCriteria(pf *campaignPreflight, g displayGroupPlan) cri
 	m.addValues("CUSTOM_AUDIENCE", false, g.targeting.customAudiences)
 	m.addValues("CUSTOM_AFFINITY", false, g.targeting.customAffinities)
 	m.addValues("USER_INTEREST", false, g.targeting.userInterests)
+	m.addValues("COMBINED_AUDIENCE", false, g.targeting.combinedAudiences)
 	m.addValues("USER_LIST", true, g.targeting.excludedUserLists)
 	return m
 }
@@ -312,7 +317,10 @@ type resumeAdGroupRow struct {
 		Name                      string `json:"name"`
 		Type                      string `json:"type"`
 		OptimizedTargetingEnabled bool   `json:"optimizedTargetingEnabled"`
-		TargetingSetting          struct {
+		// CpcBidMicros is the group's manual CPC bid (C9), an int64 Google renders as a string;
+		// empty when the group carries none.
+		CpcBidMicros     string `json:"cpcBidMicros"`
+		TargetingSetting struct {
 			TargetRestrictions []targetRestriction `json:"targetRestrictions"`
 		} `json:"targetingSetting"`
 	} `json:"adGroup"`
@@ -349,6 +357,7 @@ type resumeCriterion struct {
 	Device         deviceInfo         `json:"device"`
 	AgeRange       ageRangeInfo       `json:"ageRange"`
 	Gender         genderInfo         `json:"gender"`
+	ContentLabel   contentLabelInfo   `json:"contentLabel"`
 	IncomeRange    incomeRangeInfo    `json:"incomeRange"`
 	ParentalStatus parentalStatusInfo `json:"parentalStatus"`
 	Placement      placementInfo      `json:"placement"`
@@ -356,6 +365,8 @@ type resumeCriterion struct {
 	CustomAudience customAudienceInfo `json:"customAudience"`
 	CustomAffinity customAffinityInfo `json:"customAffinity"`
 	UserInterest   userInterestInfo   `json:"userInterest"`
+	// CombinedAudience is read for the #972 criteria.
+	CombinedAudience combinedAudienceInfo `json:"combinedAudience"`
 }
 
 // key is the criterion's comparison key, its value rendered as the expected-criteria builders
@@ -378,6 +389,8 @@ func (cr resumeCriterion) key() criterionKey {
 		k.value = ageValue(cr.AgeRange)
 	case "GENDER":
 		k.value = genderValue(cr.Gender)
+	case "CONTENT_LABEL":
+		k.value = contentLabelValue(cr.ContentLabel)
 	case "INCOME_RANGE":
 		k.value = incomeValue(cr.IncomeRange)
 	case "PARENTAL_STATUS":
@@ -392,6 +405,8 @@ func (cr resumeCriterion) key() criterionKey {
 		k.value = cr.CustomAffinity.CustomAffinity
 	case "USER_INTEREST":
 		k.value = cr.UserInterest.UserInterestCategory
+	case "COMBINED_AUDIENCE":
+		k.value = cr.CombinedAudience.CombinedAudience
 	}
 	return k
 }
@@ -539,13 +554,19 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			return nil, reason
 		}
 	}
+	// Caller tracking (G34) is refused outright: the resume writes no campaign field, and a
+	// campaign finished without the brief's template, suffix or custom parameters would serve
+	// clicks the brief means to track.
+	if pf.tracking.set() {
+		return nil, fmt.Sprintf("campaign %s cannot be resumed with campaign tracking set; the resume does not write or compare it", campaignID)
+	}
 
 	plan := &displayResumePlan{campaignID: campaignID, groups: make([]displayResumeGroup, len(pf.displayGroups))}
 
 	// The ad groups: exactly the ones the input names, one for one by name.
 	adGroups, err := resumeSearch[resumeAdGroupRow](ctx, c, "ad groups of campaign "+campaignID,
 		"SELECT campaign.id, campaign.geo_target_type_setting.positive_geo_target_type, ad_group.id, ad_group.resource_name, "+
-			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.targeting_setting.target_restrictions "+
+			"ad_group.name, ad_group.status, ad_group.type, ad_group.optimized_targeting_enabled, ad_group.cpc_bid_micros, ad_group.targeting_setting.target_restrictions "+
 			"FROM ad_group WHERE campaign.id = "+campaignID+" AND ad_group.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -593,6 +614,12 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			// An AUDIENCE restriction left bid-only only observes the audiences, so the ad would
 			// serve to everyone the rest of the targeting allows.
 			return nil, fmt.Sprintf("ad group %q's targeting setting is not the one this brief's audiences need", g.name)
+		}
+		if g.cpcBidMicros != 0 && row.AdGroup.CpcBidMicros != strconv.FormatInt(g.cpcBidMicros, 10) {
+			// The resume writes no ad group, so a brief whose manual CPC bid changed since the
+			// first attempt (or that moved to manual CPC from an automated strategy) would
+			// finish a group bidding the old number, or none (C9).
+			return nil, fmt.Sprintf("ad group %q's CPC bid is not this brief's", g.name)
 		}
 		plan.groups[k] = displayResumeGroup{resource: row.AdGroup.ResourceName, id: row.AdGroup.ID}
 		groupIndex[row.AdGroup.ID] = k
@@ -653,7 +680,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"campaign_criterion.ad_schedule.day_of_week, campaign_criterion.ad_schedule.start_hour, "+
 			"campaign_criterion.ad_schedule.start_minute, campaign_criterion.ad_schedule.end_hour, "+
 			"campaign_criterion.ad_schedule.end_minute, campaign_criterion.device.type, campaign_criterion.age_range.type, "+
-			"campaign_criterion.gender.type, campaign_criterion.placement.url, campaign_criterion.user_list.user_list "+
+			"campaign_criterion.gender.type, campaign_criterion.content_label.type, campaign_criterion.placement.url, "+
+			"campaign_criterion.user_list.user_list "+
 			"FROM campaign_criterion WHERE campaign.id = "+campaignID+" AND campaign_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()
@@ -683,7 +711,8 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 			"ad_group_criterion.negative, ad_group_criterion.age_range.type, ad_group_criterion.gender.type, "+
 			"ad_group_criterion.income_range.type, ad_group_criterion.parental_status.type, "+
 			"ad_group_criterion.user_list.user_list, ad_group_criterion.custom_audience.custom_audience, "+
-			"ad_group_criterion.custom_affinity.custom_affinity, ad_group_criterion.user_interest.user_interest_category "+
+			"ad_group_criterion.custom_affinity.custom_affinity, ad_group_criterion.user_interest.user_interest_category, "+
+			"ad_group_criterion.combined_audience.combined_audience "+
 			"FROM ad_group_criterion WHERE campaign.id = "+campaignID+" AND ad_group_criterion.status != '"+StatusRemoved+"'")
 	if err != nil {
 		return nil, err.Error()

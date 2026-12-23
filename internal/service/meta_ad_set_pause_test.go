@@ -685,6 +685,14 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		"reddit held ad active":       {fmt.Errorf("verify: %w", domain.ErrRedditHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Reddit reports it ACTIVE"},
 		// Its status endpoint refuses it too, so the advice is to recreate the campaign (#910).
 		"reddit held under another campaign": {fmt.Errorf("verify: %w", domain.ErrRedditEntityNotInCampaign), 409, "is reported by Reddit under another campaign, so its pause cannot be confirmed, and its status endpoint refuses it for the same reason, so it cannot clear the record; nothing was changed — recreate the campaign"},
+		// The LinkedIn sibling (cs#982), mapped by the same toggle.
+		"linkedin held creative active":     {fmt.Errorf("verify: %w", domain.ErrLinkedInHeldCreativeActive), 409, "a creative of this campaign is recorded as deliberately paused, but LinkedIn reports it ACTIVE"},
+		"linkedin every creative held":      {fmt.Errorf("verify: %w", domain.ErrLinkedInAllCreativesHeld), 409, "every creative of this campaign is deliberately paused"},
+		"google held ad enabled":            {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED"},
+		"google every ad held":              {fmt.Errorf("verify: %w", domain.ErrGoogleAllAdsHeld), 409, "every ad of this campaign is deliberately paused"},
+		"google held ads leave no keywords": {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdsLeaveNoKeywords), 409, "every ad in this campaign's ad groups with keywords is deliberately paused"},
+		// A LinkedIn campaign archived through archive-linkedin-campaign (cs#1040).
+		"linkedin archived": {fmt.Errorf("toggle: %w", domain.ErrLinkedInArchivedActivate), 409, "does not report it un-archived"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			row := heldRow(t)

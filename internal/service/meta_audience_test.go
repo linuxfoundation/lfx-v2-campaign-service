@@ -7,6 +7,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 	"testing"
 
@@ -24,15 +25,16 @@ type metaAudienceDispatcher struct {
 	nilOut   bool
 	calls    int
 	gotScope []model.ProjectCampaignScope
+	gotDims  []string
 }
 
 func (d *metaAudienceDispatcher) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
 	return nil, errors.New("unused")
 }
 
-func (d *metaAudienceDispatcher) ReadMetaAudienceInsights(_ context.Context, _ string, _ model.Provider, w model.MetricsWindow, scope []model.ProjectCampaignScope) (*model.MetaAudienceInsights, error) {
+func (d *metaAudienceDispatcher) ReadMetaAudienceInsights(_ context.Context, _ string, _ model.Provider, w model.MetricsWindow, scope []model.ProjectCampaignScope, dimensions ...string) (*model.MetaAudienceInsights, error) {
 	d.calls++
-	d.gotScope = scope
+	d.gotScope, d.gotDims = scope, dimensions
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -85,6 +87,39 @@ func TestGetMetaAdsAudience_HappyPath(t *testing.T) {
 	}
 	if len(d.gotScope) != 1 || d.gotScope[0].PlatformCampaignID != "555" {
 		t.Errorf("scope = %+v, want the project's own campaign", d.gotScope)
+	}
+}
+
+// Requested dimensions reach the dispatcher in order, an omitted list is the default pair, and a
+// single-value bucket publishes only its value. Any other list is a 400 before Meta is contacted.
+func TestGetMetaAdsAudience_Dimensions(t *testing.T) {
+	d := &metaAudienceDispatcher{result: &model.MetaAudienceInsights{Window: model.MetricsWindowLast30Days, Currency: "EUR", Buckets: []model.MetaAudienceBucket{
+		{Dimension: model.MetaAudienceDimensionCountry, Value: "US", Impressions: 5},
+	}}}
+	svc := metaAudienceService(t, d, "555")
+	for _, tc := range []struct{ in, want []string }{
+		{nil, []string{"age_gender", "placement"}},
+		{[]string{"hour", "country", "device"}, []string{"hour", "country", "device"}},
+		{[]string{"region"}, []string{"region"}},
+	} {
+		res, err := svc.GetMetaAdsAudience(context.Background(), &conn.GetMetaAdsAudiencePayload{ProjectID: "cncf", Dimensions: tc.in})
+		if err != nil || !slices.Equal(d.gotDims, tc.want) {
+			t.Fatalf("%v: dimensions = %v, err = %v, want %v", tc.in, d.gotDims, err, tc.want)
+		}
+		b := res.Buckets[0]
+		if b.Dimension != "country" || b.Value == nil || *b.Value != "US" || b.Age != nil || b.Gender != nil || b.PublisherPlatform != nil || b.PlatformPosition != nil {
+			t.Errorf("bucket = %+v", b)
+		}
+	}
+	calls := d.calls
+	for _, bad := range [][]string{{}, {"country", "country"}, {"dma"}, {""}, {"age_gender", "placement", "country", "region"}} {
+		_, err := svc.GetMetaAdsAudience(context.Background(), &conn.GetMetaAdsAudiencePayload{ProjectID: "cncf", Dimensions: bad})
+		if _, ok := err.(*conn.BadRequestError); !ok {
+			t.Errorf("%v: error = %T (%v), want *conn.BadRequestError", bad, err, err)
+		}
+	}
+	if d.calls != calls {
+		t.Errorf("Meta was contacted for a refused list")
 	}
 }
 

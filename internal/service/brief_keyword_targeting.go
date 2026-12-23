@@ -7,10 +7,12 @@ import (
 	"context"
 	"errors"
 	"log/slog"
+	"strings"
 
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/googleads"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/twitter"
 )
 
@@ -126,9 +128,12 @@ func (s *BriefService) RemoveKeywordTargeting(ctx context.Context, p *briefs.Rem
 }
 
 // AddKeywordTargeting adds POSITIVE keywords to the keyword targeting of an X campaign's one line
-// item (#564 gap 12, broad keywords) or a Reddit campaign's keyword ad group (#891): the counterpart of RemoveKeywordTargeting, with its guards and its
-// persistence rule — nothing is persisted, so no campaign write lock, no If-Match, no ETag and no
-// index event (each dispatcher serializes adds per line item or ad group itself). Role gating is the
+// item (#564 gap 12, broad keywords) or a Reddit campaign's keyword ad group (#891), or keyword
+// criteria to an ad group of a Google Ads Search campaign (G28, addGoogleKeywords): the
+// counterpart of RemoveKeywordTargeting, with its guards and its persistence rule — nothing is
+// persisted, so no campaign write lock, no If-Match, no ETag and no index event. The X and Reddit
+// dispatchers serialize adds per line item or ad group; the Google one takes no lock and relies on
+// Google refusing a duplicate criterion. Role gating is the
 // removal's: campaign_manager, at the gateway (the route nests under /briefs/**).
 func (s *BriefService) AddKeywordTargeting(ctx context.Context, p *briefs.AddKeywordTargetingPayload) (*briefs.KeywordTargetingAdditions, error) {
 	_, campaignRepo, _, orch, err := s.ready()
@@ -139,8 +144,14 @@ func (s *BriefService) AddKeywordTargeting(ctx context.Context, p *briefs.AddKey
 	if gerr != nil {
 		return nil, mapBriefErr(gerr)
 	}
+	if existing.Platform == model.ProviderGoogleAds {
+		return s.addGoogleKeywords(ctx, p, existing, orch)
+	}
 	if existing.Platform != model.ProviderTwitterAds && existing.Platform != model.ProviderRedditAds {
-		return nil, &briefs.BadRequestError{Code: "400", Message: "adding keyword targeting applies to X and Reddit campaigns only"}
+		return nil, &briefs.BadRequestError{Code: "400", Message: "adding keyword targeting applies to Google Ads, X and Reddit campaigns only"}
+	}
+	if len(p.KeywordEntries) > 0 || p.AdGroupID != nil {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "keyword_entries and ad_group_id apply to Google Ads campaigns only; send keywords"}
 	}
 	// The create-time keyword rules (#574), applied here so the 400 names the problem before
 	// anything is contacted; the adapter applies them again. TargetingError text names the
@@ -182,10 +193,84 @@ func (s *BriefService) AddKeywordTargeting(ctx context.Context, p *briefs.AddKey
 // keywordAdditionsInvalidMessage is the 400 for an add batch the adapter refuses as invalid.
 const keywordAdditionsInvalidMessage = "the keyword additions are not valid: send 1 to 20 distinct keywords, each 1-80 characters after trimming with no control character"
 
+// googleKeywordAdditionsInvalidMessage is the Google Ads add's 400 (G28). Fixed text: it never
+// echoes a keyword.
+const googleKeywordAdditionsInvalidMessage = "the keyword additions are not valid: send keyword_entries with 1 to 20 distinct keywords, each 1-80 characters of letters, digits, spaces and & ' . - with match_type Exact, Phrase or Broad, and any cpc_bid from 0.01 to 100000 (one bid per keyword)"
+
+// addGoogleKeywords is AddKeywordTargeting for a Google Ads campaign (G28, #926): keyword_entries
+// (text, match type, optional bid) added to one ad group of a live Search campaign. The batch is
+// validated here with the adapter's rules (googleads.ValidateKeywordAdditions) so a malformed one
+// is 400 before anything is contacted, and the answer is sized from that same list. Persistence
+// and role gating are the X/Reddit add's.
+func (s *BriefService) addGoogleKeywords(ctx context.Context, p *briefs.AddKeywordTargetingPayload, existing *model.Campaign, orch *Orchestrator) (*briefs.KeywordTargetingAdditions, error) {
+	if len(p.Keywords) > 0 {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "on Google Ads send keyword_entries (text, match_type, optional cpc_bid), not keywords"}
+	}
+	adds := make([]model.KeywordAddition, 0, len(p.KeywordEntries))
+	in := make([]googleads.Keyword, 0, len(p.KeywordEntries))
+	for _, e := range p.KeywordEntries {
+		if e == nil {
+			return nil, &briefs.BadRequestError{Code: "400", Message: googleKeywordAdditionsInvalidMessage}
+		}
+		a := model.KeywordAddition{Text: e.Text, MatchType: e.MatchType}
+		if e.CpcBid != nil {
+			a.CPCBid = *e.CpcBid
+		}
+		adds = append(adds, a)
+		in = append(in, googleads.Keyword{Text: a.Text, MatchType: strings.ToUpper(a.MatchType), CPCBid: a.CPCBid})
+	}
+	validated, verr := googleads.ValidateKeywordAdditions(in)
+	if verr != nil {
+		return nil, &briefs.BadRequestError{Code: "400", Message: googleKeywordAdditionsInvalidMessage}
+	}
+	adGroupID := ""
+	if p.AdGroupID != nil {
+		adGroupID = *p.AdGroupID
+	}
+
+	written, outcomes, aerr := orch.AddGoogleKeywords(ctx, p.ProjectID, existing.Platform, existing, adGroupID, adds, len(validated))
+	if aerr != nil {
+		return nil, s.classifyKeywordTargetingError(ctx, "add", p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, aerr)
+	}
+	results := make([]*briefs.KeywordTargetingAdditionResult, 0, len(outcomes))
+	applied := 0
+	for i, o := range outcomes {
+		outcome := o.Outcome
+		switch outcome {
+		case model.KeywordOutcomeApplied, model.KeywordOutcomeAlreadyPresent, model.KeywordOutcomeFailed, model.KeywordOutcomeUnconfirmed:
+		default:
+			outcome = model.KeywordOutcomeUnconfirmed
+		}
+		// Text and match type are the ones this request validated at that position.
+		mt := googleKeywordMatchTypeLabel(validated[i].MatchType)
+		r := &briefs.KeywordTargetingAdditionResult{Keyword: validated[i].Text, MatchType: &mt, Outcome: outcome, ErrorCode: optionalString(o.ErrorCode)}
+		if outcome == model.KeywordOutcomeApplied || outcome == model.KeywordOutcomeAlreadyPresent {
+			r.CriterionID = optionalString(o.CriterionID)
+			applied++
+		}
+		results = append(results, r)
+	}
+	return &briefs.KeywordTargetingAdditions{CampaignID: p.CampaignID, AdGroupID: optionalString(written), Results: results, AppliedCount: applied}, nil
+}
+
+// googleKeywordMatchTypeLabel is the request's spelling (Exact, Phrase, Broad) of a Google match type.
+func googleKeywordMatchTypeLabel(gmt string) string {
+	switch gmt {
+	case googleads.MatchTypeExact:
+		return "Exact"
+	case googleads.MatchTypePhrase:
+		return "Phrase"
+	}
+	return "Broad"
+}
+
 // keywordTargetingPlatformLabel names the platform in a caller-facing message.
 func keywordTargetingPlatformLabel(platform model.Provider) string {
-	if platform == model.ProviderTwitterAds {
+	switch platform {
+	case model.ProviderTwitterAds:
 		return "x ads"
+	case model.ProviderGoogleAds:
+		return "google ads"
 	}
 	return "reddit ads"
 }
@@ -209,7 +294,20 @@ func (s *BriefService) classifyKeywordTargetingError(ctx context.Context, verb, 
 	case verb == "add" && errors.Is(aerr, domain.ErrKeywordTargetingInvalid):
 		slog.WarnContext(ctx, "keyword targeting addition refused as invalid; nothing was changed",
 			append(logFields, "error", safeErrSummary(aerr))...)
+		if platform == model.ProviderGoogleAds {
+			return &briefs.BadRequestError{Code: "400", Message: googleKeywordAdditionsInvalidMessage}
+		}
 		return &briefs.BadRequestError{Code: "400", Message: keywordAdditionsInvalidMessage}
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrKeywordAddAdGroupNotOwned):
+		return &briefs.BadRequestError{Code: "400", Message: "ad_group_id does not name an ad group this service created for the campaign; nothing was added"}
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrKeywordAddNotSearch):
+		return &briefs.ConflictError{Code: "409", Message: "keywords can be added to a Google Ads Search campaign only; nothing was added"}
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrKeywordAddBidNotManualCPC):
+		return &briefs.ConflictError{Code: "409", Message: "this campaign does not bid Manual CPC, so a keyword CPC bid would never be used — nothing was added; send the keywords without cpc_bid"}
+	case verb == "add" && platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrPlatformCampaignAbsent):
+		return &briefs.NotFoundError{Code: "404", Message: "the campaign no longer exists in the ad platform; nothing was added"}
+	case platform == model.ProviderGoogleAds && errors.Is(aerr, domain.ErrCampaignSeveralAdGroups):
+		return &briefs.ConflictError{Code: "409", Message: "this campaign has several ad groups — name one with ad_group_id; nothing was added"}
 	case errors.Is(aerr, domain.ErrKeywordTargetingLimit):
 		slog.WarnContext(ctx, "keyword targeting addition refused: the platform's targeting cap",
 			append(logFields, "error", safeErrSummary(aerr))...)
@@ -223,6 +321,12 @@ func (s *BriefService) classifyKeywordTargetingError(ctx context.Context, verb, 
 	case verb == "add" && errors.As(aerr, &unconfirmed) && unconfirmed.Unconfirmed():
 		slog.WarnContext(ctx, "keyword targeting addition is UNCONFIRMED (the platform may or may not reflect it)",
 			append(logFields, "error", safeErrSummary(aerr))...)
+		if platform == model.ProviderGoogleAds {
+			return &briefs.ConnServiceUnavailableError{
+				Code:    "503",
+				Message: "the keyword additions are unconfirmed — they may or may not have been applied on Google Ads; read the campaign's keywords again before retrying",
+			}
+		}
 		return &briefs.ConnServiceUnavailableError{
 			Code:    "503",
 			Message: "the keyword additions are unconfirmed — they may or may not have been applied on the ad platform; read the keyword targeting again before retrying",

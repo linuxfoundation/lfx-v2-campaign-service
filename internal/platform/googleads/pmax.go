@@ -16,7 +16,7 @@ const (
 	advertisingChannelPerformanceMax = "PERFORMANCE_MAX"
 
 	// assetAutomationFinalURLExpansion is the AssetAutomationType that carries final-URL
-	// expansion at v23, and assetAutomationOptedOut the status that turns it off. v23
+	// expansion at v23 (still a member of AssetAutomationTypeEnum at v26), and assetAutomationOptedOut the status that turns it off. v23
 	// removed `url_expansion_opt_out` from the campaign and the asset group alike, but it
 	// did NOT remove the control: it moved into `campaign.asset_automation_settings`,
 	// which is settable at CREATE and supported on this channel.
@@ -117,6 +117,9 @@ type performanceMaxCampaignCreate struct {
 	// conversion-based strategies, because Performance Max has no manual bidding and
 	// no maximize-clicks.
 	biddingFields
+	// trackingFields is embedded ANONYMOUSLY, like biddingFields: the caller's tracking
+	// template, final URL suffix and custom parameters (G34), all omitempty.
+	trackingFields
 	// Performance Max attaches its location criteria at the CAMPAIGN level, like
 	// Search and unlike Demand Gen — so this setting governs criteria this campaign
 	// actually carries, and without it a "US" target serves to anyone worldwide
@@ -283,7 +286,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		AmountMicros:     pf.amountMicros,
 		DeliveryMethod:   "STANDARD",
 		ExplicitlyShared: &shared,
-	}}}}
+	}.withTotal(in.LifetimeBudget)}}}
 	budgetResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaignBudgets:mutate"), budgetReq, false)
 	// The arms are a single switch rather than `if err != nil { switch }` so the
 	// DUPLICATE_NAME arm can resolve to a usable budget instead of only to an error; see
@@ -292,11 +295,11 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	switch {
 	case err == nil:
 		var recovered string
-		budgetResource, budgetID, recovered, err = c.budgetFromCreateResponse(ctx, "performance max", budgetName, pf.amountMicros, budgetResp)
+		budgetResource, budgetID, recovered, err = c.budgetFromTotalCreateResponse(ctx, "performance max", budgetName, pf.amountMicros, budgetResp, in.LifetimeBudget)
 		if err != nil {
 			return namePartial(), err
 		}
-		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%.2f/day in account currency)", budgetID, in.Budget))
+		steps = append(steps, fmt.Sprintf("Campaign budget created: %s (%s in account currency)", budgetID, budgetAmountLabel(in.Budget, in.LifetimeBudget)))
 		if recovered != "" {
 			steps = append(steps, recovered)
 		}
@@ -307,7 +310,7 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		// budget rather than dead-ending. It matters most on exactly this channel: both
 		// 2026-10-16 prod dispatches and the 2026-10-20 retry died at campaigns:mutate
 		// here, and each one orphaned a budget whose name then blocked the next attempt.
-		resource, id, reuseSteps, reuseErr := c.reuseBudgetAfterDuplicateName(ctx, budgetName, pf.amountMicros, in.Budget)
+		resource, id, reuseSteps, reuseErr := c.reuseBudgetForCreate(ctx, budgetName, pf.amountMicros, in.Budget, in.LifetimeBudget)
 		if reuseErr == nil {
 			budgetResource, budgetID = resource, id
 			steps = append(steps, reuseSteps...)
@@ -394,7 +397,8 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		EndDateTime:   pf.endDateTime,
 		// Resolved by the SHARED preflight, which on this channel admits only the four
 		// conversion-based strategies — Performance Max has no manual bidding at all.
-		biddingFields: pf.bidding.fields(),
+		biddingFields:  pf.bidding.fields(),
+		trackingFields: pf.tracking,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -427,6 +431,9 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 		return budgetPartial(), fmt.Errorf("google-ads performance max campaign creation UNCONFIRMED (budget %s in place; malformed campaign resource name %q — verify in Google Ads before retrying): %w", budgetID, campaignResource, verr)
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, PERFORMANCE_MAX, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
+	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
 	// HERE, immediately after the campaign is confirmed, and not down beside the closing
 	// step. Every return below this line hands back a campaign that is already billable, and
 	// internal/dispatch/googleads.go keeps and persists the claim on a non-nil result — so a
@@ -477,10 +484,11 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 	}
 
 	// Step 4: the remaining campaign criteria. On this channel the preflight has
-	// already narrowed these to languages, ad schedules and device EXCLUSIONS (#500) —
-	// a non-zero device bid modifier and campaign-level demographic exclusions are
-	// refused. The device exclusions are updates (bidModifier 0) of the four device rows
-	// Google created with the campaign above, which is why they can only come after it;
+	// already narrowed these to languages, ad schedules, device EXCLUSIONS (#500) and, behind
+	// GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED, negative age ranges (C10) — a non-zero device
+	// bid modifier and gender exclusions are refused. The device exclusions are updates
+	// (bidModifier 0) of the four device rows Google created with the campaign above, which
+	// is why they can only come after it;
 	// they ride in the same atomic campaignCriteria:mutate as the language and schedule
 	// creates. A failure here returns the PAUSED campaign alongside the error, like every
 	// step past the campaign create. On a definite rejection the error says which kinds did
@@ -494,6 +502,21 @@ func (c *Client) CreatePerformanceMaxCampaign(ctx context.Context, in CampaignIn
 			return res, critErr
 		}
 		steps = append(steps, fmt.Sprintf("Campaign targeting applied: %d criteria (%s)", len(critIDs), criteriaStep(pf.criteria)))
+		res.Steps = steps
+	}
+
+	// Step 4a: campaign-level negative keywords (C7), in one atomic campaignCriteria:mutate,
+	// the Search cascade's request. After the criteria and BEFORE the asset group, for the
+	// reason Step 4b gives: a failure leaves no group, and the error says so. Absent, nothing
+	// is sent, so every create that predates C7 keeps its payload.
+	if len(pf.negativeKeywords) > 0 {
+		negIDs, negErr := c.createPerformanceMaxNegativeKeywords(ctx, campaignResource, campaignID, pf.negativeKeywords)
+		if negErr != nil {
+			// %w keeps the chain, so IsOutcomeUnconfirmed still reads an ambiguous outcome.
+			return res, fmt.Errorf("%w; the Performance Max asset group was NOT attempted (campaign %s has no asset group)", negErr, campaignID)
+		}
+		res.NegativeKeywordCriteriaIDs = negIDs
+		steps = append(steps, fmt.Sprintf("Negative keywords applied: %d campaign-level exclusions", len(negIDs)))
 		res.Steps = steps
 	}
 
