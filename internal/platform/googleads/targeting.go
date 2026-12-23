@@ -734,3 +734,12 @@ func (c *Client) createCampaignNegativeKeywords(ctx context.Context, campaignRes
 	return c.mutateCampaignNegativeKeywords(ctx, campaignResource, campaignID, negatives,
 		"the campaign was created but has NO negative keywords and would be eligible for every query its positive keywords match if enabled")
 }
+
+// createPerformanceMaxNegativeKeywords is createCampaignNegativeKeywords for the Performance
+// Max cascade (C7): the same campaign-level criteria in the same atomic mutate. Only the
+// sentence for a definite failure differs, because PMax has no positive keywords to match
+// queries; it serves on whatever queries Google's automation matches to it.
+func (c *Client) createPerformanceMaxNegativeKeywords(ctx context.Context, campaignResource, campaignID string, negatives []Keyword) ([]string, error) {
+	return c.mutateCampaignNegativeKeywords(ctx, campaignResource, campaignID, negatives,
+		"the campaign was created but has NO negative keywords and would serve on every query Google matches to it if enabled")
+}

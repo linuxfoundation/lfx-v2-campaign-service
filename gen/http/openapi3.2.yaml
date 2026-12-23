@@ -22584,6 +22584,131 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/linkedin-ads/audience-forecast:
+        post:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: forecast-linkedin-ads-audience lfx-v2-campaign-service-connections
+            description: 'Forecast the audience size of a LinkedIn create''s targeting before anything is created (#985): LinkedIn''s Audience Counts finder (GET /rest/audienceCounts?q=targetingCriteriaV2) for the targetingCriteria the create would send, built by the create''s own code from geo_targets, location_facet, targeting and employer_exclusions, plus the en_US interface locale every create''s campaign locale implies (unless targeting names interfaceLocales). The targeting is checked by the create''s own pre-flight first (the LINKEDIN_ADS_TARGETING_ENABLED and create-only facet gates, the facet and value rules, the location facet), refused with the create''s sentence (400); geo_targets must be 1 to 100 distinct urn:li:geo:<id>. LinkedIn reports an audience under 300 members as 0; that is answered below_minimum with no audience_count. Off unless LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any credential is resolved). Gated on campaign_manager of {project_id}, like the create; ad segment targeting (audienceMatchingSegments, dynamicSegments) also needs global_marketing_ops, as on the create (403 without it, 503 when the role cannot be checked), before any credential is resolved. Credentials resolve as for the targeting typeahead; no ad account need be selected. Sent once: a 429 is not retried and answers 503. POST only because the targeting is a nested body: a pure read, nothing is persisted and nothing is sent to LinkedIn but the count request.'
+            operationId: lfx-v2-campaign-service-connections#forecast-linkedin-ads-audience
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+            requestBody:
+                description: Request body for forecast-linkedin-ads-audience.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ForecastLinkedinAdsAudienceRequestBody'
+                        example:
+                            employer_exclusions:
+                                - urn:li:organization:1337
+                            geo_targets:
+                                - urn:li:geo:103644278
+                                - urn:li:geo:103644278
+                            location_facet: locations
+                            targeting:
+                                exclude:
+                                    employers:
+                                        - urn:li:organization:1337
+                                include:
+                                    - skills:
+                                        - urn:li:skill:17
+                                    - seniorities:
+                                        - urn:li:seniority:5
+                                        - urn:li:seniority:6
+            responses:
+                "200":
+                    description: OK response.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkedinAdsAudienceForecast'
+                            example:
+                                audience_count: 25312600
+                                below_minimum: false
+                                minimum_audience: 300
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "403":
+                    description: 'Forbidden: Ad segment targeting without the global_marketing_ops role'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ForbiddenError'
+                            example:
+                                code: "403"
+                                message: 'googleAdsConfig inputs that name a resource on the shared Google Ads account require the global_marketing_ops role on this project: demandGenAudience'
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/linkedin-ads/audiences:
         get:
             tags:
@@ -33496,6 +33621,61 @@ components:
             required:
                 - code
                 - message
+        ForecastLinkedinAdsAudienceRequestBody:
+            type: object
+            properties:
+                employer_exclusions:
+                    type: array
+                    items:
+                        type: string
+                        example: urn:li:organization:1337
+                        minLength: 1
+                    description: linkedInConfig.employerExclusions, exactly as the create will send it (the self-serve ConfigMap list), so the count leaves out the same employers. A null or empty entry is refused, as the create refuses it. Unknown keys anywhere in the body are refused, as the create refuses them in linkedInConfig.targeting.
+                    example:
+                        - urn:li:organization:1337
+                    maxItems: 200
+                geo_targets:
+                    type: array
+                    items:
+                        type: string
+                        example: urn:li:geo:103644278
+                        pattern: ^urn:li:geo:[0-9]+$
+                    description: The urn of each linkedInConfig.geoTargets entry (urn:li:geo:<id>, as the locations typeahead returns). Repeats are dropped.
+                    example:
+                        - urn:li:geo:103644278
+                        - urn:li:geo:103644278
+                    minItems: 1
+                    maxItems: 100
+                location_facet:
+                    type: string
+                    description: 'linkedInConfig.locationFacet: locations (recent or permanent location, the default) or profileLocations (permanent location only)'
+                    example: locations
+                    enum:
+                        - locations
+                        - profileLocations
+                targeting:
+                    $ref: '#/components/schemas/LinkedinTargetingUpdate'
+            description: Request body for forecast-linkedin-ads-audience.
+            example:
+                employer_exclusions:
+                    - urn:li:organization:1337
+                geo_targets:
+                    - urn:li:geo:103644278
+                    - urn:li:geo:103644278
+                location_facet: locations
+                targeting:
+                    exclude:
+                        employers:
+                            - urn:li:organization:1337
+                    include:
+                        - skills:
+                            - urn:li:skill:17
+                        - seniorities:
+                            - urn:li:seniority:5
+                            - urn:li:seniority:6
+            required:
+                - geo_targets
+                - targeting
         GenerateWizardContentRequestBody:
             type: object
             properties:
@@ -36987,6 +37167,30 @@ components:
                 - clicks
                 - cost_micros
                 - ctr
+        LinkedinAdsAudienceForecast:
+            type: object
+            properties:
+                audience_count:
+                    type: integer
+                    description: 'LinkedIn''s estimate of the members the targeting matches, a rounded approximation (Audience Counts total). Absent when below_minimum: never 0.'
+                    example: 25312600
+                    format: int64
+                below_minimum:
+                    type: boolean
+                    description: 'true when LinkedIn reports fewer than minimum_audience members (it answers 0 then, to protect member privacy, and a campaign under it does not run): show "under 300", not a count'
+                    example: false
+                minimum_audience:
+                    type: integer
+                    description: LinkedIn's documented minimum audience for a campaign to run
+                    example: 300
+                    format: int64
+            example:
+                audience_count: 25312600
+                below_minimum: false
+                minimum_audience: 300
+            required:
+                - below_minimum
+                - minimum_audience
         LinkedinAdsAudienceSegment:
             type: object
             properties:

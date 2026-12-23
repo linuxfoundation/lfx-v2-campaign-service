@@ -460,6 +460,13 @@ func (d upstreamCapableDispatcher) ListLinkedInLeadForms(context.Context, string
 	return &model.LinkedInLeadForms{Forms: []model.LinkedInLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ForecastLinkedInAudience(context.Context, string, model.Provider, model.LinkedInAudienceForecastQuery) (*model.LinkedInAudienceForecast, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.LinkedInAudienceForecast{AudienceCount: 1000}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, model.Provider) (*model.MetaLeadForms, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1015,6 +1022,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListLinkedInLeadForms,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadLinkedInLeadForms(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "forecast linkedin audience",
+			op:   opForecastLinkedInAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadLinkedInAudienceForecast(ctx, "p1", platform, model.LinkedInAudienceForecastQuery{})
 				return err
 			},
 		},

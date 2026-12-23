@@ -87,6 +87,7 @@ type Endpoints struct {
 	ListLinkedinAdsAdoptableCampaigns       goa.Endpoint
 	GetLinkedinAdsCreateAccount             goa.Endpoint
 	SearchLinkedinAdsTargetingEntities      goa.Endpoint
+	ForecastLinkedinAdsAudience             goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
 	GetMicrosoftAdsAudience                 goa.Endpoint
 	GetRedditAdsAudience                    goa.Endpoint
@@ -192,6 +193,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListLinkedinAdsAdoptableCampaigns:       NewListLinkedinAdsAdoptableCampaignsEndpoint(s, a.JWTAuth),
 		GetLinkedinAdsCreateAccount:             NewGetLinkedinAdsCreateAccountEndpoint(s, a.JWTAuth),
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesEndpoint(s, a.JWTAuth),
+		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsAudience:                 NewGetMicrosoftAdsAudienceEndpoint(s, a.JWTAuth),
 		GetRedditAdsAudience:                    NewGetRedditAdsAudienceEndpoint(s, a.JWTAuth),
@@ -295,6 +297,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListLinkedinAdsAdoptableCampaigns = m(e.ListLinkedinAdsAdoptableCampaigns)
 	e.GetLinkedinAdsCreateAccount = m(e.GetLinkedinAdsCreateAccount)
 	e.SearchLinkedinAdsTargetingEntities = m(e.SearchLinkedinAdsTargetingEntities)
+	e.ForecastLinkedinAdsAudience = m(e.ForecastLinkedinAdsAudience)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
 	e.GetMicrosoftAdsAudience = m(e.GetMicrosoftAdsAudience)
 	e.GetRedditAdsAudience = m(e.GetRedditAdsAudience)
@@ -1995,6 +1998,30 @@ func NewSearchLinkedinAdsTargetingEntitiesEndpoint(s Service, authJWTFn security
 			return nil, err
 		}
 		return s.SearchLinkedinAdsTargetingEntities(ctx, p)
+	}
+}
+
+// NewForecastLinkedinAdsAudienceEndpoint returns an endpoint function that
+// calls the method "forecast-linkedin-ads-audience" of service
+// "lfx-v2-campaign-service-connections".
+func NewForecastLinkedinAdsAudienceEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ForecastLinkedinAdsAudiencePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ForecastLinkedinAdsAudience(ctx, p)
 	}
 }
 
