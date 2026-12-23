@@ -1160,6 +1160,13 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsDisplayManualCPCEnabled opts a deployment IN to manual CPC on a Display create
+	// (C9, #1006): googleAdsConfig.biddingStrategy "manual-cpc" with a required cpcBid (and
+	// displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Only the exact
+	// value "true" enables it; unset or any other value keeps Display refusing manual CPC and a
+	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
+	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
+
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search
 	// already attaches, sent on PMax in the same campaignCriteria:mutate shape. Only the exact

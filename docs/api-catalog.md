@@ -3323,7 +3323,11 @@ cpcBid?: number                 — OPTIONAL manual CPC bid for the ad group, in
                                   0 (or omitted) means UNSET: no bid field is sent and the ad group
                                   inherits whatever Google derives, which is what every campaign
                                   created before this field existed did. An explicit 0 is NOT sent as
-                                  a zero bid. SEARCH only — no other channel here has a manual bidding
+                                  a zero bid. SEARCH only, plus Display under `manual-cpc` where the
+                                  deployment sets GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED to exactly
+                                  "true" (C9, #1006): there it is REQUIRED and is every Display ad
+                                  group's bid unless a `displayAdGroups` entry sets its own `cpcBid`.
+                                  Every other channel has no manual bidding
                                   strategy, and a non-zero bid on one of them is REFUSED before
                                   anything is created, not dropped: their ad-group payloads carry no
                                   bid field at all (Performance Max has no ad group whatsoever), so
@@ -3402,13 +3406,11 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                   validateOnly probe on 2026-11-11 (#578). A target CPA is sent as the
                                   standalone `targetCpa`: the probe found Display refuses it folded into
                                   `maximizeConversions`, as Demand Gen does.
-                                  `manual-cpc` is the DELIBERATE omission and is this client's
-                                  limitation rather than Google's: Google accepts manual CPC on a
-                                  Display campaign, but this client's Display AD GROUP payload carries
-                                  no bid field and `cpcBid` is refused off Search, so a manual-CPC
-                                  Display campaign created from here would serve bidding a number
-                                  nobody supplied. Closing that is an implementation question — give
-                                  the ad group a bid field — not an API one.
+                                  `manual-cpc` is accepted only where GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED
+                                  is exactly "true" (C9, #1006; not yet probed), with a REQUIRED
+                                  `cpcBid` sent as each ad group's `cpcBidMicros`; a group with no bid
+                                  is refused before the budget. Otherwise it is refused, as before.
+                                  The live bid strategy change never switches Display to it.
 targetCpa?: number              — OPTIONAL target cost per conversion, in whole units of the ad ACCOUNT's
                                   currency (same no-FX caveat as `budget`). Accepted range
                                   0.01..1000000.0; 0 or omitted means UNSET and no target is sent.
@@ -4406,7 +4408,8 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
    customAffinities?,
    userInterests?,                `name` is REQUIRED and is a label: the ad group is named
    combinedAudiences?,            `<event> - Display Network | <name>` (`<name>` alone when
-   excludedAudienceSegments?}[]   `campaignName` is set, #766), at most 255 characters, and
+   excludedAudienceSegments?,     `campaignName` is set, #766), at most 255 characters, and
+   cpcBid?}[]
                                   two names equal under simple case folding (Go's
                                   `strings.EqualFold`, so `ſ` matches `s` and KELVIN SIGN matches
                                   `k`) are refused, as on Search's `adGroups`. `creative` is
@@ -4419,7 +4422,9 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
                                   alone, as negative ad-group criteria; a list a group both targets
                                   and excludes, or that the campaign already excludes, is refused. A
                                   refusal names the group — by its position when the name itself is
-                                  what is refused.
+                                  what is refused. `cpcBid` is that group's manual CPC bid, under the
+                                  campaign-level `cpcBid` rules and flag (C9, #1006); omitted, the group
+                                  inherits the campaign-level one.
 
                                   A group's `audienceSegments`, `customAudiences`,
                                   `customAffinities` and `excludedAudienceSegments` sit behind the
