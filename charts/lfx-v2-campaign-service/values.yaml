@@ -1447,6 +1447,13 @@ app:
     GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Display creative's youtubeVideoIds, mainColor,
+    # accentColor, allowFlexibleColor and formatSetting (C13, #1096). Off until a
+    # validateOnly probe accepts them; while off, a create naming any of them is
+    # refused before anything upstream exists. Any value other than "true" is off.
+    GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to googleAdsConfig.performanceMaxUrlExclusions on a
     # Performance Max create with final URL expansion on (C11, #1085), sent as
     # negative WEBPAGE campaign criteria. Off until a validateOnly probe accepts

@@ -1463,6 +1463,13 @@ passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Ma
 `excludedAgeRanges` as negative age range criteria; off, the client refuses them before the budget.
 Gender exclusions stay refused on PMax either way. `googleads_pmax_age_exclusions_test.go` pins both.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` (C13, #1096; `googleAdsDisplayCreativeOptionsEnabled`)
+gates the Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor`
+and `formatSetting`, on `displayCreative` and each `displayAdGroups[].creative`. Off, Dispatch
+refuses any of them before the budget and `PreflightCreate` returns the same refusal as a 400
+(`googleAdsPreflightDisplayOptionsSet` counts any value but null, "" or []).
+`googleads_display_creative_options_test.go` pins it.
+
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (C11, #1085; `googleAdsPMaxURLExclusionsEnabled`) gates
 `performanceMaxUrlExclusions` in `Dispatch` and in `PreflightCreate` (a 400 before any job): any
 non-empty list is refused while it is off. On, the entries map verbatim to

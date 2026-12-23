@@ -313,6 +313,11 @@ positive placement, topic and keyword criteria on a Display ad group at create. 
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
 
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` defaults to `"false"` (C13, #1096) and gates the
+Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor` and
+`formatSetting`. Not yet probed. Only exactly `"true"` enables them; off, a create naming any of
+them is refused before anything upstream exists, synchronously from `PreflightCreate` too.
+
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` defaults to `"false"` (C11, #1085) and gates
 `googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
