@@ -1499,7 +1499,30 @@ func (d *LinkedInDispatcher) ToggleStatus(ctx context.Context, projectID string,
 	if linkedInAdopted(campaign) {
 		update = client.UpdateCampaignStatus
 	}
+	// Deliberate per-creative pauses made through toggle-linkedin-creative-status (cs#982) survive a
+	// campaign resume, as Reddit's and Meta's do: ACTIVATE leaves each held creative as it is, after
+	// reading LinkedIn to prove it is not ACTIVE (fail closed), and lifts the rest. The record is
+	// honoured whatever LINKEDIN_ADS_CREATIVE_STATUS_ENABLED says. A PAUSE cascades to every
+	// creative as always.
+	if liStatus == linkedin.StatusActive {
+		if held := linkedInHeldCreatives(campaign); len(held) > 0 {
+			slog.InfoContext(ctx, "linkedin campaign activate leaves its deliberately paused creatives paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_creatives", len(held))
+			update = func(ctx context.Context, campaignID, _ string) error {
+				err := client.ActivateCampaignAndCreativesHolding(ctx, campaignID, held)
+				if mapped := linkedInHeldActivateErr(err); mapped != nil {
+					return mapped
+				}
+				return err
+			}
+		}
+	}
 	if uerr := update(ctx, campaign.PlatformCampaignID, liStatus); uerr != nil {
+		// A held creative ACTIVE on LinkedIn, or every creative held (cs#982): decided by reads
+		// before any write, so nothing changed.
+		if errors.Is(uerr, domain.ErrLinkedInHeldCreativeActive) || errors.Is(uerr, domain.ErrLinkedInAllCreativesHeld) {
+			return uerr
+		}
 		// An activate refused up front because the campaign has no servable creatives is a
 		// local/state error (the platform mutation never ran), so classify it as
 		// ErrCampaignNotProvisioned → 409, not the default 503. Mirrors reddit/meta.

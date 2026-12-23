@@ -6736,3 +6736,21 @@ PAUSED matches `FAILED` `PAUSED`. Then one
 `AddAdGroupKeyword` per new keyword in order: APPLIED, FAILED REJECTED (continues), FAILED NOT_SENT,
 or UNCONFIRMED (stops; the rest FAILED NOT_SENT). Pinned by `googleads_keyword_add_test.go`. See
 [Google Ads Positive Keyword Add](../architecture/keyword-add-google.md).
+
+## LinkedIn per-creative pause/resume (`linkedin_creative_status.go`, cs#982)
+
+`LinkedInDispatcher.ToggleLinkedInCreativeStatus` implements `service.LinkedInCreativeStatusToggler`.
+Before any write: the creative id (`linkedin.ValidateCreativeID`) and status are checked
+(`ErrLinkedInCreativeInvalid`); an adopted row is `ErrLinkedInCreativeAdopted`; provenance
+(`verifyLinkedInAccountMatch`); then `GetCreativeState` must report this campaign
+(`ErrLinkedInCreativeNotInCampaign`) and, when it names one, the connection's account
+(`ErrCampaignAccountMismatch`). ARCHIVED, CANCELED, PENDING_DELETION or REMOVED is
+`ErrLinkedInCreativeUnwritable`. A matching status is `ALREADY_IN_STATE` with nothing sent; otherwise
+`beforeWrite` runs once and `SetCreativeIntendedStatus` sends the write: nil is APPLIED, unconfirmed
+an `unconfirmedToggleError`, the in-review 400 `ErrLinkedInCreativeInReview`.
+
+`ToggleStatus` ACTIVE honours the record: when the row's `userPausedCreativeIds` is not empty
+(`linkedInHeldCreatives`) it calls `ActivateCampaignAndCreativesHolding`, and
+`linkedInHeldActivateErr` maps its pre-write refusals to `ErrLinkedInHeldCreativeActive` and
+`ErrLinkedInAllCreativesHeld` (409). PAUSE cascades to every
+creative as before.
