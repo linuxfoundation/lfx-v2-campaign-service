@@ -16,8 +16,8 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
 
-// DailyPerformanceReader is an OPTIONAL dispatcher capability (#984, LinkedIn only): read a
-// campaign's delivery per UTC day over a ReadWindow (trailing days or a custom range). Type-asserted,
+// DailyPerformanceReader is an OPTIONAL dispatcher capability (LinkedIn #984, Meta #1009): read a
+// campaign's delivery per day over a ReadWindow (trailing days or a custom range). Type-asserted,
 // so a dispatcher without it yields ErrDailyPerformanceUnsupported → 400. campaign is the
 // persisted row, so the adapter can enforce provenance and the account-identity invariant before
 // the platform is contacted.
@@ -65,15 +65,25 @@ func (o *Orchestrator) ReadCampaignDailyPerformance(ctx context.Context, project
 	return perf, nil
 }
 
-// GetCampaignDailyPerformance reads a LinkedIn campaign's delivery per UTC day (#984), the daily trend.
+// dailyPerformancePlatform is what differs per platform that serves the daily read: its custom range
+// rules and its name in messages.
+type dailyPerformancePlatform struct {
+	name  string
+	rules readRangeRules
+}
+
+var dailyPerformancePlatforms = map[model.Provider]dailyPerformancePlatform{
+	model.ProviderLinkedInAds: {name: "LinkedIn", rules: linkedInReadRange},
+	model.ProviderMetaAds:     {name: "Meta", rules: metaReadRange},
+}
+
+// GetCampaignDailyPerformance reads a LinkedIn or Meta campaign's delivery per day (#984, #1009), the
+// daily trend. The window is validated once the campaign's platform is known, because how far back a
+// range may start is the platform's rule.
 //
 // A pure read in both directions, like GetCampaignCreativePerformance: the platform is never written and
 // the result is never persisted, so there is no If-Match, ETag or index event, and no feature flag.
 func (s *BriefService) GetCampaignDailyPerformance(ctx context.Context, p *briefs.GetCampaignDailyPerformancePayload) (*briefs.CampaignDailyPerformance, error) {
-	window, werr := resolveLinkedInReadWindow(p.Days, p.StartDate, p.EndDate, defaultDailyPerformanceDays, s.now())
-	if werr != nil {
-		return nil, werr
-	}
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
 		return nil, err
@@ -85,8 +95,13 @@ func (s *BriefService) GetCampaignDailyPerformance(ctx context.Context, p *brief
 	}
 	// Refused here, before the orchestrator, so the answer does not depend on which dispatchers
 	// this deployment happens to register.
-	if existing.Platform != model.ProviderLinkedInAds {
-		return nil, &briefs.BadRequestError{Code: "400", Message: "daily performance applies to LinkedIn Ads campaigns only"}
+	served, ok := dailyPerformancePlatforms[existing.Platform]
+	if !ok {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "daily performance applies to LinkedIn Ads and Meta Ads campaigns only"}
+	}
+	window, werr := resolveReadWindow(p.Days, p.StartDate, p.EndDate, defaultDailyPerformanceDays, s.now(), served.rules)
+	if werr != nil {
+		return nil, werr
 	}
 	perf, rerr := orch.ReadCampaignDailyPerformance(ctx, p.ProjectID, existing.Platform, existing, window)
 	if rerr != nil {
@@ -131,18 +146,19 @@ func dailyPerformanceToAPI(perf *model.CampaignDailyPerformance) *briefs.Campaig
 }
 
 // classifyDailyPerformanceError maps a read failure to the declared statuses. The arms and their
-// order are classifyAdStrengthError's, whose comments give the reasons, with the LinkedIn wording.
+// order are classifyAdStrengthError's, whose comments give the reasons, with the platform's name.
 func classifyDailyPerformanceError(ctx context.Context, projectID, briefID, campaignID string, platform model.Provider, rerr error) error {
 	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform}
+	name := dailyPerformancePlatforms[platform].name
 	switch {
 	case errors.Is(rerr, domain.ErrDailyPerformanceUnsupported):
 		return &briefs.BadRequestError{Code: "400", Message: "daily performance is not supported for this campaign's platform"}
 	case errors.Is(rerr, ErrCampaignNotProvisioned):
 		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet"}
 	case errors.Is(rerr, domain.ErrCampaignUpstreamIdentityMismatch):
-		slog.WarnContext(ctx, "daily performance read blocked: the row's platform campaign id cannot address LinkedIn",
+		slog.WarnContext(ctx, "daily performance read blocked: the row's platform campaign id cannot address the platform",
 			append(logFields, "error", safeErrSummary(rerr))...)
-		return &briefs.ConflictError{Code: "409", Message: "this campaign's recorded LinkedIn id is not one LinkedIn can be asked about — it must be re-dispatched first"}
+		return &briefs.ConflictError{Code: "409", Message: "this campaign's recorded " + name + " id is not one " + name + " can be asked about — it must be re-dispatched first"}
 	case errors.Is(rerr, domain.ErrCampaignProvenanceUnknown):
 		slog.WarnContext(ctx, "daily performance read blocked: campaign does not record which ad account it was created under",
 			append(logFields, "error", safeErrSummary(rerr))...)
@@ -159,7 +175,7 @@ func classifyDailyPerformanceError(ctx context.Context, projectID, briefID, camp
 		slog.ErrorContext(ctx, "the LF system connection is not installed; daily performance reads are failing while force-system mode is on", logFields...)
 		return &briefs.InternalServerError{Code: "500", Message: dailyPerformanceReadFailed}
 	case errors.Is(rerr, domain.ErrNotFound):
-		return &briefs.NotFoundError{Code: "404", Message: "this project has no LinkedIn Ads connection; connect it before reading daily performance"}
+		return &briefs.NotFoundError{Code: "404", Message: "this project has no " + name + " Ads connection; connect it before reading daily performance"}
 	case errors.Is(rerr, domain.ErrCredentialDecryptionFailed):
 		// No error text: the chain ends in the Encryptor's own error.
 		slog.ErrorContext(ctx, "daily performance read blocked: stored credentials could not be decrypted",
@@ -169,11 +185,11 @@ func classifyDailyPerformanceError(ctx context.Context, projectID, briefID, camp
 	case errors.Is(rerr, domain.ErrAccountNotSelected):
 		slog.WarnContext(ctx, "daily performance read blocked: no ad account selected on the connection",
 			append(logFields, "reason", unusableConnectionReason(rerr))...)
-		return &briefs.ConflictError{Code: "409", Message: "this project's LinkedIn Ads connection has no ad account selected — save one before reading daily performance"}
+		return &briefs.ConflictError{Code: "409", Message: "this project's " + name + " Ads connection has no ad account selected — save one before reading daily performance"}
 	case errors.Is(rerr, domain.ErrConnectionNotUsable):
 		slog.WarnContext(ctx, "daily performance read blocked: the connection is not usable",
 			append(logFields, "reason", unusableConnectionReason(rerr))...)
-		return &briefs.ConflictError{Code: "409", Message: "this project's LinkedIn Ads connection is not usable — reconnect it before reading daily performance"}
+		return &briefs.ConflictError{Code: "409", Message: "this project's " + name + " Ads connection is not usable — reconnect it before reading daily performance"}
 	default:
 		slog.WarnContext(ctx, "daily performance read failed upstream", append(logFields, "error", safeErrSummary(rerr))...)
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: dailyPerformanceReadFailed}
