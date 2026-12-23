@@ -203,3 +203,14 @@ func TestMeta_EstimateAudienceOfABoost(t *testing.T) {
 		t.Errorf("EstimateMetaAudience = %+v, %v", res, err)
 	}
 }
+
+// TestMeta_PreflightCreate_UnknownFormatDoesNotOfferBoost: with carousels on and boosts off, the refusal
+// of an unknown format does not list boost, which would be refused in turn.
+func TestMeta_PreflightCreate_UnknownFormatDoesNotOfferBoost(t *testing.T) {
+	t.Setenv(constants.EnvMetaCarouselEnabled, "true")
+	t.Setenv(constants.EnvMetaBoostPostEnabled, "")
+	err := checkMetaFormat(metaConfig{Format: "slideshow"})
+	if err == nil || !strings.Contains(err.Error(), "is not one of single, carousel") || strings.Contains(err.Error(), "boost") {
+		t.Fatalf("checkMetaFormat(slideshow) = %v, want a refusal that lists single and carousel only", err)
+	}
+}

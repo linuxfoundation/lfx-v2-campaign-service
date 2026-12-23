@@ -203,7 +203,7 @@ type boostReadError struct {
 func (e *boostReadError) Error() string { return e.msg }
 func (e *boostReadError) Unwrap() error { return e.err }
 
-// boostReadFailure words a failed read. Graph 10, 200-299 and any other 403 are a missing permission,
+// boostReadFailure words a failed read. Graph 10, 200-299 and a 403 without a Graph code are a missing permission,
 // and 100/33 is a post that does not exist or that the token cannot see: both are refusals. Anything
 // else, an expired token (190) included, is an ordinary error.
 func boostReadFailure(shown string, err error) error {

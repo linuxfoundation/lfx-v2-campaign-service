@@ -79,6 +79,7 @@ shared LF Page this lets a project promote another foundation's public post.
 
 - Whether the connection's token can read these post fields, and whether `is_published` and
   `is_inline_created` tell an ad-only post from a published one.
+- Whether a published post limited to part of the audience is reported as eligible. Its audience is not read.
 - Whether `awareness` (REACH) accepts an existing post, and what `traffic` does with a post without a link.
 - Whether `instagram_user_id`, `degrees_of_freedom_spec` and `contextual_multi_ads` may accompany
   `object_story_id`.

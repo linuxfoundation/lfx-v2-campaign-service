@@ -5421,7 +5421,8 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   job with nothing created. customAudiences / excludedCustomAudiences name
                                   resources of the shared Meta ad account and need
                                   global_marketing_ops on the project (403/503).
-variants: AdVariant[]           — One ad per variant; at least one is required.
+variants: AdVariant[]           — One ad per variant (one ad in all for a carousel); at least one is
+                                  required, except with `format: "boost"`, which takes none (400).
 ```
 
 `AdVariant` (an entry in `variants`):

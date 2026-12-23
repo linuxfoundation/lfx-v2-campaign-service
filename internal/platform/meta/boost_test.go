@@ -263,6 +263,8 @@ func TestCreateCampaign_BoostPostReadRefusals(t *testing.T) {
 		{"page permission", "not allowed to read post", true, graphErr(400, `"code":283`)},
 		{"app permission", "not allowed to read post", true, graphErr(400, `"code":10`)},
 		{"forbidden", "not allowed to read post", true, graphErr(403, `"code":200`)},
+		{"forbidden without a code", "not allowed to read post", true, graphErr(403, `"type":"OAuthException"`)},
+		{"forbidden for another reason", "could not be read (HTTP 403, Meta code 368)", false, graphErr(403, `"code":368`)},
 		{"missing or hidden", "does not exist, or this connection cannot see it", true, graphErr(400, `"code":100,"error_subcode":33`)},
 		{"expired token", "could not be read (HTTP 400, Meta code 190)", false, graphErr(400, `"code":190`)},
 		{"bad field", "could not be read (HTTP 400, Meta code 100)", false, graphErr(400, `"code":100`)},
