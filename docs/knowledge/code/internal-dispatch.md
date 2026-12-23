@@ -6515,6 +6515,16 @@ Validation takes the gate too, so an unknown-facet refusal lists them only while
 `linkedinTargetingNotEditable` reports a campaign carrying any of them as not editable while the
 gate is off.
 
+**LinkedIn list-based targeting facets (#1047).** Same file. `memberBehaviors`, `buyerGroups`,
+`companyCategory` and `growthRate` (`linkedin.ListTargetingFacetsUsed`) are refused by name while
+`LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED` is off, at the same three points as the #1015 facets
+(`linkedinListTargetingFacetsGate`, `WriteTargeting`, `linkedinTargetingNotEditable`).
+`SearchTargetingEntities` serves them through `listTargetingEntities`: one `ListTargetingEntities`
+read per facet, cached whole in the typeahead cache (an empty list is not cached), with an optional
+query filtering the cached list locally. Concurrent cold reads of one facet through one connection
+share that read (`fetchTargetingEntityList`, `listLookups` single-flight keyed by facet, connection
+and credential version), as `nameLookups` does; only the reader whose call ran reports it upstream.
+
 **LinkedIn Lead Gen Form campaigns (#664).** `linkedin_lead_gen.go`. `linkedInConfig.objective`
 `"lead_generation"` resolves in `linkedinObjective` to `linkedin.ObjectiveLeadGeneration`, refused
 with a manual bid. `checkLeadGenShape` refuses a `leadGenForm` or `leadGenCallToAction` that is not a
@@ -6538,7 +6548,8 @@ snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 `checkMetaFormat` (`META_CAROUSEL_ENABLED`, `meta.NormalizeFormat`, `meta.ValidateCarousel`) in
 `PreflightCreate` and `Dispatch`, and type-checked through `metaStringConfigKeys`. `Dispatch`
 compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created carousel is not
-`created_degraded`. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+`created_degraded`. `checkMetaCardLinks` gates a card's `linkUrl`
+(`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
 **LinkedIn targeting update lever (#666, #552 gap 10).** `linkedin_targeting_update.go` makes
 `LinkedInDispatcher` a `service.TargetingWriter`. `WriteTargeting` refuses (400, `rejectedTargetingError`

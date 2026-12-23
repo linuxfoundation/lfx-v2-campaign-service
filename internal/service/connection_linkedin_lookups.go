@@ -219,13 +219,29 @@ func (s *ConnectionService) SearchLinkedinAdsTargetingEntities(ctx context.Conte
 		return nil, err
 	}
 	// Re-applies the design constraints for a caller that bypasses the generated decoder.
-	if !slices.Contains(linkedin.TypeaheadFacetKeys(), p.Facet) {
-		return nil, &conn.BadRequestError{Code: "400", Message: "facet must be one of " + strings.Join(linkedin.TypeaheadFacetKeys(), ", ")}
+	// The list facets (#1047) are served by LinkedIn's adTargetingFacet finder; query is optional
+	// for them only.
+	list := linkedin.IsListFinderFacet(p.Facet)
+	if !list && !slices.Contains(linkedin.TypeaheadFacetKeys(), p.Facet) {
+		facets := append(linkedin.TypeaheadFacetKeys(), linkedin.ListTargetingFacetKeys()...)
+		return nil, &conn.BadRequestError{Code: "400", Message: "facet must be one of " + strings.Join(facets, ", ")}
 	}
-	query, qerr := linkedin.NormalizeTypeaheadQuery(p.Query)
-	if qerr != nil {
-		return nil, &conn.BadRequestError{Code: "400", Message: "query must be " + strconv.Itoa(linkedin.MinTypeaheadQueryLen) + "-" + strconv.Itoa(linkedin.MaxTypeaheadQueryLen) +
-			" characters, not blank, with no control characters"}
+	raw := ""
+	if p.Query != nil {
+		raw = *p.Query
+	}
+	query := ""
+	if raw != "" || !list {
+		q, qerr := linkedin.NormalizeTypeaheadQuery(raw)
+		if qerr != nil {
+			msg := "query must be " + strconv.Itoa(linkedin.MinTypeaheadQueryLen) + "-" + strconv.Itoa(linkedin.MaxTypeaheadQueryLen) +
+				" characters, not blank, with no control characters"
+			if !list && raw == "" {
+				msg = "query is required for facet " + p.Facet + "; only " + strings.Join(linkedin.ListTargetingFacetKeys(), ", ") + " may omit it"
+			}
+			return nil, &conn.BadRequestError{Code: "400", Message: msg}
+		}
+		query = q
 	}
 	_, _, orch, err := s.resolveBackendWithOrch(linkedInAdsTargetingEntitySearch.label())
 	if err != nil {

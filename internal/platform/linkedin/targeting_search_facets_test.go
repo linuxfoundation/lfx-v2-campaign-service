@@ -63,8 +63,8 @@ func TestSearchFacets_GatedByScope(t *testing.T) {
 				v = "urn:li:organization:1035"
 			}
 			in := &Targeting{Include: []map[string][]string{{k: {v}}}}
-			_, cerr := ValidateCreateTargeting(in, nil, true, false)
-			_, uerr := PrepareGatedTargetingUpdate(in, []string{"urn:li:geo:1"}, nil, false)
+			_, cerr := ValidateCreateTargeting(in, nil, true, false, false)
+			_, uerr := PrepareGatedTargetingUpdate(in, []string{"urn:li:geo:1"}, nil, false, false)
 			// The ungated entry point fails closed.
 			_, derr := PrepareTargetingUpdate(in, []string{"urn:li:geo:1"}, nil)
 			for name, err := range map[string]error{"create": cerr, "update": uerr, "default update": derr} {
@@ -78,10 +78,10 @@ func TestSearchFacets_GatedByScope(t *testing.T) {
 					}
 				}
 			}
-			if _, err := ValidateCreateTargeting(in, nil, false, true); err != nil {
+			if _, err := ValidateCreateTargeting(in, nil, false, true, false); err != nil {
 				t.Errorf("create with the gate on: %v", err)
 			}
-			if _, err := PrepareGatedTargetingUpdate(in, []string{"urn:li:geo:1"}, nil, true); err != nil {
+			if _, err := PrepareGatedTargetingUpdate(in, []string{"urn:li:geo:1"}, nil, true, false); err != nil {
 				t.Errorf("update with the gate on: %v", err)
 			}
 		})

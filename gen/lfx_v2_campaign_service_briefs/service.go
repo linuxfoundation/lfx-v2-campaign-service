@@ -2907,20 +2907,26 @@ type CampaignCreateInput struct {
 	// followedCompanies (urn:li:organization:<id>), degrees (urn:li:degree:<id>),
 	// fieldsOfStudy (urn:li:fieldOfStudy:<id>) and titlesPast (urn:li:title:<id>),
 	// under include or exclude; while that flag is off, a targeting naming any of
-	// them is refused with a 400. Set, it replaces targetingProfile and the fixed
-	// job-function and seniority targeting; the config's employerExclusions still
-	// join exclude.employers. Refused with a 400 before any job exists: a
-	// targeting with an unknown key (a misspelled exclude) or the wrong JSON
-	// shape, an unknown facet, a malformed value, an empty clause or facet, more
-	// than 100 values in a facet (200 for employers), a value both included and
-	// excluded (audienceMatchingSegments and dynamicSegments count as one facet
-	// here), staffCountRanges both included and excluded, titles included with
-	// seniorities or jobFunctions, employers included with industries or
-	// staffCountRanges, an employerExclusions that is not an array of strings or
-	// holds a null, an included employer that is also in employerExclusions, more
-	// than 200 employers in exclude.employers once employerExclusions is merged,
-	// and any targeting while the deployment has not set
-	// LINKEDIN_ADS_TARGETING_ENABLED. A campaign found by name in the campaign
+	// them is refused with a 400. With LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED
+	// (#1047) they also take memberBehaviors (urn:li:memberBehavior:<id>),
+	// buyerGroups (urn:li:standardizedProductCategory:<id>), companyCategory
+	// (urn:li:organizationRankingList:<id>) and growthRate
+	// (urn:li:growthRate:(-2147483647,0), (0,3), (3,10), (10,20) or
+	// (20,2147483647)), under include or exclude; while that flag is off, a
+	// targeting naming any of them is refused with a 400. Set, it replaces
+	// targetingProfile and the fixed job-function and seniority targeting; the
+	// config's employerExclusions still join exclude.employers. Refused with a 400
+	// before any job exists: a targeting with an unknown key (a misspelled
+	// exclude) or the wrong JSON shape, an unknown facet, a malformed value, an
+	// empty clause or facet, more than 100 values in a facet (200 for employers),
+	// a value both included and excluded (audienceMatchingSegments and
+	// dynamicSegments count as one facet here), staffCountRanges both included and
+	// excluded, titles included with seniorities or jobFunctions, employers
+	// included with industries or staffCountRanges, an employerExclusions that is
+	// not an array of strings or holds a null, an included employer that is also
+	// in employerExclusions, more than 200 employers in exclude.employers once
+	// employerExclusions is merged, and any targeting while the deployment has not
+	// set LINKEDIN_ADS_TARGETING_ENABLED. A campaign found by name in the campaign
 	// group is not given targeting: with targeting set, the create stops there,
 	// before any conversion, image, dark post or creative, and fails with the
 	// campaign recorded for reconciliation (linkedin targeting NOT applied to
@@ -5996,7 +6002,8 @@ type LinkedinTargetingUpdate struct {
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
 	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
 	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
-	// followedCompanies.
+	// followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047)
+	// also memberBehaviors, buyerGroups, companyCategory and growthRate.
 	Include []map[string][]string
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.

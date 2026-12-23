@@ -20,8 +20,10 @@ import (
 // `child_attachments`, "2-10 cards"). Each card carries its variant's image (`picture` for an
 // imageUrl, `image_hash` for a stored asset uploaded through the same per-campaign /adimages
 // cache), its headline as `name`, its description, its own UTM-tagged link (utm_content=variant-N)
-// and the call-to-action button. The ad's message is variant 1's primaryText (a carousel has one),
-// and link_data.link — the destination of the end card and of the message — is card 1's link.
+// and the call-to-action button. That link opens the registration page, or the card's own linkUrl
+// (#1032). The ad's message is variant 1's primaryText (a carousel has one),
+// and link_data.link — the destination of the end card and of the message — is the registration page
+// with card 1's UTM parameters, whatever card 1 opens.
 // Meta's default card ordering (multi_share_optimized) is left as Meta sets it.
 //
 // The ad set, budget, targeting and objectives are unchanged; only the creative step differs, and
@@ -87,6 +89,37 @@ func ValidateCarousel(variants []AdVariant) error {
 	return nil
 }
 
+// CheckCardLinks refuses a linkUrl (#1032) on a variant that is not a carousel card, and one that is
+// not an absolute https URL without credentials: the rules of the registration URL it stands in for.
+// The URL is never quoted, as it may carry a secret. A blank one is absent.
+func CheckCardLinks(format string, variants []AdVariant) error {
+	f, err := NormalizeFormat(format)
+	if err != nil {
+		return err
+	}
+	for i, v := range variants {
+		if strings.TrimSpace(v.LinkURL) == "" {
+			continue
+		}
+		field := fmt.Sprintf("variants[%d].linkUrl", i)
+		if f != FormatCarousel {
+			return carouselInvalid(field, "only a carousel card takes its own link; set format %s or omit it", FormatCarousel)
+		}
+		if err := validateRegistrationURL(v.LinkURL); err != nil {
+			return carouselInvalid(field, "%s", strings.TrimPrefix(err.Error(), "registration URL "))
+		}
+	}
+	return nil
+}
+
+// cardLink is the UTM-tagged link card i opens: its own linkUrl, else the registration page.
+func cardLink(in CampaignInput, i int) string {
+	if own := strings.TrimSpace(in.Variants[i].LinkURL); own != "" {
+		in.RegistrationURL = own
+	}
+	return buildUTMURL(in, i)
+}
+
 // CheckCarouselLeadForm refuses a carousel on a lead form create (#550 gaps 8 and 10): the form is
 // attached to a single creative's link_data call to action only, so a carousel would run as an
 // ON_AD lead ad with no form, and the per-card lead-ad shape is not verified.
@@ -140,7 +173,7 @@ func (c *Client) createCarouselAd(ctx context.Context, in CampaignInput, adSetID
 	cards := make([]map[string]any, 0, len(in.Variants))
 	hashes = make([]string, len(in.Variants))
 	for i, v := range in.Variants {
-		link := buildUTMURL(in, i)
+		link := cardLink(in, i)
 		card := map[string]any{
 			"link": link,
 			"name": v.Headline,
@@ -196,20 +229,22 @@ func (c *Client) createCarouselAd(ctx context.Context, in CampaignInput, adSetID
 	return adResp.ID, creativeResp.ID, hashes, nil
 }
 
-// scrubCarouselErr renders err for a persisted Step with every card's image URL redacted, exactly as
-// scrubURLFromErr does for one variant: when any card URL carries a query or fragment (where a
+// scrubCarouselErr renders err for a persisted Step with every card's image URL and own link redacted,
+// exactly as scrubURLFromErr does for one variant: when any card URL carries a query or fragment (where a
 // pre-signed URL keeps its signature) the upstream text is withheld altogether.
 func scrubCarouselErr(err error, variants []AdVariant) string {
 	msg := stepSafeErrText(err, len(err.Error()))
 	for _, v := range variants {
-		raw := strings.TrimSpace(v.ImageURL)
-		if raw == "" {
-			continue
+		for _, u := range []struct{ what, raw string }{{"image URL", v.ImageURL}, {"link", v.LinkURL}} {
+			raw := strings.TrimSpace(u.raw)
+			if raw == "" {
+				continue
+			}
+			if urlHasSecretMaterial(raw) {
+				return "(message withheld: a card " + u.what + " carries credentials that upstream text may echo)"
+			}
+			msg = strings.ReplaceAll(msg, raw, redactURL(raw))
 		}
-		if urlHasSecretMaterial(raw) {
-			return "(message withheld: a card image URL carries credentials that upstream text may echo)"
-		}
-		msg = strings.ReplaceAll(msg, raw, redactURL(raw))
 	}
 	return truncate(msg, 300)
 }

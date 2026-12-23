@@ -54,7 +54,7 @@ func TestSearchLinkedinAdsTargetingEntities_MapsAndTrims(t *testing.T) {
 		{URN: "urn:li:skill:900", Name: "Kubernetes Operators"},
 	}}
 	res, err := typeaheadService(d).SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{
-		ProjectID: "cncf", Facet: "skills", Query: "  kube  ",
+		ProjectID: "cncf", Facet: "skills", Query: strPtr("  kube  "),
 	})
 	if err != nil {
 		t.Fatalf("SearchLinkedinAdsTargetingEntities: %v", err)
@@ -83,7 +83,7 @@ func TestSearchLinkedinAdsTargetingEntities_MapsAndTrims(t *testing.T) {
 func TestSearchLinkedinAdsTargetingEntities_NoMatchIsAnEmptyArray(t *testing.T) {
 	d := &mockEntitySearcher{rows: []model.TargetingEntity{}}
 	res, err := typeaheadService(d).SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{
-		ProjectID: "cncf", Facet: "locations", Query: "zzzz",
+		ProjectID: "cncf", Facet: "locations", Query: strPtr("zzzz"),
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -100,7 +100,7 @@ func TestSearchLinkedinAdsTargetingEntities_RefusesBadInputBeforeTheDispatcher(t
 		name, project, facet, query string
 	}{
 		{"reserved LF scope", model.SystemProjectID, "skills", "go"},
-		{"segment facet", "cncf", "audienceMatchingSegments", "go"},
+		{"segment facet", "cncf", "audienceMatchingSegments", "zq"},
 		{"non-typeahead facet", "cncf", "seniorities", "senior"},
 		{"blank query", "cncf", "skills", "   "},
 		{"one character after trimming", "cncf", "skills", " g "},
@@ -111,7 +111,7 @@ func TestSearchLinkedinAdsTargetingEntities_RefusesBadInputBeforeTheDispatcher(t
 		t.Run(tc.name, func(t *testing.T) {
 			d := &mockEntitySearcher{rows: []model.TargetingEntity{}}
 			_, err := typeaheadService(d).SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{
-				ProjectID: tc.project, Facet: tc.facet, Query: tc.query,
+				ProjectID: tc.project, Facet: tc.facet, Query: strPtr(tc.query),
 			})
 			if err == nil || d.calls != 0 {
 				t.Errorf("err=%v calls=%d, want a refusal before the dispatcher", err, d.calls)
@@ -143,7 +143,7 @@ func TestSearchLinkedinAdsTargetingEntities_ErrorMapping(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			d := &mockEntitySearcher{err: tc.err}
 			_, err := typeaheadService(d).SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{
-				ProjectID: "cncf", Facet: "titles", Query: "engineer",
+				ProjectID: "cncf", Facet: "titles", Query: strPtr("engineer"),
 			})
 			if got := errorCode(err); got != tc.want {
 				t.Errorf("status = %s (%T %v), want %s", got, err, err, tc.want)
@@ -153,7 +153,7 @@ func TestSearchLinkedinAdsTargetingEntities_ErrorMapping(t *testing.T) {
 	// A platform without the capability is a 400 and is never contacted.
 	svc := NewConnectionService(&mockConnectionRepo{}, &mockEncryptor{})
 	svc.SetOrchestrator(&Orchestrator{dispatchers: map[model.Provider]PlatformDispatcher{}})
-	_, err := svc.SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{ProjectID: "cncf", Facet: "titles", Query: "eng"})
+	_, err := svc.SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{ProjectID: "cncf", Facet: "titles", Query: strPtr("eng")})
 	if got := errorCode(err); got != "400" {
 		t.Errorf("no searcher = %s, want 400", got)
 	}
@@ -205,5 +205,30 @@ func TestReadTargetingEntities_RecordsOnlyCallsThatReachedLinkedIn(t *testing.T)
 	o := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{model.ProviderLinkedInAds: &mockEntitySearcher{}})
 	if _, err := o.ReadTargetingEntities(context.Background(), "cncf", model.ProviderLinkedInAds, model.TargetingEntityQuery{Facet: "skills", Query: "a"}); err == nil {
 		t.Error("a nil result with no error must fail")
+	}
+}
+
+// TestSearchLinkedinAdsTargetingEntities_ListFacets (#1047): a list facet may omit query (passed
+// on empty) or carry one (trimmed); every other facet still requires one, refused before the
+// dispatcher.
+func TestSearchLinkedinAdsTargetingEntities_ListFacets(t *testing.T) {
+	for _, f := range linkedin.ListTargetingFacetKeys() {
+		d := &mockEntitySearcher{rows: []model.TargetingEntity{{URN: "urn:li:memberBehavior:2", Name: "Mobile Users"}}}
+		res, err := typeaheadService(d).SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{ProjectID: "cncf", Facet: f})
+		if err != nil || res.Facet != f || res.EntityCount != 1 || d.got != (model.TargetingEntityQuery{Facet: f}) {
+			t.Errorf("%s without query: res=%+v err=%v got=%+v", f, res, err, d.got)
+		}
+		d = &mockEntitySearcher{rows: []model.TargetingEntity{}}
+		if _, err := typeaheadService(d).SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{ProjectID: "cncf", Facet: f, Query: strPtr("  mob  ")}); err != nil || d.got.Query != "mob" {
+			t.Errorf("%s with query: err=%v got=%+v", f, err, d.got)
+		}
+	}
+	for _, q := range []*string{nil, strPtr("")} {
+		d := &mockEntitySearcher{rows: []model.TargetingEntity{}}
+		_, err := typeaheadService(d).SearchLinkedinAdsTargetingEntities(context.Background(), &conn.SearchLinkedinAdsTargetingEntitiesPayload{ProjectID: "cncf", Facet: "skills", Query: q})
+		var bad *conn.BadRequestError
+		if !errors.As(err, &bad) || !strings.Contains(bad.Message, "query is required for facet skills") || d.calls != 0 {
+			t.Errorf("skills without query: err=%v calls=%d, want a 400 before the dispatcher", err, d.calls)
+		}
 	}
 }

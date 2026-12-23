@@ -87,9 +87,12 @@ var LinkedInAdsLeadForms = Type("linkedin-ads-lead-forms", func() {
 
 // linkedInTypeaheadFacets are the facets search-linkedin-ads-targeting-entities serves: the
 // linkedInConfig.targeting facets LinkedIn's typeahead finder supports, plus locations for
-// linkedInConfig.geoTargets. Mirrors linkedin.TypeaheadFacetKeys, which a service test pins.
+// linkedInConfig.geoTargets, then (#1047) the list facets served by LinkedIn's adTargetingFacet
+// finder. Mirrors linkedin.TypeaheadFacetKeys and linkedin.ListTargetingFacetKeys, which a service
+// test pins.
 var linkedInTypeaheadFacets = []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries",
-	"interests", "locations", "schools", "skills", "titles", "titlesPast"}
+	"interests", "locations", "schools", "skills", "titles", "titlesPast",
+	"buyerGroups", "companyCategory", "growthRate", "memberBehaviors"}
 
 // linkedInTypeaheadQueryMax mirrors linkedin.MaxTypeaheadQueryLen, and linkedInTypeaheadQueryMin
 // linkedin.MinTypeaheadQueryLen. Goa applies both to the raw parameter; the service applies them
@@ -120,7 +123,7 @@ var LinkedInAdsTargetingEntities = Type("linkedin-ads-targeting-entities", func(
 		Enum(linkedInTypeaheadFacets...)
 		Example("skills")
 	})
-	Attribute("entities", ArrayOf(LinkedInAdsTargetingEntity), "The matches, in LinkedIn's relevance order, de-duplicated by urn. Empty when nothing matches.")
+	Attribute("entities", ArrayOf(LinkedInAdsTargetingEntity), "The matches, in LinkedIn's order (relevance for a typeahead facet), de-duplicated by urn. Empty when nothing matches.")
 	Attribute("entity_count", Int, "How many entities are in `entities`", func() { Example(1) })
 	Required("facet", "entities", "entity_count")
 })
@@ -351,12 +354,16 @@ func linkedInAdsLookupMethods() {
 			"values (skills, groups, titles, interests, industries, employers, and with #1015 schools, degrees, " +
 			"fieldsOfStudy, titlesPast, employersPast and followedCompanies, whatever their deployment gate) " +
 			"and linkedInConfig.geoTargets " +
-			"(locations) by name instead of by URN (#585). Only URNs of the shape a create accepts for the facet " +
+			"(locations) by name instead of by URN (#585). The list facets memberBehaviors, buyerGroups, " +
+			"companyCategory and growthRate (#1047) are read whole from the adTargetingFacet finder " +
+			"(q=adTargetingFacet), which LinkedIn recommends for them: query is optional for them and, when " +
+			"given, filters the cached list by name locally; every other facet requires query. Only URNs of the shape a create accepts for the facet " +
 			"are returned. The answer is LinkedIn's own taxonomy, the same for every token, and names nothing any " +
 			"ad account holds, so it is gated on campaign_manager of {project_id} like every other project read, " +
 			"and a project with no LinkedIn connection of its own reads through the shared LF system credential, " +
-			"as a create would. No ad account need be selected. Answers are cached for up to six hours by facet " +
-			"and query, which serves a repeated identical search, not a new prefix. A 429 from LinkedIn is not " +
+			"as a create would. No ad account need be selected. Typeahead answers are cached for up to six hours by " +
+			"facet and query, which serves a repeated identical search, not a new prefix; a list facet is read " +
+			"once per six hours and filtered from the cache. A 429 from LinkedIn is not " +
 			"retried and answers 503. A pure read: nothing is persisted.")
 		Payload(func() {
 			bearerToken()
@@ -366,16 +373,19 @@ func linkedInAdsLookupMethods() {
 				Example("skills")
 			})
 			Attribute("query", String, "Text to match against entity names: 2 to 100 characters, no control "+
-				"characters. The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
-				"trimmed text must still be at least 2 characters. Every distinct query is a LinkedIn call on a "+
-				"shared rate limit (only a repeated identical search is served from cache), so callers should "+
-				"debounce keystrokes rather than search on each one.", func() {
+				"characters. Required for every facet but the list facets (memberBehaviors, buyerGroups, "+
+				"companyCategory, growthRate), where it is optional and filters the whole list by name. "+
+				"The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
+				"trimmed text must still be at least 2 characters. For a typeahead facet every distinct query "+
+				"is a LinkedIn call on a shared rate limit (only a repeated identical search is served from "+
+				"cache), so callers should debounce keystrokes rather than search on each one; a list facet's "+
+				"query never calls LinkedIn.", func() {
 				MinLength(linkedInTypeaheadQueryMin)
 				MaxLength(linkedInTypeaheadQueryMax)
 				Pattern(linkedInTypeaheadQueryPattern)
 				Example("kubernetes")
 			})
-			Required("project_id", "facet", "query")
+			Required("project_id", "facet")
 		})
 		Result(LinkedInAdsTargetingEntities)
 		Error("NotFound", NotFoundError, "Resource not found")
@@ -399,7 +409,7 @@ func linkedInAdsLookupMethods() {
 // LinkedInTargetingUpdate is update-campaign-targeting's targeting (#666): linkedInConfig.targeting's
 // shape, validated by the same rules (linkedin.ValidateTargeting) in the service.
 var LinkedInTargetingUpdate = Type("linkedin-targeting-update", func() {
-	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) also schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies.", func() {
+	Attribute("include", ArrayOf(MapOf(String, ArrayOf(String))), "ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets: skills, groups, industries, titles, seniorities, jobFunctions, employers, staffCountRanges, interfaceLocales, interests, audienceMatchingSegments, dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015) also schools, degrees, fieldsOfStudy, titlesPast, employersPast and followedCompanies; with LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED (#1047) also memberBehaviors, buyerGroups, companyCategory and growthRate.", func() {
 		MinLength(1)
 		MaxLength(10)
 	})

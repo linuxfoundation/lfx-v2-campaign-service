@@ -1220,6 +1220,15 @@ app:
     META_CAROUSEL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.variants[].linkUrl (#1032): the page
+    # one Meta carousel card opens instead of the registration page, with the
+    # same UTM parameters. Needs META_CAROUSEL_ENABLED too. Off by default until
+    # the payload is verified against a live ad account; set exactly "true" in
+    # lfx-v2-argocd. While off, a create carrying the field is refused with a
+    # 400 before any job exists. Any value other than "true" is off.
+    META_CAROUSEL_CARD_LINKS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting (#550): age, gender,
     # custom audiences to include and exclude, and the Advantage+ audience
     # flag on the Meta ad set. A per-deployment opt-in, off by default, because
@@ -1716,6 +1725,15 @@ app:
     # Set it to exactly "true" in lfx-v2-argocd once the paused probe on #1015
     # passes. Any value other than "true" is treated as off.
     LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the linkedInConfig.targeting facets
+    # memberBehaviors, buyerGroups, companyCategory and growthRate (#1047), at
+    # create and on the targeting update. While off, a create or an update naming
+    # any of them is refused before anything is sent to LinkedIn. Set it to
+    # exactly "true" in lfx-v2-argocd once the paused probe on #1047 passes. Any
+    # value other than "true" is treated as off.
+    LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to LinkedIn Lead Gen Form campaigns (#664):

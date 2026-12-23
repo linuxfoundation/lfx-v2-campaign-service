@@ -1038,6 +1038,13 @@ const (
 	// verified against a live ad account.
 	EnvMetaVideoThumbnailEnabled = "META_VIDEO_THUMBNAIL_ENABLED"
 
+	// EnvMetaCarouselCardLinksEnabled opts a deployment IN to metaConfig.variants[].linkUrl (#1032): the
+	// page one carousel card opens instead of the registration page. Only the exact value "true"
+	// enables it; off, a create carrying the field is refused with a 400 before any job exists. It
+	// adds to EnvMetaCarouselEnabled, which the carousel itself still needs, and stays off until the
+	// payload is verified against a live ad account.
+	EnvMetaCarouselCardLinksEnabled = "META_CAROUSEL_CARD_LINKS_ENABLED"
+
 	// EnvMetaCarouselEnabled opts a deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
 	// Meta ad whose 2-10 cards are the variants (link_data.child_attachments) instead of one ad per
 	// variant. Only the exact value "true" enables it; unset or any other value fails closed, and a
@@ -1427,6 +1434,13 @@ const (
 	// unset or any other value fails closed, and a create or an update naming any of them is
 	// refused before anything is sent to LinkedIn. Off, targeting accepts the facets it always has.
 	EnvLinkedInAdsSearchTargetingFacetsEnabled = "LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED"
+
+	// EnvLinkedInAdsListTargetingFacetsEnabled opts a deployment IN to the linkedInConfig.targeting
+	// facets memberBehaviors, buyerGroups, companyCategory and growthRate (#1047), at create and on
+	// the targeting update. Only the exact value "true" enables them; unset or any other value
+	// fails closed, and a create or an update naming any of them is refused before anything is
+	// sent to LinkedIn. Off, targeting accepts the facets it always has.
+	EnvLinkedInAdsListTargetingFacetsEnabled = "LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED"
 
 	// EnvLinkedInAdsLeadGenEnabled opts a deployment IN to LinkedIn Lead Gen Form campaigns (#664):
 	// linkedInConfig.objective "lead_generation" with linkedInConfig.leadGenForm (and the optional

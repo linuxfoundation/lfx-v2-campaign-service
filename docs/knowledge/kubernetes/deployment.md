@@ -198,6 +198,10 @@ cluster in to `metaConfig.format: "carousel"` (one ad whose cards are the varian
 create is refused with a 400 before any job exists. See
 [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
+`META_CAROUSEL_CARD_LINKS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1032): it opts a
+cluster in to `metaConfig.variants[].linkUrl`, a carousel card's own link. It adds to
+`META_CAROUSEL_ENABLED`. Off, a create carrying one is refused with a 400 before any job exists.
+
 `META_AUDIENCE_TARGETING_ENABLED` is the same kind of gate for Meta, defaulting to `"false"`
 (#550): it opts a cluster in to `metaConfig.targeting` (age, gender, custom audiences to include
 and exclude, and the Advantage+ audience flag on the ad set). Each custom audience is read and must
@@ -446,6 +450,10 @@ them is refused with a 400 before a job exists.
 `linkedInConfig.targeting` facets `schools`, `degrees`, `fieldsOfStudy`, `titlesPast`,
 `employersPast` and `followedCompanies`, at create and on the targeting update: off, either naming
 one is refused with a 400 before anything is sent to LinkedIn.
+
+`LINKEDIN_ADS_LIST_TARGETING_FACETS_ENABLED` defaults to `"false"` (#1047) and gates the
+`linkedInConfig.targeting` facets `memberBehaviors`, `buyerGroups`, `companyCategory` and
+`growthRate` the same way.
 
 `LINKEDIN_ADS_LEAD_GEN_ENABLED` defaults to `"false"` (#664) and gates LinkedIn Lead Gen Form
 campaigns: `linkedInConfig.objective` `"lead_generation"`, `linkedInConfig.leadGenForm` and
