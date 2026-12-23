@@ -106,6 +106,44 @@ func TestReadBidStrategy_MapsTargetAndAllowedSet(t *testing.T) {
 	}
 }
 
+// The read offers no strategy to switch to on a campaign this service did not create (#962): the
+// same three adopted shapes the write refuses, each with its current strategy still reported.
+func TestReadBidStrategy_AdoptedOffersNoStrategies(t *testing.T) {
+	adopted := gBidStrategyCampaign()
+	adopted.Result = []byte(`{"customerId":"1234567890","campaignBudgetId":"555","adopted":true}`)
+	// adopt-campaign's blob from before the adopted marker: the customer scope alone.
+	legacyAdopted := gBidStrategyCampaign()
+	legacyAdopted.Result = []byte(`{"customerId":"1234567890"}`)
+	// A dispatch-time adoption (campaignFromGoogleAdsAdoption): unmarked, no budget recorded.
+	dispatchAdopted := gBidStrategyCampaign()
+	dispatchAdopted.Result = []byte(`{"platform":"google-ads","customerId":"1234567890","campaignId":"777","campaignBudgetId":"","steps":["Campaign adopted: 777 (already exists on account, no budget/ad group created)"]}`)
+	for _, tc := range []struct {
+		name     string
+		campaign *model.Campaign
+	}{
+		{"adopted", adopted},
+		{"unmarked adopt-campaign row", legacyAdopted},
+		{"unmarked dispatch-time adoption", dispatchAdopted},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			d, mutates := gBidStrategyDispatcher(t, searchManualRow(), 0)
+			got, err := d.ReadBidStrategy(context.Background(), "p1", model.ProviderGoogleAds, tc.campaign)
+			if err != nil {
+				t.Fatalf("ReadBidStrategy: %v", err)
+			}
+			if got.Strategy != "manual-cpc" || got.ChannelType != "SEARCH" {
+				t.Errorf("got %+v, want the current manual-cpc Search strategy", got)
+			}
+			if len(got.AllowedStrategies) != 0 {
+				t.Errorf("allowed = %v, want none on a campaign this service did not create", got.AllowedStrategies)
+			}
+			if len(mutates()) != 0 {
+				t.Fatal("a read sent a mutate")
+			}
+		})
+	}
+}
+
 func TestWriteBidStrategy_GateOffRefusesBeforeGoogle(t *testing.T) {
 	t.Setenv(constants.EnvGoogleAdsBidStrategyUpdateEnabled, "")
 	d, mutates := gBidStrategyDispatcher(t, searchManualRow(), 0)
