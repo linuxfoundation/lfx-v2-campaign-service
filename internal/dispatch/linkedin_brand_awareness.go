@@ -72,9 +72,10 @@ func linkedinAwarenessGoal(cfg linkedinConfig) (string, error) {
 	return cfg.AwarenessGoal, nil
 }
 
-// checkAwarenessGoalShape refuses an awarenessGoal that is not a JSON string, so a wrong type is the
-// synchronous 400 rather than a value the best-effort pre-flight decode skips. null counts as
-// absent, as encoding/json reads it. The key is matched case-insensitively, as encoding/json
+// checkAwarenessGoalShape refuses an awarenessGoal that is not a JSON string, or is "", so a wrong
+// type or an empty value is the synchronous 400 rather than one the decode reads as omitted (and a
+// goal sent with another objective would then be dropped). null counts as absent, as encoding/json
+// reads it. The key is matched case-insensitively, as encoding/json
 // matches it.
 func checkAwarenessGoalShape(config json.RawMessage) error {
 	var envelope map[string]json.RawMessage
@@ -90,7 +91,7 @@ func checkAwarenessGoalShape(config json.RawMessage) error {
 			continue
 		}
 		var s string
-		if json.Unmarshal(raw, &s) != nil {
+		if json.Unmarshal(raw, &s) != nil || s == "" {
 			return domain.WrapPreflightRefusal(fmt.Errorf("%w: linkedInConfig.%s: must be %q or %q",
 				domain.ErrCreateConfigInvalid, linkedin.FieldAwarenessGoal, linkedin.AwarenessGoalReach, linkedin.AwarenessGoalImpressions))
 		}

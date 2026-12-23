@@ -34,6 +34,7 @@ func TestLinkedIn_BrandAwarenessPreflight(t *testing.T) {
 		{"goal wrong case", "true", `"objective":"brand_awareness","awarenessGoal":"Reach"`, `requires awarenessGoal "reach"`},
 		{"goal wrong type", "true", `"objective":"brand_awareness","awarenessGoal":1`, `awarenessGoal: must be "reach" or "impressions"`},
 		{"goal with another objective", "true", `"objective":"traffic","awarenessGoal":"reach"`, `awarenessGoal is used only with objective "brand_awareness"`},
+		{"empty goal with another objective", "true", `"objective":"traffic","awarenessGoal":""`, `awarenessGoal: must be "reach" or "impressions"`},
 		{"goal with no objective", "true", `"awarenessGoal":"impressions"`, `awarenessGoal is used only with objective "brand_awareness"`},
 		{"carousel reach", "true", `"objective":"brand_awareness","awarenessGoal":"reach","format":"carousel"`, "impressions only"},
 		{"text", "true", `"objective":"brand_awareness","awarenessGoal":"impressions","format":"text",` + manual, `not for format "text"`},
@@ -79,6 +80,7 @@ func TestLinkedIn_BrandAwarenessRefusedByDispatchSendsNothing(t *testing.T) {
 		{"goal missing", "true", `"objective":"brand_awareness"`},
 		{"goal with another objective", "true", `"objective":"traffic","awarenessGoal":"reach"`},
 		{"goal wrong type", "true", `"objective":"brand_awareness","awarenessGoal":true`},
+		{"empty goal with another objective", "true", `"objective":"traffic","awarenessGoal":""`},
 		{"carousel reach", "true", `"objective":"brand_awareness","awarenessGoal":"reach","format":"carousel"`},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
