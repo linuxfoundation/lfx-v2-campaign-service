@@ -43,7 +43,7 @@ func TestGoogleAds_ReadSearchTerms_RefusesBeforeContact(t *testing.T) {
 // ReadSearchTerms reads under the recorded customer and derives the added / excluded flags. (The
 // fixture answers every search with one body, so its row serves the campaign check too.)
 func TestGoogleAds_ReadSearchTerms_ReadsUnderTheRecordedCustomer(t *testing.T) {
-	d, _ := settingsDispatcher(t, `{"results":[{"campaign":{"id":"777"},"adGroup":{"id":"11"},"customer":{"currencyCode":"USD"},`+
+	d, _ := settingsDispatcher(t, `{"results":[{"campaign":{"id":"777","advertisingChannelType":"SEARCH"},"adGroup":{"id":"11"},"customer":{"currencyCode":"USD"},`+
 		`"searchTermView":{"searchTerm":"kubecon tickets","status":"ADDED_EXCLUDED"},`+
 		`"metrics":{"impressions":"40","clicks":"3","costMicros":"4500000","conversions":0.5}}]}`)
 	camp := &model.Campaign{ID: "camp-1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "777", Result: []byte(`{"customerId":"1234567890"}`)}
@@ -59,6 +59,33 @@ func TestGoogleAds_ReadSearchTerms_ReadsUnderTheRecordedCustomer(t *testing.T) {
 	}
 	if tm := got.Terms[0]; tm.SearchTerm != "kubecon tickets" || tm.Status != "ADDED_EXCLUDED" || !tm.Added || !tm.Excluded || tm.CostMicros != 4500000 {
 		t.Errorf("term = %+v", tm)
+	}
+	if got.Source != "search_term_view" || got.MissingFields == nil || len(got.MissingFields) != 0 {
+		t.Errorf("source = %q missing = %#v", got.Source, got.MissingFields)
+	}
+}
+
+// #1022: a Performance Max campaign is read from campaign_search_term_view; its terms carry no
+// ad group or status, and the read names those fields as missing.
+func TestGoogleAds_ReadSearchTerms_PMaxNamesMissingFields(t *testing.T) {
+	d, requests := settingsDispatcher(t, `{"results":[{"campaign":{"id":"777","advertisingChannelType":"PERFORMANCE_MAX"},"customer":{"currencyCode":"USD"},`+
+		`"campaignSearchTermView":{"searchTerm":"kubecon tickets"},`+
+		`"metrics":{"impressions":"40","clicks":"3","costMicros":"4500000","conversions":0.5}}]}`)
+	camp := &model.Campaign{ID: "camp-1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "777", Result: []byte(`{"customerId":"1234567890"}`)}
+	got, err := d.ReadSearchTerms(context.Background(), "proj", model.ProviderGoogleAds, camp, 30)
+	if err != nil {
+		t.Fatalf("ReadSearchTerms: %v", err)
+	}
+	if got.Source != "campaign_search_term_view" || strings.Join(got.MissingFields, ",") != "ad_group_id,status,added,excluded" || len(got.Terms) != 1 {
+		t.Fatalf("read = %+v", got)
+	}
+	if tm := got.Terms[0]; tm.SearchTerm != "kubecon tickets" || tm.AdGroupID != "" || tm.Status != "" || tm.Added || tm.Excluded || tm.CostMicros != 4500000 {
+		t.Errorf("term = %+v", tm)
+	}
+	for _, r := range requests() {
+		if strings.Contains(r, ":mutate") {
+			t.Errorf("a read issued a mutate: %s", r)
+		}
 	}
 }
 
