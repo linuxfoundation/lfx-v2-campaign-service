@@ -304,6 +304,11 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 `target-impression-share` on a Search create, sent as `targetImpressionShare`. Not yet probed. Only
 exactly `"true"` enables it; off, the strategy is refused before anything upstream exists.
 
+`GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` defaults to `"false"` (C27 part 2, #1104) and gates
+`manual-cpm` on a Display create, sent as `manualCpm` with each ad group's `cpmBidMicros`. Not yet
+probed. Only exactly `"true"` enables it; off, the strategy and any `cpmBid` are refused before
+anything upstream exists.
+
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
 (affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
 `"true"` enables it; off, they are refused before anything upstream exists.

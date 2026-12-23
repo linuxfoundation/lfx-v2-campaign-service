@@ -50,7 +50,8 @@ type BidStrategyState struct {
 	// for MAXIMIZE_CONVERSIONS with a target CPA or the standalone TARGET_CPA, target-roas for
 	// MAXIMIZE_CONVERSION_VALUE with a target ROAS or the standalone TARGET_ROAS. Empty for a
 	// strategy the live change does not offer (for example TARGET_IMPRESSION_SHARE, create-only
-	// behind GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED, C27) or a portfolio.
+	// behind GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED, C27, or MANUAL_CPM, create-only behind
+	// GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED, C27 part 2) or a portfolio.
 	Strategy string
 	// TargetCPAMicros is the target CPA in micros of the account currency; 0 when none.
 	TargetCPAMicros int64

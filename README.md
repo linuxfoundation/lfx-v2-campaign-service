@@ -1243,6 +1243,15 @@ openssl rand -base64 32
   offer it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `biddingStrategy: "manual-cpm"` (viewable CPM) on a Display
+  create (C27 part 2, #1104), sent as `manualCpm`, with a required `cpmBid`
+  (overridable per `displayAdGroups[].cpmBid`) sent as each ad group's
+  `cpmBidMicros`. Only the exact value `true` enables it; anything else refuses
+  the strategy and any `cpmBid` before the budget. The live bid strategy change
+  does not offer it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)
   and custom (`customers/{id}/customAudiences/{id}`) segments in a Search

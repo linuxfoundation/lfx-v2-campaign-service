@@ -3447,6 +3447,7 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                     maximize-conversion-value  most conversion VALUE the budget allows
                                     target-roas                ..., at a target return on ad spend
                                     target-impression-share    show in a page location (Search, flag; C27)
+                                    manual-cpm                 you set a viewable CPM bid (Display, flag; C27 part 2)
 
                                   `target-cpa`/`target-roas` are the UI's names for
                                   `maximize-conversions`/`maximize-conversion-value` WITH a target
@@ -3511,6 +3512,10 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                   `cpcBid` sent as each ad group's `cpcBidMicros`; a group with no bid
                                   is refused before the budget. Otherwise it is refused, as before.
                                   The live bid strategy change never switches Display to it.
+                                  `manual-cpm` (viewable CPM) is accepted only where
+                                  GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED is exactly "true" (C27 part 2,
+                                  #1104; not yet probed), sent as `manualCpm: {}`, with a REQUIRED
+                                  `cpmBid` (below). Refused off Display and on update-google-bid-strategy.
 targetCpa?: number              — OPTIONAL target cost per conversion, in whole units of the ad ACCOUNT's
                                   currency (same no-FX caveat as `budget`). Accepted range
                                   0.01..1000000.0; 0 or omitted means UNSET and no target is sent.
@@ -3535,6 +3540,13 @@ maxCpcBidLimit?: number            refused before the budget; not yet probed). A
                                   percent 1..100 of auctions; limit the CPC ceiling in account
                                   currency (cpcBid bounds). Sent as `targetImpressionShare`. A
                                   `cpcBid` is refused with it. Not offered on update-google-bid-strategy.
+cpmBid?: number                 — C27 part 2 (#1104), Display only, behind
+                                  GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED (off: refused before the
+                                  budget; not yet probed). The bid per thousand viewable impressions in
+                                  account currency (cpcBid bounds), sent as each Display ad group's
+                                  `cpmBidMicros`; `displayAdGroups[].cpmBid` overrides it per group.
+                                  REQUIRED on every group with `biddingStrategy: "manual-cpm"`, refused
+                                  with any other strategy. A `cpcBid` is refused with `manual-cpm`.
 conversionActions?: string[]    — OPTIONAL the conversion actions THIS campaign optimizes toward,
                                   overriding the account-level conversion goals. Each entry is either a
                                   bare numeric id (`987654321`) or the full resource name
@@ -4561,7 +4573,7 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
    userInterests?,                `name` is REQUIRED and is a label: the ad group is named
    combinedAudiences?,            `<event> - Display Network | <name>` (`<name>` alone when
    excludedAudienceSegments?,     `campaignName` is set, #766), at most 255 characters, and
-   cpcBid?}[]
+   cpcBid?, cpmBid?}[]
                                   two names equal under simple case folding (Go's
                                   `strings.EqualFold`, so `ſ` matches `s` and KELVIN SIGN matches
                                   `k`) are refused, as on Search's `adGroups`. `creative` is
@@ -4577,6 +4589,8 @@ displayAdGroups?:               — OPTIONAL several named Display ad groups (#4
                                   what is refused. `cpcBid` is that group's manual CPC bid, under the
                                   campaign-level `cpcBid` rules and flag (C9, #1006); omitted, the group
                                   inherits the campaign-level one.
+                                  `cpmBid` is that group's viewable CPM bid, under the campaign-level
+                                  `cpmBid` rules and flag (C27 part 2, #1104); omitted, it inherits too.
 
                                   A group's `audienceSegments`, `customAudiences`,
                                   `customAffinities` and `excludedAudienceSegments` sit behind the
