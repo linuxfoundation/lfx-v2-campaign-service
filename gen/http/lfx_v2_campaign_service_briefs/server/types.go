@@ -2402,11 +2402,13 @@ type GetCampaignCreativePerformanceResponseBody struct {
 	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
 	// The campaign's platform
 	Platform string `form:"platform" json:"platform" xml:"platform"`
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days int `form:"days" json:"days" xml:"days"`
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
 	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
 	// account. ABSENT when it could not be read; a failed currency read never
@@ -2463,11 +2465,13 @@ type GetCampaignConversionPerformanceResponseBody struct {
 	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
 	// The campaign's platform
 	Platform string `form:"platform" json:"platform" xml:"platform"`
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days int `form:"days" json:"days" xml:"days"`
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart string `form:"window_start" json:"window_start" xml:"window_start"`
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd string `form:"window_end" json:"window_end" xml:"window_end"`
 	// ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when
 	// it could not be read; a failed currency read never fails the rules.
@@ -19335,12 +19339,14 @@ func NewStageEmailConfigurationPayload(body *StageEmailConfigurationRequestBody,
 // NewGetCampaignCreativePerformancePayload builds a
 // lfx-v2-campaign-service-briefs service get-campaign-creative-performance
 // endpoint payload.
-func NewGetCampaignCreativePerformancePayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload {
+func NewGetCampaignCreativePerformancePayload(projectID string, briefID string, campaignID string, days *int, startDate *string, endDate *string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload {
 	v := &lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.Days = days
+	v.StartDate = startDate
+	v.EndDate = endDate
 	v.BearerToken = bearerToken
 
 	return v
@@ -19362,12 +19368,14 @@ func NewGetCampaignSearchTermsPayload(projectID string, briefID string, campaign
 // NewGetCampaignConversionPerformancePayload builds a
 // lfx-v2-campaign-service-briefs service get-campaign-conversion-performance
 // endpoint payload.
-func NewGetCampaignConversionPerformancePayload(projectID string, briefID string, campaignID string, days *int, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload {
+func NewGetCampaignConversionPerformancePayload(projectID string, briefID string, campaignID string, days *int, startDate *string, endDate *string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload {
 	v := &lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload{}
 	v.ProjectID = projectID
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.Days = days
+	v.StartDate = startDate
+	v.EndDate = endDate
 	v.BearerToken = bearerToken
 
 	return v

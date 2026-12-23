@@ -23,15 +23,17 @@ type creativePerfDispatcher struct {
 	read    *model.CampaignCreativePerformance
 	reached bool
 	days    int
+	window  model.ReadWindow
 }
 
 func (d *creativePerfDispatcher) Dispatch(context.Context, *model.CampaignBrief, model.Provider, json.RawMessage) (*model.Campaign, error) {
 	return nil, errors.New("unused")
 }
 
-func (d *creativePerfDispatcher) ReadCreativePerformance(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, days int) (*model.CampaignCreativePerformance, error) {
+func (d *creativePerfDispatcher) ReadCreativePerformance(_ context.Context, _ string, _ model.Provider, _ *model.Campaign, window model.ReadWindow) (*model.CampaignCreativePerformance, error) {
 	d.reached = true
-	d.days = days
+	d.days = window.Days
+	d.window = window
 	if d.err != nil {
 		return nil, d.err
 	}

@@ -3853,7 +3853,7 @@ func BuildStageEmailConfigurationPayload(lfxV2CampaignServiceBriefsStageEmailCon
 // BuildGetCampaignCreativePerformancePayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-creative-performance endpoint
 // from CLI flags.
-func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDays *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload, error) {
+func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceProjectID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBriefID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceDays *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceStartDate *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceEndDate *string, lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignCreativePerformancePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -3905,6 +3905,26 @@ func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCam
 			}
 		}
 	}
+	var startDate *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceStartDate != nil {
+			startDate = lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceStartDate
+			err = goa.MergeErrors(err, goa.ValidateFormat("start_date", *lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceStartDate, goa.FormatDate))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var endDate *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceEndDate != nil {
+			endDate = lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceEndDate
+			err = goa.MergeErrors(err, goa.ValidateFormat("end_date", *lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceEndDate, goa.FormatDate))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceBriefsGetCampaignCreativePerformanceBearerToken != nil {
@@ -3916,6 +3936,8 @@ func BuildGetCampaignCreativePerformancePayload(lfxV2CampaignServiceBriefsGetCam
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.Days = days
+	v.StartDate = startDate
+	v.EndDate = endDate
 	v.BearerToken = bearerToken
 
 	return v, nil
@@ -3995,7 +4017,7 @@ func BuildGetCampaignSearchTermsPayload(lfxV2CampaignServiceBriefsGetCampaignSea
 // BuildGetCampaignConversionPerformancePayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-campaign-conversion-performance endpoint
 // from CLI flags.
-func BuildGetCampaignConversionPerformancePayload(lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceProjectID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBriefID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDays *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload, error) {
+func BuildGetCampaignConversionPerformancePayload(lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceProjectID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBriefID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceDays *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceStartDate *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceEndDate *string, lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignConversionPerformancePayload, error) {
 	var err error
 	var projectID string
 	{
@@ -4047,6 +4069,26 @@ func BuildGetCampaignConversionPerformancePayload(lfxV2CampaignServiceBriefsGetC
 			}
 		}
 	}
+	var startDate *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceStartDate != nil {
+			startDate = lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceStartDate
+			err = goa.MergeErrors(err, goa.ValidateFormat("start_date", *lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceStartDate, goa.FormatDate))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
+	var endDate *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceEndDate != nil {
+			endDate = lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceEndDate
+			err = goa.MergeErrors(err, goa.ValidateFormat("end_date", *lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceEndDate, goa.FormatDate))
+			if err != nil {
+				return nil, err
+			}
+		}
+	}
 	var bearerToken *string
 	{
 		if lfxV2CampaignServiceBriefsGetCampaignConversionPerformanceBearerToken != nil {
@@ -4058,6 +4100,8 @@ func BuildGetCampaignConversionPerformancePayload(lfxV2CampaignServiceBriefsGetC
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.Days = days
+	v.StartDate = startDate
+	v.EndDate = endDate
 	v.BearerToken = bearerToken
 
 	return v, nil

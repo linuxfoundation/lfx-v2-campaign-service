@@ -1690,7 +1690,9 @@ type Service interface {
 	// clicks, CTR, spend, conversions, leads, lead form opens and engagement
 	// (video, landing page, document and total engagement counts, reach and
 	// frequency; #931), over the same trailing `days` window as the account
-	// monitor (UTC days, today included), live from LinkedIn's Ad Analytics API
+	// monitor (UTC days, today included), or the UTC days start_date..end_date
+	// when both are given (#984; at most 6 months back, and reach is then read
+	// only for a range of up to 92 days), live from LinkedIn's Ad Analytics API
 	// with one pivot=CREATIVE request filtered by this campaign and its ad
 	// account, projecting the account monitor's own metrics. A pure read: nothing
 	// is persisted and nothing but the read is sent to LinkedIn, so the read
@@ -1731,21 +1733,22 @@ type Service interface {
 	// Read a LinkedIn campaign's conversions PER CONVERSION RULE (#938):
 	// conversions, post-click and post-view conversions and conversion value for
 	// each rule, with the rule's name, over the same trailing `days` window as the
-	// account monitor (UTC days, today included), live from LinkedIn's Ad
-	// Analytics API with one pivot=CONVERSION request filtered by this campaign
-	// and its ad account. Rule names come from one best-effort read of the ad
-	// account's conversion rules and the currency from the ad account; neither
-	// failing fails the read. A pure read: nothing is persisted and nothing but
-	// the reads is sent to LinkedIn, so it has no feature flag. LinkedIn only: a
-	// campaign on any other platform is **400**. **409** when the campaign is not
-	// provisioned, does not record the ad account it was created under, belongs to
-	// another ad account than the connection, or the connection has no ad account
-	// selected or is not usable. **404** when the project has no connection for
-	// the channel. **500** when the LF system connection is missing or unusable or
-	// credentials cannot be decrypted. **503** when LinkedIn could not be read or
-	// its answer could not be trusted (a repeated key, an element naming no
-	// conversion rule, more than one, or one twice, a count that is not a whole
-	// non-negative number, a next page, or 15,000 elements).
+	// account monitor (UTC days, today included), or the UTC days
+	// start_date..end_date when both are given (#984; at most 6 months back), live
+	// from LinkedIn's Ad Analytics API with one pivot=CONVERSION request filtered
+	// by this campaign and its ad account. Rule names come from one best-effort
+	// read of the ad account's conversion rules and the currency from the ad
+	// account; neither failing fails the read. A pure read: nothing is persisted
+	// and nothing but the reads is sent to LinkedIn, so it has no feature flag.
+	// LinkedIn only: a campaign on any other platform is **400**. **409** when the
+	// campaign is not provisioned, does not record the ad account it was created
+	// under, belongs to another ad account than the connection, or the connection
+	// has no ad account selected or is not usable. **404** when the project has no
+	// connection for the channel. **500** when the LF system connection is missing
+	// or unusable or credentials cannot be decrypted. **503** when LinkedIn could
+	// not be read or its answer could not be trusted (a repeated key, an element
+	// naming no conversion rule, more than one, or one twice, a count that is not
+	// a whole non-negative number, a next page, or 15,000 elements).
 	GetCampaignConversionPerformance(context.Context, *GetCampaignConversionPerformancePayload) (res *CampaignConversionPerformance, err error)
 	// Read a Google Ads campaign's BID STRATEGY and target (G27, #954): Google's
 	// bidding_strategy_type, the create path's name for it, the target CPA or
@@ -2327,11 +2330,13 @@ type CampaignConversionPerformance struct {
 	PlatformCampaignID string
 	// The campaign's platform
 	Platform string
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days int
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart string
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd string
 	// ISO 4217 currency of `conversion_value`, the ad account's own. ABSENT when
 	// it could not be read; a failed currency read never fails the rules.
@@ -3297,11 +3302,13 @@ type CampaignCreativePerformance struct {
 	PlatformCampaignID string
 	// The campaign's platform
 	Platform string
-	// The trailing days read, as requested
+	// The trailing days read, as requested; with start_date/end_date, the number
+	// of days in that range
 	Days int
-	// First UTC day of the window, inclusive
+	// First UTC day of the window, inclusive (the requested start_date when one
+	// was given)
 	WindowStart string
-	// Last UTC day of the window (today), inclusive
+	// Last UTC day of the window, inclusive: today, or the requested end_date
 	WindowEnd string
 	// ISO 4217 currency of `spend`, the ad account's own, read from the ad
 	// account. ABSENT when it could not be read; a failed currency read never
@@ -4477,8 +4484,22 @@ type GetCampaignConversionPerformancePayload struct {
 	// Campaign UUID
 	CampaignID string
 	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
-	// when omitted.
+	// when omitted. With start_date/end_date, leave it out; days, which stays
+	// 7-90, is accepted there only when it equals the range's length (400
+	// otherwise).
 	Days *int
+	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// end_date and without days (or with days equal to the range's length, for a
+	// range of 7-90 days), for a custom range instead of the trailing days. 400
+	// when it is not before end_date (LinkedIn needs the end after the start, so a
+	// range covers at least 2 days), or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
+	StartDate *string
+	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
+	EndDate *string
 }
 
 // GetCampaignConversionsByActionPayload is the payload type of the
@@ -4511,8 +4532,22 @@ type GetCampaignCreativePerformancePayload struct {
 	// Campaign UUID
 	CampaignID string
 	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
-	// when omitted.
+	// when omitted. With start_date/end_date, leave it out; days, which stays
+	// 7-90, is accepted there only when it equals the range's length (400
+	// otherwise).
 	Days *int
+	// First UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// end_date and without days (or with days equal to the range's length, for a
+	// range of 7-90 days), for a custom range instead of the trailing days. 400
+	// when it is not before end_date (LinkedIn needs the end after the start, so a
+	// range covers at least 2 days), or on or before the same day 6 months ago
+	// (UTC): LinkedIn rounds an older date to its month, so it would answer for
+	// other days.
+	StartDate *string
+	// Last UTC calendar day to read, inclusive (YYYY-MM-DD). Optional: send with
+	// start_date. 400 when it is after today (UTC). For the trailing days, omit
+	// both date keys: a blank value is a 400.
+	EndDate *string
 }
 
 // GetCampaignMetricsPayload is the payload type of the
