@@ -3911,15 +3911,18 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 		return fmt.Errorf("toggle google ads campaign status: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
 			campaign.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
 	}
-	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021) survive a campaign
-	// resume, as LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad to prove it is
-	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The record is
-	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED says. A PAUSE cascades to every ad as always.
+	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021), and per-ad-group
+	// pauses made through toggle-google-ad-group-status (#1111), survive a campaign resume, as
+	// LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad and ad group to prove it is
+	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The records are
+	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED and GOOGLE_ADS_AD_GROUP_STATUS_ENABLED say. A
+	// PAUSE cascades to every ad group and ad as always.
 	if gaStatus == googleads.StatusEnabled {
-		if held := googleAdsHeldAds(campaign); len(held) > 0 && len(targets) > 0 {
-			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads paused",
-				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held))
-			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held)
+		held, heldGroups := googleAdsHeldAds(campaign), googleAdsHeldAdGroups(campaign)
+		if (len(held) > 0 || len(heldGroups) > 0) && len(targets) > 0 {
+			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads and ad groups paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held), "held_ad_groups", len(heldGroups))
+			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held, heldGroups)
 			if hErr != nil {
 				return hErr
 			}

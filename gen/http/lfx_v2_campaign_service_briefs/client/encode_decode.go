@@ -16318,6 +16318,271 @@ func DecodeToggleGoogleAdStatusResponse(decoder func(*http.Response) goahttp.Dec
 	}
 }
 
+// BuildToggleGoogleAdGroupStatusRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-briefs"
+// service "toggle-google-ad-group-status" endpoint
+func (c *Client) BuildToggleGoogleAdGroupStatusRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+		adGroupID  string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", "*lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+		adGroupID = p.AdGroupID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ToggleGoogleAdGroupStatusLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID, adGroupID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeToggleGoogleAdGroupStatusRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-briefs toggle-google-ad-group-status server.
+func EncodeToggleGoogleAdGroupStatusRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", "*lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		body := NewToggleGoogleAdGroupStatusRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+		}
+		return nil
+	}
+}
+
+// DecodeToggleGoogleAdGroupStatusResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs toggle-google-ad-group-status
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeToggleGoogleAdGroupStatusResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeToggleGoogleAdGroupStatusResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ToggleGoogleAdGroupStatusResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewToggleGoogleAdGroupStatusGoogleAdGroupStatusChangeOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ToggleGoogleAdGroupStatusBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ToggleGoogleAdGroupStatusConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ToggleGoogleAdGroupStatusServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ToggleGoogleAdGroupStatusInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ToggleGoogleAdGroupStatusNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ToggleGoogleAdGroupStatusPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ToggleGoogleAdGroupStatusPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ToggleGoogleAdGroupStatusPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ToggleGoogleAdGroupStatusUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			err = ValidateToggleGoogleAdGroupStatusUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, NewToggleGoogleAdGroupStatusUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "toggle-google-ad-group-status", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetGoogleLocationsRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-briefs" service
 // "get-google-locations" endpoint
@@ -22079,13 +22344,14 @@ func unmarshalDailyPerformanceRowResponseBodyToLfxv2campaignservicebriefsDailyPe
 // value of type *GoogleCampaignAdResponseBody.
 func unmarshalGoogleCampaignAdResponseBodyToLfxv2campaignservicebriefsGoogleCampaignAd(v *GoogleCampaignAdResponseBody) *lfxv2campaignservicebriefs.GoogleCampaignAd {
 	res := &lfxv2campaignservicebriefs.GoogleCampaignAd{
-		AdGroupID:          *v.AdGroupID,
-		AdGroupName:        v.AdGroupName,
-		AdGroupStatus:      *v.AdGroupStatus,
-		AdID:               *v.AdID,
-		AdType:             v.AdType,
-		Status:             *v.Status,
-		DeliberatelyPaused: *v.DeliberatelyPaused,
+		AdGroupID:                 *v.AdGroupID,
+		AdGroupName:               v.AdGroupName,
+		AdGroupStatus:             *v.AdGroupStatus,
+		AdID:                      *v.AdID,
+		AdType:                    v.AdType,
+		Status:                    *v.Status,
+		DeliberatelyPaused:        *v.DeliberatelyPaused,
+		AdGroupDeliberatelyPaused: *v.AdGroupDeliberatelyPaused,
 	}
 
 	return res

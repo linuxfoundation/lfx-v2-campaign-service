@@ -1570,6 +1570,15 @@ openssl rand -base64 32
   before Google is contacted. The list read (`list-google-ads`) and a campaign
   resume's honouring of an existing record are not gated. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_AD_STATUS_ENABLED.value`).
+- `GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to pausing or resuming ONE ad group of a Google Ads campaign
+  (C17, #1111), `POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status`
+  (`toggle-google-ad-group-status`). A resume passes the campaign resume's
+  activation gates (Search keywords, Display and Demand Gen locations). A
+  deliberate pause is recorded on the campaign row, and a campaign resume leaves
+  that ad group PAUSED. Only the exact value `true` enables the lever; otherwise
+  it answers 400 before Google is contacted. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_GROUP_STATUS_ENABLED.value`).
 - `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to changing a live Google Ads campaign's locations (C18, #1060):
   `PUT .../campaigns/{campaign_id}/google-locations` (`update-google-locations`)
