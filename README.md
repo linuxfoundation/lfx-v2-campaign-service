@@ -1350,6 +1350,15 @@ openssl rand -base64 32
   naming any of them is refused with a 400 before a job exists. The targeting
   update lever never accepts them. The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_EXTRA_TARGETING_FACETS_ENABLED.value`).
+- `LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to the `linkedInConfig.targeting` facets `schools`,
+  `degrees`, `fieldsOfStudy`, `titlesPast`, `employersPast` and
+  `followedCompanies` (#1015), at create and on the targeting update lever.
+  Only the exact value `true` enables them; anything else fails closed, and a
+  create or an update naming any of them is refused with a 400 before
+  anything is sent to LinkedIn. The targeting typeahead serves them either
+  way (it is a read). The chart sets it to `"false"`
+  (`app.environment.LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED.value`).
 - `LINKEDIN_ADS_TARGETING_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn targeting update lever (#666),
   `PATCH /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/targeting`,
