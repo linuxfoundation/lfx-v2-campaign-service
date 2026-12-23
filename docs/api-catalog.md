@@ -3173,6 +3173,15 @@ excludedPlacements?: string[]   — OPTIONAL websites a Display campaign must ne
                                   Google's exclusion of one covers the other is Google's rule, not
                                   checked here). A definite refusal of the mutate fails the job with
                                   the campaign recorded; an ambiguous one is UNCONFIRMED.
+displayPlacements?: string[]    — OPTIONAL Display content targeting (C25, #1088): websites (bare
+displayTopics?: string[]          domains, the `excludedPlacements` rules, at most 100), Google topics
+displayKeywords?: string[]        (`topicConstants/{id}`, at most 50) and contextual keywords (Search
+                                  keyword text rules, at most 60, sent BROAD), each a positive
+                                  criterion on the single Display ad group in one
+                                  `adGroupCriteria:mutate`; ids in `contentCriteriaIds`. DISPLAY ONLY,
+                                  refused beside `displayAdGroups`, and refused before the budget
+                                  unless GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED is exactly
+                                  `"true"`. A domain both targeted and excluded is refused. Not probed.
 excludedAudienceSegments?:      — OPTIONAL user lists excluded from the whole Display (#475) or Search
   string[]                        (#762) campaign, each an EXISTING `customers/{id}/userLists/{id}` on
                                   the campaign's OWN account. DISPLAY AND SEARCH, REFUSED on every

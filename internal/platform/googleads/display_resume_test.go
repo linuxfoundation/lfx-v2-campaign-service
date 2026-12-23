@@ -58,7 +58,7 @@ var criterionTypeByField = map[string]string{
 	"device": "DEVICE", "ageRange": "AGE_RANGE", "gender": "GENDER", "incomeRange": "INCOME_RANGE",
 	"parentalStatus": "PARENTAL_STATUS", "placement": "PLACEMENT", "userList": "USER_LIST",
 	"customAudience": "CUSTOM_AUDIENCE", "customAffinity": "CUSTOM_AFFINITY", "userInterest": "USER_INTEREST",
-	"contentLabel": "CONTENT_LABEL", "combinedAudience": "COMBINED_AUDIENCE",
+	"contentLabel": "CONTENT_LABEL", "combinedAudience": "COMBINED_AUDIENCE", "topic": "TOPIC", "keyword": "KEYWORD",
 }
 
 func (cr resumeFakeCriterion) rowJSON(id int) string {
@@ -755,7 +755,7 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 					a.adGroups[0].restrictions[i].BidOnly = true
 				}
 			}
-		}, why: "targeting setting is not the one this brief's audiences need"},
+		}, why: "targeting setting is not the one this brief's targeting needs"},
 		{name: "existing ad on another landing page", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) {
 			ad := a.placedAd(t, "333", "444")
 			ad.body = maps.Clone(ad.body)

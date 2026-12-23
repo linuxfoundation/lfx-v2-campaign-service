@@ -3825,6 +3825,17 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
   names the later groups created with no ad. The
   dispatcher's status toggle already reads `AdGroups[].AdIDs`, so it cascades over every group.
 
+**Display content targeting (C25, #1088).** `display_content_targeting.go` adds
+`DisplayPlacements` (bare domains, the `validateExcludedPlacements` rules through the shared
+`validatePlacementDomains`), `DisplayTopics` (`topicConstants/{id}`) and `DisplayKeywords` (Search
+keyword text rules, sent BROAD) as positive criteria on the single Display ad group, in one
+`adGroupCriteria:mutate` after the audiences (`createDisplayContentCriteria`, ids in
+`ContentCriteriaIDs`). `displayAdGroupTargetingSetting` now takes the group's plan and adds
+PLACEMENT / TOPIC / KEYWORD bidOnly false for each kind present. Refused off Display, beside
+`DisplayAdGroups`, and unless `CampaignInput.DisplayContentTargeting`
+(GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED) is set. The Display resume reads and matches the
+three kinds. Not probed; the probe is listed on #1088.
+
 **Named gaps, each a client limitation rather than Google's rule — and said so in place.**
 Google accepts MANUAL CPC on Display; this client refused it while the Display ad-group
 payload carried no bid field. C9 (#1006) adds `cpcBidMicros` to `displayAdGroupCreate` and
