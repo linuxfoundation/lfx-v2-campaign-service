@@ -262,6 +262,10 @@ keeps a request shape no validateOnly probe has yet accepted off the shared acco
 `"true"` enables it; off, a create naming one, on any channel, is refused before anything upstream
 exists.
 
+`GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` defaults to `"false"` (C9, #1006) and gates manual CPC on a
+Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
+`"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
+
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
 `googleAdsConfig.observedDemographics` (#497), `googleAdsConfig.displayDemographics` (#499), and

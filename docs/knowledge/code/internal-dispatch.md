@@ -1412,6 +1412,13 @@ on any channel, right after the shared-list gate, through `googleAdsInputDisable
 account resource; it keeps an unprobed request shape off the shared account.
 `TestGoogleAds_CountdownGate` and `TestGoogleAds_CountdownReachesTheAPI` pin both halves.
 
+`GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (C9, #1006; `googleAdsDisplayManualCPCEnabled`) is not a
+`Dispatch` refusal: it is passed to the client as `CampaignInput.DisplayManualCPC`, whose preflight
+refuses `manual-cpc` and any `cpcBid` on Display unless it is exactly `"true"`. Each
+`displayAdGroups[]` entry's `cpcBid` maps to `DisplayAdGroup.CPCBid`. The bid edit after create
+(`WriteBid`) needs no flag: it keys on MANUAL_CPC and one recorded ad group, so it works on a
+one-group Display campaign and refuses several. `googleads_display_manual_cpc_test.go` pins both.
+
 The account each of the four account gates above checks its inputs against is shared by every foundation,
 and `campaign_manager` includes foundation executive directors, so the flags alone are not an
 authorization boundary. `BriefService.CreateCampaigns` requires `global_marketing_ops` on the

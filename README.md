@@ -1157,6 +1157,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `biddingStrategy: "manual-cpc"` on a Display create (C9,
+  #1006), with a required `cpcBid` (or `displayAdGroups[].cpcBid` per group)
+  sent as each ad group's `cpcBidMicros`. Only the exact value `true` enables
+  it; anything else keeps Display refusing manual CPC and a bid before the
+  budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
   exercised by a live (persisted) create:

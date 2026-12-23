@@ -3817,8 +3817,13 @@ Display ad group (`{adGroup, userList:{userList}, negative:true}`) and on the ca
   dispatcher's status toggle already reads `AdGroups[].AdIDs`, so it cascades over every group.
 
 **Named gaps, each a client limitation rather than Google's rule — and said so in place.**
-Google accepts MANUAL CPC on Display; this client refuses it, because the Display ad-group
-payload carries no bid field and `cpcBid` is refused off Search. The five automated
+Google accepts MANUAL CPC on Display; this client refused it while the Display ad-group
+payload carried no bid field. C9 (#1006) adds `cpcBidMicros` to `displayAdGroupCreate` and
+admits `manual-cpc` (`displayBiddingStrategiesWithManualCPC`) only while
+`CampaignInput.DisplayManualCPC` (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED) is set: the bid is
+`CPCBid`, or `DisplayAdGroup.CPCBid` per group, and `preflightCampaignKind` refuses any Display
+group left without one; a bid under an automated strategy is still refused. The live bid
+strategy change keeps `displayBiddingStrategies`, without manual CPC. The five automated
 strategies it does accept were live-verified by a validateOnly probe on 2026-11-11 (#578),
 and the refusal message names manual CPC as this client's limitation. `CONNECTED_TV` is the second: Google supports TV screens on Display and Video
 campaigns, so the `deviceTypes` omission that merely restated an upstream rule while Search

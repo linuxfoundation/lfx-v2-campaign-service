@@ -1076,6 +1076,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
+// Display create (C9). Read per call, like the gates above. See
+// constants.EnvGoogleAdsDisplayManualCPCEnabled.
+func googleAdsDisplayManualCPCEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayManualCPCEnabled) == "true"
+}
+
 // googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
 // googleAdsConfig.negativeKeywords on a Performance Max create (C7). Read per call, like the
 // gates above. See constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled.
@@ -1560,9 +1567,11 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// whether a conversion action belongs to this account are all decided by the
 		// client's preflight BEFORE its first mutate, so re-stating any of it here
 		// would be a second copy of the rules that could drift from the first.
-		BiddingStrategy:   cfg.BiddingStrategy,
-		TargetCPA:         cfg.TargetCPA,
-		TargetROAS:        cfg.TargetROAS,
+		BiddingStrategy: cfg.BiddingStrategy,
+		TargetCPA:       cfg.TargetCPA,
+		TargetROAS:      cfg.TargetROAS,
+		// The client refuses manual CPC and a bid on Display unless this is on (C9).
+		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
 		ConversionActions: cfg.ConversionActions,
 		EndDate:           cfg.EndDate,
 		// Mapped verbatim once the gate above has passed; the channel, date and duration
@@ -2471,6 +2480,9 @@ type googleAdsDisplayAdGroupConfig struct {
 	// campaign-level list is (#972).
 	CombinedAudiences        []string `json:"combinedAudiences"`
 	ExcludedAudienceSegments []string `json:"excludedAudienceSegments"`
+	// CPCBid is this group's manual CPC bid (C9), overriding googleAdsConfig.cpcBid; only under
+	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED on. See googleads.DisplayAdGroup.
+	CPCBid float64 `json:"cpcBid"`
 }
 
 // googleAdsDisplayDemographicsConfig is googleAdsConfig.displayDemographics on the wire (#499).
@@ -2511,6 +2523,7 @@ func googleAdsDisplayAdGroups(in []googleAdsDisplayAdGroupConfig) []googleads.Di
 			UserInterests:            g.UserInterests,
 			CombinedAudiences:        g.CombinedAudiences,
 			ExcludedAudienceSegments: g.ExcludedAudienceSegments,
+			CPCBid:                   g.CPCBid,
 		}
 	}
 	return out

@@ -222,11 +222,19 @@ type CampaignInput struct {
 	// currency — the same no-FX-conversion caveat Budget carries applies here.
 	//
 	// 0 means UNSET and no bid field is sent, which is exactly what every campaign
-	// created before this field existed did; no default is invented. SEARCH only, and
-	// REFUSED on every other channel — no non-Search channel here has a manual bidding
-	// strategy and their ad-group payloads carry no bid field at all. See
-	// validateCPCBid (adgroup_ad.go) for the accepted range.
+	// created before this field existed did; no default is invented. Search, and Display
+	// under `manual-cpc` while DisplayManualCPC is set (C9), where it is every Display ad
+	// group's bid unless the group sets its own; REFUSED on every other channel — no other
+	// channel here has a manual bidding strategy and their ad-group payloads carry no bid
+	// field at all. See validateCPCBid (adgroup_ad.go) for the accepted range.
 	CPCBid float64
+	// DisplayManualCPC is GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED, set by the dispatcher, not the
+	// caller (C9, #1006): it adds `manual-cpc` to what a Display create accepts, with CPCBid
+	// (and DisplayAdGroup.CPCBid) sent as each ad group's cpcBidMicros. A bid is then REQUIRED on
+	// every Display ad group. Ignored on every other channel, and by the live bid strategy
+	// change, which never switches a Display campaign to manual CPC (its ad groups may carry no
+	// bid).
+	DisplayManualCPC bool
 	// BiddingStrategy names the campaign's bidding strategy in the caller's
 	// vocabulary — the labels the Google Ads UI uses, lower-cased and hyphenated.
 	// See bidding.go for the accepted set, which channel takes which, and why
@@ -2123,8 +2131,10 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	// the negatives above were: no other channel's payload carries an ad-group bid, and
 	// none of them has manual bidding at all, so accepting a bid there would validate a
 	// number and then discard it.
-	if in.CPCBid != 0 && kind != campaignKindSearch {
-		return nil, fmt.Errorf("google-ads: a CPC bid is not supported on %s (only Search bids manually here; the other channels have no manual bidding strategy and their ad-group payloads carry no bid); omit CPCBid, or create a Search campaign for manual bidding", kind)
+	// Display under manual CPC (C9) is the one other channel that sends the bid, on each ad
+	// group; whether the strategy is manual CPC is the bidding plan's check below.
+	if in.CPCBid != 0 && kind != campaignKindSearch && (kind != campaignKindDisplay || !in.DisplayManualCPC) {
+		return nil, fmt.Errorf("google-ads: a CPC bid is not supported on %s (only Search bids manually here, and Display where the deployment enables manual CPC; the other channels have no manual bidding strategy and their ad-group payloads carry no bid); omit CPCBid, or create a Search campaign for manual bidding", kind)
 	}
 	cpcBidMicros, err := validateCPCBid(in.CPCBid)
 	if err != nil {
@@ -2278,10 +2288,21 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 			userInterests:     displayTargeting.userInterests,
 			combinedAudiences: displayTargeting.combinedAudiences,
 		},
-		creative: display,
+		creative:     display,
+		cpcBidMicros: cpcBidMicros,
 	}, displayTargeting.excludedUserLists)
 	if err != nil {
 		return nil, err
+	}
+	// Display under manual CPC (C9) REQUIRES a bid on every ad group: a manual-CPC group with
+	// no cpcBidMicros would serve on whatever Google defaults to, a number nobody supplied.
+	// Refused here, before the budget, rather than defaulted.
+	if kind == campaignKindDisplay && bidding.strategy == biddingManualCPC {
+		for _, g := range displayGroups {
+			if g.cpcBidMicros == 0 {
+				return nil, fmt.Errorf("google-ads: Display ad group %q has no CPC bid, which the %q bidding strategy requires; set CPCBid, or the group's own CPCBid", g.name, biddingManualCPC)
+			}
+		}
 	}
 	return &campaignPreflight{
 		amountMicros:              amountMicros,
