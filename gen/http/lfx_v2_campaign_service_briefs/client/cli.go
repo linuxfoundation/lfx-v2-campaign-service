@@ -4669,7 +4669,7 @@ func BuildUpdateGoogleLocationsPayload(lfxV2CampaignServiceBriefsUpdateGoogleLoc
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateGoogleLocationsBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"excluded_geo_targets\": [\n         \"FR\"\n      ],\n      \"geo_targets\": [\n         \"US\",\n         \"1014044\"\n      ]\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"clear_excluded_geo_targets\": false,\n      \"excluded_geo_targets\": [\n         \"FR\"\n      ],\n      \"geo_targets\": [\n         \"US\",\n         \"1014044\"\n      ]\n   }'")
 		}
 		if body.GeoTargets == nil {
 			err = goa.MergeErrors(err, goa.MissingFieldError("geo_targets", "body"))
@@ -4729,7 +4729,9 @@ func BuildUpdateGoogleLocationsPayload(lfxV2CampaignServiceBriefsUpdateGoogleLoc
 			bearerToken = lfxV2CampaignServiceBriefsUpdateGoogleLocationsBearerToken
 		}
 	}
-	v := &lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload{}
+	v := &lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload{
+		ClearExcludedGeoTargets: body.ClearExcludedGeoTargets,
+	}
 	if body.GeoTargets != nil {
 		v.GeoTargets = make([]string, len(body.GeoTargets))
 		for i, val := range body.GeoTargets {
@@ -4742,6 +4744,12 @@ func BuildUpdateGoogleLocationsPayload(lfxV2CampaignServiceBriefsUpdateGoogleLoc
 		v.ExcludedGeoTargets = make([]string, len(body.ExcludedGeoTargets))
 		for i, val := range body.ExcludedGeoTargets {
 			v.ExcludedGeoTargets[i] = val
+		}
+	}
+	{
+		var zero bool
+		if v.ClearExcludedGeoTargets == zero {
+			v.ClearExcludedGeoTargets = false
 		}
 	}
 	v.ProjectID = projectID

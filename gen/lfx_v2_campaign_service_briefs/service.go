@@ -1948,16 +1948,17 @@ type Service interface {
 	GetGoogleLocations(context.Context, *GetGoogleLocationsPayload) (res *GoogleLocations, err error)
 	// Set a live Google Ads campaign's LOCATIONS (C18 / G30, #1060). geo_targets
 	// is the full new targeted list and excluded_geo_targets, when sent, the full
-	// new excluded list (leave it out to keep the current exclusions; send [] to
-	// clear them). Entries follow the create path (googleAdsConfig.geoTargets):
-	// ISO country codes from its map or numeric geo target constant ids, at most
-	// 500 per list, never one place both targeted and excluded. The current
-	// criteria are read, and what to remove and what to create are sent in ONE
-	// atomic campaignCriteria:mutate. Search, Display, Performance Max and Video
-	// only. Languages, radius targets and the presence setting are left as they
-	// are. A campaign already targeting exactly as asked is answered with no
-	// write; otherwise the locations are read again after the write and that read
-	// is returned. Nothing is persisted on the campaign row. **400** for a request
+	// new excluded list (leave it out to keep the current exclusions; send
+	// clear_excluded_geo_targets true, or [] over raw HTTP, to clear them).
+	// Entries follow the create path (googleAdsConfig.geoTargets): ISO country
+	// codes from its map or numeric geo target constant ids, at most 500 per list,
+	// never one place both targeted and excluded. The current criteria are read,
+	// and what to remove and what to create are sent in ONE atomic
+	// campaignCriteria:mutate. Search, Display, Performance Max and Video only.
+	// Languages, radius targets and the presence setting are left as they are. A
+	// campaign already targeting exactly as asked is answered with no write;
+	// otherwise the locations are read again after the write and that read is
+	// returned. Nothing is persisted on the campaign row. **400** for a request
 	// fault: an unknown country code or malformed id, a place both targeted and
 	// excluded, a change that would leave the campaign with no location (no
 	// targeted location and no radius target), Google's definite refusal, or while
@@ -7365,8 +7366,13 @@ type UpdateGoogleLocationsPayload struct {
 	// numeric geo target constant ids.
 	GeoTargets []string
 	// The full list of locations to exclude, in the same vocabulary. Leave it out
-	// (or send null) to keep the current exclusions; send [] to clear them.
+	// (or send null) to keep the current exclusions; to clear them send
+	// clear_excluded_geo_targets true (or [] over raw HTTP).
 	ExcludedGeoTargets []string
+	// True to remove every exclusion. Use it rather than an empty
+	// excluded_geo_targets from a generated client, which drops an empty list.
+	// Refused (400) together with a non-empty excluded_geo_targets.
+	ClearExcludedGeoTargets bool
 }
 
 // UpdateWizardSectionsPayload is the payload type of the

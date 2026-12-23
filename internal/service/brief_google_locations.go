@@ -130,8 +130,14 @@ func (s *BriefService) UpdateGoogleLocations(ctx context.Context, p *briefs.Upda
 	if err != nil {
 		return nil, err
 	}
-	// An absent excluded_geo_targets keeps the current exclusions; an empty one clears them.
-	change := model.GoogleLocationsChange{Targeted: p.GeoTargets, Excluded: p.ExcludedGeoTargets, KeepExcluded: p.ExcludedGeoTargets == nil}
+	// An absent excluded_geo_targets keeps the current exclusions; an empty one, or
+	// clear_excluded_geo_targets, clears them. The flag exists because a generated client drops an
+	// empty list (omitempty), so [] reaches the wire only from a raw HTTP caller.
+	if p.ClearExcludedGeoTargets && len(p.ExcludedGeoTargets) > 0 {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "send either excluded_geo_targets or clear_excluded_geo_targets, not both"}
+	}
+	change := model.GoogleLocationsChange{Targeted: p.GeoTargets, Excluded: p.ExcludedGeoTargets,
+		KeepExcluded: p.ExcludedGeoTargets == nil && !p.ClearExcludedGeoTargets}
 	existing, gerr := campaignRepo.GetCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID)
 	if gerr != nil {
 		return nil, mapBriefErr(gerr)

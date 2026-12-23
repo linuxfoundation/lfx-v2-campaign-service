@@ -474,8 +474,13 @@ type UpdateGoogleLocationsRequestBody struct {
 	// numeric geo target constant ids.
 	GeoTargets []string `form:"geo_targets,omitempty" json:"geo_targets,omitempty" xml:"geo_targets,omitempty"`
 	// The full list of locations to exclude, in the same vocabulary. Leave it out
-	// (or send null) to keep the current exclusions; send [] to clear them.
+	// (or send null) to keep the current exclusions; to clear them send
+	// clear_excluded_geo_targets true (or [] over raw HTTP).
 	ExcludedGeoTargets []string `form:"excluded_geo_targets,omitempty" json:"excluded_geo_targets,omitempty" xml:"excluded_geo_targets,omitempty"`
+	// True to remove every exclusion. Use it rather than an empty
+	// excluded_geo_targets from a generated client, which drops an empty list.
+	// Refused (400) together with a non-empty excluded_geo_targets.
+	ClearExcludedGeoTargets *bool `form:"clear_excluded_geo_targets,omitempty" json:"clear_excluded_geo_targets,omitempty" xml:"clear_excluded_geo_targets,omitempty"`
 }
 
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
@@ -21809,6 +21814,9 @@ func NewGetGoogleLocationsPayload(projectID string, briefID string, campaignID s
 // service update-google-locations endpoint payload.
 func NewUpdateGoogleLocationsPayload(body *UpdateGoogleLocationsRequestBody, projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload {
 	v := &lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload{}
+	if body.ClearExcludedGeoTargets != nil {
+		v.ClearExcludedGeoTargets = *body.ClearExcludedGeoTargets
+	}
 	v.GeoTargets = make([]string, len(body.GeoTargets))
 	for i, val := range body.GeoTargets {
 		v.GeoTargets[i] = val
@@ -21818,6 +21826,9 @@ func NewUpdateGoogleLocationsPayload(body *UpdateGoogleLocationsRequestBody, pro
 		for i, val := range body.ExcludedGeoTargets {
 			v.ExcludedGeoTargets[i] = val
 		}
+	}
+	if body.ClearExcludedGeoTargets == nil {
+		v.ClearExcludedGeoTargets = false
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID

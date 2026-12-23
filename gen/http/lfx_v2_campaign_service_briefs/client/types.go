@@ -474,8 +474,13 @@ type UpdateGoogleLocationsRequestBody struct {
 	// numeric geo target constant ids.
 	GeoTargets []string `form:"geo_targets" json:"geo_targets" xml:"geo_targets"`
 	// The full list of locations to exclude, in the same vocabulary. Leave it out
-	// (or send null) to keep the current exclusions; send [] to clear them.
+	// (or send null) to keep the current exclusions; to clear them send
+	// clear_excluded_geo_targets true (or [] over raw HTTP).
 	ExcludedGeoTargets []string `form:"excluded_geo_targets,omitempty" json:"excluded_geo_targets,omitempty" xml:"excluded_geo_targets,omitempty"`
+	// True to remove every exclusion. Use it rather than an empty
+	// excluded_geo_targets from a generated client, which drops an empty list.
+	// Refused (400) together with a non-empty excluded_geo_targets.
+	ClearExcludedGeoTargets bool `form:"clear_excluded_geo_targets" json:"clear_excluded_geo_targets" xml:"clear_excluded_geo_targets"`
 }
 
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
@@ -12604,7 +12609,9 @@ func NewToggleGoogleAdStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleGoog
 // payload of the "update-google-locations" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
 func NewUpdateGoogleLocationsRequestBody(p *lfxv2campaignservicebriefs.UpdateGoogleLocationsPayload) *UpdateGoogleLocationsRequestBody {
-	body := &UpdateGoogleLocationsRequestBody{}
+	body := &UpdateGoogleLocationsRequestBody{
+		ClearExcludedGeoTargets: p.ClearExcludedGeoTargets,
+	}
 	if p.GeoTargets != nil {
 		body.GeoTargets = make([]string, len(p.GeoTargets))
 		for i, val := range p.GeoTargets {
@@ -12617,6 +12624,12 @@ func NewUpdateGoogleLocationsRequestBody(p *lfxv2campaignservicebriefs.UpdateGoo
 		body.ExcludedGeoTargets = make([]string, len(p.ExcludedGeoTargets))
 		for i, val := range p.ExcludedGeoTargets {
 			body.ExcludedGeoTargets[i] = val
+		}
+	}
+	{
+		var zero bool
+		if body.ClearExcludedGeoTargets == zero {
+			body.ClearExcludedGeoTargets = false
 		}
 	}
 	return body

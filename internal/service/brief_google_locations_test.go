@@ -11,6 +11,8 @@ import (
 	"strings"
 	"testing"
 
+	briefsclient "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_briefs/client"
+	briefsserver "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_briefs/server"
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -132,5 +134,49 @@ func TestUpdateGoogleLocations_ClassifiesFailures(t *testing.T) {
 				t.Fatalf("err = %v (%s %q), want %s containing %q", err, got, msg, tc.wantType, tc.wantIn)
 			}
 		})
+	}
+}
+
+// The generated client drops an empty excluded_geo_targets (omitempty), so clearing goes through
+// clear_excluded_geo_targets. This sends each request through the generated client body and
+// server decoder, as the CLI and MCP tools do.
+func TestUpdateGoogleLocations_ClearingSurvivesTheGeneratedClient(t *testing.T) {
+	cases := []struct {
+		name     string
+		payload  briefs.UpdateGoogleLocationsPayload
+		wantKeep bool
+	}{
+		{"absent keeps", briefs.UpdateGoogleLocationsPayload{GeoTargets: []string{"US"}}, true},
+		{"empty list over the client keeps (dropped on the wire)", briefs.UpdateGoogleLocationsPayload{GeoTargets: []string{"US"}, ExcludedGeoTargets: []string{}}, true},
+		{"clear flag clears", briefs.UpdateGoogleLocationsPayload{GeoTargets: []string{"US"}, ClearExcludedGeoTargets: true}, false},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			wire, err := json.Marshal(briefsclient.NewUpdateGoogleLocationsRequestBody(&tc.payload))
+			if err != nil {
+				t.Fatal(err)
+			}
+			var body briefsserver.UpdateGoogleLocationsRequestBody
+			if err := json.Unmarshal(wire, &body); err != nil {
+				t.Fatal(err)
+			}
+			p := briefsserver.NewUpdateGoogleLocationsPayload(&body, "cncf", "b1", "c1", nil)
+			d := &googleLocationsDispatcher{state: &model.GoogleLocations{ChannelType: "SEARCH"}}
+			if _, err := keywordActionService(t, model.ProviderGoogleAds, d).UpdateGoogleLocations(context.Background(), p); err != nil {
+				t.Fatalf("UpdateGoogleLocations: %v", err)
+			}
+			if d.change.KeepExcluded != tc.wantKeep {
+				t.Fatalf("wire %s: KeepExcluded = %v, want %v", wire, d.change.KeepExcluded, tc.wantKeep)
+			}
+		})
+	}
+	// The flag with a non-empty list is a contradiction, refused before the dispatcher.
+	d := &googleLocationsDispatcher{}
+	_, err := keywordActionService(t, model.ProviderGoogleAds, d).UpdateGoogleLocations(context.Background(),
+		&briefs.UpdateGoogleLocationsPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", GeoTargets: []string{"US"},
+			ExcludedGeoTargets: []string{"FR"}, ClearExcludedGeoTargets: true})
+	var bad *briefs.BadRequestError
+	if !errors.As(err, &bad) || d.reached {
+		t.Fatalf("err = %v reached = %v, want 400 before the dispatcher", err, d.reached)
 	}
 }

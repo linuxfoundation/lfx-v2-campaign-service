@@ -64,7 +64,7 @@ func googleLocationsMethods() {
 	Method("update-google-locations", func() {
 		Description("Set a live Google Ads campaign's LOCATIONS (C18 / G30, #1060). geo_targets is the full new targeted " +
 			"list and excluded_geo_targets, when sent, the full new excluded list (leave it out to keep the current " +
-			"exclusions; send [] to clear them). Entries follow the create path (googleAdsConfig.geoTargets): ISO country " +
+			"exclusions; send clear_excluded_geo_targets true, or [] over raw HTTP, to clear them). Entries follow the create path (googleAdsConfig.geoTargets): ISO country " +
 			"codes from its map or numeric geo target constant ids, at most 500 per list, never one place both targeted " +
 			"and excluded. The current criteria are read, and what to remove and what to create are sent in ONE atomic " +
 			"campaignCriteria:mutate. Search, Display, Performance Max and Video only. Languages, radius targets and the " +
@@ -87,9 +87,13 @@ func googleLocationsMethods() {
 				MaxLength(500)
 				Example([]string{"US", "1014044"})
 			})
-			Attribute("excluded_geo_targets", ArrayOf(String, func() { MaxLength(32) }), "The full list of locations to exclude, in the same vocabulary. Leave it out (or send null) to keep the current exclusions; send [] to clear them.", func() {
+			Attribute("excluded_geo_targets", ArrayOf(String, func() { MaxLength(32) }), "The full list of locations to exclude, in the same vocabulary. Leave it out (or send null) to keep the current exclusions; to clear them send clear_excluded_geo_targets true (or [] over raw HTTP).", func() {
 				MaxLength(500)
 				Example([]string{"FR"})
+			})
+			Attribute("clear_excluded_geo_targets", Boolean, "True to remove every exclusion. Use it rather than an empty excluded_geo_targets from a generated client, which drops an empty list. Refused (400) together with a non-empty excluded_geo_targets.", func() {
+				Default(false)
+				Example(false)
 			})
 			Required("project_id", "brief_id", "campaign_id", "geo_targets")
 		})
