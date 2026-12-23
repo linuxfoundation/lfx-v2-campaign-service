@@ -19,7 +19,9 @@ the per-variant ad loop with ONE ad whose cards are the variants, in order.
 gate, a `leadFormId` alongside (`meta.CheckCarouselLeadForm`: the form is attached to a single
 creative's `link_data` only), and `meta.ValidateCarousel` — 2-10 variants, every card with an image (`imageUrl` or
 `imageAssetId`) and no `videoAssetId`, variant 1's `primaryText` required and every later card's
-empty or identical. `format` is type-checked with the other metaConfig strings. The client
+empty or identical. A variant's `linkUrl` (#1032) has its own gate, `META_CAROUSEL_CARD_LINKS_ENABLED`
+(default off), and `meta.CheckCardLinks` refuses one outside a carousel or one that breaks the
+registration URL's rules (absolute https, no credentials). `format` is type-checked with the other metaConfig strings. The client
 re-runs `NormalizeFormat`, `CheckCarouselLeadForm` and `ValidateCarousel` before any request; refusals wrap
 `domain.ErrCreateConfigInvalid` and are `domain.PreflightRefusal`s.
 
@@ -30,13 +32,16 @@ After the ad set, `createCarouselAd` uploads each stored card image through the 
 
 ```
 object_story_spec.link_data = {
-  link: <card 1 UTM link>, message: <variant 1 primaryText>,
+  link: <registration page, card 1 UTM>, message: <variant 1 primaryText>,
   child_attachments: [{link: <card N UTM link, utm_content=variant-N>, name: headline,
                        description?, picture | image_hash,
                        call_to_action: {type, value: {link}}}, ...]}
 ```
 
-and one ad (`<eventName> - Carousel Ad`, PAUSED). `multi_share_optimized` is not sent (Meta's
+Card N's link opens the registration page, or its own `linkUrl` (#1032), with the same UTM parameters
+either way; the button always uses the card's link, as Meta requires on Instagram.
+
+It then posts one ad (`<eventName> - Carousel Ad`, PAUSED). `multi_share_optimized` is not sent (Meta's
 default).
 
 ## Result and failures
@@ -51,4 +56,4 @@ a cancelled caller returns the partial.
 ## Not live-verified (blocker for the flag)
 
 The `child_attachments` payload as sent (per-card `call_to_action`, `picture` alongside
-`image_hash` cards in one carousel, card `description`) against a live ad account.
+`image_hash` cards in one carousel, card `description`, cards opening different pages) against a live ad account.

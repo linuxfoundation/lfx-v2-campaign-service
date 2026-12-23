@@ -61,6 +61,34 @@ func TestMeta_PreflightCreate_Format(t *testing.T) {
 	})
 }
 
+// TestMeta_PreflightCreate_CardLinks: a variant's linkUrl is a 400 naming its flag while that is off;
+// on, it needs a carousel and an https URL, and a wrong-typed one is refused on its type.
+func TestMeta_PreflightCreate_CardLinks(t *testing.T) {
+	cfg := func(format, link string) string {
+		return `{"metaConfig":{"format":"` + format + `","variants":[{"primaryText":"P","headline":"H","imageUrl":"https://cdn.example.org/k.png","linkUrl":` + link +
+			`},{"headline":"H2","imageUrl":"https://cdn.example.org/l.png"}]}}`
+	}
+	t.Setenv(constants.EnvMetaCarouselEnabled, "true")
+	t.Run("off", func(t *testing.T) {
+		t.Setenv(constants.EnvMetaCarouselCardLinksEnabled, "yes")
+		runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
+			{name: "blank", config: cfg("carousel", `" "`)},
+			{name: "link", config: cfg("carousel", `"https://events.example.org/schedule"`),
+				want: "metaConfig.variants[].linkUrl is disabled on this deployment (META_CAROUSEL_CARD_LINKS_ENABLED is not \"true\")"},
+			{name: "numeric", config: cfg("carousel", `7`), want: "metaConfig.variants[0].linkUrl must be a string"},
+		})
+	})
+	t.Run("on", func(t *testing.T) {
+		t.Setenv(constants.EnvMetaCarouselCardLinksEnabled, "true")
+		runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
+			{name: "link", config: cfg("carousel", `"https://events.example.org/schedule"`)},
+			{name: "single", config: cfg("single", `"https://events.example.org/schedule"`), want: "metaConfig.variants[0].linkUrl: only a carousel card takes its own link"},
+			{name: "http", config: cfg("carousel", `"http://events.example.org/schedule"`), want: "metaConfig.variants[0].linkUrl: must use HTTPS"},
+			{name: "unknown format", config: cfg("slideshow", `"https://events.example.org/schedule"`), want: `metaConfig.format: "slideshow" is not one of`},
+		})
+	})
+}
+
 // TestMeta_DispatchRefusesCarouselWhileFlagIsOff: a path that skipped the pre-check is refused
 // pre-create with the claim released, and Meta is never called.
 func TestMeta_DispatchRefusesCarouselWhileFlagIsOff(t *testing.T) {

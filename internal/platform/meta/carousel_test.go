@@ -139,6 +139,60 @@ func TestCreateCampaign_CarouselIsOneAdWithACardPerVariant(t *testing.T) {
 	}
 }
 
+// TestCreateCampaign_CarouselCardOpensItsOwnLink: a card's linkUrl replaces the registration page on
+// that card and its button only, keeps its own query and gains the card's UTM parameters; the ad's
+// link and the other cards keep the registration page.
+func TestCreateCampaign_CarouselCardOpensItsOwnLink(t *testing.T) {
+	cs := &carouselServer{t: t}
+	srv := httptest.NewServer(cs.handler())
+	defer srv.Close()
+	in := carouselInput()
+	in.Variants[0].LinkURL = " https://events.example.org/schedule?day=1 "
+	res, err := biddingClient(srv.URL, 100).CreateCampaign(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreateCampaign: %v", err)
+	}
+	cs.mu.Lock()
+	defer cs.mu.Unlock()
+	spec, _ := cs.creatives[0]["object_story_spec"].(map[string]any)
+	data, _ := spec["link_data"].(map[string]any)
+	cards, _ := data["child_attachments"].([]any)
+	if len(cards) != 3 {
+		t.Fatalf("link_data = %v, want 3 cards", data)
+	}
+	link := func(i int) string {
+		c, _ := cards[i].(map[string]any)
+		cta, _ := c["call_to_action"].(map[string]any)
+		value, _ := cta["value"].(map[string]any)
+		l, _ := c["link"].(string)
+		if value["link"] != l {
+			t.Errorf("card %d button link = %v, want the card's %q", i+1, value["link"], l)
+		}
+		return l
+	}
+	if l := link(0); !strings.HasPrefix(l, "https://events.example.org/schedule?") || !strings.Contains(l, "day=1") || !strings.Contains(l, "utm_content=variant-1") {
+		t.Errorf("card 1 link = %q, want its own page with its query and UTM parameters", l)
+	}
+	if l := link(1); l != buildUTMURL(in, 1) {
+		t.Errorf("card 2 link = %q, want the registration link %q", l, buildUTMURL(in, 1))
+	}
+	if data["link"] != buildUTMURL(in, 0) {
+		t.Errorf("ad link = %v, want the registration link", data["link"])
+	}
+	if steps := strings.Join(res.Steps, "\n"); strings.Contains(steps, "day=1") {
+		t.Errorf("a Step carries the card link's query: %s", steps)
+	}
+}
+
+// A Meta error may echo a card's link, so a link with a query withholds the text and one without is
+// redacted like an image URL.
+func TestScrubCarouselErr_CardLink(t *testing.T) {
+	err := errors.New("bad link https://events.example.org/s?token=SECRET")
+	if got := scrubCarouselErr(err, []AdVariant{{LinkURL: "https://events.example.org/s?token=SECRET"}}); strings.Contains(got, "SECRET") || !strings.Contains(got, "a card link carries credentials") {
+		t.Errorf("scrubbed = %q", got)
+	}
+}
+
 // TestCreateCampaign_CarouselFailuresAreDegradedNotRetried: a card image the upload refuses creates
 // no creative, and a creative Meta refuses creates no ad; either is a degraded success naming the
 // failure, with the campaign and ad set kept.
@@ -194,6 +248,12 @@ func TestCreateCampaign_CarouselRefusalsSendNothing(t *testing.T) {
 	noMessage.PrimaryText = ""
 	unresolved := card("u")
 	unresolved.ImageURL, unresolved.ImageAssetID = "", "a1"
+	ownLink := func(u string) []AdVariant {
+		c := card("a")
+		c.PrimaryText = first.PrimaryText // so the single format's own copy rule passes
+		c.LinkURL = u
+		return []AdVariant{first, c}
+	}
 	for _, tc := range []struct {
 		name, format string
 		variants     []AdVariant
@@ -208,6 +268,9 @@ func TestCreateCampaign_CarouselRefusalsSendNothing(t *testing.T) {
 		{"a second message", "carousel", []AdVariant{first, otherText}, "metaConfig.variants[1].primaryText: a carousel has one message", false},
 		{"no message", "carousel", []AdVariant{noMessage, card("a")}, "metaConfig.variants[0].primaryText", false},
 		{"lead form", "carousel", []AdVariant{first, card("a")}, "a carousel cannot be combined with leadFormId", true},
+		{"card link outside a carousel", "single", ownLink("https://events.example.org/schedule"), "metaConfig.variants[1].linkUrl: only a carousel card takes its own link", false},
+		{"card link over http", "carousel", ownLink("http://events.example.org/schedule"), "metaConfig.variants[1].linkUrl: must use HTTPS", false},
+		{"card link with credentials", "carousel", ownLink("https://me:pw@events.example.org/"), "metaConfig.variants[1].linkUrl: must not contain embedded credentials", false},
 		{"unresolved card asset", "carousel", []AdVariant{first, unresolved}, "metaConfig.variants[1].imageAssetId: the card image was not resolved to stored bytes", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

@@ -5255,14 +5255,22 @@ cards                           — 2-10 variants (else a synchronous 400). Each
                                   image — `imageUrl` (→ card `picture`) or `imageAssetId`
                                   (uploaded once per distinct image → card `image_hash`) — and
                                   carries no `videoAssetId`. Card fields: `headline` → `name`,
-                                  `description` → `description`, its own UTM-tagged registration
-                                  link (`utm_content=variant-N`) → `link`, and the ad's
-                                  `callToAction` button with that link.
+                                  `description` → `description`, its own UTM-tagged link
+                                  (`utm_content=variant-N`) → `link`, and the ad's
+                                  `callToAction` button with that link. The link opens the
+                                  registration page, or the card's own `linkUrl`.
+linkUrl?: string                — OPTIONAL per card (#1032): an absolute https URL without
+                                  credentials, the page this card opens instead of the
+                                  registration page, with the same UTM parameters. A bad URL, or
+                                  a linkUrl on any other format, is a synchronous 400. Refused
+                                  with a 400 unless META_CAROUSEL_CARD_LINKS_ENABLED is exactly
+                                  "true". The config snapshot keeps it without its query.
 message                         — variant 1's `primaryText` (required) is the ad's one
                                   `link_data.message`; every later card's `primaryText` must be
                                   empty or identical (nothing is silently dropped) — else a 400.
-link                            — `link_data.link` (the end card and message destination) is card
-                                  1's UTM link. Meta's card ordering default is left as is.
+link                            — `link_data.link` (the end card and message destination) is the
+                                  registration page with card 1's UTM parameters, whatever card
+                                  1 opens. Meta's card ordering default is left as is.
 leadFormId                      — not allowed with a carousel (a synchronous 400): the form is
                                   attached to a single creative's call to action only.
 ```
