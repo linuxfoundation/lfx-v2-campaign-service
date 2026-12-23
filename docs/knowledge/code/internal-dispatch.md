@@ -6830,4 +6830,6 @@ the write: the stored id; an adopted row is `ErrLinkedInArchiveUnwritable`; prov
 `GetCampaignSettings` must report the connection's account, and `linkedin.DecideArchive` decides:
 ACTIVE is `ErrLinkedInArchiveActive`, terminal or no status `ErrLinkedInArchiveUnwritable`, ARCHIVED
 already is ALREADY_IN_STATE with nothing sent. `ArchiveCampaign` sends the one write: nil is APPLIED,
-unconfirmed an `unconfirmedToggleError`, a 400/422 `ErrLinkedInArchiveRefused`.
+unconfirmed an `unconfirmedToggleError`, a 400/422 `ErrLinkedInArchiveRefused`. `ToggleStatus`
+ACTIVATE on a row recording `linkedInArchivedAt` reads the campaign first and refuses one LinkedIn
+still reports ARCHIVED (`ErrLinkedInArchivedActivate`, 409): resuming would un-archive it.

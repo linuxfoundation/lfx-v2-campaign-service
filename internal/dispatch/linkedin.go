@@ -1558,6 +1558,23 @@ func (d *LinkedInDispatcher) ToggleStatus(ctx context.Context, projectID string,
 	// An ADOPTED row (only ever PAUSE here — ACTIVATE was refused above) addresses the campaign
 	// ALONE, as the siblings do: its creatives are not this service's, and pausing them too would
 	// leave each to be re-activated by hand when the campaign is un-paused in Campaign Manager.
+	// A campaign archived through archive-linkedin-campaign (cs#1040) is not resumed here: ACTIVE on
+	// an ARCHIVED campaign un-archives it, which must be a deliberate step in Campaign Manager. The
+	// record alone does not refuse (the campaign may have been un-archived there since); LinkedIn is
+	// read, and a failed read changes nothing.
+	if liStatus == linkedin.StatusActive && model.LinkedInArchivedAt(campaign.Result) != "" {
+		current, rerr := client.GetCampaignSettings(ctx, campaign.PlatformCampaignID)
+		if rerr != nil {
+			rerr = fmt.Errorf("toggle linkedin campaign status: read the archived campaign: %w (nothing was changed)", rerr)
+			if linkedinConnectionDefect(rerr) {
+				return res.systemScoped(linkedinExpiry(rerr))
+			}
+			return rerr
+		}
+		if current != nil && current.Status != nil && *current.Status == linkedin.StatusArchived {
+			return fmt.Errorf("toggle linkedin campaign status: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrLinkedInArchivedActivate)
+		}
+	}
 	update := client.UpdateCampaignAndCreativesStatus
 	if linkedInAdopted(campaign) {
 		update = client.UpdateCampaignStatus

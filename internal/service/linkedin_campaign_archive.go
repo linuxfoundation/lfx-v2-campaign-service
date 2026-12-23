@@ -164,7 +164,10 @@ func (s *BriefService) ArchiveLinkedinCampaign(ctx context.Context, p *briefs.Ar
 		curVersion, archivedAt = saved.Version, now.Format(time.RFC3339)
 	} else if _, verr := campaignRepo.VerifyClaimedVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version, lockToken); verr != nil {
 		slog.ErrorContext(ctx, "linkedin campaign already archived, but the campaign row could not be verified at the claimed version", append(logFields, "error", verr)...)
-		return nil, &briefs.ConflictError{Code: "409", Message: "the campaign is archived on LinkedIn, but this campaign was modified meanwhile; read it for a fresh ETag"}
+		if errors.Is(verr, domain.ErrPreconditionFailed) || errors.Is(verr, domain.ErrNotFound) {
+			return nil, &briefs.ConflictError{Code: "409", Message: "the campaign is archived on LinkedIn, but this campaign was modified meanwhile; read it for a fresh ETag"}
+		}
+		return nil, &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign is archived on LinkedIn, but verifying the campaign failed; read it for a fresh ETag and repeat the call (LinkedIn is not written again)"}
 	}
 	slog.InfoContext(ctx, "linkedin campaign archived", append(logFields, "outcome", res.Outcome, "previous_status", res.PreviousStatus)...)
 	return &briefs.LinkedinCampaignArchive{
@@ -194,6 +197,12 @@ func (s *BriefService) classifyLinkedInArchiveError(ctx context.Context, project
 		return &briefs.ConflictError{Code: "409", Message: "LinkedIn refused to archive the campaign; check it in Campaign Manager" + nothing}
 	case errors.Is(aerr, domain.ErrPlatformCampaignAbsent):
 		return &briefs.ConflictError{Code: "409", Message: "LinkedIn reports no such campaign under the connection's ad account" + nothing}
+	case errors.Is(aerr, domain.ErrStoredPlatformIDInvalid):
+		return &briefs.ConflictError{Code: "409", Message: "the campaign's stored LinkedIn campaign id is not valid, so it cannot be archived from here; archive it in Campaign Manager" + nothing}
+	case errors.Is(aerr, ErrCampaignNotProvisioned):
+		return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned, so there is nothing to archive" + nothing}
+	case errors.Is(aerr, domain.ErrConnectionAbsent):
+		return &briefs.NotFoundError{Code: "404", Message: "this project has no LinkedIn connection; connect LinkedIn before archiving its campaigns"}
 	}
 	mapped := s.classifyLinkedInCreativeError(ctx, linkedInCreativeLeverNoun, projectID, briefID, campaignID, platform, aerr)
 	var unav *briefs.ConnServiceUnavailableError

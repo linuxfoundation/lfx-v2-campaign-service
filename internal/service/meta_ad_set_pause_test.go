@@ -687,6 +687,8 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		// The LinkedIn sibling (cs#982), mapped by the same toggle.
 		"linkedin held creative active": {fmt.Errorf("verify: %w", domain.ErrLinkedInHeldCreativeActive), 409, "a creative of this campaign is recorded as deliberately paused, but LinkedIn reports it ACTIVE"},
 		"linkedin every creative held":  {fmt.Errorf("verify: %w", domain.ErrLinkedInAllCreativesHeld), 409, "every creative of this campaign is deliberately paused"},
+		// A LinkedIn campaign archived through archive-linkedin-campaign (cs#1040).
+		"linkedin archived": {fmt.Errorf("toggle: %w", domain.ErrLinkedInArchivedActivate), 409, "LinkedIn still reports it ARCHIVED"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			row := heldRow(t)

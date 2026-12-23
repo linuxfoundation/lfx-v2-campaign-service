@@ -1566,10 +1566,12 @@ type Service interface {
 	// linkedInArchivedAt and the ETag changes; the row's status is unchanged. If
 	// that row write fails the answer is 409 or 503 saying the campaign IS
 	// archived on LinkedIn; repeating the call records it without writing LinkedIn
-	// again. No LinkedIn connection is 404; an unusable connection or one with no
-	// ad account is 409; a problem with the LF system connection,
-	// stored-credential decryption or this service itself is 500. Any platform but
-	// LinkedIn is 400.
+	// again. Afterwards, toggle-campaign-status ACTIVE on the campaign reads
+	// LinkedIn first and is 409 while it is still ARCHIVED (resuming would
+	// un-archive it): un-archive it in Campaign Manager first. No LinkedIn
+	// connection is 404; an unusable connection or one with no ad account is 409;
+	// a problem with the LF system connection, stored-credential decryption or
+	// this service itself is 500. Any platform but LinkedIn is 400.
 	ArchiveLinkedinCampaign(context.Context, *ArchiveLinkedinCampaignPayload) (res *LinkedinCampaignArchive, err error)
 	// Change the creative of ONE ad of a Reddit campaign (cs#945): author a NEW
 	// promoted post the way the create authors an image post (always an IMAGE

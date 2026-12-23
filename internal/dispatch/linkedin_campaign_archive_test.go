@@ -27,7 +27,9 @@ type liArchiveAPI struct {
 	mu          sync.Mutex
 	campaign    string
 	writeStatus int
+	readStatus  int // the campaign read's answer, 0: 200
 	writes      []string
+	reads       int
 }
 
 func (a *liArchiveAPI) dispatcher(t *testing.T) *LinkedInDispatcher {
@@ -39,6 +41,11 @@ func (a *liArchiveAPI) dispatcher(t *testing.T) *LinkedInDispatcher {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, liCampaignPath):
+			a.reads++
+			if a.readStatus != 0 {
+				w.WriteHeader(a.readStatus)
+				return
+			}
 			_, _ = io.WriteString(w, a.campaign)
 		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, liCampaignPath):
 			a.writes = append(a.writes, string(body))
@@ -114,22 +121,58 @@ func TestArchiveLinkedInCampaign_Outcomes(t *testing.T) {
 }
 
 func TestArchiveLinkedInCampaign_RefusesBeforeAnyRead(t *testing.T) {
-	for name, mut := range map[string]func(*model.Campaign){
-		"adopted":       func(c *model.Campaign) { c.Result = json.RawMessage(`{"accountId":"123456789","adopted":true}`) },
-		"bad stored id": func(c *model.Campaign) { c.PlatformCampaignID = "abc" },
+	for name, tc := range map[string]struct {
+		mut  func(*model.Campaign)
+		want error
+	}{
+		"adopted": {mut: func(c *model.Campaign) { c.Result = json.RawMessage(`{"accountId":"123456789","adopted":true}`) },
+			want: domain.ErrLinkedInArchiveUnwritable},
+		"bad stored id": {mut: func(c *model.Campaign) { c.PlatformCampaignID = "abc" }, want: domain.ErrStoredPlatformIDInvalid},
 	} {
 		t.Run(name, func(t *testing.T) {
 			api := &liArchiveAPI{campaign: liCampaignJSON(liStatus("PAUSED"))}
 			row := liRow()
-			mut(row)
-			if _, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, row); err == nil {
-				t.Fatal("want a refusal")
+			tc.mut(row)
+			_, err := api.dispatcher(t).ArchiveLinkedInCampaign(context.Background(), "proj", model.ProviderLinkedInAds, row)
+			if !errors.Is(err, tc.want) {
+				t.Fatalf("err = %v, want %v", err, tc.want)
 			}
-			if w := api.sent(); len(w) != 0 {
-				t.Fatalf("writes = %q, want none", w)
+			api.mu.Lock()
+			reads := api.reads
+			api.mu.Unlock()
+			if w := api.sent(); len(w) != 0 || reads != 0 {
+				t.Fatalf("writes = %q, reads = %d; want none", w, reads)
 			}
 		})
 	}
+}
+
+// A campaign resume on a row that records the archive reads LinkedIn first: still ARCHIVED is
+// ErrLinkedInArchivedActivate and a failed read is an error, both with nothing written.
+func TestToggleStatus_ArchivedCampaignIsNotResumed(t *testing.T) {
+	archived := func() *model.Campaign {
+		row := liRow()
+		res, err := model.WithLinkedInArchivedAt(row.Result, liScheduleNow())
+		if err != nil {
+			t.Fatal(err)
+		}
+		row.Result = res
+		return row
+	}
+	t.Run("still archived", func(t *testing.T) {
+		api := &liArchiveAPI{campaign: liCampaignJSON(liStatus("ARCHIVED"))}
+		err := api.dispatcher(t).ToggleStatus(context.Background(), "proj", model.ProviderLinkedInAds, archived(), model.CampaignRunActive)
+		if !errors.Is(err, domain.ErrLinkedInArchivedActivate) || len(api.sent()) != 0 {
+			t.Fatalf("err = %v, writes %q; want ErrLinkedInArchivedActivate and nothing sent", err, api.sent())
+		}
+	})
+	t.Run("read fails", func(t *testing.T) {
+		api := &liArchiveAPI{campaign: liCampaignJSON(), readStatus: http.StatusBadGateway}
+		err := api.dispatcher(t).ToggleStatus(context.Background(), "proj", model.ProviderLinkedInAds, archived(), model.CampaignRunActive)
+		if err == nil || len(api.sent()) != 0 {
+			t.Fatalf("err = %v, writes %q; want an error and nothing sent", err, api.sent())
+		}
+	})
 }
 
 func TestArchiveLinkedInCampaign_OtherAccountIsRefused(t *testing.T) {

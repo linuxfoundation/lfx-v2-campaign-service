@@ -122,13 +122,15 @@ func TestArchiveLinkedinCampaign_Answers(t *testing.T) {
 		want     string
 		cooldown int
 	}{
-		"active":      {err: domain.ErrLinkedInArchiveActive, code: 409, want: "pause it first"},
-		"unwritable":  {err: domain.ErrLinkedInArchiveUnwritable, code: 409, want: "cannot be archived here"},
-		"refused":     {err: domain.ErrLinkedInArchiveRefused, code: 409, want: "LinkedIn refused"},
-		"absent":      {err: domain.ErrPlatformCampaignAbsent, code: 409, want: "no such campaign"},
-		"unconfirmed": {err: adSetUnconfirmedErr{msg: "linkedin 502"}, code: 503, want: "UNCONFIRMED", cooldown: 1},
-		"upstream":    {err: context.DeadlineExceeded, code: 503, want: "nothing was changed"},
-		"connection":  {err: errors.Join(domain.ErrNotFound, domain.ErrConnectionAbsent), code: 404},
+		"active":          {err: domain.ErrLinkedInArchiveActive, code: 409, want: "pause it first"},
+		"unwritable":      {err: domain.ErrLinkedInArchiveUnwritable, code: 409, want: "cannot be archived here"},
+		"refused":         {err: domain.ErrLinkedInArchiveRefused, code: 409, want: "LinkedIn refused"},
+		"absent":          {err: domain.ErrPlatformCampaignAbsent, code: 409, want: "no such campaign"},
+		"unconfirmed":     {err: adSetUnconfirmedErr{msg: "linkedin 502"}, code: 503, want: "UNCONFIRMED", cooldown: 1},
+		"upstream":        {err: context.DeadlineExceeded, code: 503, want: "nothing was changed"},
+		"connection":      {err: errors.Join(domain.ErrNotFound, domain.ErrConnectionAbsent), code: 404, want: "before archiving"},
+		"bad stored id":   {err: domain.ErrStoredPlatformIDInvalid, code: 409, want: "cannot be archived from here"},
+		"not provisioned": {err: ErrCampaignNotProvisioned, code: 409, want: "nothing to archive"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s, repo := adSetService(liCreativeRow(), model.ProviderLinkedInAds, &liArchiveDispatcher{err: tc.err})
@@ -160,6 +162,36 @@ func TestArchiveLinkedinCampaign_RowWriteFailureSaysItIsArchived(t *testing.T) {
 			_, err := s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
 			if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), "IS archived on LinkedIn") {
 				t.Fatalf("%T %q, want %d saying it IS archived", err, errMessage(err), tc.code)
+			}
+		})
+	}
+}
+
+// ALREADY_IN_STATE on a row that records the archive writes nothing but verifies the claim: a row
+// modified meanwhile is 409, a failed check is 503, never the other's message.
+func TestArchiveLinkedinCampaign_VerifyFailureIsClassified(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsCampaignArchiveEnabled, "true")
+	for name, tc := range map[string]struct {
+		err  error
+		code int
+		want string
+	}{
+		"modified meanwhile": {err: domain.ErrPreconditionFailed, code: 409, want: "modified meanwhile"},
+		"store failure":      {err: errors.New("db down"), code: 503, want: "verifying the campaign failed"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			row := liCreativeRow()
+			res, err := model.WithLinkedInArchivedAt(row.Result, time.Date(2026, 12, 1, 0, 0, 0, 0, time.UTC))
+			if err != nil {
+				t.Fatal(err)
+			}
+			row.Result = res
+			s, repo := adSetService(row, model.ProviderLinkedInAds,
+				&liArchiveDispatcher{res: &model.LinkedInCampaignArchiveResult{PreviousStatus: "ARCHIVED", Outcome: model.MetaAdSetAlreadyInState}})
+			repo.verifyErr = tc.err
+			_, err = s.ArchiveLinkedinCampaign(context.Background(), liArchivePayload())
+			if !isStatus(err, tc.code) || !strings.Contains(errMessage(err), tc.want) {
+				t.Fatalf("%T %q, want %d containing %q", err, errMessage(err), tc.code, tc.want)
 			}
 		})
 	}

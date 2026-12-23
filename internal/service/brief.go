@@ -1884,6 +1884,9 @@ func (s *BriefService) toggleCampaignStatus(ctx context.Context, p *briefs.Toggl
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 				"platform", existing.Platform, "error", terr)
 			return nil, &briefs.ConflictError{Code: "409", Message: "an ad of this campaign is recorded as deliberately paused, but Meta reports it ACTIVE, so resuming the campaign would let it serve; nothing was changed — pause the ad (or resume it to clear the record) through the ad status endpoint, then resume the campaign"}
+		case errors.Is(terr, domain.ErrLinkedInArchivedActivate):
+			// cs#1040: decided by a read before any write, so nothing changed.
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign was archived and LinkedIn still reports it ARCHIVED; resuming it would un-archive it and restart delivery, so nothing was changed — un-archive it in LinkedIn Campaign Manager first if that is intended, then resume it"}
 		case errors.Is(terr, domain.ErrLinkedInHeldCreativeActive), errors.Is(terr, domain.ErrLinkedInAllCreativesHeld):
 			// The LinkedIn sibling (cs#982): a creative held as deliberately paused through
 			// toggle-linkedin-creative-status. Decided by reads before any write, so nothing changed.
