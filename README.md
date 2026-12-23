@@ -1203,6 +1203,14 @@ openssl rand -base64 32
   budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_NEGATIVE_KEYWORDS_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `userInterests`, `lifeEvents` and `detailedDemographics` in
+  `demandGenDemographics` and `demandGenAdGroups[].demographics` (C28, #974),
+  sent in the demographic Audience's `audienceSegments` dimension. Only the
+  exact value `true` enables it; anything else refuses them before the budget.
+  The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to target ROAS on Demand Gen (C8, #1002): `biddingStrategy`
   `target-roas`, or a `targetRoas` under `maximize-conversion-value`, at create
@@ -1210,6 +1218,15 @@ openssl rand -base64 32
   strategy. Only the exact value `true` enables it; anything else keeps Demand
   Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `biddingStrategy: "target-impression-share"` on a Search
+  create (C27, #1093), with its required `impressionShareLocation`,
+  `impressionSharePercent` and `maxCpcBidLimit`, sent as
+  `targetImpressionShare`. Only the exact value `true` enables it; anything else
+  refuses the strategy before the budget. The live bid strategy change does not
+  offer it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)

@@ -3006,7 +3006,15 @@ demandGenDemographics?:         — OPTIONAL, DEMAND GEN ONLY (#498). Demographi
                                   nobody").
                                   `audienceSegments` are EXISTING user lists,
                                   `customers/<this account>/userLists/<id>`, at most 20, put in the
-                                  same Audience. `customAudiences` (#516) are EXISTING custom
+                                  same Audience. C28 (#974), behind
+                                  GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED (off: refused before the
+                                  budget; not yet probed): `userInterests`
+                                  (`customers/<this account>/userInterests/<id>`), `lifeEvents`
+                                  (`.../lifeEvents/<id>`) and `detailedDemographics`
+                                  (`.../detailedDemographics/<id>`), Google-defined segments put in
+                                  the same dimension after the custom audiences; not marketing-ops
+                                  gated; at most 20 segments of every kind together when any is set.
+                                  `customAudiences` (#516) are EXISTING custom
                                   audiences, `customers/<this account>/customAudiences/<id>`, at
                                   most 20, deduped, put in the SAME `audienceSegments` dimension
                                   after the user lists (`{customAudience: {customAudience}}`), as
@@ -3433,6 +3441,7 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                     target-cpa                 ..., at a target cost per conversion
                                     maximize-conversion-value  most conversion VALUE the budget allows
                                     target-roas                ..., at a target return on ad spend
+                                    target-impression-share    show in a page location (Search, flag; C27)
 
                                   `target-cpa`/`target-roas` are the UI's names for
                                   `maximize-conversions`/`maximize-conversion-value` WITH a target
@@ -3513,6 +3522,14 @@ targetRoas?: number             — OPTIONAL target return on ad spend. A RATIO,
                                   400% is commonly mis-typed. Refusing it would refuse a target Google
                                   accepts, so the ratio spelling is documented here and named in the
                                   out-of-range error rather than guessed at.
+impressionShareLocation?: string — C27 (#1093), Search only, behind
+impressionSharePercent?: number    GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED (off: the strategy is
+maxCpcBidLimit?: number            refused before the budget; not yet probed). All three REQUIRED with
+                                  `biddingStrategy: "target-impression-share"`, refused with any other:
+                                  location `anywhere-on-page` | `top-of-page` | `absolute-top-of-page`;
+                                  percent 1..100 of auctions; limit the CPC ceiling in account
+                                  currency (cpcBid bounds). Sent as `targetImpressionShare`. A
+                                  `cpcBid` is refused with it. Not offered on update-google-bid-strategy.
 conversionActions?: string[]    — OPTIONAL the conversion actions THIS campaign optimizes toward,
                                   overriding the account-level conversion goals. Each entry is either a
                                   bare numeric id (`987654321`) or the full resource name

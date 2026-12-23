@@ -2832,6 +2832,13 @@ sorted (`validateDemographicCustomAudiences` refuses a user list, Audience, lega
 audience in `AudienceSegments` is refused toward `CustomAudiences`). A user-list-only plan
 sends the bytes it sent before #516, so its name hash and retry reuse are unchanged, and the
 reuse comparison keys segments by either arm's resource name.
+C28 (#974) adds `UserInterests`, `LifeEvents` and `DetailedDemographics`
+(`validateDemographicGoogleSegments`, `demographicGoogleSegmentKinds`), behind
+`CampaignInput.DemandGenAudienceSegments` (`GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED`): each a
+canonical name on this account, deduped and sorted, appended after the custom audiences as the
+`userInterest`, `lifeEvent` and `detailedDemographic` arms, with a 20-segment cap over every kind
+only when one is present, so earlier plans keep their bytes and name hash. `segmentKey` keys the
+new arms too. Not probed; the probe is on #974.
 `validateDemandGenDemographics` runs in `preflightCampaignKind` and builds an `audienceCreate`:
 one `AudienceDimension` per non-empty list, values in enum order, `UNDETERMINED` as the
 dimension's `includeUndetermined` (Google refuses it as a value, `INVALID_ENUM_VALUE`, and
@@ -4931,6 +4938,15 @@ client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DAT
 `CANNOT_SET_DATE_TO_PAST`. Not probed live; the dispatcher's gate is off by default.
 
 ## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
+
+**Search target impression share (C27, #1093).** `GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED`,
+passed as `CampaignInput.TargetImpressionShare`, adds `target-impression-share` to a Search
+create's set (`searchBiddingStrategiesWithImpressionShare`; `knownBiddingStrategies` is built from
+it). `validateImpressionShare` requires `ImpressionShareLocation`, `ImpressionSharePercent` (1..100,
+sent as `locationFractionMicros`, 65 is 650,000) and `MaxCPCBidLimit` (under `validateCPCBid`,
+sent as `cpcBidCeilingMicros`), and refuses them under any other strategy. `biddingStrategiesFor`
+keeps `searchBiddingStrategies`, so `PlanBidStrategyChange` refuses it as not offered. Not
+probed; the probe is on #1093.
 
 **Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
 as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and

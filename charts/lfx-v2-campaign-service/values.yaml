@@ -1406,6 +1406,24 @@ app:
     GOOGLE_ADS_DG_TARGET_ROAS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to user interests, life events and detailed
+    # demographics in a Demand Gen demographic Audience (C28, #974):
+    # demandGenDemographics / demandGenAdGroups[].demographics userInterests,
+    # lifeEvents and detailedDemographics. Off until a validateOnly probe
+    # accepts them; while off they are refused before anything upstream
+    # exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to target impression share on a Search create
+    # (C27, #1093): googleAdsConfig.biddingStrategy "target-impression-share"
+    # with its REQUIRED impressionShareLocation, impressionSharePercent and
+    # maxCpcBidLimit, sent as campaign.targetImpressionShare. Off until a
+    # validateOnly probe accepts it; while off the strategy is refused before
+    # anything upstream exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to affinity, in-market and custom segments on Search (C26,
     # #1091): userInterests and customAudiences resource names in googleAdsConfig.audienceSegments
     # and adGroups[].audienceSegments, observed on the ad group like user lists. Off until a
