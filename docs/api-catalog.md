@@ -5155,7 +5155,8 @@ specialAdCategories?: string[]  — OPTIONAL special ad category (#1029) → the
                                   supported) and any other value are a synchronous 400. Meta
                                   restricts a category's targeting, so these are a 400 beside
                                   it: an ageMin other than 18 or ageMax other than 65, one
-                                  gender, interests, behaviors, workPositions, cities, zips,
+                                  gender, interests, behaviors, workPositions, cities without a
+                                  cityRadius of at least 15 miles or 25 kilometers, zips,
                                   excludedRegions, excludedCities, or advantageAudience true.
                                   The rules apply in every country. A
                                   lookalike, or another audience Meta reports as not eligible
@@ -5166,7 +5167,7 @@ specialAdCategories?: string[]  — OPTIONAL special ad category (#1029) → the
                                   Refused with a 400 unless META_SPECIAL_AD_CATEGORIES_ENABLED
                                   is exactly "true". null/absent/empty → no category, as before.
 specialAdCategoryCountries?:    — OPTIONAL ISO alpha-2 codes → `special_ad_category_country`
-  string[]                        (#1029). Omitted, the targeted countries (a region's country
+  string[]                        (#1029). Omitted, the targeted countries (a region's or city's country
                                   included). A code that is not a country, or countries without
                                   a category, is a synchronous 400; a list that leaves out a
                                   targeted country fails the job before anything is created.
@@ -5250,7 +5251,9 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   META_AUDIENCE_TARGETING_ENABLED to exactly "true" (not yet
                                   live-verified); a block that sets only keys with their own
                                   flag (locales, devicePlatforms, interests, regions, cities,
-                                  behaviors, workPositions, userOs) needs only that flag. null/absent → targeting
+                                  behaviors, workPositions, userOs, zips, excludedRegions,
+                                  excludedCities, cityRadius) needs only those keys' flags.
+                                  null/absent → targeting
                                   unchanged. Keys:
   ageMin?, ageMax?: integer      — 18–65 each, ageMin ≤ ageMax → `age_min` / `age_max`. null or
                                   absent is Meta's default; an explicit 0 is out of range (400).
@@ -5330,6 +5333,17 @@ targeting?: object              — OPTIONAL audience targeting on the ad set (#
                                   the create: update-campaign-targeting refuses new locations
                                   on an ad set that targets postal codes or excludes places, and
                                   otherwise leaves these lists as they are.
+  cityRadius?: {distance: integer, unit: "mile" | "kilometer"} — how far around EVERY city in
+                                  `cities` the ad set reaches (#1048) → each
+                                  `geo_locations.cities` entry's `radius` / `distance_unit`. 10 to
+                                  50 miles or 17 to 80 kilometers; a 400 outside that, without a
+                                  city, or unless META_LOCATION_OPTIONS_ENABLED is exactly
+                                  "true". Absent → Meta's own default radius.
+                                  update-campaign-targeting keeps the radius of a city that
+                                  stays; a city it adds gets Meta's default, and the recorded
+                                  config then drops cityRadius. The country rules (sanctions,
+                                  DSA, special ad category countries) look at the city's own
+                                  country, not at one its radius reaches into.
   behaviors?, workPositions?: string[] — numeric Meta detailed-targeting ids (the Targeting
                                   Search `adTargetingCategory` class `behaviors` and the
                                   `adworkposition` type), each list

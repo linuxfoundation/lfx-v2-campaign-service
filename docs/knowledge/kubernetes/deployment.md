@@ -242,7 +242,8 @@ rules as `META_LOCALE_TARGETING_ENABLED`.
 
 `META_LOCATION_OPTIONS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1039), for
 `metaConfig.targeting.zips` (postal codes added to the targeting), `excludedRegions` and
-`excludedCities` (places left out of it), each looked up before anything is created.
+`excludedCities` (places left out of it), each looked up before anything is created, and `cityRadius`
+(#1048, the distance around every targeted city).
 
 `META_BEHAVIOR_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.behaviors` and `targeting.workPositions` (detailed targeting ids, validated

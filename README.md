@@ -1153,7 +1153,9 @@ openssl rand -base64 32
 - `META_LOCATION_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.zips`, `targeting.excludedRegions`
   and `targeting.excludedCities` (#1039): postal codes added to the ad set's
-  targeting, and regions or cities left out of it. Every key is looked up
+  targeting, and regions or cities left out of it. It also covers
+  `targeting.cityRadius` (#1048), the distance around every targeted city.
+  Every key is looked up
   before anything is created, and an excluded place must lie inside a targeted
   one. Same rules as `META_LOCALE_TARGETING_ENABLED`. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.

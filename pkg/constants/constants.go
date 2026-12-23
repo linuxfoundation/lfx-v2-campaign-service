@@ -1205,7 +1205,8 @@ const (
 
 	// EnvMetaLocationOptionsEnabled opts a deployment IN to metaConfig.targeting.zips (Meta postal
 	// code keys added to the targeting), excludedRegions and excludedCities (places left out of it),
-	// all looked up before anything is created (#1039). Same rules as EnvMetaRegionTargetingEnabled.
+	// all looked up before anything is created (#1039), and to cityRadius, the distance around every
+	// targeted city (#1048). Same rules as EnvMetaRegionTargetingEnabled.
 	EnvMetaLocationOptionsEnabled = "META_LOCATION_OPTIONS_ENABLED"
 
 	// EnvMetaAdScheduleEnabled opts a deployment IN to metaConfig.adSchedule (#550, gap 16): days
