@@ -605,9 +605,16 @@ func (s *ConnectionService) MonitorGoogleAdsAccount(ctx context.Context, p *conn
 			return buildAccountMonitor("", p.Days, nil, nil, "", nil), nil
 		}
 	}
+	now := time.Now()
 	return s.monitorAccount(ctx, p.ProjectID, accountID, p.Days, accountWide, model.ProviderGoogleAds, googleAdsMonitorDiscovery,
 		func(read *model.AccountMonitorRead) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
-			return rules.EvaluateGoogleMonitor(read.Rows, p.Days, time.Now(), read.Currency)
+			// Pace over the window the read queried (#789): its last day, when the read reports
+			// it, rebuilds that exact window, so a read crossing UTC midnight paces the days it read.
+			at := now
+			if read.Window != nil {
+				at = read.Window.End
+			}
+			return rules.EvaluateGoogleMonitor(read.Rows, p.Days, at, read.Currency)
 		})
 }
 

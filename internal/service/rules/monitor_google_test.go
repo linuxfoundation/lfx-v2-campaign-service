@@ -308,16 +308,20 @@ func TestGoogleActionItems_NoAmountIsCalledDollars(t *testing.T) {
 	}
 }
 
-// A campaign paused since create, with no delivery in the window (#744), is not failing to spend
-// and raises nothing (#789): its pacing reads unknown, with no paused item and no pacing item.
+// A campaign paused since create, with no delivery in the window (#744), is not failing to spend,
+// and no paused campaign raises anything (#789): its pacing reads unknown, with no paused item and no pacing item.
 // The 15 Dec prod read raised a MED "Campaign is paused" on every campaign LFX created paused.
 func TestEvaluateGoogleMonitor_PausedUnservedCampaign(t *testing.T) {
 	for _, status := range []string{"PAUSED", "paused"} {
 		rows, items := EvaluateGoogleMonitor([]model.AccountCampaignMetrics{{
 			PlatformCampaignID: "24624422089", Name: "Events | KubeCon", Status: status, IsSearchChannel: true, BudgetDay: 59.88,
+		}, {
+			// Delivered before the pause, badly: still nothing to act on while it is paused.
+			PlatformCampaignID: "24590518220", Name: "Events | DG", Status: status, BudgetDay: 40, Spend: 120,
+			Impressions: 50000, Clicks: 30, Ctr: 0.06, Conversions: new(float64),
 		}}, 30, googleTestNow, "USD")
-		if len(rows) != 1 || !rows[0].Metrics.PacingUnknown || rows[0].PacingPct != 0 {
-			t.Fatalf("%s: rows = %+v, want the one campaign with pacing unknown", status, rows)
+		if len(rows) != 2 || !rows[0].Metrics.PacingUnknown || rows[0].PacingPct != 0 || !rows[1].Metrics.PacingUnknown {
+			t.Fatalf("%s: rows = %+v, want both campaigns with pacing unknown", status, rows)
 		}
 		if len(items) != 0 {
 			t.Errorf("%s: items = %+v, want none", status, items)
@@ -350,6 +354,10 @@ func TestEvaluateGoogleMonitor_PacesFromTheCampaignFlight(t *testing.T) {
 		{"ended inside the window", row("2026-12-11", "2026-12-12"), 30, 204, false},
 		{"end after the window does not widen it", row("2026-12-11", "2027-03-01"), 30, 82, false},
 		{"starts today", row("2026-12-15", ""), 30, 0, true},
+		// The window's last day is UTC; in the Americas the account may still be on the 14th.
+		{"starts yesterday", row("2026-12-14", ""), 30, 0, true},
+		// 13..15 Dec is 3 days: 323.08 / 237 = 136%.
+		{"started two days ago", row("2026-12-13", ""), 30, 136, false},
 		{"starts after the window", row("2026-12-20", ""), 30, 0, true},
 		{"ended before the window", row("2026-09-01", "2026-10-01"), 30, 0, true},
 	}

@@ -53,9 +53,11 @@ Microsoft's engine takes no date (daily budget × days, no flights), so it is un
 `EvaluateGoogleMonitor(rows, days, now, currency)` paces a daily budget over the days of
 `model.NewMonitorWindow(now, days)` the campaign was running (#789, `googleActiveDays`): the
 window clipped to the row's `StartDate` and `EndDate` when set, the whole window when not.
-Less than one full day (it starts today, starts after the window, or ended before it) reads
-`unknownPacingRow`, and so does every PAUSED campaign, which also raises no "Campaign is
-paused" item: LFX creates campaigns paused on purpose. The underspending item's expected
+A campaign that started on the window's last (UTC) day or the day before, started after the
+window, or ended before it reads `unknownPacingRow`: the day before counts because the account's
+own day can lag UTC's. Every PAUSED campaign reads unknown too and raises no action item at all:
+LFX creates campaigns paused on purpose. The caller passes the read's own window end as `now`,
+so the rules pace the days the read covered. The underspending item's expected
 figure uses the same clipped days.
 
 They were originally kept unmerged, bug for bug, so an OLD-vs-NEW differential
