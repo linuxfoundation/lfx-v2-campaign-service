@@ -158,6 +158,10 @@ type Client struct {
 	// list-meta-ads endpoint.
 	ListMetaAdsDoer goahttp.Doer
 
+	// GetMetaAdPreview Doer is the HTTP client used to make requests to the
+	// get-meta-ad-preview endpoint.
+	GetMetaAdPreviewDoer goahttp.Doer
+
 	// ToggleMetaAdSetStatus Doer is the HTTP client used to make requests to the
 	// toggle-meta-ad-set-status endpoint.
 	ToggleMetaAdSetStatusDoer goahttp.Doer
@@ -429,6 +433,7 @@ func NewClient(
 		AddKeywordTargetingDoer:              doer,
 		ListMetaAdSetsDoer:                   doer,
 		ListMetaAdsDoer:                      doer,
+		GetMetaAdPreviewDoer:                 doer,
 		ToggleMetaAdSetStatusDoer:            doer,
 		ToggleMetaAdStatusDoer:               doer,
 		AddMetaAdDoer:                        doer,
@@ -1326,6 +1331,30 @@ func (c *Client) ListMetaAds() goa.Endpoint {
 		resp, err := c.ListMetaAdsDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "list-meta-ads", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// GetMetaAdPreview returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-briefs service get-meta-ad-preview server.
+func (c *Client) GetMetaAdPreview() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeGetMetaAdPreviewRequest(c.encoder)
+		decodeResponse = DecodeGetMetaAdPreviewResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildGetMetaAdPreviewRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.GetMetaAdPreviewDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-briefs", "get-meta-ad-preview", err)
 		}
 		return decodeResponse(resp)
 	}

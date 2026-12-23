@@ -2540,6 +2540,29 @@ var MetaAdSetStatusChange = Type("meta-ad-set-status-change", func() {
 	Required("campaign_id", "ad_set_id", "requested_status", "outcome")
 })
 
+// metaAdPreviewFormat is model.MetaAdPreviewFormats (TestMetaAdPreviewRequest_MatchesTheRuntimeRules).
+func metaAdPreviewFormat() {
+	Enum("facebook_feed", "facebook_feed_desktop", "facebook_stories", "facebook_reels", "instagram_feed", "instagram_stories", "instagram_reels")
+	Example("instagram_feed")
+}
+
+// MetaAdPreview is Meta's preview of one ad (get-meta-ad-preview, #1132).
+var MetaAdPreview = Type("meta-ad-preview", func() {
+	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
+	Attribute("platform_campaign_id", String, "The Meta campaign id the ad was proven to belong to.", func() { Example("120210000000000555") })
+	Attribute("ad_set_id", String, "The Meta ad set id the ad was proven to belong to.", func() { Example("120210000000000888") })
+	Attribute("ad_id", String, "The Meta ad id previewed.", func() { Example("120210000000000999") })
+	Attribute("format", String, "The ad format previewed.", metaAdPreviewFormat)
+	Attribute("preview_url", String, "The address of Meta's preview page, to show in an iframe: always https on www.facebook.com. It may grant access to the preview, so do not store, cache or log it; read it again when it is needed. Meta documents it as valid for 24 hours and visible only to people with a role on the ad account.", func() {
+		Example("https://www.facebook.com/ads/api/preview_iframe.php?d=EXAMPLE")
+	})
+	Attribute("width", Int, "The iframe's width in pixels. Absent when Meta gave no usable one.", func() { Example(274) })
+	Attribute("height", Int, "The iframe's height in pixels. Absent when Meta gave no usable one.", func() { Example(213) })
+	Attribute("read_at", String, "When Meta was read (RFC3339, UTC).", func() { Format(FormatDateTime) })
+	Attribute("cache_control", String, "Cache-Control header value: always no-store.", func() { Example("no-store") })
+	Required("campaign_id", "platform_campaign_id", "ad_set_id", "ad_id", "format", "preview_url", "read_at", "cache_control")
+})
+
 // MetaAdStatusChange is the outcome of toggle-meta-ad-status (#550).
 var MetaAdStatusChange = Type("meta-ad-status-change", func() {
 	Attribute("campaign_id", String, "Campaign UUID", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
@@ -4898,6 +4921,44 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Header("bearer_token:Authorization")
 			Param("window")
 			Response(StatusOK)
+			briefErrorResponses()
+		})
+	})
+
+	Method("get-meta-ad-preview", func() {
+		Description("Read Meta's preview of ONE existing ad of a Meta campaign in one ad format (#1132). STRICTLY READ-ONLY: only GETs are sent to Meta and nothing is persisted, so there is no feature flag. " +
+			"`ad_set_id`, `ad_id` and `format` are validated before any connection work (400). As in list-meta-ads, the campaign must record which ad account it was created under and that account must be the connection's (409 otherwise); a campaign whose stored platform campaign id is missing or not a canonical Meta id is 409; any platform but Meta is 400. An adopted campaign's ads can be previewed. " +
+			"Upstream: GET /{ad_id}?fields=id,adset_id,campaign_id,account_id,status, which must report `ad_set_id`, THIS campaign and THAT account (409 otherwise), then GET /{ad_id}/previews?ad_format=…. " +
+			"Meta answers with an HTML snippet, which is never returned: it must be exactly one iframe whose src is https on www.facebook.com with no userinfo or port, and only that address and the iframe's size are returned. Any other answer is 503, as is an ad Meta cannot preview in the format. " +
+			"`preview_url` may grant access to the preview: the response is sent with Cache-Control no-store and must not be cached, stored or logged. Meta documents the address as valid for 24 hours and visible only to people with a role on the ad account. " +
+			"**404 when the campaign row does not exist or the project has no Meta connection**, never because of anything Meta answers.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			briefIDAttr()
+			campaignIDAttr()
+			// Both ids are interpolated into Graph paths, so each Pattern is the transport's half of
+			// the path-injection guard meta.ValidateAdSetID / meta.ValidateAdID repeat.
+			Attribute("ad_set_id", String, "The Meta ad set id: digits, no leading zero, at most 32.", func() {
+				Pattern(`^[1-9][0-9]*$`)
+				MaxLength(32)
+				Example("120210000000000888")
+			})
+			Attribute("ad_id", String, "The Meta ad id: digits, no leading zero, at most 32.", func() {
+				Pattern(`^[1-9][0-9]*$`)
+				MaxLength(32)
+				Example("120210000000000999")
+			})
+			Attribute("format", String, "The placement to preview the ad in.", metaAdPreviewFormat)
+			Required("project_id", "brief_id", "campaign_id", "ad_set_id", "ad_id", "format")
+		})
+		Result(MetaAdPreview)
+		commonBriefErrors()
+		HTTP(func() {
+			GET("/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/preview")
+			Header("bearer_token:Authorization")
+			Param("format")
+			Response(StatusOK, func() { Header("cache_control:Cache-Control") })
 			briefErrorResponses()
 		})
 	})

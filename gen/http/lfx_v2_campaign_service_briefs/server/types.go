@@ -2142,6 +2142,33 @@ type ListMetaAdsResponseBody struct {
 	AdCount int `form:"ad_count" json:"ad_count" xml:"ad_count"`
 }
 
+// GetMetaAdPreviewResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body.
+type GetMetaAdPreviewResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The Meta campaign id the ad was proven to belong to.
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The Meta ad set id the ad was proven to belong to.
+	AdSetID string `form:"ad_set_id" json:"ad_set_id" xml:"ad_set_id"`
+	// The Meta ad id previewed.
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// The ad format previewed.
+	Format string `form:"format" json:"format" xml:"format"`
+	// The address of Meta's preview page, to show in an iframe: always https on
+	// www.facebook.com. It may grant access to the preview, so do not store, cache
+	// or log it; read it again when it is needed. Meta documents it as valid for
+	// 24 hours and visible only to people with a role on the ad account.
+	PreviewURL string `form:"preview_url" json:"preview_url" xml:"preview_url"`
+	// The iframe's width in pixels. Absent when Meta gave no usable one.
+	Width *int `form:"width,omitempty" json:"width,omitempty" xml:"width,omitempty"`
+	// The iframe's height in pixels. Absent when Meta gave no usable one.
+	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
+	// When Meta was read (RFC3339, UTC).
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+}
+
 // ToggleMetaAdSetStatusResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint HTTP response body.
@@ -6596,6 +6623,79 @@ type ListMetaAdsPayloadTooLargeResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "list-meta-ads" endpoint HTTP
 // response body for the "Unauthorized" error.
 type ListMetaAdsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "BadRequest" error.
+type GetMetaAdPreviewBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Conflict" error.
+type GetMetaAdPreviewConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetMetaAdPreviewServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type GetMetaAdPreviewServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "InternalServerError" error.
+type GetMetaAdPreviewInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "NotFound" error.
+type GetMetaAdPreviewNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type GetMetaAdPreviewPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Unauthorized" error.
+type GetMetaAdPreviewUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -14784,6 +14884,24 @@ func NewListMetaAdsResponseBody(res *lfxv2campaignservicebriefs.MetaAds) *ListMe
 	return body
 }
 
+// NewGetMetaAdPreviewResponseBody builds the HTTP response body from the
+// result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewResponseBody(res *lfxv2campaignservicebriefs.MetaAdPreview) *GetMetaAdPreviewResponseBody {
+	body := &GetMetaAdPreviewResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		AdSetID:            res.AdSetID,
+		AdID:               res.AdID,
+		Format:             res.Format,
+		PreviewURL:         res.PreviewURL,
+		Width:              res.Width,
+		Height:             res.Height,
+		ReadAt:             res.ReadAt,
+	}
+	return body
+}
+
 // NewToggleMetaAdSetStatusResponseBody builds the HTTP response body from the
 // result of the "toggle-meta-ad-set-status" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -19453,6 +19571,84 @@ func NewListMetaAdsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.P
 // "lfx-v2-campaign-service-briefs" service.
 func NewListMetaAdsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ListMetaAdsUnauthorizedResponseBody {
 	body := &ListMetaAdsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewBadRequestResponseBody builds the HTTP response body from
+// the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetMetaAdPreviewBadRequestResponseBody {
+	body := &GetMetaAdPreviewBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewConflictResponseBody builds the HTTP response body from
+// the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetMetaAdPreviewConflictResponseBody {
+	body := &GetMetaAdPreviewConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetMetaAdPreviewServiceUnavailableResponseBody {
+	body := &GetMetaAdPreviewServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetMetaAdPreviewInternalServerErrorResponseBody {
+	body := &GetMetaAdPreviewInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewNotFoundResponseBody builds the HTTP response body from
+// the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetMetaAdPreviewNotFoundResponseBody {
+	body := &GetMetaAdPreviewNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetMetaAdPreviewPayloadTooLargeResponseBody {
+	body := &GetMetaAdPreviewPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewUnauthorizedResponseBody builds the HTTP response body
+// from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetMetaAdPreviewUnauthorizedResponseBody {
+	body := &GetMetaAdPreviewUnauthorizedResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -24553,6 +24749,21 @@ func NewListMetaAdsPayload(projectID string, briefID string, campaignID string, 
 	v.CampaignID = campaignID
 	v.AdSetID = adSetID
 	v.Window = window
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewGetMetaAdPreviewPayload builds a lfx-v2-campaign-service-briefs service
+// get-meta-ad-preview endpoint payload.
+func NewGetMetaAdPreviewPayload(projectID string, briefID string, campaignID string, adSetID string, adID string, format string, bearerToken *string) *lfxv2campaignservicebriefs.GetMetaAdPreviewPayload {
+	v := &lfxv2campaignservicebriefs.GetMetaAdPreviewPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdSetID = adSetID
+	v.AdID = adID
+	v.Format = format
 	v.BearerToken = bearerToken
 
 	return v

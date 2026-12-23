@@ -2884,6 +2884,13 @@ under the connection's account (`ErrMetaAdSetNotInCampaign`, 409, nothing else r
 `ErrCampaignUpstreamIdentityMismatch`. `ReadAt` comes from the `settingsNow` clock. See
 [Meta Ad Read Under an Ad Set](../architecture/meta-ads.md). Tests: `meta_ads_test.go`.
 
+## Meta ad preview (`meta_ad_preview.go`, #1132)
+
+`MetaDispatcher` implements `service.MetaAdPreviewer` (`ReadMetaAdPreview`), read-only. The ids, the format
+(`ErrMetaAdPreviewFormatInvalid`) and the stored campaign id are checked first, then `metaAdSetScope`;
+`GetAdState` must report the ad set, campaign and account (`ErrMetaAdNotInAdSet`) before
+`meta.Client.GetAdPreview` is called. See [Meta Ad Preview](../architecture/meta-ad-preview.md).
+
 `noOwnConnection` (`creds.go`) now wraps `domain.ErrConnectionAbsent` alongside `ErrNotFound`, so
 a caller can answer "no connection" precisely; every existing `ErrNotFound` match is unaffected.
 
