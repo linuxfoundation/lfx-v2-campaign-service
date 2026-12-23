@@ -1448,6 +1448,11 @@ with the three config fields (`impressionShareLocation`, `impressionSharePercent
 `maxCpcBidLimit`). The bid strategy lever does not pass it, so the live change never offers the
 strategy. `googleads_target_impression_share_test.go` pins the gate and the create payload.
 
+`GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` (C27 part 2, #1104; `googleAdsDisplayViewableCPMEnabled`)
+is passed the same way, as `CampaignInput.DisplayViewableCPM`, with `cpmBid` and each
+`displayAdGroups[].cpmBid`. The bid strategy lever does not pass it.
+`googleads_display_viewable_cpm_test.go` pins the gate, the refusals and the create payload.
+
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (C26, #1091; `googleAdsSearchSegmentsEnabled`) is passed to
 the client as `CampaignInput.SearchSegments`, whose preflight refuses `userInterests` and
 `customAudiences` names in a Search `audienceSegments` (and `adGroups[].audienceSegments`) unless
@@ -1465,6 +1470,13 @@ is passed to the client as `CampaignInput.DisplayContentTargeting`, whose prefli
 `displayPlacements`, `displayTopics` and `displayKeywords` unless it is exactly `"true"`. The three
 are not account resources, so the marketing-ops gate leaves them ungated.
 `googleads_display_content_targeting_test.go` pins both states.
+
+The four C15 flags (#1102), `GOOGLE_ADS_PMAX_{CALL,PROMOTION,PRICE,LEAD_FORM}_ASSETS_ENABLED`, are
+read through `googleAdsFlagOn` and passed to the client as `CampaignInput.PMaxCallAssets`,
+`PMaxPromotionAssets`, `PMaxPriceAssets` and `PMaxLeadFormAssets`. The client refuses a type on
+Performance Max while its flag is off, naming it (`refusePMaxExtraAssets`).
+`googleads_pmax_extra_assets_test.go` pins the gate and that the client's flag names match the
+constants.
 
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` (C10, #1010; `googleAdsPMaxAgeExclusionsEnabled`) is also
 passed to the client, as `CampaignInput.PMaxAgeExclusions`: on, a Performance Max create sends

@@ -3358,7 +3358,7 @@ answers a different strategy per channel, and manual CPC and maximize-clicks are
 REFUSED here because Performance Max does not offer them. Geo is attached at CAMPAIGN
 level, as on Search, which is why proximity stays allowed on this channel; of the
 Search-only fields, only the sitelink, callout and structured-snippet extensions below are
-accepted.
+accepted, and, behind their C15 flags, the call, promotion, price and lead form extensions.
 
 **Performance Max device exclusions (#500).** Google creates four device rows on every
 Performance Max campaign itself, `negative: false`, with the fixed platform criterion ids
@@ -3383,6 +3383,12 @@ in one request, and a create plus an update in one request, and refused bidModif
 The rows do not wait for an asset group: 24410310689, created by this service and
 never given one, carries all four. Not verified live: that they exist the instant
 `campaigns:mutate` returns (`change_event` does not log Google's own rows).
+
+**Performance Max call, promotion, price and lead form assets (C15, #1102).** `validateAssetPlan`
+lets each of the four types through on Performance Max only while its own `CampaignInput` flag is
+set (`refusePMaxExtraAssets`), and then validates and links it exactly as on Search, through
+`createCampaignAssets` in Step 4b, before the asset group. One type's flag opens no other, and
+Demand Gen is unchanged. Not yet probed; the probes are on #1102.
 
 **Performance Max age exclusions (C10, #1010).** While `CampaignInput.PMaxAgeExclusions`
 (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED) is set, `validateCriteriaPlan` lets `ExcludedAgeRanges`
@@ -4991,6 +4997,15 @@ sent as `locationFractionMicros`, 65 is 650,000) and `MaxCPCBidLimit` (under `va
 sent as `cpcBidCeilingMicros`), and refuses them under any other strategy. `biddingStrategiesFor`
 keeps `searchBiddingStrategies`, so `PlanBidStrategyChange` refuses it as not offered. Not
 probed; the probe is on #1093.
+
+**Display viewable CPM (C27 part 2, #1104).** `GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED`, passed as
+`CampaignInput.DisplayViewableCPM`, adds `manual-cpm` to a Display create's set
+(`displayStrategies`), sent as `manualCpm: {}`. `CPMBid` (and `DisplayAdGroup.CPMBid` per group,
+under `validateCPMBid`, the CPC bounds) is sent as each group's `cpmBidMicros`; it is REQUIRED on
+every group under `manual-cpm`, and refused under any other strategy, off Display and with the flag
+off (the preflight fence names the flag). The Display resume compares `ad_group.cpm_bid_micros` as
+it does the CPC bid, and selects that field only when the brief carries a CPM bid. `PlanBidStrategyChange` keeps `displayBiddingStrategies`, so it is not offered
+live. Not probed; the probe is on #1104.
 
 **Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
 as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and

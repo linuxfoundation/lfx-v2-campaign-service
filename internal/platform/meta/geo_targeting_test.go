@@ -37,7 +37,7 @@ func newGeoServer(t *testing.T, answer string) *geoServer {
 		switch {
 		case r.Method == http.MethodGet && r.URL.Path == "/search":
 			q := r.URL.Query()
-			gs.lookups = append(gs.lookups, q.Get("type")+" regions="+q.Get("regions")+" cities="+q.Get("cities"))
+			gs.lookups = append(gs.lookups, q.Get("type")+" regions="+q.Get("regions")+" cities="+q.Get("cities")+zipsLookup(q.Get("zips")))
 			if answer == "" {
 				w.WriteHeader(http.StatusInternalServerError)
 				_, _ = io.WriteString(w, `{"error":{"message":"An unknown error occurred","type":"OAuthException","code":1}}`)
@@ -58,6 +58,13 @@ func newGeoServer(t *testing.T, answer string) *geoServer {
 		}
 	}))
 	return gs
+}
+
+func zipsLookup(zips string) string {
+	if zips == "" {
+		return ""
+	}
+	return " zips=" + zips
 }
 
 func (gs *geoServer) snapshot() (lookups, posts []string, bodies map[string]map[string]any) {

@@ -240,6 +240,10 @@ anything is created), with the same rules as `META_LOCALE_TARGETING_ENABLED`.
 targeting, each looked up and its parent country checked before anything is created), with the same
 rules as `META_LOCALE_TARGETING_ENABLED`.
 
+`META_LOCATION_OPTIONS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1039), for
+`metaConfig.targeting.zips` (postal codes added to the targeting), `excludedRegions` and
+`excludedCities` (places left out of it), each looked up before anything is created.
+
 `META_BEHAVIOR_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.behaviors` and `targeting.workPositions` (detailed targeting ids, validated
 with Meta's ad account targeting validation read before anything is created), with the same rules
@@ -300,6 +304,11 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 `target-impression-share` on a Search create, sent as `targetImpressionShare`. Not yet probed. Only
 exactly `"true"` enables it; off, the strategy is refused before anything upstream exists.
 
+`GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` defaults to `"false"` (C27 part 2, #1104) and gates
+`manual-cpm` on a Display create, sent as `manualCpm` with each ad group's `cpmBidMicros`. Not yet
+probed. Only exactly `"true"` enables it; off, the strategy and any `cpmBid` are refused before
+anything upstream exists.
+
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
 (affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
 `"true"` enables it; off, they are refused before anything upstream exists.
@@ -311,6 +320,12 @@ Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros
 `GOOGLE_ADS_DISPLAY_CONTENT_TARGETING_ENABLED` defaults to `"false"` (C25, #1088) and gates
 positive placement, topic and keyword criteria on a Display ad group at create. Only exactly
 `"true"` enables it; off, the three fields are refused before anything upstream exists.
+
+`GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED`, `GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED`,
+`GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED` and `GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED` default to
+`"false"` (C15, #1102). Each lets a Performance Max create link one more extension type as a
+campaign asset. Not yet probed. Only exactly `"true"` enables a type; off, PMax refuses it before
+anything upstream exists.
 
 `GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` default to
 `"false"` (C14, #1100) and gate `googleAdsConfig.excludedIpAddresses` (Search, Display,

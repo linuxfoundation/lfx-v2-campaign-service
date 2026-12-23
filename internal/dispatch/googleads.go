@@ -499,6 +499,12 @@ type googleAdsConfig struct {
 	// what every campaign created before this field existed did. See
 	// googleads.validateCPCBid for the accepted range.
 	CPCBid float64 `json:"cpcBid"`
+	// CPMBid is the viewable CPM bid on "display" (C27 part 2, #1104): whole units of the ad
+	// account's currency per thousand viewable impressions, sent as every Display ad group's
+	// cpmBidMicros unless displayAdGroups[].cpmBid overrides it. REQUIRED under biddingStrategy
+	// "manual-cpm" and refused under any other, off Display, and while
+	// GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED is off.
+	CPMBid float64 `json:"cpmBid"`
 	// BiddingStrategy names how the campaign bids, in the labels the Google Ads UI
 	// uses: `manual-cpc`, `maximize-clicks`, `maximize-conversions`, `target-cpa`,
 	// `maximize-conversion-value`, `target-roas`.
@@ -702,13 +708,16 @@ type googleAdsConfig struct {
 	StructuredSnippets []googleAdsStructuredSnippetConfig `json:"structuredSnippets"`
 	// CallExtensions, Promotions and Prices are the other three extension types,
 	// under the same rules except the channel: optional, account-level assets
-	// linked to the campaign, and Search only. Location extensions are NOT here — see
+	// linked to the campaign, and Search only, except on Performance Max while that
+	// type's GOOGLE_ADS_PMAX_*_ASSETS_ENABLED flag is "true" (C15, #1102). Location
+	// extensions are NOT here — see
 	// internal/platform/googleads/assets_extended.go for why that is a gap rather
 	// than an omission. Image assets are searchAssets (#477), below.
 	CallExtensions []googleAdsCallExtensionConfig `json:"callExtensions"`
 	Promotions     []googleAdsPromotionConfig     `json:"promotions"`
 	Prices         []googleAdsPriceConfig         `json:"prices"`
-	// LeadForms is the seventh extension type and is also SEARCH ONLY. Unlike the
+	// LeadForms is the seventh extension type and is also SEARCH ONLY, except on
+	// Performance Max behind GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED (C15). Unlike the
 	// six above it changes the campaign's destination: see googleAdsLeadFormConfig.
 	LeadForms []googleAdsLeadFormConfig `json:"leadForms"`
 	// AdGroups splits the campaign into one ad group per theme, each with its own
@@ -1139,6 +1148,13 @@ func googleAdsDisplayContentTargetingEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayContentTargetingEnabled) == "true"
 }
 
+// googleAdsDisplayViewableCPMEnabled reports whether this deployment opted in to viewable CPM
+// on a Display create (C27 part 2). Read per call, like the gates above. See
+// constants.EnvGoogleAdsDisplayViewableCPMEnabled.
+func googleAdsDisplayViewableCPMEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayViewableCPMEnabled) == "true"
+}
+
 // googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
 // Display create (C9). Read per call, like the gates above. See
 // constants.EnvGoogleAdsDisplayManualCPCEnabled.
@@ -1150,6 +1166,12 @@ func googleAdsDisplayManualCPCEnabled() bool {
 // a Performance Max create (C10). Read per call. See constants.EnvGoogleAdsPMaxAgeExclusionsEnabled.
 func googleAdsPMaxAgeExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
+}
+
+// googleAdsFlagOn reports whether env is exactly "true". Read per call. The C15 Performance Max
+// asset flags (#1102) use it, one per extension type.
+func googleAdsFlagOn(env string) bool {
+	return os.Getenv(env) == "true"
 }
 
 // googleAdsPMaxURLExclusionsEnabled reports whether this deployment opted in to URL exclusions
@@ -1773,6 +1795,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// The client refuses manual CPC and a bid on Display unless this is on (C9).
 		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
 		ConversionActions: cfg.ConversionActions,
+		// The client refuses viewable CPM and a CPM bid unless this is on (C27 part 2).
+		DisplayViewableCPM: googleAdsDisplayViewableCPMEnabled(),
+		CPMBid:             cfg.CPMBid,
 		// The client refuses target impression share unless this is on (C27).
 		TargetImpressionShare:   googleAdsTargetImpressionShareEnabled(),
 		ImpressionShareLocation: cfg.ImpressionShareLocation,
@@ -1796,7 +1821,13 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DeviceBidModifiers: deviceBidModifiers,
 		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
 		// The client refuses age exclusions on Performance Max unless this is on (C10).
-		PMaxAgeExclusions:           googleAdsPMaxAgeExclusionsEnabled(),
+		PMaxAgeExclusions: googleAdsPMaxAgeExclusionsEnabled(),
+		// C15 (#1102): each Performance Max extension type behind its own flag; the client
+		// refuses a type whose flag is off, naming it.
+		PMaxCallAssets:              googleAdsFlagOn(constants.EnvGoogleAdsPMaxCallAssetsEnabled),
+		PMaxPromotionAssets:         googleAdsFlagOn(constants.EnvGoogleAdsPMaxPromotionAssetsEnabled),
+		PMaxPriceAssets:             googleAdsFlagOn(constants.EnvGoogleAdsPMaxPriceAssetsEnabled),
+		PMaxLeadFormAssets:          googleAdsFlagOn(constants.EnvGoogleAdsPMaxLeadFormAssetsEnabled),
 		ExcludedGenders:             cfg.ExcludedGenders,
 		ExcludedContentLabels:       cfg.ExcludedContentLabels,
 		ExcludedIPAddresses:         cfg.ExcludedIPAddresses,
@@ -2745,6 +2776,9 @@ type googleAdsDisplayAdGroupConfig struct {
 	// CPCBid is this group's manual CPC bid (C9), overriding googleAdsConfig.cpcBid; only under
 	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED on. See googleads.DisplayAdGroup.
 	CPCBid float64 `json:"cpcBid"`
+	// CPMBid is this group's viewable CPM bid (C27 part 2), overriding googleAdsConfig.cpmBid;
+	// only under "manual-cpm" with GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED on.
+	CPMBid float64 `json:"cpmBid"`
 }
 
 // googleAdsDisplayDemographicsConfig is googleAdsConfig.displayDemographics on the wire (#499).
@@ -2786,6 +2820,7 @@ func googleAdsDisplayAdGroups(in []googleAdsDisplayAdGroupConfig) []googleads.Di
 			CombinedAudiences:        g.CombinedAudiences,
 			ExcludedAudienceSegments: g.ExcludedAudienceSegments,
 			CPCBid:                   g.CPCBid,
+			CPMBid:                   g.CPMBid,
 		}
 	}
 	return out

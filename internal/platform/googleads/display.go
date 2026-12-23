@@ -118,6 +118,9 @@ type displayAdGroupCreate struct {
 	// CpcBidMicros is the group's manual CPC bid (C9, #1006), sent only under manual CPC, which
 	// requires it; omitempty keeps every other Display create's payload byte-identical.
 	CpcBidMicros int64 `json:"cpcBidMicros,omitempty"`
+	// CpmBidMicros is the group's viewable CPM bid (C27 part 2, #1104), sent only under
+	// manual CPM, which requires it; omitempty keeps every other payload byte-identical.
+	CpmBidMicros int64 `json:"cpmBidMicros,omitempty"`
 }
 
 // CreateDisplayCampaign creates a PAUSED Display campaign: images → budget → campaign →
@@ -418,6 +421,8 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			OptimizedTargetingEnabled: pf.displayOptimizedTargeting,
 			// Non-zero only under manual CPC (C9).
 			CpcBidMicros: g.cpcBidMicros,
+			// Non-zero only under manual CPM (C27 part 2).
+			CpmBidMicros: g.cpmBidMicros,
 		}
 		// Audience criteria (#462) and content criteria (C25) are attached as TARGETING, which
 		// this setting declares; with neither it stays absent, demographic targeting (#499) or not. Per
@@ -462,6 +467,9 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 		bidNote := ""
 		if g.cpcBidMicros != 0 {
 			bidNote = fmt.Sprintf(", max CPC %.2f", float64(g.cpcBidMicros)/microsPerUnit)
+		}
+		if g.cpmBidMicros != 0 {
+			bidNote = fmt.Sprintf(", viewable CPM %.2f", float64(g.cpmBidMicros)/microsPerUnit)
 		}
 		steps = append(steps, fmt.Sprintf("Ad group created: %s (%s%s)", adGroupID, adGroupTypeDisplayStandard, bidNote)+tag)
 		if pf.displayOptimizedTargeting {

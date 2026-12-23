@@ -1143,6 +1143,13 @@ openssl rand -base64 32
   must pass the sanctioned, regulated, overlap and EU DSA rules. Same rules as
   `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_LOCATION_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.targeting.zips`, `targeting.excludedRegions`
+  and `targeting.excludedCities` (#1039): postal codes added to the ad set's
+  targeting, and regions or cities left out of it. Every key is looked up
+  before anything is created, and an excluded place must lie inside a targeted
+  one. Same rules as `META_LOCALE_TARGETING_ENABLED`. The chart sets it to
+  `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_BEHAVIOR_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.behaviors` and
   `targeting.workPositions` (#550), detailed targeting ids sent in the ad
@@ -1236,6 +1243,15 @@ openssl rand -base64 32
   offer it. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `biddingStrategy: "manual-cpm"` (viewable CPM) on a Display
+  create (C27 part 2, #1104), sent as `manualCpm`, with a required `cpmBid`
+  (overridable per `displayAdGroups[].cpmBid`) sent as each ad group's
+  `cpmBidMicros`. Only the exact value `true` enables it; anything else refuses
+  the strategy and any `cpmBid` before the budget. The live bid strategy change
+  does not offer it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)
   and custom (`customers/{id}/customAudiences/{id}`) segments in a Search
@@ -1282,6 +1298,14 @@ openssl rand -base64 32
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED`, `GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED`,
+  `GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED` and `GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED`
+  (default unset, i.e. OFF) — each opts a deployment IN to one extension type
+  on a Performance Max create (C15, #1102): `callExtensions`, `promotions`,
+  `prices` or `leadForms`, linked as campaign assets as on Search. Only the
+  exact value `true` enables a type; anything else keeps PMax refusing it
+  before the budget. The chart sets all four to `"false"`; enable each in the
+  ArgoCD overlay once its probe on #1102 passes.
 - `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
   Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset

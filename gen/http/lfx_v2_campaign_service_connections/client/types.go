@@ -8773,16 +8773,17 @@ type MetaCustomAudienceResponseBody struct {
 // types.
 type MetaTargetingOptionResponseBody struct {
 	// The option id, exactly what metaConfig.targeting.interests, behaviors,
-	// workPositions, regions or cities (per the type searched) takes; for locale,
-	// the key in decimal, which metaConfig.targeting.locales takes as an integer
+	// workPositions, regions, cities or zips (per the type searched) takes; for
+	// locale, the key in decimal, which metaConfig.targeting.locales takes as an
+	// integer
 	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
 	// Meta's display name for the option. Not an identifier.
 	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
 	// Meta's category path for the option, outermost first. Absent when Meta sent
 	// none.
 	Path []string `form:"path,omitempty" json:"path,omitempty" xml:"path,omitempty"`
-	// Meta's description of the option (a work position's subtext). Absent when
-	// Meta sent none.
+	// Meta's description of the option (a work position's subtext, a postal code's
+	// main city). Absent when Meta sent none.
 	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
 	// Meta's estimated audience size, lower bound (interests and behaviors).
 	// Absent when Meta reported none.
@@ -8796,11 +8797,11 @@ type MetaTargetingOptionResponseBody struct {
 	// Location answers only: region (metaConfig.targeting.regions) or city
 	// (metaConfig.targeting.cities)
 	LocationType *string `form:"location_type,omitempty" json:"location_type,omitempty" xml:"location_type,omitempty"`
-	// Location answers only: the ISO country the region or city is in. Absent when
-	// Meta sent none.
+	// Location and postal_code answers only: the ISO country the place is in.
+	// Absent when Meta sent none.
 	CountryCode *string `form:"country_code,omitempty" json:"country_code,omitempty" xml:"country_code,omitempty"`
-	// Location answers only: a city's region name, for its label. Absent when Meta
-	// sent none.
+	// Location and postal_code answers only: the place's region name, for its
+	// label. Absent when Meta sent none.
 	Region *string `form:"region,omitempty" json:"region,omitempty" xml:"region,omitempty"`
 }
 
@@ -21313,8 +21314,8 @@ func ValidateSearchMetaTargetingOptionsResponseBody(body *SearchMetaTargetingOpt
 		err = goa.MergeErrors(err, goa.MissingFieldError("option_count", "body"))
 	}
 	if body.Type != nil {
-		if !(*body.Type == "interest" || *body.Type == "behavior" || *body.Type == "work_position" || *body.Type == "locale" || *body.Type == "location") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"interest", "behavior", "work_position", "locale", "location"}))
+		if !(*body.Type == "interest" || *body.Type == "behavior" || *body.Type == "work_position" || *body.Type == "locale" || *body.Type == "location" || *body.Type == "postal_code") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.type", *body.Type, []any{"interest", "behavior", "work_position", "locale", "location", "postal_code"}))
 		}
 	}
 	for _, e := range body.Options {

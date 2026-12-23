@@ -1475,10 +1475,23 @@ country target (Meta refuses overlapping locations) or a DSA territory without b
 refusal, and so is a city whose `region_id` (decoded through `graphID`) is one of the request's
 regions, the same overlap one level down. A city whose country also holds a listed region but whose
 `region_id` is missing or null is an error: the overlap cannot be checked, so nothing is created. Its own flag, `META_REGION_TARGETING_ENABLED` (default off), gates it like the locale flag;
-not behind `global_marketing_ops`. Not built: a city radius (Meta's default radius applies) and zip
-codes. Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
+not behind `global_marketing_ops`. Not built: a city radius (Meta's default radius applies). Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
 overlap. The settings readback reports the regions and cities as `regions` / `cities` while
 `META_TARGETING_READBACK_ENABLED` is on (see the settings readback section).
+
+**Postal codes and excluded places (#1039, `geo_targeting.go`).** `AudienceTargeting.Zips`
+(`US:94304`, at most `MaxZips`, 100) joins `geo_locations.zips` under every rule above, plus one: a
+postal code whose `primary_city_id` is a listed city is an overlap, and one without that id beside a
+listed city of its country is an error, as is an answer in another country than the key names. `ExcludedRegions` and
+`ExcludedCities` are sent as `excluded_geo_locations`. All go in the same lookup, and
+`checkGeoExclusions` refuses an excluded place outside every targeted country (or, for a city, listed
+region), since it would do nothing, and a city inside an excluded region. Behind
+`META_LOCATION_OPTIONS_ENABLED`. A special ad category refuses all three (Meta forbids postal codes;
+exclusions are untested with one). The targeting update changes none of them: it refuses new
+locations on an ad set that holds postal codes or excludes places (`ErrTargetingOtherLocations`:
+the new ones could contradict them), and otherwise keeps both as Meta reports them. The settings
+readback does not report them. Not verified live: that Meta takes `cities` in
+`excluded_geo_locations` (its guide shows `regions` only), and the lookup's postal code fields.
 
 ## Instant Form list (`lead_forms.go`, #550 gap 8 picker read)
 
@@ -1504,13 +1517,14 @@ may need a Page access token (`pages_manage_ads`, `leads_retrieval`) rather than
 filtered by name with `FilterTargetingOptions`; `SearchTargetingAll` returns it unfiltered for a
 caching caller), `locale` → `GET /search?type=adlocale&q=&limit=50` (the keys `locales` takes) and
 `location` → `GET /search?type=adgeolocation&q=&location_types=["region","city"]&limit=50` (the keys
-`regions` and `cities` take). Locale and location rows carry their identifier in `key`, not `id`, and
+`regions` and `cities` take); `postal_code` is the same with `location_types=["zip"]` (the keys `zips`
+takes, `zipKeyRE`), the main city as its `Description`. Locale, location and postal code rows carry their identifier in `key`, not `id`, and
 are kept only when that key is canonical (`canonicalCampaignIDRe`: no 0, no leading zero, as create
 requires; a locale key must also fit an int64) and, for a location, only when its `type` is `region`
 or `city`, de-duplicated by type and key; a location option also
 carries `LocationType`, `CountryCode` and `Region` for the picker's label. `NormalizeTargetingQuery` (2–100 characters after trimming, valid UTF-8, no control
-characters) is shared with the service layer. Rows keep a numeric id (`graphID`: string or number)
-and a non-blank name, drop a behavior row of another `type`, de-duplicate by id, read a negative size
+characters) is shared with the service layer. Rows keep a numeric id (`graphID`: string or number;
+a postal code keeps its `US:94304` key) and a non-blank name, drop a behavior row of another `type`, de-duplicate by id, read a negative size
 as absent and a work position's `subtext` as its description. The request is sent ONCE
 (`c.do(..., false)`), so a throttle is not retried. An `interest` search then reads `adinterestvalid` once for the page's ids (`keepTargetableInterests`, #795) and drops, counted in `dropped`, every row Meta answers `valid` false: Meta's search offers some interests its own validation refuses (Kubernetes, `164167310623435`, on 15 Dec 2026), which `checkInterests` then refused at create. The validation read is sent once too (`readInterestValidation(..., false)`; `checkInterests` passes `true` and keeps its throttle retry), and a failed read fails the search, so no unfiltered page is answered or cached. An id the read answers no row for is kept, since `checkInterests` still guards the create. `checkInterests` and the search share `readInterestValidation`. Every failure is a `targetingSearchError` whose
 message names only the kind and a fixed class (HTTP status and Graph code, throttle, unreadable

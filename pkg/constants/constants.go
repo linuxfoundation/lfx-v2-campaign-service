@@ -1210,6 +1210,11 @@ const (
 	// an account resource, so it needs no global_marketing_ops.
 	EnvMetaRegionTargetingEnabled = "META_REGION_TARGETING_ENABLED"
 
+	// EnvMetaLocationOptionsEnabled opts a deployment IN to metaConfig.targeting.zips (Meta postal
+	// code keys added to the targeting), excludedRegions and excludedCities (places left out of it),
+	// all looked up before anything is created (#1039). Same rules as EnvMetaRegionTargetingEnabled.
+	EnvMetaLocationOptionsEnabled = "META_LOCATION_OPTIONS_ENABLED"
+
 	// EnvMetaAdScheduleEnabled opts a deployment IN to metaConfig.adSchedule (#550, gap 16): days
 	// and hours, in the ad account's time zone, sent as the ad set's adset_schedule with pacing_type
 	// day_parting; lifetime budgets only. Only the exact value "true" enables it; anything else
@@ -1296,11 +1301,30 @@ const (
 	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
 	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
 
+	// EnvGoogleAdsDisplayViewableCPMEnabled opts a deployment IN to viewable CPM on a Display
+	// create (C27 part 2, #1104): googleAdsConfig.biddingStrategy "manual-cpm", sent as
+	// campaign.manualCpm, with a required cpmBid (and displayAdGroups[].cpmBid per group) sent as
+	// each ad group's cpmBidMicros. Only the exact value "true" enables it; otherwise the strategy
+	// and any cpmBid are refused before anything upstream exists. The live bid strategy change
+	// does not offer it. Off until a validateOnly probe accepts it (#1104).
+	EnvGoogleAdsDisplayViewableCPMEnabled = "GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED"
+
 	// EnvGoogleAdsPMaxAgeExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedAgeRanges
 	// on a Performance Max create (C10, #1010), sent as negative ageRange campaign criteria. Only the
 	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsPMaxCallAssetsEnabled, EnvGoogleAdsPMaxPromotionAssetsEnabled,
+	// EnvGoogleAdsPMaxPriceAssetsEnabled and EnvGoogleAdsPMaxLeadFormAssetsEnabled opt a deployment
+	// IN, one type each, to callExtensions, promotions, prices and leadForms on a Performance Max
+	// create (C15, #1102), linked as campaign assets. Only the exact value "true" enables each;
+	// anything else keeps PMax refusing that type before the budget. Off until each type's
+	// validateOnly probe passes.
+	EnvGoogleAdsPMaxCallAssetsEnabled      = "GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxPromotionAssetsEnabled = "GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxPriceAssetsEnabled     = "GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxLeadFormAssetsEnabled  = "GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED"
 
 	// EnvGoogleAdsIPExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedIpAddresses
 	// (C14, #1100), sent as negative IP_BLOCK campaign criteria on Search, Display and Performance

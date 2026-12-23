@@ -198,12 +198,15 @@ func validateAssetPlan(kind string, in CampaignInput) (assetPlan, error) {
 	if kind == campaignKindDemandGen && asked > len(in.Sitelinks) {
 		return assetPlan{}, fmt.Errorf("google-ads ad extensions other than sitelinks (callouts, structured snippets, call extensions, promotions, prices, lead forms) are not supported on %s; omit them, or create a Search campaign for them", kind)
 	}
-	// Performance Max takes the three types verified on it (#461) and no others. The
-	// remaining four are refused rather than sent, because no probe has confirmed their
-	// campaign-level link on this channel and a refusal there would come after the
-	// campaign exists.
-	if kind == campaignKindPerformanceMax && len(in.CallExtensions)+len(in.Promotions)+len(in.Prices)+len(in.LeadForms) > 0 {
-		return assetPlan{}, fmt.Errorf("google-ads call extensions, promotions, prices and lead forms are supported on Search campaigns only, not on %s (it takes sitelinks, callouts and structured snippets); omit CallExtensions, Promotions, Prices and LeadForms, or create a Search campaign for them", kind)
+	// Performance Max takes the three types verified on it (#461). The remaining four are
+	// refused rather than sent unless their own C15 flag is on (#1102): no probe has yet
+	// confirmed their campaign-level link on this channel, and a refusal there would come
+	// after the campaign exists. Each type has its own flag so one that fails its probe stays
+	// refused while the others go on.
+	if kind == campaignKindPerformanceMax {
+		if err := refusePMaxExtraAssets(in); err != nil {
+			return assetPlan{}, err
+		}
 	}
 	if kind != campaignKindSearch && kind != campaignKindDemandGen &&
 		kind != campaignKindPerformanceMax {
@@ -663,4 +666,35 @@ func (c *Client) campaignAssetID(resourceName string) (campaignID, assetID, fiel
 	// link it asked for. It is the only one of the three components that is not numeric,
 	// so it is the only one trimmed rather than shape-checked.
 	return parts[0], parts[1], strings.TrimSpace(parts[2])
+}
+
+// pmaxExtraAssetTypes are the four extension types Performance Max takes only behind a C15 flag
+// (#1102): the input's count, whether its flag is on, and the flag's name for the refusal.
+func pmaxExtraAssetTypes(in CampaignInput) []struct {
+	name, field, env string
+	n                int
+	on               bool
+} {
+	return []struct {
+		name, field, env string
+		n                int
+		on               bool
+	}{
+		{"call extensions", "CallExtensions", "GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED", len(in.CallExtensions), in.PMaxCallAssets},
+		{"promotions", "Promotions", "GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED", len(in.Promotions), in.PMaxPromotionAssets},
+		{"prices", "Prices", "GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED", len(in.Prices), in.PMaxPriceAssets},
+		{"lead forms", "LeadForms", "GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED", len(in.LeadForms), in.PMaxLeadFormAssets},
+	}
+}
+
+// refusePMaxExtraAssets refuses, on Performance Max, the first of the four C15 extension types the
+// input carries while its flag is off, naming the flag. With every carried type's flag on it
+// returns nil, and the type is validated and sent exactly as on Search.
+func refusePMaxExtraAssets(in CampaignInput) error {
+	for _, t := range pmaxExtraAssetTypes(in) {
+		if t.n > 0 && !t.on {
+			return fmt.Errorf("google-ads %s are not enabled on %s on this deployment (%s is not \"true\"); omit %s, or create a Search campaign for them", t.name, campaignKindPerformanceMax, t.env, t.field)
+		}
+	}
+	return nil
 }
