@@ -170,9 +170,11 @@ func TestUploadRoute_AdmitsMaximumLegalUpload(t *testing.T) {
 	}{
 		{model.MimeTypePNG, 41943079},
 		{model.MimeTypeJPEG, 41943080},
-		// application/pdf (#665) is the longest enum value, so it is the worst case the contract
-		// admits now.
 		{model.MimeTypePDF, 41943085},
+		// application/x-subrip (#1068) is the longest enum value, so it is the worst case the
+		// contract admits now. The service refuses an SRT over 1,000,000 bytes, but the transport
+		// cap is applied before that, so the envelope is what is sized here.
+		{model.MimeTypeSRT, 41943090},
 	} {
 		t.Run(tc.contentType, func(t *testing.T) {
 			// The real wire shape: the image base64'd into the JSON body Goa decodes.

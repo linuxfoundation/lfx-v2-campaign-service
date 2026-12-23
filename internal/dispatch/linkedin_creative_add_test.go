@@ -36,6 +36,7 @@ type liAddAPI struct {
 	mutations      []string
 	url            string
 	thumbPuts      []string // the media-type-family of each thumbnail PUT (#1059)
+	captionsPuts   [][]byte // the body of each captions PUT (#1068)
 	initBodies     []string // each initializeUpload body (#1059)
 	requests       int      // every request, reads and media uploads included (#1059)
 }
@@ -50,6 +51,9 @@ func (a *liAddAPI) start(t *testing.T) string {
 		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
 		switch {
+		case r.Method == http.MethodPut && strings.HasPrefix(p, "/dms-uploads/CAPT/"):
+			a.captionsPuts = append(a.captionsPuts, body)
+			w.WriteHeader(http.StatusCreated)
 		case r.Method == http.MethodPut && strings.HasPrefix(p, "/dms-uploads/THUMB/"):
 			a.thumbPuts = append(a.thumbPuts, r.Header.Get("media-type-family"))
 			w.WriteHeader(http.StatusCreated)
@@ -65,6 +69,9 @@ func (a *liAddAPI) start(t *testing.T) string {
 			thumb := ""
 			if strings.Contains(string(body), `"uploadThumbnail":true`) {
 				thumb = `"thumbnailUploadUrl":"` + a.url + `/dms-uploads/THUMB/1?sig=t",`
+			}
+			if strings.Contains(string(body), `"uploadCaptions":true`) {
+				thumb += `"captionsUploadUrl":"` + a.url + `/dms-uploads/CAPT/1?sig=c",`
 			}
 			_, _ = io.WriteString(w, `{"value":{`+thumb+`"uploadUrlsExpireAt":1,"video":"urn:li:video:VID1","uploadToken":"tok-1","uploadInstructions":[`+
 				`{"uploadUrl":"`+a.url+`/dms-uploads/VID1/1?sig=x","firstByte":0,"lastByte":`+fmt.Sprint(liVideoSize-1)+`}]}}`)
