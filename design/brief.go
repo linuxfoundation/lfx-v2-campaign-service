@@ -3518,7 +3518,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"campaign's special_ad_categories) or specialAdCategoryCountries (ISO alpha-2 codes, sent as " +
 			"special_ad_category_country; omitted, the targeted countries) with another value, countries without a " +
 			"category, a category beside targeting it does not allow (ages other than 18 to 65, one gender, interests, " +
-			"behaviors, workPositions, cities, zips, excludedRegions, excludedCities or advantageAudience true), or either sent while " +
+			"behaviors, workPositions, cities without a cityRadius of at least 15 miles or 25 kilometers, zips, " +
+			"excludedRegions, excludedCities or advantageAudience true), or either sent while " +
 			"META_SPECIAL_AD_CATEGORIES_ENABLED is not \"true\"; countries that leave out a targeted one, or a lookalike " +
 			"or other audience Meta does not allow for the category, fail the job before anything is created. " +
 			"So is a metaConfig.costCap (#1038: the average cost per result to aim for, in whole units of the ad " +
@@ -3599,15 +3600,15 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"\"true\" on the deployment, is a synchronous 400 \"invalid campaign config: " +
 			"metaConfig.targeting...\"; a block that sets only targeting.locales, targeting.devicePlatforms, " +
 			"targeting.interests, targeting.regions, targeting.cities, targeting.behaviors, " +
-			"targeting.workPositions, targeting.userOs, targeting.zips, targeting.excludedRegions or " +
-			"targeting.excludedCities needs META_LOCALE_TARGETING_ENABLED, " +
+			"targeting.workPositions, targeting.userOs, targeting.zips, targeting.excludedRegions, " +
+			"targeting.excludedCities or targeting.cityRadius needs META_LOCALE_TARGETING_ENABLED, " +
 			"META_DEVICE_TARGETING_ENABLED, META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED, " +
 			"META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or META_LOCATION_OPTIONS_ENABLED (the last " +
-			"three lists, #1039) instead, and any of those lists while " +
+			"three lists, #1039, and cityRadius, #1048) instead, and any of those while " +
 			"its flag is not \"true\", or devicePlatforms [desktop] with the audienceNetwork placement, a userOs " +
 			"value outside Meta's documented user_os formats, a version of one OS family with the other family, " +
-			"userOs with devicePlatforms [desktop], or an OS version on the awareness objective, is a synchronous " +
-			"400 too. " +
+			"userOs with devicePlatforms [desktop], or an OS version on the awareness objective, or a cityRadius outside 10 to 50 miles or 17 to 80 kilometers or " +
+			"without cities, is a synchronous 400 too. " +
 			"Every targeting.regions, targeting.cities and targeting.zips key is looked up before anything is created; one whose " +
 			"country is sanctioned, regulated, already a geoTargets country, or in the EU without the DSA " +
 			"disclosures fails the job with nothing created, and so does an excludedRegions or excludedCities key " +

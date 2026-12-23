@@ -87,7 +87,7 @@ type metaConfig struct {
 	// Targeting is the optional audience targeting (#550): age, gender, custom audiences to include
 	// and exclude, and the Advantage+ audience flag. Refused while META_AUDIENCE_TARGETING_ENABLED is
 	// not "true" (metaTargetingEnabled); the later fields (locales, devicePlatforms, interests, regions,
-	// cities, behaviors, workPositions, userOs, zips, excludedRegions, excludedCities) have their own flags
+	// cities, behaviors, workPositions, userOs, zips, excludedRegions, excludedCities, cityRadius) have their own flags
 	// (checkMetaTargeting). Validated by meta.NormalizeAudienceTargeting. Null or absent targets as
 	// before.
 	Targeting *meta.AudienceTargeting `json:"targeting,omitempty"`
@@ -392,7 +392,7 @@ func metaTargetingEnabled() bool {
 
 // checkMetaTargeting refuses a metaConfig.targeting the create cannot send: a field whose
 // deployment flag is off, and otherwise a block meta.NormalizeAudienceTargeting refuses. Each later
-// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, and zips with the excluded locations) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
+// field (locales, devicePlatforms, interests, regions and cities, behaviors and workPositions, userOs, and zips with the excluded locations and cityRadius) has its own flag; META_AUDIENCE_TARGETING_ENABLED gates the six audience fields
 // and any block that sets none of the later ones, an empty block included, as it did before. A
 // desktop-only device list is also checked against the placements (meta.CheckDevicePlacements), and
 // a userOs list against the devices and the objective (meta.CheckUserOS).
@@ -451,10 +451,14 @@ func checkMetaTargeting(t *meta.AudienceTargeting, placements meta.Placement, ob
 		}
 		ownFlag = true
 	}
+	cityRadius := 0
+	if t.CityRadius != nil {
+		cityRadius = 1
+	}
 	for _, geo := range []struct {
 		field string
 		n     int
-	}{{"targeting.zips", len(t.Zips)}, {"targeting.excludedRegions", len(t.ExcludedRegions)}, {"targeting.excludedCities", len(t.ExcludedCities)}} {
+	}{{"targeting.zips", len(t.Zips)}, {"targeting.excludedRegions", len(t.ExcludedRegions)}, {"targeting.excludedCities", len(t.ExcludedCities)}, {"targeting.cityRadius", cityRadius}} {
 		if geo.n == 0 {
 			continue
 		}
@@ -2354,7 +2358,7 @@ func checkMetaBoolFieldShape(config json.RawMessage) error {
 // best-effort decode skips a field it cannot decode. See decodeMetaConfigObject.
 func decodeMetaTargeting(config json.RawMessage) (*meta.AudienceTargeting, error) {
 	return decodeMetaConfigObject[meta.AudienceTargeting](config, "targeting",
-		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, excludedRegions and excludedCities (string lists)")
+		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, excludedRegions and excludedCities (string lists), cityRadius (an object of distance, an integer, and unit, a string)")
 }
 
 // decodeMetaFrequencyCap decodes metaConfig.frequencyCap on its own, for the same reason as

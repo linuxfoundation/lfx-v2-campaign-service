@@ -27,6 +27,49 @@ const MaxZips = 100
 // ("US:94304", "GB:SW1A 1AA").
 var zipKeyRE = regexp.MustCompile(`^[A-Z]{2}:[A-Z0-9](?:[A-Z0-9 -]{0,10}[A-Z0-9])?$`)
 
+// CityRadius is how far around every targeted city the ad set reaches (#1048), sent as each city's
+// `radius` and `distance_unit`. Without it Meta applies its own default.
+type CityRadius struct {
+	Distance int    `json:"distance"`
+	Unit     string `json:"unit"` // mile or kilometer
+}
+
+// cityRadiusLimits holds, per unit, the range Meta accepts around a city (Targeting Specs: 10 to 50
+// miles, 17 to 80 kilometers) and the least a campaign in a special ad category may use: Meta asks
+// for 15 miles, 25 kilometers being the first whole number above it.
+var cityRadiusLimits = map[string]struct{ min, max, specialMin int }{
+	"mile":      {10, 50, 15},
+	"kilometer": {17, 80, 25},
+}
+
+// normalizeCityRadius validates r and returns the copy the create sends, nil for nil. It applies to
+// the listed cities, so without one it is refused rather than dropped.
+func normalizeCityRadius(r *CityRadius, cities []string) (*CityRadius, error) {
+	if r == nil {
+		return nil, nil
+	}
+	unit := strings.ToLower(strings.TrimSpace(r.Unit))
+	limits, ok := cityRadiusLimits[unit]
+	switch {
+	case !ok:
+		return nil, targetingInvalid("cityRadius.unit %s is not one of mile, kilometer", domain.CallerValue(r.Unit))
+	case r.Distance < limits.min || r.Distance > limits.max:
+		return nil, targetingInvalid("cityRadius.distance %d is out of range; Meta accepts %d to %d with unit %s", r.Distance, limits.min, limits.max, unit)
+	case len(cities) == 0:
+		return nil, targetingInvalid("cityRadius needs at least one entry in cities")
+	}
+	return &CityRadius{Distance: r.Distance, Unit: unit}, nil
+}
+
+// wideEnoughForSpecialAds reports whether r meets a special ad category's minimum around a city.
+func (r *CityRadius) wideEnoughForSpecialAds() bool {
+	if r == nil {
+		return false
+	}
+	limits, ok := cityRadiusLimits[strings.ToLower(strings.TrimSpace(r.Unit))]
+	return ok && r.Distance >= limits.specialMin
+}
+
 // normalizeZips trims, upper-cases and de-duplicates the postal code keys.
 func normalizeZips(zips []string) ([]string, error) {
 	var out []string
@@ -246,7 +289,7 @@ func checkGeoExclusions(t *AudienceTargeting, targeted map[string]bool, regions,
 
 // adSetGeoLocations builds the ad set's `geo_locations`: the eligible countries (omitted when there
 // are none, which only a create that names smaller places reaches) plus t's regions, cities and
-// postal codes, each as a list of `{"key": …}`. t must be NormalizeAudienceTargeting's output.
+// postal codes, each as a list of `{"key": …}`, a city with t's radius when it names one. t must be NormalizeAudienceTargeting's output.
 func adSetGeoLocations(countries []string, t *AudienceTargeting) map[string]any {
 	geo := map[string]any{}
 	if len(countries) > 0 {
@@ -259,7 +302,13 @@ func adSetGeoLocations(countries []string, t *AudienceTargeting) map[string]any 
 		geo["regions"] = geoKeyRefs(t.Regions)
 	}
 	if len(t.Cities) > 0 {
-		geo["cities"] = geoKeyRefs(t.Cities)
+		refs := geoKeyRefs(t.Cities)
+		if t.CityRadius != nil {
+			for _, ref := range refs {
+				ref["radius"], ref["distance_unit"] = t.CityRadius.Distance, t.CityRadius.Unit
+			}
+		}
+		geo["cities"] = refs
 	}
 	if len(t.Zips) > 0 {
 		geo["zips"] = geoKeyRefs(t.Zips)
@@ -298,7 +347,11 @@ func geoSummary(countries []string, t *AudienceTargeting) string {
 		parts = append(parts, fmt.Sprintf("%d region(s)", len(t.Regions)))
 	}
 	if t != nil && len(t.Cities) > 0 {
-		parts = append(parts, fmt.Sprintf("%d city(ies)", len(t.Cities)))
+		cities := fmt.Sprintf("%d city(ies)", len(t.Cities))
+		if t.CityRadius != nil {
+			cities += fmt.Sprintf(" within %d %ss", t.CityRadius.Distance, t.CityRadius.Unit)
+		}
+		parts = append(parts, cities)
 	}
 	if t != nil && len(t.Zips) > 0 {
 		parts = append(parts, fmt.Sprintf("%d postal code(s)", len(t.Zips)))

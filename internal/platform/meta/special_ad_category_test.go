@@ -69,7 +69,9 @@ func TestCheckSpecialAdCategoryTargeting(t *testing.T) {
 		{"interests", &AudienceTargeting{Interests: []string{"1"}}, "interests"},
 		{"behaviors", &AudienceTargeting{Behaviors: []string{"1"}}, "behaviors"},
 		{"work positions", &AudienceTargeting{WorkPositions: []string{"1"}}, "workPositions"},
-		{"cities", &AudienceTargeting{Cities: []string{"1"}}, "cities need a radius"},
+		{"cities", &AudienceTargeting{Cities: []string{"1"}}, "cities need a cityRadius"},
+		{"cities, small radius", &AudienceTargeting{Cities: []string{"1"}, CityRadius: &CityRadius{24, "kilometer"}}, "cities need a cityRadius"},
+		{"cities, wide radius", &AudienceTargeting{Cities: []string{"1"}, CityRadius: &CityRadius{15, "Mile"}}, ""},
 		{"advantage audience", &AudienceTargeting{AdvantageAudience: &yes}, "advantageAudience true"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
