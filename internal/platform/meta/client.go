@@ -4845,6 +4845,18 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 // the video's thumbnail (#1031), which prepareVideos already uploaded or failed to (video.imageHash,
 // video.imageErr); a failure is reported here as an upload-stage failure of this variant.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
+	creativeID, imageHash, err = c.createVariantCreative(ctx, in, variant, utmURL, i, uploads, video)
+	if err != nil {
+		return "", "", imageHash, err
+	}
+	// The creative was already created; return its id alongside an error so the (non-fatal) caller
+	// can record the orphaned creative rather than silently discarding it.
+	adID, err = c.createCreativeAd(ctx, in, adSetID, creativeID, i)
+	return adID, creativeID, imageHash, err
+}
+
+// createVariantCreative is createVariantAd's first half: the image and the adcreative.
+func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, variant AdVariant, utmURL string, i int, uploads *uploadCache, video preparedVideo) (creativeID, imageHash string, err error) {
 	if len(variant.ImageBytes) > 0 {
 		if video.videoID != "" {
 			imageHash, err = video.imageHash, video.imageErr
@@ -4860,7 +4872,7 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 			// generic "it may have been created — verify before recreating" wording would send
 			// an operator to look for an ad that certainly does not exist, and simultaneously
 			// tell them not to recreate the one thing that would make the variant run.
-			return "", "", "", &uploadStageError{variant: i + 1, err: err}
+			return "", "", &uploadStageError{variant: i + 1, err: err}
 		}
 	}
 
@@ -4892,34 +4904,35 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 
 	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
 	if err != nil {
-		return "", "", imageHash, err
+		return "", imageHash, err
 	}
 	if createdCreativeID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the creative but we
 		// couldn't read its id. Wrap as transportError so the caller classifies it
 		// as "may exist" (createOutcomeAmbiguous) rather than a definite failure.
-		return "", "", imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: fmt.Errorf("creative creation returned no ID")}
+		return "", imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: fmt.Errorf("creative creation returned no ID")}
 	}
+	return createdCreativeID, imageHash, nil
+}
 
+// createCreativeAd is createVariantAd's second half: the PAUSED ad carrying creativeID.
+func (c *Client) createCreativeAd(ctx context.Context, in CampaignInput, adSetID, creativeID string, i int) (string, error) {
 	createdAdID, err := c.createForID(ctx, "/"+c.account.AccountID+"/ads", map[string]any{
 		"name":     fmt.Sprintf("%s - Ad %d", in.EventName, i+1),
 		"adset_id": adSetID,
-		"creative": map[string]any{"creative_id": createdCreativeID},
+		"creative": map[string]any{"creative_id": creativeID},
 		"status":   "PAUSED",
 	})
 	if err != nil {
-		// The creative was already created; return its id alongside the error so
-		// the (non-fatal) caller can record the orphaned creative rather than
-		// silently discarding it.
-		return "", createdCreativeID, imageHash, err
+		return "", err
 	}
 	if createdAdID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the ad but we couldn't
 		// read its id. Wrap as transportError so the caller classifies it as "may
 		// exist" (createOutcomeAmbiguous) rather than a definite failure.
-		return "", createdCreativeID, imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
+		return "", &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
 	}
-	return createdAdID, createdCreativeID, imageHash, nil
+	return createdAdID, nil
 }
 
 // createForID sends one create and returns the id Meta answered with ("" when it named none). The

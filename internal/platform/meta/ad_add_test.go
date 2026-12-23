@@ -166,3 +166,28 @@ func TestAddAd_VideoThumbnailUploadOutcome(t *testing.T) {
 		})
 	}
 }
+
+// A caller that leaves while the thumbnail uploads: the video is known, the image is not.
+func TestAddAd_CancelledDuringThumbnailUpload(t *testing.T) {
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	next := newVideoServer(t, "ready").handler()
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if strings.HasSuffix(r.URL.Path, "/adimages") {
+			_, _ = io.Copy(io.Discard, r.Body)
+			cancel()
+			<-r.Context().Done()
+			return
+		}
+		next.ServeHTTP(w, r)
+	}))
+	defer srv.Close()
+	v := videoVariant("Keynote")
+	v.ImageBytes, v.ImageMIME = []byte("PNG"), "image/png"
+	var sleeps int32
+	_, err := videoClient(srv.URL, &sleeps).AddAd(ctx, adAddInput(v))
+	var ae *AdAddError
+	if !errors.As(err, &ae) || ae.Stage != AdAddMedia || ae.VideoID == "" || ae.ImageUploaded || !ae.Unconfirmed {
+		t.Fatalf("error = %v (%+v)", err, ae)
+	}
+}

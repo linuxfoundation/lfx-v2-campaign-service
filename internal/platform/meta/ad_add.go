@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"net/http"
 	"strings"
 	"time"
 
@@ -251,9 +252,12 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 		ids := map[string]string{}
 		videos, perr := c.prepareVideos(ctx, []AdVariant{v}, uploads, &steps, ids)
 		if perr != nil {
-			// The caller's context ended. Without an id the upload itself was cut short.
+			// The caller's context ended. Without an id the video's upload itself was cut short; with
+			// one, its thumbnail's may have been.
+			video = videos[0]
 			video.videoID = ids[videoLabel(v, 0)]
-			return nil, media(perr, video.videoID == "")
+			imageUploaded = video.imageHash != ""
+			return nil, media(perr, video.videoID == "" || ClassifyAdSetWrite(video.imageErr) == AdSetWriteUnconfirmed)
 		}
 		video = videos[0]
 		if video.err != nil {
@@ -280,12 +284,17 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 		return nil, media(ErrAdAddNoTime, false)
 	}
 
-	// The image is in uploads by now, so createVariantAd sends only the creative and the ad.
-	adID, creativeID, _, err := c.createVariantAd(ctx, campaign, v, in.AdSetID, buildUTMURL(campaign, i), i, uploads, video)
+	// createVariantAd's two halves, with the creative's id proven canonical in between: an ad must not
+	// be sent for an unproven creative. The image is in uploads by now, so neither half uploads.
+	adID := ""
+	creativeID, _, err := c.createVariantCreative(ctx, campaign, v, buildUTMURL(campaign, i), i, uploads, video)
+	if err == nil && ValidateCampaignID(creativeID) != nil {
+		creativeID, err = "", &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: errors.New("Meta answered without a canonical creative id")}
+	}
+	if err == nil {
+		adID, err = c.createCreativeAd(ctx, campaign, in.AdSetID, creativeID, i)
+	}
 	fail := func(stage AdAddStage, unconfirmed bool, detail string) error {
-		if ValidateCampaignID(creativeID) != nil {
-			creativeID = ""
-		}
 		return &AdAddError{Stage: stage, Unconfirmed: unconfirmed, VideoID: video.videoID,
 			ImageUploaded: imageUploaded, CreativeID: creativeID, detail: detail}
 	}
@@ -302,8 +311,8 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 		safe := errors.New(stepSafeErrText(err, len(err.Error())))
 		return nil, fail(stage, ClassifyAdSetWrite(err) == AdSetWriteUnconfirmed, scrubURLFromErr(safe, imageURL, 300))
 	}
-	if ValidateAdID(adID) != nil || ValidateCampaignID(creativeID) != nil {
-		return nil, fail(AdAddAd, true, "Meta answered without a canonical ad or creative id")
+	if ValidateAdID(adID) != nil {
+		return nil, fail(AdAddAd, true, "Meta answered without a canonical ad id")
 	}
 	return &AdAddResult{AdID: adID, CreativeID: creativeID, VideoID: video.videoID}, nil
 }

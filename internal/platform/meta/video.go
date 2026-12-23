@@ -396,13 +396,14 @@ func (c *Client) prepareVideos(ctx context.Context, variants []AdVariant, upload
 		}
 	}
 	imageUploads.Wait()
-	if len(ownImage) > 0 && ctx.Err() != nil {
-		return nil, fmt.Errorf("meta video thumbnail upload cut short (caller context done): %w", ctx.Err())
-	}
 	for _, i := range ownImage {
 		v := out[i]
 		v.imageHash, v.imageErr = hashes[i], imageErrs[i]
 		out[i] = v
+	}
+	if len(ownImage) > 0 && ctx.Err() != nil {
+		// With out, so AddAd can tell whether the image may have been uploaded.
+		return out, fmt.Errorf("meta video thumbnail upload cut short (caller context done): %w", ctx.Err())
 	}
 	return out, nil
 }
