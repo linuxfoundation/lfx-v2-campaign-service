@@ -90,8 +90,12 @@ func TestLinkedIn_AccountMonitor_MemberCountsBehindFlag(t *testing.T) {
 			mu.Lock()
 			defer mu.Unlock()
 			on := tc.flag == "true"
-			if (calls >= 1) != on {
-				t.Errorf("member counts calls = %d, want calls only when the flag is on (on=%v)", calls, on)
+			want := 0
+			if on {
+				want = 1
+			}
+			if calls != want {
+				t.Errorf("member counts calls = %d, want %d (on=%v)", calls, want, on)
 			}
 		})
 	}

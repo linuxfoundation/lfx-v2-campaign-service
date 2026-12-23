@@ -31,7 +31,7 @@ func (c *Client) FillAccountMemberCounts(ctx context.Context, accountID string, 
 	if !found {
 		return
 	}
-	counts := c.readMemberCounts(ctx, reachQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: accountID, start: start, end: end})
+	counts := c.readMemberCounts(ctx, sideReadQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: accountID, start: start, end: end})
 	if counts == nil {
 		return
 	}
@@ -52,7 +52,7 @@ func (c *Client) FillCreativeMemberCounts(ctx context.Context, accountID, campai
 	if perf == nil || len(perf.Creatives) == 0 || ValidateAccountID(accountID) != nil || ValidateCampaignID(campaignID) != nil {
 		return
 	}
-	counts := c.readMemberCounts(ctx, reachQuery{
+	counts := c.readMemberCounts(ctx, sideReadQuery{
 		pivot: "CREATIVE", urnPrefix: creativeURNPrefix, accountID: accountID, campaignID: campaignID,
 		start: perf.WindowStart, end: perf.WindowEnd,
 	})
@@ -67,7 +67,7 @@ func (c *Client) FillCreativeMemberCounts(ctx context.Context, accountID, campai
 }
 
 // readMemberCounts reads both member counts in one side read (readSideCounts' terms).
-func (c *Client) readMemberCounts(ctx context.Context, q reachQuery) map[string]map[string]int64 {
+func (c *Client) readMemberCounts(ctx context.Context, q sideReadQuery) map[string]map[string]int64 {
 	return c.readSideCounts(ctx, q, "member counts", memberFollowsField, memberProfileClicksField)
 }
 

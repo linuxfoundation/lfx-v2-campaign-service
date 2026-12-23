@@ -1449,7 +1449,8 @@ openssl rand -base64 32
   202610 for some ad types only) on the account monitor and on the
   per-creative read, after the main read succeeds. Its own call, so a field
   LinkedIn rejects cannot fail the monitor read; a failed or untrusted answer
-  leaves both counts absent, never 0. Only the exact value `true` enables it.
+  leaves both counts absent, never 0. Each enabled side read (this one, reach)
+  can add up to its own 5 s wait. Only the exact value `true` enables it.
   The chart sets it to `"false"`
   (`app.environment.LINKEDIN_ADS_MEMBER_METRICS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once one live read passes.

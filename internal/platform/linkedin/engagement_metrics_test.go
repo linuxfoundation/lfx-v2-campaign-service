@@ -254,14 +254,14 @@ func TestReadReach_WindowOverTheLimitMakesNoRequest(t *testing.T) {
 	srv, urls := creativePerfServer(t, http.StatusOK, `{"elements":[]}`)
 	c := creativePerfClient(srv.URL)
 	end := time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC)
-	if got := c.readReach(context.Background(), reachQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
+	if got := c.readReach(context.Background(), sideReadQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
 		start: end.AddDate(0, 0, -92), end: end}); got != nil {
 		t.Errorf("93-day window read %v, want nil", got)
 	}
 	if n := len(urls()); n != 0 {
 		t.Errorf("made %d requests for a 93-day window, want 0", n)
 	}
-	if got := c.readReach(context.Background(), reachQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
+	if got := c.readReach(context.Background(), sideReadQuery{pivot: "CAMPAIGN", urnPrefix: campaignURNPrefix, accountID: "512345678",
 		start: end.AddDate(0, 0, -91), end: end}); got == nil {
 		t.Error("92-day window read nothing, want the (empty) answer")
 	}

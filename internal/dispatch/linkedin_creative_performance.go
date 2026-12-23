@@ -25,7 +25,8 @@ var _ service.CreativePerformanceReader = (*LinkedInDispatcher)(nil)
 //
 // STRICTLY READ-ONLY: nothing is sent to LinkedIn but the read, nothing is written to the row. No
 // deployment gate on the read itself, like the account monitor and metrics reads it sits beside;
-// only the extra reach call (#931) waits for LINKEDIN_ADS_REACH_ENABLED, as on the monitor.
+// only the extra side reads wait for their flags, as on the monitor: reach (#931) for
+// LINKEDIN_ADS_REACH_ENABLED and the member counts (#1008) for LINKEDIN_ADS_MEMBER_METRICS_ENABLED.
 //
 // PROVENANCE is ReadTargeting's: the stored id is validated verbatim, a row that does not record
 // its creation account is refused (it could name another foundation's campaign on the shared LF

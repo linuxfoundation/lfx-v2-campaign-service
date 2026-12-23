@@ -965,7 +965,7 @@ response that repeats a key, offers a next page, reaches the 15,000-element ceil
 element naming other than one pivot value of the read's type, or one twice, is refused whole.
 Best-effort like the spend before the window: a failure or refusal is logged and leaves reach and
 frequency nil; an element with an absent, null, negative or fractional reach leaves that row's nil.
-The call and its checks are `readSideCounts` / `decodeSideCounts`, shared with the member counts.
+The call and its checks are `side_read.go`'s `readSideCounts` / `decodeSideCounts`, shared with the member counts.
 
 **Member counts (#1008, off).** `member_counts.go`'s `FillAccountMemberCounts` and
 `FillCreativeMemberCounts` read `memberFollows` and `memberProfileClicks` (202610, some ad types
