@@ -4791,6 +4791,129 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: add-linkedin-creative lfx-v2-campaign-service-briefs
+            description: 'Add ONE new creative to a LinkedIn campaign this service created (cs#1035, LinkedIn brief item LC2). LinkedIn cannot change an existing creative''s content (only its status, name and lead form button), so new copy or a new image is a NEW creative: a dark post and a DRAFT creative built exactly as the create builds a variant (the same text normalisation, headline, intro text, description, call-to-action and name rules, the brief''s registration URL with the create''s UTM parameters, utm_content variant-<n> with n the campaign''s creative count + 1, and a stored image or MP4 of THIS brief uploaded the create''s way). Refused with 400 before anything else unless the deployment sets LINKEDIN_ADS_CREATIVE_ADD_ENABLED to exactly "true" (off by default until a paused probe confirms it). A MUTATION on a live paid campaign, guarded like toggle-linkedin-creative-status: If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held for the call. THE NEW CREATIVE MUST MATCH THE CAMPAIGN''S FORMAT, decided before anything is created: the campaign''s recorded create must be a single image / article one (or a video one, whose new creative must be a video; 409 while LINKEDIN_ADS_VIDEO_ENABLED is off); text ad, carousel, document and boost campaigns are 409. The campaign is then READ: one LinkedIn reports ARCHIVED, COMPLETED or terminal, as another type than Sponsored Content, or with a format or objective that does not match its record is 409. A lead generation campaign''s creative gets the Lead Gen Form button its create recorded (call_to_action is then 400; 409 while LINKEDIN_ADS_LEAD_GEN_ENABLED is off). ADOPTED campaigns are 409. A campaign under another ad account than the connection''s is 409. `activate` true sends ONE intendedStatus ACTIVE on the new creative after it is created. REPLACE: `replaces_creative_id` names a creative of this campaign to pause once the new one is ACTIVE; it needs `activate` true and LINKEDIN_ADS_CREATIVE_STATUS_ENABLED (400 otherwise), and is READ before anything is created (409 when LinkedIn reports it under another campaign, or archived, cancelled or removed). After the new creative is confirmed ACTIVE, the old one is paused exactly as toggle-linkedin-creative-status pauses it, which records the deliberate pause on the row; a failure of that pause is answered with toggle-linkedin-creative-status''s status code and a message that says the new creative WAS added and is ACTIVE. So the campaign is never left with no active creative; note LinkedIn reviews the new creative before it serves. Every write is sent once and never retried. An image or video LinkedIn is still processing too close to the request''s deadline is 503 saying nothing was created (no write is started without time to finish it). A dark post LinkedIn definitely refused is 503 saying nothing was created. A dark post or creative whose outcome is unknown is 503 saying it may exist (no idempotency lookup: check Campaign Manager before retrying) and the write lock is held for a cooldown; a creative LinkedIn refused after its dark post exists is 503 naming the post; an ACTIVE write that failed is 503 naming the new DRAFT creative (UNCONFIRMED when it may have applied). No LinkedIn connection is 404; an unusable connection or one with no ad account or org is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but LinkedIn is 400.'
+            operationId: lfx-v2-campaign-service-briefs#add-linkedin-creative
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  required: false
+                  type: string
+                - name: Add-Linkedin-CreativeRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsAddLinkedinCreativeRequestBody'
+                    required:
+                        - intro_text
+                        - headline
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/LinkedinCreativeAdd'
+                        required:
+                            - campaign_id
+                            - creative_id
+                            - post_urn
+                            - intended_status
+                    headers:
+                        ETag:
+                            description: 'ETag header value: the campaign row''s version after this call. Adding a creative records nothing on the row, so it is UNCHANGED unless a replace recorded the old creative''s pause.'
+                            type: string
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    schema:
+                        $ref: '#/definitions/PreconditionFailedError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    schema:
+                        $ref: '#/definitions/PreconditionRequiredError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/linkedin-creatives/{creative_id}/status:
         post:
             tags:
@@ -28781,6 +28904,84 @@ definitions:
                 - cpc_bid: 1.5
                   match_type: Exact
                   text: kubecon
+    LfxV2CampaignServiceBriefsAddLinkedinCreativeRequestBody:
+        title: LfxV2CampaignServiceBriefsAddLinkedinCreativeRequestBody
+        type: object
+        properties:
+            activate:
+                type: boolean
+                description: 'Send intendedStatus ACTIVE on the new creative once it exists. Default false: it stays DRAFT (a later campaign resume activates it).'
+                default: false
+                example: true
+            call_to_action:
+                type: string
+                description: Optional call-to-action label, one of the create's. Not on a lead generation campaign.
+                example: REGISTER
+                enum:
+                    - APPLY
+                    - DOWNLOAD
+                    - VIEW_QUOTE
+                    - LEARN_MORE
+                    - SIGN_UP
+                    - SUBSCRIBE
+                    - REGISTER
+                    - JOIN
+                    - ATTEND
+                    - REQUEST_DEMO
+                    - SEE_MORE
+                    - BUY_NOW
+                    - SHOP_NOW
+            description:
+                type: string
+                description: Optional article description (not on a video), cut to 300 characters.
+                example: 9gl
+                maxLength: 1000
+            headline:
+                type: string
+                description: 'The headline: required, cut to 200 characters after normalisation, as at create.'
+                example: 'KubeCon + CloudNativeCon Europe: register now'
+                minLength: 1
+                maxLength: 1000
+            image_asset_id:
+                type: string
+                description: Optional image stored for THIS brief (upload-creative-asset), uploaded as the article thumbnail. Not on a video campaign.
+                example: eb9bf3cb-73b7-4367-a0e9-137039e4d336
+                format: uuid
+            intro_text:
+                type: string
+                description: 'The post commentary: required, cut to 600 characters after normalisation, as at create.'
+                example: Join the cloud native community in Amsterdam.
+                minLength: 1
+                maxLength: 3000
+            name:
+                type: string
+                description: Optional creative name; default "<event> | variant-<n>".
+                example: gwo
+                maxLength: 1000
+            replaces_creative_id:
+                type: string
+                description: Optional LinkedIn creative id of this campaign to pause once the new creative is ACTIVE.
+                example: "412345678"
+                pattern: ^[1-9][0-9]*$
+                maxLength: 19
+            video_asset_id:
+                type: string
+                description: 'The MP4 stored for THIS brief: required on a video campaign, refused on any other.'
+                example: 4ad97b24-7211-42a9-a2bb-c67421fef23e
+                format: uuid
+        example:
+            activate: true
+            call_to_action: REGISTER
+            description: 9gl
+            headline: 'KubeCon + CloudNativeCon Europe: register now'
+            image_asset_id: eb9bf3cb-73b7-4367-a0e9-137039e4d336
+            intro_text: Join the cloud native community in Amsterdam.
+            name: gwo
+            replaces_creative_id: "412345678"
+            video_asset_id: 4ad97b24-7211-42a9-a2bb-c67421fef23e
+        required:
+            - intro_text
+            - headline
     LfxV2CampaignServiceBriefsAddNegativeKeywordsRequestBody:
         title: LfxV2CampaignServiceBriefsAddNegativeKeywordsRequestBody
         type: object
@@ -31444,6 +31645,57 @@ definitions:
             - platform_campaign_id
             - version
             - editable
+    LinkedinCreativeAdd:
+        title: LinkedinCreativeAdd
+        type: object
+        properties:
+            campaign_id:
+                type: string
+                description: Campaign UUID
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            creative_id:
+                type: string
+                description: 'The NEW LinkedIn creative''s id (the tail of urn:li:sponsoredCreative:{id}): the id toggle-linkedin-creative-status takes.'
+                example: "412345679"
+            deliberately_paused:
+                type: boolean
+                description: 'When replacing: true when the campaign row now holds a DELIBERATE pause of the replaced creative, so toggle-campaign-status ACTIVE leaves it PAUSED. Absent when nothing was replaced.'
+                example: true
+            intended_status:
+                type: string
+                description: 'The new creative''s intendedStatus: DRAFT, or ACTIVE when `activate` was true and LinkedIn confirmed it. LinkedIn reviews a new creative before it serves.'
+                example: ACTIVE
+                enum:
+                    - DRAFT
+                    - ACTIVE
+            post_urn:
+                type: string
+                description: The dark post the new creative sponsors.
+                example: urn:li:share:7012345678901234567
+            replaced_creative_id:
+                type: string
+                description: The creative `replaces_creative_id` named, now PAUSED. Absent when nothing was replaced.
+                example: "412345678"
+            replaced_outcome:
+                type: string
+                description: 'The pause of the replaced creative, as toggle-linkedin-creative-status reports it: APPLIED, or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when nothing was replaced.'
+                example: APPLIED
+                enum:
+                    - APPLIED
+                    - ALREADY_IN_STATE
+        example:
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            creative_id: "412345679"
+            deliberately_paused: true
+            intended_status: ACTIVE
+            post_urn: urn:li:share:7012345678901234567
+            replaced_creative_id: "412345678"
+            replaced_outcome: APPLIED
+        required:
+            - campaign_id
+            - creative_id
+            - post_urn
+            - intended_status
     LinkedinCreativeReview:
         title: LinkedinCreativeReview
         type: object
