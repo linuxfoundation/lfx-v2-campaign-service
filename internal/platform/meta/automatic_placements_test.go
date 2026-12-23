@@ -16,7 +16,9 @@ func TestAutomaticPlacements(t *testing.T) {
 	if err != nil || len(got) != 0 {
 		t.Errorf("targeting = %v, %v; want no placement field", got, err)
 	}
-	if !UsesInstagram(Placement{Automatic: true}) {
+	// The defaults include Instagram, so turn them off to reach the automatic rule itself.
+	off := false
+	if !UsesInstagram(Placement{Automatic: true, InstagramFeed: &off}) {
 		t.Error("automatic placements include Instagram")
 	}
 	for _, on := range []bool{true, false} {

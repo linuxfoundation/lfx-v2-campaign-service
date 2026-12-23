@@ -4971,7 +4971,7 @@ instagramUserId?: string        — Instagram account id (IGSID, numeric) bound 
                                   the top-level `instagram_user_id` adcreative field (Meta Graph
                                   v22.0+; legacy `instagram_actor_id`). Sent only when an Instagram
                                   placement is enabled (InstagramFeed, Stories or Reels — the default
-                                  `placements` enable Instagram Feed). Meta will not PUBLISH an
+                                  `placements` enable Instagram Feed — or advantagePlacements). Meta will not PUBLISH an
                                   Instagram placement without it ("Please add Instagram account"),
                                   though the ad is created. A non-numeric value is a synchronous 400.
                                   A non-string JSON type (for any of instagramUserId, dsaBeneficiary,
