@@ -1677,9 +1677,10 @@ live-verified (probe on #1000).
 every plan whose objectiveType and optimizationTargetType LinkedIn's "Ad Budget Type Allowable
 Combinations" does not allow (`allowedTargets`, plus the `MAX_REACH` pairings this service already
 sends), and a manual, target cost or cost cap plan without a unitCost above zero, before any POST.
-The name-reuse lookup takes the plan's costType: a cost cap create reuses only an exact
-`CAP_COST_AND_*` match and no other create reuses a cost cap campaign; a manual CPM create reuses
-only a campaign reporting costType `CPM`, and a manual CPC create never one that does. Not yet
+The name-reuse lookup takes the plan's costType: a cost cap create reuses only a campaign reporting
+the same `CAP_COST_AND_*` target and objectiveType, and no other create reuses a cost cap campaign;
+a manual CPM create reuses only a campaign reporting costType `CPM` and a manual target, and a
+manual CPC create never one reporting `CPM`. Not yet
 live-verified (probe on #1014).
 
 ## Extra targeting facets (`targeting_criteria.go`, #975)

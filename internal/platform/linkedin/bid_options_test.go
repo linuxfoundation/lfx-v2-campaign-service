@@ -227,26 +227,39 @@ func TestFindCampaignByNameInGroup_BidOptionsReuse(t *testing.T) {
 	const name = "Events | KubeCon | NA | Traffic | Prospecting | Static | tlf | MoFU"
 	for label, tc := range map[string]struct {
 		reported, target, costType string
+		objective                  string
+		noObjective                bool
 		wantErr                    string
 	}{
-		"cap reuses same cap":         {reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS","costType":"CPM"`, target: OptimizationTargetCapCostClicks, costType: "CPM"},
-		"cap refuses max click":       {reported: `,"optimizationTargetType":"MAX_CLICK","costType":"CPM"`, target: OptimizationTargetCapCostClicks, costType: "CPM", wantErr: "with MAX_CLICK, not CAP_COST_AND_MAXIMIZE_CLICKS"},
-		"cap refuses unreported":      {reported: ``, target: OptimizationTargetCapCostClicks, costType: "CPM", wantErr: "with no optimizationTargetType"},
-		"max click refuses a cap":     {reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS"`, target: OptimizationTargetMaxClick, costType: "CPM", wantErr: "not MAX_CLICK"},
-		"CPM reuses CPM":              {reported: `,"optimizationTargetType":"NONE","costType":"CPM"`, target: OptimizationTargetNone, costType: "CPM"},
-		"CPM refuses CPC":             {reported: `,"optimizationTargetType":"NONE","costType":"CPC"`, target: OptimizationTargetNone, costType: "CPM", wantErr: "with CPC, not costType CPM"},
-		"CPM refuses unreported cost": {reported: `,"optimizationTargetType":"NONE"`, target: OptimizationTargetNone, costType: "CPM", wantErr: "with no costType"},
-		"CPC refuses CPM":             {reported: `,"optimizationTargetType":"NONE","costType":"CPM"`, target: OptimizationTargetNone, costType: "CPC", wantErr: "with CPM, not costType CPC"},
-		"CPC reuses unreported cost":  {reported: `,"optimizationTargetType":"NONE"`, target: OptimizationTargetNone, costType: "CPC"},
+		"cap reuses same cap":                         {reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS","costType":"CPM"`, target: OptimizationTargetCapCostClicks, costType: "CPM"},
+		"cap refuses max click":                       {reported: `,"optimizationTargetType":"MAX_CLICK","costType":"CPM"`, target: OptimizationTargetCapCostClicks, costType: "CPM", wantErr: "with MAX_CLICK, not CAP_COST_AND_MAXIMIZE_CLICKS"},
+		"cap refuses unreported":                      {reported: ``, target: OptimizationTargetCapCostClicks, costType: "CPM", wantErr: "with no optimizationTargetType"},
+		"max click refuses a cap":                     {reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS"`, target: OptimizationTargetMaxClick, costType: "CPM", wantErr: "not MAX_CLICK"},
+		"CPM reuses CPM":                              {reported: `,"optimizationTargetType":"NONE","costType":"CPM"`, target: OptimizationTargetNone, costType: "CPM"},
+		"CPM refuses CPC":                             {reported: `,"optimizationTargetType":"NONE","costType":"CPC"`, target: OptimizationTargetNone, costType: "CPM", wantErr: "with CPC, not costType CPM"},
+		"CPM refuses unreported cost":                 {reported: `,"optimizationTargetType":"NONE"`, target: OptimizationTargetNone, costType: "CPM", wantErr: "with no costType"},
+		"CPC refuses CPM":                             {reported: `,"optimizationTargetType":"NONE","costType":"CPM"`, target: OptimizationTargetNone, costType: "CPC", wantErr: "with CPM, not costType CPC"},
+		"CPC reuses unreported cost":                  {reported: `,"optimizationTargetType":"NONE"`, target: OptimizationTargetNone, costType: "CPC"},
+		"CPM refuses unreported target":               {reported: `,"costType":"CPM"`, objective: ObjectiveWebsiteConversion, target: OptimizationTargetNone, costType: "CPM", wantErr: "and no optimizationTargetType"},
+		"engagement cap refuses unreported objective": {reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS","costType":"CPM"`, objective: ObjectiveEngagement, noObjective: true, target: OptimizationTargetCapCostClicks, costType: "CPM", wantErr: "and no objectiveType"},
+		"engagement cap reuses engagement":            {reported: `,"optimizationTargetType":"CAP_COST_AND_MAXIMIZE_CLICKS","costType":"CPM"`, objective: ObjectiveEngagement, target: OptimizationTargetCapCostClicks, costType: "CPM"},
 	} {
 		t.Run(label, func(t *testing.T) {
+			objective := tc.objective
+			if objective == "" {
+				objective = ObjectiveWebsiteVisit
+			}
+			reportedObjective := `,"objectiveType":"` + objective + `"`
+			if tc.noObjective {
+				reportedObjective = ""
+			}
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 				w.Header().Set("Content-Type", "application/json")
-				_, _ = io.WriteString(w, `{"elements":[{"name":"`+name+`","status":"PAUSED","id":"urn:li:sponsoredCampaign:200","campaignGroup":"urn:li:sponsoredCampaignGroup:555","objectiveType":"WEBSITE_VISIT"`+tc.reported+`}],"metadata":{"nextPageToken":""}}`)
+				_, _ = io.WriteString(w, `{"elements":[{"name":"`+name+`","status":"PAUSED","id":"urn:li:sponsoredCampaign:200","campaignGroup":"urn:li:sponsoredCampaignGroup:555"`+reportedObjective+tc.reported+`}],"metadata":{"nextPageToken":""}}`)
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveWebsiteVisit, tc.target, "", "", tc.costType)
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", objective, tc.target, "", "", tc.costType)
 			if tc.wantErr != "" {
 				if err == nil || id != "" || !strings.Contains(err.Error(), tc.wantErr) {
 					t.Fatalf("id=%q err=%v, want an abort containing %q", id, err, tc.wantErr)

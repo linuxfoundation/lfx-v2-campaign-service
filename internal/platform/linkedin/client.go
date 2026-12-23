@@ -1877,26 +1877,37 @@ func (c *Client) findCampaignInGroup(ctx context.Context, campaignsPath, name, g
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with objectiveType %s and %s, not %s — it was not created for this goal; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, objectiveType, reported, optimizationTarget)
 		}
 		// Cost cap (#1014): a cost cap create is reused only when the campaign reports exactly the
-		// same CAP_COST_AND_* target, and any other create never reuses one that reports a cost
-		// cap. Automatic and cost cap campaigns share a name segment and are both non-manual, so
-		// the manual-vs-automated check below would not tell them apart.
+		// same CAP_COST_AND_* target AND the same objectiveType (CAP_COST_AND_MAXIMIZE_CLICKS is both
+		// Website visits' and Engagement's, and the objective check above lets an unreported
+		// objectiveType through), and any other create never reuses one that reports a cost cap.
+		// Automatic and cost cap campaigns share a name segment and are both non-manual, so the
+		// manual-vs-automated check below would not tell them apart.
 		if optimizationTarget != "" && (isCostCapTarget(optimizationTarget) || isCostCapTarget(el.OptimizationTargetType)) &&
-			el.OptimizationTargetType != optimizationTarget {
+			(el.OptimizationTargetType != optimizationTarget || (isCostCapTarget(optimizationTarget) && el.ObjectiveType != objectiveType)) {
 			reported := el.OptimizationTargetType
 			if reported == "" {
 				reported = "no optimizationTargetType"
 			}
+			if el.ObjectiveType == "" {
+				reported += " and no objectiveType"
+			}
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with %s, not %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, reported, optimizationTarget)
 		}
 		// Manual CPM (#1014): manual CPC and CPM campaigns share a name segment and a target, so a
-		// manual CPM create is reused only when the campaign reports costType CPM, and a manual
-		// CPC create never reuses one that does. An unreported costType keeps a CPC retry reusing
+		// manual CPM create is reused only when the campaign reports costType CPM AND a manual
+		// optimizationTargetType (CPM is also every automatic campaign's costType, and the
+		// unreported-target exemption below for manual conversions predates CPM), and a manual CPC
+		// create never reuses one reporting CPM. An unreported costType keeps a CPC retry reusing
 		// it, as before #1014.
 		if manualBiddingTarget(optimizationTarget) && costType != "" &&
-			((costType == costTypeCPM && el.CostType != costTypeCPM) || (costType != costTypeCPM && el.CostType == costTypeCPM)) {
+			((costType == costTypeCPM && (el.CostType != costTypeCPM || !manualBiddingTarget(el.OptimizationTargetType))) ||
+				(costType != costTypeCPM && el.CostType == costTypeCPM)) {
 			reported := el.CostType
 			if reported == "" {
 				reported = "no costType"
+			}
+			if el.OptimizationTargetType == "" {
+				reported += " and no optimizationTargetType"
 			}
 			return false, fmt.Errorf("campaign %q already exists in this campaign group with %s, not costType %s — it was not created for this bidding strategy; aborting rather than reuse it or create a duplicate — check its bidding in Campaign Manager", el.Name, reported, costType)
 		}
