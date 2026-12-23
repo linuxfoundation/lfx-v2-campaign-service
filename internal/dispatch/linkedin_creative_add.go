@@ -76,6 +76,8 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 		Name:         add.Name,
 		ImageAssetID: strings.TrimSpace(add.ImageAssetID),
 		VideoAssetID: strings.TrimSpace(add.VideoAssetID),
+		// #1059: checked by checkLinkedInVideoVariants (flag, shape) and resolved with the video.
+		ThumbnailAssetID: strings.TrimSpace(add.ThumbnailAssetID),
 	}
 	// The create's gates refuse a disabled feature as the REQUEST's (omit it); here the campaign's
 	// own record is what needs the feature, so a gate turned off since the create is the campaign's.
@@ -124,8 +126,7 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 			domain.PreflightRefusalf("this campaign is not a video campaign, so it cannot take a video creative; supply an image instead")))
 	}
 
-	// The add request carries no thumbnailAssetId, so the thumbnail map (#1044) is always nil here.
-	images, videos, _, release, err := d.resolveLinkedInImages(ctx, brief, &cfg)
+	images, videos, thumbnails, release, err := d.resolveLinkedInImages(ctx, brief, &cfg)
 	if err != nil {
 		return nil, fmt.Errorf("%s: %w", op, linkedInAddAssetErr(err))
 	}
@@ -222,6 +223,7 @@ func (d *LinkedInDispatcher) AddLinkedInCreative(ctx context.Context, projectID 
 		Variant:         variant,
 		Images:          images,
 		Videos:          videos,
+		VideoThumbnails: thumbnails,
 		Video:           video,
 		LeadGen:         leadGen,
 	})
@@ -262,6 +264,7 @@ const (
 func textOnly(v linkedin.CreativeVariant) linkedin.CreativeVariant {
 	v.ImageAssetID = ""
 	v.VideoAssetID = ""
+	v.ThumbnailAssetID = ""
 	return v
 }
 

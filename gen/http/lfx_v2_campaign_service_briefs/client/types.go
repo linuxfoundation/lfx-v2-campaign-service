@@ -280,6 +280,12 @@ type AddLinkedinCreativeRequestBody struct {
 	// The MP4 stored for THIS brief: required on a video campaign, refused on any
 	// other.
 	VideoAssetID *string `form:"video_asset_id,omitempty" json:"video_asset_id,omitempty" xml:"video_asset_id,omitempty"`
+	// Optional PNG or JPEG stored for THIS brief, uploaded as the new video's
+	// custom thumbnail (#1059), checked as variants[].thumbnailAssetId is at
+	// create: only with video_asset_id, not the video itself, and refused with a
+	// 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is
+	// off. Absent, LinkedIn picks the thumbnail.
+	ThumbnailAssetID *string `form:"thumbnail_asset_id,omitempty" json:"thumbnail_asset_id,omitempty" xml:"thumbnail_asset_id,omitempty"`
 	// Send intendedStatus ACTIVE on the new creative once it exists. Default
 	// false: it stays DRAFT (a later campaign resume activates it).
 	Activate bool `form:"activate" json:"activate" xml:"activate"`
@@ -12165,6 +12171,7 @@ func NewAddLinkedinCreativeRequestBody(p *lfxv2campaignservicebriefs.AddLinkedin
 		Name:               p.Name,
 		ImageAssetID:       p.ImageAssetID,
 		VideoAssetID:       p.VideoAssetID,
+		ThumbnailAssetID:   p.ThumbnailAssetID,
 		Activate:           p.Activate,
 		ReplacesCreativeID: p.ReplacesCreativeID,
 	}

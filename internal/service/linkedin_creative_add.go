@@ -138,7 +138,8 @@ func (s *BriefService) AddLinkedinCreative(ctx context.Context, p *briefs.AddLin
 	}()
 	logFields := []any{"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform, "activate", p.Activate, "replaces_creative_id", replaces,
-		"image_asset", derefString(p.ImageAssetID) != "", "video_asset", derefString(p.VideoAssetID) != ""}
+		"image_asset", derefString(p.ImageAssetID) != "", "video_asset", derefString(p.VideoAssetID) != "",
+		"thumbnail_asset", derefString(p.ThumbnailAssetID) != ""}
 
 	add := model.LinkedInCreativeAdd{
 		IntroText:          p.IntroText,
@@ -148,6 +149,7 @@ func (s *BriefService) AddLinkedinCreative(ctx context.Context, p *briefs.AddLin
 		Name:               derefString(p.Name),
 		ImageAssetID:       derefString(p.ImageAssetID),
 		VideoAssetID:       derefString(p.VideoAssetID),
+		ThumbnailAssetID:   derefString(p.ThumbnailAssetID),
 		Activate:           p.Activate,
 		ReplacesCreativeID: replaces,
 	}

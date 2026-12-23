@@ -56,6 +56,9 @@ type CreativeAddInput struct {
 	// Images and Videos are the stored assets Variant names, as CampaignInput carries them.
 	Images map[string]ImageUpload
 	Videos map[string]VideoUpload
+	// VideoThumbnails holds the stored image Variant.ThumbnailAssetID names (#1059), keyed by that
+	// id, as CampaignInput.VideoThumbnails does at create.
+	VideoThumbnails map[string]ImageUpload
 	// Video is true for a SINGLE_VIDEO campaign, which takes only a video creative.
 	Video bool
 	// LeadGen is the campaign's lead gen form and button, nil for a campaign that is not lead gen.
@@ -133,6 +136,20 @@ func ValidateCreativeAdd(in CreativeAddInput) error {
 	if err := ValidateVariantFields([]CreativeVariant{v}); err != nil {
 		return fmt.Errorf("%w: %w", ErrCreativeAddInvalid, domain.WrapPreflightRefusal(err))
 	}
+	// A stored thumbnail (#1059, as #1044 at create) belongs to the video upload: it needs a video
+	// and must have been supplied; it is refused, never dropped.
+	if v.ThumbnailAssetID != "" {
+		if v.VideoAssetID == "" {
+			return fmt.Errorf("%w: %w", ErrCreativeAddInvalid, domain.PreflightRefusalf("thumbnail_asset_id is only for a video creative; supply video_asset_id with it"))
+		}
+		img, ok := in.VideoThumbnails[v.ThumbnailAssetID]
+		if !ok {
+			return fmt.Errorf("%w: %w", ErrCreativeAddInvalid, domain.PreflightRefusalf("stored thumbnail asset %s was not supplied", domain.CallerValue(v.ThumbnailAssetID)))
+		}
+		if err := ValidateVideoThumbnail(img); err != nil {
+			return fmt.Errorf("%w: %w", ErrCreativeAddInvalid, domain.WrapPreflightRefusal(fmt.Errorf("thumbnail asset %s: %w", domain.CallerValue(v.ThumbnailAssetID), err)))
+		}
+	}
 	if in.LeadGen != nil && v.CallToAction != "" {
 		return fmt.Errorf("%w: %w", ErrCreativeAddInvalid, domain.PreflightRefusalf("call_to_action is not used on a lead generation campaign; its button opens the campaign's Lead Gen Form"))
 	}
@@ -163,7 +180,7 @@ func (c *Client) AddCreative(ctx context.Context, in CreativeAddInput) (*Creativ
 		return nil, fmt.Errorf("linkedin: the dark post needs the connection's organization: %w", err)
 	}
 	v := in.Variant
-	ci := CampaignInput{Variants: []CreativeVariant{v}, Images: in.Images, Videos: in.Videos}
+	ci := CampaignInput{Variants: []CreativeVariant{v}, Images: in.Images, Videos: in.Videos, VideoThumbnails: in.VideoThumbnails}
 	out := &CreativeAddResult{}
 
 	imageURN := v.ImageURN
