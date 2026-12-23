@@ -266,6 +266,11 @@ type CreativeVariant struct {
 	// is refused without VideoAssetID, and variants sharing a video must name the same one: the
 	// thumbnail belongs to the video upload. Empty uploads the video as before.
 	ThumbnailAssetID string
+	// CaptionsAssetID optionally names a stored SRT caption file (#1068) uploaded as the English
+	// captions of this variant's video (video_captions.go). It is a key into
+	// CampaignInput.VideoCaptions, is refused without VideoAssetID, and variants sharing a video
+	// must name the same one or none. Empty uploads the video without captions, as before.
+	CaptionsAssetID string
 	// Name optionally names this variant's creative (#589); empty keeps "<event> | variant-N".
 	// See creativeName. No two variants of one campaign may share a name (ValidateVariantFields).
 	Name string
@@ -343,6 +348,9 @@ type CampaignInput struct {
 	// VideoThumbnails holds the stored image for every ThumbnailAssetID a variant names, keyed by
 	// that id (#1044). Each is sent with the video it belongs to.
 	VideoThumbnails map[string]ImageUpload
+	// VideoCaptions holds the stored SRT file for every CaptionsAssetID a variant names, keyed by
+	// that id (#1068). Each is sent with the video it belongs to.
+	VideoCaptions map[string]CaptionsUpload
 	// StageToken, Tactic and SlotToken name a LABELLED or later-slot campaign (multi-campaign
 	// cs-4). The dispatcher reads all three from the CLAIMED campaign row (its stored labels and
 	// slot version), never from a request. All empty is an unlabelled slot-1 campaign
@@ -3635,7 +3643,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// collapses away — is caught here rather than upstream. Both the article
 	// headline (title) and the primary/commentary text (introText) are required
 	// for the article dark post, so both are validated.
-	videoThumb := map[string]string{} // video asset -> the thumbnail asset its variants name (#1044)
+	videoThumb := map[string]string{}    // video asset -> the thumbnail asset its variants name (#1044)
+	videoCaptions := map[string]string{} // video asset -> the captions asset its variants name (#1068)
 	for i, variant := range in.Variants {
 		if err := validateVariantContent(i, variant, in); err != nil {
 			return nil, err
@@ -3659,6 +3668,25 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				return nil, domain.PreflightRefusalf("variant-%d names video asset %s with a different thumbnail from an earlier variant; a video has one thumbnail, so variants sharing it must name the same one or none", i+1, domain.CallerValue(variant.VideoAssetID))
 			}
 			videoThumb[variant.VideoAssetID] = variant.ThumbnailAssetID
+		}
+		// Stored captions (#1068) belong to the video upload exactly as the thumbnail does.
+		if variant.CaptionsAssetID != "" {
+			if variant.VideoAssetID == "" {
+				return nil, domain.PreflightRefusalf("variant-%d names video captions without a video; captions are only for a video variant", i+1)
+			}
+			capt, ok := in.VideoCaptions[variant.CaptionsAssetID]
+			if !ok {
+				return nil, domain.PreflightRefusalf("variant-%d names stored captions asset %s, which was not supplied", i+1, domain.CallerValue(variant.CaptionsAssetID))
+			}
+			if err := ValidateCaptionsSRT(capt.Data); err != nil {
+				return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant-%d captions asset %s: %w", i+1, domain.CallerValue(variant.CaptionsAssetID), err))
+			}
+		}
+		if variant.VideoAssetID != "" {
+			if prev, ok := videoCaptions[variant.VideoAssetID]; ok && prev != variant.CaptionsAssetID {
+				return nil, domain.PreflightRefusalf("variant-%d names video asset %s with different captions from an earlier variant; a video has one caption file, so variants sharing it must name the same one or none", i+1, domain.CallerValue(variant.VideoAssetID))
+			}
+			videoCaptions[variant.VideoAssetID] = variant.CaptionsAssetID
 		}
 		if (variant.VideoAssetID != "") != isVideoInput(in) {
 			return nil, domain.PreflightRefusalf("variant-%d mixes video and non-video variants; a LinkedIn video campaign (format SINGLE_VIDEO) takes only video creatives, so give every variant a videoAssetId or none", i+1)

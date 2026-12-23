@@ -27,7 +27,8 @@ import (
 // (https://learn.microsoft.com/en-us/linkedin/marketing/community-management/shares/videos-api):
 //
 //  1. POST /rest/videos?action=initializeUpload with {"initializeUploadRequest":{"owner":
-//     <organization URN>,"fileSizeBytes":N,"uploadCaptions":false,"uploadThumbnail":false}} ->
+//     <organization URN>,"fileSizeBytes":N,"uploadCaptions":false,"uploadThumbnail":false}} (each
+//     true when a thumbnail (#1044) or captions (#1068) are sent; see video_captions.go) ->
 //     {"value":{"video","uploadToken","uploadInstructions":[{"uploadUrl","firstByte",
 //     "lastByte"}]}}. Every call mints a NEW video URN, so it is sent once and never retried.
 //  2. PUT each part's byte range [firstByte, lastByte] to its uploadUrl as
@@ -182,6 +183,8 @@ type videoInitResponse struct {
 		} `json:"uploadInstructions"`
 		// ThumbnailUploadURL is present only when the request set uploadThumbnail (#1044).
 		ThumbnailUploadURL string `json:"thumbnailUploadUrl"`
+		// CaptionsUploadURL is present only when the request set uploadCaptions (#1068).
+		CaptionsUploadURL string `json:"captionsUploadUrl"`
 	} `json:"value"`
 }
 
@@ -195,6 +198,8 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 	// thumbs holds each video's thumbnail (#1044); CreateCampaign has refused variants sharing a
 	// video with different thumbnails, so the first variant naming the video decides.
 	thumbs := map[string]*ImageUpload{}
+	// captions holds each video's SRT file (#1068), decided the same way.
+	captions := map[string]*CaptionsUpload{}
 	for _, v := range in.Variants {
 		if v.VideoAssetID == "" || seen[v.VideoAssetID] {
 			continue
@@ -204,6 +209,11 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 		if v.ThumbnailAssetID != "" {
 			if img, ok := in.VideoThumbnails[v.ThumbnailAssetID]; ok {
 				thumbs[v.VideoAssetID] = &img
+			}
+		}
+		if v.CaptionsAssetID != "" {
+			if capt, ok := in.VideoCaptions[v.CaptionsAssetID]; ok {
+				captions[v.VideoAssetID] = &capt
 			}
 		}
 	}
@@ -219,7 +229,7 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 	urns := make(map[string]string, len(order))
 	var steps []string
 	for _, assetID := range order {
-		urn, uerr := c.uploadVideo(ctx, owner, in.Videos[assetID], thumbs[assetID])
+		urn, uerr := c.uploadVideo(ctx, owner, in.Videos[assetID], thumbs[assetID], captions[assetID])
 		if urn != "" {
 			urns[assetID] = urn
 		}
@@ -232,11 +242,16 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 			}
 			return urns, steps, uerr
 		}
-		if thumbs[assetID] != nil {
-			steps = append(steps, fmt.Sprintf("Video uploaded for asset %s with its thumbnail: %s", assetID, urn))
-			continue
+		with := ""
+		switch {
+		case thumbs[assetID] != nil && captions[assetID] != nil:
+			with = " with its thumbnail and captions"
+		case thumbs[assetID] != nil:
+			with = " with its thumbnail"
+		case captions[assetID] != nil:
+			with = " with its captions"
 		}
-		steps = append(steps, fmt.Sprintf("Video uploaded for asset %s: %s", assetID, urn))
+		steps = append(steps, fmt.Sprintf("Video uploaded for asset %s%s: %s", assetID, with, urn))
 	}
 
 	if err := c.awaitMediaAvailable(ctx, videoMedia, c.videoPollInterval, c.videoAvailabilityWait, order, urns); err != nil {
@@ -248,9 +263,9 @@ func (c *Client) uploadVariantVideos(ctx context.Context, accountID string, in C
 }
 
 // uploadVideo runs initializeUpload, the part PUTs, the thumbnail PUT when thumb is non-nil
-// (#1044) and finalizeUpload for one video, returning the minted URN (empty when none is known).
-// No call is retried.
-func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload, thumb *ImageUpload) (string, error) {
+// (#1044), the captions PUT when captions is non-nil (#1068) and finalizeUpload for one video,
+// returning the minted URN (empty when none is known). No call is retried.
+func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload, thumb *ImageUpload, captions *CaptionsUpload) (string, error) {
 	if err := ValidateVideo(v); err != nil {
 		return "", &imageUploadError{err: err}
 	}
@@ -259,12 +274,17 @@ func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload, t
 			return "", &imageUploadError{err: err}
 		}
 	}
+	if captions != nil {
+		if err := ValidateCaptionsSRT(captions.Data); err != nil {
+			return "", &imageUploadError{err: err}
+		}
+	}
 	size := int64(len(v.Data))
 	const initPath = "videos?action=initializeUpload"
 	body, err := json.Marshal(map[string]any{"initializeUploadRequest": map[string]any{
 		"owner":           owner,
 		"fileSizeBytes":   size,
-		"uploadCaptions":  false,
+		"uploadCaptions":  captions != nil,
 		"uploadThumbnail": thumb != nil,
 	}})
 	if err != nil {
@@ -304,6 +324,10 @@ func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload, t
 		// Absent or off LinkedIn: either way the thumbnail cannot be sent, so nothing is.
 		return urn, &imageUploadError{err: fmt.Errorf("video upload: initializeUpload returned no LinkedIn thumbnail upload URL for %s; nothing was uploaded", urn)}
 	}
+	if captions != nil && !c.trustedUploadURL(resp.Value.CaptionsUploadURL) {
+		// Absent or off LinkedIn: the captions cannot be sent, so nothing is (#1068).
+		return urn, &imageUploadError{err: fmt.Errorf("video upload: initializeUpload returned no LinkedIn captions upload URL for %s; nothing was uploaded", urn)}
+	}
 
 	etags := make([]string, 0, len(parts))
 	for i, p := range parts {
@@ -331,6 +355,13 @@ func (c *Client) uploadVideo(ctx context.Context, owner string, v VideoUpload, t
 		hdr := http.Header{"Media-Type-Family": []string{mediaTypeFamilyStillImage}}
 		if _, _, terr := c.mediaRequestWithHeaders(ctx, http.MethodPut, resp.Value.ThumbnailUploadURL, "video thumbnail upload URL", thumb.Data, "application/octet-stream", false, hdr); terr != nil {
 			return urn, &imageUploadError{err: fmt.Errorf("video upload: the thumbnail of %s failed: %w; the video was not finalized", urn, terr)}
+		}
+	}
+	// The captions likewise go up before finalizeUpload (#1068): a failed upload leaves the video
+	// unfinalized.
+	if captions != nil {
+		if _, _, cerr := c.mediaRequest(ctx, http.MethodPut, resp.Value.CaptionsUploadURL, "video captions upload URL", captions.Data, "application/octet-stream", false); cerr != nil {
+			return urn, &imageUploadError{err: fmt.Errorf("video upload: the captions of %s failed: %w; the video was not finalized", urn, cerr)}
 		}
 	}
 

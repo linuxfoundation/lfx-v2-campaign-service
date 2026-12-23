@@ -26,6 +26,8 @@ const (
 	snapshotVideoAssetIDKey     = "videoassetid"
 	snapshotThumbnailAssetIDKey = "thumbnailassetid"
 	snapshotDocumentAssetIDKey  = "documentassetid"
+	// snapshotCaptionsAssetIDKey is postgres's fifth key: a LinkedIn video variant's SRT (#1068).
+	snapshotCaptionsAssetIDKey = "captionsassetid"
 )
 
 // TestPlatformConfigsNameTheirAssetUnderOneKey pins the assumption the campaign repo's
@@ -68,6 +70,8 @@ func TestPlatformConfigsNameTheirAssetUnderOneKey(t *testing.T) {
 		"linkedin-carousel": linkedinConfig{CarouselCards: []linkedin.CarouselCard{{ImageAssetID: assetID}}},
 		// A LinkedIn document ad (#665) names its PDF under the fourth key.
 		"linkedin-document": linkedinConfig{DocumentAssetID: assetID},
+		// A LinkedIn video variant's captions (#1068) are named under the fifth key.
+		"linkedin-captions": linkedinConfig{Variants: []linkedin.CreativeVariant{{CaptionsAssetID: assetID}}},
 		// EVERY Google slot, not one of them: they are separate fields on several structs,
 		// and one more slot declared as a bare []string would carry no key on its elements
 		// at all.
@@ -90,7 +94,8 @@ func TestPlatformConfigsNameTheirAssetUnderOneKey(t *testing.T) {
 		}
 		for _, k := range keys {
 			if !strings.EqualFold(k, snapshotAssetIDKey) && !strings.EqualFold(k, snapshotVideoAssetIDKey) &&
-				!strings.EqualFold(k, snapshotThumbnailAssetIDKey) && !strings.EqualFold(k, snapshotDocumentAssetIDKey) {
+				!strings.EqualFold(k, snapshotThumbnailAssetIDKey) && !strings.EqualFold(k, snapshotDocumentAssetIDKey) &&
+				!strings.EqualFold(k, snapshotCaptionsAssetIDKey) {
 				t.Errorf("%s: asset id is marshalled under %q, which postgres.snapshotAssetIDs will not extract; "+
 					"either tag the field `json:\"imageAssetId\"` or widen snapshotAssetIDKey", name, k)
 			}

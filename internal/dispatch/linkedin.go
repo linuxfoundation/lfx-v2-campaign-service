@@ -1324,7 +1324,7 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 	}
 	// Stored variant images are resolved and validated BEFORE anything is created; the
 	// reservation is held until the upload inside CreateCampaign is done.
-	images, videos, thumbnails, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
+	media, releaseImages, err := d.resolveLinkedInImages(ctx, brief, &cfg)
 	if err != nil {
 		return nil, notCreated(err)
 	}
@@ -1386,9 +1386,10 @@ func (d *LinkedInDispatcher) Dispatch(ctx context.Context, brief *model.Campaign
 		TargetingProfile: cfg.TargetingProfile,
 		Variants:         cfg.Variants,
 		AdAccountID:      adAccountID,
-		Images:           images,
-		Videos:           videos,
-		VideoThumbnails:  thumbnails,
+		Images:           media.images,
+		Videos:           media.videos,
+		VideoThumbnails:  media.thumbnails,
+		VideoCaptions:    media.captions,
 		ManualCPCBid:     plan.amount,
 		TargetCost:       plan.targetCost,
 		Objective:        objective,
