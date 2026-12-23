@@ -755,7 +755,7 @@ func TestCreateDisplayCampaign_ResumeRefusals(t *testing.T) {
 					a.adGroups[0].restrictions[i].BidOnly = true
 				}
 			}
-		}, why: "targeting setting is not the one this brief's audiences need"},
+		}, why: "targeting setting is not the one this brief's targeting needs"},
 		{name: "existing ad on another landing page", input: twoGroupResumeInput, edit: func(t *testing.T, a *resumeAccount) {
 			ad := a.placedAd(t, "333", "444")
 			ad.body = maps.Clone(ad.body)

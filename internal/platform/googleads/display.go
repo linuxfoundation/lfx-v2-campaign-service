@@ -419,8 +419,8 @@ func (c *Client) CreateDisplayCampaign(ctx context.Context, in CampaignInput) (*
 			// Non-zero only under manual CPC (C9).
 			CpcBidMicros: g.cpcBidMicros,
 		}
-		// Audience criteria are attached as TARGETING (#462), which this setting declares;
-		// without audience input it stays absent, demographic targeting (#499) or not. Per
+		// Audience criteria (#462) and content criteria (C25) are attached as TARGETING, which
+		// this setting declares; with neither it stays absent, demographic targeting (#499) or not. Per
 		// group: each group with audiences carries it, as the 2026-11-03 validateOnly probe of
 		// two groups did. See displayAdGroupCreate.
 		adGroupCreateVal.TargetingSetting = displayAdGroupTargetingSetting(g.targeting)

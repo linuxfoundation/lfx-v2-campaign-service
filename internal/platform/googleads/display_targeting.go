@@ -426,8 +426,8 @@ func displayAudienceStep(plan displayTargetingPlan) string {
 }
 
 // displayAdGroupTargetingSetting is the Display ad group's targetingSetting when it carries
-// audience criteria, or nil when it does not, so an ad group without them is the pre-#462
-// payload exactly. See createDisplayAudienceCriteria for why it is sent.
+// audience or content criteria, or nil when the plan has neither, so an ad group without them is
+// the pre-#462 payload exactly. See createDisplayAudienceCriteria for why it is sent.
 //
 // The four demographic dimensions exactly as Google sets them by default, then AUDIENCE with
 // bidOnly false, so the audience criteria target rather than observe. All five entries, in this

@@ -5,6 +5,9 @@ package googleads
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"net/http"
 	"slices"
 	"strings"
 	"testing"
@@ -183,4 +186,51 @@ func TestCreateDisplayCampaign_ResumeRefusesAChangedContentKeyword(t *testing.T)
 	s, c, base := newResumeServer(t, acct, displayImages(t))
 	res, err := c.CreateDisplayCampaign(context.Background(), contentResumeInput(base))
 	assertResumeRefused(t, res, err, s, "are not what this brief's targeting creates")
+}
+
+// The content step's failure contract, as createDisplayAudienceCriteria's: a definite refusal
+// fails with the campaign and ad group recorded, and an ambiguous or unreadable answer is
+// UNCONFIRMED. No ad is created after a failed step.
+func TestCreateDisplayCampaign_ContentTargetingFailures(t *testing.T) {
+	for _, tc := range []struct {
+		name  string
+		reply func(w http.ResponseWriter)
+		want  string
+	}{
+		{"definite refusal", func(w http.ResponseWriter) {
+			w.WriteHeader(http.StatusBadRequest)
+			_, _ = io.WriteString(w, `{"error":{"code":400,"status":"INVALID_ARGUMENT","message":"bad"}}`)
+		}, "content targeting failed (ad group 333 created; it has NO placement, topic or keyword criteria"},
+		{"server error", func(w http.ResponseWriter) { w.WriteHeader(http.StatusInternalServerError) },
+			"content targeting UNCONFIRMED (ad group 333; placement, topic or keyword criteria may exist"},
+		{"short response", func(w http.ResponseWriter) {
+			_, _ = io.WriteString(w, `{"results":[{"resourceName":"customers/1234567890/adGroupCriteria/333~800"}]}`)
+		}, "2xx with a malformed/short mutate response"},
+		{"another ad group", func(w http.ResponseWriter) {
+			parts := make([]string, 5)
+			for i := range parts {
+				parts[i] = fmt.Sprintf(`{"resourceName":"customers/1234567890/adGroupCriteria/999~%d"}`, 800+i)
+			}
+			_, _ = io.WriteString(w, `{"results":[`+strings.Join(parts, ",")+`]}`)
+		}, "reports a different ad group id"},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rig, c, base := newDisplayRig(t, displayImages(t), map[string]func(int, []byte, http.ResponseWriter){
+				"adGroupCriteria:mutate": func(_ int, _ []byte, w http.ResponseWriter) { tc.reply(w) },
+			})
+			res, err := c.CreateDisplayCampaign(context.Background(), contentTargetingInput(base))
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Fatalf("err = %v, want it to contain %q", err, tc.want)
+			}
+			if res == nil || res.CampaignID != "222" || res.AdGroupID != "333" {
+				t.Fatalf("res = %+v, want the partial campaign and ad group recorded", res)
+			}
+			if len(res.ContentCriteriaIDs) != 0 {
+				t.Errorf("ContentCriteriaIDs = %v, want none on a failed step", res.ContentCriteriaIDs)
+			}
+			if n := len(rig.sent("adGroupAds:mutate")); n != 0 {
+				t.Errorf("adGroupAds:mutate calls = %d, want 0 after a failed criteria step", n)
+			}
+		})
+	}
 }

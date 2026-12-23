@@ -636,7 +636,7 @@ func (c *Client) planDisplayResume(ctx context.Context, pf *campaignPreflight, c
 		if !restrictionsHold(row.AdGroup.TargetingSetting.TargetRestrictions, displayAdGroupTargetingSetting(g.targeting)) {
 			// An AUDIENCE restriction left bid-only only observes the audiences, so the ad would
 			// serve to everyone the rest of the targeting allows.
-			return nil, fmt.Sprintf("ad group %q's targeting setting is not the one this brief's audiences need", g.name)
+			return nil, fmt.Sprintf("ad group %q's targeting setting is not the one this brief's targeting needs", g.name)
 		}
 		if g.cpcBidMicros != 0 && row.AdGroup.CpcBidMicros != strconv.FormatInt(g.cpcBidMicros, 10) {
 			// The resume writes no ad group, so a brief whose manual CPC bid changed since the
@@ -894,7 +894,7 @@ func onOff(b bool) string {
 }
 
 // restrictionsHold reports whether every restriction the create would set is on the ad group
-// with the same bid-only flag. A nil want (no audiences) holds for any setting.
+// with the same bid-only flag. A nil want (no audience or content criteria) holds for any setting.
 func restrictionsHold(got []targetRestriction, want *targetingSetting) bool {
 	if want == nil {
 		return true
