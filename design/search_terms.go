@@ -95,7 +95,7 @@ var CampaignSearchTerms = Type("campaign-search-terms", func() {
 func searchTermsMethod() {
 	Method("get-campaign-search-terms", func() {
 		Description("Read the SEARCH TERMS of one Google Ads campaign (#935, row G21): the queries that triggered its " +
-			"ads, each with its ad group, Google's targeting status (already a keyword, already excluded, both or " +
+			"ads, each (except on Performance Max) with its ad group, Google's targeting status (already a keyword, already excluded, both or " +
 			"neither), impressions, clicks, cost and conversions, over the same trailing `days` window as the " +
 			"account monitor (UTC days, today included). One GAQL search_term_view query filtered on the campaign's " +
 			"Google id, after a check that Google still holds the campaign ENABLED or PAUSED. A Performance Max " +

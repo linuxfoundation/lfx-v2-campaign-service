@@ -1,7 +1,7 @@
 ---
 type: "Architecture Doc"
 title: "Google Ads Search Terms Read"
-description: "The Google Ads search terms read (#935, row G21) behind the Optimize search terms table: one search_term_view query for one campaign over the account monitor's trailing-days window, each term with its targeting status, delivery and cost, read live and never persisted."
+description: "The Google Ads search terms read (#935, row G21) behind the Optimize search terms table: one search_term_view query for one campaign (campaign_search_term_view for Performance Max, #1022) over the account monitor's trailing-days window, each term with its delivery and cost, and its targeting status where the view reports one, read live and never persisted."
 resource: "internal/service/brief_search_terms.go"
 ---
 
@@ -60,7 +60,9 @@ row per term, so a repeated term is 503. Search, Display and Demand Gen keep the
 The answer is refused (503) rather than reported in part when any row, the probe included, names
 another campaign (`assertCampaignInScope`; the customer is shared across foundations), has invalid
 UTF-8, an unpaired surrogate or a repeated key (`decodeGuardedRow`, shared with Ad Strength), lacks
-its term or a canonical ad group id, repeats a term in the same ad group, or has an unreadable or negative metric.
+its term, or has an unreadable or negative metric. A `search_term_view` row must also carry a
+canonical ad group id and be unique per (ad group, term); a Performance Max row is unique per term.
+A live campaign row with no channel type is refused too, because the channel type picks the view.
 
 ## Guards
 
