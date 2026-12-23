@@ -92,7 +92,8 @@ spec:
     # SINGLE rule covering every other routed family — connections, briefs, campaigns
     # (under a brief), jobs, the google-ads reads and create-form lookups,
     # meta-ads, reddit-ads, twitter-ads and linkedin-ads audience, the meta-ads targeting-search
-    # read (#550), the linkedin-ads targeting-entities typeahead (#585), reddit-ads keywords, and
+    # read (#550), the linkedin-ads targeting-entities typeahead (#585) and audience-forecast (#985),
+    # reddit-ads keywords, and
     # hubspot UTM — because they share the exact same
     # authorization (D2:
     # campaign_manager on project:{projectId}, reads AND writes). Keeping them in one
@@ -299,6 +300,11 @@ spec:
           # like the Google geo-targets search, NOT marketing-ops-api with the account pickers
           # linkedin-ads/audiences|conversions, which list resources on the shared LF account.
           - path: /projects/:projectId/linkedin-ads/targeting-entities
+          # LinkedIn audience forecast (#985): a rounded member count for the targeting a create
+          # would send, checked by the create's own pre-flight. campaign_manager like the create
+          # itself: it reveals nothing the same caller could not learn by creating. POST only
+          # because the targeting is a nested body; it is a pure read.
+          - path: /projects/:projectId/linkedin-ads/audience-forecast
           # Reddit targeting search (#870): Reddit's own taxonomy (geolocations, interests), the
           # same for every token and naming nothing any ad account holds, so campaign_manager like
           # the Meta targeting search, NOT marketing-ops-api with reddit-ads/custom-audiences|pixels,

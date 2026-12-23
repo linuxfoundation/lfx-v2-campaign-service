@@ -1497,6 +1497,22 @@ path, and because `doRequest` wraps a pre-send dial failure (DNS, connection ref
 `fmt.Errorf("%w")`, which has already copied the full URL into its message, the returned error's
 message is rebuilt with that URL cut too, while it still unwraps to the original chain.
 
+## Audience forecast (`audience_forecast.go`, #985)
+
+`AudienceCount` runs LinkedIn's Audience Counts finder,
+`GET audienceCounts?q=targetingCriteriaV2&targetingCriteria=(include:(and:List(...)),exclude:(or:(...)))`,
+for `POST .../linkedin-ads/audience-forecast`. The criteria are the create's:
+`ForecastTargetingCriteria` calls `customTargetingCriteria` (geo clause first under the location
+facet, the caller's clauses, the employer exclusions merged into `exclude.employers`), after the
+dispatcher has run the create's pre-flight (`linkedinTargeting`, `ValidateLocationFacet`) and
+`ValidateForecastGeoURNs` (the create's `geoURNRE`, at most 100, repeats dropped). `restliValue`
+renders the map in Rest.li 2.0 syntax with every key and value through `restliEncode`, keys
+sorted, and `targetingCriteria` joins `preEncodedParams`; the output matches LinkedIn's encoded
+sample byte for byte. LinkedIn answers `total: 0` under 300 members (`MinAudienceSize`), so
+`parseAudienceCount` reports a 0 as `BelowMinimum`, never as a count; a body with no elements or a
+total that is not a whole non-negative number (`wholeCount`) is an error. Sent with
+`withSendOnce`, as the typeahead is.
+
 ## Targeting entity names (`targeting_entity_names.go`, #887)
 
 `ResolveTargetingEntityNames` names industry and geo URNs through LinkedIn's URN finder,

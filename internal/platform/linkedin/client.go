@@ -2053,6 +2053,7 @@ var preEncodedParams = map[string]struct{}{
 	"query":             {}, // SearchTargetingEntities — the typeahead text, %20 not "+" (#585)
 	"owner":             {}, // ListLeadForms — the lead form finder's (sponsoredAccount:urn) owner (#664)
 	"urns":              {}, // ResolveTargetingEntityNames — the URN finder's List() of restliEncode'd URNs (#887)
+	"targetingCriteria": {}, // AudienceCount — the Rest.li criteria literal restliValue renders (#985)
 }
 
 // buildRawQuery renders params as a query string, percent-encoding every value
