@@ -25,7 +25,7 @@ var _ service.ScheduleWriter = (*MetaDispatcher)(nil)
 
 const (
 	metaSchedCampaign = `{"id":"555","name":"n","status":"PAUSED","account_id":"777"}`
-	metaSchedAdSet    = `{"id":"777","campaign_id":"555","lifetime_budget":"30000","start_time":"2027-01-01T00:00:00+0000","end_time":"2027-01-31T15:59:59-0800"}`
+	metaSchedAdSet    = `{"id":"777","campaign_id":"555","status":"PAUSED","lifetime_budget":"30000","start_time":"2027-01-01T00:00:00+0000","end_time":"2027-01-31T15:59:59-0800"}`
 )
 
 // metaScheduleStub answers GET /555 with campaign, GET /777 with adSet and every POST with
@@ -113,7 +113,7 @@ func TestMeta_WriteSchedule_PostsEndTimeOnTheAdSetOnly(t *testing.T) {
 func TestMeta_WriteSchedule_OpenEndedAdSetTakesAnEnd(t *testing.T) {
 	for _, end := range []string{``, `,"end_time":""`, `,"end_time":"1969-12-31T16:00:00-0800"`} {
 		s := newMetaScheduleStub(t, metaSchedCampaign,
-			`{"id":"777","campaign_id":"555","daily_budget":"5000","start_time":"2027-01-01T00:00:00+0000"`+end+`}`, http.StatusOK, `{"success":true}`)
+			`{"id":"777","campaign_id":"555","status":"PAUSED","daily_budget":"5000","start_time":"2027-01-01T00:00:00+0000"`+end+`}`, http.StatusOK, `{"success":true}`)
 		if err := s.write(metaScheduleCampaign(), "2027-02-28"); err != nil {
 			t.Errorf("end %q: %v", end, err)
 		}
@@ -139,7 +139,7 @@ func TestMeta_WriteSchedule_SameEndIsRecordedWithoutAWrite(t *testing.T) {
 
 func TestMeta_WriteSchedule_RefusalsWriteNothing(t *testing.T) {
 	adSet := func(start, end string) string {
-		return `{"id":"777","campaign_id":"555","start_time":` + start + `,"end_time":` + end + `}`
+		return `{"id":"777","campaign_id":"555","status":"ACTIVE","start_time":` + start + `,"end_time":` + end + `}`
 	}
 	const start, stop = `"2027-01-01T00:00:00+0000"`, `"2027-01-31T23:59:59+0000"`
 	for _, tc := range []struct {
@@ -149,6 +149,8 @@ func TestMeta_WriteSchedule_RefusalsWriteNothing(t *testing.T) {
 		{"archived", `{"id":"555","status":"ARCHIVED","account_id":"777"}`, metaSchedAdSet, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"deleted", `{"id":"555","status":"DELETED","account_id":"777"}`, metaSchedAdSet, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"status not reported", `{"id":"555","account_id":"777"}`, metaSchedAdSet, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"ad set archived under a live campaign", metaSchedCampaign, `{"id":"777","campaign_id":"555","status":"ARCHIVED","start_time":"2027-01-01T00:00:00+0000"}`, "2027-03-31", domain.ErrScheduleUnwritable},
+		{"ad set status not reported", metaSchedCampaign, `{"id":"777","campaign_id":"555","start_time":"2027-01-01T00:00:00+0000"}`, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"another account upstream", `{"id":"555","status":"PAUSED","account_id":"999"}`, metaSchedAdSet, "2027-03-31", domain.ErrCampaignAccountMismatch},
 		{"ad set of another campaign", metaSchedCampaign, `{"id":"777","campaign_id":"999"}`, "2027-03-31", domain.ErrScheduleUnwritable},
 		{"ad set gone", metaSchedCampaign, "", "2027-03-31", domain.ErrScheduleUnwritable},
@@ -182,6 +184,7 @@ func TestMeta_WriteSchedule_RowAndRequestRefusalsBeforeAnyCall(t *testing.T) {
 		{"no provenance", `{"AdSetID":"777"}`, "2027-03-31", "true", domain.ErrCampaignProvenanceUnknown},
 		{"foreign account", `{"AccountID":"act_999","AdSetID":"777"}`, "2027-03-31", "true", domain.ErrCampaignAccountMismatch},
 		{"no recorded ad set", `{"AccountID":"act_777"}`, "2027-03-31", "true", domain.ErrScheduleUnwritable},
+		{"ad set id that cannot address a path", `{"AccountID":"act_777","AdSetID":"7/../x"}`, "2027-03-31", "true", domain.ErrScheduleUnwritable},
 		{"not a calendar date", `{"AccountID":"act_777","AdSetID":"777"}`, "2027-02-30", "true", domain.ErrScheduleRejected},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -210,6 +213,7 @@ func TestMeta_WriteSchedule_WriteFailures(t *testing.T) {
 		{"Meta refuses the date", 400, `{"error":{"message":"m","code":100}}`, true, false},
 		{"token fault changes nothing and blames no date", 400, `{"error":{"message":"m","code":190}}`, false, false},
 		{"5xx may have applied", 500, `{"error":{"message":"m","code":1}}`, false, true},
+		{"a 2xx that does not confirm", 200, `{"success":false}`, false, true},
 		{"throttle may have applied", 400, `{"error":{"message":"m","code":17}}`, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

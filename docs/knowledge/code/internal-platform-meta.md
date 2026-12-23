@@ -1462,10 +1462,12 @@ first (`GetAdSetState`). See [Meta Ad Read Under an Ad Set](../architecture/meta
 ## Ad-set end date (`schedule_update.go`, #979)
 
 `UpdateAdSetEndDate(ctx, adSetID, endDate)` sends `POST /{ad_set_id}` with `end_time` only: 23:59:59 UTC of
-the date, the instant the create sends (`AdSetEndTime`, `adSetEndSuffix`). It is never retried in-call, so a
-throttle is unconfirmed like a transport failure, 3xx or 5xx. A definite 4xx with Graph code 100 is
-`ErrScheduleRefused`, except subcode 33 (object missing or hidden), which says nothing about the date; a
-token or permission fault stays a plain failure. Not verified live.
+the date, the instant the create sends (`AdSetEndTime`, `adSetEndSuffix`). It goes through `postConfirmedOnce`, shared with
+the ad-set and ad status writes: sent once, and applied only on a 2xx with `success: true`. Its error is
+judged by `ClassifyAdSetWrite`, so anything but Meta's own definite refusal is unconfirmed. A definite
+refusal with Graph code 100 is also `ErrScheduleRefused`, except subcode 33 (object missing or hidden),
+which says nothing about the date. `GetCampaignSettings` reads the ad set's own `status` for the lever's
+guard. Not verified live.
 
 ## Conversions in the metrics read (`metrics.go`, #550 gap 6)
 

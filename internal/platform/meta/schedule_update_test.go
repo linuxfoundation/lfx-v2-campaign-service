@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -44,12 +45,19 @@ func TestUpdateAdSetEndDate_Classification(t *testing.T) {
 		{"permission", 403, `{"error":{"message":"x","code":200}}`, false, false},
 		{"throttle as a 400", 400, `{"error":{"message":"x","code":17}}`, false, true},
 		{"429", 429, `{"error":{"message":"x","code":100}}`, false, true},
+		{"transient invalid parameter", 400, `{"error":{"message":"x","code":100,"is_transient":true}}`, false, true},
+		{"duplicated code", 400, `{"error":{"message":"x","code":1,"code":100}}`, false, true},
+		{"service unavailable as a 400", 400, `{"error":{"message":"x","code":2}}`, false, true},
+		{"HTML 400", 400, `<html>bad gateway</html>`, false, true},
+		{"408", 408, `{"error":{"message":"x","code":100}}`, false, true},
+		{"2xx that denies success", 200, `{"success":false}`, false, true},
+		{"2xx that confirms nothing", 200, `{}`, false, true},
 		{"5xx", 500, `{"error":{"message":"x","code":100}}`, false, true},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			calls := 0
+			var calls atomic.Int32
 			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-				calls++
+				calls.Add(1)
 				w.Header().Set("Content-Type", "application/json")
 				w.WriteHeader(tc.status)
 				_, _ = io.WriteString(w, tc.body)
@@ -62,11 +70,11 @@ func TestUpdateAdSetEndDate_Classification(t *testing.T) {
 			if got := errors.Is(err, ErrScheduleRefused); got != tc.refused {
 				t.Errorf("ErrScheduleRefused = %v, want %v (%v)", got, tc.refused, err)
 			}
-			if got := IsOutcomeUnconfirmed(err); got != tc.unconfirmed {
-				t.Errorf("IsOutcomeUnconfirmed = %v, want %v (%v)", got, tc.unconfirmed, err)
+			if got := ClassifyAdSetWrite(err) == AdSetWriteUnconfirmed; got != tc.unconfirmed {
+				t.Errorf("unconfirmed = %v, want %v (%v)", got, tc.unconfirmed, err)
 			}
-			if calls != 1 {
-				t.Errorf("the write must be sent once, got %d", calls)
+			if n := calls.Load(); n != 1 {
+				t.Errorf("the write must be sent once, got %d", n)
 			}
 		})
 	}

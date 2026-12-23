@@ -44,11 +44,11 @@ func metaScheduleRefused(reason string, cause, sentinel error) error {
 //
 // GUARDS, all before the write (409 unless noted):
 //
-//   - the gate (400), the row's creating account, a recorded ad set, a calendar date (400);
+//   - the gate (400), the row's creating account, a recorded and addressable ad set, a calendar date (400);
 //   - the connection resolves to the creating account, and Meta reports the campaign under it;
 //   - the ad set exists and belongs to this campaign;
-//   - the campaign's status reported and not DELETED or ARCHIVED; the ad set's start and end
-//     readable, and not already ended;
+//   - the campaign's status and the ad set's own reported and not DELETED or ARCHIVED; the ad set's
+//     start and end readable, and not already ended;
 //   - the new end not past and after the start (400).
 //
 // An end the ad set already has is recorded without a write and without the state rules, so a
@@ -70,6 +70,10 @@ func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, pl
 	if adSetID == "" {
 		return metaScheduleRefused("this campaign records no ad set created here (it was adopted or never fully created); change its end date in Meta Ads Manager",
 			fmt.Errorf("campaign %s records no ad set", campaign.PlatformCampaignID), domain.ErrScheduleUnwritable)
+	}
+	if err := meta.ValidateAdSetID(adSetID); err != nil {
+		return metaScheduleRefused("the ad set id recorded for this campaign cannot be used to address Meta; change its end date in Meta Ads Manager",
+			err, domain.ErrScheduleUnwritable)
 	}
 	newEnd, err := meta.AdSetEndTime(change.EndDate)
 	if err != nil {
@@ -127,7 +131,7 @@ func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, pl
 	if err := client.UpdateAdSetEndDate(ctx, adSetID, change.EndDate); err != nil {
 		werr := fmt.Errorf("write meta campaign schedule for campaign %s: %w", campaign.PlatformCampaignID, err)
 		switch {
-		case meta.IsOutcomeUnconfirmed(err):
+		case meta.ClassifyAdSetWrite(err) == meta.AdSetWriteUnconfirmed:
 			return &unconfirmedScheduleWriteError{err: werr}
 		case errors.Is(err, meta.ErrScheduleRefused):
 			return metaScheduleRefused("Meta refused the new end date for this ad set (for example, a lifetime budget too small for the longer flight); nothing was changed", werr, domain.ErrScheduleRejected)
@@ -159,17 +163,23 @@ func metaAdSetEnd(as *meta.AdSetSettings) (*time.Time, error) {
 
 // metaScheduleGuards applies the campaign-state and date rules of WriteSchedule, in order.
 func metaScheduleGuards(settings *meta.CampaignSettings, now time.Time, currentEnd *time.Time, newEnd time.Time) error {
-	status := ""
-	if settings.Status != nil {
-		status = strings.ToUpper(strings.TrimSpace(*settings.Status))
-	}
-	switch status {
-	case "":
-		return metaScheduleRefused("Meta did not report the campaign's status, so its end date cannot be changed safely",
-			fmt.Errorf("campaign %s reported no status", settings.CampaignID), domain.ErrScheduleUnwritable)
-	case "DELETED", "ARCHIVED":
-		return metaScheduleRefused("the campaign is deleted or archived on Meta, so its end date cannot be changed",
-			fmt.Errorf("campaign %s is %s", settings.CampaignID, status), domain.ErrScheduleUnwritable)
+	// BOTH statuses: an ad set can be archived or deleted under a campaign that is neither.
+	for _, o := range []struct {
+		what   string
+		status *string
+	}{{"campaign", settings.Status}, {"ad set", settings.AdSet.Status}} {
+		status := ""
+		if o.status != nil {
+			status = strings.ToUpper(strings.TrimSpace(*o.status))
+		}
+		switch status {
+		case "":
+			return metaScheduleRefused("Meta did not report the "+o.what+"'s status, so its end date cannot be changed safely",
+				fmt.Errorf("campaign %s: %s reported no status", settings.CampaignID, o.what), domain.ErrScheduleUnwritable)
+		case "DELETED", "ARCHIVED":
+			return metaScheduleRefused("the "+o.what+" is deleted or archived on Meta, so its end date cannot be changed",
+				fmt.Errorf("campaign %s: %s is %s", settings.CampaignID, o.what, status), domain.ErrScheduleUnwritable)
+		}
 	}
 	start := parseSettingsTimestamp(settings.AdSet.StartTime, metaGraphTimeLayout, time.RFC3339)
 	if start == nil {

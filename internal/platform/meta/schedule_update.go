@@ -7,7 +7,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"time"
 )
 
@@ -41,12 +40,13 @@ func AdSetEndTime(endDate string) (time.Time, error) {
 // targeting and status are never sent. The caller is responsible for having established that the
 // ad set is this campaign's and may be moved.
 //
-// The throttle is NOT retried in-call, for UpdateAdSetBid's reason: a refusal answered to a retry
-// says nothing about the first attempt. A transport failure, 3xx, 5xx, throttle or unreadable error
-// envelope is UNCONFIRMED (IsOutcomeUnconfirmed). A definite 4xx with Graph code 100 (invalid
-// parameter) is ErrScheduleRefused, except subcode 33, which says the ad set is missing or hidden
-// from the token and nothing about the date. Any other definite 4xx (a token or permission fault)
-// stays a plain failure: the ad set unchanged.
+// It is sent EXACTLY ONCE (a throttle is not retried in-call, for UpdateAdSetBid's reason) and is
+// judged as strictly as the ad-set status write (postConfirmedOnce): only a 2xx that says
+// success:true is applied. Classify the error with ClassifyAdSetWrite; every answer that is not
+// Meta's own definite refusal is UNCONFIRMED. A definite refusal with Graph code 100 (invalid
+// parameter) is also ErrScheduleRefused, except subcode 33, which says the ad set is missing or
+// hidden from the token and nothing about the date. A token or permission refusal is REJECTED
+// without it: the ad set unchanged, the date not at fault.
 func (c *Client) UpdateAdSetEndDate(ctx context.Context, adSetID, endDate string) error {
 	adSetID, err := validAdSetID(adSetID)
 	if err != nil {
@@ -55,15 +55,15 @@ func (c *Client) UpdateAdSetEndDate(ctx context.Context, adSetID, endDate string
 	if _, err := AdSetEndTime(endDate); err != nil {
 		return fmt.Errorf("meta: update ad set %s end_time: %w", adSetID, err)
 	}
-	body := map[string]any{"end_time": endDate + adSetEndSuffix}
-	if err := c.do(ctx, http.MethodPost, "/"+adSetID, body, nil, false /* a throttle is unconfirmed, never retried: see above */); err != nil {
-		werr := fmt.Errorf("meta: update ad set %s end_time: %w", adSetID, err)
-		var ae *APIError
-		if !IsOutcomeUnconfirmed(err) && !graphObjectMissing(err) && errors.As(err, &ae) &&
-			ae.StatusCode >= 400 && ae.StatusCode < 500 && ae.Code == graphCodeInvalidParameter {
-			return fmt.Errorf("%w: %w", ErrScheduleRefused, werr)
-		}
-		return werr
+	err = c.postConfirmedOnce(ctx, "/"+adSetID, map[string]any{"end_time": endDate + adSetEndSuffix})
+	if err == nil {
+		return nil
 	}
-	return nil
+	werr := fmt.Errorf("meta: update ad set %s end_time: %w", adSetID, err)
+	var ae *APIError
+	if ClassifyAdSetWrite(err) == AdSetWriteRejected && !graphObjectMissing(err) &&
+		errors.As(err, &ae) && ae.Code == graphCodeInvalidParameter {
+		return fmt.Errorf("%w: %w", ErrScheduleRefused, werr)
+	}
+	return werr
 }

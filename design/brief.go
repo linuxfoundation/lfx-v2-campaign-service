@@ -4199,7 +4199,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"META_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate off, not a calendar date, " +
 			"past, not after the start, or Meta's definite refusal (for example a lifetime budget too small for the " +
 			"longer flight). 409: no recorded ad set (adopted), the ad set gone or not reported under this campaign, " +
-			"DELETED or ARCHIVED, ended, or Meta omits the status or a readable start. 503: Meta could not be reached " +
+			"the campaign or the ad set DELETED or ARCHIVED, ended, or Meta omits a status or a readable start. 503: Meta could not be reached " +
 			"or the write is unconfirmed (verify before retrying). An end the ad set already has is recorded without " +
 			"a write. The rest of this description is LinkedIn's. A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY " +
 			"invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with " +
