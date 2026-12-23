@@ -267,6 +267,17 @@ type CampaignInput struct {
 	// caller (C8, #1002): it adds `target-roas`, and a TargetROAS under
 	// `maximize-conversion-value`, to what Demand Gen accepts. Ignored on every other channel.
 	DemandGenTargetROAS bool
+	// TargetImpressionShare is GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED, set by the
+	// dispatcher, not the caller (C27, #1093): it adds `target-impression-share` to what a
+	// Search create accepts. Ignored on every other channel and on the live bid strategy change.
+	TargetImpressionShare bool
+	// ImpressionShareLocation (anywhere-on-page, top-of-page, absolute-top-of-page),
+	// ImpressionSharePercent (1..100) and MaxCPCBidLimit (the CPC ceiling, in the account
+	// currency) are REQUIRED under `target-impression-share` and refused under any other
+	// strategy (validateImpressionShare).
+	ImpressionShareLocation string
+	ImpressionSharePercent  float64
+	MaxCPCBidLimit          float64
 	// ConversionActions are the conversion actions this campaign optimizes toward,
 	// as bare numeric ids or full `customers/<id>/conversionActions/<id>` resource
 	// names. Empty means the campaign inherits the ACCOUNT's conversion goals, which

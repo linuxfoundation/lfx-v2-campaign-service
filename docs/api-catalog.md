@@ -3441,6 +3441,7 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                     target-cpa                 ..., at a target cost per conversion
                                     maximize-conversion-value  most conversion VALUE the budget allows
                                     target-roas                ..., at a target return on ad spend
+                                    target-impression-share    show in a page location (Search, flag; C27)
 
                                   `target-cpa`/`target-roas` are the UI's names for
                                   `maximize-conversions`/`maximize-conversion-value` WITH a target
@@ -3521,6 +3522,14 @@ targetRoas?: number             — OPTIONAL target return on ad spend. A RATIO,
                                   400% is commonly mis-typed. Refusing it would refuse a target Google
                                   accepts, so the ratio spelling is documented here and named in the
                                   out-of-range error rather than guessed at.
+impressionShareLocation?: string — C27 (#1093), Search only, behind
+impressionSharePercent?: number    GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED (off: the strategy is
+maxCpcBidLimit?: number            refused before the budget; not yet probed). All three REQUIRED with
+                                  `biddingStrategy: "target-impression-share"`, refused with any other:
+                                  location `anywhere-on-page` | `top-of-page` | `absolute-top-of-page`;
+                                  percent 1..100 of auctions; limit the CPC ceiling in account
+                                  currency (cpcBid bounds). Sent as `targetImpressionShare`. A
+                                  `cpcBid` is refused with it. Not offered on update-google-bid-strategy.
 conversionActions?: string[]    — OPTIONAL the conversion actions THIS campaign optimizes toward,
                                   overriding the account-level conversion goals. Each entry is either a
                                   bare numeric id (`987654321`) or the full resource name
@@ -4982,11 +4991,17 @@ placements?: object             — Which feeds to run on; ALL keys optional boo
                                   NOTE: `MessengerInbox: true` is REJECTED — Meta removed the
                                   Messenger Inbox placement (Nov 2025), so the client fails the
                                   dispatch job pre-create if it is enabled. Leave it false/omitted.
+advantagePlacements?: boolean  — OPTIONAL Advantage+ placements (#1037). true sends the ad set
+                                  without any placement field, so Meta chooses among all its
+                                  placements, Instagram included. A synchronous 400: with any
+                                  `placements` entry (on or off), while
+                                  META_ADVANTAGE_PLACEMENTS_ENABLED is not exactly "true", or when
+                                  it is not a boolean. false or absent keeps `placements`.
 instagramUserId?: string        — Instagram account id (IGSID, numeric) bound to each ad creative as
                                   the top-level `instagram_user_id` adcreative field (Meta Graph
                                   v22.0+; legacy `instagram_actor_id`). Sent only when an Instagram
                                   placement is enabled (InstagramFeed, Stories or Reels — the default
-                                  `placements` enable Instagram Feed). Meta will not PUBLISH an
+                                  `placements` enable Instagram Feed — or advantagePlacements). Meta will not PUBLISH an
                                   Instagram placement without it ("Please add Instagram account"),
                                   though the ad is created. A non-numeric value is a synchronous 400.
                                   A non-string JSON type (for any of instagramUserId, dsaBeneficiary,
