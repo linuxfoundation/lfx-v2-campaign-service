@@ -6795,6 +6795,20 @@ re-read, as the location change does, and after an unconfirmed write keeps it fo
 `unconfirmedLockCooldown`, as the asset change does, so a following change cannot plan against a stale
 read. Nothing is persisted.
 
+**Google Ads ad schedule change (C18 / G30, #1079).** `googleads_ad_schedules.go` makes
+`GoogleAdsDispatcher` a `service.GoogleAdSchedulesReader` and `service.GoogleAdSchedulesWriter`, with the
+location change's guards and order. `WriteGoogleAdSchedules` refuses (400) while
+`GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` is not exactly `"true"`; refuses (409) a campaign without
+creation evidence, REMOVED, with no reported status or channel, a channel other than Search, Display,
+Performance Max or Demand Gen, holding an interval that is not ENABLED, or Demand Gen with an interval
+adjusted in Google Ads (an update there is unverified); reads the criteria
+(`ListCampaignAdSchedules`) and plans with `googleads.PlanAdScheduleChange` (400 for the create's ad
+schedule rules or a modifier on Demand Gen). No change sends nothing; otherwise one
+`UpdateCampaignAdSchedules` and a re-read, which must show exactly the planned intervals and modifiers
+or the outcome is unconfirmed (503). The service holds the campaign's write claim across the read,
+mutate and re-read, and after an unconfirmed write keeps it for `unconfirmedLockCooldown`. Nothing is
+persisted.
+
 ### Newsletter slot lines under the full rebuild
 
 A newsletter whose previous issue has no footer to keep is written by the full rebuild, which has
@@ -6866,8 +6880,11 @@ be under the connection's account (`ErrCampaignAccountMismatch`), this campaign 
 ad group the row records it in (`ErrRedditEntityNotInCampaign`). ARCHIVED/DELETED is
 `ErrRedditEntityUnwritable`; an unknown status is a plain error. A connection account id that cannot
 address a request (`reddit.ErrInvalidAccountID`) is mapped by `redditEntityReadAccountUnusable` to
-`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A matching status is
-`ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
+`ErrConnectionNotUsable` + `ErrProviderConfigInvalid`, system-scoped (#910). A non-empty `expected`
+(the caller's optional `expected_status`, #910) must then equal the read's `configured_status`
+exactly, or the call is `ErrRedditEntityStatusChanged` (409) with nothing sent and `beforeWrite`
+never run; it is checked after those refusals, so an unreadable or unrecognised entity keeps its
+answer, and an empty one skips it. A matching status is `ALREADY_IN_STATE` with nothing sent; otherwise `beforeWrite` runs once and `SetEntityStatus` sends
 the PATCH: nil is APPLIED, `IsOutcomeUnconfirmed` is an `unconfirmedToggleError`.
 
 `ToggleStatus` ACTIVE honours the record: `redditHeldEntities` takes the row's

@@ -795,6 +795,22 @@ func (d upstreamCapableDispatcher) ReadGoogleCampaignAssets(context.Context, str
 	return &model.GoogleCampaignAssets{}, nil
 }
 
+// ReadGoogleAdSchedules (C18, #1079).
+func (d upstreamCapableDispatcher) ReadGoogleAdSchedules(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleAdSchedules, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdSchedules{}, nil
+}
+
+// WriteGoogleAdSchedules (C18, #1079).
+func (d upstreamCapableDispatcher) WriteGoogleAdSchedules(context.Context, string, model.Provider, *model.Campaign, model.GoogleAdSchedulesChange) (*model.GoogleAdSchedules, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdSchedules{}, nil
+}
+
 // WriteGoogleCampaignAssets (C19, #1069).
 func (d upstreamCapableDispatcher) WriteGoogleCampaignAssets(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.GoogleCampaignAssetsChange) (*model.GoogleCampaignAssets, error) {
 	if d.err != nil {
@@ -965,7 +981,7 @@ func (d upstreamCapableDispatcher) ListRedditCampaignEntities(context.Context, s
 }
 
 // ToggleRedditEntityStatus implements the Reddit per-entity levers (cs#900) for the same reason.
-func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
+func (d upstreamCapableDispatcher) ToggleRedditEntityStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, string, MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
 	if d.err != nil {
 		return nil, d.err
 	}
@@ -1471,6 +1487,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "read google ad schedules",
+			op:   opReadGoogleAdSchedules,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleAdSchedules(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "write google ad schedules",
+			op:   opWriteGoogleAdSchedules,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleAdSchedules(ctx, "p1", platform, campaign, model.GoogleAdSchedulesChange{})
+				return err
+			},
+		},
+		{
 			name: "read google negatives",
 			op:   opReadGoogleNegatives,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1550,7 +1582,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "toggle reddit ad group status",
 			op:   opToggleRedditAdGroupStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAdGroup, "ag1", model.MetaAdSetStatusPaused, nil)
+				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAdGroup, "ag1", model.MetaAdSetStatusPaused, "", nil)
 				return err
 			},
 		},
@@ -1558,7 +1590,7 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			name: "toggle reddit ad status",
 			op:   opToggleRedditAdStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
-				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAd, "ad1", model.MetaAdSetStatusPaused, nil)
+				_, err := o.ToggleRedditEntityStatus(ctx, "p1", platform, campaign, model.RedditEntityAd, "ad1", model.MetaAdSetStatusPaused, "", nil)
 				return err
 			},
 		},

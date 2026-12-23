@@ -456,6 +456,12 @@ call (`googleAdsPMaxSearchThemesUpdateEnabled` in `internal/dispatch/googleads_s
 off, the PUT answers 400 before Google is contacted. The read, `get-google-search-themes`, is not
 gated.
 
+`GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (C18, #1079) and gates
+`update-google-ad-schedules`, one `campaignCriteria:mutate` of ad schedule removes, bid modifier updates
+and creates on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per
+call (`googleAdsAdScheduleUpdateEnabled` in `internal/dispatch/googleads_ad_schedules.go`); off, the
+PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`, is not gated.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends

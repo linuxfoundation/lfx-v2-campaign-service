@@ -1602,6 +1602,17 @@ app:
     GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Google Ads ad schedule change (C18,
+    # #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live
+    # Search, Display, Performance Max or Demand Gen campaign's ad schedule in
+    # one campaignCriteria:mutate of removes, bid modifier updates and creates.
+    # Not yet probed. Set exactly "true" in lfx-v2-argocd once a validateOnly
+    # probe on a paused campaign passes. While off, the PUT answers 400 before
+    # Google is contacted; the GET is not gated. Any value other than "true" is
+    # off.
+    GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion
     # rule ids associated with the campaign through a Campaign Conversions PUT
     # once it exists. The PUT has not been exercised against a live LinkedIn
