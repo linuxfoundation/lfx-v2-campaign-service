@@ -122,7 +122,13 @@ func googleAdsPreflightPageFeed(raw json.RawMessage) error {
 		return domain.WrapPreflightRefusal(fmt.Errorf(
 			"%w: google-ads: googleAdsConfig.performanceMaxPageFeed must be an object with a pages list", domain.ErrCreateConfigInvalid))
 	}
-	pages := feed["pages"]
+	// A struct decode, not feed["pages"]: Dispatch's decoder matches the key case-insensitively,
+	// so a "Pages" list must meet the same shape checks and gate here.
+	var shaped struct {
+		Pages json.RawMessage `json:"pages"`
+	}
+	_ = json.Unmarshal(raw, &shaped)
+	pages := shaped.Pages
 	if err := googleAdsPreflightListShape("performanceMaxPageFeed.pages", pageFeedEntries, pages); err != nil {
 		return err
 	}

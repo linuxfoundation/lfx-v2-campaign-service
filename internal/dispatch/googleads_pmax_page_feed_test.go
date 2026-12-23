@@ -52,6 +52,22 @@ func TestGoogleAds_PMaxPageFeedGate(t *testing.T) {
 	}
 }
 
+// Dispatch's decoder matches "Pages" as "pages", so PreflightCreate must too: a mixed-case key
+// is gated and shape-checked like the lower-case one, never left to a queued job.
+func TestGoogleAds_PMaxPageFeedMixedCaseKeyIsPreflighted(t *testing.T) {
+	setGateEnv(t, constants.EnvGoogleAdsPMaxPageFeedsEnabled, unsetEnv)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{})
+	for raw, want := range map[string]string{
+		`{"googleAdsConfig":{"budget":50,"channel":"performance-max","performanceMaxPageFeed":{"Pages":[{"url":"https://e.example.org/"}]}}}`: "performanceMaxPageFeed is disabled",
+		`{"googleAdsConfig":{"budget":50,"channel":"performance-max","performanceMaxPageFeed":{"PAGES":"https://e.example.org/"}}}`:           "pages must be a list of objects",
+	} {
+		if err := d.PreflightCreate(context.Background(), "p", model.ProviderGoogleAds, json.RawMessage(raw)); !errors.Is(err, domain.ErrCreateConfigInvalid) ||
+			!strings.Contains(err.Error(), want) {
+			t.Errorf("PreflightCreate(%s) = %v, want %q", raw, err, want)
+		}
+	}
+}
+
 // With the flag on the pages reach the client (no creative here, so the create stops nowhere
 // near the asset group, but the feed's own refusal for a bad page proves the mapping), and
 // PreflightCreate refuses a wrong shape before any job.
