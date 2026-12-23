@@ -107,7 +107,7 @@ func TestFindCampaignByNameInGroup_EngagementReusesOnlyMaxClick(t *testing.T) {
 			}))
 			defer srv.Close()
 			c := NewClient(Credentials{AccessToken: "t"}, testConfig(), WithBaseURL(srv.URL), WithClock(fixedClock()))
-			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveEngagement, tc.want, "", "")
+			id, err := c.findCampaignByNameInGroup(context.Background(), "adAccounts/123456789/adCampaigns", name, "555", ObjectiveEngagement, tc.want, "", "", "")
 			if tc.wantErr {
 				if err == nil || id != "" || !strings.Contains(err.Error(), "not MAX_CLICK") {
 					t.Fatalf("id=%q err=%v, want a bidding abort", id, err)
