@@ -142,11 +142,13 @@ func TestGoogleAds_PerformanceMaxExtensionsReachTheCampaign(t *testing.T) {
 		t.Errorf("campaignAssets body = %s, want every link on the created campaign", links)
 	}
 
+	// The refusal is the C15 flag's (#1102), so pin it off whatever the test environment holds.
+	setGateEnv(t, constants.EnvGoogleAdsPMaxCallAssetsEnabled, unsetEnv)
 	opts, cap = targetingServers(t)
 	d = NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
 	call := map[string]any{"callExtensions": []map[string]any{{"countryCode": "US", "phoneNumber": "+1 415 555 0100"}}}
 	_, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, pmaxSignalsConfig(t, "performance-max", call))
-	if err == nil || !strings.Contains(err.Error(), "supported on Search campaigns only, not on PerformanceMax Campaign") {
+	if err == nil || !strings.Contains(err.Error(), constants.EnvGoogleAdsPMaxCallAssetsEnabled+` is not "true"`) {
 		t.Errorf("err = %v, want call extensions refused on Performance Max", err)
 	}
 	cap.mu.Lock()
