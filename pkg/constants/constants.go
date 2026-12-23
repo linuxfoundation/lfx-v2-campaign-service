@@ -717,6 +717,14 @@ const (
 	// paused probe passes. The read (GET of the same path) is not gated.
 	EnvGoogleAdsBidStrategyUpdateEnabled = "GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED"
 
+	// EnvGoogleAdsAdStatusEnabled opts a deployment IN to the Google Ads per-ad pause/resume lever
+	// (C17 step 1, G31, #1021): POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/status,
+	// one adGroupAds:mutate of ONE ad's status. Only the exact value "true" enables it; otherwise it
+	// answers 400 before anything is read or written. A campaign resume honours a deliberate-pause
+	// record whatever this says, so turning it off never re-activates an ad an operator paused. The
+	// list read (GET .../google-ads) is not gated. Off by default until a paused probe confirms it.
+	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
+
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the
