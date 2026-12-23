@@ -1153,6 +1153,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/recommendations/changes", true},
 		// The LinkedIn creative add (cs#1035), the collection path of the same family.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
+		// Adding an ad to a Meta campaign (#1105).
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ads", true},
 		// The LinkedIn campaign archive (cs#1040).
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-archive", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment

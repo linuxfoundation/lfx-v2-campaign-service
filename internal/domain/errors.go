@@ -1048,6 +1048,27 @@ var (
 	// pauses the ad, or clears the record by resuming it, through toggle-meta-ad-status first.
 	ErrMetaHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Meta")
 
+	// ErrMetaAdAddUnsupported indicates add-meta-ad (#1105) on a platform whose dispatcher cannot add
+	// an ad. Mapped to 400.
+	ErrMetaAdAddUnsupported = errors.New("adding an ad is supported for Meta campaigns only")
+
+	// ErrMetaAdAddInvalid indicates a new ad refused because of the REQUEST (its copy, image or video)
+	// or the brief's event name or registration URL, before anything was sent. Mapped to 400.
+	ErrMetaAdAddInvalid = errors.New("the new meta ad is not valid")
+
+	// ErrMetaAdAddUnfit indicates a campaign that cannot take a new ad here, whatever the request: it
+	// was adopted, it is a carousel, its recorded settings cannot be used, or Meta reports it, or its
+	// ad set, deleted, archived or not as recorded. Decided before anything was sent; mapped to 409.
+	ErrMetaAdAddUnfit = errors.New("the meta campaign cannot take a new ad here")
+
+	// ErrMetaAdAddNoTime indicates an add refused before its first write because too little of the
+	// request's deadline was left for it. Mapped to 503.
+	ErrMetaAdAddNoTime = errors.New("too little of the request's time was left to add the ad; nothing was created")
+
+	// ErrMetaAdAddBusy indicates an add refused before anything was sent because the memory this
+	// service shares between dispatches had no room for the new ad's image or video. Mapped to 503.
+	ErrMetaAdAddBusy = errors.New("no memory was available for the new ad's image or video; nothing was created")
+
 	// ErrRedditEntityStatusUnsupported indicates a per-entity Reddit status change (cs#900) on a
 	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.
 	ErrRedditEntityStatusUnsupported = errors.New("ad group and ad status changes are supported for Reddit campaigns only")

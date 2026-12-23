@@ -219,6 +219,7 @@ spec:
           # Meta ad-set read and pause/resume, /campaigns/{id}/meta-ad-sets[/{adSetId}/status]
           # (LFXV2-2665), the read-only ad listing /campaigns/{id}/meta-ad-sets/{adSetId}/ads and
           # the per-ad pause/resume /campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status (#550),
+          # the Meta ad add /campaigns/{id}/meta-ads (#1105),
           # and the Reddit /campaigns/{id}/reddit-ad-groups/{adGroupId}/status and
           # /campaigns/{id}/reddit-ads/{adId}/status (cs#900) with their read-only list
           # /campaigns/{id}/reddit-entities (cs#911) and the per-ad creative change

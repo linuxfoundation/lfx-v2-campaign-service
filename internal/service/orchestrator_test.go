@@ -886,6 +886,11 @@ func (r *fakeCampaignRepo) VerifyClaimedVersion(_ context.Context, _, _, campaig
 	return &cp, nil
 }
 
+// ConfirmBriefApprovedUnderClaim: nothing dispatched through this fake holds a claim to confirm under.
+func (r *fakeCampaignRepo) ConfirmBriefApprovedUnderClaim(context.Context, string, string, int64, domain.CampaignLockToken) error {
+	return errors.New("unused")
+}
+
 // ClaimCampaignVersion mirrors CampaignRepo.ClaimCampaignVersion: it gates on the expected
 // version and reports precondition-failed / not-found, and it returns the row's snapshot
 // UNCHANGED.

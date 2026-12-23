@@ -233,6 +233,9 @@ func (stubCampaignRepo) ReplaceCampaign(context.Context, *model.Campaign, int64,
 func (stubCampaignRepo) VerifyClaimedVersion(context.Context, string, string, string, int64, domain.CampaignLockToken) (*model.Campaign, error) {
 	return nil, domain.ErrNotFound
 }
+func (stubCampaignRepo) ConfirmBriefApprovedUnderClaim(context.Context, string, string, int64, domain.CampaignLockToken) error {
+	return domain.ErrNotFound
+}
 func (stubCampaignRepo) DeleteCampaign(context.Context, string, string, string, int64, *model.Actor, domain.CampaignIndexPayloadFunc) error {
 	return nil
 }

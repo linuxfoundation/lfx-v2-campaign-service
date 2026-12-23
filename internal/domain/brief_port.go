@@ -374,6 +374,10 @@ type CampaignWriter interface {
 	// never a separate connection, so a pool under pressure cannot starve the verification
 	// behind the claimed write.
 	VerifyClaimedVersion(ctx context.Context, projectID, briefID, campaignID string, expectedVersion int64, lockToken CampaignLockToken) (*model.Campaign, error)
+	// ConfirmBriefApprovedUnderClaim is BriefReader.ConfirmBriefApproved for a caller that holds a
+	// campaign claim: same answers, read on the claimed connection (lockToken's), never on a second
+	// one, so a pool under pressure cannot starve it behind its own claim.
+	ConfirmBriefApprovedUnderClaim(ctx context.Context, projectID, briefID string, expectedVersion int64, lockToken CampaignLockToken) error
 	// ClaimCampaignVersion reserves EXCLUSIVE write ownership of a campaign row, gated on
 	// expectedVersion, and returns the row plus a CampaignLockToken. It returns
 	// ErrPreconditionFailed if expectedVersion is stale, or ErrNotFound if the row is gone;

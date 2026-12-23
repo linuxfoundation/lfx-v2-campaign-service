@@ -1590,6 +1590,26 @@ each checked per row; another account is `ErrAdAccountMismatch`), the account cu
 the Insights walk fails past `adInsightsMaxPages`. The caller proves the ad set is the campaign's
 first (`GetAdSetState`). See [Meta Ad Read Under an Ad Set](../architecture/meta-ads.md).
 
+## Ad add (`ad_add.go`, #1105)
+
+`AddAd` uploads one ad's media (`prepareVideos`, or `uploadCache` for an image) and calls the create's
+`createVariantAd`, which sends the creative and then the ad, PAUSED. `NormalizeAdAddCampaign` applies the
+create's rules to the settings a creative takes from its campaign, and `ValidateAdAddVariant` the
+per-variant checks it shares with `CreateCampaign` (`checkVariantText`, `checkVariantLimits`).
+
+Nothing is sent without `videoAdReserve` left (for a video, `videoWaitReserve` plus one request
+timeout), and the creative is not started without `videoAdReserve` left after the media
+(`ErrAdAddNoTime`). `WithSingleImageUpload` drops the image upload's throttle retry, so every write is
+sent once. A failure from the first upload on is an `*AdAddError`; the creative and ad outcomes use
+`ClassifyAdSetWrite`, and an answer without a canonical id is unconfirmed. Not run against a live ad
+account.
+
+Shared with `CreateCampaign`: `createForID` runs `identityjson.Check` on a creative's or an ad's 2xx body,
+so one naming two ids is unconfirmed, never the last id; and `prepareVideos` classifies a failed video
+upload with `ClassifyAdSetWrite`, so a transient 400 (code 1 or 2, `is_transient`) is unconfirmed. `AddAd`
+classifies its image and thumbnail uploads the same way, and an `/adimages` 2xx body with a repeated key is
+unconfirmed.
+
 ## Ad-set end date (`schedule_update.go`, #979)
 
 `UpdateAdSetEndDate(ctx, adSetID, endDate)` sends `POST /{ad_set_id}` with `end_time` only: 23:59:59 UTC of

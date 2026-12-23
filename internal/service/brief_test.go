@@ -902,6 +902,10 @@ func (r *campaignEditRepo) recordIndex(c *model.Campaign, indexPayload domain.Ca
 	r.indexPayloads = append(r.indexPayloads, payload)
 	return nil
 }
+func (r *campaignEditRepo) ConfirmBriefApprovedUnderClaim(context.Context, string, string, int64, domain.CampaignLockToken) error {
+	return errors.New("unused")
+}
+
 func (r *campaignEditRepo) VerifyClaimedVersion(_ context.Context, _, _, campaignID string, expectedVersion int64, _ domain.CampaignLockToken) (*model.Campaign, error) {
 	if r.cur.Version != expectedVersion {
 		return nil, domain.ErrPreconditionFailed
@@ -1413,6 +1417,11 @@ func (r *toggleCampaignRepo) ClaimCampaignVersion(_ context.Context, _, _, campa
 func (r *toggleCampaignRepo) ReleaseCampaignLock(context.Context, domain.CampaignLockToken) error {
 	r.claimMu.Unlock()
 	return nil
+}
+
+// ConfirmBriefApprovedUnderClaim is overridden by adSetRepo, whose tests reach it.
+func (r *toggleCampaignRepo) ConfirmBriefApprovedUnderClaim(context.Context, string, string, int64, domain.CampaignLockToken) error {
+	return errors.New("unused")
 }
 
 // VerifyClaimedVersion mirrors the real implementation: it checks that the version

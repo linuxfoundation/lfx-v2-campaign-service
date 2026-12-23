@@ -212,8 +212,13 @@ func (s *BriefService) AddLinkedinCreative(ctx context.Context, p *briefs.AddLin
 // linkedInReplacePauseErr answers a replace whose new creative is ACTIVE but whose old one was not
 // confirmed paused: the pause's own status code, its message prefixed with what was added.
 func linkedInReplacePauseErr(added, replaced string, terr error) error {
-	head := added + " and is ACTIVE, but pausing creative " + replaced + " did not complete: "
-	tail := " — pause it through the creative status endpoint; do not repeat this call (it adds another creative)"
+	return replacePauseErr(added+" and is ACTIVE, but pausing creative "+replaced+" did not complete: ",
+		" — pause it through the creative status endpoint; do not repeat this call (it adds another creative)", terr)
+}
+
+// replacePauseErr is terr, the status lever's error for the pause of a replaced creative or ad, with
+// its message between head and tail. A 412 becomes a 409: the caller's own ETag was current.
+func replacePauseErr(head, tail string, terr error) error {
 	var (
 		bad   *briefs.BadRequestError
 		conf  *briefs.ConflictError

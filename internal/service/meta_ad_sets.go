@@ -752,6 +752,11 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		opName = "toggle_meta_ad_status"
 		failed = "the ad's status could not be changed; nothing was changed on Meta"
 		nothing = " — nothing was changed"
+	case "add_ad":
+		// add-meta-ad (#1105) shares this mapping after its own sentinels (classifyMetaAdAddError).
+		opName = opAddMetaAd
+		failed = "the ad could not be added; nothing was created on Meta"
+		nothing = " — nothing was added"
 	}
 	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform, "op", opName}
 	if verb == "toggle_ad" {
