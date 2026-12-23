@@ -6,5 +6,6 @@ excluded locations (C18 / G30, location step). The lever reads the current crite
 remove and what to create in one `campaignCriteria:mutate`, then re-reads; it refuses a change that
 leaves no location, and Demand Gen (locations on the ad group). Entries follow the create path's geo
 rules. An absent `excluded_geo_targets` keeps the exclusions; `clear_excluded_geo_targets: true` (or `[]`
-over raw HTTP, since the generated client drops an empty list) clears them. Languages and radius targets are left alone. Gated by the new
+over raw HTTP, since the generated client drops an empty list) clears them. Languages and radius targets are left alone. A paused location is refused, and the change holds the
+campaign's write claim from its read to its re-read. Gated by the new
 `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` (default `"false"`). Not probed live.

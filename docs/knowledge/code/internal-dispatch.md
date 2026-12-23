@@ -6718,7 +6718,11 @@ Demand Gen (locations on its ad groups) or another channel; reads the location c
 (`ListCampaignLocations`) and plans with `googleads.PlanLocationChange` (400 for the create path's geo
 rules or a change leaving no location). No change sends nothing; otherwise one
 `UpdateCampaignLocations` and a re-read, which must show exactly the planned sets or the outcome is
-unconfirmed (503). Nothing is persisted, so the row's recorded geo criterion ids (the Display
+unconfirmed (503). A location criterion that is not ENABLED is refused (409) before planning, and the
+re-read must show every location ENABLED. The read refuses Demand Gen (409) rather than report its
+ad-group locations as none. The service holds the campaign's write claim (`ClaimCampaignVersion` at the
+row's current version) across the read, mutate and re-read, so two changes cannot plan against one read
+and together remove every location. Nothing is persisted, so the row's recorded geo criterion ids (the Display
 activation gate's evidence) go stale; an edit never leaves no location, so the gate's answer can only
 err towards refusing a campaign created untargeted.
 

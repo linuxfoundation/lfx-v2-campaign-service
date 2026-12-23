@@ -180,3 +180,31 @@ func TestUpdateGoogleLocations_ClearingSurvivesTheGeneratedClient(t *testing.T) 
 		t.Fatalf("err = %v reached = %v, want 400 before the dispatcher", err, d.reached)
 	}
 }
+
+// The change holds the campaign's write claim across its read, write and re-read, so a second
+// change that cannot claim is refused before the dispatcher (two changes planned against the same
+// read could otherwise remove every location between them).
+func TestUpdateGoogleLocations_ClaimsTheCampaignFirst(t *testing.T) {
+	for name, tc := range map[string]struct {
+		claimErr error
+		wantIn   string
+	}{
+		"another write in progress": {domain.ErrCampaignWriteInProgress, ""},
+		"row moved since the read":  {domain.ErrPreconditionFailed, "retry the location change"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			camps := &fakeCampaignRepo{byID: map[string]*model.Campaign{
+				"c1": {ID: "c1", Platform: model.ProviderGoogleAds, PlatformCampaignID: "555"},
+			}, claimVersionErr: tc.claimErr}
+			d := &googleLocationsDispatcher{state: &model.GoogleLocations{ChannelType: "SEARCH"}}
+			jobs := newFakeJobRepo()
+			svc := NewBriefService(newFakeBriefRepo(), camps, jobs, NewOrchestrator(camps, jobs, map[model.Provider]PlatformDispatcher{model.ProviderGoogleAds: d}))
+			_, err := svc.UpdateGoogleLocations(context.Background(),
+				&briefs.UpdateGoogleLocationsPayload{ProjectID: "cncf", BriefID: "b1", CampaignID: "c1", GeoTargets: []string{"US"}})
+			var conflict *briefs.ConflictError
+			if !errors.As(err, &conflict) || d.reached || !strings.Contains(conflict.Message, tc.wantIn) {
+				t.Fatalf("err = %v reached = %v; want a 409 before the dispatcher", err, d.reached)
+			}
+		})
+	}
+}

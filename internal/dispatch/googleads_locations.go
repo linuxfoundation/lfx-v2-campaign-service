@@ -115,6 +115,11 @@ func (d *GoogleAdsDispatcher) ReadGoogleLocations(ctx context.Context, projectID
 	if camp == nil {
 		return nil, fmt.Errorf("%w: google-ads campaign %s", domain.ErrPlatformCampaignAbsent, campaignID)
 	}
+	if googleads.LocationsOnAdGroup(camp.ChannelType) {
+		// Its locations are on each ad group, so a campaign-level read would report none.
+		return nil, googleAdsLocationsRefused("Demand Gen campaigns keep their locations on each ad group, which this read does not cover yet; see them in Google Ads",
+			fmt.Errorf("campaign %s is DEMAND_GEN", campaignID), domain.ErrGoogleLocationsUnwritable)
+	}
 	st, err := client.ListCampaignLocations(ctx, campaignID)
 	if err != nil {
 		return nil, fmt.Errorf("read google ads campaign locations: %w", err)
@@ -178,6 +183,10 @@ func (d *GoogleAdsDispatcher) WriteGoogleLocations(ctx context.Context, projectI
 	current, err := client.ListCampaignLocations(ctx, campaignID)
 	if err != nil {
 		return nil, fmt.Errorf("write google ads campaign locations: read locations: %w", err)
+	}
+	if off := current.Disabled(); len(off) > 0 {
+		return nil, googleAdsLocationsRefused(fmt.Sprintf("the campaign has a location (geo target constant %s) that is %s in Google Ads, so where it serves cannot be planned safely; enable or remove it there first",
+			off[0].GeoTargetConstant, strings.ToLower(off[0].Status)), fmt.Errorf("campaign %s has a non-ENABLED location criterion", campaignID), domain.ErrGoogleLocationsUnwritable)
 	}
 	plan, err := googleads.PlanLocationChange(camp.ChannelType, current, change.Targeted, change.Excluded, change.KeepExcluded)
 	if err != nil {

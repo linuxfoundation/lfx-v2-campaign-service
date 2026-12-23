@@ -42,7 +42,8 @@ const googleLocationsErrorsDoc = "Google Ads only: a campaign on any other platf
 func googleLocationsMethods() {
 	Method("get-google-locations", func() {
 		Description("Read a Google Ads campaign's LOCATIONS (C18 / G30, #1060): its targeted and excluded geo target " +
-			"constants, how many radius targets it holds, and whether update-google-locations accepts it. Two GAQL reads; " +
+			"constants, how many radius targets it holds, and whether update-google-locations accepts it. Demand Gen is " +
+			"**409** (its locations sit on its ad groups, which this read does not cover). Two GAQL reads; " +
 			"nothing is persisted and nothing is written, so there is no feature flag. " + googleLocationsErrorsDoc)
 		Payload(func() {
 			bearerToken()
@@ -75,8 +76,9 @@ func googleLocationsMethods() {
 			"change that would leave the campaign with no location (no targeted location and no radius target), Google's " +
 			"definite refusal, or while GOOGLE_ADS_LOCATION_UPDATE_ENABLED is not \"true\" (before Google is contacted). " +
 			"**409** also when the campaign was not created by this service, is REMOVED in Google Ads, is Demand Gen " +
-			"(its locations sit on its ad groups), is a channel this service does not create, or Google did not report " +
-			"its status or channel; nothing was changed. **503** when the change is unconfirmed, including when the read " +
+			"(its locations sit on its ad groups), is a channel this service does not create, holds a location criterion " +
+			"that is not ENABLED, or Google did not report its status or channel; nothing was changed. Also **409** " +
+			"while another write to the campaign is in progress (retry). **503** when the change is unconfirmed, including when the read " +
 			"after the write does not show it: read the locations again before retrying. " + googleLocationsErrorsDoc)
 		Payload(func() {
 			bearerToken()

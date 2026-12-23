@@ -122,9 +122,11 @@ func (s *BriefService) GetGoogleLocations(ctx context.Context, p *briefs.GetGoog
 }
 
 // UpdateGoogleLocations sets a live Google Ads campaign's locations (C18, #1060). Nothing is
-// persisted on the row, so there is no campaign write lock, If-Match, ETag or index event;
-// Google's campaignCriteria:mutate is the record. Role gating is the gateway's
-// (campaign_manager, under /briefs/**).
+// persisted on the row, so there is no If-Match, ETag or index event; Google's
+// campaignCriteria:mutate is the record. The campaign's write claim is held across the criteria
+// read, the mutate and the re-read, so two changes cannot both plan against the same read and
+// together remove every location; a second change while one runs is a retryable 409. Role
+// gating is the gateway's (campaign_manager, under /briefs/**).
 func (s *BriefService) UpdateGoogleLocations(ctx context.Context, p *briefs.UpdateGoogleLocationsPayload) (*briefs.GoogleLocations, error) {
 	_, campaignRepo, _, orch, err := s.ready()
 	if err != nil {
@@ -145,6 +147,15 @@ func (s *BriefService) UpdateGoogleLocations(ctx context.Context, p *briefs.Upda
 	if existing.Platform != model.ProviderGoogleAds {
 		return nil, &briefs.BadRequestError{Code: "400", Message: "locations apply to Google Ads campaigns only"}
 	}
+	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, existing.Version)
+	if cerr != nil {
+		if errors.Is(cerr, domain.ErrPreconditionFailed) {
+			// The caller sent no ETag: the row moved between the read and the claim.
+			return nil, &briefs.ConflictError{Code: "409", Message: "the campaign changed while this request was being prepared; retry the location change"}
+		}
+		return nil, mapBriefErr(cerr)
+	}
+	defer func() { _ = campaignRepo.ReleaseCampaignLock(context.WithoutCancel(ctx), lockToken) }()
 	st, werr := orch.WriteCampaignGoogleLocations(ctx, p.ProjectID, existing.Platform, existing, change)
 	if werr != nil {
 		return nil, classifyGoogleLocationsError(ctx, "write", p.ProjectID, p.BriefID, p.CampaignID, existing.Platform, werr)

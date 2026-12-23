@@ -34,6 +34,7 @@ type gLocationsFake struct {
 	channel     string
 	status      string
 	locs        map[string]bool // geo -> negative
+	paused      map[string]bool // geo -> reported PAUSED
 	mutates     []string
 	mutateCode  int
 	applyWrites bool
@@ -98,7 +99,7 @@ func (f *gLocationsFake) serve(t *testing.T) *GoogleAdsDispatcher {
 			rows := []string{}
 			for geo, neg := range f.locs {
 				out, _ := json.Marshal(map[string]any{"campaign": map[string]any{"id": "777"}, "campaignCriterion": map[string]any{
-					"criterionId": geo, "type": "LOCATION", "status": "ENABLED", "negative": neg,
+					"criterionId": geo, "type": "LOCATION", "status": map[bool]string{false: "ENABLED", true: "PAUSED"}[f.paused[geo]], "negative": neg,
 					"location": map[string]any{"geoTargetConstant": "geoTargetConstants/" + geo}}})
 				rows = append(rows, string(out))
 			}
@@ -123,7 +124,7 @@ func (f *gLocationsFake) sent() []string {
 }
 
 func newGLocationsFake(channel string, locs ...gLoc) *gLocationsFake {
-	f := &gLocationsFake{channel: channel, status: "PAUSED", locs: map[string]bool{}, applyWrites: true}
+	f := &gLocationsFake{channel: channel, status: "PAUSED", locs: map[string]bool{}, paused: map[string]bool{}, applyWrites: true}
 	for _, l := range locs {
 		f.locs[l.geo] = l.negative
 	}
@@ -139,11 +140,11 @@ func TestReadGoogleLocations_ReportsTargetedAndExcluded(t *testing.T) {
 	if !reflect.DeepEqual(got.Targeted, []string{"2840"}) || !reflect.DeepEqual(got.Excluded, []string{"2250"}) || !got.Editable || got.ChannelType != "SEARCH" {
 		t.Fatalf("got %+v", got)
 	}
-	// Demand Gen reads, but is not editable here.
+	// Demand Gen keeps its locations on the ad groups: refused, not reported as untargeted.
 	f = newGLocationsFake("DEMAND_GEN")
 	got, err = f.serve(t).ReadGoogleLocations(context.Background(), "p1", model.ProviderGoogleAds, gBidStrategyCampaign())
-	if err != nil || got.Editable {
-		t.Fatalf("demand gen: got %+v err %v, want not editable", got, err)
+	if !errors.Is(err, domain.ErrGoogleLocationsUnwritable) {
+		t.Fatalf("demand gen: got %+v err %v, want ErrGoogleLocationsUnwritable", got, err)
 	}
 }
 
@@ -214,6 +215,12 @@ func TestWriteGoogleLocations_Refusals(t *testing.T) {
 			model.GoogleLocationsChange{Targeted: []string{"US"}, KeepExcluded: true}, domain.ErrGoogleLocationsUnwritable},
 		{"adopted", newGLocationsFake("SEARCH"), adopted,
 			model.GoogleLocationsChange{Targeted: []string{"US"}, KeepExcluded: true}, domain.ErrGoogleLocationsUnwritable},
+		{"paused location", func() *gLocationsFake {
+			f := newGLocationsFake("SEARCH", gLoc{"2840", false}, gLoc{"2826", false})
+			f.paused["2826"] = true
+			return f
+		}(), gBidStrategyCampaign(),
+			model.GoogleLocationsChange{Targeted: []string{"GB"}, KeepExcluded: true}, domain.ErrGoogleLocationsUnwritable},
 		{"google refuses", func() *gLocationsFake {
 			f := newGLocationsFake("SEARCH")
 			f.mutateCode = http.StatusBadRequest

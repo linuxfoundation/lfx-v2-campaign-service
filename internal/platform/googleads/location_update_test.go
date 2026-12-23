@@ -63,7 +63,13 @@ func TestListCampaignLocations_RefusesUntrustworthyRows(t *testing.T) {
 	}
 }
 
+// current builds a state; a criterion with no status is ENABLED.
 func current(locs ...LocationCriterion) *LocationState {
+	for i := range locs {
+		if locs[i].Status == "" {
+			locs[i].Status = StatusEnabled
+		}
+	}
 	return &LocationState{Locations: locs}
 }
 
@@ -144,7 +150,7 @@ func TestPlanLocationChange_Refusals(t *testing.T) {
 		})
 	}
 	// A radius target keeps the campaign bounded, so an empty targeted list is allowed then.
-	prox := &LocationState{Locations: []LocationCriterion{{CriterionID: "2840", GeoTargetConstant: "2840"}}, ProximityCount: 1}
+	prox := &LocationState{Locations: []LocationCriterion{{CriterionID: "2840", GeoTargetConstant: "2840", Status: StatusEnabled}}, ProximityCount: 1}
 	if plan, err := PlanLocationChange("SEARCH", prox, nil, nil, true); err != nil || plan.Removed() != 1 {
 		t.Fatalf("proximity-bounded: plan = %+v err = %v", plan, err)
 	}
@@ -215,4 +221,21 @@ func newRefusingClient(t *testing.T) *Client {
 	}))
 	t.Cleanup(apiSrv.Close)
 	return NewClient(testCreds(), testAccount(), WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL), WithClock(fixedClock()))
+}
+
+// A paused location bounds nothing: the planner refuses to plan around it, and a re-read that
+// still shows one is not a match.
+func TestPlanLocationChange_RefusesAPausedLocation(t *testing.T) {
+	cur := current(LocationCriterion{CriterionID: "2840", GeoTargetConstant: "2840", Status: StatusEnabled},
+		LocationCriterion{CriterionID: "2826", GeoTargetConstant: "2826", Status: StatusPaused})
+	if _, err := PlanLocationChange("SEARCH", cur, []string{"GB"}, nil, true); err == nil || !strings.Contains(err.Error(), "not enabled") {
+		t.Fatalf("err = %v, want a refusal naming the paused location", err)
+	}
+	plan, err := PlanLocationChange("SEARCH", current(LocationCriterion{CriterionID: "2840", GeoTargetConstant: "2840", Status: StatusEnabled}), []string{"GB"}, nil, true)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if plan.Matches(current(LocationCriterion{CriterionID: "2826", GeoTargetConstant: "2826", Status: StatusPaused})) {
+		t.Fatal("a re-read with a paused location matched the plan")
+	}
 }

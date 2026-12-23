@@ -43,6 +43,23 @@ type LocationCriterion struct {
 	GeoTargetConstant string
 	// Negative is true for an exclusion.
 	Negative bool
+	// Status is campaign_criterion.status (ENABLED, PAUSED); never REMOVED.
+	Status string
+}
+
+// Disabled returns the location criteria that are not ENABLED. A paused location bounds
+// nothing and a paused exclusion excludes nothing, so the change refuses to plan around them.
+func (s *LocationState) Disabled() []LocationCriterion {
+	var out []LocationCriterion
+	if s == nil {
+		return out
+	}
+	for _, l := range s.Locations {
+		if l.Status != StatusEnabled {
+			out = append(out, l)
+		}
+	}
+	return out
 }
 
 // LocationState is a campaign's location targeting as Google reports it.
@@ -171,7 +188,7 @@ func (c *Client) ListCampaignLocations(ctx context.Context, campaignID string) (
 			return nil, fmt.Errorf("google-ads campaign locations: campaign %s reports location %s twice; refusing to trust this response", campaignID, geo)
 		}
 		seen[geo] = true
-		st.Locations = append(st.Locations, LocationCriterion{CriterionID: cr.CriterionID, GeoTargetConstant: geo, Negative: cr.Negative})
+		st.Locations = append(st.Locations, LocationCriterion{CriterionID: cr.CriterionID, GeoTargetConstant: geo, Negative: cr.Negative, Status: cr.Status})
 	}
 	sort.Slice(st.Locations, func(a, b int) bool { return st.Locations[a].GeoTargetConstant < st.Locations[b].GeoTargetConstant })
 	return st, nil
@@ -204,9 +221,9 @@ func (p LocationPlan) WantTargeted() []string { return append([]string{}, p.want
 // WantExcluded is the excluded set after the change, sorted.
 func (p LocationPlan) WantExcluded() []string { return append([]string{}, p.wantExcluded...) }
 
-// Matches reports whether a re-read shows exactly the planned locations.
+// Matches reports whether a re-read shows exactly the planned locations, every one ENABLED.
 func (p LocationPlan) Matches(st *LocationState) bool {
-	return st != nil && equalStrings(st.Targeted(), p.wantTargeted) && equalStrings(st.Excluded(), p.wantExcluded)
+	return st != nil && len(st.Disabled()) == 0 && equalStrings(st.Targeted(), p.wantTargeted) && equalStrings(st.Excluded(), p.wantExcluded)
 }
 
 func equalStrings(a, b []string) bool {
@@ -239,6 +256,9 @@ func PlanLocationChange(channelType string, current *LocationState, targeted, ex
 	}
 	if current == nil {
 		return LocationPlan{}, errors.New("google-ads: the campaign's current locations were not read")
+	}
+	if off := current.Disabled(); len(off) > 0 {
+		return LocationPlan{}, fmt.Errorf("google-ads: the campaign has a location criterion that is not enabled (geo target constant %s is %s); enable or remove it in Google Ads first", off[0].GeoTargetConstant, capForError(off[0].Status))
 	}
 	if keepExcluded {
 		if len(excluded) > 0 {
