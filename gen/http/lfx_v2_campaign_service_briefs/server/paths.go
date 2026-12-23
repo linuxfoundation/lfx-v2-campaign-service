@@ -344,6 +344,11 @@ func GetCampaignResultsByChannelLfxV2CampaignServiceBriefsPath(projectID string,
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/results-by-channel", projectID, briefID, campaignID)
 }
 
+// GetCampaignAssetResultsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-asset-results HTTP endpoint.
+func GetCampaignAssetResultsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/asset-results", projectID, briefID, campaignID)
+}
+
 // GetCampaignPlacementsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-placements HTTP endpoint.
 func GetCampaignPlacementsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/placements", projectID, briefID, campaignID)
