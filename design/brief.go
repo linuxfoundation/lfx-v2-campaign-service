@@ -4218,7 +4218,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"does not record its ad account or an ad set (adopted), or records an ad set id that cannot address a Meta request; another ad " +
 			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +
 			"ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting " +
-			"narrowed in Ads Manager; when countries, regions or cities are named, locations of a kind this service does not send; a " +
+			"that is narrowed (at create or in Ads Manager); when countries, regions or cities are named, locations of a kind this service does not send; a " +
 			"targeting that cannot be read, or changed on Meta during the checks. 503: a read failed (nothing " +
 			"changed) or the write is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the ad set already has is " +
 			"recorded without a write. On success the row's config snapshot records the members in metaConfig's keys (targeting and geoTargets).")

@@ -17,8 +17,8 @@ import (
 // longer list is more likely a client bug than a campaign.
 const MaxNarrowGroups = 3
 
-// DetailedTargetingGroup is one narrowing group: numeric Meta ids of the same kinds, and under the same
-// limits, as the lists of the same names on AudienceTargeting.
+// DetailedTargetingGroup is one narrowing group: numeric Meta ids of the same kinds as the lists of the
+// same names on AudienceTargeting. Each limit there covers the main list and every group together.
 type DetailedTargetingGroup struct {
 	Interests     []string `json:"interests"`
 	Behaviors     []string `json:"behaviors"`
@@ -85,6 +85,17 @@ func normalizeNarrow(groups []DetailedTargetingGroup, base DetailedTargetingGrou
 		}
 		if out[i].isZero() {
 			return nil, targetingInvalid("narrow[%d] is empty; give it interests, behaviors or workPositions, or leave it out", i)
+		}
+	}
+	// The validation reads send every distinct id in one request URL, so the per-list caps hold for the
+	// main list and the groups together.
+	all := (&AudienceTargeting{Interests: base.Interests, Behaviors: base.Behaviors, WorkPositions: base.WorkPositions, Narrow: out}).allDetailed()
+	for _, l := range []struct {
+		field    string
+		n, limit int
+	}{{"interests", len(all.Interests), MaxInterests}, {"behaviors", len(all.Behaviors), MaxBehaviors}, {"workPositions", len(all.WorkPositions), MaxWorkPositions}} {
+		if l.n > l.limit {
+			return nil, targetingInvalid("%s and the narrow groups name %d different ids together; at most %d are allowed", l.field, l.n, l.limit)
 		}
 	}
 	return out, nil

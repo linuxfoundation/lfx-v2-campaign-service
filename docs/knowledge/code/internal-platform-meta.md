@@ -1464,7 +1464,8 @@ validation example), and the `flexible_spec` keys.
 is up to `MaxNarrowGroups` (3) groups of `interests`, `behaviors` and `workPositions`. `apply` sends each
 as one more `flexible_spec` entry after the top-level one, so a person must match an item of every
 entry. `allDetailed` gives `checkInterests` and `checkDetailedTargeting` each distinct id of all of them,
-in the same reads. An empty group and a group with nothing to narrow are refused. Behind
+in the same reads; each list's cap of 25 covers the main list and the groups together, so those requests
+grow no longer. An empty group and a group with nothing to narrow are refused. Behind
 `META_NARROW_TARGETING_ENABLED`, and each list also needs the flag of its top-level namesake; a special
 ad category refuses it. The targeting update already refuses a narrowed ad set
 (`ErrTargetingNarrowed`). Not built: detailed targeting exclusions, which Meta's targeting pages do not

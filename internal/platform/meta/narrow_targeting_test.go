@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"reflect"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -80,5 +81,41 @@ func TestNormalizeNarrow_Refusals(t *testing.T) {
 		if !errors.As(err, &refusal) || !strings.Contains(err.Error(), tc.want) {
 			t.Errorf("%s: %v, want a refusal containing %q", tc.name, err, tc.want)
 		}
+	}
+}
+
+// TestCreateCampaign_NarrowInterestIsValidated: the interest validation read asks for a group's
+// interest too, and one Meta no longer offers creates nothing.
+func TestCreateCampaign_NarrowInterestIsValidated(t *testing.T) {
+	is := newInterestServer(t, `{"data":[{"id":"6003","valid":true},{"id":"6004","valid":false}]}`)
+	defer is.Close()
+	in := metaFieldInput()
+	in.Targeting = &AudienceTargeting{Interests: []string{"6003"}, Narrow: []DetailedTargetingGroup{{Interests: []string{"6004"}}}}
+	_, err := biddingClient(is.URL, 100).CreateCampaign(context.Background(), in)
+	queries, posts, _ := is.snapshot()
+	if want := []string{`adinterestvalid ["6003","6004"]`}; !reflect.DeepEqual(queries, want) {
+		t.Errorf("validation reads = %v, want %v", queries, want)
+	}
+	var refusal *domain.PreflightRefusal
+	if !errors.As(err, &refusal) || !strings.Contains(err.Error(), `interest "6004"`) || len(posts) != 0 {
+		t.Fatalf("err = %v after POSTs %v, want a refusal of 6004 and none", err, posts)
+	}
+}
+
+// TestNormalizeNarrow_CapCoversTheMainListAndTheGroups: the per-list cap counts different ids once.
+func TestNormalizeNarrow_CapCoversTheMainListAndTheGroups(t *testing.T) {
+	ids := func(from, n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = strconv.Itoa(from + i)
+		}
+		return out
+	}
+	if _, err := NormalizeAudienceTargeting(&AudienceTargeting{Interests: ids(100, 20), Narrow: []DetailedTargetingGroup{{Interests: ids(110, 15)}}}); err != nil {
+		t.Errorf("25 different ids refused: %v", err)
+	}
+	_, err := NormalizeAudienceTargeting(&AudienceTargeting{Interests: ids(100, 20), Narrow: []DetailedTargetingGroup{{Interests: ids(110, 16)}}})
+	if err == nil || !strings.Contains(err.Error(), "name 26 different ids together; at most 25") {
+		t.Errorf("26 different ids: %v, want a refusal", err)
 	}
 }
