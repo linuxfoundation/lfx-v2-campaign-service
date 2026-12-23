@@ -741,6 +741,15 @@ var (
 	// holds as a type other than Performance Max or Demand Gen. Mapped to 400.
 	ErrResultsByChannelUnsupported = errors.New("results by channel are not supported for this campaign")
 
+	// ErrAssetResultsUnsupported indicates the results per asset read (#1034) does not serve this
+	// campaign: another platform (never contacted), or a Google Ads campaign Google holds as a type
+	// other than Search, Demand Gen or Performance Max. Mapped to 400.
+	ErrAssetResultsUnsupported = errors.New("results per asset are not supported for this campaign")
+
+	// ErrAssetResultsDisplay marks the unsupported case of a Display campaign (#1034): Google does
+	// not report responsive display ads per asset. Always joined with ErrAssetResultsUnsupported.
+	ErrAssetResultsDisplay = errors.New("results per asset are not reported by Google for responsive display ads")
+
 	// ErrPlacementsUnsupported indicates the placements read (#1028) does not serve this
 	// campaign: another platform (never contacted), or a Google Ads campaign that Google holds as
 	// a type other than Display, Demand Gen or Performance Max. Mapped to 400.
