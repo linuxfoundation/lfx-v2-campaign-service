@@ -90,6 +90,7 @@ type Endpoints struct {
 	SearchLinkedinAdsTargetingEntities      goa.Endpoint
 	ForecastLinkedinAdsAudience             goa.Endpoint
 	CreateLinkedinAdsLeadForm               goa.Endpoint
+	CreateLinkedinAdsConversionRule         goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
 	GetMicrosoftAdsAudience                 goa.Endpoint
 	GetRedditAdsAudience                    goa.Endpoint
@@ -198,6 +199,7 @@ func NewEndpoints(s Service) *Endpoints {
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesEndpoint(s, a.JWTAuth),
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormEndpoint(s, a.JWTAuth),
+		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsAudience:                 NewGetMicrosoftAdsAudienceEndpoint(s, a.JWTAuth),
 		GetRedditAdsAudience:                    NewGetRedditAdsAudienceEndpoint(s, a.JWTAuth),
@@ -304,6 +306,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.SearchLinkedinAdsTargetingEntities = m(e.SearchLinkedinAdsTargetingEntities)
 	e.ForecastLinkedinAdsAudience = m(e.ForecastLinkedinAdsAudience)
 	e.CreateLinkedinAdsLeadForm = m(e.CreateLinkedinAdsLeadForm)
+	e.CreateLinkedinAdsConversionRule = m(e.CreateLinkedinAdsConversionRule)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
 	e.GetMicrosoftAdsAudience = m(e.GetMicrosoftAdsAudience)
 	e.GetRedditAdsAudience = m(e.GetRedditAdsAudience)
@@ -2076,6 +2079,30 @@ func NewCreateLinkedinAdsLeadFormEndpoint(s Service, authJWTFn security.AuthJWTF
 			return nil, err
 		}
 		return s.CreateLinkedinAdsLeadForm(ctx, p)
+	}
+}
+
+// NewCreateLinkedinAdsConversionRuleEndpoint returns an endpoint function that
+// calls the method "create-linkedin-ads-conversion-rule" of service
+// "lfx-v2-campaign-service-connections".
+func NewCreateLinkedinAdsConversionRuleEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateLinkedinAdsConversionRulePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateLinkedinAdsConversionRule(ctx, p)
 	}
 }
 

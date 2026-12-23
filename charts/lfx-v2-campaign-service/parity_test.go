@@ -164,8 +164,12 @@ const redditRetargetingAudiencesPath = "/projects/:projectId/reddit-ads/retarget
 // is ruled by marketing-ops-write-api only, on POST only.
 const linkedInLeadFormDraftsPath = "/projects/:projectId/linkedin-ads/lead-form-drafts"
 
+// linkedInConversionRulesPath is the LinkedIn conversion rule create (#1073), on the same account
+// as the lead form create, so it is ruled the same way.
+const linkedInConversionRulesPath = "/projects/:projectId/linkedin-ads/conversion-rules"
+
 // marketingOpsWritePaths is every path the marketing-ops-write-api rule must hold, in order.
-var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath}
+var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath}
 
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
@@ -791,6 +795,12 @@ func TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite(t *testing.T) {
 // create (#1067).
 func TestLinkedInLeadFormCreateIsAMarketingOpsWrite(t *testing.T) {
 	assertMarketingOpsWrite(t, linkedInLeadFormDraftsPath, "/projects/p1/linkedin-ads/lead-form-drafts")
+}
+
+// TestLinkedInConversionCreateIsAMarketingOpsWrite pins the same for the LinkedIn conversion rule
+// create (#1073).
+func TestLinkedInConversionCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, linkedInConversionRulesPath, "/projects/p1/linkedin-ads/conversion-rules")
 }
 
 // assertMarketingOpsWrite pins one marketing-ops write: marketing-ops-write-api holds exactly
