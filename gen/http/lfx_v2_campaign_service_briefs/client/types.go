@@ -2708,6 +2708,46 @@ type GetCampaignAssetResultsResponseBody struct {
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
 }
 
+// GetCampaignPlacementsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body.
+type GetCampaignPlacementsResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType *string `form:"campaign_type,omitempty" json:"campaign_type,omitempty" xml:"campaign_type,omitempty"`
+	// The Google view read: detail_placement_view (Display, Demand Gen; one row
+	// per ad group and placement) or performance_max_placement_view (Performance
+	// Max; one row per placement, impressions only).
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero. Empty for detail_placement_view; [ad_group_id, clicks,
+	// cost_micros, conversions] for performance_max_placement_view.
+	MissingFields []string `form:"missing_fields,omitempty" json:"missing_fields,omitempty" xml:"missing_fields,omitempty"`
+	// The trailing days read, as requested
+	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
+	// First UTC day of the window, inclusive
+	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// when there are no rows, and always for Performance Max (no cost).
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// The campaign's placements with impressions in the window, by impressions
+	// descending; at most 200. Empty when nothing served in the window.
+	Placements []*PlacementRowResponseBody `form:"placements,omitempty" json:"placements,omitempty" xml:"placements,omitempty"`
+	// True when the campaign had more than 200 placements in the window;
+	// `placements` holds the 200 with the most impressions.
+	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
+}
+
 // GetGoogleCampaignNegativesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body.
@@ -8421,6 +8461,79 @@ type GetCampaignAssetResultsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignPlacementsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "BadRequest" error.
+type GetCampaignPlacementsBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignPlacementsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "Conflict" error.
+type GetCampaignPlacementsConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignPlacementsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignPlacementsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignPlacementsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "InternalServerError" error.
+type GetCampaignPlacementsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignPlacementsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "NotFound" error.
+type GetCampaignPlacementsNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignPlacementsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignPlacementsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignPlacementsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// HTTP response body for the "Unauthorized" error.
+type GetCampaignPlacementsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -10056,6 +10169,37 @@ type AssetResultRowResponseBody struct {
 	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
 	// Google's conversions over the window. Fractional under data-driven
 	// attribution.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+}
+
+// PlacementRowResponseBody is used to define fields on response body types.
+type PlacementRowResponseBody struct {
+	// Google's placement as reported: a site, an app id, a YouTube video or
+	// channel id.
+	Placement *string `form:"placement,omitempty" json:"placement,omitempty" xml:"placement,omitempty"`
+	// Google's PlacementType as sent: WEBSITE, MOBILE_APPLICATION, YOUTUBE_VIDEO,
+	// YOUTUBE_CHANNEL, MOBILE_APP_CATEGORY, GOOGLE_PRODUCTS, UNKNOWN or
+	// UNSPECIFIED at v26. An open set: a value Google adds later passes through
+	// unchanged.
+	PlacementType *string `form:"placement_type,omitempty" json:"placement_type,omitempty" xml:"placement_type,omitempty"`
+	// Google's display name of the placement. ABSENT when Google returned none.
+	DisplayName *string `form:"display_name,omitempty" json:"display_name,omitempty" xml:"display_name,omitempty"`
+	// The placement's URL as Google reports it. ABSENT when Google returned none.
+	TargetURL *string `form:"target_url,omitempty" json:"target_url,omitempty" xml:"target_url,omitempty"`
+	// Google's id of the ad group the placement served in; a placement in two ad
+	// groups is two rows. ABSENT on Performance Max rows (named in the envelope's
+	// `missing_fields`).
+	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
+	// Impressions on this placement over the window
+	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Clicks over the window. ABSENT on Performance Max rows:
+	// performance_max_placement_view reports impressions only.
+	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`. ABSENT on Performance Max rows.
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Google's conversions over the window, fractional under data-driven
+	// attribution. ABSENT on Performance Max rows.
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 }
 
@@ -19638,6 +19782,121 @@ func NewGetCampaignAssetResultsUnauthorized(body *GetCampaignAssetResultsUnautho
 	return v
 }
 
+// NewGetCampaignPlacementsCampaignPlacementsOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-placements" endpoint
+// result from a HTTP "OK" response.
+func NewGetCampaignPlacementsCampaignPlacementsOK(body *GetCampaignPlacementsResponseBody) *lfxv2campaignservicebriefs.CampaignPlacements {
+	v := &lfxv2campaignservicebriefs.CampaignPlacements{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		CampaignType:       *body.CampaignType,
+		Source:             *body.Source,
+		Days:               *body.Days,
+		WindowStart:        *body.WindowStart,
+		WindowEnd:          *body.WindowEnd,
+		Currency:           body.Currency,
+		ReadAt:             *body.ReadAt,
+		Truncated:          *body.Truncated,
+	}
+	v.MissingFields = make([]string, len(body.MissingFields))
+	for i, val := range body.MissingFields {
+		v.MissingFields[i] = val
+	}
+	v.Placements = make([]*lfxv2campaignservicebriefs.PlacementRow, len(body.Placements))
+	for i, val := range body.Placements {
+		if val == nil {
+			v.Placements[i] = nil
+			continue
+		}
+		v.Placements[i] = unmarshalPlacementRowResponseBodyToLfxv2campaignservicebriefsPlacementRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignPlacementsBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-campaign-placements endpoint BadRequest error.
+func NewGetCampaignPlacementsBadRequest(body *GetCampaignPlacementsBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignPlacementsConflict builds a lfx-v2-campaign-service-briefs
+// service get-campaign-placements endpoint Conflict error.
+func NewGetCampaignPlacementsConflict(body *GetCampaignPlacementsConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignPlacementsServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-placements endpoint
+// ServiceUnavailable error.
+func NewGetCampaignPlacementsServiceUnavailable(body *GetCampaignPlacementsServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignPlacementsInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-placements endpoint
+// InternalServerError error.
+func NewGetCampaignPlacementsInternalServerError(body *GetCampaignPlacementsInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignPlacementsNotFound builds a lfx-v2-campaign-service-briefs
+// service get-campaign-placements endpoint NotFound error.
+func NewGetCampaignPlacementsNotFound(body *GetCampaignPlacementsNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignPlacementsPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-placements endpoint
+// PayloadTooLarge error.
+func NewGetCampaignPlacementsPayloadTooLarge(body *GetCampaignPlacementsPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignPlacementsUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-campaign-placements endpoint Unauthorized error.
+func NewGetCampaignPlacementsUnauthorized(body *GetCampaignPlacementsUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetGoogleCampaignNegativesGoogleCampaignNegativesOK builds a
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint result from a HTTP "OK" response.
@@ -22641,6 +22900,82 @@ func ValidateGetCampaignAssetResultsResponseBody(body *GetCampaignAssetResultsRe
 	for _, e := range body.Assets {
 		if e != nil {
 			if err2 := validateAssetResultRowResponseBody(e, "body.assets[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignPlacementsResponseBody runs the validations defined on
+// GetCampaignPlacementsResponseBody
+func ValidateGetCampaignPlacementsResponseBody(body *GetCampaignPlacementsResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.CampaignType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_type", "body"))
+	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.MissingFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_fields", "body"))
+	}
+	if body.Days == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("days", "body"))
+	}
+	if body.WindowStart == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_start", "body"))
+	}
+	if body.WindowEnd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_end", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Placements == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("placements", "body"))
+	}
+	if body.Truncated == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("truncated", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "google-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"google-ads"}))
+		}
+	}
+	if body.CampaignType != nil {
+		if !(*body.CampaignType == "DISPLAY" || *body.CampaignType == "DEMAND_GEN" || *body.CampaignType == "PERFORMANCE_MAX") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.campaign_type", *body.CampaignType, []any{"DISPLAY", "DEMAND_GEN", "PERFORMANCE_MAX"}))
+		}
+	}
+	if body.Source != nil {
+		if !(*body.Source == "detail_placement_view" || *body.Source == "performance_max_placement_view") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"detail_placement_view", "performance_max_placement_view"}))
+		}
+	}
+	if body.WindowStart != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_start", *body.WindowStart, goa.FormatDate))
+	}
+	if body.WindowEnd != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_end", *body.WindowEnd, goa.FormatDate))
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Placements {
+		if e != nil {
+			if err2 := validatePlacementRowResponseBody(e, "body.placements[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -29553,6 +29888,95 @@ func ValidateGetCampaignAssetResultsUnauthorizedResponseBody(body *GetCampaignAs
 	return
 }
 
+// ValidateGetCampaignPlacementsBadRequestResponseBody runs the validations
+// defined on GetCampaignPlacementsBadRequestResponseBody
+func ValidateGetCampaignPlacementsBadRequestResponseBody(body *GetCampaignPlacementsBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignPlacementsConflictResponseBody runs the validations
+// defined on GetCampaignPlacementsConflictResponseBody
+func ValidateGetCampaignPlacementsConflictResponseBody(body *GetCampaignPlacementsConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignPlacementsServiceUnavailableResponseBody runs the
+// validations defined on GetCampaignPlacementsServiceUnavailableResponseBody
+func ValidateGetCampaignPlacementsServiceUnavailableResponseBody(body *GetCampaignPlacementsServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignPlacementsInternalServerErrorResponseBody runs the
+// validations defined on GetCampaignPlacementsInternalServerErrorResponseBody
+func ValidateGetCampaignPlacementsInternalServerErrorResponseBody(body *GetCampaignPlacementsInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignPlacementsNotFoundResponseBody runs the validations
+// defined on GetCampaignPlacementsNotFoundResponseBody
+func ValidateGetCampaignPlacementsNotFoundResponseBody(body *GetCampaignPlacementsNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignPlacementsPayloadTooLargeResponseBody runs the
+// validations defined on GetCampaignPlacementsPayloadTooLargeResponseBody
+func ValidateGetCampaignPlacementsPayloadTooLargeResponseBody(body *GetCampaignPlacementsPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignPlacementsUnauthorizedResponseBody runs the validations
+// defined on GetCampaignPlacementsUnauthorizedResponseBody
+func ValidateGetCampaignPlacementsUnauthorizedResponseBody(body *GetCampaignPlacementsUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetGoogleCampaignNegativesBadRequestResponseBody runs the
 // validations defined on GetGoogleCampaignNegativesBadRequestResponseBody
 func ValidateGetGoogleCampaignNegativesBadRequestResponseBody(body *GetGoogleCampaignNegativesBadRequestResponseBody) (err error) {
@@ -32352,6 +32776,42 @@ func validateAssetResultRowResponseBody(body *AssetResultRowResponseBody, path s
 	}
 	if body.AssetGroupID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".asset_group_id", *body.AssetGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// ValidatePlacementRowResponseBody runs the validations defined on
+// placement-row
+func ValidatePlacementRowResponseBody(body *PlacementRowResponseBody) (err error) {
+	if body.Placement == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("placement", "body"))
+	}
+	if body.PlacementType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("placement_type", "body"))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", "body"))
+	}
+	if body.AdGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// validatePlacementRowResponseBody checks placement-row and reports errors
+// using the path supplied by its caller
+func validatePlacementRowResponseBody(body *PlacementRowResponseBody, path string) (err error) {
+	if body.Placement == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("placement", path))
+	}
+	if body.PlacementType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("placement_type", path))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", path))
+	}
+	if body.AdGroupID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_group_id", *body.AdGroupID, "^[1-9][0-9]{0,18}$"))
 	}
 	return
 }

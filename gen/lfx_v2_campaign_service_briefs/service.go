@@ -1895,6 +1895,29 @@ type Service interface {
 	// campaign with no type, a row for another campaign, a row without canonical
 	// ids, the same asset twice in one slot, or an unreadable or negative metric).
 	GetCampaignAssetResults(context.Context, *GetCampaignAssetResultsPayload) (res *CampaignAssetResults, err error)
+	// Read the PLACEMENTS of one Google Ads Display, Demand Gen or Performance Max
+	// campaign (#1028, C21): where its ads were shown (sites, apps, YouTube videos
+	// and channels), over the same trailing `days` window as the account monitor
+	// (UTC days, today included). After a check that Google still holds the
+	// campaign ENABLED or PAUSED and reads its type, one GAQL query on
+	// detail_placement_view (Display, Demand Gen: per ad group, with impressions,
+	// clicks, cost and conversions) or performance_max_placement_view (Performance
+	// Max: impressions only, which `missing_fields` names), filtered on the
+	// campaign's Google id. Every returned row must name this campaign, because
+	// the Google Ads customer is shared across foundations. A pure read: nothing
+	// is persisted and nothing but the reads is sent to Google, so there is no
+	// feature flag. **400** for a campaign on any other platform, or one Google
+	// holds as another type. **409** when the campaign is not provisioned, does
+	// not record the customer it was created under (re-dispatch), belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF
+	// system connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// campaign with no type, a row for another campaign, a row with no placement
+	// or no canonical ad group id, the same placement twice in one ad group, or an
+	// unreadable or negative metric).
+	GetCampaignPlacements(context.Context, *GetCampaignPlacementsPayload) (res *CampaignPlacements, err error)
 	// Read the negatives of a Google Ads campaign this service created (G29,
 	// #955): its campaign-level negative keyword criteria and the shared negative
 	// keyword lists attached to it, read live from GAQL and never persisted.
@@ -1964,7 +1987,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [70]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [71]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -3715,6 +3738,45 @@ type CampaignPacing struct {
 	Label string
 }
 
+// CampaignPlacements is the result type of the lfx-v2-campaign-service-briefs
+// service get-campaign-placements method.
+type CampaignPlacements struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string
+	// The Google view read: detail_placement_view (Display, Demand Gen; one row
+	// per ad group and placement) or performance_max_placement_view (Performance
+	// Max; one row per placement, impressions only).
+	Source string
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero. Empty for detail_placement_view; [ad_group_id, clicks,
+	// cost_micros, conversions] for performance_max_placement_view.
+	MissingFields []string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// when there are no rows, and always for Performance Max (no cost).
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// The campaign's placements with impressions in the window, by impressions
+	// descending; at most 200. Empty when nothing served in the window.
+	Placements []*PlacementRow
+	// True when the campaign had more than 200 placements in the window;
+	// `placements` holds the 200 with the most impressions.
+	Truncated bool
+}
+
 // CampaignResultsByChannel is the result type of the
 // lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
 // method.
@@ -4941,6 +5003,22 @@ type GetCampaignPayload struct {
 	CampaignID string
 }
 
+// GetCampaignPlacementsPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-placements method.
+type GetCampaignPlacementsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
+}
+
 // GetCampaignResultsByChannelPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
 // method.
@@ -6009,6 +6087,36 @@ type PayloadTooLargeError struct {
 	Code string
 	// Error message
 	Message string
+}
+
+type PlacementRow struct {
+	// Google's placement as reported: a site, an app id, a YouTube video or
+	// channel id.
+	Placement string
+	// Google's PlacementType as sent: WEBSITE, MOBILE_APPLICATION, YOUTUBE_VIDEO,
+	// YOUTUBE_CHANNEL, MOBILE_APP_CATEGORY, GOOGLE_PRODUCTS, UNKNOWN or
+	// UNSPECIFIED at v26. An open set: a value Google adds later passes through
+	// unchanged.
+	PlacementType string
+	// Google's display name of the placement. ABSENT when Google returned none.
+	DisplayName *string
+	// The placement's URL as Google reports it. ABSENT when Google returned none.
+	TargetURL *string
+	// Google's id of the ad group the placement served in; a placement in two ad
+	// groups is two rows. ABSENT on Performance Max rows (named in the envelope's
+	// `missing_fields`).
+	AdGroupID *string
+	// Impressions on this placement over the window
+	Impressions int64
+	// Clicks over the window. ABSENT on Performance Max rows:
+	// performance_max_placement_view reports impressions only.
+	Clicks *int64
+	// Cost over the window in micro-units of the customer's currency, named by
+	// `currency`. ABSENT on Performance Max rows.
+	CostMicros *int64
+	// Google's conversions over the window, fractional under data-driven
+	// attribution. ABSENT on Performance Max rows.
+	Conversions *float64
 }
 
 // PlanEmailWizardPayload is the payload type of the

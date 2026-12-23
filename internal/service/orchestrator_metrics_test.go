@@ -678,6 +678,14 @@ func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, mod
 	return &model.CampaignAssetResults{}, nil
 }
 
+// ReadPlacements (#1028).
+func (d upstreamCapableDispatcher) ReadPlacements(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignPlacements, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignPlacements{}, nil
+}
+
 // ReadResultsByChannel (#1026).
 func (d upstreamCapableDispatcher) ReadResultsByChannel(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignResultsByChannel, error) {
 	if d.err != nil {
@@ -1206,6 +1214,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadAssetResults,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignAssetResults(ctx, "p1", platform, campaign, 30)
+				return err
+			},
+		},
+		{
+			name: "read placements",
+			op:   opReadPlacements,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignPlacements(ctx, "p1", platform, campaign, 30)
 				return err
 			},
 		},

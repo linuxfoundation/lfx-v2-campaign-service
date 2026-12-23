@@ -4856,6 +4856,14 @@ more than `maxResultsByChannelRows` (50) rows fails the read. See
 the read; more than `maxAssetResultRows` (200) sets `Truncated`. See
 [Google Ads Results per Asset Read](../architecture/asset-results-google.md).
 
+**Placements (#1028, `placements.go`).** `GetPlacements(ctx, campaignID, window)` runs
+`readLiveCampaign` with the channel type, refuses any type but Display, Demand Gen and Performance
+Max with `ErrPlacementsCampaignType`, then one search on `detail_placement_view` (per ad group, four
+metrics) or `performance_max_placement_view` (impressions only; `pmaxPlacementMissingFields` names
+the rest, which stay nil). A repeated placement, a foreign campaign, a negative metric or a missing
+placement fails the read; more than `maxPlacementRows` (200) sets `Truncated`. See
+[Google Ads Placements Read](../architecture/placements-google.md).
+
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
 search segmented by `segments.conversion_action` over the window, ordered by conversions then all

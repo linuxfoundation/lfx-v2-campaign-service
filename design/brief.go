@@ -5156,6 +5156,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	resultsByChannelMethod()
 	// The Google results per asset read (#1034). Same reason.
 	assetResultsMethod()
+	// The Google placements read (#1028). Same reason.
+	placementsMethod()
 
 	// The Google negative keyword edits (G29, #955). Same reason.
 	googleNegativesMethods()
