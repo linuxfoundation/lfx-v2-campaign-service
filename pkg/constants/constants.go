@@ -718,7 +718,7 @@ const (
 	EnvGoogleAdsBidStrategyUpdateEnabled = "GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED"
 
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
-	// (#550 gap 6): for a campaign whose create result records a conversion event (the
+	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result records a conversion event (the
 	// conversions objective, #559), the Insights read also requests `actions` and reports the
 	// matching action type's count as conversions. Only the exact value "true" enables it; unset
 	// or any other value keeps the read exactly as before (conversions unavailable, no `actions`

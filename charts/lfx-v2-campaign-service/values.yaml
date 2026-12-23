@@ -796,8 +796,8 @@ app:
     TWITTER_CUSTOM_AUDIENCES_ENABLED:
       value: "false"
 
-    # Opts this deployment IN to conversions in the Meta metrics read (#550):
-    # for a campaign this service created with the conversions objective, the
+    # Opts this deployment IN to conversions in the Meta metrics read (#550)
+    # and the daily performance read (#1009): for a campaign this service created with the conversions objective, the
     # Insights read also requests `actions` and reports the recorded event's
     # action type as conversions. Read-only, but the event-to-action-type
     # mapping has not been checked against a live account and a wrong one would
