@@ -10328,6 +10328,265 @@ func DecodeAddLinkedinCreativeResponse(decoder func(*http.Response) goahttp.Deco
 	}
 }
 
+// BuildArchiveLinkedinCampaignRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-briefs" service
+// "archive-linkedin-campaign" endpoint
+func (c *Client) BuildArchiveLinkedinCampaignRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID  string
+		briefID    string
+		campaignID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", "*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload", v)
+		}
+		projectID = p.ProjectID
+		briefID = p.BriefID
+		campaignID = p.CampaignID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ArchiveLinkedinCampaignLfxV2CampaignServiceBriefsPath(projectID, briefID, campaignID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeArchiveLinkedinCampaignRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-briefs archive-linkedin-campaign server.
+func EncodeArchiveLinkedinCampaignRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", "*lfxv2campaignservicebriefs.ArchiveLinkedinCampaignPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		if p.IfMatch != nil {
+			head := *p.IfMatch
+			req.Header.Set("If-Match", head)
+		}
+		return nil
+	}
+}
+
+// DecodeArchiveLinkedinCampaignResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-briefs archive-linkedin-campaign
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeArchiveLinkedinCampaignResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignservicebriefs.BadRequestError): http.StatusBadRequest
+//   - "Conflict" (type *lfxv2campaignservicebriefs.ConflictError): http.StatusConflict
+//   - "ServiceUnavailable" (type *lfxv2campaignservicebriefs.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignservicebriefs.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignservicebriefs.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignservicebriefs.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "PreconditionFailed" (type *lfxv2campaignservicebriefs.PreconditionFailedError): http.StatusPreconditionFailed
+//   - "PreconditionRequired" (type *lfxv2campaignservicebriefs.PreconditionRequiredError): http.StatusPreconditionRequired
+//   - "Unauthorized" (type *lfxv2campaignservicebriefs.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeArchiveLinkedinCampaignResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ArchiveLinkedinCampaignResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			var (
+				etag *string
+			)
+			etagRaw := resp.Header.Get("Etag")
+			if etagRaw != "" {
+				etag = &etagRaw
+			}
+			res := NewArchiveLinkedinCampaignLinkedinCampaignArchiveOK(&body, etag)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ArchiveLinkedinCampaignBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignBadRequest(&body)
+		case http.StatusConflict:
+			var (
+				body ArchiveLinkedinCampaignConflictResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignConflictResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignConflict(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ArchiveLinkedinCampaignServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ArchiveLinkedinCampaignInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ArchiveLinkedinCampaignNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ArchiveLinkedinCampaignPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignPayloadTooLarge(&body)
+		case http.StatusPreconditionFailed:
+			var (
+				body ArchiveLinkedinCampaignPreconditionFailedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignPreconditionFailedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignPreconditionFailed(&body)
+		case http.StatusPreconditionRequired:
+			var (
+				body ArchiveLinkedinCampaignPreconditionRequiredResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignPreconditionRequiredResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignPreconditionRequired(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ArchiveLinkedinCampaignUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			err = ValidateArchiveLinkedinCampaignUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, NewArchiveLinkedinCampaignUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-briefs", "archive-linkedin-campaign", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildChangeRedditAdCreativeRequest instantiates a HTTP request object with
 // method and path set to call the "lfx-v2-campaign-service-briefs" service
 // "change-reddit-ad-creative" endpoint

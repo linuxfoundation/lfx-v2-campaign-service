@@ -272,7 +272,11 @@ func (s *BriefService) ToggleLinkedinCreativeStatus(ctx context.Context, p *brie
 func (s *BriefService) classifyLinkedInCreativeError(ctx context.Context, n metaLeverNoun, projectID, briefID, campaignID string, platform model.Provider, aerr error) error {
 	failed := "the " + n.one + "'s status could not be changed; nothing was changed on LinkedIn"
 	const nothing = " — nothing was changed"
-	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform, "op", "toggle_linkedin_creative_status"}
+	op := n.op
+	if op == "" {
+		op = opToggleLinkedInCreativeStatus
+	}
+	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform, "op", op}
 	switch {
 	case errors.Is(aerr, domain.ErrLinkedInCreativeStatusUnsupported):
 		return &briefs.BadRequestError{Code: "400", Message: n.one + " status changes are supported for LinkedIn campaigns only"}
