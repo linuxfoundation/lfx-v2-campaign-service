@@ -1045,6 +1045,20 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.excludedIpAddresses (C14, #1100):
+    # negative IP_BLOCK campaign criteria on Search, Display and Performance Max.
+    # Off until a validateOnly probe accepts it; while off, a create carrying the
+    # field is refused before anything is sent. Any value but "true" is off.
+    GOOGLE_ADS_IP_EXCLUSIONS_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to googleAdsConfig.excludedMobileAppCategories (C14,
+    # #1100): negative MOBILE_APP_CATEGORY campaign criteria on Display. Off until a
+    # validateOnly probe accepts it; while off, a create carrying the field is
+    # refused before anything is sent. Any value but "true" is off.
+    GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.excludedContentLabels (G15,
     # #966): Google content labels sent as negative CONTENT_LABEL campaign
     # criteria on Display and Demand Gen. Off until a paused live create has
@@ -1141,6 +1155,16 @@ app:
     # field is refused with a 400 before any job exists. It names no account
     # resource. Any value other than "true" is treated as off.
     META_SPECIAL_AD_CATEGORIES_ENABLED:
+      value: "false"
+    # Opts this deployment IN to metaConfig.costCap (#1038): the average cost
+    # per result to aim for, in whole units of the ad account's currency; the
+    # service creates the ad set with bid_strategy COST_CAP and sends it as
+    # bid_amount in minor units. Off by default until the payload is verified
+    # against a live ad account; set exactly "true" in lfx-v2-argocd. While
+    # off, a create carrying the field is refused with a 400 before any job
+    # exists. It names no account resource. Any value other than "true" is
+    # treated as off.
+    META_COST_CAP_ENABLED:
       value: "false"
 
     # Opts this deployment IN to metaConfig.brandSafety (#835): the ad set's
@@ -1461,12 +1485,27 @@ app:
     GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Display creative's youtubeVideoIds, mainColor,
+    # accentColor, allowFlexibleColor and formatSetting (C13, #1096). Off until a
+    # validateOnly probe accepts them; while off, a create naming any of them is
+    # refused before anything upstream exists. Any value other than "true" is off.
+    GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to googleAdsConfig.performanceMaxUrlExclusions on a
     # Performance Max create with final URL expansion on (C11, #1085), sent as
     # negative WEBPAGE campaign criteria. Off until a validateOnly probe accepts
     # it; while off, a create naming them is refused before anything upstream
     # exists. Any value other than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to googleAdsConfig.performanceMaxPageFeed on a
+    # Performance Max create (C11 part 2, #1092): PAGE_FEED assets in one asset
+    # set linked to the campaign. Off until a validateOnly probe accepts it; while
+    # off, a create naming a feed is refused before anything upstream exists. Any
+    # value other than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Google Ads demographic inputs not yet
@@ -1611,6 +1650,16 @@ app:
     GOOGLE_ADS_AD_STATUS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the Google Ads per-ad-group pause/resume lever
+    # (C17, #1111): POST .../campaigns/{id}/google-ad-groups/{adGroupId}/status,
+    # one adGroups:mutate of ONE ad group's status. Off, it answers 400. A resume
+    # passes the campaign resume's activation gates. A campaign resume honours a
+    # deliberate ad group pause whatever this says. Set exactly "true" in
+    # lfx-v2-argocd once a paused probe campaign confirms it. Any value other
+    # than "true" is treated as off.
+    GOOGLE_ADS_AD_GROUP_STATUS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads location change (C18, #1060):
     # PUT .../campaigns/{campaign_id}/google-locations sets a live Search,
     # Display, Performance Max or Video campaign's targeted (and optionally
@@ -1652,6 +1701,27 @@ app:
     # Google is contacted; the GET is not gated. Any value other than "true" is
     # off.
     GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads ad text change (C17 step 2,
+    # #1101): PUT .../google-ad-groups/{ad_group_id}/ads/{ad_id}/text changes
+    # one live responsive search, responsive display or Demand Gen image ad's
+    # text in place, in one ads:mutate. Not yet probed. Set exactly "true" in
+    # lfx-v2-argocd once a validateOnly probe per ad type passes. While off, the
+    # PUT answers 400 before Google is contacted; the GET is not gated. Any
+    # value other than "true" is off.
+    GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to applying or dismissing one Google recommendation
+    # (C30 part 2, #1098): POST .../campaigns/{campaign_id}/recommendations/changes.
+    # Apply is for KEYWORD recommendations only (and also needs
+    # GOOGLE_ADS_KEYWORD_ADD_ENABLED), sent with no bid; any type may be dismissed.
+    # Not yet probed. Set exactly "true" in lfx-v2-argocd once a probe on a paused
+    # campaign passes. While off, the POST answers 400 before Google is contacted;
+    # the read (GET .../recommendations) is not gated. Any value other than "true"
+    # is off.
+    GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion

@@ -3397,12 +3397,34 @@ through on Performance Max, and they ride the same Step 4 batch as negative `age
 refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
 listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
 
+**Display creative options (C13, #1096).** `DisplayCreative` takes `YouTubeVideoIDs` (bare ids,
+at most 5, checked by `validateYouTubeVideoIDs`), `MainColor` and `AccentColor` (`#RRGGBB`, both
+or neither, as Google requires), `AllowFlexibleColor` (false only with both colours) and
+`FormatSetting` (ALL_FORMATS, NON_NATIVE or NATIVE), validated in
+`display_creative_options.go`. The videos are created in the images' `assets:mutate`, after them,
+and referenced as `youtubeVideos`; with no option set the payload is unchanged. The Display resume
+reads and compares the colours and format only when the brief sets them. With colours,
+`allowFlexibleColor` is always sent, true when the caller left it out. A resumed ad that reads
+back colours without it is refused, because an absent boolean cannot be told from false. The
+preflight decodes each option value, so `[ ]` and `""` read as unset as they do in Dispatch.
+The dispatcher gates
+them behind GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED. Not yet probed.
+
 **Performance Max URL exclusions (C11, #1085).** `CampaignInput.PerformanceMaxURLExclusions`
 (`pmax_url_exclusions.go`) are sent in the same Step 4 batch as negative `webpage` criteria, each
 with a generated `criterionName` and one `URL` condition: `CONTAINS` (default) or `EQUALS` (a full
 http(s) URL). They are refused off Performance Max, while `PerformanceMaxFinalURLExpansion` is
 off, past 100 entries, and for an empty, spaced, credential-bearing or malformed entry. Exact repeats collapse. The
 dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
+
+**Performance Max page feeds (C11 part 2, #1092).** `CampaignInput.PerformanceMaxPageFeed`
+(`pmax_page_feed.go`) becomes, at Step 4c, one atomic `googleAds:mutate`: a `pageFeedAsset` per
+page, one `PAGE_FEED` asset set named "LFX page feed <campaign id>" (short whatever the campaign name), an `assetSetAsset` per page and one
+`campaignAssetSet`, all by temporary ids, before the asset group. Every result is checked by
+position (UNCONFIRMED otherwise), and the ids land in `PageFeedAssetIDs` and `PageFeedAssetSetID`.
+Pages must be full http(s) URLs without credentials, named once, at most 100, with at most 10
+labels each. Refused off PMax. The create sends no TEXT_ASSET_AUTOMATION setting, so it is unset;
+Google allows the campaign link only while it is OPTED_IN or unset. Not yet probed; the probe is on #1092.
 
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
@@ -4035,6 +4057,13 @@ and its help center describes frequency capping for Display and Video only, so i
 validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.frequency_caps` and
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
+
+**IP and app category exclusions are campaign criteria (`ip_app_exclusions.go`, C14, #1100).**
+`CampaignInput.ExcludedIPAddresses` become negative `ipBlock` creates on Search, Display and
+Performance Max (an address or a CIDR range in canonical form, host bits refused, at most 500),
+and `ExcludedMobileAppCategories` negative `mobileAppCategory` creates on Display, all in the Step
+4 `campaignCriteria:mutate`. Other channels are refused by name. The Display resume reads and
+matches both types. Not yet probed; the probes are on #1100.
 
 **Content label exclusions are campaign criteria (`content_labels.go`, G15, #966).**
 `CampaignInput.ExcludedContentLabels` (the dispatcher's `googleAdsConfig.excludedContentLabels`
@@ -4920,6 +4949,21 @@ the rest, which stay nil). A repeated placement, a foreign campaign, a negative 
 placement fails the read; more than `maxPlacementRows` (200) sets `Truncated`. See
 [Google Ads Placements Read](../architecture/placements-google.md).
 
+**Recommendations (#1098, `recommendations.go`).** `GetRecommendations(ctx, campaignID)` reads the
+live campaign row with `optimization_score`, its weight and the currency, then one search on
+`recommendation` filtered on `recommendation.campaign`. A foreign campaign or customer, a repeated
+resource name, a score outside 0..1 or an unusable figure fails the read; more than
+`maxRecommendationRows` (100) sets `Truncated`. `ValidateRecommendationResourceName` checks a
+`customers/{this customer}/recommendations/{id}` name. See
+[Google Ads Recommendations Read](../architecture/recommendations-google.md).
+
+**Recommendation apply or dismiss (#1098 part 2, `recommendation_apply.go`).** `GetRecommendation`
+reads one recommendation by resource name and proves it names this customer's campaign (and ad
+group). `ApplyKeywordRecommendation` sends `recommendations:apply` with `keyword {adGroup, matchType}`
+and no `cpcBidMicros`; `DismissRecommendation` sends `recommendations:dismiss`. Both send one
+operation once: not sent is NotAttempted, an ambiguous outcome or a result naming anything else is
+unconfirmed, a definite 400 is `ErrRecommendationRefused`.
+
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
 search segmented by `segments.conversion_action` over the window, ordered by conversions then all
@@ -5044,6 +5088,21 @@ operation now also carries `update`/`updateMask`; a definite 400 that is not onl
 wraps `ErrAdSchedulesRefused`). Not probed live: the probe (on #1079) must confirm a remove and an
 overlapping create in one request, the in-place modifier update, and how an unadjusted interval reads.
 
+## One ad's text read and change (`ad_text_update.go`, C17 step 2, #1101)
+
+Google updates an ad in place through `ads:mutate` (AdService), keeping its id; only text, image,
+expanded dynamic search and Gmail ads are immutable, and LFX creates none of them, so no ad is replaced.
+`GetAdText` reads the campaign's status and channel, then the one `ad_group_ad` (REMOVED included)
+with the responsive search, responsive display and Demand Gen multi-asset text fields; the row must
+name the campaign, ad group and ad asked for. `PlanAdTextChange` takes the fields that type has
+(`AdTextEditableFields`), validates only those sent with the create's rules (counts and widths per
+type, `validateCreativeText`'s duplicate refusal, `resolvePins`'s fill rule, the display path rules,
+the Display copy policy), and keeps only the fields that differ. `UpdateAdText` sends one update whose
+mask names those fields (`responsive_search_ad.headlines`, ...), so images and URLs are untouched; a
+definite 400 that is not only CONCURRENT_MODIFICATION wraps `ErrAdTextRefused`. Not probed live: the
+probe (on #1101) must confirm each type's update, that a Display update keeps its images, and how
+unpinned lines read.
+
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 
 `ListCampaignAds` reads the campaign's status and channel, then every `ad_group_ad` of it (REMOVED
@@ -5054,3 +5113,13 @@ operation the campaign cascade already sends per ad: a definite 400 wraps `ErrAd
 retried 429, transport failure, 5xx or a 2xx that does not name the ad is unconfirmed. An
 `AdGroupStatusTarget` with `NoAds` toggles the group alone, and `UpdateAdGroupsAndAdsStatus` sends no
 ad mutate when no ad remains. Not probed live; the probe is on #1021.
+
+## One ad group's status, and a campaign's ad groups (`adgroup_status.go`, C17 #1111)
+
+`ListCampaignAdGroups` reads every `ad_group` of a campaign (REMOVED included, by id, at most 1000;
+more is refused), including groups with no ad, under the same row guards as `ListCampaignAds`.
+`UpdateAdGroupStatus` sends one `adGroups:mutate` with mask `status` for one group, the first stage
+of the campaign cascade: a definite 400 wraps `ErrAdGroupStatusRefused`; a retried 429, transport
+failure, 5xx or a 2xx that does not name the group is unconfirmed. An `AdGroupStatusTarget` with
+`AdsOnly` toggles the group's ads without the group, and `UpdateAdGroupsAndAdsStatus` sends no group
+mutate when every target is `AdsOnly`. Not probed live; the probe is on #1111.

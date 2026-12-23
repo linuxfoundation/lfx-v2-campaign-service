@@ -50,11 +50,11 @@ func decodeMetaBrandSafety(config json.RawMessage) (*meta.BrandSafety, error) {
 		"contentFilterLevels and excludedPublisherListIds (string lists)")
 }
 
-// decodeMetaSpendCap decodes metaConfig.spendCap on its own: a wrong-typed value (a string, say)
+// decodeMetaAmount decodes one money field of metaConfig (spendCap, costCap) on its own: a wrong-typed value (a string, say)
 // would decode to nil in PreflightCreate's best-effort decode and pass as absent, so it is a 400
 // here instead. Two case-variant keys are refused as decodeMetaConfigObject refuses them. Null or
 // absent is no cap.
-func decodeMetaSpendCap(config json.RawMessage) (*float64, error) {
+func decodeMetaAmount(config json.RawMessage, field string) (*float64, error) {
 	if len(config) == 0 {
 		return nil, nil
 	}
@@ -68,7 +68,7 @@ func decodeMetaSpendCap(config json.RawMessage) (*float64, error) {
 	}
 	keys := make([]string, 0, len(platformCfg))
 	for k := range platformCfg {
-		if strings.EqualFold(k, "spendCap") {
+		if strings.EqualFold(k, field) {
 			keys = append(keys, k)
 		}
 	}
@@ -78,7 +78,7 @@ func decodeMetaSpendCap(config json.RawMessage) (*float64, error) {
 		for i, k := range keys {
 			quoted[i] = quoteKey(k)
 		}
-		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: more than one spendCap key (%s); send exactly one", domain.ErrCreateConfigInvalid, strings.Join(quoted, ", ")))
+		return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: more than one %s key (%s); send exactly one", domain.ErrCreateConfigInvalid, field, strings.Join(quoted, ", ")))
 	}
 	if len(keys) == 0 || isJSONNull(platformCfg[keys[0]]) {
 		return nil, nil

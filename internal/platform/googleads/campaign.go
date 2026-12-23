@@ -514,6 +514,11 @@ type CampaignInput struct {
 	// Display and Demand Gen only: refused at preflight on every other channel. See
 	// validateContentLabelExclusions.
 	ExcludedContentLabels []string
+	// ExcludedIPAddresses (Search, Display, Performance Max) and ExcludedMobileAppCategories
+	// (Display) are the C14 exclusions (#1100), sent as negative campaign criteria. The
+	// dispatcher gates each behind its own flag. See ip_app_exclusions.go.
+	ExcludedIPAddresses         []string
+	ExcludedMobileAppCategories []string
 	// ExcludedIncomeRanges and ExcludedParentalStatuses are demographic EXCLUSIONS too
 	// (#473), but attached as negative AD GROUP criteria on every ad group the cascade
 	// creates — the level the validateOnly probes verified. Income ranges are taken on
@@ -704,6 +709,11 @@ type CampaignInput struct {
 	// with PerformanceMaxFinalURLExpansion true; refused at preflight otherwise. The dispatcher
 	// gates the field behind GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED. See pmax_url_exclusions.go.
 	PerformanceMaxURLExclusions []URLExclusion
+	// PerformanceMaxPageFeed is the Performance Max page feed (C11 part 2, #1092): pages created
+	// as PAGE_FEED assets in one asset set linked to the campaign, before the asset group.
+	// PERFORMANCE MAX ONLY, refused at preflight elsewhere. The dispatcher gates it behind
+	// GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED. See pmax_page_feed.go.
+	PerformanceMaxPageFeed []PageFeedPage
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the CAMPAIGN. SEARCH ONLY, refused at preflight on every other channel.
 	// Like the image-bearing creatives above, its images are fetched (or taken from
@@ -923,6 +933,11 @@ type CampaignResult struct {
 	// Always campaignCriterion ids: unlike the geo criteria, these exist on the Search and
 	// Performance Max paths only (C7), since Demand Gen has no keyword criteria.
 	NegativeKeywordCriteriaIDs []string `json:"negativeKeywordCriteriaIds,omitempty"`
+	// PageFeedAssetIDs and PageFeedAssetSetID are the Performance Max page feed's page assets
+	// and its PAGE_FEED asset set (C11, #1092). Set on success, and with whatever well-formed
+	// ids a 2xx carried when the outcome is UNCONFIRMED; empty otherwise.
+	PageFeedAssetIDs   []string `json:"pageFeedAssetIds,omitempty"`
+	PageFeedAssetSetID string   `json:"pageFeedAssetSetId,omitempty"`
 	// TargetingCriterionIDs are the language, ad schedule, device and demographic
 	// criteria created for the corresponding CampaignInput fields, in that order. On
 	// Performance Max the device entries are the ids of the rows Google created and this
@@ -1694,6 +1709,8 @@ type campaignPreflight struct {
 	// fails before the budget mutate rather than after a paid campaign exists.
 	negativeKeywords []Keyword
 	cpcBidMicros     int64
+	// pageFeed is the validated Performance Max page feed (C11, #1092), empty off PMax.
+	pageFeed pageFeedPlan
 	// bidding is the resolved bidding strategy, its target if it takes one, and the
 	// conversion actions the campaign optimizes toward. Resolved here for the same
 	// reason everything else is: an unknown strategy name or a conversion action
@@ -2361,6 +2378,10 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 	if err := validateGoogleChannelSettings(kind, in); err != nil {
 		return nil, err
 	}
+	pageFeed, err := validatePerformanceMaxPageFeed(kind, in)
+	if err != nil {
+		return nil, err
+	}
 	frequencyCaps, err := validateFrequencyCap(kind, in.FrequencyCap)
 	if err != nil {
 		return nil, err
@@ -2434,6 +2455,7 @@ func (c *Client) preflightCampaignInput(kind string, in CampaignInput) (*campaig
 		adGroups:                  adGroups,
 		negativeKeywords:          negativeKeywords,
 		cpcBidMicros:              cpcBidMicros,
+		pageFeed:                  pageFeed,
 		bidding:                   bidding,
 		startDateTime:             startDateTime,
 		endDateTime:               endDateTime,

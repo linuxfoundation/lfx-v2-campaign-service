@@ -725,6 +725,14 @@ const (
 	// list read (GET .../google-ads) is not gated. Off by default until a paused probe confirms it.
 	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
 
+	// EnvGoogleAdsAdGroupStatusEnabled opts a deployment IN to the Google Ads per-ad-group
+	// pause/resume lever (C17, G31, #1111): POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status,
+	// one adGroups:mutate of ONE ad group's status. Only the exact value "true" enables it;
+	// otherwise it answers 400 before anything is read or written. A campaign resume honours a
+	// deliberate-pause record whatever this says, so turning it off never re-activates an ad group
+	// an operator paused. Off by default until a paused probe confirms it.
+	EnvGoogleAdsAdGroupStatusEnabled = "GOOGLE_ADS_AD_GROUP_STATUS_ENABLED"
+
 	// EnvGoogleAdsLocationUpdateEnabled opts a deployment IN to the Google Ads location change
 	// (C18 / G30, #1060): PUT .../campaigns/{campaign_id}/google-locations sets a live campaign's
 	// targeted (and optionally excluded) locations in one campaignCriteria:mutate of removes and
@@ -733,6 +741,15 @@ const (
 	// probe on a paused campaign passes.
 	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
 
+	// EnvGoogleAdsRecommendationsApplyEnabled opts a deployment IN to applying or dismissing one
+	// Google recommendation on a live campaign this service created (C30 part 2, #1098): POST
+	// .../campaigns/{campaign_id}/recommendations/changes. Only KEYWORD recommendations are
+	// applied (and only while EnvGoogleAdsKeywordAddEnabled is also "true"), with no bid; any type
+	// may be dismissed. Only the exact value "true" enables it; otherwise it answers 400 before
+	// Google is contacted. The read (GET .../recommendations) is not gated. Off by default until a
+	// probe on a paused campaign passes.
+	EnvGoogleAdsRecommendationsApplyEnabled = "GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED"
+
 	// EnvGoogleAdsAdScheduleUpdateEnabled opts a deployment IN to the Google Ads ad schedule change
 	// (C18 / G30, #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live campaign's
 	// ad schedule in one campaignCriteria:mutate of removes, bid modifier updates and creates. Only
@@ -740,6 +757,14 @@ const (
 	// read (GET of the same path) is not gated. Off by default until a validateOnly probe on a
 	// paused campaign passes.
 	EnvGoogleAdsAdScheduleUpdateEnabled = "GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED"
+
+	// EnvGoogleAdsAdTextUpdateEnabled opts a deployment IN to the Google Ads ad text change (C17
+	// step 2, G31, #1101): PUT .../google-ad-groups/{ad_group_id}/ads/{ad_id}/text changes one live
+	// ad's headlines, descriptions, long headline, business name or display paths in one ads:mutate.
+	// Only the exact value "true" enables it; otherwise it answers 400 before Google is contacted.
+	// The read (GET of the same path) is not gated. Off by default until a validateOnly probe on a
+	// paused campaign passes.
+	EnvGoogleAdsAdTextUpdateEnabled = "GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED"
 
 	// EnvGoogleAdsAssetUpdateEnabled opts a deployment IN to the Google Ads sitelink, callout and
 	// structured snippet change (C19 / G32, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
@@ -1051,6 +1076,13 @@ const (
 	// gates create only: a campaign Meta lists in a category keeps its targeting rules in
 	// update-campaign-targeting whatever the flag says. It names no account resource.
 	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
+	// EnvMetaCostCapEnabled opts a deployment IN to metaConfig.costCap (#1038): the average cost per
+	// result to aim for, in whole units of the ad account's currency; the service creates the ad set
+	// with bid_strategy COST_CAP and sends it as bid_amount in minor units. Same rules as
+	// EnvMetaFrequencyCapEnabled: only the exact value "true" enables it, a create carrying the field
+	// while it is off is a 400 before any job exists, and it is off by default until the payload is
+	// verified against a live ad account. It names no account resource.
+	EnvMetaCostCapEnabled = "META_COST_CAP_ENABLED"
 
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
@@ -1274,11 +1306,35 @@ const (
 	EnvGoogleAdsPMaxPriceAssetsEnabled     = "GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED"
 	EnvGoogleAdsPMaxLeadFormAssetsEnabled  = "GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED"
 
+	// EnvGoogleAdsIPExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedIpAddresses
+	// (C14, #1100), sent as negative IP_BLOCK campaign criteria on Search, Display and Performance
+	// Max. Only the exact value "true" enables it; anything else refuses the field before anything
+	// upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsIPExclusionsEnabled = "GOOGLE_ADS_IP_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsAppCategoryExclusionsEnabled opts a deployment IN to
+	// googleAdsConfig.excludedMobileAppCategories (C14, #1100), sent as negative MOBILE_APP_CATEGORY
+	// campaign criteria on Display. Only the exact value "true" enables it; anything else refuses
+	// the field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsAppCategoryExclusionsEnabled = "GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsDisplayCreativeOptionsEnabled opts a deployment IN to the C13 options on a
+	// Display creative (#1096): youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and
+	// formatSetting. Only the exact value "true" enables them; unset or any other value refuses
+	// them before anything upstream exists. Off until a validateOnly probe accepts them.
+	EnvGoogleAdsDisplayCreativeOptionsEnabled = "GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED"
+
 	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
 	// negative WEBPAGE campaign criteria. Only the exact value "true" enables it; unset or any other
 	// value refuses the field before anything upstream exists. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxURLExclusionsEnabled = "GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsPMaxPageFeedsEnabled opts a deployment IN to googleAdsConfig.performanceMaxPageFeed
+	// on a Performance Max create (C11 part 2, #1092): PAGE_FEED assets in one asset set linked to
+	// the campaign. Only the exact value "true" enables it; unset or any other value refuses the
+	// field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxPageFeedsEnabled = "GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED"
 
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search

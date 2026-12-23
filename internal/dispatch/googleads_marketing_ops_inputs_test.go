@@ -209,11 +209,15 @@ var sharedAccountUngatedFields = map[string]bool{
 	// G13: a number and a time unit, naming no account resource.
 	"frequencyCap": true,
 	// G15: Google's own content label enum, naming no account resource.
-	"excludedContentLabels": true,
+	"excludedContentLabels":       true,
+	"excludedIpAddresses":         true,
+	"excludedMobileAppCategories": true,
 	// G14: fixed channel names, naming no account resource.
 	"demandGenChannels": true,
 	// C11 (#1085): the caller's own URLs and paths, naming no account resource.
 	"performanceMaxUrlExclusions": true,
+	// C11 part 2 (#1092): the caller's own pages and labels, naming no account resource.
+	"performanceMaxPageFeed": true,
 	// G34: tracking text and custom parameters, naming no account resource.
 	"trackingUrlTemplate": true, "finalUrlSuffix": true, "urlCustomParameters": true,
 	// Google's fixed demographic brackets (#499, #498); demandGenDemographics' user lists are

@@ -707,6 +707,22 @@ func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, mod
 	return &model.CampaignAssetResults{}, nil
 }
 
+// WriteGoogleRecommendation (#1098 part 2).
+func (d upstreamCapableDispatcher) WriteGoogleRecommendation(context.Context, string, model.Provider, *model.Campaign, model.GoogleRecommendationChange) (*model.GoogleRecommendationChangeResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleRecommendationChangeResult{}, nil
+}
+
+// ReadRecommendations (#1098).
+func (d upstreamCapableDispatcher) ReadRecommendations(context.Context, string, model.Provider, *model.Campaign) (*model.CampaignRecommendations, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignRecommendations{}, nil
+}
+
 // ReadPlacements (#1028).
 func (d upstreamCapableDispatcher) ReadPlacements(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignPlacements, error) {
 	if d.err != nil {
@@ -763,6 +779,14 @@ func (d upstreamCapableDispatcher) ToggleGoogleAdStatus(context.Context, string,
 	return &model.GoogleAdStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// ToggleGoogleAdGroupStatus (#1111).
+func (d upstreamCapableDispatcher) ToggleGoogleAdGroupStatus(context.Context, string, model.Provider, *model.Campaign, string, string, MetaAdSetBeforeWrite) (*model.GoogleAdGroupStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdGroupStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
 // ListGoogleAds (#1021).
 func (d upstreamCapableDispatcher) ListGoogleAds(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAds, error) {
 	if d.err != nil {
@@ -809,6 +833,22 @@ func (d upstreamCapableDispatcher) WriteGoogleAdSchedules(context.Context, strin
 		return nil, d.err
 	}
 	return &model.GoogleAdSchedules{}, nil
+}
+
+// ReadGoogleAdText (C17 step 2, #1101).
+func (d upstreamCapableDispatcher) ReadGoogleAdText(context.Context, string, model.Provider, *model.Campaign, string, string) (*model.GoogleAdText, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdText{}, nil
+}
+
+// WriteGoogleAdText (C17 step 2, #1101).
+func (d upstreamCapableDispatcher) WriteGoogleAdText(context.Context, string, model.Provider, *model.Campaign, model.GoogleAdTextChange) (*model.GoogleAdText, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdText{}, nil
 }
 
 // WriteGoogleCampaignAssets (C19, #1069).
@@ -1375,6 +1415,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "write google recommendation",
+			op:   opWriteGoogleRecommendation,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleRecommendation(ctx, "p1", platform, campaign, model.GoogleRecommendationChange{})
+				return err
+			},
+		},
+		{
+			name: "read recommendations",
+			op:   opReadRecommendations,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignRecommendations(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
 			name: "read placements",
 			op:   opReadPlacements,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1419,6 +1475,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opToggleGoogleAdStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ToggleGoogleAdStatus(ctx, "p1", platform, campaign, "11", "21", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			name: "toggle google ad group status",
+			op:   opToggleGoogleAdGroupStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleGoogleAdGroupStatus(ctx, "p1", platform, campaign, "11", model.MetaAdSetStatusPaused, nil)
 				return err
 			},
 		},
@@ -1499,6 +1563,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opWriteGoogleAdSchedules,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.WriteCampaignGoogleAdSchedules(ctx, "p1", platform, campaign, model.GoogleAdSchedulesChange{})
+				return err
+			},
+		},
+		{
+			name: "read google ad text",
+			op:   opReadGoogleAdText,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignGoogleAdText(ctx, "p1", platform, campaign, "55", "66")
+				return err
+			},
+		},
+		{
+			name: "write google ad text",
+			op:   opWriteGoogleAdText,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleAdText(ctx, "p1", platform, campaign, model.GoogleAdTextChange{})
 				return err
 			},
 		},

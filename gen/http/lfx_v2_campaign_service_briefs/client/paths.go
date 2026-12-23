@@ -349,6 +349,11 @@ func ToggleGoogleAdStatusLfxV2CampaignServiceBriefsPath(projectID string, briefI
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups/%v/ads/%v/status", projectID, briefID, campaignID, adGroupID, adID)
 }
 
+// ToggleGoogleAdGroupStatusLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service toggle-google-ad-group-status HTTP endpoint.
+func ToggleGoogleAdGroupStatusLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adGroupID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups/%v/status", projectID, briefID, campaignID, adGroupID)
+}
+
 // GetGoogleLocationsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-locations HTTP endpoint.
 func GetGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-locations", projectID, briefID, campaignID)
@@ -389,6 +394,16 @@ func UpdateGoogleAdSchedulesLfxV2CampaignServiceBriefsPath(projectID string, bri
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-schedules", projectID, briefID, campaignID)
 }
 
+// GetGoogleAdTextLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-ad-text HTTP endpoint.
+func GetGoogleAdTextLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adGroupID string, adID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups/%v/ads/%v/text", projectID, briefID, campaignID, adGroupID, adID)
+}
+
+// UpdateGoogleAdTextLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service update-google-ad-text HTTP endpoint.
+func UpdateGoogleAdTextLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string, adGroupID string, adID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups/%v/ads/%v/text", projectID, briefID, campaignID, adGroupID, adID)
+}
+
 // GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-conversions-by-action HTTP endpoint.
 func GetCampaignConversionsByActionLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/conversions-by-action", projectID, briefID, campaignID)
@@ -407,6 +422,16 @@ func GetCampaignAssetResultsLfxV2CampaignServiceBriefsPath(projectID string, bri
 // GetCampaignPlacementsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-placements HTTP endpoint.
 func GetCampaignPlacementsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/placements", projectID, briefID, campaignID)
+}
+
+// GetCampaignRecommendationsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-campaign-recommendations HTTP endpoint.
+func GetCampaignRecommendationsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/recommendations", projectID, briefID, campaignID)
+}
+
+// ChangeGoogleRecommendationLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-google-recommendation HTTP endpoint.
+func ChangeGoogleRecommendationLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/recommendations/changes", projectID, briefID, campaignID)
 }
 
 // GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-campaign-negatives HTTP endpoint.
