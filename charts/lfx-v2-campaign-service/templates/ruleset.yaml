@@ -223,7 +223,9 @@ spec:
           # /campaigns/{id}/reddit-entities (cs#911) and the per-ad creative change
           # /campaigns/{id}/reddit-ads/{adId}/creative (cs#945), and the LinkedIn per-creative
           # pause/resume /campaigns/{id}/linkedin-creatives/{creativeId}/status (cs#982) and its
-          # add /campaigns/{id}/linkedin-creatives (cs#1035);
+          # add /campaigns/{id}/linkedin-creatives (cs#1035), the
+          # Google Ads per-ad pause/resume /campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status
+          # with its list /campaigns/{id}/google-ads (#1021);
           # parity_test.go pins each so a narrowing of ** fails loudly.
           # Event-page pre-fill (LFXV2-3043). A campaign_manager read that creates
           # nothing, but it is NOT under /briefs/** — it is a sibling of it, so the

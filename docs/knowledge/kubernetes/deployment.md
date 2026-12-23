@@ -404,6 +404,12 @@ bidding strategy field. No such mutate has been sent to a live Google Ads accoun
 `internal/dispatch/googleads_bid_strategy.go`); off, the PATCH answers 400 before Google is contacted.
 The read, `get-google-bid-strategy`, is not gated.
 
+`GOOGLE_ADS_AD_STATUS_ENABLED` defaults to `"false"` (C17, #1021) and gates
+`toggle-google-ad-status`, one `adGroupAds:mutate` of ONE ad's status. Not yet probed. Only exactly
+`"true"` enables it (`googleAdStatusEnabled` in `internal/service/google_ad_status.go`); off, it
+answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
+resume honours an existing deliberate-pause record whatever the flag says.
+
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the
 campaign's Audience Expansion and LinkedIn Audience Network choices. Off, every create sends

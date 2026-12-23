@@ -726,6 +726,22 @@ func (d upstreamCapableDispatcher) ReadBidStrategy(context.Context, string, mode
 	return &model.GoogleBidStrategy{}, nil
 }
 
+// ToggleGoogleAdStatus (#1021).
+func (d upstreamCapableDispatcher) ToggleGoogleAdStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.GoogleAdStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// ListGoogleAds (#1021).
+func (d upstreamCapableDispatcher) ListGoogleAds(context.Context, string, model.Provider, *model.Campaign) (*model.GoogleCampaignAds, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleCampaignAds{}, nil
+}
+
 // WriteBidStrategy (G27, #954).
 func (d upstreamCapableDispatcher) WriteBidStrategy(context.Context, string, model.Provider, *model.Campaign, model.BidStrategyChange) (*model.GoogleBidStrategy, error) {
 	if d.err != nil {
@@ -1262,6 +1278,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opReadBidStrategy,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadCampaignBidStrategy(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
+			name: "toggle google ad status",
+			op:   opToggleGoogleAdStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleGoogleAdStatus(ctx, "p1", platform, campaign, "11", "21", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			name: "list google ads",
+			op:   opListGoogleAds,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ListGoogleAds(ctx, "p1", platform, campaign)
 				return err
 			},
 		},
