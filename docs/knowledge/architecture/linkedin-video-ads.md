@@ -145,6 +145,10 @@ PUT fails the create after the campaign exists (a partial result, zero creatives
 Without one the request is unchanged (`uploadThumbnail: false`). Not live-verified: neither docs
 sample shows `thumbnailUploadUrl`; the paused probe on #1044 checks it.
 
+A video creative added to a live campaign (`add-linkedin-creative`) takes the same thumbnail as
+`thumbnail_asset_id` (#1059), with the same flag, checks and upload. `linkedin.ValidateCreativeAdd`
+refuses a named thumbnail that was not supplied, so it is refused and never silently dropped.
+
 ## Not done here (#586 follow-ups)
 
 - Captions (SRT). (The call to action is the variant's `callToAction`,
