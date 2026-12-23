@@ -117,6 +117,9 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 		"conversions": func(in *CampaignInput) {
 			in.Objective, in.PixelID, in.ConversionEvent = "conversions", "4242", "PURCHASE"
 		},
+		"website leads": func(in *CampaignInput) {
+			in.Objective, in.PixelID, in.ConversionEvent = "leads", " 4242 ", "lead"
+		},
 		"lead form":         func(in *CampaignInput) { in.Objective, in.LeadFormID = "leads", "555" },
 		"optimization goal": func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" },
 		"placements": func(in *CampaignInput) {
@@ -200,12 +203,13 @@ func TestPrepareAudienceEstimate_RefusesInTheCreatesWords(t *testing.T) {
 	defer srv.Close()
 	young := 12
 	for name, edit := range map[string]func(*CampaignInput){
-		"objective":            func(in *CampaignInput) { in.Objective = "fame" },
-		"no usable country":    func(in *CampaignInput) { in.GeoTargets = []string{"IR"} },
-		"regulated only":       func(in *CampaignInput) { in.GeoTargets = []string{"SG"} },
-		"age":                  func(in *CampaignInput) { in.Targeting = &AudienceTargeting{AgeMin: &young} },
-		"conversions no pixel": func(in *CampaignInput) { in.Objective = "conversions" },
-		"optimization goal":    func(in *CampaignInput) { in.OptimizationGoal = "FAME" },
+		"objective":              func(in *CampaignInput) { in.Objective = "fame" },
+		"no usable country":      func(in *CampaignInput) { in.GeoTargets = []string{"IR"} },
+		"regulated only":         func(in *CampaignInput) { in.GeoTargets = []string{"SG"} },
+		"age":                    func(in *CampaignInput) { in.Targeting = &AudienceTargeting{AgeMin: &young} },
+		"conversions no pixel":   func(in *CampaignInput) { in.Objective = "conversions" },
+		"website leads no pixel": func(in *CampaignInput) { in.Objective, in.ConversionEvent = "leads", "LEAD" },
+		"optimization goal":      func(in *CampaignInput) { in.OptimizationGoal = "FAME" },
 		"special ad category": func(in *CampaignInput) {
 			in.SpecialAdCategories, in.Targeting = []string{"EMPLOYMENT"}, &AudienceTargeting{Genders: []string{"male"}}
 		},

@@ -214,7 +214,7 @@ var CampaignCreateInput = Type("campaign-create-input", func() {
 		"Microsoft within 0.01–1,000 (a legacy microsoftConfig.cpcBid without `bidding` still means a manual "+
 		"bid at that amount; with `bidding` it must be omitted or equal bidAmount); "+
 		"Meta at most two decimals, a whole minor unit of the account currency (checked against the currency "+
-		"at dispatch), and only for the traffic or leads objective; "+
+		"at dispatch), and only for the traffic or leads objective (leads without leadFormId and without conversionEvent); "+
 		"Reddit only for the traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES; with "+
 		"adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and video_views "+
 		"with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); "+
@@ -1232,7 +1232,7 @@ var CampaignMetrics = Type("campaign-metrics", func() {
 	// `conversions` being absent. Absence used to carry two meanings (the channel cannot report
 	// a count; the read came back incomplete) and a consumer could not tell a LinkedIn campaign
 	// with one incomplete element from Meta. REQUIRED: every row says which case it is.
-	Attribute("conversions_status", String, "What this read established about conversions. `reported`: a complete measurement, carried in `conversions` (the ONLY status that carries it). `unavailable`: the channel, or this account on it, reports no campaign-level conversion count — X, Reddit and the email channel never do; Meta does only for a campaign this service created with the conversions objective (its recorded conversion event's Insights action, #550) while META_CONVERSIONS_METRICS_ENABLED is \"true\", and is unavailable otherwise; LinkedIn when no returned analytics element carried externalWebsiteConversions; Microsoft when the ConversionsQualified column is missing or every cell is blank (no Universal Event Tracking). `incomplete`: a conversion-capable channel (LinkedIn, Microsoft) reported the metric for part of the response and omitted it for the rest, so any sum would be a partial count. `no_conversions`: the window had no clicks and no conversion was reported, on any channel (a Google window with no result rows, a Microsoft report of zero-click rows, a LinkedIn window with no activity — each used to be a measured 0). A zero against zero clicks is not a conversion finding, so it carries no total and the no_conversions action item never fires on it (zero_delivery covers a campaign that delivered nothing). It does not claim conversion was impossible: a zero-click window that reports a conversion (LinkedIn counts view-through conversions) is `reported`.", func() {
+	Attribute("conversions_status", String, "What this read established about conversions. `reported`: a complete measurement, carried in `conversions` (the ONLY status that carries it). `unavailable`: the channel, or this account on it, reports no campaign-level conversion count — X, Reddit and the email channel never do; Meta does only for a campaign this service created with the conversions objective or as a website leads campaign (its recorded conversion event's Insights action, #550) while META_CONVERSIONS_METRICS_ENABLED is \"true\", and is unavailable otherwise; LinkedIn when no returned analytics element carried externalWebsiteConversions; Microsoft when the ConversionsQualified column is missing or every cell is blank (no Universal Event Tracking). `incomplete`: a conversion-capable channel (LinkedIn, Microsoft) reported the metric for part of the response and omitted it for the rest, so any sum would be a partial count. `no_conversions`: the window had no clicks and no conversion was reported, on any channel (a Google window with no result rows, a Microsoft report of zero-click rows, a LinkedIn window with no activity — each used to be a measured 0). A zero against zero clicks is not a conversion finding, so it carries no total and the no_conversions action item never fires on it (zero_delivery covers a campaign that delivered nothing). It does not claim conversion was impossible: a zero-click window that reports a conversion (LinkedIn counts view-through conversions) is `reported`.", func() {
 		Enum("reported", "unavailable", "incomplete", "no_conversions")
 		Example("reported")
 	})
@@ -3517,10 +3517,15 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"(#552): they name ad segments and conversion rules on the LinkedIn ad account, and the LF system " +
 			"account is the fallback connection of every project without its own. " +
 			"META CREATIVE OPTIONS: metaConfig.callToAction outside its allow-list, metaConfig.conversionEvent " +
-			"outside its allow-list or on an objective other than conversions, or either one while its deployment " +
+			"outside its allow-list or on an objective other than conversions and leads, or either one while its deployment " +
 			"flag (META_CALL_TO_ACTION_ENABLED, META_CONVERSION_EVENT_ENABLED) is not \"true\", is a synchronous " +
 			"400 \"invalid campaign config: metaConfig.callToAction...\" or \"invalid campaign config: " +
 			"metaConfig.conversionEvent...\". " +
+			"On the leads objective conversionEvent (#1134: LEAD, COMPLETE_REGISTRATION, SUBMIT_APPLICATION or " +
+			"SUBSCRIBE) makes an OUTCOME_LEADS campaign that optimizes for that event of pixelId on the website; there " +
+			"the flag is META_WEBSITE_LEADS_ENABLED instead, and a missing or malformed pixelId, a leadFormId or manual " +
+			"bidding with it is a synchronous 400. Without the event, leads is a website traffic campaign, or an " +
+			"Instant Form ad with leadFormId. " +
 			"Likewise metaConfig.optimizationGoal outside LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective " +
 			"other than traffic, LANDING_PAGE_VIEWS with manual bidding, or the field while " +
 			"META_OPTIMIZATION_GOAL_ENABLED is not \"true\", is a synchronous 400. " +
@@ -3617,9 +3622,10 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"foundation shares, and a metaConfig.leadFormId (any value but null or \"\") names an Instant Form of " +
 			"the connection's Page, the shared LF Page for every project without its own connection, and a " +
 			"non-empty metaConfig.brandSafety.excludedPublisherListIds names Publisher Block Lists of the shared " +
-			"ad account (#835); each " +
+			"ad account (#835), and a metaConfig.pixelId (any value but null or \"\") on the leads objective with a " +
+			"conversionEvent names a pixel of that account (#1134); each " +
 			"requires global_marketing_ops on this project (403 naming them, 503 when the check cannot be made); " +
-			"age, gender and advantageAudience are not gated. " +
+			"age, gender, advantageAudience and the conversions objective's pixelId are not gated. " +
 			"An invalid metaConfig.targeting, or any targeting block while META_AUDIENCE_TARGETING_ENABLED is not " +
 			"\"true\" on the deployment, is a synchronous 400 \"invalid campaign config: " +
 			"metaConfig.targeting...\"; a block that sets only targeting.locales, targeting.devicePlatforms, " +

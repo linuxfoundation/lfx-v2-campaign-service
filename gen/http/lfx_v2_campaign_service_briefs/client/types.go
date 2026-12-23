@@ -1231,10 +1231,10 @@ type GetCampaignMetricsResponseBody struct {
 	// measurement, carried in `conversions` (the ONLY status that carries it).
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
-	// for a campaign this service created with the conversions objective (its
-	// recorded conversion event's Insights action, #550) while
-	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
-	// LinkedIn when no returned analytics element carried
+	// for a campaign this service created with the conversions objective or as a
+	// website leads campaign (its recorded conversion event's Insights action,
+	// #550) while META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable
+	// otherwise; LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
 	// is missing or every cell is blank (no Universal Event Tracking).
 	// `incomplete`: a conversion-capable channel (LinkedIn, Microsoft) reported
@@ -11274,10 +11274,10 @@ type CampaignMetricsResponseBody struct {
 	// measurement, carried in `conversions` (the ONLY status that carries it).
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
-	// for a campaign this service created with the conversions objective (its
-	// recorded conversion event's Insights action, #550) while
-	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
-	// LinkedIn when no returned analytics element carried
+	// for a campaign this service created with the conversions objective or as a
+	// website leads campaign (its recorded conversion event's Insights action,
+	// #550) while META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable
+	// otherwise; LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
 	// is missing or every cell is blank (no Universal Event Tracking).
 	// `incomplete`: a conversion-capable channel (LinkedIn, Microsoft) reported
@@ -12730,31 +12730,32 @@ type CampaignCreateInputRequestBody struct {
 	// microsoftConfig.cpcBid without `bidding` still means a manual bid at that
 	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
 	// two decimals, a whole minor unit of the account currency (checked against
-	// the currency at dispatch), and only for the traffic or leads objective;
-	// Reddit only for the traffic objective (a target cost or cost cap: see REDDIT
-	// BID STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
-	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
-	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
-	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
-	// CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and
-	// `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
-	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
-	// sent as the ad group's targeting.custom_audience_ids and
-	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
-	// the retry that drops communities and interests. Each id is 1-64 letters,
-	// digits, underscores or single dots between them, sent exactly as given; at
-	// most 100 per list; no id twice and none in both lists. Off unless
-	// REDDIT_CUSTOM_AUDIENCES_ENABLED is "true" (built from Reddit's public
-	// OpenAPI document, not yet exercised live), and only for global_marketing_ops
-	// (see create-campaigns). Keys are exact: `bidding`, `strategy` and
-	// `bidAmount`; a case variant (`Bidding`, `Strategy`) or an unknown key inside
-	// `bidding` is refused. `automatic` with a `bidAmount`, an unknown strategy, a
-	// wrong JSON type, an explicit null or empty value (only an ABSENT field
-	// defaults: `"strategy": null` or `""`, `"bidAmount": null` and `"bidding":
-	// null` are refused), or a bid breaking these rules is refused synchronously
-	// with 400 "invalid campaign config: <configKey>.bidding: ..." before any job
-	// exists. googleAdsConfig.bidding is refused with 400: Google Ads takes its
-	// strategy from googleAdsConfig.biddingStrategy and a manual bid from
+	// the currency at dispatch), and only for the traffic or leads objective
+	// (leads without leadFormId and without conversionEvent); Reddit only for the
+	// traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES;
+	// with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM
+	// bid of 3.50 to 100, and video_views with videoGoal VIDEO_VIEW_15S, a CPV15
+	// bid, #943); LinkedIn whole cents; X at most the campaign's daily budget (X
+	// does not accept a line item bid above it). REDDIT CUSTOM AUDIENCES (#549):
+	// redditConfig takes `customAudienceIds` and `excludedCustomAudienceIds`,
+	// arrays of Reddit custom audience ids (list-reddit-ads-custom-audiences
+	// offers them) to target and to exclude, sent as the ad group's
+	// targeting.custom_audience_ids and targeting.excluded_custom_audience_ids on
+	// every ad-group attempt, including the retry that drops communities and
+	// interests. Each id is 1-64 letters, digits, underscores or single dots
+	// between them, sent exactly as given; at most 100 per list; no id twice and
+	// none in both lists. Off unless REDDIT_CUSTOM_AUDIENCES_ENABLED is "true"
+	// (built from Reddit's public OpenAPI document, not yet exercised live), and
+	// only for global_marketing_ops (see create-campaigns). Keys are exact:
+	// `bidding`, `strategy` and `bidAmount`; a case variant (`Bidding`,
+	// `Strategy`) or an unknown key inside `bidding` is refused. `automatic` with
+	// a `bidAmount`, an unknown strategy, a wrong JSON type, an explicit null or
+	// empty value (only an ABSENT field defaults: `"strategy": null` or `""`,
+	// `"bidAmount": null` and `"bidding": null` are refused), or a bid breaking
+	// these rules is refused synchronously with 400 "invalid campaign config:
+	// <configKey>.bidding: ..." before any job exists. googleAdsConfig.bidding is
+	// refused with 400: Google Ads takes its strategy from
+	// googleAdsConfig.biddingStrategy and a manual bid from
 	// googleAdsConfig.cpcBid. GOOGLE ADS CPC BID: googleAdsConfig.cpcBid is the ad
 	// group's manual max cost-per-click bid, sent as cpcBidMicros, in whole units
 	// of the ad account's own currency (no FX conversion, like the budget). Search

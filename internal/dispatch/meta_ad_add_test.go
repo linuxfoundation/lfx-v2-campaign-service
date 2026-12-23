@@ -244,6 +244,23 @@ func TestMeta_AddMetaAd_LeadFormCampaign(t *testing.T) {
 	}
 }
 
+// A website leads campaign is OUTCOME_LEADS to Meta, and a new ad for it links to the event page.
+func TestMeta_AddMetaAd_WebsiteLeadsCampaign(t *testing.T) {
+	metaAddFlags(t)
+	row := metaAddRow()
+	row.ConfigSnapshot = []byte(websiteLeadsSnapshot)
+	row.Result = []byte(`{"AccountID":"act_777","CampaignID":"555","AdSetID":"888","ConversionEvent":"LEAD"}`)
+	api := &metaAddAPI{answers: map[string]metaAddAnswer{"GET /555": leadsCampaign}}
+	if _, err := runMetaAdd(t, api, row, metaAddBrief(), metaAdd(), nil); err != nil {
+		t.Fatalf("AddMetaAd: %v", err)
+	}
+	if raw, _ := json.Marshal(api.body("POST /act_777/adcreatives")); !strings.Contains(string(raw), `"value":{"link":"https://events.example.org/register`) {
+		t.Errorf("creative = %s, want the event page on its button", raw)
+	}
+}
+
+const websiteLeadsSnapshot = `{"objective":"leads","pixelId":"4242","conversionEvent":"lead","variants":[{"Headline":"H"}]}`
+
 // Every refusal writes nothing. reads is how many requests may have been sent: 0 for one decided
 // before Meta is contacted, -1 for one that needs a read.
 func TestMeta_AddMetaAd_RefusalsWriteNothing(t *testing.T) {
@@ -275,10 +292,12 @@ func TestMeta_AddMetaAd_RefusalsWriteNothing(t *testing.T) {
 		"snapshot replaced": {row: snapshot(`{"note":"x"}`), is: domain.ErrMetaAdAddUnfit, want: "cannot be read"},
 		"unknown objective": {row: snapshot(`{"objective":"sales","variants":[{}]}`), is: domain.ErrMetaAdAddUnfit, want: "objective"},
 		"lead form differs": {row: result(`{"AccountID":"act_777","AdSetID":"888","LeadFormID":"1"}`), is: domain.ErrMetaAdAddUnfit, want: "lead form"},
-		"button flag off":   {env: constants.EnvMetaCallToActionEnabled, is: domain.ErrMetaAdAddUnfit, want: constants.EnvMetaCallToActionEnabled},
-		"unknown button":    {row: snapshot(`{"callToAction":"NOPE","variants":[{}]}`), is: domain.ErrMetaAdAddUnfit, want: "callToAction"},
-		"blank headline":    {add: func(a *model.MetaAdAdd) { a.Headline = "  " }, is: domain.ErrMetaAdAddInvalid, want: "the new ad must have non-empty"},
-		"long headline":     {add: func(a *model.MetaAdAdd) { a.Headline = strings.Repeat("x", 41) }, is: domain.ErrMetaAdAddInvalid, want: "the new ad headline is 41 characters"},
+		"website leads snapshot, no event in the result": {row: snapshot(websiteLeadsSnapshot), is: domain.ErrMetaAdAddUnfit, want: "disagree on whether it collects leads"},
+		"lead form snapshot, an event in the result":     {lead: true, row: result(`{"AccountID":"act_777","AdSetID":"888","ConversionEvent":"LEAD"}`), is: domain.ErrMetaAdAddUnfit, want: "disagree on whether it collects leads"},
+		"button flag off": {env: constants.EnvMetaCallToActionEnabled, is: domain.ErrMetaAdAddUnfit, want: constants.EnvMetaCallToActionEnabled},
+		"unknown button":  {row: snapshot(`{"callToAction":"NOPE","variants":[{}]}`), is: domain.ErrMetaAdAddUnfit, want: "callToAction"},
+		"blank headline":  {add: func(a *model.MetaAdAdd) { a.Headline = "  " }, is: domain.ErrMetaAdAddInvalid, want: "the new ad must have non-empty"},
+		"long headline":   {add: func(a *model.MetaAdAdd) { a.Headline = strings.Repeat("x", 41) }, is: domain.ErrMetaAdAddInvalid, want: "the new ad headline is 41 characters"},
 		"no registration url": {row: func(_ *model.Campaign, b *model.CampaignBrief) {
 			b.URL, b.EventDetails = "", json.RawMessage(`{"eventName":"KubeCon EU"}`)
 		}, is: domain.ErrMetaAdAddInvalid, want: "registration URL"},

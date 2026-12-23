@@ -152,6 +152,10 @@ var objectiveParams = map[string]ObjectiveParams{
 	// for that pairing, which would create the campaign then fail at the ad set, orphaning a paid
 	// resource.
 	//
+	// A caller that names a conversion event and a pixel (#1134) gets a website leads campaign
+	// instead: websiteLeadObjectiveParams (website_leads.go) replaces this entry for that create. The
+	// TS contract has no such mapping.
+	//
 	// A caller that names an existing Instant Form (metaConfig.leadFormId, #550 gap 8)
 	// gets the real lead ad instead: leadFormObjectiveParams (lead_forms.go) replaces
 	// this entry for that create.
@@ -2830,7 +2834,8 @@ type CampaignInput struct {
 	// defaults to "traffic". "leads" runs an interim website-traffic campaign
 	// (OUTCOME_TRAFFIC optimizing for LINK_CLICKS to the registration URL); it does
 	// not build an on-Facebook instant lead form; with LeadFormID it attaches an
-	// existing one instead (OUTCOME_LEADS, #550 gap 8).
+	// existing one instead (OUTCOME_LEADS, #550 gap 8), and with ConversionEvent and
+	// PixelID it optimizes for that event on the website (OUTCOME_LEADS, #1134).
 	Objective  string
 	GeoTargets []string
 	// Budget is the budget amount in whole units of the ad ACCOUNT's currency.
@@ -2889,8 +2894,9 @@ type CampaignInput struct {
 	CallToAction string
 	// ConversionEvent is the promoted object's custom_event_type for the conversions objective
 	// (metaConfig.conversionEvent, #550): one of NormalizeConversionEvent's allow-list, empty meaning
-	// DefaultConversionEvent (PURCHASE, the only event before #550). Refused before any request on
-	// any other objective or when not in the list.
+	// DefaultConversionEvent (PURCHASE, the only event before #550). On the leads objective it makes
+	// the create a website leads campaign (website_leads.go, #1134), which needs PixelID and refuses
+	// LeadFormID. Refused before any request on any other objective or when not in the list.
 	ConversionEvent string
 	// CreativeEnrollment is the enroll status every creative sends for its Advantage+ creative
 	// features (#831, advantage_creative.go): "" sends nothing, so the ad account's defaults apply
@@ -2924,7 +2930,8 @@ type CampaignInput struct {
 	// gap 8), created in Ads Manager with the Page's lead terms already accepted; this service never
 	// creates a form or accepts terms. Only with the leads objective: the campaign is then
 	// OUTCOME_LEADS, the ad set a LEAD_GENERATION ad set with destination ON_AD, and every creative's
-	// button opens the form. Empty keeps leads' interim website-traffic mapping. The id shape is
+	// button opens the form. Empty keeps leads' interim website-traffic mapping, unless
+	// ConversionEvent is set. The id shape is
 	// checked before any request (NormalizeLeadForm) and the form is read before the first write
 	// (checkLeadForm).
 	LeadFormID string
@@ -3022,7 +3029,7 @@ type CampaignResult struct {
 	BidApplied bool
 	// ConversionEvent is the promoted object's custom_event_type on the ad set THIS run created
 	// (#550): the conversions objective's event (PURCHASE unless metaConfig.conversionEvent chose
-	// another), "" on any other objective. Like BidApplied it is set only when this run created the
+	// another) or a website leads campaign's (#1134), "" on any other create. Like BidApplied it is set only when this run created the
 	// ad set — a reused ad set keeps whatever event it was created with — so a reader of the
 	// persisted result (the conversions metrics read, gap 6) never filters on an event the live ad
 	// set does not optimize for. Set only on the successful result.
@@ -3326,7 +3333,14 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, err
 	}
-	if conversionEvent != "" && promotedObject != nil {
+	if err := CheckWebsiteLeads(objective, conversionEvent, in.PixelID, in.LeadFormID); err != nil {
+		return nil, err
+	}
+	// A conversion event turns the leads objective into a website leads campaign (#1134).
+	websiteLeads := IsWebsiteLeads(objective, conversionEvent)
+	if websiteLeads {
+		objParams, promotedObject = websiteLeadObjectiveParams, websiteLeadPromotedObject(in.PixelID, conversionEvent)
+	} else if conversionEvent != "" && promotedObject != nil {
 		promotedObject["custom_event_type"] = conversionEvent
 	}
 	audience, err := NormalizeAudienceTargeting(in.Targeting)
@@ -3797,6 +3811,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// An instant-form lead ad opens the form on the ad itself (#550, gap 8).
 	if in.LeadFormID != "" {
 		adSetBody["destination_type"] = DestinationOnAd
+	}
+	if websiteLeads {
+		adSetBody["destination_type"] = DestinationWebsite
 	}
 	// The awareness frequency cap (#550, gap 18), checked with the deterministic inputs above.
 	if in.FrequencyCap != nil {

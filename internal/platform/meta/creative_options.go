@@ -63,21 +63,26 @@ func NormalizeCallToAction(cta string) (string, error) {
 
 // NormalizeConversionEvent returns the custom_event_type to send for objective (trimmed and
 // lower-cased, empty meaning traffic, as CreateCampaign reads it): "" when the event is blank, else
-// the upper-cased event when it is in the allow-list and the objective is conversions. An event on
-// any other objective would be silently ignored — only conversions promotes a pixel — so it is
-// refused rather than dropped.
+// the upper-cased event when it is in the objective's allow-list: conversionEvents for conversions,
+// websiteLeadEvents for leads. An event on any other objective would be silently ignored, because no
+// other one promotes a pixel, so it is refused rather than dropped.
 func NormalizeConversionEvent(objective, event string) (string, error) {
 	v := strings.ToUpper(strings.TrimSpace(event))
 	if v == "" {
 		return "", nil
 	}
-	if obj := defaultObjective(strings.ToLower(strings.TrimSpace(objective))); obj != "conversions" {
-		return "", creativeOptionInvalid("conversionEvent", "applies only to the conversions objective (objective is %s); omit it", domain.CallerValue(obj))
+	allowed := conversionEvents
+	switch obj := defaultObjective(strings.ToLower(strings.TrimSpace(objective))); obj {
+	case "conversions":
+	case "leads":
+		allowed = websiteLeadEvents
+	default:
+		return "", creativeOptionInvalid("conversionEvent", "applies only to the conversions and leads objectives (objective is %s); omit it", domain.CallerValue(obj))
 	}
-	for _, e := range conversionEvents {
+	for _, e := range allowed {
 		if v == e {
 			return v, nil
 		}
 	}
-	return "", creativeOptionInvalid("conversionEvent", "%s is not one of %s", domain.CallerValue(event), strings.Join(conversionEvents, ", "))
+	return "", creativeOptionInvalid("conversionEvent", "%s is not one of %s", domain.CallerValue(event), strings.Join(allowed, ", "))
 }

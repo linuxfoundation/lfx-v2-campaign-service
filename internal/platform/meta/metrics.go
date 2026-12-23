@@ -129,8 +129,8 @@ type insightsResponse struct {
 	} `json:"data"`
 }
 
-// conversionActionTypes maps a conversions campaign's promoted-object custom_event_type (the
-// event recorded on the create result, CampaignResult.ConversionEvent) to the Insights
+// conversionActionTypes maps a conversions or website leads campaign's promoted-object
+// custom_event_type (the event recorded on the create result, CampaignResult.ConversionEvent) to the Insights
 // action_type that counts it, from Meta's Ads Action Stats reference
 // (developers.facebook.com/docs/marketing-api/reference/ads-action-stats, read 2026-11-07).
 // SUBSCRIBE has no offsite_conversion.fb_pixel_* entry there; the pixel/Conversions API subscribe
