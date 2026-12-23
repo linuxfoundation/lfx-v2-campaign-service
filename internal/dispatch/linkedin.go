@@ -1094,6 +1094,9 @@ type LinkedInDispatcher struct {
 	entityNames *targetingNameCache
 	// nameLookups shares one in-flight name lookup among concurrent audience reads (#887).
 	nameLookups singleflight.Group
+	// listLookups shares one in-flight list-facet read among concurrent cold reads (#1047,
+	// linkedin_lookups.go).
+	listLookups singleflight.Group
 }
 
 // NewLinkedInDispatcher builds the adapter from the connection repo + encryptor.

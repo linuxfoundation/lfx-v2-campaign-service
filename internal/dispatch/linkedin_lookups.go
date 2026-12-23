@@ -171,6 +171,52 @@ func (d *LinkedInDispatcher) SearchTargetingEntities(ctx context.Context, projec
 	return out, true, nil
 }
 
+// linkedInListEntitiesTimeout caps the one shared list read (fetchTargetingEntityList), as the
+// orchestrator's 10 s bound caps each caller.
+const linkedInListEntitiesTimeout = 10 * time.Second
+
+// fetchTargetingEntityList reads one facet's list from LinkedIn and caches it, shared by every
+// concurrent cold read of the same facet through the same connection (d.listLookups, keyed by
+// cache key and connection id, so one connection's failure never answers another's caller): a
+// restart or an expiry spends one adTargetingFacet call, not one per open picker. The shared call
+// runs on a context detached from any one caller's cancellation, under
+// linkedInListEntitiesTimeout; each caller waits no longer than its own context allows.
+func (d *LinkedInDispatcher) fetchTargetingEntityList(ctx context.Context, client *linkedin.Client, key, connID, facet string) ([]model.TargetingEntity, error) {
+	ch := d.listLookups.DoChan(key+"\x00"+connID, func() (any, error) {
+		lctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), linkedInListEntitiesTimeout)
+		defer cancel()
+		listed, dropped, err := client.ListTargetingEntities(lctx, facet)
+		if err != nil {
+			return nil, err
+		}
+		if dropped > 0 {
+			slog.WarnContext(lctx, "linkedin targeting list dropped entries a create would not accept, or past the cap",
+				"facet", facet, "dropped", dropped, "kept", len(listed))
+		}
+		rows := make([]model.TargetingEntity, 0, len(listed))
+		for _, r := range listed {
+			rows = append(rows, model.TargetingEntity{URN: r.URN, Name: r.Name})
+		}
+		// An empty list for a whole facet is a sign of trouble (a changed URN shape), not an
+		// answer: it is not cached, so the next read asks LinkedIn again.
+		if len(rows) > 0 {
+			d.entities.put(key, rows)
+		}
+		return rows, nil
+	})
+	select {
+	case r := <-ch:
+		if r.Err != nil {
+			return nil, r.Err
+		}
+		rows, _ := r.Val.([]model.TargetingEntity)
+		// Each caller filters its own copy: the shared slice is never handed out.
+		return slices.Clone(rows), nil
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+}
+
 // listTargetingEntities serves a list facet (#1047) from LinkedIn's adTargetingFacet finder, the
 // finder LinkedIn recommends for it. The whole list is cached per facet (one key each, so at most
 // four entries), and an optional query filters the cached list by name locally, case-insensitive,
@@ -193,23 +239,11 @@ func (d *LinkedInDispatcher) listTargetingEntities(ctx context.Context, projectI
 	rows, ok := d.entities.get(key)
 	if !ok {
 		client := d.cachedLinkedInClient(projectID, platform, res, creds, strings.TrimSpace(res.accountID))
-		listed, dropped, lerr := client.ListTargetingEntities(ctx, q.Facet)
+		listed, lerr := d.fetchTargetingEntityList(ctx, client, key, linkedinConnID(res), q.Facet)
 		if lerr != nil {
 			return nil, true, linkedInLookupError("list linkedin targeting entities", res, lerr)
 		}
-		if dropped > 0 {
-			slog.WarnContext(ctx, "linkedin targeting list dropped entries a create would not accept, or past the cap",
-				"facet", q.Facet, "dropped", dropped, "kept", len(listed))
-		}
-		rows = make([]model.TargetingEntity, 0, len(listed))
-		for _, r := range listed {
-			rows = append(rows, model.TargetingEntity{URN: r.URN, Name: r.Name})
-		}
-		// An empty list for a whole facet is a sign of trouble (a changed URN shape), not an
-		// answer: it is not cached, so the next read asks LinkedIn again.
-		if len(rows) > 0 {
-			d.entities.put(key, rows)
-		}
+		rows = listed
 		called = true
 	}
 	if filter == "" {

@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
@@ -169,5 +170,44 @@ func TestLinkedIn_ListTargetingEntities_EmptyNotCached(t *testing.T) {
 	}
 	if n := calls.Load(); n != 2 {
 		t.Errorf("%d requests, want 2: an empty list must not be cached", n)
+	}
+}
+
+// Overlapping cold reads of one facet share a single LinkedIn call.
+func TestLinkedIn_ListTargetingEntities_ConcurrentColdReadsShareOneCall(t *testing.T) {
+	release := make(chan struct{})
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		calls.Add(1)
+		<-release
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"elements":[{"urn":"urn:li:growthRate:(0,3)","name":"0-3%"}]}`))
+	}))
+	t.Cleanup(srv.Close)
+	d := NewLinkedInDispatcher(fakeConnReader{conn: activeLinkedInConn(goodLinkedInCreds)}, identityEncryptor{}, linkedin.WithBaseURL(srv.URL))
+	const n = 5
+	errs := make(chan error, n)
+	for range n {
+		go func() {
+			rows, _, err := d.SearchTargetingEntities(context.Background(), "cncf", model.ProviderLinkedInAds, model.TargetingEntityQuery{Facet: "growthRate"})
+			if err == nil && len(rows) != 1 {
+				err = errors.New("want one row")
+			}
+			errs <- err
+		}()
+	}
+	// Give every reader time to join the flight before LinkedIn answers.
+	for deadline := time.Now().Add(2 * time.Second); calls.Load() == 0 && time.Now().Before(deadline); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	time.Sleep(50 * time.Millisecond)
+	close(release)
+	for range n {
+		if err := <-errs; err != nil {
+			t.Errorf("read: %v", err)
+		}
+	}
+	if got := calls.Load(); got != 1 {
+		t.Errorf("%d LinkedIn calls for %d overlapping cold reads, want 1", got, n)
 	}
 }
