@@ -439,10 +439,11 @@ func (t *AdSetTargeting) Differs(other *AdSetTargeting) (bool, error) {
 // u names a location, the WHOLE resulting location list is checked: each region and city against
 // the country rules and for overlaps, and the EU countries for the ad set's DSA disclosures, which
 // this update cannot add. A broken rule is a domain.PreflightRefusal; any other error is a failed
-// read. Nothing is written.
-func (c *Client) CheckPlannedTargeting(ctx context.Context, accountID string, cur *AdSetTargeting, planned *PlannedTargeting, u TargetingUpdate) error {
+// read. noLookalikes refuses a lookalike audience, for a campaign in a special ad category (#1029).
+// Nothing is written.
+func (c *Client) CheckPlannedTargeting(ctx context.Context, accountID string, cur *AdSetTargeting, planned *PlannedTargeting, u TargetingUpdate, noLookalikes bool) error {
 	t := u.audience()
-	if err := c.checkCustomAudiences(ctx, accountID, t); err != nil {
+	if err := c.checkCustomAudiences(ctx, accountID, t, noLookalikes); err != nil {
 		return err
 	}
 	if err := c.checkInterests(ctx, t); err != nil {

@@ -85,6 +85,13 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	if err != nil {
 		return metaTargetingFailure(err)
 	}
+	// A campaign created in a special ad category keeps that category's targeting rules (#1029).
+	inCategory := metaInSpecialAdCategory(campaign)
+	if inCategory {
+		if err := checkMetaSpecialAdCategoryUpdate(req); err != nil {
+			return err
+		}
+	}
 
 	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, opMetaTargetingUpdate, "targeting", metaTargetingUnwritable)
 	if err != nil {
@@ -105,7 +112,7 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	if reason, cause := metaClosedStatus(target.settings, "targeting"); reason != "" {
 		return metaTargetingUnwritable(reason, cause)
 	}
-	if err := target.client.CheckPlannedTargeting(ctx, target.accountID, current, planned, req); err != nil {
+	if err := target.client.CheckPlannedTargeting(ctx, target.accountID, current, planned, req, inCategory); err != nil {
 		return metaTargetingFailure(err)
 	}
 

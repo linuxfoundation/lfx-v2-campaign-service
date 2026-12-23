@@ -252,8 +252,17 @@ type Service interface {
 	// one under Meta's 100 USD minimum, or one finer than the currency's minor
 	// unit, or one at or above Meta's remove-the-cap value 922337203685478 minor
 	// units, fails the job before anything is created. So is a
-	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
-	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
+	// metaConfig.specialAdCategories (#1029: HOUSING, EMPLOYMENT or
+	// FINANCIAL_PRODUCTS_SERVICES, sent as the campaign's special_ad_categories)
+	// or specialAdCategoryCountries (ISO alpha-2 codes, sent as
+	// special_ad_category_country; omitted, the targeted countries) with another
+	// value, countries without a category, a category beside targeting it does not
+	// allow (ages other than 18 to 65, one gender, interests, behaviors,
+	// workPositions, cities or advantageAudience true), or either sent while
+	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a
+	// targeted one, or a lookalike audience, fail the job before anything is
+	// created. So is a metaConfig.brandSafety (#835: contentFilterLevels, Meta's
+	// FACEBOOK_, AN_ or FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
 	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
 	// sent in the ad set's targeting, that breaks those rules or is sent while
 	// META_BRAND_SAFETY_ENABLED is not "true"; an excluded list id that is not a
@@ -845,19 +854,21 @@ type Service interface {
 	// setting, it is set to off, as at create. 400: a gate off, a member the rules
 	// refuse, a country Meta does not allow, no location left, overlapping
 	// locations, an EU location on an ad set without both DSA disclosures, an
-	// audience of another ad account, an id Meta no longer offers, or Meta's
-	// definite refusal. 409: the row does not record its ad account or an ad set
-	// (adopted), or records an ad set id that cannot address a Meta request;
-	// another ad account; the connection has no ad account selected or is not
-	// usable; the ad set gone or under another campaign; the campaign or ad set
-	// DELETED or ARCHIVED, or a status not reported; when interests, behaviors or
-	// work_positions are named, detailed targeting narrowed in Ads Manager; when
-	// countries, regions or cities are named, locations of a kind this service
-	// does not send; a targeting that cannot be read, or changed on Meta during
-	// the checks. 503: a read failed (nothing changed) or the write is unconfirmed
-	// (verify in Meta Ads Manager before retrying). A targeting the ad set already
-	// has is recorded without a write. On success the row's config snapshot
-	// records the members in metaConfig's keys (targeting and geoTargets).
+	// audience of another ad account, an id Meta no longer offers, on a campaign
+	// created in a special ad category (#1029) any location change or targeting
+	// the category does not allow, or Meta's definite refusal. 409: the row does
+	// not record its ad account or an ad set (adopted), or records an ad set id
+	// that cannot address a Meta request; another ad account; the connection has
+	// no ad account selected or is not usable; the ad set gone or under another
+	// campaign; the campaign or ad set DELETED or ARCHIVED, or a status not
+	// reported; when interests, behaviors or work_positions are named, detailed
+	// targeting narrowed in Ads Manager; when countries, regions or cities are
+	// named, locations of a kind this service does not send; a targeting that
+	// cannot be read, or changed on Meta during the checks. 503: a read failed
+	// (nothing changed) or the write is unconfirmed (verify in Meta Ads Manager
+	// before retrying). A targeting the ad set already has is recorded without a
+	// write. On success the row's config snapshot records the members in
+	// metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what

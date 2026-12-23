@@ -1013,6 +1013,13 @@ const (
 	// ad account. It names no account resource.
 	EnvMetaSpendCapEnabled = "META_SPEND_CAP_ENABLED"
 
+	// EnvMetaSpecialAdCategoriesEnabled opts a deployment IN to metaConfig.specialAdCategories and
+	// specialAdCategoryCountries (#1029): the campaign's special_ad_categories (housing, employment
+	// or financial) and special_ad_category_country. Same rules as EnvMetaFrequencyCapEnabled. It
+	// gates create only: a campaign already created in a category keeps its targeting rules in
+	// update-campaign-targeting whatever the flag says. It names no account resource.
+	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
+
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
 	// list-meta-publisher-block-lists picker read. Same rules as EnvMetaFrequencyCapEnabled. The

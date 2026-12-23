@@ -25,6 +25,7 @@ import (
 	"net/textproto"
 	"net/url"
 	"regexp"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -2920,6 +2921,13 @@ type CampaignInput struct {
 	// positive (CheckSpendCap), and before the first write when it is finer than the currency's
 	// minor unit or, on a USD account, under Meta's 100 USD minimum (spendCapMinorUnits).
 	SpendCap *float64
+	// SpecialAdCategories and SpecialAdCategoryCountries declare the campaign's special ad category
+	// (metaConfig.specialAdCategories and specialAdCategoryCountries, #1029), sent as
+	// special_ad_categories and special_ad_category_country. No category sends the empty list, as
+	// before. No countries declares the targeted ones. With a category, targeting Meta does not
+	// allow for it is refused before the first write (CheckSpecialAdCategoryTargeting).
+	SpecialAdCategories        []string
+	SpecialAdCategoryCountries []string
 	// BrandSafety is the ad set's brand_safety_content_filter_levels and
 	// excluded_publisher_list_ids (metaConfig.brandSafety, #835), sent in its targeting spec. Nil
 	// or empty sends nothing. Checked before any request (NormalizeBrandSafety).
@@ -3348,6 +3356,16 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := CheckSpendCap(in.SpendCap); err != nil {
 		return nil, err
 	}
+	// The special ad category and the targeting it allows (#1029), before any request.
+	adCategories, adCategoryCountries, err := NormalizeSpecialAdCategories(in.SpecialAdCategories, in.SpecialAdCategoryCountries)
+	if err != nil {
+		return nil, err
+	}
+	if len(adCategories) > 0 {
+		if err := CheckSpecialAdCategoryTargeting(audience); err != nil {
+			return nil, err
+		}
+	}
 	brandSafety, err := NormalizeBrandSafety(in.BrandSafety)
 	if err != nil {
 		return nil, err
@@ -3510,7 +3528,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// Every custom audience the targeting names is read here, after the account preflight and
 	// before anything is created: an id Meta would refuse at the ad set is refused now instead.
-	if err := c.checkCustomAudiences(ctx, accountID, audience); err != nil {
+	if err := c.checkCustomAudiences(ctx, accountID, audience, len(adCategories) > 0); err != nil {
 		return nil, err
 	}
 	// Every interest is validated the same way (#550, gap 7).
@@ -3540,6 +3558,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	nameGeo := geoCountries
 	if len(nameGeo) == 0 {
 		nameGeo = geoParents
+	}
+	if len(adCategories) > 0 {
+		if adCategoryCountries, err = specialAdCategoryCountries(adCategoryCountries, slices.Concat(geoCountries, geoParents)); err != nil {
+			return nil, err
+		}
 	}
 
 	// Resolve the currency offset used to convert the whole-currency-unit budget to
@@ -3720,6 +3743,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			}
 			steps = append(steps, "Spend cap matches the existing campaign's spend_cap")
 		}
+		// It keeps its special ad category the same way (#1029).
+		if len(adCategories) > 0 {
+			if err := c.checkReusedSpecialAdCategories(ctx, existingCampaignID, adCategories, adCategoryCountries); err != nil {
+				return nil, err
+			}
+			steps = append(steps, "Special ad categories match the existing campaign's")
+		}
 	} else {
 		var campaignResp createResponse
 		campaignBody := map[string]any{
@@ -3731,6 +3761,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 		if spendCapMinor > 0 {
 			campaignBody["spend_cap"] = spendCapMinor
+		}
+		if len(adCategories) > 0 {
+			campaignBody["special_ad_categories"] = adCategories
+			campaignBody["special_ad_category_country"] = adCategoryCountries
 		}
 		err = c.doCreate(ctx, "/"+accountID+"/campaigns", campaignBody, &campaignResp)
 		if err != nil {
