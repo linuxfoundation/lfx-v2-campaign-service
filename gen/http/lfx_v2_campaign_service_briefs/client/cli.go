@@ -6051,6 +6051,80 @@ func BuildGetCampaignRecommendationsPayload(lfxV2CampaignServiceBriefsGetCampaig
 	return v, nil
 }
 
+// BuildChangeGoogleRecommendationPayload builds the payload for the
+// lfx-v2-campaign-service-briefs change-google-recommendation endpoint from
+// CLI flags.
+func BuildChangeGoogleRecommendationPayload(lfxV2CampaignServiceBriefsChangeGoogleRecommendationBody *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationProjectID *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationBriefID *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationCampaignID *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationBearerToken *string) (*lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload, error) {
+	var err error
+	var body ChangeGoogleRecommendationRequestBody
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsChangeGoogleRecommendationBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"action\": \"dismiss\",\n      \"recommendation_resource_name\": \"customers/1234567890/recommendations/0123456789\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.RecommendationResourceName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", body.RecommendationResourceName, utf8.RuneCountInString(body.RecommendationResourceName), 1, true))
+		}
+		if utf8.RuneCountInString(body.RecommendationResourceName) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", body.RecommendationResourceName, utf8.RuneCountInString(body.RecommendationResourceName), 512, false))
+		}
+		if !(body.Action == "apply" || body.Action == "dismiss") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", body.Action, []any{"apply", "dismiss"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsChangeGoogleRecommendationProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsChangeGoogleRecommendationBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsChangeGoogleRecommendationCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsChangeGoogleRecommendationBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload{
+		RecommendationResourceName: body.RecommendationResourceName,
+		Action:                     body.Action,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetGoogleCampaignNegativesPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-google-campaign-negatives endpoint from
 // CLI flags.

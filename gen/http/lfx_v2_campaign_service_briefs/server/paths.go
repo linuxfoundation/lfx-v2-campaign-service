@@ -434,6 +434,11 @@ func GetCampaignRecommendationsLfxV2CampaignServiceBriefsPath(projectID string, 
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/recommendations", projectID, briefID, campaignID)
 }
 
+// ChangeGoogleRecommendationLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service change-google-recommendation HTTP endpoint.
+func ChangeGoogleRecommendationLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/recommendations/changes", projectID, briefID, campaignID)
+}
+
 // GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-campaign-negatives HTTP endpoint.
 func GetGoogleCampaignNegativesLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-negatives", projectID, briefID, campaignID)

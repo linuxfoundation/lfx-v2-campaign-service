@@ -2460,6 +2460,33 @@ type Service interface {
 	// outside 0..1, a row for another campaign or customer, a repeated
 	// recommendation, or an unusable figure).
 	GetCampaignRecommendations(context.Context, *GetCampaignRecommendationsPayload) (res *CampaignRecommendations, err error)
+	// APPLY or DISMISS one Google recommendation of a live Google Ads campaign
+	// this service created (#1098, C30 part 2). The recommendation is named by the
+	// resource name the recommendations read returns, read again and proved to be
+	// this campaign's. **Apply** is allowed for KEYWORD recommendations only, the
+	// one type whose change this service already makes (the keyword add): the
+	// keyword goes to the ad group Google names, which must be one this service
+	// created, under the keyword add's rules, with NO bid, so the ad group's
+	// bidding applies; it also needs GOOGLE_ADS_KEYWORD_ADD_ENABLED. Every other
+	// type is refused, including every type that changes a budget or a bid
+	// strategy. **Dismiss** is allowed for any type: it changes nothing that
+	// serves. One recommendations:apply or recommendations:dismiss call, sent
+	// once, then a read back (the keyword in the ad group, or the recommendation
+	// dismissed or gone). Nothing is persisted on the campaign row. **400** while
+	// GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED is not "true" (before Google is
+	// contacted), for a malformed resource name, a type that is not applied, a
+	// keyword the keyword add would refuse, or Google's definite refusal. **409**
+	// when the campaign is not provisioned, does not record its customer, belongs
+	// to another customer, was not created by this service, is REMOVED, is not
+	// Search (apply), or the recommendation is dismissed (apply), names an ad
+	// group this service did not create, or its keyword is already there; also
+	// while another write to the campaign is in progress (retry). **404** with no
+	// connection, when Google holds no such campaign, or no such recommendation
+	// for this campaign (including another campaign's). **500** for the LF system
+	// connection or credentials. **503** when the change is unconfirmed, including
+	// when the read after it does not show it: read the recommendations again
+	// before retrying.
+	ChangeGoogleRecommendation(context.Context, *ChangeGoogleRecommendationPayload) (res *GoogleRecommendationChange, err error)
 	// Read the negatives of a Google Ads campaign this service created (G29,
 	// #955): its campaign-level negative keyword criteria and the shared negative
 	// keyword lists attached to it, read live from GAQL and never persisted.
@@ -2529,7 +2556,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [88]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [89]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "add-google-ad-group", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -4658,6 +4685,24 @@ type CampaignUpdateInput struct {
 	Config any
 }
 
+// ChangeGoogleRecommendationPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service change-google-recommendation method.
+type ChangeGoogleRecommendationPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// customers/{customer}/recommendations/{id}, as the recommendations read
+	// returns it
+	RecommendationResourceName string
+	// apply or dismiss
+	Action string
+}
+
 // ChangeGoogleSharedNegativeListsPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service change-google-shared-negative-lists
 // method.
@@ -6374,6 +6419,38 @@ type GoogleNegativeKeywordRemovals struct {
 	Results []*GoogleNegativeKeywordRemovalResult
 	// How many results are APPLIED
 	RemovedCount int
+}
+
+// GoogleRecommendationChange is the result type of the
+// lfx-v2-campaign-service-briefs service change-google-recommendation method.
+type GoogleRecommendationChange struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// The recommendation acted on
+	ResourceName string
+	// Google's RecommendationType as read
+	Type string
+	// The action requested
+	Action string
+	// APPLIED: applied and the keyword read back in the ad group. DISMISSED:
+	// dismissed and read back. ALREADY_DISMISSED: Google already held it
+	// dismissed; nothing was sent.
+	Outcome string
+	// For APPLIED: the keyword added. ABSENT otherwise.
+	Keyword *GoogleRecommendationKeyword
+}
+
+type GoogleRecommendationKeyword struct {
+	// The keyword as read back in the ad group
+	Text string
+	// Exact, Phrase or Broad
+	MatchType string
+	// The ad group it was added to, one this service created for the campaign
+	AdGroupID string
+	// Google's criterion id of the keyword
+	CriterionID string
 }
 
 type GoogleSearchAdInput struct {

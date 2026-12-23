@@ -50,3 +50,45 @@ type RecommendationMetrics struct {
 	Conversions      *float64
 	ConversionsValue *float64
 }
+
+// Recommendation change actions (#1098, C30 part 2).
+const (
+	RecommendationActionApply   = "apply"
+	RecommendationActionDismiss = "dismiss"
+)
+
+// Recommendation change outcomes.
+const (
+	// RecommendationOutcomeApplied: the KEYWORD recommendation was applied and its keyword read
+	// back in the ad group.
+	RecommendationOutcomeApplied = "APPLIED"
+	// RecommendationOutcomeDismissed: the dismiss was sent and read back.
+	RecommendationOutcomeDismissed = "DISMISSED"
+	// RecommendationOutcomeAlreadyDismissed: a dismiss of a recommendation Google already holds
+	// dismissed; nothing was sent.
+	RecommendationOutcomeAlreadyDismissed = "ALREADY_DISMISSED"
+)
+
+// GoogleRecommendationChange is one apply or dismiss request.
+type GoogleRecommendationChange struct {
+	ResourceName string
+	Action       string
+}
+
+// GoogleRecommendationChangeResult is what the change did. Keyword is set for an applied KEYWORD
+// recommendation: the keyword as read back in the ad group, with Google's criterion id.
+type GoogleRecommendationChangeResult struct {
+	ResourceName string
+	Type         string
+	Action       string
+	Outcome      string
+	Keyword      *RecommendationKeyword
+}
+
+// RecommendationKeyword is an applied keyword. MatchType is Exact, Phrase or Broad.
+type RecommendationKeyword struct {
+	Text        string
+	MatchType   string
+	AdGroupID   string
+	CriterionID string
+}

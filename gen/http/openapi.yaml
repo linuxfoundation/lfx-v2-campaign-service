@@ -7787,6 +7787,108 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations/changes:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: change-google-recommendation lfx-v2-campaign-service-briefs
+            description: 'APPLY or DISMISS one Google recommendation of a live Google Ads campaign this service created (#1098, C30 part 2). The recommendation is named by the resource name the recommendations read returns, read again and proved to be this campaign''s. **Apply** is allowed for KEYWORD recommendations only, the one type whose change this service already makes (the keyword add): the keyword goes to the ad group Google names, which must be one this service created, under the keyword add''s rules, with NO bid, so the ad group''s bidding applies; it also needs GOOGLE_ADS_KEYWORD_ADD_ENABLED. Every other type is refused, including every type that changes a budget or a bid strategy. **Dismiss** is allowed for any type: it changes nothing that serves. One recommendations:apply or recommendations:dismiss call, sent once, then a read back (the keyword in the ad group, or the recommendation dismissed or gone). Nothing is persisted on the campaign row. **400** while GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED is not "true" (before Google is contacted), for a malformed resource name, a type that is not applied, a keyword the keyword add would refuse, or Google''s definite refusal. **409** when the campaign is not provisioned, does not record its customer, belongs to another customer, was not created by this service, is REMOVED, is not Search (apply), or the recommendation is dismissed (apply), names an ad group this service did not create, or its keyword is already there; also while another write to the campaign is in progress (retry). **404** with no connection, when Google holds no such campaign, or no such recommendation for this campaign (including another campaign''s). **500** for the LF system connection or credentials. **503** when the change is unconfirmed, including when the read after it does not show it: read the recommendations again before retrying.'
+            operationId: lfx-v2-campaign-service-briefs#change-google-recommendation
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  type: string
+                  format: uuid
+                - name: Change-Google-RecommendationRequestBody
+                  in: body
+                  required: true
+                  schema:
+                    $ref: '#/definitions/LfxV2CampaignServiceBriefsChangeGoogleRecommendationRequestBody'
+                    required:
+                        - recommendation_resource_name
+                        - action
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/GoogleRecommendationChange'
+                        required:
+                            - campaign_id
+                            - platform_campaign_id
+                            - resource_name
+                            - type
+                            - action
+                            - outcome
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "409":
+                    description: 'Conflict: Conflict'
+                    schema:
+                        $ref: '#/definitions/ConflictError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status:
         post:
             tags:
@@ -29915,6 +30017,97 @@ definitions:
             - campaign_id
             - results
             - removed_count
+    GoogleRecommendationChange:
+        title: GoogleRecommendationChange
+        type: object
+        properties:
+            action:
+                type: string
+                description: The action requested
+                example: apply
+                enum:
+                    - apply
+                    - dismiss
+            campaign_id:
+                type: string
+                description: This service's campaign id
+                example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            keyword:
+                $ref: '#/definitions/GoogleRecommendationKeyword'
+            outcome:
+                type: string
+                description: 'APPLIED: applied and the keyword read back in the ad group. DISMISSED: dismissed and read back. ALREADY_DISMISSED: Google already held it dismissed; nothing was sent.'
+                example: APPLIED
+                enum:
+                    - APPLIED
+                    - DISMISSED
+                    - ALREADY_DISMISSED
+            platform_campaign_id:
+                type: string
+                description: Google's campaign id
+                example: "21345678901"
+            resource_name:
+                type: string
+                description: The recommendation acted on
+                example: customers/1234567890/recommendations/0123456789
+            type:
+                type: string
+                description: Google's RecommendationType as read
+                example: KEYWORD
+        example:
+            action: apply
+            campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+            keyword:
+                ad_group_id: "176216228"
+                criterion_id: "4012345678"
+                match_type: Phrase
+                text: ebpf observability
+            outcome: APPLIED
+            platform_campaign_id: "21345678901"
+            resource_name: customers/1234567890/recommendations/0123456789
+            type: KEYWORD
+        required:
+            - campaign_id
+            - platform_campaign_id
+            - resource_name
+            - type
+            - action
+            - outcome
+    GoogleRecommendationKeyword:
+        title: GoogleRecommendationKeyword
+        type: object
+        properties:
+            ad_group_id:
+                type: string
+                description: The ad group it was added to, one this service created for the campaign
+                example: "176216228"
+                pattern: ^[1-9][0-9]{0,18}$
+            criterion_id:
+                type: string
+                description: Google's criterion id of the keyword
+                example: "4012345678"
+            match_type:
+                type: string
+                description: Exact, Phrase or Broad
+                example: Phrase
+                enum:
+                    - Exact
+                    - Phrase
+                    - Broad
+            text:
+                type: string
+                description: The keyword as read back in the ad group
+                example: ebpf observability
+        example:
+            ad_group_id: "176216228"
+            criterion_id: "4012345678"
+            match_type: Phrase
+            text: ebpf observability
+        required:
+            - text
+            - match_type
+            - ad_group_id
+            - criterion_id
     GoogleSearchAdInput:
         title: GoogleSearchAdInput
         type: object
@@ -33067,6 +33260,29 @@ definitions:
             config_version: 6665168694968495683
         required:
             - config_version
+    LfxV2CampaignServiceBriefsChangeGoogleRecommendationRequestBody:
+        title: LfxV2CampaignServiceBriefsChangeGoogleRecommendationRequestBody
+        type: object
+        properties:
+            action:
+                type: string
+                description: apply or dismiss
+                example: dismiss
+                enum:
+                    - apply
+                    - dismiss
+            recommendation_resource_name:
+                type: string
+                description: customers/{customer}/recommendations/{id}, as the recommendations read returns it
+                example: customers/1234567890/recommendations/0123456789
+                minLength: 1
+                maxLength: 512
+        example:
+            action: dismiss
+            recommendation_resource_name: customers/1234567890/recommendations/0123456789
+        required:
+            - recommendation_resource_name
+            - action
     LfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsRequestBody:
         title: LfxV2CampaignServiceBriefsChangeGoogleSharedNegativeListsRequestBody
         type: object
