@@ -2459,6 +2459,14 @@ type GetCampaignSearchTermsResponseBody struct {
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
 	// When Google was read (RFC 3339, UTC)
 	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// The Google view read: search_term_view (one row per ad group and term), or
+	// campaign_search_term_view for a Performance Max campaign (one row per term;
+	// search_term_view holds no Performance Max data).
+	Source *string `form:"source,omitempty" json:"source,omitempty" xml:"source,omitempty"`
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. Empty for search_term_view; [ad_group_id, status,
+	// added, excluded] for campaign_search_term_view.
+	MissingFields []string `form:"missing_fields,omitempty" json:"missing_fields,omitempty" xml:"missing_fields,omitempty"`
 	// The campaign's search terms with activity in the window, by impressions
 	// descending; at most 200. Google does not report every query (it withholds
 	// low-volume ones), so these need not add up to the campaign's totals. Empty
@@ -9631,21 +9639,25 @@ type LinkedinEngagementResponseBody struct {
 // SearchTermRowResponseBody is used to define fields on response body types.
 type SearchTermRowResponseBody struct {
 	// The query a person searched that triggered the campaign's ad
-	// (search_term_view.search_term), as Google reported it.
+	// (search_term_view.search_term, or campaign_search_term_view.search_term for
+	// Performance Max), as Google reported it.
 	SearchTerm *string `form:"search_term,omitempty" json:"search_term,omitempty" xml:"search_term,omitempty"`
 	// Google's id of the ad group the term triggered an ad in. A term that
-	// triggered ads in two ad groups is two rows.
+	// triggered ads in two ad groups is two rows. ABSENT on Performance Max rows,
+	// which Google reports per campaign (named in the envelope's `missing_fields`).
 	AdGroupID *string `form:"ad_group_id,omitempty" json:"ad_group_id,omitempty" xml:"ad_group_id,omitempty"`
 	// Google's targeting status of the term (search_term_view.status): ADDED
 	// (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED
 	// (both), NONE (neither). UNKNOWN when Google returned no status or one
-	// outside this list.
+	// outside this list. ABSENT on Performance Max rows: campaign_search_term_view
+	// reports no status (named in `missing_fields`).
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 	// True when the term is already a targeted keyword (status ADDED or
-	// ADDED_EXCLUDED).
+	// ADDED_EXCLUDED). ABSENT when `status` is.
 	Added *bool `form:"added,omitempty" json:"added,omitempty" xml:"added,omitempty"`
 	// True when the term already matches a negative keyword (status EXCLUDED or
-	// ADDED_EXCLUDED); adding it as a negative again changes nothing.
+	// ADDED_EXCLUDED); adding it as a negative again changes nothing. ABSENT when
+	// `status` is.
 	Excluded *bool `form:"excluded,omitempty" json:"excluded,omitempty" xml:"excluded,omitempty"`
 	// Impressions over the window
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
@@ -18412,7 +18424,12 @@ func NewGetCampaignSearchTermsCampaignSearchTermsOK(body *GetCampaignSearchTerms
 		WindowEnd:          *body.WindowEnd,
 		Currency:           body.Currency,
 		ReadAt:             *body.ReadAt,
+		Source:             *body.Source,
 		Truncated:          *body.Truncated,
+	}
+	v.MissingFields = make([]string, len(body.MissingFields))
+	for i, val := range body.MissingFields {
+		v.MissingFields[i] = val
 	}
 	v.Terms = make([]*lfxv2campaignservicebriefs.SearchTermRow, len(body.Terms))
 	for i, val := range body.Terms {
@@ -21666,6 +21683,12 @@ func ValidateGetCampaignSearchTermsResponseBody(body *GetCampaignSearchTermsResp
 	if body.ReadAt == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
 	}
+	if body.Source == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("source", "body"))
+	}
+	if body.MissingFields == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("missing_fields", "body"))
+	}
 	if body.Terms == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("terms", "body"))
 	}
@@ -21688,6 +21711,11 @@ func ValidateGetCampaignSearchTermsResponseBody(body *GetCampaignSearchTermsResp
 	}
 	if body.ReadAt != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	if body.Source != nil {
+		if !(*body.Source == "search_term_view" || *body.Source == "campaign_search_term_view") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.source", *body.Source, []any{"search_term_view", "campaign_search_term_view"}))
+		}
 	}
 	for _, e := range body.Terms {
 		if e != nil {
@@ -31112,18 +31140,6 @@ func ValidateSearchTermRowResponseBody(body *SearchTermRowResponseBody) (err err
 	if body.SearchTerm == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("search_term", "body"))
 	}
-	if body.AdGroupID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", "body"))
-	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
-	}
-	if body.Added == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("added", "body"))
-	}
-	if body.Excluded == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("excluded", "body"))
-	}
 	if body.Impressions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", "body"))
 	}
@@ -31152,18 +31168,6 @@ func ValidateSearchTermRowResponseBody(body *SearchTermRowResponseBody) (err err
 func validateSearchTermRowResponseBody(body *SearchTermRowResponseBody, path string) (err error) {
 	if body.SearchTerm == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("search_term", path))
-	}
-	if body.AdGroupID == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("ad_group_id", path))
-	}
-	if body.Status == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("status", path))
-	}
-	if body.Added == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("added", path))
-	}
-	if body.Excluded == nil {
-		err = goa.MergeErrors(err, goa.MissingFieldError("excluded", path))
 	}
 	if body.Impressions == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", path))

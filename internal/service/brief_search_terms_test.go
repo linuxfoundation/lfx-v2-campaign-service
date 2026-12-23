@@ -54,6 +54,7 @@ func TestGetCampaignSearchTerms_RendersTheWireBody(t *testing.T) {
 		CampaignID: "c1", PlatformCampaignID: "777", Platform: model.ProviderGoogleAds, Days: 30,
 		WindowStart: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), WindowEnd: time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
 		Currency: "USD", ReadAt: time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC), Truncated: true,
+		Source: "search_term_view", MissingFields: []string{},
 		Terms: []model.SearchTerm{
 			{SearchTerm: "kubecon tickets", AdGroupID: "11", Status: "EXCLUDED", Excluded: true, Impressions: 40, Clicks: 3, CostMicros: 4500000, Conversions: 0.5},
 		},
@@ -65,7 +66,7 @@ func TestGetCampaignSearchTerms_RendersTheWireBody(t *testing.T) {
 	body, _ := json.Marshal(briefsserver.NewGetCampaignSearchTermsResponseBody(res))
 	want := `{"campaign_id":"c1","platform_campaign_id":"777","platform":"google-ads","days":30,` +
 		`"window_start":"2026-11-20","window_end":"2026-12-19","currency":"USD","read_at":"2026-12-19T10:00:00Z",` +
-		`"terms":[{"search_term":"kubecon tickets","ad_group_id":"11","status":"EXCLUDED","added":false,"excluded":true,` +
+		`"source":"search_term_view","missing_fields":[],"terms":[{"search_term":"kubecon tickets","ad_group_id":"11","status":"EXCLUDED","added":false,"excluded":true,` +
 		`"impressions":40,"clicks":3,"cost_micros":4500000,"conversions":0.5}],"truncated":true}`
 	if string(body) != want {
 		t.Errorf("wire body = %s\nwant        %s", body, want)
@@ -79,6 +80,30 @@ func TestGetCampaignSearchTerms_RendersTheWireBody(t *testing.T) {
 	body, _ = json.Marshal(briefsserver.NewGetCampaignSearchTermsResponseBody(res))
 	if got := string(body); !contains(got, `"terms":[]`) || contains(got, `"currency"`) {
 		t.Errorf("empty body = %s, want terms [] and no currency key", got)
+	}
+}
+
+// #1022: a Performance Max read names its view and the fields it lacks, and its rows carry no
+// ad_group_id, status, added or excluded key at all — never "", UNKNOWN or false.
+func TestGetCampaignSearchTerms_PMaxRowsOmitWhatTheViewDoesNotReport(t *testing.T) {
+	d := &searchTermsDispatcher{read: &model.CampaignSearchTerms{
+		CampaignID: "c1", PlatformCampaignID: "777", Platform: model.ProviderGoogleAds, Days: 30,
+		WindowStart: time.Date(2026, 11, 20, 0, 0, 0, 0, time.UTC), WindowEnd: time.Date(2026, 12, 19, 0, 0, 0, 0, time.UTC),
+		Currency: "USD", ReadAt: time.Date(2026, 12, 19, 10, 0, 0, 0, time.UTC),
+		Source: "campaign_search_term_view", MissingFields: []string{"ad_group_id", "status", "added", "excluded"},
+		Terms: []model.SearchTerm{{SearchTerm: "kubecon tickets", Impressions: 40, Clicks: 3, CostMicros: 4500000, Conversions: 0.5}},
+	}}
+	res, err := keywordActionService(t, model.ProviderGoogleAds, d).GetCampaignSearchTerms(context.Background(), searchTermsPayload(30))
+	if err != nil {
+		t.Fatalf("GetCampaignSearchTerms: %v", err)
+	}
+	body, _ := json.Marshal(briefsserver.NewGetCampaignSearchTermsResponseBody(res))
+	want := `{"campaign_id":"c1","platform_campaign_id":"777","platform":"google-ads","days":30,` +
+		`"window_start":"2026-11-20","window_end":"2026-12-19","currency":"USD","read_at":"2026-12-19T10:00:00Z",` +
+		`"source":"campaign_search_term_view","missing_fields":["ad_group_id","status","added","excluded"],` +
+		`"terms":[{"search_term":"kubecon tickets","impressions":40,"clicks":3,"cost_micros":4500000,"conversions":0.5}],"truncated":false}`
+	if string(body) != want {
+		t.Errorf("wire body = %s\nwant        %s", body, want)
 	}
 }
 

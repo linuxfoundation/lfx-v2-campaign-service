@@ -1715,20 +1715,23 @@ type Service interface {
 	// clicks, cost and conversions, over the same trailing `days` window as the
 	// account monitor (UTC days, today included). One GAQL search_term_view query
 	// filtered on the campaign's Google id, after a check that Google still holds
-	// the campaign ENABLED or PAUSED. Every returned row must name this campaign,
-	// because the Google Ads customer is shared across foundations. A pure read:
-	// nothing is persisted and nothing but the read is sent to Google, so there is
-	// no feature flag. To stop the campaign serving on a term, add it with
-	// add-negative-keywords. Google Ads only: a campaign on any other platform is
-	// **400**. **409** when the campaign is not provisioned, does not record the
-	// customer it was created under (re-dispatch), belongs to a different customer
-	// than the project's connection, or the connection has no ad account selected
-	// or is not usable. **404** with no connection, or when Google holds no
-	// ENABLED or PAUSED campaign with this id. **500** when the LF system
-	// connection is missing or unusable or credentials cannot be decrypted.
+	// the campaign ENABLED or PAUSED. A Performance Max campaign is read from
+	// campaign_search_term_view instead (#1022): its rows have no ad group and no
+	// status, which `missing_fields` names. Every returned row must name this
+	// campaign, because the Google Ads customer is shared across foundations. A
+	// pure read: nothing is persisted and nothing but the read is sent to Google,
+	// so there is no feature flag. To stop the campaign serving on a term, add it
+	// with add-negative-keywords. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, does not
+	// record the customer it was created under (re-dispatch), belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF
+	// system connection is missing or unusable or credentials cannot be decrypted.
 	// **503** when Google could not be read or its answer could not be trusted (a
-	// row for another campaign, a row missing its term or a canonical ad group id,
-	// the same term twice in one ad group, or an unreadable or negative metric).
+	// campaign with no channel type, a row for another campaign, a row missing its
+	// term or a canonical ad group id, the same term twice in one ad group or
+	// twice in a Performance Max campaign, or an unreadable or negative metric).
 	GetCampaignSearchTerms(context.Context, *GetCampaignSearchTermsPayload) (res *CampaignSearchTerms, err error)
 	// Read a LinkedIn campaign's conversions PER CONVERSION RULE (#938):
 	// conversions, post-click and post-view conversions and conversion value for
@@ -3581,6 +3584,14 @@ type CampaignSearchTerms struct {
 	Currency *string
 	// When Google was read (RFC 3339, UTC)
 	ReadAt string
+	// The Google view read: search_term_view (one row per ad group and term), or
+	// campaign_search_term_view for a Performance Max campaign (one row per term;
+	// search_term_view holds no Performance Max data).
+	Source string
+	// Row fields `source` does not report, so they are absent from every row
+	// rather than zero or false. Empty for search_term_view; [ad_group_id, status,
+	// added, excluded] for campaign_search_term_view.
+	MissingFields []string
 	// The campaign's search terms with activity in the window, by impressions
 	// descending; at most 200. Google does not report every query (it withholds
 	// low-volume ones), so these need not add up to the campaign's totals. Empty
@@ -6135,22 +6146,26 @@ type ReusedCampaign struct {
 
 type SearchTermRow struct {
 	// The query a person searched that triggered the campaign's ad
-	// (search_term_view.search_term), as Google reported it.
+	// (search_term_view.search_term, or campaign_search_term_view.search_term for
+	// Performance Max), as Google reported it.
 	SearchTerm string
 	// Google's id of the ad group the term triggered an ad in. A term that
-	// triggered ads in two ad groups is two rows.
-	AdGroupID string
+	// triggered ads in two ad groups is two rows. ABSENT on Performance Max rows,
+	// which Google reports per campaign (named in the envelope's `missing_fields`).
+	AdGroupID *string
 	// Google's targeting status of the term (search_term_view.status): ADDED
 	// (already a keyword), EXCLUDED (matches a negative keyword), ADDED_EXCLUDED
 	// (both), NONE (neither). UNKNOWN when Google returned no status or one
-	// outside this list.
-	Status string
+	// outside this list. ABSENT on Performance Max rows: campaign_search_term_view
+	// reports no status (named in `missing_fields`).
+	Status *string
 	// True when the term is already a targeted keyword (status ADDED or
-	// ADDED_EXCLUDED).
-	Added bool
+	// ADDED_EXCLUDED). ABSENT when `status` is.
+	Added *bool
 	// True when the term already matches a negative keyword (status EXCLUDED or
-	// ADDED_EXCLUDED); adding it as a negative again changes nothing.
-	Excluded bool
+	// ADDED_EXCLUDED); adding it as a negative again changes nothing. ABSENT when
+	// `status` is.
+	Excluded *bool
 	// Impressions over the window
 	Impressions int64
 	// Clicks over the window

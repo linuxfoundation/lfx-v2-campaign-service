@@ -20,12 +20,28 @@ from the briefs service in `design/brief.go`); service in
 
 Two read-only GAQL searches under the customer the campaign recorded:
 
-1. `SELECT campaign.id FROM campaign WHERE campaign.id IN (<id>) AND campaign.status IN ('ENABLED', 'PAUSED')`.
-   No row is `ErrPlatformCampaignAbsent` (404), as on the Ad Strength read.
+1. `SELECT campaign.id, campaign.advertising_channel_type FROM campaign WHERE campaign.id IN (<id>) AND campaign.status IN ('ENABLED', 'PAUSED')`.
+   No row is `ErrPlatformCampaignAbsent` (404), as on the Ad Strength read. A row with no channel
+   type is 503: the channel type picks the view.
 2. `SELECT campaign.id, ad_group.id, customer.currency_code, search_term_view.search_term,
    search_term_view.status, metrics.impressions, metrics.clicks, metrics.cost_micros,
    metrics.conversions FROM search_term_view WHERE segments.date BETWEEN '<start>' AND '<end>' AND
    campaign.id IN (<id>) ORDER BY metrics.impressions DESC LIMIT 201`.
+   For a `PERFORMANCE_MAX` campaign (#1022) the second query is instead
+   `SELECT campaign.id, customer.currency_code, campaign_search_term_view.search_term,
+   metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions FROM
+   campaign_search_term_view WHERE ...` with the same filter, order and limit.
+
+## Performance Max (#1022)
+
+`search_term_view` aggregates by ad group and holds no Performance Max data, so a PMax campaign
+always read empty before #1022. `campaign_search_term_view` (v26) is campaign-level and covers
+Search and PMax, with the same four metrics. It has no ad group and no status attribute, so a PMax
+row omits `ad_group_id`, `status`, `added` and `excluded`, and the envelope names them in
+`missing_fields` (empty for `search_term_view`); `source` names the view. The query selects no
+keyword segment: Google documents that any keyword segment on this view drops every PMax row. One
+row per term, so a repeated term is 503. Search, Display and Demand Gen keep the
+`search_term_view` query unchanged. The live read on v26 is still to be probed (see #1022).
 
 - **Window:** the account monitor's: the trailing `days` UTC days ending today
   (`Client.MonitorWindow`), `days` 7..90, default 30.
