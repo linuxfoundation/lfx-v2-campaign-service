@@ -4598,6 +4598,15 @@ no longer drops a campaign whose name merely begins with those two letters. The
 low-CTR pair is now the named `googleLowCtrPct`/`googleMinImpressions` rather than
 inline literals — same values, same behaviour.
 
+**Campaign flight (#932).** `readFlightDates`, an attribute-only enrichment query beside
+`readPrimaryStatus`, reads `campaign.start_date_time` and `campaign.end_date_time` (the v23+
+names; `start_date`/`end_date` are rejected) for the read's campaigns, and each
+`AccountCampaignRow` carries them as `StartDate`/`EndDate`, the account-local YYYY-MM-DD day
+(`monitorCalendarDay`). It is fail-soft: a refused query leaves the dates absent and the read
+succeeds. Either is `""` when Google sent none (an open-ended campaign has no end)
+or a value that is not a `yyyy-MM-dd HH:mm:ss` date-time. The dispatcher puts them on the
+monitor row's `start_date`/`end_date`, and `EvaluateGoogleMonitor` paces from them (#789).
+
 **Scoped read (#744).** `ListAccountCampaignsIn(ctx, customerID, days, campaignIDs)` is the
 same read for the given campaign ids only, behind `GoogleAdsDispatcher.ReadAccountMonitorIn`
 (`service.ScopedAccountMonitorReader`), which a project-scoped monitor uses. It drops

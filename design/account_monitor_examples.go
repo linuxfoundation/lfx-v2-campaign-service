@@ -150,7 +150,8 @@ var (
 	twitterAccountMonitorBody   = accountMonitorBodyType("twitter-ads-account-monitor", "X Ads", "18ce54d4x5t", true, accountMonitorExampleCurrency)
 )
 
-// Google Ads: daily budgets paced as budget_day*days, no flight dates, campaign_url set.
+// Google Ads: daily budgets paced as budget_day times the window's days the campaign ran (#789);
+// these rows report no flight, so the whole window. campaign_url set.
 // 1890/(150*30) = 42% (underspending); 4200/(200*30) = 70% (normal).
 func googleAccountMonitorExample() map[string]any {
 	return accountMonitorExample("8666746580", []map[string]any{
