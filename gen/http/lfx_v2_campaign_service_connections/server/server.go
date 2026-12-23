@@ -95,6 +95,7 @@ type Server struct {
 	GetLinkedinAdsCreateAccount             http.Handler
 	SearchLinkedinAdsTargetingEntities      http.Handler
 	ForecastLinkedinAdsAudience             http.Handler
+	EstimateMetaAdsAudience                 http.Handler
 	CreateLinkedinAdsLeadForm               http.Handler
 	CreateLinkedinAdsConversionRule         http.Handler
 	GetMicrosoftAdsKeywords                 http.Handler
@@ -228,6 +229,7 @@ func New(
 			{"GetLinkedinAdsCreateAccount", "GET", "/projects/{project_id}/linkedin-ads/create-account"},
 			{"SearchLinkedinAdsTargetingEntities", "GET", "/projects/{project_id}/linkedin-ads/targeting-entities"},
 			{"ForecastLinkedinAdsAudience", "POST", "/projects/{project_id}/linkedin-ads/audience-forecast"},
+			{"EstimateMetaAdsAudience", "POST", "/projects/{project_id}/meta-ads/audience-estimate"},
 			{"CreateLinkedinAdsLeadForm", "POST", "/projects/{project_id}/linkedin-ads/lead-form-drafts"},
 			{"CreateLinkedinAdsConversionRule", "POST", "/projects/{project_id}/linkedin-ads/conversion-rules"},
 			{"GetMicrosoftAdsKeywords", "GET", "/projects/{project_id}/microsoft-ads/keywords"},
@@ -332,6 +334,7 @@ func New(
 		GetLinkedinAdsCreateAccount:             NewGetLinkedinAdsCreateAccountHandler(e.GetLinkedinAdsCreateAccount, mux, decoder, encoder, errhandler, formatter),
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesHandler(e.SearchLinkedinAdsTargetingEntities, mux, decoder, encoder, errhandler, formatter),
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceHandler(e.ForecastLinkedinAdsAudience, mux, decoder, encoder, errhandler, formatter),
+		EstimateMetaAdsAudience:                 NewEstimateMetaAdsAudienceHandler(e.EstimateMetaAdsAudience, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormHandler(e.CreateLinkedinAdsLeadForm, mux, decoder, encoder, errhandler, formatter),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleHandler(e.CreateLinkedinAdsConversionRule, mux, decoder, encoder, errhandler, formatter),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsHandler(e.GetMicrosoftAdsKeywords, mux, decoder, encoder, errhandler, formatter),
@@ -443,6 +446,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetLinkedinAdsCreateAccount = m(s.GetLinkedinAdsCreateAccount)
 	s.SearchLinkedinAdsTargetingEntities = m(s.SearchLinkedinAdsTargetingEntities)
 	s.ForecastLinkedinAdsAudience = m(s.ForecastLinkedinAdsAudience)
+	s.EstimateMetaAdsAudience = m(s.EstimateMetaAdsAudience)
 	s.CreateLinkedinAdsLeadForm = m(s.CreateLinkedinAdsLeadForm)
 	s.CreateLinkedinAdsConversionRule = m(s.CreateLinkedinAdsConversionRule)
 	s.GetMicrosoftAdsKeywords = m(s.GetMicrosoftAdsKeywords)
@@ -554,6 +558,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetLinkedinAdsCreateAccountHandler(mux, h.GetLinkedinAdsCreateAccount)
 	MountSearchLinkedinAdsTargetingEntitiesHandler(mux, h.SearchLinkedinAdsTargetingEntities)
 	MountForecastLinkedinAdsAudienceHandler(mux, h.ForecastLinkedinAdsAudience)
+	MountEstimateMetaAdsAudienceHandler(mux, h.EstimateMetaAdsAudience)
 	MountCreateLinkedinAdsLeadFormHandler(mux, h.CreateLinkedinAdsLeadForm)
 	MountCreateLinkedinAdsConversionRuleHandler(mux, h.CreateLinkedinAdsConversionRule)
 	MountGetMicrosoftAdsKeywordsHandler(mux, h.GetMicrosoftAdsKeywords)
@@ -4660,6 +4665,61 @@ func NewForecastLinkedinAdsAudienceHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "forecast-linkedin-ads-audience")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountEstimateMetaAdsAudienceHandler configures the mux to serve the
+// "lfx-v2-campaign-service-connections" service "estimate-meta-ads-audience"
+// endpoint.
+func MountEstimateMetaAdsAudienceHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/meta-ads/audience-estimate", f)
+}
+
+// NewEstimateMetaAdsAudienceHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-connections" service
+// "estimate-meta-ads-audience" endpoint.
+func NewEstimateMetaAdsAudienceHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeEstimateMetaAdsAudienceRequest(mux, decoder)
+		encodeResponse = EncodeEstimateMetaAdsAudienceResponse(encoder)
+		encodeError    = EncodeEstimateMetaAdsAudienceError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "estimate-meta-ads-audience")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-connections")
 		payload, err := decodeRequest(r)
 		if err != nil {

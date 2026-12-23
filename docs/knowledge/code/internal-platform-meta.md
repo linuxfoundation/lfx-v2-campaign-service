@@ -1135,6 +1135,28 @@ snapshot, which `update-campaign` can replace; it also covers one set in Ads Man
 fractional amount, or a currency outside the map is an error. This service never writes the limit: the
 ad account is shared by every foundation.
 
+## Audience estimate (`audience_estimate.go`, `ad_set_targeting.go`, #1128)
+
+`Client.EstimateAudience` backs `POST /projects/{project_id}/meta-ads/audience-estimate`: the create's
+validation reads, then one `GET /act_<id>/delivery_estimate` with `targeting_spec`, `optimization_goal`,
+`promoted_object` and `fields=estimate_mau_lower_bound,estimate_mau_upper_bound,estimate_ready`.
+`CreateCampaign` and the estimate share `resolveGeoCountries`, `checkTargetingReads` and
+`adSetTargeting`, moved out of `CreateCampaign` unchanged. `PrepareAudienceEstimate` repeats only the
+create's choice of goal and promoted object; `TestEstimateAudience_AsksForWhatTheCreateSends` runs both
+and compares the reads, the targeting, the goal and the promoted object.
+
+`decodeAudienceEstimate` gives a size only for a ready estimate with two ordered, non-negative bounds.
+`estimate_ready` false is `not_ready`. Both bounds `-1`, or both `0`, is `unavailable`. A missing
+`estimate_ready` or bound, a negative or inverted range, or any count of rows but one is an error. The EU
+DSA disclosures are not asked for. The message of a failed estimate
+request never carries the query string (`scrubAudienceEstimateError`), because the query is the whole
+targeting.
+
+Not `/reachestimate`: its page requires `countries`, which a create may leave out, and it takes no
+optimization goal. Not verified live: the field names (documented on the ad set's own estimate and in
+Meta's SDK, not on the ad account edge's page), what `-1` and `0` mean on this edge, and how long a
+targeting Meta takes in a GET.
+
 ## Advantage+ placements (`automatic_placements.go`, #1037)
 
 `Placement.Automatic` (the dispatcher sets it from `metaConfig.advantagePlacements`) makes

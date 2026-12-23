@@ -243,6 +243,11 @@ anything is created), with the same rules as `META_LOCALE_TARGETING_ENABLED`.
 `metaConfig.targeting.narrow` (groups of interests, behaviors and work positions a person must also
 match). Each list in a group also needs the flag of the top-level list of that name.
 
+`META_AUDIENCE_ESTIMATE_ENABLED` defaults to `"false"` (#1128) and gates the Meta audience estimate
+(`POST .../meta-ads/audience-estimate`): the create's checks and validation reads, then one read-only
+`delivery_estimate` call. Off, the endpoint answers 400 before any credential is resolved. Only exactly
+`"true"` enables it, and each targeting option in the request also needs its own create flag.
+
 `META_REGION_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.regions` and `targeting.cities` (Meta geo-location keys added to the country
 targeting, each looked up and its parent country checked before anything is created), with the same

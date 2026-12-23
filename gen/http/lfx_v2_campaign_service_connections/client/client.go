@@ -318,6 +318,10 @@ type Client struct {
 	// the forecast-linkedin-ads-audience endpoint.
 	ForecastLinkedinAdsAudienceDoer goahttp.Doer
 
+	// EstimateMetaAdsAudience Doer is the HTTP client used to make requests to the
+	// estimate-meta-ads-audience endpoint.
+	EstimateMetaAdsAudienceDoer goahttp.Doer
+
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
 	CreateLinkedinAdsLeadFormDoer goahttp.Doer
@@ -526,6 +530,7 @@ func NewClient(
 		GetLinkedinAdsCreateAccountDoer:             doer,
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
 		ForecastLinkedinAdsAudienceDoer:             doer,
+		EstimateMetaAdsAudienceDoer:                 doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -2383,6 +2388,31 @@ func (c *Client) ForecastLinkedinAdsAudience() goa.Endpoint {
 		resp, err := c.ForecastLinkedinAdsAudienceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// EstimateMetaAdsAudience returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// server.
+func (c *Client) EstimateMetaAdsAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeEstimateMetaAdsAudienceRequest(c.encoder)
+		decodeResponse = DecodeEstimateMetaAdsAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildEstimateMetaAdsAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.EstimateMetaAdsAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
 		}
 		return decodeResponse(resp)
 	}

@@ -3273,6 +3273,17 @@ non-empty `bid_pricing.ad_account_id` joins the segment inputs in `requireMarket
 (`linkedInBidPricingQuery`) and the answer goes out as `bid_pricing`, each amount absent when
 LinkedIn left it out (`linkedInAdsMoney`).
 
+## Meta audience estimate (`meta_audience_estimate.go`, #1128)
+
+`EstimateMetaAdsAudience` serves `POST .../meta-ads/audience-estimate` through the
+`MetaAudienceEstimator` dispatcher capability (`ReadMetaAudienceEstimate`, 30 s, recorded as
+`estimate_meta_audience` only when Meta was reached; a refusal after a validation read is not recorded as
+a failure). Order: the reserved LF scope, the `META_AUDIENCE_ESTIMATE_ENABLED` gate (400), a `metaConfig`
+that is an object (400), then, for every input `MetaMarketingOpsInputs` names (the create's own list:
+custom audiences, a lead form, block lists), `requireGlobalMarketingOps`, fail closed (403 or 503). A
+dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
+`classifyTargetingLookupError`. The two bounds are present only when `status` is `available`.
+
 ## LinkedIn Lead Gen Form create (`linkedin_lead_form_create.go`, #1067)
 
 `CreateLinkedinAdsLeadForm` serves `POST .../linkedin-ads/lead-form-drafts` through the

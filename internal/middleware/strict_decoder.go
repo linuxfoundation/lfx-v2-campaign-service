@@ -36,6 +36,9 @@ var strictBodyRouteSuffixes = []strictBodyRoute{
 	{suffix: "/linkedin-ads/audience-forecast", nonNullKeys: []string{"location_facet", "bid_pricing",
 		"bid_pricing.ad_account_id", "bid_pricing.format", "bid_pricing.objective", "bid_pricing.awareness_goal",
 		"bid_pricing.bidding_strategy", "bid_pricing.daily_budget"}},
+	// metaConfig (#1128) is free-form, as on the create. Strict at the top level, so a geoTargets put
+	// beside metaConfig is refused rather than dropped into a wider estimate.
+	{suffix: "/meta-ads/audience-estimate"},
 }
 
 type strictBodyRoute struct {
