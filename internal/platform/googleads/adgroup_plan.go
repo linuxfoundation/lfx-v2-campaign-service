@@ -328,7 +328,7 @@ func validateAdGroupPlans(kind string, in CampaignInput, base adGroupPlan) ([]ad
 			plan.keywords = keywords
 		}
 		if len(spec.AudienceSegments) > 0 {
-			segments, err := validateAudienceSegments(spec.AudienceSegments)
+			segments, err := validateSearchAudienceSegments(spec.AudienceSegments, in.SearchSegments)
 			if err != nil {
 				return nil, fmt.Errorf("google-ads campaign creation aborted before any request (ad group %q has invalid audience segment input): %w", name, err)
 			}

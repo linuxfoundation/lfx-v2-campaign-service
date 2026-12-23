@@ -1147,6 +1147,13 @@ to cascade to" branches above.
 
 ## Keyword + audience targeting (GA-4)
 
+**Search segments (C26, #1091).** Behind `CampaignInput.SearchSegments`
+(GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED, off by default), `validateSearchAudienceSegments` also admits
+`customers/{id}/userInterests/{id}` (affinity, in-market) and `customers/{id}/customAudiences/{id}`
+in a Search ad group's `AudienceSegments` (and each `AdGroups` entry's), and `searchAudienceArm`
+sends each as a `userInterest` or `customAudience` arm of `adGroupCriterionCreate`, observed like
+user lists. Off, the refusals are as before and name the flag. Not probed; see #1091.
+
 `createAdGroupTargeting` (in `targeting.go`) attaches positive Search
 keywords and/or existing audience segments to the ad group `createAdGroupAndAd`
 just built, as a SINGLE `adGroupCriteria:mutate` call carrying one operation

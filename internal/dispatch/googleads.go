@@ -1080,6 +1080,13 @@ func googleAdsCountdownEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsCountdownEnabled) == "true"
 }
 
+// googleAdsSearchSegmentsEnabled reports whether this deployment opted in to affinity, in-market
+// and custom segments in a Search create's audienceSegments (C26). Read per call, like the gates
+// above. See constants.EnvGoogleAdsSearchSegmentsEnabled.
+func googleAdsSearchSegmentsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsSearchSegmentsEnabled) == "true"
+}
+
 // googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
 // Display create (C9). Read per call, like the gates above. See
 // constants.EnvGoogleAdsDisplayManualCPCEnabled.
@@ -1567,7 +1574,10 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		Keywords:          googleAdsKeywords(cfg.Keywords),
 		NegativeKeywords:  googleAdsKeywords(cfg.NegativeKeywords),
 		SearchPartners:    cfg.SearchPartners,
-		AudienceSegments:  cfg.AudienceSegments,
+		// The client refuses userInterests and customAudiences in a Search create's
+		// audienceSegments unless this is on (C26).
+		SearchSegments:   googleAdsSearchSegmentsEnabled(),
+		AudienceSegments: cfg.AudienceSegments,
 		// Mapped verbatim once the deployment gate above has passed, as AudienceSegments and
 		// GeoTargets are: the channel fence and the account check are the client's preflight's.
 		DemandGenAudience: cfg.DemandGenAudience,

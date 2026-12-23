@@ -2920,9 +2920,11 @@ audienceSegments?: string[]     — OPTIONAL Google Ads resource names of EXISTI
                                   group's `targetingSetting.targetRestrictions` (AUDIENCE, bidOnly) on
                                   the ad group create so these segments stay observation-only rather
                                   than Google's default of restricting delivery to the audience alone.
-                                  Only `.../userLists/{id}` is accepted; any other shape
-                                  (customAudiences, userInterest, combinedAudience, etc.) is rejected,
-                                  since Search takes no custom audiences.
+                                  Only `.../userLists/{id}` is accepted; any other shape is rejected,
+                                  except that where GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED is exactly
+                                  `"true"` (C26, #1091; not yet probed) `.../userInterests/{id}`
+                                  (affinity, in-market) and `.../customAudiences/{id}` (custom
+                                  segments) are observed the same way, here and on `adGroups[]`.
 
                                   On `display` (#462) they are attached as TARGETING, the point on a
                                   channel with no keywords: when any Display audience list is given,

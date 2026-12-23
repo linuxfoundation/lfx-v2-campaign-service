@@ -218,6 +218,11 @@ type CampaignInput struct {
 	// the other channels either reject networkSettings or, on Display, pin
 	// targetSearchNetwork false, so it is refused there.
 	SearchPartners bool
+	// SearchSegments is GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED, set by the dispatcher, not the caller
+	// (C26, #1091): it lets a Search ad group's AudienceSegments (and each AdGroups entry's) also
+	// name userInterests (affinity, in-market) and customAudiences (custom segments), observed
+	// like user lists. Off, they are refused as before. See validateSearchAudienceSegments.
+	SearchSegments bool
 	// CPCBid is the ad group's manual CPC bid in whole units of the ad ACCOUNT's
 	// currency — the same no-FX-conversion caveat Budget carries applies here.
 	//

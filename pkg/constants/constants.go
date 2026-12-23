@@ -1221,6 +1221,14 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsSearchSegmentsEnabled opts a deployment IN to affinity and in-market
+	// (customers/{id}/userInterests/{id}) and custom (customers/{id}/customAudiences/{id})
+	// segments in a Search create's googleAdsConfig.audienceSegments and adGroups[].audienceSegments
+	// (C26, #1091), observed on the ad group like user lists. Only the exact value "true" enables
+	// it; otherwise they are refused before anything upstream exists. Off until a validateOnly
+	// probe accepts them (#1091).
+	EnvGoogleAdsSearchSegmentsEnabled = "GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED"
+
 	// EnvGoogleAdsDisplayManualCPCEnabled opts a deployment IN to manual CPC on a Display create
 	// (C9, #1006): googleAdsConfig.biddingStrategy "manual-cpc" with a required cpcBid (and
 	// displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Only the exact
