@@ -38,12 +38,11 @@ func resolveGeoCountries(geoTargets []string, audience *AudienceTargeting) (geoC
 	if suppliedGeos == 0 && audience.subCountryGeo() {
 		allGeo = nil
 	}
-	// Surface geos that were supplied but dropped by validateGeoTargets (bogus/
-	// non-ISO codes, or Meta-ineligible/sanctioned countries like IR/CU/KP/RU) as
-	// an explicit step, so a caller who mixed eligible + ineligible codes isn't
-	// left believing an excluded country is being targeted. This mirrors the
-	// regulated-country (SG/TW/KR) step emitted below. Skip the note when the only
-	// difference is the empty-input US fallback.
+	// Collect the geos that were supplied but dropped by validateGeoTargets (bogus/
+	// non-ISO codes, or Meta-ineligible/sanctioned countries like IR/CU/KP/RU).
+	// CreateCampaign reports them, and the regulated ones (SG/TW/KR) collected below, as
+	// Steps, so a caller who mixed eligible + ineligible codes isn't left believing an
+	// excluded country is being targeted. The empty-input US fallback drops nothing.
 	if suppliedGeos > 0 {
 		kept := make(map[string]struct{}, len(allGeo))
 		for _, g := range allGeo {
@@ -76,8 +75,8 @@ func resolveGeoCountries(geoTargets []string, audience *AudienceTargeting) (geoC
 			}
 		}
 		if !askedUS {
-			// NAME the dropped geos in the error (the "Geo targets dropped" step is
-			// discarded when we return nil), so the caller learns exactly which codes
+			// NAME the dropped geos in the error (nothing else is returned with it),
+			// so the caller learns exactly which codes
 			// were invalid/ineligible rather than a generic message. A dropped entry is
 			// caller text that failed validation — it can be anything — so each one is
 			// rendered through domain.CallerValue.
@@ -113,11 +112,12 @@ type targetingReads struct {
 }
 
 // checkTargetingReads reads from Meta everything r names and refuses what the ad set create would.
-// Only GETs. It returns the parent countries of the regions, cities and postal codes, and the
+// Only GETs. CreateCampaign calls it after its account preflight and before its first write; the
+// estimate calls it without an account preflight. It returns the parent countries of the regions, cities and postal codes, and the
 // countries to declare for the special ad categories.
 func (c *Client) checkTargetingReads(ctx context.Context, accountID string, r targetingReads) (geoParents, adCategoryCountries []string, err error) {
-	// Every custom audience the targeting names is read here, after the account preflight and
-	// before anything is created: an id Meta would refuse at the ad set is refused now instead.
+	// Every custom audience the targeting names is read here: an id Meta would refuse at the ad set
+	// is refused now instead.
 	if err := c.checkCustomAudiences(ctx, accountID, r.audience, len(r.adCategories) > 0); err != nil {
 		return nil, nil, err
 	}

@@ -158,6 +158,7 @@ func (c *Client) EstimateAudience(ctx context.Context, q *AudienceEstimateQuery)
 	path := "/" + accountID + "/delivery_estimate"
 	raw, err := c.getChecked(ctx, path+"?"+params.Encode())
 	if err != nil {
+		cutErrorQueries(err) // the query is the whole targeting, custom audience ids included
 		return nil, fmt.Errorf("read meta audience estimate: %w", err)
 	}
 	est, err := decodeAudienceEstimate(raw)

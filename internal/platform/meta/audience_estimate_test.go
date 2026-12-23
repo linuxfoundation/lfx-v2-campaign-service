@@ -31,6 +31,20 @@ type estimateServer struct {
 	posts    int
 }
 
+// sentRequests is what an estimateServer has received.
+type sentRequests struct {
+	adSet    map[string]any
+	estimate []url.Values
+	reads    []string
+	posts    int
+}
+
+func (es *estimateServer) sent() sentRequests {
+	es.mu.Lock()
+	defer es.mu.Unlock()
+	return sentRequests{adSet: es.adSet, estimate: slices.Clone(es.estimate), reads: slices.Clone(es.reads), posts: es.posts}
+}
+
 func newEstimateServer(t *testing.T, status int, answer string) *estimateServer {
 	t.Helper()
 	es := &estimateServer{}
@@ -141,15 +155,16 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 			if err != nil || est.Status != AudienceEstimateAvailable || est.Lower != 1200 || est.Upper != 1400 {
 				t.Fatalf("EstimateAudience = %+v, %v", est, err)
 			}
-			if es.posts != 0 || len(es.estimate) != 1 {
-				t.Fatalf("%d writes and %d estimates, want 0 and 1", es.posts, len(es.estimate))
+			create, sent := created.sent(), es.sent()
+			if sent.posts != 0 || len(sent.estimate) != 1 {
+				t.Fatalf("%d writes and %d estimates, want 0 and 1", sent.posts, len(sent.estimate))
 			}
-			if !slices.Equal(es.reads, created.reads) {
-				t.Errorf("reads = %v, want the create's %v", es.reads, created.reads)
+			if !slices.Equal(sent.reads, create.reads) {
+				t.Errorf("reads = %v, want the create's %v", sent.reads, create.reads)
 			}
-			got := es.estimate[0]
-			if got.Get("fields") != audienceEstimateFields || got.Get("optimization_goal") != created.adSet["optimization_goal"] {
-				t.Errorf("query = %v, want the create's goal %v", got, created.adSet["optimization_goal"])
+			got := sent.estimate[0]
+			if got.Get("fields") != audienceEstimateFields || got.Get("optimization_goal") != create.adSet["optimization_goal"] {
+				t.Errorf("query = %v, want the create's goal %v", got, create.adSet["optimization_goal"])
 			}
 			for param, key := range map[string]string{"targeting_spec": "targeting", "promoted_object": "promoted_object"} {
 				var v any
@@ -158,17 +173,17 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 						t.Fatalf("%s: %v", param, err)
 					}
 				}
-				if !reflect.DeepEqual(v, created.adSet[key]) {
-					t.Errorf("%s = %v\nwant the create's %v", param, v, created.adSet[key])
+				if !reflect.DeepEqual(v, create.adSet[key]) {
+					t.Errorf("%s = %v\nwant the create's %v", param, v, create.adSet[key])
 				}
 			}
-			geo, _ := created.adSet["targeting"].(map[string]any)["geo_locations"].(map[string]any)
-			var sent []string
+			geo, _ := create.adSet["targeting"].(map[string]any)["geo_locations"].(map[string]any)
+			var countries []string
 			for _, c := range anySlice(geo["countries"]) {
-				sent = append(sent, c.(string))
+				countries = append(countries, c.(string))
 			}
-			if !slices.Equal(est.Countries, sent) {
-				t.Errorf("Countries = %v, want %v", est.Countries, sent)
+			if !slices.Equal(est.Countries, countries) {
+				t.Errorf("Countries = %v, want %v", est.Countries, countries)
 			}
 		})
 	}
@@ -221,8 +236,8 @@ func TestEstimateAudience_ReadRefusalAsksForNoEstimate(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = biddingClient(es.URL, 100).EstimateAudience(context.Background(), q)
-	if _, ok := domain.AsPreflightRefusal(err); !ok || len(es.estimate) != 0 {
-		t.Errorf("err = %v with %d estimates, want a refusal and none", err, len(es.estimate))
+	if _, ok := domain.AsPreflightRefusal(err); !ok || len(es.sent().estimate) != 0 {
+		t.Errorf("err = %v with %d estimates, want a refusal and none", err, len(es.sent().estimate))
 	}
 }
 
@@ -265,6 +280,9 @@ func TestEstimateAudience_Answers(t *testing.T) {
 				}
 				if _, refused := domain.AsPreflightRefusal(err); refused {
 					t.Errorf("%v is a refusal; a bad answer is not the caller's fault", err)
+				}
+				if strings.Contains(err.Error(), "targeting_spec") {
+					t.Errorf("%v quotes the targeting", err)
 				}
 				return
 			}

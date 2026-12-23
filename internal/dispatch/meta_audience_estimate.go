@@ -62,7 +62,7 @@ func (d *MetaDispatcher) EstimateMetaAudience(ctx context.Context, projectID str
 }
 
 // metaEstimateInput decodes config and applies PreflightCreate's checks for every field that decides
-// the audience. A wrong-typed field anywhere is refused, since the create's own strict decode fails on
+// the audience; callToAction does not and is not judged. A wrong-typed field anywhere is refused, since the create's own strict decode fails on
 // it.
 func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	var none meta.CampaignInput
@@ -89,6 +89,7 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 		}
 		return none, domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig: %s has the wrong type", domain.ErrCreateConfigInvalid, field))
 	}
+	cfg.CallToAction = "" // checked there too, but the button does not decide the audience
 	if err := checkMetaCreativeOptions(cfg); err != nil {
 		return none, err
 	}

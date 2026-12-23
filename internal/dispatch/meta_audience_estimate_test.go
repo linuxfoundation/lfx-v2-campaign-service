@@ -45,7 +45,7 @@ func TestMeta_EstimateAudienceReadsTheCreatesAccount(t *testing.T) {
 			defer srv.Close()
 			d := NewMetaDispatcher(repo, identityEncryptor{}, meta.WithBaseURL(srv.URL))
 			// Fields that do not decide the audience are not needed and not judged.
-			config := json.RawMessage(`{"metaConfig":{"geoTargets":["US","IR"],"targeting":{"ageMin":25},"budget":-1}}`)
+			config := json.RawMessage(`{"metaConfig":{"geoTargets":["US","IR"],"targeting":{"ageMin":25},"budget":-1,"callToAction":"nope"}}`)
 			res, called, err := d.EstimateMetaAudience(context.Background(), "cncf", model.ProviderMetaAds, config)
 			if err != nil || !called {
 				t.Fatalf("called=%v err=%v", called, err)

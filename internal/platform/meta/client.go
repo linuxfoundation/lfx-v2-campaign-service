@@ -3420,7 +3420,6 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// fmt.Errorf. The "dropped"/"skipped" Steps lines are still appended at Step 2, after the
 	// preflight's "Account verified" line, in the same order as before; each listed entry is
 	// now quoted (or withheld) through callerValueList.
-	//
 	geoCountries, droppedGeos, skippedGeos, err := resolveGeoCountries(in.GeoTargets, audience)
 	if err != nil {
 		return nil, err
