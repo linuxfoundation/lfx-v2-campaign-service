@@ -653,6 +653,11 @@ type CampaignInput struct {
 	// off by default. PERFORMANCE MAX ONLY: true on any other channel is refused at
 	// preflight.
 	PerformanceMaxFinalURLExpansion bool
+	// PerformanceMaxURLExclusions are pages final-URL expansion must not reach (C11, #1085), sent
+	// as negative WEBPAGE campaign criteria in the Step 4 batch. PERFORMANCE MAX ONLY, and only
+	// with PerformanceMaxFinalURLExpansion true; refused at preflight otherwise. The dispatcher
+	// gates the field behind GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED. See pmax_url_exclusions.go.
+	PerformanceMaxURLExclusions []URLExclusion
 	// SearchAssets are the Search campaign's image, business-logo and business-name assets
 	// (#477), linked to the CAMPAIGN. SEARCH ONLY, refused at preflight on every other channel.
 	// Like the image-bearing creatives above, its images are fetched (or taken from

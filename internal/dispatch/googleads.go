@@ -792,6 +792,13 @@ type googleAdsConfig struct {
 	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
 	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
 	PerformanceMaxFinalURLExpansion bool `json:"performanceMaxFinalUrlExpansion"`
+	// PerformanceMaxURLExclusions are pages Performance Max final-URL expansion must not reach
+	// (C11, #1085): {url, match?} with match "contains" (the default) or "equals". PMAX ONLY, and
+	// only with performanceMaxFinalUrlExpansion true. Any non-empty list is refused unless
+	// GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED is "true" (googleAdsPMaxURLExclusionsEnabled); the
+	// channel, expansion and value refusals are the client's preflight's
+	// (googleads.validatePerformanceMaxURLExclusions).
+	PerformanceMaxURLExclusions []googleAdsURLExclusionConfig `json:"performanceMaxUrlExclusions"`
 	// DemandGenChannels names the channels the Demand Gen ad groups serve on (G14):
 	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY. Absent
 	// means all channels. DEMAND GEN ONLY. Any demandGenChannels list at all is refused unless
@@ -1091,6 +1098,30 @@ func googleAdsDisplayManualCPCEnabled() bool {
 // a Performance Max create (C10). Read per call. See constants.EnvGoogleAdsPMaxAgeExclusionsEnabled.
 func googleAdsPMaxAgeExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
+}
+
+// googleAdsPMaxURLExclusionsEnabled reports whether this deployment opted in to URL exclusions
+// on a Performance Max create (C11). Read per call. See constants.EnvGoogleAdsPMaxURLExclusionsEnabled.
+func googleAdsPMaxURLExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsPMaxURLExclusionsEnabled) == "true"
+}
+
+// googleAdsURLExclusionConfig is one googleAdsConfig.performanceMaxUrlExclusions entry (C11).
+type googleAdsURLExclusionConfig struct {
+	URL   string `json:"url"`
+	Match string `json:"match"`
+}
+
+// googleAdsURLExclusions maps the config entries verbatim; every refusal is the client's.
+func googleAdsURLExclusions(in []googleAdsURLExclusionConfig) []googleads.URLExclusion {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make([]googleads.URLExclusion, len(in))
+	for i, e := range in {
+		out[i] = googleads.URLExclusion{URL: e.URL, Match: e.Match}
+	}
+	return out
 }
 
 // googleAdsPMaxNegativeKeywordsEnabled reports whether this deployment opted in to
@@ -1434,6 +1465,12 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("negativeKeywords on Performance Max is",
 			constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled, "negativeKeywords")
 	}
+	// URL exclusions on Performance Max (C11), on the same terms: any non-empty list, on any
+	// channel, so the refusal never depends on the client's own validation of the values.
+	if len(cfg.PerformanceMaxURLExclusions) > 0 && !googleAdsPMaxURLExclusionsEnabled() {
+		return nil, googleAdsInputDisabled("performanceMaxUrlExclusions is",
+			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
+	}
 	// The demographic inputs no live create has exercised yet (#497), on the same terms: any
 	// non-empty list, on any channel, so the refusal never depends on the client's own
 	// validation of the values.
@@ -1649,6 +1686,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// always "" with the flag off.
 		DisplayResumeOnly:               googleAdsDisplayResumeOnly(ctx, displayResume),
 		PerformanceMaxFinalURLExpansion: cfg.PerformanceMaxFinalURLExpansion,
+		// Mapped verbatim once the gate above has passed (C11); the channel, expansion and value
+		// refusals are the client's preflight's (validatePerformanceMaxURLExclusions).
+		PerformanceMaxURLExclusions: googleAdsURLExclusions(cfg.PerformanceMaxURLExclusions),
 		// Mapped verbatim once the gate above has passed; the channel, range and unit refusals
 		// are the client's preflight's (validateFrequencyCap).
 		FrequencyCap: googleAdsFrequencyCap(cfg.FrequencyCap),

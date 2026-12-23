@@ -40,6 +40,8 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		ExcludedContentLabels json.RawMessage `json:"excludedContentLabels"`
 		CombinedAudiences     json.RawMessage `json:"combinedAudiences"`
 		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
+		// C11 (#1085): Performance Max URL exclusions.
+		PMaxURLExclusions json.RawMessage `json:"performanceMaxUrlExclusions"`
 	}
 	_ = unmarshalPlatformConfig(config, "googleAdsConfig", &gated)
 	// A gated list that is not a JSON array at all (a string, an object, a number) is the wrong
@@ -77,6 +79,14 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 			return googleAdsCreateConfigDisabled("Display combined audience targeting ("+fields+") is",
 				constants.EnvGoogleAdsCombinedAudiencesEnabled, fields)
 		}
+	}
+	// C11 (#1085): any non-empty performanceMaxUrlExclusions list, whatever its entries hold and
+	// on any channel. A value of the wrong type is left to Dispatch's decode.
+	var urlExclusions []json.RawMessage
+	if json.Unmarshal(gated.PMaxURLExclusions, &urlExclusions) == nil && len(urlExclusions) > 0 &&
+		!googleAdsPMaxURLExclusionsEnabled() {
+		return googleAdsCreateConfigDisabled("performanceMaxUrlExclusions is",
+			constants.EnvGoogleAdsPMaxURLExclusionsEnabled, "performanceMaxUrlExclusions")
 	}
 	return domain.ErrPreflightNotApplicable
 }
