@@ -198,6 +198,8 @@ func toConnAccountMonitorCampaign(row model.AccountMonitorRow) *conn.AccountMoni
 			DocumentCompletions:              copyInt64(e.DocumentCompletions),
 			Reach:                            copyInt64(e.Reach),
 			Frequency:                        copyFloat64(e.Frequency),
+			MemberFollows:                    copyInt64(e.MemberFollows),
+			MemberProfileClicks:              copyInt64(e.MemberProfileClicks),
 		}
 	}
 	// Reddit only, absent rather than 0 when not read (#858).
