@@ -3336,8 +3336,11 @@ biddingStrategy?: string        — OPTIONAL how the campaign bids. Named with t
                                   standalone `targetCpa: {targetCpaMicros}` strategy, because the
                                   same probe refused `maximizeConversions.targetCpaMicros` on that
                                   channel. `target-roas`, and a `targetRoas` under
-                                  `maximize-conversion-value`, are REFUSED there: only the
-                                  targetless strategy was probed. (Until #474 the channel took
+                                  `maximize-conversion-value`, are REFUSED there unless the
+                                  deployment sets GOOGLE_ADS_DG_TARGET_ROAS_ENABLED to exactly
+                                  "true" (C8, #1002; not yet probed), which sends them as the
+                                  standalone `targetRoas: {targetRoas}`, at create and on
+                                  update-google-bid-strategy. (Until #474 the channel took
                                   `maximize-clicks` alone, on a 2026-08-14 refusal,
                                   BIDDING_STRATEGY_TYPE_INCOMPATIBLE_WITH_SHARED_BUDGET, that was
                                   about a shared budget rather than the channel.) A conversion

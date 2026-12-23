@@ -2793,7 +2793,9 @@ group").
 
 **Bidding.** `demandGenBiddingStrategies` holds `maximize-clicks` (still the default),
 `maximize-conversions`, `target-cpa` and `maximize-conversion-value`. A target CPA renders as
-the standalone `targetCpa` strategy on this channel; target ROAS is refused. See "Bidding
+the standalone `targetCpa` strategy on this channel; target ROAS is refused unless
+`GOOGLE_ADS_DG_TARGET_ROAS_ENABLED` is on (C8, #1002), when it renders as the standalone
+`targetRoas`. See "Bidding
 strategies" below. The conversion-goal step (#436) runs as before: under a conversion
 strategy it is what the campaign bids toward, and with no `ConversionActions` the campaign
 bids toward the account's goals, so it needs conversions recorded there.
@@ -4846,6 +4848,14 @@ client clock. Google's own rules (v23 `CampaignError`): `CANNOT_MODIFY_START_DAT
 `CANNOT_SET_DATE_TO_PAST`. Not probed live; the dispatcher's gate is off by default.
 
 ## Bid strategy read and change (`bid_strategy_update.go`, G27, #954)
+
+**Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
+as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and
+`AllowedBidStrategies`, adds `target-roas` (and a target under `maximize-conversion-value`) to
+Demand Gen's set (`demandGenStrategies`). Both the create and the live change send it as the
+standalone `targetRoas: {targetRoas}` (`biddingPlan.standaloneTargetROAS`), the form Demand Gen
+accepted for target CPA, and the live change masks `target_roas.target_roas`. Off, Demand Gen
+refuses a target ROAS as before. Not probed; the probe is on #1002.
 
 `GetCampaignBidStrategy` reads `bidding_strategy_type`, `bidding_strategy` (portfolio), the channel,
 the status and the four target fields in one GAQL query (REMOVED included; identity, duplicate-key and

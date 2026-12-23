@@ -229,20 +229,21 @@ func campaignKindForChannel(channelType string) (string, bool) {
 }
 
 // AllowedBidStrategies is the sorted set of strategies the create path sends on this channel
-// (advertising_channel_type), or nil for a channel it does not make.
-func AllowedBidStrategies(channelType string) []string {
+// (advertising_channel_type), or nil for a channel it does not make. dgTargetROAS is
+// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED (C8), which adds target-roas on Demand Gen.
+func AllowedBidStrategies(channelType string, dgTargetROAS bool) []string {
 	kind, ok := campaignKindForChannel(channelType)
 	if !ok {
 		return nil
 	}
-	return sortedKeys(biddingStrategiesFor(kind))
+	return sortedKeys(biddingStrategiesFor(kind, dgTargetROAS))
 }
 
 // biddingStrategiesFor is validateBiddingPlan's per-kind set.
-func biddingStrategiesFor(kind string) map[string]bool {
+func biddingStrategiesFor(kind string, dgTargetROAS bool) map[string]bool {
 	switch kind {
 	case campaignKindDemandGen:
-		return demandGenBiddingStrategies
+		return demandGenStrategies(dgTargetROAS)
 	case campaignKindPerformanceMax:
 		return performanceMaxBiddingStrategies
 	case campaignKindVideo:
@@ -287,9 +288,11 @@ func (p BidStrategyPlan) Matches(st *BidStrategyState) bool {
 // PlanBidStrategyChange validates a live change against the create path's rules for the
 // campaign's channel (validateBiddingPlan): the channel's strategy set, a target only on a
 // strategy that carries one, the target-bearing names requiring theirs, and the target bounds.
-// strategy must be named (no channel default is substituted on a live change). The returned
-// error's text is service-authored and safe to return to a caller.
-func PlanBidStrategyChange(channelType, strategy string, targetCPA, targetROAS float64) (BidStrategyPlan, error) {
+// strategy must be named (no channel default is substituted on a live change). dgTargetROAS is
+// GOOGLE_ADS_DG_TARGET_ROAS_ENABLED (C8): on, a Demand Gen campaign takes target-roas, sent as
+// the standalone targetRoas exactly as the create path sends it. The returned error's text is
+// service-authored and safe to return to a caller.
+func PlanBidStrategyChange(channelType, strategy string, targetCPA, targetROAS float64, dgTargetROAS bool) (BidStrategyPlan, error) {
 	kind, ok := campaignKindForChannel(channelType)
 	if !ok {
 		return BidStrategyPlan{}, fmt.Errorf("google-ads: this client does not change the bid strategy of a %q campaign", capForError(channelType))
@@ -300,12 +303,12 @@ func PlanBidStrategyChange(channelType, strategy string, targetCPA, targetROAS f
 	// A known strategy the channel does not take gets the live change's own sentence: the create
 	// path's speaks of budgets and of creating another campaign.
 	name := strings.ToLower(strings.TrimSpace(strategy))
-	if allowed := biddingStrategiesFor(kind); knownBiddingStrategies[name] && !allowed[name] {
+	if allowed := biddingStrategiesFor(kind, dgTargetROAS); knownBiddingStrategies[name] && !allowed[name] {
 		return BidStrategyPlan{}, fmt.Errorf("google-ads: the %q bidding strategy is not offered on %s campaigns; choose one of: %s",
 			name, strings.ToLower(channelType), strings.Join(sortedKeys(allowed), ", "))
 	}
 	// The customer id only qualifies conversion actions, and a live change sends none.
-	plan, err := validateBiddingPlan(kind, "", CampaignInput{BiddingStrategy: strategy, TargetCPA: targetCPA, TargetROAS: targetROAS})
+	plan, err := validateBiddingPlan(kind, "", CampaignInput{BiddingStrategy: strategy, TargetCPA: targetCPA, TargetROAS: targetROAS, DemandGenTargetROAS: dgTargetROAS})
 	if err != nil {
 		return BidStrategyPlan{}, err
 	}
@@ -332,6 +335,8 @@ func bidStrategyUpdateMask(f biddingFields) string {
 		return "target_spend.cpc_bid_ceiling_micros"
 	case f.TargetCpa != nil:
 		return "target_cpa.target_cpa_micros"
+	case f.TargetRoas != nil:
+		return "target_roas.target_roas"
 	case f.MaximizeConversions != nil:
 		return "maximize_conversions.target_cpa_micros"
 	case f.MaximizeConversionValue != nil:
