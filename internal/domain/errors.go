@@ -748,7 +748,7 @@ var (
 
 	// ErrAssetResultsDisplay marks the unsupported case of a Display campaign (#1034): Google does
 	// not report responsive display ads per asset. Always joined with ErrAssetResultsUnsupported.
-	ErrAssetResultsDisplay = errors.New("Google does not report results per asset for responsive display ads")
+	ErrAssetResultsDisplay = errors.New("results per asset are not reported by Google for responsive display ads")
 
 	// ErrPlacementsUnsupported indicates the placements read (#1028) does not serve this
 	// campaign: another platform (never contacted), or a Google Ads campaign that Google holds as
