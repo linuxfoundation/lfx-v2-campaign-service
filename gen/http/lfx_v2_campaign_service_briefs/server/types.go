@@ -286,6 +286,13 @@ type AddLinkedinCreativeRequestBody struct {
 	// 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is
 	// off. Absent, LinkedIn picks the thumbnail.
 	ThumbnailAssetID *string `form:"thumbnail_asset_id,omitempty" json:"thumbnail_asset_id,omitempty" xml:"thumbnail_asset_id,omitempty"`
+	// Optional SRT caption file stored for THIS brief (content_type
+	// application/x-subrip), uploaded as the new video's English captions (#1068),
+	// checked as variants[].captionsAssetId is at create: only with
+	// video_asset_id, and refused with a 400 before anything is created while
+	// LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is off. Absent, the video has no
+	// captions.
+	CaptionsAssetID *string `form:"captions_asset_id,omitempty" json:"captions_asset_id,omitempty" xml:"captions_asset_id,omitempty"`
 	// Send intendedStatus ACTIVE on the new creative once it exists. Default
 	// false: it stays DRAFT (a later campaign resume activates it).
 	Activate *bool `form:"activate,omitempty" json:"activate,omitempty" xml:"activate,omitempty"`
@@ -767,7 +774,8 @@ type UploadCreativeAssetOKResponseBody struct {
 	// Parent brief
 	BriefID string `form:"brief_id" json:"brief_id" xml:"brief_id"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType string `form:"mime_type" json:"mime_type" xml:"mime_type"`
 	// Size of the stored image in bytes
 	ByteSize int64 `form:"byte_size" json:"byte_size" xml:"byte_size"`
@@ -826,7 +834,8 @@ type GetCreativeAssetResponseBody struct {
 	// Parent brief
 	BriefID string `form:"brief_id" json:"brief_id" xml:"brief_id"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType string `form:"mime_type" json:"mime_type" xml:"mime_type"`
 	// Size of the stored image in bytes
 	ByteSize int64 `form:"byte_size" json:"byte_size" xml:"byte_size"`
@@ -9932,7 +9941,8 @@ type CreativeAssetResponseBody struct {
 	// Parent brief
 	BriefID string `form:"brief_id" json:"brief_id" xml:"brief_id"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType string `form:"mime_type" json:"mime_type" xml:"mime_type"`
 	// Size of the stored image in bytes
 	ByteSize int64 `form:"byte_size" json:"byte_size" xml:"byte_size"`
@@ -22618,6 +22628,7 @@ func NewAddLinkedinCreativePayload(body *AddLinkedinCreativeRequestBody, project
 		ImageAssetID:       body.ImageAssetID,
 		VideoAssetID:       body.VideoAssetID,
 		ThumbnailAssetID:   body.ThumbnailAssetID,
+		CaptionsAssetID:    body.CaptionsAssetID,
 		ReplacesCreativeID: body.ReplacesCreativeID,
 	}
 	if body.Activate != nil {
@@ -23336,8 +23347,8 @@ func ValidateUploadCreativeAssetRequestBody(body *UploadCreativeAssetRequestBody
 		err = goa.MergeErrors(err, goa.MissingFieldError("bytes", "body"))
 	}
 	if body.ContentType != nil {
-		if !(*body.ContentType == "image/png" || *body.ContentType == "image/jpeg" || *body.ContentType == "video/mp4" || *body.ContentType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content_type", *body.ContentType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.ContentType == "image/png" || *body.ContentType == "image/jpeg" || *body.ContentType == "video/mp4" || *body.ContentType == "application/pdf" || *body.ContentType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.content_type", *body.ContentType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Bytes != nil {
@@ -23751,6 +23762,9 @@ func ValidateAddLinkedinCreativeRequestBody(body *AddLinkedinCreativeRequestBody
 	}
 	if body.ThumbnailAssetID != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.thumbnail_asset_id", *body.ThumbnailAssetID, goa.FormatUUID))
+	}
+	if body.CaptionsAssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.captions_asset_id", *body.CaptionsAssetID, goa.FormatUUID))
 	}
 	if body.ReplacesCreativeID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_creative_id", *body.ReplacesCreativeID, "^[1-9][0-9]*$"))

@@ -286,6 +286,13 @@ type AddLinkedinCreativeRequestBody struct {
 	// 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is
 	// off. Absent, LinkedIn picks the thumbnail.
 	ThumbnailAssetID *string `form:"thumbnail_asset_id,omitempty" json:"thumbnail_asset_id,omitempty" xml:"thumbnail_asset_id,omitempty"`
+	// Optional SRT caption file stored for THIS brief (content_type
+	// application/x-subrip), uploaded as the new video's English captions (#1068),
+	// checked as variants[].captionsAssetId is at create: only with
+	// video_asset_id, and refused with a 400 before anything is created while
+	// LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is off. Absent, the video has no
+	// captions.
+	CaptionsAssetID *string `form:"captions_asset_id,omitempty" json:"captions_asset_id,omitempty" xml:"captions_asset_id,omitempty"`
 	// Send intendedStatus ACTIVE on the new creative once it exists. Default
 	// false: it stays DRAFT (a later campaign resume activates it).
 	Activate bool `form:"activate" json:"activate" xml:"activate"`
@@ -767,7 +774,8 @@ type UploadCreativeAssetOKResponseBody struct {
 	// Parent brief
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType *string `form:"mime_type,omitempty" json:"mime_type,omitempty" xml:"mime_type,omitempty"`
 	// Size of the stored image in bytes
 	ByteSize *int64 `form:"byte_size,omitempty" json:"byte_size,omitempty" xml:"byte_size,omitempty"`
@@ -826,7 +834,8 @@ type GetCreativeAssetResponseBody struct {
 	// Parent brief
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType *string `form:"mime_type,omitempty" json:"mime_type,omitempty" xml:"mime_type,omitempty"`
 	// Size of the stored image in bytes
 	ByteSize *int64 `form:"byte_size,omitempty" json:"byte_size,omitempty" xml:"byte_size,omitempty"`
@@ -9932,7 +9941,8 @@ type CreativeAssetResponseBody struct {
 	// Parent brief
 	BriefID *string `form:"brief_id,omitempty" json:"brief_id,omitempty" xml:"brief_id,omitempty"`
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType *string `form:"mime_type,omitempty" json:"mime_type,omitempty" xml:"mime_type,omitempty"`
 	// Size of the stored image in bytes
 	ByteSize *int64 `form:"byte_size,omitempty" json:"byte_size,omitempty" xml:"byte_size,omitempty"`
@@ -13047,6 +13057,7 @@ func NewAddLinkedinCreativeRequestBody(p *lfxv2campaignservicebriefs.AddLinkedin
 		ImageAssetID:       p.ImageAssetID,
 		VideoAssetID:       p.VideoAssetID,
 		ThumbnailAssetID:   p.ThumbnailAssetID,
+		CaptionsAssetID:    p.CaptionsAssetID,
 		Activate:           p.Activate,
 		ReplacesCreativeID: p.ReplacesCreativeID,
 	}
@@ -23088,8 +23099,8 @@ func ValidateUploadCreativeAssetCreatedResponseBody(body *UploadCreativeAssetCre
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -23140,8 +23151,8 @@ func ValidateUploadCreativeAssetOKResponseBody(body *UploadCreativeAssetOKRespon
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -23220,8 +23231,8 @@ func ValidateGetCreativeAssetResponseBody(body *GetCreativeAssetResponseBody) (e
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -34175,8 +34186,8 @@ func ValidateCreativeAssetResponseBody(body *CreativeAssetResponseBody) (err err
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {
@@ -34227,8 +34238,8 @@ func validateCreativeAssetResponseBody(body *CreativeAssetResponseBody, path str
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".id", *body.ID, goa.FormatUUID))
 	}
 	if body.MimeType != nil {
-		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf"}))
+		if !(*body.MimeType == "image/png" || *body.MimeType == "image/jpeg" || *body.MimeType == "video/mp4" || *body.MimeType == "application/pdf" || *body.MimeType == "application/x-subrip") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError(path+".mime_type", *body.MimeType, []any{"image/png", "image/jpeg", "video/mp4", "application/pdf", "application/x-subrip"}))
 		}
 	}
 	if body.Width != nil {

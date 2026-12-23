@@ -1670,6 +1670,15 @@ app:
     LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to linkedInConfig.variants[].captionsAssetId and
+    # the add-creative captions_asset_id (#1068): a stored SRT file uploaded as
+    # the English captions of the variant's video through the Videos API. While
+    # off, a request naming one is refused before anything is sent to LinkedIn.
+    # Set it to exactly "true" in lfx-v2-argocd once the paused probe on #1068
+    # passes. Any value other than "true" is treated as off.
+    LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to linkedInConfig.format "carousel" (#665): a
     # CAROUSEL campaign whose one creative is a carousel dark post of
     # linkedInConfig.carouselCards (2 to 10 stored images of the brief, each with

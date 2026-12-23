@@ -619,6 +619,11 @@ leaving headroom over reusing a number a sibling branch might renumber into.
   refuses while any PDF row is stored. `snapshotAssetIDs` also extracts ids under a `documentAssetId`
   key (`snapshotDocumentAssetIDKey`), so a LinkedIn document ad's PDF is guarded like an image.
 
+- `000067` — `creative_assets.mime_type` admits `application/x-subrip` (#1068), the same way: the
+  CHECK is replaced with `000059`'s list plus the SRT type, and the down restores `000059`'s list
+  (refusing while an SRT row is stored). An SRT stores NULL `width`/`height`. `snapshotAssetIDs`
+  extracts a `captionsAssetId` key (`snapshotCaptionsAssetIDKey`), so a video's captions are guarded.
+
 - `000063` — nullable `creative_assets.role` TEXT (#716) with the named allow-list
   `creative_assets_role_check CHECK (role IN ('logo', 'image'))`. NULL is "unset" and the CHECK
   admits it. Expand-only, safe in one release: no default, so no row is rewritten, and an N-1

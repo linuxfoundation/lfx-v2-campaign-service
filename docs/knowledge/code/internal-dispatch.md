@@ -6435,6 +6435,14 @@ result `boostedPostUrn`.
 reservation as a third map (PNG/JPEG, `linkedin.ValidateVideoThumbnail`), passed as
 `CampaignInput.VideoThumbnails`.
 
+**LinkedIn video captions (#1068).** `checkLinkedInVideoVariants` gates `variants[].captionsAssetId`
+on `LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED` the same way (uuid, only beside a `videoAssetId`, not the
+video or thumbnail, one file per shared video; `variantStringFields` type-checks it).
+`resolveLinkedInImages` now returns a `linkedInStoredMedia` struct whose fourth map holds the SRT
+files (`model.MimeTypeSRT`, at most `linkedin.MaxVideoCaptionsBytes`, `linkedin.ValidateCaptionsSRT`),
+passed as `CampaignInput.VideoCaptions` and, for add-creative's `captions_asset_id`,
+`CreativeAddInput.VideoCaptions`.
+
 **LinkedIn video variants (#586).** `checkLinkedInVideoVariants` (gate `LINKEDIN_ADS_VIDEO_ENABLED`,
 uuid shape, no image alongside, all-or-none) runs in `PreflightCreate` and `Dispatch`.
 `resolveLinkedInImages` now resolves images AND videos under one `AssetReserver` reservation and

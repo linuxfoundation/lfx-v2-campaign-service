@@ -53,15 +53,23 @@ type Service interface {
 	// only a LinkedIn document ad (linkedInConfig.documentAssetId, format
 	// "document", 400 unless LINKEDIN_ADS_DOCUMENT_ENABLED is "true") consumes it
 	// — every image and video slot refuses a PDF at dispatch, and a signed asset
-	// URL never serves one. Re-uploading identical bytes to the same brief returns
-	// the existing asset (idempotent). This does not touch any ad platform; the
-	// account-scoped Meta image_hash is resolved later, at campaign dispatch. Meta
-	// and Microsoft Advertising consume stored assets: a Microsoft Advertising
-	// campaign names one by microsoftConfig.imageAssetId, and at dispatch it is
-	// uploaded to the ad account's media library (an account-scoped MediaId) and
-	// attached to the campaign as an image ad extension; Microsoft accepts at most
-	// 76,800 bytes and 40x20 to 2592x2048 pixels. A Reddit campaign can also
-	// reference the asset (redditConfig.imageAssetId, or a carousel card's
+	// URL never serves one. An SRT caption file (content_type
+	// application/x-subrip, #1068) is checked structurally (UTF-8, at most
+	// 1,000,000 bytes, cues of an index, an HH:MM:SS,mmm --> HH:MM:SS,mmm timing
+	// line ending after it starts, and text) and stored with no width or height;
+	// only a LinkedIn video variant's captions
+	// (linkedInConfig.variants[].captionsAssetId, or add-creative
+	// captions_asset_id, 400 unless LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is "true")
+	// consume it, and every other slot refuses it. Re-uploading identical bytes to
+	// the same brief returns the existing asset (idempotent). This does not touch
+	// any ad platform; the account-scoped Meta image_hash is resolved later, at
+	// campaign dispatch. Meta and Microsoft Advertising consume stored assets: a
+	// Microsoft Advertising campaign names one by microsoftConfig.imageAssetId,
+	// and at dispatch it is uploaded to the ad account's media library (an
+	// account-scoped MediaId) and attached to the campaign as an image ad
+	// extension; Microsoft accepts at most 76,800 bytes and 40x20 to 2592x2048
+	// pixels. A Reddit campaign can also reference the asset
+	// (redditConfig.imageAssetId, or a carousel card's
 	// carouselCards[].imageAssetId behind REDDIT_CAROUSEL_ENABLED, #661), served
 	// to Reddit at a short-lived signed URL when that feature is configured. An X
 	// (Twitter) campaign may also reference the asset as the image of its authored
@@ -2439,6 +2447,13 @@ type AddLinkedinCreativePayload struct {
 	// 400 before anything is created while LINKEDIN_ADS_VIDEO_THUMBNAIL_ENABLED is
 	// off. Absent, LinkedIn picks the thumbnail.
 	ThumbnailAssetID *string
+	// Optional SRT caption file stored for THIS brief (content_type
+	// application/x-subrip), uploaded as the new video's English captions (#1068),
+	// checked as variants[].captionsAssetId is at create: only with
+	// video_asset_id, and refused with a 400 before anything is created while
+	// LINKEDIN_ADS_VIDEO_CAPTIONS_ENABLED is off. Absent, the video has no
+	// captions.
+	CaptionsAssetID *string
 	// Send intendedStatus ACTIVE on the new creative once it exists. Default
 	// false: it stays DRAFT (a later campaign resume activates it).
 	Activate bool
@@ -4598,7 +4613,8 @@ type CreativeAsset struct {
 	// Parent brief
 	BriefID string
 	// Stored MIME type, as verified from the bytes (not merely the declared
-	// header). video/mp4 since #586, application/pdf since #665.
+	// header). video/mp4 since #586, application/pdf since #665,
+	// application/x-subrip since #1068.
 	MimeType string
 	// Size of the stored image in bytes
 	ByteSize int64
