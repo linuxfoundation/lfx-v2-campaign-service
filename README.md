@@ -1204,6 +1204,15 @@ openssl rand -base64 32
   Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` (default unset, i.e. OFF) — opts
+  a deployment IN to `biddingStrategy: "target-impression-share"` on a Search
+  create (C27, #1093), with its required `impressionShareLocation`,
+  `impressionSharePercent` and `maxCpcBidLimit`, sent as
+  `targetImpressionShare`. Only the exact value `true` enables it; anything else
+  refuses the strategy before the budget. The live bid strategy change does not
+  offer it. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)
   and custom (`customers/{id}/customAudiences/{id}`) segments in a Search

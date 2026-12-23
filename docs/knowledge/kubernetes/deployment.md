@@ -288,6 +288,10 @@ Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`),
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
 exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
 
+`GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED` defaults to `"false"` (C27, #1093) and gates
+`target-impression-share` on a Search create, sent as `targetImpressionShare`. Not yet probed. Only
+exactly `"true"` enables it; off, the strategy is refused before anything upstream exists.
+
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
 (affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
 `"true"` enables it; off, they are refused before anything upstream exists.
