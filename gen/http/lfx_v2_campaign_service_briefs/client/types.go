@@ -2596,26 +2596,27 @@ type GetCampaignConversionPerformanceResponseBody struct {
 type GetCampaignDailyPerformanceResponseBody struct {
 	// This service's campaign id
 	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
-	// LinkedIn's campaign id that was read
+	// The platform's campaign id that was read
 	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
 	// The campaign's platform
 	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
 	// The number of days in the window: the trailing days requested, or the days
 	// in start_date..end_date
 	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
-	// First UTC day of the window, inclusive (the requested start_date when one
-	// was given)
+	// First day of the window, inclusive (the requested start_date when one was
+	// given)
 	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
-	// Last UTC day of the window, inclusive: today, or the requested end_date
+	// Last day of the window, inclusive: today (UTC), or the requested end_date
 	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
 	// ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not
-	// be read; a failed currency read never fails the days.
+	// be read; a failed currency read never fails the days. On Meta it comes with
+	// the days, so it is ABSENT when no day had delivery.
 	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
-	// When LinkedIn was read (RFC 3339, UTC)
+	// When the platform was read (RFC 3339, UTC)
 	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
-	// Every day LinkedIn reported activity for the campaign in the window, oldest
-	// first. A day with no delivery is ABSENT (LinkedIn omits it), so read a
-	// missing day as no delivery.
+	// Every day the platform reported activity for the campaign in the window,
+	// oldest first. A day with no delivery is ABSENT (the platform omits it), so
+	// read a missing day as no delivery.
 	Daily []*DailyPerformanceRowResponseBody `form:"daily,omitempty" json:"daily,omitempty" xml:"daily,omitempty"`
 }
 
@@ -10661,7 +10662,8 @@ type ConversionRulePerformanceRowResponseBody struct {
 // DailyPerformanceRowResponseBody is used to define fields on response body
 // types.
 type DailyPerformanceRowResponseBody struct {
-	// The UTC day these counters cover
+	// The day these counters cover: a UTC day on LinkedIn, a day in the ad
+	// account's time zone on Meta
 	Date *string `form:"date,omitempty" json:"date,omitempty" xml:"date,omitempty"`
 	// Impressions that day
 	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
@@ -10669,15 +10671,21 @@ type DailyPerformanceRowResponseBody struct {
 	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
 	// clicks / impressions, in percent; 0 when there were no impressions
 	Ctr *float64 `form:"ctr,omitempty" json:"ctr,omitempty" xml:"ctr,omitempty"`
-	// costInLocalCurrency, in the ad account's own currency (named by `currency`).
-	// ABSENT when LinkedIn's value was null or would not parse: not measured,
-	// never 0.
+	// Spend in the ad account's own currency (named by `currency`): LinkedIn's
+	// costInLocalCurrency, Meta's spend. ABSENT when LinkedIn's value was null or
+	// would not parse: not measured, never 0. A Meta value like that fails the
+	// read (503).
 	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
-	// externalWebsiteConversions. ABSENT when LinkedIn did not report it.
+	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
+	// it. Meta: the count of the campaign's recorded conversion event, as on
+	// get-campaign-metrics; ABSENT when no event is recorded, conversions
+	// reporting is off, or Meta's count that day is not a whole number.
 	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
-	// oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it.
+	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
+	// not report it, and always on Meta.
 	Leads *int64 `form:"leads,omitempty" json:"leads,omitempty" xml:"leads,omitempty"`
-	// oneClickLeadFormOpens. ABSENT when LinkedIn did not report it.
+	// LinkedIn's oneClickLeadFormOpens. ABSENT when LinkedIn did not report it,
+	// and always on Meta.
 	LeadFormOpens *int64 `form:"lead_form_opens,omitempty" json:"lead_form_opens,omitempty" xml:"lead_form_opens,omitempty"`
 }
 
@@ -23925,8 +23933,8 @@ func ValidateGetCampaignDailyPerformanceResponseBody(body *GetCampaignDailyPerfo
 		err = goa.MergeErrors(err, goa.MissingFieldError("daily", "body"))
 	}
 	if body.Platform != nil {
-		if !(*body.Platform == "linkedin-ads") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"linkedin-ads"}))
+		if !(*body.Platform == "linkedin-ads" || *body.Platform == "meta-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"linkedin-ads", "meta-ads"}))
 		}
 	}
 	if body.WindowStart != nil {

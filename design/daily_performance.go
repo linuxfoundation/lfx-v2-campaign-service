@@ -8,7 +8,8 @@ import (
 	. "goa.design/goa/v3/dsl"
 )
 
-// Per-day read (get-campaign-daily-performance, #984): LinkedIn row LC16, the daily trend. Kept in
+// Per-day read (get-campaign-daily-performance, #984): LinkedIn row LC16, the daily trend;
+// Meta campaigns since #1009. Kept in
 // its own file and declared by dailyPerformanceMethod() (called from the briefs Service in
 // brief.go), as the per-creative read (#917) is.
 
@@ -19,19 +20,19 @@ var dailyPerformanceRowExample = map[string]any{
 	"conversions": 3, "leads": 2, "lead_form_opens": 7,
 }
 
-// DailyPerformanceRow is one UTC day's delivery.
+// DailyPerformanceRow is one day's delivery.
 var DailyPerformanceRow = Type("daily-performance-row", func() {
-	Attribute("date", String, "The UTC day these counters cover", func() {
+	Attribute("date", String, "The day these counters cover: a UTC day on LinkedIn, a day in the ad account's time zone on Meta", func() {
 		Format(FormatDate)
 		Example("2026-11-20")
 	})
 	Attribute("impressions", Int64, "Impressions that day", func() { Example(1840) })
 	Attribute("clicks", Int64, "Clicks that day", func() { Example(41) })
 	Attribute("ctr", Float64, "clicks / impressions, in percent; 0 when there were no impressions", func() { Example(2.2282608695652173) })
-	Attribute("spend", Float64, "costInLocalCurrency, in the ad account's own currency (named by `currency`). ABSENT when LinkedIn's value was null or would not parse: not measured, never 0.", func() { Example(96.4) })
-	Attribute("conversions", Int64, "externalWebsiteConversions. ABSENT when LinkedIn did not report it.", func() { Example(3) })
-	Attribute("leads", Int64, "oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it.", func() { Example(2) })
-	Attribute("lead_form_opens", Int64, "oneClickLeadFormOpens. ABSENT when LinkedIn did not report it.", func() { Example(7) })
+	Attribute("spend", Float64, "Spend in the ad account's own currency (named by `currency`): LinkedIn's costInLocalCurrency, Meta's spend. ABSENT when LinkedIn's value was null or would not parse: not measured, never 0. A Meta value like that fails the read (503).", func() { Example(96.4) })
+	Attribute("conversions", Int64, "LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report it. Meta: the count of the campaign's recorded conversion event, as on get-campaign-metrics; ABSENT when no event is recorded, conversions reporting is off, or Meta's count that day is not a whole number.", func() { Example(3) })
+	Attribute("leads", Int64, "LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it, and always on Meta.", func() { Example(2) })
+	Attribute("lead_form_opens", Int64, "LinkedIn's oneClickLeadFormOpens. ABSENT when LinkedIn did not report it, and always on Meta.", func() { Example(7) })
 	Required("date", "impressions", "clicks", "ctr")
 	Example(dailyPerformanceRowExample)
 })
@@ -39,29 +40,29 @@ var DailyPerformanceRow = Type("daily-performance-row", func() {
 // CampaignDailyPerformance is the read's envelope.
 var CampaignDailyPerformance = Type("campaign-daily-performance", func() {
 	Attribute("campaign_id", String, "This service's campaign id", func() { Example("6f9619ff-8b86-d011-b42d-00c04fc964ff") })
-	Attribute("platform_campaign_id", String, "LinkedIn's campaign id that was read", func() { Example("312345678") })
+	Attribute("platform_campaign_id", String, "The platform's campaign id that was read", func() { Example("312345678") })
 	Attribute("platform", String, "The campaign's platform", func() {
-		Enum("linkedin-ads")
+		Enum("linkedin-ads", "meta-ads")
 		Example("linkedin-ads")
 	})
 	Attribute("days", Int, "The number of days in the window: the trailing days requested, or the days in start_date..end_date", func() { Example(30) })
-	Attribute("window_start", String, "First UTC day of the window, inclusive (the requested start_date when one was given)", func() {
+	Attribute("window_start", String, "First day of the window, inclusive (the requested start_date when one was given)", func() {
 		Format(FormatDate)
 		Example("2026-11-20")
 	})
-	Attribute("window_end", String, "Last UTC day of the window, inclusive: today, or the requested end_date", func() {
+	Attribute("window_end", String, "Last day of the window, inclusive: today (UTC), or the requested end_date", func() {
 		Format(FormatDate)
 		Example("2026-12-19")
 	})
-	Attribute("currency", String, "ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not be read; a failed currency read never fails the days.", func() {
+	Attribute("currency", String, "ISO 4217 currency of `spend`, the ad account's own. ABSENT when it could not be read; a failed currency read never fails the days. On Meta it comes with the days, so it is ABSENT when no day had delivery.", func() {
 		Pattern(`^[A-Z]{3}$`)
 		Example("USD")
 	})
-	Attribute("read_at", String, "When LinkedIn was read (RFC 3339, UTC)", func() {
+	Attribute("read_at", String, "When the platform was read (RFC 3339, UTC)", func() {
 		Format(FormatDateTime)
 		Example("2026-12-19T10:00:00Z")
 	})
-	Attribute("daily", ArrayOf(DailyPerformanceRow), "Every day LinkedIn reported activity for the campaign in the window, oldest first. A day with no delivery is ABSENT (LinkedIn omits it), so read a missing day as no delivery.")
+	Attribute("daily", ArrayOf(DailyPerformanceRow), "Every day the platform reported activity for the campaign in the window, oldest first. A day with no delivery is ABSENT (the platform omits it), so read a missing day as no delivery.")
 	Required("campaign_id", "platform_campaign_id", "platform", "days", "window_start", "window_end", "read_at", "daily")
 	Example(map[string]any{
 		"campaign_id": "6f9619ff-8b86-d011-b42d-00c04fc964ff", "platform_campaign_id": "312345678",
@@ -74,19 +75,23 @@ var CampaignDailyPerformance = Type("campaign-daily-performance", func() {
 // dailyPerformanceMethod declares get-campaign-daily-performance inside the briefs Service.
 func dailyPerformanceMethod() {
 	Method("get-campaign-daily-performance", func() {
-		Description("Read a LinkedIn campaign's delivery PER UTC DAY (#984), the daily trend: impressions, clicks, CTR, " +
-			"spend, conversions, leads and lead form opens for each day, over the trailing `days` (UTC days, today included) " +
-			"or the UTC days start_date..end_date, live from LinkedIn's Ad Analytics API with one pivot=CAMPAIGN, " +
+		Description("Read a LinkedIn or Meta campaign's delivery PER DAY (#984, #1009), the daily trend: impressions, clicks, CTR, " +
+			"spend, conversions, leads and lead form opens for each day, over the trailing `days` (today, UTC, included) " +
+			"or the days start_date..end_date. **LinkedIn**: live from the Ad Analytics API with one pivot=CAMPAIGN, " +
 			"timeGranularity=DAILY request filtered by this campaign and its ad account. LinkedIn keeps daily data for 6 " +
 			"months, so a start on or before the same day 6 months ago is refused (400), as are the other range refusals of " +
-			"the creative and conversion reads. A pure read: nothing is persisted and nothing but the read is sent to " +
-			"LinkedIn, so it has no feature flag. LinkedIn only: a campaign on any other platform is **400**. **409** when " +
+			"the creative and conversion reads. **Meta** (#1009): live from the Insights API with time_range and " +
+			"time_increment=1 on the campaign; the days are the ad account's own (its time zone), a range may be a single " +
+			"day, and a start on or before the same day 37 months ago is refused (400). A pure read: nothing is persisted " +
+			"and nothing but the read is sent to the platform, so it has no feature flag. A campaign on any other platform " +
+			"is **400**. **409** when " +
 			"the campaign is not provisioned, does not record the ad account it was created under, belongs to another ad " +
-			"account than the connection, or the connection has no ad account selected or is not usable. **404** when the " +
+			"account than the connection, when its stored platform campaign id is not a valid Meta campaign id or Meta " +
+			"reports the campaign under another ad account (re-dispatch it), or the connection has no ad account selected or is not usable. **404** when the " +
 			"project has no connection for the channel. **500** when the LF system connection is missing or unusable or " +
-			"credentials cannot be decrypted. **503** when LinkedIn could not be read or its answer could not be trusted " +
+			"credentials cannot be decrypted. **503** when the platform could not be read or its answer could not be trusted " +
 			"(a repeated key, an element naming another campaign or none, a day outside the window, not a single day, or " +
-			"twice, a null or negative count or clicks without impressions, a next page, or 15,000 elements: LinkedIn caps " +
+			"twice, a null or negative count; on LinkedIn also clicks without impressions, a next page, or 15,000 elements: LinkedIn caps " +
 			"a response there with no paging, so a cut-off answer is refused rather than returned in part).")
 		Payload(func() {
 			bearerToken()
@@ -99,7 +104,7 @@ func dailyPerformanceMethod() {
 				Maximum(monitorDaysMax)
 				Example(30)
 			})
-			linkedInReadRangeAttrs()
+			dailyPerformanceRangeAttrs()
 			Required("project_id", "brief_id", "campaign_id")
 		})
 		Result(CampaignDailyPerformance)
@@ -113,5 +118,21 @@ func dailyPerformanceMethod() {
 			Response(StatusOK)
 			briefErrorResponses()
 		})
+	})
+}
+
+// dailyPerformanceRangeAttrs declares the daily read's optional custom range. Not
+// linkedInReadRangeAttrs: how far back a range may start, and whether one day is a range, depend on
+// the campaign's platform. The service enforces both.
+func dailyPerformanceRangeAttrs() {
+	Attribute("start_date", String, "First calendar day to read, inclusive (YYYY-MM-DD). Optional: send with end_date and without days (or with days equal to the range's length, for a range of 7-90 days), "+
+		"for a custom range instead of the trailing days. LinkedIn: 400 when it is not before end_date (a range covers at least 2 days), or on or before the same day 6 months ago (UTC). "+
+		"Meta: 400 when it is after end_date, or on or before the same day 37 months ago (UTC).", func() {
+		Format(FormatDate)
+		Example("2026-11-01")
+	})
+	Attribute("end_date", String, "Last calendar day to read, inclusive (YYYY-MM-DD). Optional: send with start_date. 400 when it is after today (UTC). For the trailing days, omit both date keys: a blank value is a 400.", func() {
+		Format(FormatDate)
+		Example("2026-11-30")
 	})
 }

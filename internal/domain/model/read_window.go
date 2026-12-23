@@ -6,8 +6,9 @@ package model
 import "time"
 
 // ReadWindow is the days a per-campaign performance read covers (#984): either the trailing Days
-// ending today (UTC), or, when Start is set, the explicit UTC calendar days Start..End, both
-// inclusive, with Days their count. The service builds it already validated.
+// ending today (UTC), or, when Start is set, the explicit calendar days Start..End, both
+// inclusive, with Days their count. The dates are held as UTC midnights; whose day each one is, UTC's
+// or the ad account's time zone's, is the platform's (Meta reads them in the account's). The service builds it already validated.
 type ReadWindow struct {
 	Days  int
 	Start time.Time
@@ -19,7 +20,7 @@ func TrailingDays(days int) ReadWindow {
 	return ReadWindow{Days: days}
 }
 
-// DateRange is the window of the UTC calendar days start..end, both inclusive. Times of day are
+// DateRange is the window of the calendar days start..end, both inclusive. Times of day are
 // dropped; Days is the number of days in the range.
 func DateRange(start, end time.Time) ReadWindow {
 	s := time.Date(start.Year(), start.Month(), start.Day(), 0, 0, 0, 0, time.UTC)

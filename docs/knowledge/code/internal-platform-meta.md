@@ -583,6 +583,12 @@ zero). The return type `CampaignMetrics` is distinct from the domain type
 `model.CampaignMetrics` (an application-level platform-agnostic staging area), converted at
 the dispatcher boundary.
 
+## Daily performance read (`daily_performance.go`, #1009)
+
+`CampaignDailyPerformance` reads one campaign's delivery per day with `time_range` and
+`time_increment=1`, up to 5 pages of 500 rows, all or nothing. See
+[Meta Daily Performance](../architecture/meta-daily-performance.md).
+
 ## Audience insights read (`audience.go`, LFXV2-2665)
 
 `GetAudienceInsights(ctx, accountID, window, campaignIDs, dimensions...)` issues, per breakdown,
