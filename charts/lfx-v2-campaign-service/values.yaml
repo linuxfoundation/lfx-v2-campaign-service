@@ -1396,6 +1396,14 @@ app:
     GOOGLE_ADS_DG_AUDIENCE_SEGMENTS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to affinity, in-market and custom segments on Search (C26,
+    # #1091): userInterests and customAudiences resource names in googleAdsConfig.audienceSegments
+    # and adGroups[].audienceSegments, observed on the ad group like user lists. Off until a
+    # validateOnly probe accepts them; while off, they are refused before anything upstream
+    # exists. Any value other than "true" is treated as off.
+    GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to manual CPC on a Display create (C9, #1006):
     # googleAdsConfig.biddingStrategy "manual-cpc" with a REQUIRED cpcBid (or
     # displayAdGroups[].cpcBid per group), sent as each ad group's cpcBidMicros. Off
@@ -1419,6 +1427,14 @@ app:
     # while off, a PMax create naming them is refused before anything upstream
     # exists. Any value other than "true" is treated as off, so a typo fails closed.
     GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to googleAdsConfig.performanceMaxUrlExclusions on a
+    # Performance Max create with final URL expansion on (C11, #1085), sent as
+    # negative WEBPAGE campaign criteria. Off until a validateOnly probe accepts
+    # it; while off, a create naming them is refused before anything upstream
+    # exists. Any value other than "true" is treated as off, so a typo fails closed.
+    GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED:
       value: "false"
 
     # Opts this deployment IN to the Google Ads demographic inputs not yet
@@ -1593,6 +1609,17 @@ app:
     # campaign passes. While off, the PUT answers 400 before Google is
     # contacted; the GET is not gated. Any value other than "true" is off.
     GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Google Ads ad schedule change (C18,
+    # #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live
+    # Search, Display, Performance Max or Demand Gen campaign's ad schedule in
+    # one campaignCriteria:mutate of removes, bid modifier updates and creates.
+    # Not yet probed. Set exactly "true" in lfx-v2-argocd once a validateOnly
+    # probe on a paused campaign passes. While off, the PUT answers 400 before
+    # Google is contacted; the GET is not gated. Any value other than "true" is
+    # off.
+    GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to linkedInConfig.conversions (#552): conversion

@@ -1147,6 +1147,13 @@ to cascade to" branches above.
 
 ## Keyword + audience targeting (GA-4)
 
+**Search segments (C26, #1091).** Behind `CampaignInput.SearchSegments`
+(GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED, off by default), `validateSearchAudienceSegments` also admits
+`customers/{id}/userInterests/{id}` (affinity, in-market) and `customers/{id}/customAudiences/{id}`
+in a Search ad group's `AudienceSegments` (and each `AdGroups` entry's), and `searchAudienceArm`
+sends each as a `userInterest` or `customAudience` arm of `adGroupCriterionCreate`, observed like
+user lists. Off, the refusals are as before and name the flag. Not probed; see #1091.
+
 `createAdGroupTargeting` (in `targeting.go`) attaches positive Search
 keywords and/or existing audience segments to the ad group `createAdGroupAndAd`
 just built, as a SINGLE `adGroupCriteria:mutate` call carrying one operation
@@ -1171,24 +1178,20 @@ matchType+text) are deduped rather than rejected.
 **Audience segments** are EXISTING Google Ads audience resource names — this
 client does not create audiences. This section is the SEARCH ad group's; Display attaches
 the same field, plus three more segment kinds, as TARGETING criteria through its own path
-(see "Display campaign creation" below, #462). For SEARCH campaigns, only `.../userLists/{id}`
-(Customer Match / remarketing list) resource names are accepted; any other shape
-(`customAudiences`, `userInterest`, `combinedAudience`, `detailedDemographic`, …)
-is rejected — deliberately narrow scope limiting to externally built user lists
-that have already been provisioned outside this service. Also capped at 20 per
-call, deduped by resource name.
+(see "Display campaign creation" below, #462). For SEARCH campaigns,
+`.../userLists/{id}` (Customer Match / remarketing list) resource names are accepted, and with
+`GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` on (C26, #1091) also `.../userInterests/{id}` (affinity,
+in-market) and `.../customAudiences/{id}`, those two on the campaign's own account only. Any
+other shape (`combinedAudience`, `detailedDemographic`, …), and the two C26 kinds with the flag
+off, are rejected. Capped at 20 per call, deduped by resource name.
 
-Because `userList` is the only shape that survives validation, the
-`adGroupCriterionCreate` payload carries no `customAudience` field and
-`createAdGroupTargeting` does not branch on the criterion kind: a
-customAudience arm there would be unreachable, and a `switch` over an
-unrecognized kind silently emits a criterion with NO oneof set — a 4xx arriving
-only after the budget, campaign, ad group and ad already exist. The one place
-`customAudiences` is still recognized is `audienceCriterionField`, and only so
-that `validateAudienceSegments` can reject it with its actual reason ("not
-supported for SEARCH campaigns") instead of the generic
-unrecognized-resource-name error, which would send a caller hunting for a typo
-in a perfectly well-formed name.
+`adGroupCriterionCreate` carries a `userList`, `userInterest` and `customAudience` arm, and
+`createAdGroupTargeting` picks one per segment through `searchAudienceArm`, which sets exactly
+one; validation has already refused every shape it has no arm for, so no criterion leaves with
+NO oneof set (a 4xx that would arrive only after the budget, campaign, ad group and ad exist).
+With the flag off, `audienceCriterionField` still recognizes `customAudiences` so the refusal
+can give its reason instead of the generic unrecognized-resource-name error, which would send a
+caller hunting for a typo in a perfectly well-formed name.
 
 These resource names are Google Ads' own, arriving through this dispatcher's
 configuration. They are NOT the `campaign_audiences` resource in
@@ -3388,6 +3391,13 @@ through on Performance Max, and they ride the same Step 4 batch as negative `age
 refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
 listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
 
+**Performance Max URL exclusions (C11, #1085).** `CampaignInput.PerformanceMaxURLExclusions`
+(`pmax_url_exclusions.go`) are sent in the same Step 4 batch as negative `webpage` criteria, each
+with a generated `criterionName` and one `URL` condition: `CONTAINS` (default) or `EQUALS` (a full
+http(s) URL). They are refused off Performance Max, while `PerformanceMaxFinalURLExpansion` is
+off, past 100 entries, and for an empty, spaced, credential-bearing or malformed entry. Exact repeats collapse. The
+dispatcher's flag gates the field. Not yet probed; the probe is on #1085.
+
 **`urlExpansionOptOut` is GONE; the control it carried moved.** This shell used to send
 `urlExpansionOptOut: true` so the campaign served the final URL it was given rather than
 URLs Google picks off the site. Google Ads API v23 removed that FIELD outright, on the
@@ -5003,6 +5013,21 @@ atomic `assetGroupSignals:mutate` (`sendNegativeEdit`'s outcome markers; a defin
 only CONCURRENT_MODIFICATION wraps `ErrSearchThemesRefused`). Audience signals are counted, never
 touched. Not probed live: the probe (on #1076) must confirm the signal read, a remove and a create in
 one request, a case-only change, and a swap at the 50-theme cap.
+
+## Ad schedule read and change (`ad_schedule_update.go`, C18 / G30, #1079)
+
+`ListCampaignAdSchedules` reads the campaign's AD_SCHEDULE criteria (not REMOVED) and re-checks every
+row: this campaign, the type, a canonical criterion id, a known day and minute enum, no interval twice.
+A bid modifier Google reports as 1.0 reads as none. `PlanAdScheduleChange` runs `validateAdSchedules`
+(the create's rules: overlaps, 6 per day, 42 in all, 0.1..10.0 modifiers), refuses a modifier on Demand
+Gen, a channel the create does not make and an interval that is not ENABLED, and diffs by day and
+window: a gone interval is removed, a new one created, and a kept one whose modifier changed is updated
+in place (clearing sends 1.0; refused on Demand Gen when Google holds an adjusted interval).
+`UpdateCampaignAdSchedules` sends removes, then updates (mask `bid_modifier`, as the Performance Max
+device update), then creates, in ONE atomic `campaignCriteria:mutate` (`sendNegativeEdit`, whose
+operation now also carries `update`/`updateMask`; a definite 400 that is not only CONCURRENT_MODIFICATION
+wraps `ErrAdSchedulesRefused`). Not probed live: the probe (on #1079) must confirm a remove and an
+overlapping create in one request, the in-place modifier update, and how an unadjusted interval reads.
 
 ## One ad's status, and a campaign's ads (`ad_status.go`, C17 #1021)
 

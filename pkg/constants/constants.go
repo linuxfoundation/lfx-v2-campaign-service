@@ -733,6 +733,14 @@ const (
 	// probe on a paused campaign passes.
 	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
 
+	// EnvGoogleAdsAdScheduleUpdateEnabled opts a deployment IN to the Google Ads ad schedule change
+	// (C18 / G30, #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live campaign's
+	// ad schedule in one campaignCriteria:mutate of removes, bid modifier updates and creates. Only
+	// the exact value "true" enables it; otherwise it answers 400 before Google is contacted. The
+	// read (GET of the same path) is not gated. Off by default until a validateOnly probe on a
+	// paused campaign passes.
+	EnvGoogleAdsAdScheduleUpdateEnabled = "GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED"
+
 	// EnvGoogleAdsAssetUpdateEnabled opts a deployment IN to the Google Ads sitelink, callout and
 	// structured snippet change (C19 / G32, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
 	// sets a live campaign's links of those types in one googleAds:mutate of asset creates, link
@@ -1221,6 +1229,14 @@ const (
 	// shape off the shared account until a validateOnly probe has accepted it.
 	EnvGoogleAdsCountdownEnabled = "GOOGLE_ADS_COUNTDOWN_ENABLED"
 
+	// EnvGoogleAdsSearchSegmentsEnabled opts a deployment IN to affinity and in-market
+	// (customers/{id}/userInterests/{id}) and custom (customers/{id}/customAudiences/{id})
+	// segments in a Search create's googleAdsConfig.audienceSegments and adGroups[].audienceSegments
+	// (C26, #1091), observed on the ad group like user lists. Only the exact value "true" enables
+	// it; otherwise they are refused before anything upstream exists. Off until a validateOnly
+	// probe accepts them (#1091).
+	EnvGoogleAdsSearchSegmentsEnabled = "GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED"
+
 	// EnvGoogleAdsDisplayContentTargetingEnabled opts a deployment IN to Display placement,
 	// topic and keyword targeting at create (C25, #1088): googleAdsConfig.displayPlacements,
 	// displayTopics and displayKeywords, sent as positive criteria on the Display ad group. Only
@@ -1240,6 +1256,12 @@ const (
 	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
 	// upstream exists. Gender exclusions stay refused on PMax. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsPMaxAgeExclusionsEnabled = "GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
+	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as
+	// negative WEBPAGE campaign criteria. Only the exact value "true" enables it; unset or any other
+	// value refuses the field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsPMaxURLExclusionsEnabled = "GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED"
 
 	// EnvGoogleAdsPMaxNegativeKeywordsEnabled opts a deployment IN to googleAdsConfig.negativeKeywords
 	// on a Performance Max create (C7, #999): the campaign-level negative keyword criteria Search

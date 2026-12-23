@@ -289,6 +289,10 @@ Demand Gen (`target-roas`, or a `targetRoas` under `maximize-conversion-value`),
 `update-google-bid-strategy`, sent as the standalone `targetRoas` strategy. Not yet probed. Only
 exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anything upstream exists.
 
+`GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
+(affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
+`"true"` enables it; off, they are refused before anything upstream exists.
+
 `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` defaults to `"false"` (C9, #1006) and gates manual CPC on a
 Display create, whose required `cpcBid` is sent as each ad group's `cpcBidMicros`. Only exactly
 `"true"` enables it; off, Display refuses `manual-cpc` and a bid before anything upstream exists.
@@ -301,6 +305,11 @@ positive placement, topic and keyword criteria on a Display ad group at create. 
 `googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
+
+`GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` defaults to `"false"` (C11, #1085) and gates
+`googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
+campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a create naming them is
+refused before anything upstream exists.
 
 `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` defaults to `"false"` too (#497), but gates something
 different: not an account resource, but inputs no live (persisted) create has exercised yet —
@@ -450,6 +459,12 @@ on a live Performance Max asset group. Not yet probed. Only exactly `"true"` ena
 call (`googleAdsPMaxSearchThemesUpdateEnabled` in `internal/dispatch/googleads_search_themes.go`);
 off, the PUT answers 400 before Google is contacted. The read, `get-google-search-themes`, is not
 gated.
+
+`GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` defaults to `"false"` (C18, #1079) and gates
+`update-google-ad-schedules`, one `campaignCriteria:mutate` of ad schedule removes, bid modifier updates
+and creates on a live Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per
+call (`googleAdsAdScheduleUpdateEnabled` in `internal/dispatch/googleads_ad_schedules.go`); off, the
+PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

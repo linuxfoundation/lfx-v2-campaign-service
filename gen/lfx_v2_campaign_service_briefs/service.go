@@ -1466,7 +1466,17 @@ type Service interface {
 	// the connection's is 409. The entity is then READ (GET /ad_groups/{id}, the
 	// top-level single-entity form) and must be reported under the connection's ad
 	// account and THIS campaign (409 otherwise); an entity Reddit reports ARCHIVED
-	// or DELETED is 409 — all before anything is written. When the read shows the
+	// or DELETED is 409 — all before anything is written. EXPECTED_STATUS (#910,
+	// optional): when the body carries expected_status, the configured_status that
+	// same read reports must equal it exactly, else the call is 409 (the status
+	// changed after the caller's read; re-read list-reddit-campaign-entities) —
+	// checked before the deliberate-pause record is written and before anything is
+	// sent, so the record and the ETag are untouched and nothing changes on
+	// Reddit. It lets a call meant only to set the record (PAUSED on an entity
+	// read as PAUSED) or clear it (ACTIVE on an entity read as ACTIVE) refuse
+	// instead of becoming a real Reddit write. A read that fails, or reports
+	// ARCHIVED, DELETED or an unrecognised status, keeps its answer above whatever
+	// expected_status says. Omitted, nothing changes. When the read shows the
 	// requested configured_status already, NOTHING is sent and the outcome is
 	// ALREADY_IN_STATE. Otherwise ONE PATCH /ad_groups/{id} {configured_status} is
 	// sent: 200 APPLIED when Reddit confirms it; a failed pre-write read or a
@@ -1520,39 +1530,50 @@ type Service interface {
 	// and must be reported under the connection's ad account and THIS campaign,
 	// under the ad group the campaign records it in (409 otherwise); an entity
 	// Reddit reports ARCHIVED or DELETED is 409 — all before anything is written.
-	// When the read shows the requested configured_status already, NOTHING is sent
-	// and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH /ads/{id}
-	// {configured_status} is sent: 200 APPLIED when Reddit confirms it; a failed
-	// pre-write read or a write Reddit definitely refused is 503 saying nothing
-	// was changed; a write whose outcome is unknown (a transport failure, a 5xx,
-	// an exhausted throttle) is 503 saying the change is UNCONFIRMED — read before
-	// retrying — and the campaign's write lock is held for a cooldown. No Reddit
-	// connection is 404; an unusable connection (including a stored ad account id
-	// that cannot address a Reddit request) or one with no ad account is 409; a
-	// problem with the LF system connection, stored-credential decryption or this
-	// service itself is 500. If the write was APPLIED but the campaign row changed
-	// or was deleted concurrently, the answer is 409 stating that the status WAS
-	// changed on Reddit. A DELIBERATE PAUSE SURVIVES A CAMPAIGN PAUSE/RESUME: a
-	// pause is recorded on the campaign row BEFORE it is sent (if recording it
-	// fails because the campaign row was modified or deleted by another request,
-	// the answer is 409 and NOTHING is sent to Reddit — read the campaign for a
-	// fresh ETag before retrying; any other DEFINITE recording failure is 503,
-	// also with nothing sent; when the record write's own outcome is unknown, the
-	// pause is still sent (pausing never spends) and the record is settled after
-	// Reddit answers, so a 503 on that path can follow a change Reddit applied —
-	// read the entity before retrying; withdrawn if Reddit definitely refused it;
-	// kept after an UNCONFIRMED outcome, which is treated as paused),
-	// toggle-campaign-status ACTIVE then leaves the ad (its siblings, its ad group
-	// and the campaign are still activated) PAUSED while activating the rest, and
-	// only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record
-	// — the Meta ad-set lever's record rules. After any 503 or 409 do not assume
-	// the record: read list-reddit-campaign-entities (its `deliberately_paused`
-	// and its ETag; an ERROR response here carries no ETag, yet some 503 paths can
-	// have bumped the version), or re-read the campaign for a fresh ETag and
-	// repeat this call — its 200 reports `deliberately_paused`, and a call that
-	// finds the entity already in the requested state sends nothing to Reddit
-	// while still setting (pause) or clearing (resume) the record. The 200 reports
-	// the record as `deliberately_paused`. Any platform but Reddit is 400.
+	// EXPECTED_STATUS (#910, optional): when the body carries expected_status, the
+	// configured_status that same read reports must equal it exactly, else the
+	// call is 409 (the status changed after the caller's read; re-read
+	// list-reddit-campaign-entities) — checked before the deliberate-pause record
+	// is written and before anything is sent, so the record and the ETag are
+	// untouched and nothing changes on Reddit. It lets a call meant only to set
+	// the record (PAUSED on an entity read as PAUSED) or clear it (ACTIVE on an
+	// entity read as ACTIVE) refuse instead of becoming a real Reddit write. A
+	// read that fails, or reports ARCHIVED, DELETED or an unrecognised status,
+	// keeps its answer above whatever expected_status says. Omitted, nothing
+	// changes. When the read shows the requested configured_status already,
+	// NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE PATCH
+	// /ads/{id} {configured_status} is sent: 200 APPLIED when Reddit confirms it;
+	// a failed pre-write read or a write Reddit definitely refused is 503 saying
+	// nothing was changed; a write whose outcome is unknown (a transport failure,
+	// a 5xx, an exhausted throttle) is 503 saying the change is UNCONFIRMED — read
+	// before retrying — and the campaign's write lock is held for a cooldown. No
+	// Reddit connection is 404; an unusable connection (including a stored ad
+	// account id that cannot address a Reddit request) or one with no ad account
+	// is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. If the write was APPLIED but the
+	// campaign row changed or was deleted concurrently, the answer is 409 stating
+	// that the status WAS changed on Reddit. A DELIBERATE PAUSE SURVIVES A
+	// CAMPAIGN PAUSE/RESUME: a pause is recorded on the campaign row BEFORE it is
+	// sent (if recording it fails because the campaign row was modified or deleted
+	// by another request, the answer is 409 and NOTHING is sent to Reddit — read
+	// the campaign for a fresh ETag before retrying; any other DEFINITE recording
+	// failure is 503, also with nothing sent; when the record write's own outcome
+	// is unknown, the pause is still sent (pausing never spends) and the record is
+	// settled after Reddit answers, so a 503 on that path can follow a change
+	// Reddit applied — read the entity before retrying; withdrawn if Reddit
+	// definitely refused it; kept after an UNCONFIRMED outcome, which is treated
+	// as paused), toggle-campaign-status ACTIVE then leaves the ad (its siblings,
+	// its ad group and the campaign are still activated) PAUSED while activating
+	// the rest, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE)
+	// clears the record — the Meta ad-set lever's record rules. After any 503 or
+	// 409 do not assume the record: read list-reddit-campaign-entities (its
+	// `deliberately_paused` and its ETag; an ERROR response here carries no ETag,
+	// yet some 503 paths can have bumped the version), or re-read the campaign for
+	// a fresh ETag and repeat this call — its 200 reports `deliberately_paused`,
+	// and a call that finds the entity already in the requested state sends
+	// nothing to Reddit while still setting (pause) or clearing (resume) the
+	// record. The 200 reports the record as `deliberately_paused`. Any platform
+	// but Reddit is 400.
 	ToggleRedditAdStatus(context.Context, *ToggleRedditAdStatusPayload) (res *RedditEntityStatusChange, err error)
 	// Pause or resume ONE creative of a LinkedIn campaign (cs#982), the LinkedIn
 	// counterpart of toggle-reddit-ad-status. Refused with 400 before anything
@@ -2161,6 +2182,52 @@ type Service interface {
 	// is missing or unusable or credentials cannot be decrypted. **503** when
 	// Google could not be read or its answer could not be trusted.
 	UpdateGoogleSearchThemes(context.Context, *UpdateGoogleSearchThemesPayload) (res *GoogleSearchThemesChange, err error)
+	// Read a Google Ads campaign's AD SCHEDULE (C18 / G30, #1079): its intervals
+	// and whether update-google-ad-schedules accepts it. Two GAQL reads; nothing
+	// is persisted and nothing is written, so there is no feature flag. Google Ads
+	// only: a campaign on any other platform is **400**. **409** when the campaign
+	// is not provisioned, its recorded Google id cannot address a request, it does
+	// not record the customer it was created under (re-dispatch), it belongs to a
+	// different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no campaign with this id. **500** when the LF system connection
+	// is missing or unusable or credentials cannot be decrypted. **503** when
+	// Google could not be read or its answer could not be trusted.
+	GetGoogleAdSchedules(context.Context, *GetGoogleAdSchedulesPayload) (res *GoogleAdSchedules, err error)
+	// Set a live Google Ads campaign's AD SCHEDULE (C18 / G30, #1079). Days and
+	// times are in the ad account's time zone and are sent unchanged. ad_schedules
+	// is the full new list; [] over raw HTTP, or clear_ad_schedules true, removes
+	// every interval so the campaign serves around the clock. Intervals follow the
+	// create path (googleAdsConfig.adSchedules): no overlaps on a day, at most 6
+	// per day and 42 in all, an end after the start, and a bid_modifier of
+	// 0.1..10.0 (none on Demand Gen). The list is the full new schedule: a kept
+	// interval sent without bid_modifier has its adjustment cleared. The current
+	// criteria are read, and what to remove, which kept intervals change only
+	// their bid modifier, and what to create are sent in ONE atomic
+	// campaignCriteria:mutate (removes first). Search, Display, Performance Max
+	// and Demand Gen. Every other criterion is left as it is. A campaign already
+	// serving exactly as asked is answered with no write; otherwise the schedule
+	// is read again after the write and that read is returned. Nothing is
+	// persisted on the campaign row. **400** for a request fault: an interval that
+	// breaks the rules, a bid modifier on Demand Gen, Google's definite refusal,
+	// or while GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED is not "true" (before Google
+	// is contacted). **409** also when the campaign was not created by this
+	// service, is REMOVED in Google Ads, is a channel this service does not
+	// create, holds an interval that is not ENABLED, is Demand Gen with an
+	// interval adjusted in Google Ads, or Google did not report its status or
+	// channel; nothing was changed. Also **409** while another write to the
+	// campaign is in progress (retry). **503** when the change is unconfirmed,
+	// including when the read after the write does not show it: read the ad
+	// schedule again before retrying. Google Ads only: a campaign on any other
+	// platform is **400**. **409** when the campaign is not provisioned, its
+	// recorded Google id cannot address a request, it does not record the customer
+	// it was created under (re-dispatch), it belongs to a different customer than
+	// the project's connection, or the connection has no ad account selected or is
+	// not usable. **404** with no connection, or when Google holds no campaign
+	// with this id. **500** when the LF system connection is missing or unusable
+	// or credentials cannot be decrypted. **503** when Google could not be read or
+	// its answer could not be trusted.
+	UpdateGoogleAdSchedules(context.Context, *UpdateGoogleAdSchedulesPayload) (res *GoogleAdSchedules, err error)
 	// Read the CONVERSIONS BY CONVERSION ACTION of one Google Ads campaign (#952,
 	// row G20): per conversion action its id and name, conversions, all
 	// conversions and conversion value, plus the campaign's view-through
@@ -2321,7 +2388,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [81]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [83]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -5538,6 +5605,19 @@ type GetEmailConfigurationPayload struct {
 	BriefID string
 }
 
+// GetGoogleAdSchedulesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-google-ad-schedules method.
+type GetGoogleAdSchedulesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+}
+
 // GetGoogleBidStrategyPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service get-google-bid-strategy method.
 type GetGoogleBidStrategyPayload struct {
@@ -5638,6 +5718,57 @@ type GetWizardSessionPayload struct {
 	BriefID string
 	// Wizard session UUID, as returned by plan-start
 	SessionID string
+}
+
+// One ad schedule interval. Days and times are in the Google Ads account's
+// time zone, as Google applies them; they are sent unchanged, not converted
+// from the caller's time zone.
+type GoogleAdScheduleInterval struct {
+	// MONDAY..SUNDAY (case-insensitive on input).
+	DayOfWeek string
+	// 0..23
+	StartHour int
+	// 0, 15, 30 or 45
+	StartMinute int
+	// 1..24; 24 is midnight at the end of the day, with end_minute 0.
+	EndHour int
+	// 0, 15, 30 or 45
+	EndMinute int
+	// Optional bid adjustment for the interval, 0.1..10.0. Absent means none. Not
+	// accepted on Demand Gen.
+	BidModifier *float64
+}
+
+// GoogleAdSchedules is the result type of the lfx-v2-campaign-service-briefs
+// service get-google-ad-schedules method.
+type GoogleAdSchedules struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id
+	PlatformCampaignID string
+	// Google's advertising_channel_type (SEARCH, DISPLAY, DEMAND_GEN,
+	// PERFORMANCE_MAX, ...).
+	ChannelType string
+	// The intervals, sorted by day (MONDAY first) then start. Empty means the
+	// campaign serves around the clock. After a change it is the campaign read
+	// again.
+	AdSchedules []*GoogleAdScheduleInterval
+	// Whether update-google-ad-schedules accepts this campaign: false when it was
+	// not created by this service, is removed, is a channel this service does not
+	// create, or holds an interval that is not ENABLED, or is Demand Gen with an
+	// interval adjusted in Google Ads.
+	Editable bool
+	// Whether intervals may carry a bid_modifier: false on Demand Gen.
+	BidModifierAllowed bool
+	// On a change, how many intervals were created. 0 on a read and when nothing
+	// changed.
+	Added int
+	// On a change, how many intervals were removed. 0 on a read and when nothing
+	// changed.
+	Removed int
+	// On a change, how many kept intervals had their bid modifier changed. 0 on a
+	// read and when nothing changed.
+	Updated int
 }
 
 // GoogleAdStatusChange is the result type of the
@@ -7562,6 +7693,12 @@ type ToggleRedditAdGroupStatusPayload struct {
 	IfMatch *string
 	// Desired configured_status, in Reddit's vocabulary
 	Status string
+	// Optional precondition (#910): the configured_status the caller last read for
+	// this entity (list-reddit-campaign-entities). When sent, the pre-write read
+	// must report exactly this value, or the call is 409 with NOTHING sent to
+	// Reddit and the deliberate-pause record untouched (no ETag bump). Omitted,
+	// the call is unchanged.
+	ExpectedStatus *string
 }
 
 // ToggleRedditAdStatusPayload is the payload type of the
@@ -7581,6 +7718,12 @@ type ToggleRedditAdStatusPayload struct {
 	IfMatch *string
 	// Desired configured_status, in Reddit's vocabulary
 	Status string
+	// Optional precondition (#910): the configured_status the caller last read for
+	// this entity (list-reddit-campaign-entities). When sent, the pre-write read
+	// must report exactly this value, or the call is 409 with NOTHING sent to
+	// Reddit and the deliberate-pause record untouched (no ETag bump). Omitted,
+	// the call is unchanged.
+	ExpectedStatus *string
 }
 
 type UnauthorizedError struct {
@@ -7748,6 +7891,25 @@ type UpdateCampaignTargetingPayload struct {
 	// META ONLY (#981): the audience members to replace on a Meta campaign's ad
 	// set. Send it INSTEAD of targeting and geo_targets.
 	MetaTargeting *MetaTargetingUpdate
+}
+
+// UpdateGoogleAdSchedulesPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service update-google-ad-schedules method.
+type UpdateGoogleAdSchedulesPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The full list of intervals.
+	AdSchedules []*GoogleAdScheduleInterval
+	// True to remove every interval so the campaign serves around the clock. Use
+	// it rather than an empty ad_schedules from a generated client, which drops an
+	// empty list. Refused (400) together with a non-empty ad_schedules.
+	ClearAdSchedules bool
 }
 
 // UpdateGoogleBidStrategyPayload is the payload type of the

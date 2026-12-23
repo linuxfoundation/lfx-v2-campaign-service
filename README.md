@@ -1206,6 +1206,14 @@ openssl rand -base64 32
   Gen refusing a target ROAS before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_DG_TARGET_ROAS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to affinity and in-market (`customers/{id}/userInterests/{id}`)
+  and custom (`customers/{id}/customAudiences/{id}`) segments in a Search
+  create's `audienceSegments` and `adGroups[].audienceSegments` (C26, #1091),
+  observed on the ad group like user lists. Only the exact value `true`
+  enables it; anything else refuses them before the budget. The chart sets it
+  to `"false"` (`app.environment.GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED.value`);
+  enable it per-environment in the ArgoCD overlay once the probe on #1091 passes.
 - `GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `biddingStrategy: "manual-cpc"` on a Display create (C9,
   #1006), with a required `cpcBid` (or `displayAdGroups[].cpcBid` per group)
@@ -1229,6 +1237,14 @@ openssl rand -base64 32
   Only the exact value `true` enables it; anything else keeps PMax refusing
   them before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `googleAdsConfig.performanceMaxUrlExclusions` on a
+  Performance Max create (C11, #1085), sent as negative webpage campaign
+  criteria. The create must also set `performanceMaxFinalUrlExpansion: true`.
+  Only the exact value `true` enables it; anything else refuses the field
+  before the budget. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
 - `GOOGLE_ADS_DEMOGRAPHIC_TARGETING_ENABLED` (default unset, i.e. OFF) —
   opts a deployment IN to the Google Ads demographic inputs not yet
@@ -1557,6 +1573,16 @@ openssl rand -base64 32
   contacted. The GET (`get-google-search-themes`) is not gated. The chart sets
   it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_SEARCH_THEMES_UPDATE_ENABLED.value`).
+- `GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to changing a live Google Ads campaign's ad schedule (C18,
+  #1079): `PUT .../campaigns/{campaign_id}/google-ad-schedules`
+  (`update-google-ad-schedules`) reads the current AD_SCHEDULE criteria and
+  sends the removes, bid modifier updates and creates in one
+  `campaignCriteria:mutate`, under the create path's ad schedule rules. Search,
+  Display, Performance Max and Demand Gen (no bid modifier). Only the exact
+  value `true` enables it; otherwise the PUT answers 400 before Google is
+  contacted. The GET is not gated. The chart sets it to `"false"`
+  (`app.environment.GOOGLE_ADS_AD_SCHEDULE_UPDATE_ENABLED.value`).
 - `LINKEDIN_ADS_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the LinkedIn Lead Gen Form create
   `POST /projects/{project_id}/linkedin-ads/lead-form-drafts` (#1067; LinkedIn

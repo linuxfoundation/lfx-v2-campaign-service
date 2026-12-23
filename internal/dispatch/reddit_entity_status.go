@@ -34,11 +34,15 @@ var _ service.RedditEntityStatusToggler = (*RedditDispatcher)(nil)
 //     or DELETED is ErrRedditEntityUnwritable (409); a connection account id that cannot address
 //     a request is ErrConnectionNotUsable (#910); any other status that is not ACTIVE/PAUSED,
 //     or a failed read, is an ordinary error (503). Nothing written.
-//  5. Already at the requested status: ALREADY_IN_STATE, and NOTHING is sent.
-//  6. beforeWrite, when non-nil, runs ONCE, here; if it fails nothing is sent.
-//  7. ONE PATCH {configured_status}: nil is APPLIED, an outcome that may have applied is an
+//  5. expected, when non-empty (the caller's expected_status, #910), must equal the configured_status
+//     the read reports, exactly: otherwise ErrRedditEntityStatusChanged (409), beforeWrite does not
+//     run and nothing is sent. It is checked after step 4, so an unreadable or unrecognised entity
+//     keeps that step's answer. Empty skips the check.
+//  6. Already at the requested status: ALREADY_IN_STATE, and NOTHING is sent.
+//  7. beforeWrite, when non-nil, runs ONCE, here; if it fails nothing is sent.
+//  8. ONE PATCH {configured_status}: nil is APPLIED, an outcome that may have applied is an
 //     unconfirmedToggleError, anything else a definite refusal.
-func (d *RedditDispatcher) ToggleRedditEntityStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, kind, id, status string, beforeWrite service.MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
+func (d *RedditDispatcher) ToggleRedditEntityStatus(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, kind, id, status, expected string, beforeWrite service.MetaAdSetBeforeWrite) (*model.RedditEntityStatusResult, error) {
 	const op = "toggle reddit entity status"
 	if kind != model.RedditEntityAdGroup && kind != model.RedditEntityAd {
 		return nil, fmt.Errorf("%s: unsupported entity kind %q: %w", op, kind, domain.ErrRedditEntityInvalid)
@@ -48,6 +52,9 @@ func (d *RedditDispatcher) ToggleRedditEntityStatus(ctx context.Context, project
 	}
 	if status != reddit.StatusActive && status != reddit.StatusPaused {
 		return nil, fmt.Errorf("%s: unsupported status %q", op, status)
+	}
+	if expected != "" && expected != reddit.StatusActive && expected != reddit.StatusPaused {
+		return nil, fmt.Errorf("%s: unsupported expected status %q", op, expected)
 	}
 	if campaign == nil || reddit.ValidateCampaignID(campaign.PlatformCampaignID) != nil {
 		return nil, fmt.Errorf("%s: the campaign's stored platform id is not a valid Reddit campaign id: %w", op, domain.ErrStoredPlatformIDInvalid)
@@ -89,6 +96,10 @@ func (d *RedditDispatcher) ToggleRedditEntityStatus(ctx context.Context, project
 		return nil, fmt.Errorf("%s: %s %s is %s: %w", op, kind, id, state.ConfiguredStatus, domain.ErrRedditEntityUnwritable)
 	default:
 		return nil, fmt.Errorf("%s: %s %s reports a configured_status this service does not recognise (%d bytes); nothing was changed", op, kind, id, len(state.ConfiguredStatus))
+	}
+	if expected != "" && state.ConfiguredStatus != expected {
+		return nil, fmt.Errorf("%s: %s %s is %s on Reddit, not the expected %s; nothing was changed: %w",
+			op, kind, id, state.ConfiguredStatus, expected, domain.ErrRedditEntityStatusChanged)
 	}
 	if state.ConfiguredStatus == status {
 		return &model.RedditEntityStatusResult{ID: id, PreviousStatus: state.ConfiguredStatus, Outcome: model.MetaAdSetAlreadyInState}, nil
