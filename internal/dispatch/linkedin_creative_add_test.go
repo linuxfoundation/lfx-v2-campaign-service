@@ -37,6 +37,7 @@ type liAddAPI struct {
 	url            string
 	thumbPuts      []string // the media-type-family of each thumbnail PUT (#1059)
 	initBodies     []string // each initializeUpload body (#1059)
+	requests       int      // every request, reads and media uploads included (#1059)
 }
 
 func (a *liAddAPI) start(t *testing.T) string {
@@ -45,6 +46,7 @@ func (a *liAddAPI) start(t *testing.T) string {
 		body, _ := io.ReadAll(r.Body)
 		a.mu.Lock()
 		defer a.mu.Unlock()
+		a.requests++
 		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
 		switch {

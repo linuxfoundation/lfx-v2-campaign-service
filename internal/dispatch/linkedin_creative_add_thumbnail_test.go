@@ -77,7 +77,8 @@ func TestAddLinkedInCreative_VideoThumbnail(t *testing.T) {
 	}
 }
 
-// Every unusable thumbnail is refused before anything is written to LinkedIn: never dropped.
+// Every unusable thumbnail is refused before anything is sent to LinkedIn (no read, no media
+// upload, no write): never dropped.
 func TestAddLinkedInCreative_VideoThumbnailRefused(t *testing.T) {
 	t.Setenv(constants.EnvLinkedInAdsVideoEnabled, "true")
 	for name, tc := range map[string]struct {
@@ -109,8 +110,11 @@ func TestAddLinkedInCreative_VideoThumbnailRefused(t *testing.T) {
 			if !errors.Is(err, domain.ErrLinkedInCreativeAddInvalid) || !pre || !strings.Contains(msg, tc.want) {
 				t.Fatalf("err = %v (refusal %q), want an add refusal containing %q", err, msg, tc.want)
 			}
-			if w := api.writes(); len(w) != 0 {
-				t.Errorf("writes = %q for a refused add", w)
+			api.mu.Lock()
+			n := api.requests
+			api.mu.Unlock()
+			if n != 0 {
+				t.Errorf("%d LinkedIn request(s), uploads included, for a refused add", n)
 			}
 		})
 	}
