@@ -14764,6 +14764,7 @@ func EncodeForecastLinkedinAdsAudienceRequest(encoder func(*http.Request) goahtt
 // DecodeForecastLinkedinAdsAudienceResponse may return the following errors:
 //   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
 //   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignserviceconnections.ForbiddenError): http.StatusForbidden
 //   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
 //   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
 //   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
@@ -14833,6 +14834,20 @@ func DecodeForecastLinkedinAdsAudienceResponse(decoder func(*http.Response) goah
 				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
 			}
 			return nil, NewForecastLinkedinAdsAudienceServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body ForecastLinkedinAdsAudienceForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
+			}
+			err = ValidateForecastLinkedinAdsAudienceForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
+			}
+			return nil, NewForecastLinkedinAdsAudienceForbidden(&body)
 		case http.StatusInternalServerError:
 			var (
 				body ForecastLinkedinAdsAudienceInternalServerErrorResponseBody

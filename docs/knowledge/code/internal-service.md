@@ -3151,3 +3151,16 @@ on a `conflict` one, and reports `targeting` only as `communities` or `keywords`
 `safeErrSummary` of the entry's `Err`; never Reddit's name), and any `unknown` entry records the
 `list_reddit_entities` upstream call as an error, so a Reddit outage that still answers 200 is
 visible; a `conflict` is logged but recorded ok, since Reddit answered.
+
+## LinkedIn audience forecast (`linkedin_audience_forecast.go`, #985)
+
+`ForecastLinkedinAdsAudience` serves `POST .../linkedin-ads/audience-forecast` through the
+`LinkedInAudienceForecaster` dispatcher capability (`ReadLinkedInAudienceForecast`, 10 s, recorded
+as `forecast_linkedin_audience` only when LinkedIn was reached). Order: the reserved LF scope, the
+`LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED` gate (400), a required `targeting`, then, when any
+`targeting.include[i]` or `targeting.exclude` sets `audienceMatchingSegments` or `dynamicSegments`,
+`requireMarketingOpsForSegments`: the create's fail-closed `global_marketing_ops` check
+(`LinkedInMarketingOpsInputs`), 403 on a denial, 503 with no checker
+(`ConnectionService.SetMarketingOpsChecker`, wired by the container), no username or a failed
+check. A dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
+`classifyTargetingLookupError`. Under 300 members is `below_minimum` with `audience_count` absent.

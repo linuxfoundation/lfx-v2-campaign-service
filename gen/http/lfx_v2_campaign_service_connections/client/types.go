@@ -6322,6 +6322,17 @@ type ForecastLinkedinAdsAudienceServiceUnavailableResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ForecastLinkedinAdsAudienceForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "Forbidden" error.
+type ForecastLinkedinAdsAudienceForbiddenResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ForecastLinkedinAdsAudienceInternalServerErrorResponseBody is the type of
 // the "lfx-v2-campaign-service-connections" service
 // "forecast-linkedin-ads-audience" endpoint HTTP response body for the
@@ -16640,6 +16651,18 @@ func NewForecastLinkedinAdsAudienceBadRequest(body *ForecastLinkedinAdsAudienceB
 // endpoint ServiceUnavailable error.
 func NewForecastLinkedinAdsAudienceServiceUnavailable(body *ForecastLinkedinAdsAudienceServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
 	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewForecastLinkedinAdsAudienceForbidden builds a
+// lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience
+// endpoint Forbidden error.
+func NewForecastLinkedinAdsAudienceForbidden(body *ForecastLinkedinAdsAudienceForbiddenResponseBody) *lfxv2campaignserviceconnections.ForbiddenError {
+	v := &lfxv2campaignserviceconnections.ForbiddenError{
 		Code:    *body.Code,
 		Message: *body.Message,
 	}
@@ -26987,6 +27010,18 @@ func ValidateForecastLinkedinAdsAudienceBadRequestResponseBody(body *ForecastLin
 // validations defined on
 // ForecastLinkedinAdsAudienceServiceUnavailableResponseBody
 func ValidateForecastLinkedinAdsAudienceServiceUnavailableResponseBody(body *ForecastLinkedinAdsAudienceServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateForecastLinkedinAdsAudienceForbiddenResponseBody runs the
+// validations defined on ForecastLinkedinAdsAudienceForbiddenResponseBody
+func ValidateForecastLinkedinAdsAudienceForbiddenResponseBody(body *ForecastLinkedinAdsAudienceForbiddenResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}

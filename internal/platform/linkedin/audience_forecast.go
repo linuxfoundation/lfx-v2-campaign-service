@@ -11,6 +11,8 @@ import (
 	"net/http"
 	"sort"
 	"strings"
+
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/identityjson"
 )
 
 // Audience size before create (#985, LinkedIn brief LC11). LinkedIn's Audience Counts finder
@@ -156,10 +158,16 @@ type audienceCountResponse struct {
 	} `json:"elements"`
 }
 
-// parseAudienceCount reads an audienceCounts body. It needs at least one element (LinkedIn
+// parseAudienceCount reads an audienceCounts body. A repeated key anywhere refuses it. It needs at
+// least one element (LinkedIn
 // returns one per criteria) whose total is a whole, non-negative count; anything else is an error,
 // never a zero, so an unexpected answer cannot read as "under 300".
 func parseAudienceCount(body []byte) (AudienceCount, error) {
+	// encoding/json keeps the last of two repeated keys, so {"total":48000,"total":0} would read as
+	// under 300: a repeated key, exact or differing only in case, makes the answer untrusted.
+	if err := identityjson.Check(body); err != nil {
+		return AudienceCount{}, fmt.Errorf("linkedin audience count: %w", err)
+	}
 	var parsed audienceCountResponse
 	if err := json.Unmarshal(body, &parsed); err != nil {
 		return AudienceCount{}, fmt.Errorf("decode linkedin audience count: %w", err)

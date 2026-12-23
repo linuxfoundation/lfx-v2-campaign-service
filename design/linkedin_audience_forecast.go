@@ -67,7 +67,9 @@ func linkedInAdsAudienceForecastMethod() {
 			"LINKEDIN_ADS_TARGETING_ENABLED and create-only facet gates, the facet and value rules, the location facet), " +
 			"refused with the create's sentence (400); geo_targets must be 1 to 100 distinct urn:li:geo:<id>. LinkedIn reports an audience under 300 " +
 			"members as 0; that is answered below_minimum with no audience_count. Off unless LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED " +
-			"is \"true\" (400, before any credential is resolved). Gated on campaign_manager of {project_id}, like the create. " +
+			"is \"true\" (400, before any credential is resolved). Gated on campaign_manager of {project_id}, like the create; " +
+			"ad segment targeting (audienceMatchingSegments, dynamicSegments) also needs global_marketing_ops, as on the create " +
+			"(403 without it, 503 when the role cannot be checked), before any credential is resolved. " +
 			"Credentials resolve as for the targeting typeahead; no ad account need be selected. Sent once: a 429 is not " +
 			"retried and answers 503. POST only because the targeting is a nested body: a pure read, nothing is persisted " +
 			"and nothing is sent to LinkedIn but the count request.")
@@ -80,6 +82,7 @@ func linkedInAdsAudienceForecastMethod() {
 		Result(LinkedInAdsAudienceForecast)
 		Error("NotFound", NotFoundError, "Resource not found")
 		authErrors()
+		Error("Forbidden", ForbiddenError, "Ad segment targeting without the global_marketing_ops role")
 		Error("InternalServerError", InternalServerError, "Internal server error")
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
@@ -87,6 +90,7 @@ func linkedInAdsAudienceForecastMethod() {
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)
+			Response("Forbidden", StatusForbidden)
 			Response("NotFound", StatusNotFound)
 			Response("InternalServerError", StatusInternalServerError)
 			Response("ServiceUnavailable", StatusServiceUnavailable)

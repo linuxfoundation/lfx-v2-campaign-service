@@ -131,3 +131,75 @@ func TestForecastLinkedinAdsAudience_TargetingRequired(t *testing.T) {
 		t.Errorf("err = %v (calls %d), want a 400 before the dispatcher", err, d.calls)
 	}
 }
+
+func segmentForecastPayload() *conn.ForecastLinkedinAdsAudiencePayload {
+	p := forecastPayload()
+	p.Targeting = &conn.LinkedinTargetingUpdate{
+		Include: []map[string][]string{{"skills": {"urn:li:skill:17"}}, {"dynamicSegments": {"urn:li:adSegment:5"}}},
+		Exclude: map[string][]string{"audienceMatchingSegments": {"urn:li:adSegment:6"}},
+	}
+	return p
+}
+
+// Ad segments are resources of the ad account: like the create (LinkedInMarketingOpsInputs), the
+// forecast admits them only for global_marketing_ops, fail closed, before the dispatcher runs.
+func TestForecastLinkedinAdsAudience_SegmentsNeedMarketingOps(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsAudienceForecastEnabled, "true")
+	actor := &model.Actor{Username: "ed"}
+	cases := []struct {
+		name    string
+		checker MarketingOpsChecker
+		ctx     context.Context
+		want    string // "ok", "403" or "503"
+	}{
+		{name: "granted", checker: &fakeMarketingOps{allow: true}, ctx: ctxWithActor(actor), want: "ok"},
+		{name: "denied", checker: &fakeMarketingOps{}, ctx: ctxWithActor(actor), want: "403"},
+		{name: "check failed", checker: &fakeMarketingOps{err: errors.New("nats down")}, ctx: ctxWithActor(actor), want: "503"},
+		{name: "no checker", ctx: ctxWithActor(actor), want: "503"},
+		{name: "no actor", checker: &fakeMarketingOps{allow: true}, ctx: context.Background(), want: "503"},
+	}
+	for _, tc := range cases {
+		t.Run(tc.name, func(t *testing.T) {
+			d := &mockAudienceForecaster{res: &model.LinkedInAudienceForecast{AudienceCount: 5000}}
+			svc := typeaheadService(d)
+			if tc.checker != nil {
+				svc.SetMarketingOpsChecker(tc.checker)
+			}
+			_, err := svc.ForecastLinkedinAdsAudience(tc.ctx, segmentForecastPayload())
+			var forbidden *conn.ForbiddenError
+			var unavailable *conn.ConnServiceUnavailableError
+			switch tc.want {
+			case "ok":
+				if err != nil || d.calls != 1 {
+					t.Errorf("err = %v (calls %d), want the forecast", err, d.calls)
+				}
+			case "403":
+				if !errors.As(err, &forbidden) || !strings.Contains(forbidden.Message, "targeting.include[1].dynamicSegments, targeting.exclude.audienceMatchingSegments") {
+					t.Errorf("err = %v, want a 403 naming both segment inputs", err)
+				}
+			case "503":
+				if !errors.As(err, &unavailable) {
+					t.Errorf("err = %T %v, want a 503", err, err)
+				}
+			}
+			if tc.want != "ok" && d.calls != 0 {
+				t.Errorf("the dispatcher ran %d times on a refusal", d.calls)
+			}
+		})
+	}
+}
+
+// Targeting with no segment facet needs no role check at all.
+func TestForecastLinkedinAdsAudience_NoSegmentsNoRoleCheck(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsAudienceForecastEnabled, "true")
+	ops := &fakeMarketingOps{}
+	d := &mockAudienceForecaster{res: &model.LinkedInAudienceForecast{AudienceCount: 5000}}
+	svc := typeaheadService(d)
+	svc.SetMarketingOpsChecker(ops)
+	if _, err := svc.ForecastLinkedinAdsAudience(context.Background(), forecastPayload()); err != nil {
+		t.Fatal(err)
+	}
+	if len(ops.calls) != 0 {
+		t.Errorf("role checked %v for targeting with no segments", ops.calls)
+	}
+}

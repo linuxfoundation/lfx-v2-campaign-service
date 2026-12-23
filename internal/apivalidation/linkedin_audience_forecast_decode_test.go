@@ -77,7 +77,9 @@ func TestLinkedInAudienceForecastDecoder_RefusesWhatTheCreateRefuses(t *testing.
 func TestConnectionRequestDecoder_OnlyTheForecastIsStrict(t *testing.T) {
 	req := httptest.NewRequest(http.MethodPost, "/projects/cncf/connection-linkedin-ads", strings.NewReader(`{"unknown":1}`))
 	req.Header.Set("Content-Type", "application/json")
-	var v map[string]any
+	// A struct, not a map: DisallowUnknownFields accepts any key into a map, so only a struct
+	// without the key shows whether this route is decoded strictly.
+	var v struct{}
 	if err := middleware.ConnectionRequestDecoder(req).Decode(&v); err != nil {
 		t.Errorf("a non-forecast route decoded strictly: %v", err)
 	}

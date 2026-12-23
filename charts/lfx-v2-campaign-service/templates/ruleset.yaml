@@ -302,8 +302,8 @@ spec:
           - path: /projects/:projectId/linkedin-ads/targeting-entities
           # LinkedIn audience forecast (#985): a rounded member count for the targeting a create
           # would send, checked by the create's own pre-flight. campaign_manager like the create
-          # itself: it reveals nothing the same caller could not learn by creating. POST only
-          # because the targeting is a nested body; it is a pure read.
+          # itself; ad segment facets also need global_marketing_ops, checked in the service as the
+          # create checks them. POST only because the targeting is a nested body; a pure read.
           - path: /projects/:projectId/linkedin-ads/audience-forecast
           # Reddit targeting search (#870): Reddit's own taxonomy (geolocations, interests), the
           # same for every token and naming nothing any ad account holds, so campaign_manager like

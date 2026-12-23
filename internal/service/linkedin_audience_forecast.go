@@ -6,7 +6,9 @@ package service
 import (
 	"context"
 	"fmt"
+	"log/slog"
 	"os"
+	"strings"
 	"time"
 
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
@@ -68,12 +70,84 @@ var linkedInAdsAudienceForecastLookup = accountDiscovery{
 	operation: "audience forecast",
 }
 
+// SetMarketingOpsChecker injects the global_marketing_ops checker; the container calls it. Nil (no
+// NATS configured) leaves the forecast's ad segment targeting refused with 503, never admitted.
+func (s *ConnectionService) SetMarketingOpsChecker(c MarketingOpsChecker) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.marketingOps = c
+}
+
+// linkedInForecastSegmentFacets are the targeting facets that name an ad segment on the LinkedIn ad
+// account: the create gates them on global_marketing_ops (LinkedInMarketingOpsInputs).
+var linkedInForecastSegmentFacets = []string{"audienceMatchingSegments", "dynamicSegments"}
+
+// linkedInForecastSegmentInputs names, as LinkedInMarketingOpsInputs does for the create, every
+// targeting.include clause and the exclude that set an ad segment facet. Any non-empty list counts.
+func linkedInForecastSegmentInputs(t *conn.LinkedinTargetingUpdate) []string {
+	var out []string
+	for i, clause := range t.Include {
+		for _, f := range linkedInForecastSegmentFacets {
+			if len(clause[f]) > 0 {
+				out = append(out, fmt.Sprintf("targeting.include[%d].%s", i, f))
+			}
+		}
+	}
+	for _, f := range linkedInForecastSegmentFacets {
+		if len(t.Exclude[f]) > 0 {
+			out = append(out, "targeting.exclude."+f)
+		}
+	}
+	return out
+}
+
+// requireMarketingOpsForSegments is the create's fail-closed global_marketing_ops check
+// (BriefService.requireGlobalMarketingOps) for the forecast's ad segment inputs: nil only on a
+// definite grant; 503 with no checker, no authenticated username or a failed check; 403 on a
+// definite denial. Ad segments are resources of the ad account, and the LF system account is the
+// fallback of every project without its own, so without it one foundation's executive director
+// could read the size of another's segment, alone or intersected with other targeting.
+func (s *ConnectionService) requireMarketingOpsForSegments(ctx context.Context, projectSlug string, fields []string) error {
+	named := strings.Join(fields, ", ")
+	unavailable := &conn.ConnServiceUnavailableError{Code: "503",
+		Message: "could not verify the global_marketing_ops role that ad segment targeting requires (" + named + "); retry, or omit them"}
+	s.mu.RLock()
+	checker := s.marketingOps
+	s.mu.RUnlock()
+	if checker == nil {
+		slog.ErrorContext(ctx, "refusing forecast segment targeting: no marketing-ops checker is configured (NATS_URL empty?)",
+			"project_id", projectSlug, "fields", named)
+		return unavailable
+	}
+	actor := actorFromCtx(ctx)
+	if actor == nil || actor.Username == "" {
+		slog.ErrorContext(ctx, "refusing forecast segment targeting: the request carries no authenticated username",
+			"project_id", projectSlug, "fields", named)
+		return unavailable
+	}
+	ok, err := checker.IsGlobalMarketingOps(ctx, projectSlug, actor.Username)
+	if err != nil {
+		slog.ErrorContext(ctx, "refusing forecast segment targeting: the global_marketing_ops check failed",
+			"project_id", projectSlug, "fields", named, "error", err)
+		return unavailable
+	}
+	if !ok {
+		slog.WarnContext(ctx, "refused forecast segment targeting from a caller without global_marketing_ops",
+			"project_id", projectSlug, "fields", named)
+		return &conn.ForbiddenError{Code: "403", Message: "ad segment targeting (audienceMatchingSegments, dynamicSegments) names a resource on the LinkedIn ad account and requires " +
+			"the global_marketing_ops role on this project: " + named}
+	}
+	return nil
+}
+
 // ForecastLinkedinAdsAudience answers how many LinkedIn members the targeting a create would send
 // matches (#985), before anything is created.
 //
 // Gated on campaign_manager (the project-api gateway rule), like the create whose targeting it
 // forecasts: it reveals only a rounded member count for targeting the same caller may already
-// send in a create. Off unless LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any
+// send in a create. Ad segment facets (audienceMatchingSegments, dynamicSegments) additionally need
+// global_marketing_ops, checked before any credential is resolved, exactly as the create checks
+// them (LinkedInMarketingOpsInputs). Off unless LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any
 // credential is resolved). A refusal of the targeting is the create's own pre-flight sentence. The
 // reserved LF scope stays unaddressable.
 func (s *ConnectionService) ForecastLinkedinAdsAudience(ctx context.Context, p *conn.ForecastLinkedinAdsAudiencePayload) (*conn.LinkedinAdsAudienceForecast, error) {
@@ -87,6 +161,11 @@ func (s *ConnectionService) ForecastLinkedinAdsAudience(ctx context.Context, p *
 	// Re-applies the design's required targeting for a caller that bypasses the generated decoder.
 	if p.Targeting == nil {
 		return nil, &conn.BadRequestError{Code: "400", Message: "targeting is required"}
+	}
+	if fields := linkedInForecastSegmentInputs(p.Targeting); len(fields) > 0 {
+		if err := s.requireMarketingOpsForSegments(ctx, p.ProjectID, fields); err != nil {
+			return nil, err
+		}
 	}
 	q := model.LinkedInAudienceForecastQuery{
 		GeoURNs:            p.GeoTargets,

@@ -86,7 +86,9 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `TestLinkedInTargetingTypeaheadIsACampaignManagerRead` pins it to this rule.
    `linkedin-ads/audience-forecast` (#985, the LinkedIn audience size before create) stays HERE
    too: a rounded member count for targeting the same caller may already send in a create, so
-   `campaign_manager` like the create. `TestLinkedInAudienceForecastIsACampaignManagerRead` pins it.
+   `campaign_manager` like the create. Ad segment facets (`audienceMatchingSegments`,
+   `dynamicSegments`) are in the body, so the service checks `global_marketing_ops` for them, as
+   the create does. `TestLinkedInAudienceForecastIsACampaignManagerRead` pins it.
    `reddit-ads/targeting-search` (#870, the Reddit location and interest search) stays HERE for
    the same reason: it answers Reddit's own taxonomy, and
    `TestRedditTargetingSearchIsACampaignManagerRead` pins it to this rule and off

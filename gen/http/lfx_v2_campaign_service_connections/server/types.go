@@ -6322,6 +6322,17 @@ type ForecastLinkedinAdsAudienceServiceUnavailableResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ForecastLinkedinAdsAudienceForbiddenResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service
+// "forecast-linkedin-ads-audience" endpoint HTTP response body for the
+// "Forbidden" error.
+type ForecastLinkedinAdsAudienceForbiddenResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ForecastLinkedinAdsAudienceInternalServerErrorResponseBody is the type of
 // the "lfx-v2-campaign-service-connections" service
 // "forecast-linkedin-ads-audience" endpoint HTTP response body for the
@@ -16690,6 +16701,17 @@ func NewForecastLinkedinAdsAudienceBadRequestResponseBody(res *lfxv2campaignserv
 // endpoint of the "lfx-v2-campaign-service-connections" service.
 func NewForecastLinkedinAdsAudienceServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ForecastLinkedinAdsAudienceServiceUnavailableResponseBody {
 	body := &ForecastLinkedinAdsAudienceServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewForecastLinkedinAdsAudienceForbiddenResponseBody builds the HTTP response
+// body from the result of the "forecast-linkedin-ads-audience" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewForecastLinkedinAdsAudienceForbiddenResponseBody(res *lfxv2campaignserviceconnections.ForbiddenError) *ForecastLinkedinAdsAudienceForbiddenResponseBody {
+	body := &ForecastLinkedinAdsAudienceForbiddenResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}

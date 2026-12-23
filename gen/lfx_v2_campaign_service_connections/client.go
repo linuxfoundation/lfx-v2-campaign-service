@@ -1546,6 +1546,7 @@ func (c *Client) SearchLinkedinAdsTargetingEntities(ctx context.Context, p *Sear
 //   - "BadRequest" (type *BadRequestError): Bad request
 //   - "Unauthorized" (type *UnauthorizedError): Unauthorized
 //   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "Forbidden" (type *ForbiddenError): Ad segment targeting without the global_marketing_ops role
 //   - "InternalServerError" (type *InternalServerError): Internal server error
 //   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
 //   - error: internal error

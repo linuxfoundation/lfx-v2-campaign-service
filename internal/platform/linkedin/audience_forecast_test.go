@@ -145,6 +145,9 @@ func TestParseAudienceCount(t *testing.T) {
 		{name: "total fraction", body: `{"elements":[{"total":12.5}]}`, wantErr: true},
 		{name: "total string", body: `{"elements":[{"total":"300"}]}`, wantErr: true},
 		{name: "not json", body: `<html>`, wantErr: true},
+		{name: "repeated total", body: `{"elements":[{"total":48000,"total":0}]}`, wantErr: true},
+		{name: "repeated total differing in case", body: `{"elements":[{"total":48000,"Total":0}]}`, wantErr: true},
+		{name: "repeated elements", body: `{"elements":[{"total":48000}],"elements":[{"total":0}]}`, wantErr: true},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {

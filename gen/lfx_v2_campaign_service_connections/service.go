@@ -653,11 +653,14 @@ type Service interface {
 	// LinkedIn reports an audience under 300 members as 0; that is answered
 	// below_minimum with no audience_count. Off unless
 	// LINKEDIN_ADS_AUDIENCE_FORECAST_ENABLED is "true" (400, before any credential
-	// is resolved). Gated on campaign_manager of {project_id}, like the create.
-	// Credentials resolve as for the targeting typeahead; no ad account need be
-	// selected. Sent once: a 429 is not retried and answers 503. POST only because
-	// the targeting is a nested body: a pure read, nothing is persisted and
-	// nothing is sent to LinkedIn but the count request.
+	// is resolved). Gated on campaign_manager of {project_id}, like the create; ad
+	// segment targeting (audienceMatchingSegments, dynamicSegments) also needs
+	// global_marketing_ops, as on the create (403 without it, 503 when the role
+	// cannot be checked), before any credential is resolved. Credentials resolve
+	// as for the targeting typeahead; no ad account need be selected. Sent once: a
+	// 429 is not retried and answers 503. POST only because the targeting is a
+	// nested body: a pure read, nothing is persisted and nothing is sent to
+	// LinkedIn but the count request.
 	ForecastLinkedinAdsAudience(context.Context, *ForecastLinkedinAdsAudiencePayload) (res *LinkedinAdsAudienceForecast, err error)
 	// Read Microsoft Advertising keyword performance for this project's own
 	// campaigns, in the same row shape as get-google-ads-keywords. Scoped to the
@@ -1792,6 +1795,13 @@ type DeleteTwitterAdsPayload struct {
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
 	ProjectID string
+}
+
+type ForbiddenError struct {
+	// HTTP status code
+	Code string
+	// Error message
+	Message string
 }
 
 // ForecastLinkedinAdsAudiencePayload is the payload type of the
@@ -4937,6 +4947,23 @@ func (e *ConnServiceUnavailableError) ErrorName() string {
 // GoaErrorName returns the error name.
 func (e *ConnServiceUnavailableError) GoaErrorName() string {
 	return "ServiceUnavailable"
+}
+
+// Error returns an error description.
+func (e *ForbiddenError) Error() string {
+	return ""
+}
+
+// ErrorName returns the error name.
+//
+// Deprecated: Use GoaErrorName - https://github.com/goadesign/goa/issues/3105
+func (e *ForbiddenError) ErrorName() string {
+	return e.GoaErrorName()
+}
+
+// GoaErrorName returns the error name.
+func (e *ForbiddenError) GoaErrorName() string {
+	return "Forbidden"
 }
 
 // Error returns an error description.
