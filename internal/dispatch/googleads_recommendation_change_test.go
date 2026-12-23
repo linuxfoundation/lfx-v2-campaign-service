@@ -97,7 +97,8 @@ func (f *gRecFake) serve(t *testing.T) *GoogleAdsDispatcher {
 			if f.recAdGroup != "" {
 				rec["adGroup"] = f.recAdGroup
 			}
-			if f.recType == "KEYWORD" {
+			// Every type carries a keyword here, so the allowlist alone refuses a non-KEYWORD apply.
+			if f.recText != "" {
 				rec["keywordRecommendation"] = map[string]any{"keyword": map[string]any{"text": f.recText, "matchType": f.recMatch}, "recommendedCpcBidMicros": "2000000"}
 			}
 			out, _ := json.Marshal(map[string]any{"recommendation": rec})
@@ -290,7 +291,7 @@ func TestWriteGoogleRecommendation_RefusesAnotherCampaignsRecommendation(t *test
 	f := newGRecFake("KEYWORD")
 	f.recCampaign = "customers/1234567890/campaigns/888"
 	_, err := f.serve(t).WriteGoogleRecommendation(context.Background(), "p1", model.ProviderGoogleAds, gRecCampaign(), gRecChange("dismiss"))
-	if err == nil || !strings.Contains(err.Error(), "outside the requested campaign scope") || len(f.sent()) != 0 {
+	if !errors.Is(err, domain.ErrGoogleRecommendationGone) || !strings.Contains(err.Error(), "outside the requested campaign scope") || len(f.sent()) != 0 {
 		t.Fatalf("err = %v, calls %d", err, len(f.sent()))
 	}
 }

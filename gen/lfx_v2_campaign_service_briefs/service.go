@@ -2411,10 +2411,11 @@ type Service interface {
 	// Search (apply), or the recommendation is dismissed (apply), names an ad
 	// group this service did not create, or its keyword is already there; also
 	// while another write to the campaign is in progress (retry). **404** with no
-	// connection, when Google holds no such campaign, or no such recommendation.
-	// **500** for the LF system connection or credentials. **503** when the change
-	// is unconfirmed, including when the read after it does not show it: read the
-	// recommendations again before retrying.
+	// connection, when Google holds no such campaign, or no such recommendation
+	// for this campaign (including another campaign's). **500** for the LF system
+	// connection or credentials. **503** when the change is unconfirmed, including
+	// when the read after it does not show it: read the recommendations again
+	// before retrying.
 	ChangeGoogleRecommendation(context.Context, *ChangeGoogleRecommendationPayload) (res *GoogleRecommendationChange, err error)
 	// Read the negatives of a Google Ads campaign this service created (G29,
 	// #955): its campaign-level negative keyword criteria and the shared negative

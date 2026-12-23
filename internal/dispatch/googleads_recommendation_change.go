@@ -73,8 +73,8 @@ func (e *unconfirmedRecommendationChangeError) Unconfirmed() bool { return true 
 // GUARDS, all before any write, in the ad schedule change's order: the gate (400); the action
 // (400); provenance, an addressable id and the creating customer (409); no creation evidence
 // (409); the campaign read: present (404), status reported and not REMOVED (409); the
-// recommendation read by its resource name: present (404) and this campaign's (503 otherwise,
-// from the read). A dismiss of a recommendation already dismissed is answered without a call.
+// recommendation read by its resource name: present and this campaign's (404 otherwise:
+// another campaign's recommendation is a wrong resource name, not a fault to retry). A dismiss of a recommendation already dismissed is answered without a call.
 //
 // APPLY, additionally: not dismissed (409); a type on the allowlist (400); the keyword add's gate
 // (400); a Search campaign (409); an ad group the campaign row records creating (409); the
@@ -119,6 +119,9 @@ func (d *GoogleAdsDispatcher) WriteGoogleRecommendation(ctx context.Context, pro
 			fmt.Errorf("campaign %s is REMOVED", campaignID), domain.ErrGoogleRecommendationUnwritable)
 	}
 	rec, err := client.GetRecommendation(ctx, campaignID, change.ResourceName)
+	if errors.Is(err, googleads.ErrRecommendationOutOfScope) {
+		return nil, fmt.Errorf("%w: %s is not a recommendation of google-ads campaign %s: %w", domain.ErrGoogleRecommendationGone, change.ResourceName, campaignID, err)
+	}
 	if err != nil {
 		return nil, fmt.Errorf("change google ads recommendation: read recommendation: %w", err)
 	}

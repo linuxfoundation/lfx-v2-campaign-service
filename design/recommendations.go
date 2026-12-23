@@ -184,7 +184,7 @@ func changeGoogleRecommendationMethod() {
 			"another customer, was not created by this service, is REMOVED, is not Search (apply), or the recommendation " +
 			"is dismissed (apply), names an ad group this service did not create, or its keyword is already there; also " +
 			"while another write to the campaign is in progress (retry). **404** with no connection, when Google holds no " +
-			"such campaign, or no such recommendation. **500** for the LF system connection or credentials. **503** when " +
+			"such campaign, or no such recommendation for this campaign (including another campaign's). **500** for the LF system connection or credentials. **503** when " +
 			"the change is unconfirmed, including when the read after it does not show it: read the recommendations " +
 			"again before retrying.")
 		Payload(func() {

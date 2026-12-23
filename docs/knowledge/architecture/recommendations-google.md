@@ -65,4 +65,6 @@ that `recommendation.campaign` is filterable, that `recommendation.impact` is se
 whether dismissed recommendations are returned without a `dismissed` filter, and whether
 `recommendation.type` and `recommendation.resource_name` are sortable (for a stable truncated set).
 For part 2: the `recommendations:apply` body with `keyword {adGroup, matchType}` and no bid, and
-`recommendations:dismiss`, on a paused test campaign.
+`recommendations:dismiss`, on a paused test campaign. Also whether a
+resource-name read returns a DISMISSED recommendation without a `recommendation.dismissed` filter;
+if Google hides it, `ALREADY_DISMISSED` and the dismissed apply refusal answer 404 instead (safe).

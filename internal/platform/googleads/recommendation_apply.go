@@ -40,6 +40,10 @@ const RecommendationTypeKeyword = "KEYWORD"
 // that is not a concurrent-modification retry): nothing was changed.
 var ErrRecommendationRefused = errors.New("google ads refused the recommendation change")
 
+// ErrRecommendationOutOfScope reports that the recommendation read by its resource name is
+// another campaign's, or the account's with no campaign: a caller error, not a fault to retry.
+var ErrRecommendationOutOfScope = errors.New("the recommendation is not this campaign's")
+
 // RecommendationDetail is one recommendation read by its resource name, with what applying a
 // KEYWORD recommendation needs. AdGroupID is "" when the recommendation names no ad group.
 type RecommendationDetail struct {
@@ -109,7 +113,7 @@ func (c *Client) GetRecommendation(ctx context.Context, campaignID, resourceName
 	}
 	// A recommendation of another campaign is never acted on through this one.
 	if err := assertCampaignInScope(c.campaignIDFromResourceName(rec.Campaign), inScope, "get "+op); err != nil {
-		return nil, err
+		return nil, fmt.Errorf("%w: %w", ErrRecommendationOutOfScope, err)
 	}
 	out := &RecommendationDetail{ResourceName: rec.ResourceName, Type: strings.TrimSpace(rec.Type), Dismissed: rec.Dismissed}
 	if out.Type == "" {
