@@ -37476,7 +37476,7 @@ components:
                         - manual
                 daily_budget:
                     type: number
-                    description: The daily budget in USD LinkedIn sizes the suggestion for, checked as a create's daily budget (at least 10, whole cents). Omit to send none.
+                    description: The daily budget in USD LinkedIn sizes the suggestion for, checked as a create's daily budget (rounded to cents, then at least 10). Omit to send none.
                     example: 50
                     format: double
                 format:

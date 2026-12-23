@@ -6305,7 +6305,8 @@ With `q.BidPricing` (#1005) the forecast also prices the campaign: `linkedinPric
 create's bidding rules, both before credentials (`PreflightRefusal`, `called` false). The create's
 feature gates and conversions requirement are not applied: they guard what a create sends. The
 account is the create's (`selectLinkedInAccount` with `adAccountId`, else the connection's, which
-must be selected: `ErrAccountNotSelected`). One `adBudgetPricing` call follows the count; its
+must be selected: `ErrAccountNotSelected`, and a positive 64-bit id: `ValidAccountID`, else
+`linkedinAccountIDUnusable`, both before the count is sent). One `adBudgetPricing` call follows the count; its
 failure fails the read.
 
 **LinkedIn conversions (#552).** `linkedinConfig.Conversions` is gated by

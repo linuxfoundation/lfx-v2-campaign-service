@@ -76,9 +76,6 @@ func PrepareBidPricing(in BidPricingInput) (BidPricingQuery, error) {
 	if err != nil {
 		return BidPricingQuery{}, domain.WrapPreflightRefusal(err)
 	}
-	if format == FormatText && !in.Manual {
-		return BidPricingQuery{}, domain.WrapPreflightRefusal(errTextNeedsManualBid())
-	}
 	var manualBid float64
 	if in.Manual {
 		manualBid = pricingManualBid
@@ -86,6 +83,10 @@ func PrepareBidPricing(in BidPricingInput) (BidPricingQuery, error) {
 	_, plan, err := createBidding(format, in.Objective, in.AwarenessGoal, manualBid, 0)
 	if err != nil {
 		return BidPricingQuery{}, err
+	}
+	// After the bidding, in the create's order, so a request failing both gets the create's refusal.
+	if format == FormatText && !in.Manual {
+		return BidPricingQuery{}, domain.WrapPreflightRefusal(errTextNeedsManualBid())
 	}
 	costType, _ := plan.fields["costType"].(string)
 	if costType == "" {
@@ -255,8 +256,8 @@ func parseBidPricing(body []byte) (BidPricing, error) {
 // on accountID (a bare sponsoredAccount id) with criteria (ForecastTargetingCriteria's output) and
 // q (PrepareBidPricing's output). Sent ONCE (withSendOnce), as AudienceCount is. A pure read.
 func (c *Client) BidPricing(ctx context.Context, accountID string, criteria map[string]any, q BidPricingQuery) (BidPricing, error) {
-	if !accountIDRE.MatchString(accountID) {
-		return BidPricing{}, errors.New("linkedin bid pricing: the ad account id is not a bare numeric id")
+	if !ValidAccountID(accountID) {
+		return BidPricing{}, errors.New("linkedin bid pricing: the ad account id is not a positive 64-bit integer")
 	}
 	encoded, err := restliValue(criteria)
 	if err != nil {

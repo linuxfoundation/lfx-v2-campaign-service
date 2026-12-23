@@ -179,3 +179,23 @@ func TestLinkedIn_ForecastBidPricingUpstreamFailure(t *testing.T) {
 }
 
 func bidPricingBudget(f float64) *float64 { return &f }
+
+// A malformed stored account is the connection's defect, refused before the count is sent.
+func TestLinkedIn_ForecastBidPricingRefusesMalformedStoredAccount(t *testing.T) {
+	t.Setenv(constants.EnvLinkedInAdsTargetingEnabled, "true")
+	for _, acct := range []string{"0123", "0", "99999999999999999999"} {
+		srv, rec := newForecastPricingServer(t, http.StatusOK, dispatchBidPricingBody)
+		conn := activeLinkedInConn(goodLinkedInCreds)
+		conn.AccountID = acct
+		d := NewLinkedInDispatcher(fakeConnReader{conn: conn}, identityEncryptor{}, linkedin.WithBaseURL(srv.URL))
+		q := forecastQuery()
+		q.BidPricing = &model.LinkedInBidPricingQuery{}
+		_, called, err := d.ForecastLinkedInAudience(context.Background(), "cncf", model.ProviderLinkedInAds, q)
+		if !errors.Is(err, domain.ErrProviderConfigInvalid) || called {
+			t.Errorf("account %q: err = %v (called %v), want ErrProviderConfigInvalid before any request", acct, err, called)
+		}
+		if n := len(rec.all()); n != 0 {
+			t.Errorf("account %q: requests = %d, want 0", acct, n)
+		}
+	}
+}

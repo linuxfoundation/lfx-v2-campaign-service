@@ -64,7 +64,7 @@ var LinkedInAdsBidPricingRequest = Type("linkedin-ads-bid-pricing-request", func
 		Enum("automatic", "manual")
 		Example("manual")
 	})
-	Attribute("daily_budget", Float64, "The daily budget in USD LinkedIn sizes the suggestion for, checked as a create's daily budget (at least 10, whole cents). Omit to send none.", func() {
+	Attribute("daily_budget", Float64, "The daily budget in USD LinkedIn sizes the suggestion for, checked as a create's daily budget (rounded to cents, then at least 10). Omit to send none.", func() {
 		Example(50.0)
 	})
 	Required("bidding_strategy")

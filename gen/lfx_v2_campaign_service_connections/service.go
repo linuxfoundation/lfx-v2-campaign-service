@@ -2804,7 +2804,8 @@ type LinkedinAdsBidPricingRequest struct {
 	// linkedInConfig.bidding.strategy: automatic or manual
 	BiddingStrategy string
 	// The daily budget in USD LinkedIn sizes the suggestion for, checked as a
-	// create's daily budget (at least 10, whole cents). Omit to send none.
+	// create's daily budget (rounded to cents, then at least 10). Omit to send
+	// none.
 	DailyBudget *float64
 }
 
