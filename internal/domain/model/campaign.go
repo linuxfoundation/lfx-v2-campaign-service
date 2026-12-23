@@ -161,8 +161,8 @@ type RedditTargetingReadback struct {
 
 // ScheduleChange is a request to change an existing campaign's END DATE on its ad platform: the
 // payload of the ScheduleWriter capability (#873). A REQUEST, never an observation. EndDate is a
-// YYYY-MM-DD calendar date; the campaign runs through the end of that day, UTC on LinkedIn and Reddit,
-// in the ad account's time zone on Google Ads. The start is never
+// YYYY-MM-DD calendar date; the campaign runs through the end of that day, UTC on LinkedIn and Meta and
+// in the ad account's time zone on Google Ads; a Reddit campaign ends at 00:00 UTC of it. The start is never
 // changed (LinkedIn's runSchedule.start is immutable) except on Google Ads (#925): StartDate, a
 // YYYY-MM-DD date or empty for "unchanged", moves the start of a campaign that has not started.
 // The service refuses a StartDate for every other platform before the dispatcher is reached.

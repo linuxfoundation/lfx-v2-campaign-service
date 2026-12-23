@@ -1319,6 +1319,14 @@ openssl rand -base64 32
   `"false"` (`app.environment.GOOGLE_ADS_SCHEDULE_UPDATE_ENABLED.value`);
   enable it per-environment in the ArgoCD overlay once a paused probe campaign
   passes.
+- `META_SCHEDULE_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to the Meta arm of the same lever (#979), which moves `end_time` (23:59:59
+  UTC of `end_date`, as at create) on the ad set the campaign's create
+  recorded. Only the exact value `true` enables it; anything else fails closed
+  and the endpoint answers 400 for Meta campaigns before Meta is contacted. The
+  chart sets it to `"false"`
+  (`app.environment.META_SCHEDULE_UPDATE_ENABLED.value`); enable it
+  per-environment in the ArgoCD overlay once a paused probe campaign passes.
 - `GOOGLE_ADS_BID_STRATEGY_UPDATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Google Ads bid strategy lever (G27, #954):
   `PATCH .../campaigns/{campaign_id}/google-bid-strategy` switches a live
