@@ -38,3 +38,32 @@ func linkedinExtraTargetingFacetsGate(t *linkedin.Targeting) error {
 		"%w: linkedInConfig.targeting facet %s disabled on this deployment (%s is not \"true\"); omit it, or ask an operator to set %s to \"true\"",
 		domain.ErrCreateConfigInvalid, strings.Join(used, ", "), env, env))
 }
+
+// linkedinSearchTargetingFacetsEnabled reports whether this deployment opted in to the search-based
+// targeting facets (#1015): schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+// followedCompanies. Read per call, so it flips without a rebuild.
+func linkedinSearchTargetingFacetsEnabled() bool {
+	return os.Getenv(constants.EnvLinkedInAdsSearchTargetingFacetsEnabled) == "true"
+}
+
+// linkedinSearchTargetingFacetsRefusal names the search-based facets (#1015) t uses while the
+// deployment gate is off, as the sentence a create or an update refuses with; "" when t names none
+// or the gate is on. where is the field the facets sit in.
+func linkedinSearchTargetingFacetsRefusal(t *linkedin.Targeting, where string) string {
+	used := linkedin.SearchTargetingFacetsUsed(t)
+	if len(used) == 0 || linkedinSearchTargetingFacetsEnabled() {
+		return ""
+	}
+	env := constants.EnvLinkedInAdsSearchTargetingFacetsEnabled
+	return fmt.Sprintf("%s facet %s disabled on this deployment (%s is not \"true\"); omit it, or ask an operator to set %s to \"true\"",
+		where, strings.Join(used, ", "), env, env)
+}
+
+// linkedinSearchTargetingFacetsGate is linkedinExtraTargetingFacetsGate for the search-based
+// facets (#1015) at create.
+func linkedinSearchTargetingFacetsGate(t *linkedin.Targeting) error {
+	if msg := linkedinSearchTargetingFacetsRefusal(t, "linkedInConfig.targeting"); msg != "" {
+		return domain.WrapPreflightRefusal(fmt.Errorf("%w: %s", domain.ErrCreateConfigInvalid, msg))
+	}
+	return nil
+}

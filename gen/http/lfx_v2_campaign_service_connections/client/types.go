@@ -9960,7 +9960,9 @@ type LinkedinTargetingUpdateRequestBody struct {
 	// ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets:
 	// skills, groups, industries, titles, seniorities, jobFunctions, employers,
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
-	// dynamicSegments.
+	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
+	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies.
 	Include []map[string][]string `form:"include" json:"include" xml:"include"`
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
@@ -20818,8 +20820,8 @@ func ValidateSearchLinkedinAdsTargetingEntitiesResponseBody(body *SearchLinkedin
 		err = goa.MergeErrors(err, goa.MissingFieldError("entity_count", "body"))
 	}
 	if body.Facet != nil {
-		if !(*body.Facet == "employers" || *body.Facet == "groups" || *body.Facet == "industries" || *body.Facet == "interests" || *body.Facet == "locations" || *body.Facet == "skills" || *body.Facet == "titles") {
-			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.facet", *body.Facet, []any{"employers", "groups", "industries", "interests", "locations", "skills", "titles"}))
+		if !(*body.Facet == "degrees" || *body.Facet == "employers" || *body.Facet == "employersPast" || *body.Facet == "fieldsOfStudy" || *body.Facet == "followedCompanies" || *body.Facet == "groups" || *body.Facet == "industries" || *body.Facet == "interests" || *body.Facet == "locations" || *body.Facet == "schools" || *body.Facet == "skills" || *body.Facet == "titles" || *body.Facet == "titlesPast") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.facet", *body.Facet, []any{"degrees", "employers", "employersPast", "fieldsOfStudy", "followedCompanies", "groups", "industries", "interests", "locations", "schools", "skills", "titles", "titlesPast"}))
 		}
 	}
 	for _, e := range body.Entities {

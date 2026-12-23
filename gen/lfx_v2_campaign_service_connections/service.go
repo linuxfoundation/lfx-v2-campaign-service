@@ -629,7 +629,9 @@ type Service interface {
 	// Search LinkedIn's targeting taxonomy by name, live from LinkedIn's Ad
 	// Targeting Entities typeahead finder (GET
 	// /rest/adTargetingEntities?q=typeahead), for picking linkedInConfig.targeting
-	// values (skills, groups, titles, interests, industries, employers) and
+	// values (skills, groups, titles, interests, industries, employers, and with
+	// #1015 schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies, whatever their deployment gate) and
 	// linkedInConfig.geoTargets (locations) by name instead of by URN (#585). Only
 	// URNs of the shape a create accepts for the facet are returned. The answer is
 	// LinkedIn's own taxonomy, the same for every token, and names nothing any ad
@@ -3126,7 +3128,9 @@ type LinkedinTargetingUpdate struct {
 	// ANDed clauses, each an object of ORed facets: {<facet>: [urn, ...]}. Facets:
 	// skills, groups, industries, titles, seniorities, jobFunctions, employers,
 	// staffCountRanges, interfaceLocales, interests, audienceMatchingSegments,
-	// dynamicSegments.
+	// dynamicSegments; with LINKEDIN_ADS_SEARCH_TARGETING_FACETS_ENABLED (#1015)
+	// also schools, degrees, fieldsOfStudy, titlesPast, employersPast and
+	// followedCompanies.
 	Include []map[string][]string
 	// ORed exclusions: {<facet>: [urn, ...]}. groups and interfaceLocales are
 	// include-only.
