@@ -70,6 +70,7 @@ type Client struct {
 	ListMetaLeadFormsEndpoint                       goa.Endpoint
 	ListMetaPublisherBlockListsEndpoint             goa.Endpoint
 	ListMetaPixelsEndpoint                          goa.Endpoint
+	ListMetaInstagramAccountsEndpoint               goa.Endpoint
 	GetMetaAccountSpendingLimitEndpoint             goa.Endpoint
 	ListRedditAdsCustomAudiencesEndpoint            goa.Endpoint
 	ListRedditAdsPixelsEndpoint                     goa.Endpoint
@@ -122,7 +123,7 @@ type Client struct {
 
 // NewClient initializes a "lfx-v2-campaign-service-connections" service client
 // given the endpoints.
-func NewClient(createGoogleAds, getGoogleAds, updateGoogleAds, deleteGoogleAds, testGoogleAds, setCredentialGoogleAds, createLinkedinAds, getLinkedinAds, updateLinkedinAds, deleteLinkedinAds, testLinkedinAds, setCredentialLinkedinAds, createMetaAds, getMetaAds, updateMetaAds, deleteMetaAds, testMetaAds, setCredentialMetaAds, createRedditAds, getRedditAds, updateRedditAds, deleteRedditAds, testRedditAds, setCredentialRedditAds, createTwitterAds, getTwitterAds, updateTwitterAds, deleteTwitterAds, testTwitterAds, setCredentialTwitterAds, createMicrosoftAds, getMicrosoftAds, updateMicrosoftAds, deleteMicrosoftAds, testMicrosoftAds, setCredentialMicrosoftAds, createHubspot, getHubspot, updateHubspot, deleteHubspot, testHubspot, setCredentialHubspot, listGoogleAdsAccounts, getGoogleAdsKeywords, getGoogleAdsAudience, suggestGoogleAdsGeoTargets, listGoogleAdsUserLists, listGoogleAdsConversionActions, listGoogleAdsSharedNegativeKeywordLists, listGoogleAdsAudiences, listMetaCustomAudiences, searchMetaTargetingOptions, listMetaLeadForms, listMetaPublisherBlockLists, listMetaPixels, getMetaAccountSpendingLimit, listRedditAdsCustomAudiences, listRedditAdsPixels, createRedditAdsRetargetingAudience, searchRedditAdsTargeting, listTwitterAdsCustomAudiences, listMicrosoftAdsRemarketingLists, listMicrosoftAdsConversionGoals, getMetaAdsAudience, getTwitterAdsAudience, getLinkedinAdsAudience, listLinkedinAdsAudiences, listLinkedinAdsConversions, listLinkedinAdsLeadForms, listLinkedinAdsCampaignGroups, listLinkedinAdsAdoptableCampaigns, getLinkedinAdsCreateAccount, searchLinkedinAdsTargetingEntities, forecastLinkedinAdsAudience, estimateMetaAdsAudience, createLinkedinAdsLeadForm, createLinkedinAdsConversionRule, getMicrosoftAdsKeywords, getMicrosoftAdsAudience, getRedditAdsAudience, getRedditAdsKeywords, resolveGoogleAdsCampaign, resolveMicrosoftAdsCampaign, resolveMetaAdsCampaign, resolveRedditAdsCampaign, resolveTwitterAdsCampaign, resolveLinkedinAdsCampaign, listMetaAdsAccounts, listLinkedinAdsAccounts, listMicrosoftAdsAccounts, listTwitterAdsAccounts, listRedditAdsAccounts, listHubspotEmails, searchHubspotCampaigns, createHubspotCampaign, uploadHubspotImage, monitorGoogleAdsAccount, monitorLinkedinAdsAccount, monitorMetaAdsAccount, monitorRedditAdsAccount, monitorMicrosoftAdsAccount, monitorTwitterAdsAccount, monitorHubspotAccount goa.Endpoint) *Client {
+func NewClient(createGoogleAds, getGoogleAds, updateGoogleAds, deleteGoogleAds, testGoogleAds, setCredentialGoogleAds, createLinkedinAds, getLinkedinAds, updateLinkedinAds, deleteLinkedinAds, testLinkedinAds, setCredentialLinkedinAds, createMetaAds, getMetaAds, updateMetaAds, deleteMetaAds, testMetaAds, setCredentialMetaAds, createRedditAds, getRedditAds, updateRedditAds, deleteRedditAds, testRedditAds, setCredentialRedditAds, createTwitterAds, getTwitterAds, updateTwitterAds, deleteTwitterAds, testTwitterAds, setCredentialTwitterAds, createMicrosoftAds, getMicrosoftAds, updateMicrosoftAds, deleteMicrosoftAds, testMicrosoftAds, setCredentialMicrosoftAds, createHubspot, getHubspot, updateHubspot, deleteHubspot, testHubspot, setCredentialHubspot, listGoogleAdsAccounts, getGoogleAdsKeywords, getGoogleAdsAudience, suggestGoogleAdsGeoTargets, listGoogleAdsUserLists, listGoogleAdsConversionActions, listGoogleAdsSharedNegativeKeywordLists, listGoogleAdsAudiences, listMetaCustomAudiences, searchMetaTargetingOptions, listMetaLeadForms, listMetaPublisherBlockLists, listMetaPixels, listMetaInstagramAccounts, getMetaAccountSpendingLimit, listRedditAdsCustomAudiences, listRedditAdsPixels, createRedditAdsRetargetingAudience, searchRedditAdsTargeting, listTwitterAdsCustomAudiences, listMicrosoftAdsRemarketingLists, listMicrosoftAdsConversionGoals, getMetaAdsAudience, getTwitterAdsAudience, getLinkedinAdsAudience, listLinkedinAdsAudiences, listLinkedinAdsConversions, listLinkedinAdsLeadForms, listLinkedinAdsCampaignGroups, listLinkedinAdsAdoptableCampaigns, getLinkedinAdsCreateAccount, searchLinkedinAdsTargetingEntities, forecastLinkedinAdsAudience, estimateMetaAdsAudience, createLinkedinAdsLeadForm, createLinkedinAdsConversionRule, getMicrosoftAdsKeywords, getMicrosoftAdsAudience, getRedditAdsAudience, getRedditAdsKeywords, resolveGoogleAdsCampaign, resolveMicrosoftAdsCampaign, resolveMetaAdsCampaign, resolveRedditAdsCampaign, resolveTwitterAdsCampaign, resolveLinkedinAdsCampaign, listMetaAdsAccounts, listLinkedinAdsAccounts, listMicrosoftAdsAccounts, listTwitterAdsAccounts, listRedditAdsAccounts, listHubspotEmails, searchHubspotCampaigns, createHubspotCampaign, uploadHubspotImage, monitorGoogleAdsAccount, monitorLinkedinAdsAccount, monitorMetaAdsAccount, monitorRedditAdsAccount, monitorMicrosoftAdsAccount, monitorTwitterAdsAccount, monitorHubspotAccount goa.Endpoint) *Client {
 	return &Client{
 		CreateGoogleAdsEndpoint:                         createGoogleAds,
 		GetGoogleAdsEndpoint:                            getGoogleAds,
@@ -179,6 +180,7 @@ func NewClient(createGoogleAds, getGoogleAds, updateGoogleAds, deleteGoogleAds, 
 		ListMetaLeadFormsEndpoint:                       listMetaLeadForms,
 		ListMetaPublisherBlockListsEndpoint:             listMetaPublisherBlockLists,
 		ListMetaPixelsEndpoint:                          listMetaPixels,
+		ListMetaInstagramAccountsEndpoint:               listMetaInstagramAccounts,
 		GetMetaAccountSpendingLimitEndpoint:             getMetaAccountSpendingLimit,
 		ListRedditAdsCustomAudiencesEndpoint:            listRedditAdsCustomAudiences,
 		ListRedditAdsPixelsEndpoint:                     listRedditAdsPixels,
@@ -1235,6 +1237,25 @@ func (c *Client) ListMetaPixels(ctx context.Context, p *ListMetaPixelsPayload) (
 		return
 	}
 	return ires.(*MetaPixels), nil
+}
+
+// ListMetaInstagramAccounts calls the "list-meta-instagram-accounts" endpoint
+// of the "lfx-v2-campaign-service-connections" service.
+// ListMetaInstagramAccounts may return the following errors:
+//   - "NotFound" (type *NotFoundError): Resource not found
+//   - "BadRequest" (type *BadRequestError): Bad request
+//   - "Unauthorized" (type *UnauthorizedError): Unauthorized
+//   - "PayloadTooLarge" (type *PayloadTooLargeError): Payload too large
+//   - "InternalServerError" (type *InternalServerError): Internal server error
+//   - "ServiceUnavailable" (type *ConnServiceUnavailableError): Service unavailable
+//   - error: internal error
+func (c *Client) ListMetaInstagramAccounts(ctx context.Context, p *ListMetaInstagramAccountsPayload) (res *MetaInstagramAccounts, err error) {
+	var ires any
+	ires, err = c.ListMetaInstagramAccountsEndpoint(ctx, p)
+	if err != nil {
+		return
+	}
+	return ires.(*MetaInstagramAccounts), nil
 }
 
 // GetMetaAccountSpendingLimit calls the "get-meta-account-spending-limit"

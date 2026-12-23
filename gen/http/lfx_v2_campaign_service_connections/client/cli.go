@@ -2163,6 +2163,30 @@ func BuildListMetaPixelsPayload(lfxV2CampaignServiceConnectionsListMetaPixelsPro
 	return v, nil
 }
 
+// BuildListMetaInstagramAccountsPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-meta-instagram-accounts endpoint
+// from CLI flags.
+func BuildListMetaInstagramAccountsPayload(lfxV2CampaignServiceConnectionsListMetaInstagramAccountsProjectID *string, lfxV2CampaignServiceConnectionsListMetaInstagramAccountsBearerToken *string) (*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaInstagramAccountsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListMetaInstagramAccountsProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaInstagramAccountsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListMetaInstagramAccountsBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetMetaAccountSpendingLimitPayload builds the payload for the
 // lfx-v2-campaign-service-connections get-meta-account-spending-limit endpoint
 // from CLI flags.
