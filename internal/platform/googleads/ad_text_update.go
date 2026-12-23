@@ -379,7 +379,7 @@ func checkAdTextPins(label string, lines []AdTextLine, fields []string) error {
 	for i, l := range lines {
 		texts[i] = l.Text
 		if l.PinnedField != "" {
-			pins = append(pins, TextPin{Text: l.Text, PinnedField: l.PinnedField})
+			pins = append(pins, TextPin(l))
 		}
 	}
 	_, err := resolvePins(label, texts, pins, fields)
@@ -607,7 +607,7 @@ type adTextUpdate struct {
 func adTextAssets(lines []AdTextLine) []adTextAsset {
 	out := make([]adTextAsset, len(lines))
 	for i, l := range lines {
-		out[i] = adTextAsset{Text: l.Text, PinnedField: l.PinnedField}
+		out[i] = adTextAsset(l)
 	}
 	return out
 }
