@@ -1850,6 +1850,28 @@ type Service interface {
 	// same action twice, more than one view-through row, or an unreadable or
 	// negative metric).
 	GetCampaignConversionsByAction(context.Context, *GetCampaignConversionsByActionPayload) (res *CampaignConversionsByAction, err error)
+	// Read the RESULTS BY CHANNEL of one Google Ads Performance Max or Demand Gen
+	// campaign (#1026): per Google network (segments.ad_network_type: Search,
+	// Search partners, Display, YouTube, Discover, Gmail, Maps, Google TV,
+	// Cross-network and so on) its impressions, clicks, cost and conversions, over
+	// the same trailing `days` window as the account monitor (UTC days, today
+	// included). After a check that Google still holds the campaign ENABLED or
+	// PAUSED and reads its type, one GAQL query on `campaign` segmented by
+	// segments.ad_network_type and filtered on the campaign's Google id. Every
+	// returned row must name this campaign, because the Google Ads customer is
+	// shared across foundations. A pure read: nothing is persisted and nothing but
+	// the reads is sent to Google, so there is no feature flag. **400** for a
+	// campaign on any other platform, or one Google holds as a type other than
+	// Performance Max or Demand Gen. **409** when the campaign is not provisioned,
+	// does not record the customer it was created under (re-dispatch), belongs to
+	// a different customer than the project's connection, or the connection has no
+	// ad account selected or is not usable. **404** with no connection, or when
+	// Google holds no ENABLED or PAUSED campaign with this id. **500** when the LF
+	// system connection is missing or unusable or credentials cannot be decrypted.
+	// **503** when Google could not be read or its answer could not be trusted (a
+	// campaign with no type, a row for another campaign, the same network twice,
+	// more than 50 rows, or an unreadable or negative metric).
+	GetCampaignResultsByChannel(context.Context, *GetCampaignResultsByChannelPayload) (res *CampaignResultsByChannel, err error)
 	// Read the negatives of a Google Ads campaign this service created (G29,
 	// #955): its campaign-level negative keyword criteria and the shared negative
 	// keyword lists attached to it, read live from GAQL and never persisted.
@@ -1919,7 +1941,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [68]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [69]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -3580,6 +3602,36 @@ type CampaignPacing struct {
 	Label string
 }
 
+// CampaignResultsByChannel is the result type of the
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// method.
+type CampaignResultsByChannel struct {
+	// This service's campaign id
+	CampaignID string
+	// Google's campaign id that was read
+	PlatformCampaignID string
+	// The campaign's platform
+	Platform string
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType string
+	// The trailing days read, as requested
+	Days int
+	// First UTC day of the window, inclusive
+	WindowStart string
+	// Last UTC day of the window (today), inclusive
+	WindowEnd string
+	// ISO 4217 currency of `cost_micros`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string
+	// One row per network Google reported for the campaign in the window, by
+	// impressions descending. A network with no delivery is absent (Google returns
+	// no row for it). Empty when the campaign delivered nothing in the window.
+	Channels []*ChannelResultRow
+}
+
 // CampaignSearchTerms is the result type of the lfx-v2-campaign-service-briefs
 // service get-campaign-search-terms method.
 type CampaignSearchTerms struct {
@@ -3789,6 +3841,27 @@ type ChangeRedditAdCreativePayload struct {
 	// Optional new destination: the new post's destination URL AND the ad's new
 	// click URL, sent as given. Omit to keep the ad's current click URL.
 	ClickURL *string
+}
+
+type ChannelResultRow struct {
+	// Google's network (segments.ad_network_type) as sent: SEARCH,
+	// SEARCH_PARTNERS, CONTENT, YOUTUBE, DISCOVER, GMAIL, MAPS, GOOGLE_TV, MIXED,
+	// GOOGLE_OWNED_CHANNELS (historical), UNKNOWN or UNSPECIFIED at v26. An open
+	// set: a value Google adds later passes through unchanged.
+	Network string
+	// A readable name for `network` (CONTENT is Display, MIXED is Cross-network).
+	// The `network` value itself when this service does not know it.
+	Label string
+	// Impressions on this network over the window
+	Impressions int64
+	// Clicks on this network over the window
+	Clicks int64
+	// Cost on this network over the window in micro-units of the Google Ads
+	// customer's own currency, named by `currency`
+	CostMicros int64
+	// Google's conversions on this network over the window. Fractional under
+	// data-driven attribution.
+	Conversions float64
 }
 
 // ChatWizardTurnPayload is the payload type of the
@@ -4737,6 +4810,23 @@ type GetCampaignPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
+}
+
+// GetCampaignResultsByChannelPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// method.
+type GetCampaignResultsByChannelPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// Trailing days to read (7-90), the account monitor's `days`. Defaults to 30
+	// when omitted.
+	Days *int
 }
 
 // GetCampaignSearchTermsPayload is the payload type of the

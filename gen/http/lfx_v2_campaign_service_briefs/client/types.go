@@ -2637,6 +2637,36 @@ type GetCampaignConversionsByActionResponseBody struct {
 	Truncated *bool `form:"truncated,omitempty" json:"truncated,omitempty" xml:"truncated,omitempty"`
 }
 
+// GetCampaignResultsByChannelResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body.
+type GetCampaignResultsByChannelResponseBody struct {
+	// This service's campaign id
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// Google's campaign id that was read
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The campaign's platform
+	Platform *string `form:"platform,omitempty" json:"platform,omitempty" xml:"platform,omitempty"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type)
+	CampaignType *string `form:"campaign_type,omitempty" json:"campaign_type,omitempty" xml:"campaign_type,omitempty"`
+	// The trailing days read, as requested
+	Days *int `form:"days,omitempty" json:"days,omitempty" xml:"days,omitempty"`
+	// First UTC day of the window, inclusive
+	WindowStart *string `form:"window_start,omitempty" json:"window_start,omitempty" xml:"window_start,omitempty"`
+	// Last UTC day of the window (today), inclusive
+	WindowEnd *string `form:"window_end,omitempty" json:"window_end,omitempty" xml:"window_end,omitempty"`
+	// ISO 4217 currency of `cost_micros`, the Google Ads customer's own
+	// (customer.currency_code). ABSENT when Google did not name one on every row,
+	// including when there are no rows.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+	// One row per network Google reported for the campaign in the window, by
+	// impressions descending. A network with no delivery is absent (Google returns
+	// no row for it). Empty when the campaign delivered nothing in the window.
+	Channels []*ChannelResultRowResponseBody `form:"channels,omitempty" json:"channels,omitempty" xml:"channels,omitempty"`
+}
+
 // GetGoogleCampaignNegativesResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body.
@@ -8203,6 +8233,80 @@ type GetCampaignConversionsByActionUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetCampaignResultsByChannelBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignResultsByChannelBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignResultsByChannelConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignResultsByChannelConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignResultsByChannelServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignResultsByChannelServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignResultsByChannelInternalServerErrorResponseBody is the type of
+// the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-results-by-channel" endpoint HTTP response body for the
+// "InternalServerError" error.
+type GetCampaignResultsByChannelInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignResultsByChannelNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignResultsByChannelNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignResultsByChannelPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignResultsByChannelPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetCampaignResultsByChannelUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignResultsByChannelUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -9766,6 +9870,28 @@ type ConversionActionRowResponseBody struct {
 	// metrics.conversions_value for this action, in the Google Ads customer's own
 	// currency, named by `currency`.
 	ConversionsValue *float64 `form:"conversions_value,omitempty" json:"conversions_value,omitempty" xml:"conversions_value,omitempty"`
+}
+
+// ChannelResultRowResponseBody is used to define fields on response body types.
+type ChannelResultRowResponseBody struct {
+	// Google's network (segments.ad_network_type) as sent: SEARCH,
+	// SEARCH_PARTNERS, CONTENT, YOUTUBE, DISCOVER, GMAIL, MAPS, GOOGLE_TV, MIXED,
+	// GOOGLE_OWNED_CHANNELS (historical), UNKNOWN or UNSPECIFIED at v26. An open
+	// set: a value Google adds later passes through unchanged.
+	Network *string `form:"network,omitempty" json:"network,omitempty" xml:"network,omitempty"`
+	// A readable name for `network` (CONTENT is Display, MIXED is Cross-network).
+	// The `network` value itself when this service does not know it.
+	Label *string `form:"label,omitempty" json:"label,omitempty" xml:"label,omitempty"`
+	// Impressions on this network over the window
+	Impressions *int64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Clicks on this network over the window
+	Clicks *int64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Cost on this network over the window in micro-units of the Google Ads
+	// customer's own currency, named by `currency`
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Google's conversions on this network over the window. Fractional under
+	// data-driven attribution.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 }
 
 // GoogleCampaignNegativeKeywordResponseBody is used to define fields on
@@ -19118,6 +19244,119 @@ func NewGetCampaignConversionsByActionUnauthorized(body *GetCampaignConversionsB
 	return v
 }
 
+// NewGetCampaignResultsByChannelCampaignResultsByChannelOK builds a
+// "lfx-v2-campaign-service-briefs" service "get-campaign-results-by-channel"
+// endpoint result from a HTTP "OK" response.
+func NewGetCampaignResultsByChannelCampaignResultsByChannelOK(body *GetCampaignResultsByChannelResponseBody) *lfxv2campaignservicebriefs.CampaignResultsByChannel {
+	v := &lfxv2campaignservicebriefs.CampaignResultsByChannel{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		Platform:           *body.Platform,
+		CampaignType:       *body.CampaignType,
+		Days:               *body.Days,
+		WindowStart:        *body.WindowStart,
+		WindowEnd:          *body.WindowEnd,
+		Currency:           body.Currency,
+		ReadAt:             *body.ReadAt,
+	}
+	v.Channels = make([]*lfxv2campaignservicebriefs.ChannelResultRow, len(body.Channels))
+	for i, val := range body.Channels {
+		if val == nil {
+			v.Channels[i] = nil
+			continue
+		}
+		v.Channels[i] = unmarshalChannelResultRowResponseBodyToLfxv2campaignservicebriefsChannelResultRow(val)
+	}
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelBadRequest builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint BadRequest error.
+func NewGetCampaignResultsByChannelBadRequest(body *GetCampaignResultsByChannelBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelConflict builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint Conflict error.
+func NewGetCampaignResultsByChannelConflict(body *GetCampaignResultsByChannelConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint ServiceUnavailable error.
+func NewGetCampaignResultsByChannelServiceUnavailable(body *GetCampaignResultsByChannelServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint InternalServerError error.
+func NewGetCampaignResultsByChannelInternalServerError(body *GetCampaignResultsByChannelInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelNotFound builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint NotFound error.
+func NewGetCampaignResultsByChannelNotFound(body *GetCampaignResultsByChannelNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelPayloadTooLarge builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint PayloadTooLarge error.
+func NewGetCampaignResultsByChannelPayloadTooLarge(body *GetCampaignResultsByChannelPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetCampaignResultsByChannelUnauthorized builds a
+// lfx-v2-campaign-service-briefs service get-campaign-results-by-channel
+// endpoint Unauthorized error.
+func NewGetCampaignResultsByChannelUnauthorized(body *GetCampaignResultsByChannelUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetGoogleCampaignNegativesGoogleCampaignNegativesOK builds a
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint result from a HTTP "OK" response.
@@ -21983,6 +22222,68 @@ func ValidateGetCampaignConversionsByActionResponseBody(body *GetCampaignConvers
 	for _, e := range body.Actions {
 		if e != nil {
 			if err2 := validateConversionActionRowResponseBody(e, "body.actions[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignResultsByChannelResponseBody runs the validations defined
+// on GetCampaignResultsByChannelResponseBody
+func ValidateGetCampaignResultsByChannelResponseBody(body *GetCampaignResultsByChannelResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.Platform == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform", "body"))
+	}
+	if body.CampaignType == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_type", "body"))
+	}
+	if body.Days == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("days", "body"))
+	}
+	if body.WindowStart == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_start", "body"))
+	}
+	if body.WindowEnd == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("window_end", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Channels == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("channels", "body"))
+	}
+	if body.Platform != nil {
+		if !(*body.Platform == "google-ads") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.platform", *body.Platform, []any{"google-ads"}))
+		}
+	}
+	if body.CampaignType != nil {
+		if !(*body.CampaignType == "PERFORMANCE_MAX" || *body.CampaignType == "DEMAND_GEN") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.campaign_type", *body.CampaignType, []any{"PERFORMANCE_MAX", "DEMAND_GEN"}))
+		}
+	}
+	if body.WindowStart != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_start", *body.WindowStart, goa.FormatDate))
+	}
+	if body.WindowEnd != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.window_end", *body.WindowEnd, goa.FormatDate))
+	}
+	if body.Currency != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.currency", *body.Currency, "^[A-Z]{3}$"))
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	for _, e := range body.Channels {
+		if e != nil {
+			if err2 := validateChannelResultRowResponseBody(e, "body.channels[*]"); err2 != nil {
 				err = goa.MergeErrors(err, err2)
 			}
 		}
@@ -28715,6 +29016,97 @@ func ValidateGetCampaignConversionsByActionUnauthorizedResponseBody(body *GetCam
 	return
 }
 
+// ValidateGetCampaignResultsByChannelBadRequestResponseBody runs the
+// validations defined on GetCampaignResultsByChannelBadRequestResponseBody
+func ValidateGetCampaignResultsByChannelBadRequestResponseBody(body *GetCampaignResultsByChannelBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignResultsByChannelConflictResponseBody runs the validations
+// defined on GetCampaignResultsByChannelConflictResponseBody
+func ValidateGetCampaignResultsByChannelConflictResponseBody(body *GetCampaignResultsByChannelConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetCampaignResultsByChannelServiceUnavailableResponseBody runs the
+// validations defined on
+// GetCampaignResultsByChannelServiceUnavailableResponseBody
+func ValidateGetCampaignResultsByChannelServiceUnavailableResponseBody(body *GetCampaignResultsByChannelServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignResultsByChannelInternalServerErrorResponseBody runs the
+// validations defined on
+// GetCampaignResultsByChannelInternalServerErrorResponseBody
+func ValidateGetCampaignResultsByChannelInternalServerErrorResponseBody(body *GetCampaignResultsByChannelInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignResultsByChannelNotFoundResponseBody runs the validations
+// defined on GetCampaignResultsByChannelNotFoundResponseBody
+func ValidateGetCampaignResultsByChannelNotFoundResponseBody(body *GetCampaignResultsByChannelNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignResultsByChannelPayloadTooLargeResponseBody runs the
+// validations defined on GetCampaignResultsByChannelPayloadTooLargeResponseBody
+func ValidateGetCampaignResultsByChannelPayloadTooLargeResponseBody(body *GetCampaignResultsByChannelPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetCampaignResultsByChannelUnauthorizedResponseBody runs the
+// validations defined on GetCampaignResultsByChannelUnauthorizedResponseBody
+func ValidateGetCampaignResultsByChannelUnauthorizedResponseBody(body *GetCampaignResultsByChannelUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetGoogleCampaignNegativesBadRequestResponseBody runs the
 // validations defined on GetGoogleCampaignNegativesBadRequestResponseBody
 func ValidateGetGoogleCampaignNegativesBadRequestResponseBody(body *GetGoogleCampaignNegativesBadRequestResponseBody) (err error) {
@@ -31388,6 +31780,54 @@ func validateConversionActionRowResponseBody(body *ConversionActionRowResponseBo
 	}
 	if body.ConversionActionID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern(path+".conversion_action_id", *body.ConversionActionID, "^[1-9][0-9]{0,18}$"))
+	}
+	return
+}
+
+// ValidateChannelResultRowResponseBody runs the validations defined on
+// channel-result-row
+func ValidateChannelResultRowResponseBody(body *ChannelResultRowResponseBody) (err error) {
+	if body.Network == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("network", "body"))
+	}
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", "body"))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", "body"))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", "body"))
+	}
+	if body.CostMicros == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cost_micros", "body"))
+	}
+	if body.Conversions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", "body"))
+	}
+	return
+}
+
+// validateChannelResultRowResponseBody checks channel-result-row and reports
+// errors using the path supplied by its caller
+func validateChannelResultRowResponseBody(body *ChannelResultRowResponseBody, path string) (err error) {
+	if body.Network == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("network", path))
+	}
+	if body.Label == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("label", path))
+	}
+	if body.Impressions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("impressions", path))
+	}
+	if body.Clicks == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("clicks", path))
+	}
+	if body.CostMicros == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("cost_micros", path))
+	}
+	if body.Conversions == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("conversions", path))
 	}
 	return
 }
