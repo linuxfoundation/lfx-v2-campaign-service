@@ -4922,8 +4922,8 @@ type GoogleAdStatusChange struct {
 	// change.
 	OtherEnabledAdsInAdGroup int
 	// True when, after this change, the ad group has no ad that is ENABLED on
-	// Google or that a campaign resume would enable: it serves nothing. Always
-	// false on a resume.
+	// Google or, while the campaign is PAUSED, that its next resume would enable:
+	// it serves nothing. Always false on a resume.
 	AdGroupLeftWithoutActiveAd bool
 	// A sentence for the operator when ad_group_left_without_active_ad is true;
 	// absent otherwise.

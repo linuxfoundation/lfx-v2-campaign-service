@@ -171,11 +171,22 @@ func TestToggleGoogleAdStatus_SaysWhenTheGroupIsLeftWithoutAnActiveAd(t *testing
 	if !res.LeftWithoutActiveAd || res.OtherEnabledAds != 0 {
 		t.Fatalf("got %+v, want the ad group reported as left without an active ad", res)
 	}
-	// A PAUSED sibling that a campaign resume WOULD enable still counts as active.
+	// On an ENABLED campaign a PAUSED sibling serves nothing and no resume will run, so the
+	// group is left without an active ad even though the sibling is recorded and not held.
 	res, err = gAdDispatcher(t, func() *gAdAPI { a := twoAdSearchAPI(); a.ads[1].Status = "PAUSED"; return a }()).
 		ToggleGoogleAdStatus(context.Background(), "p1", model.ProviderGoogleAds, gAdCampaign(""), "333", "21", model.MetaAdSetStatusPaused, nil)
+	if err != nil || !res.LeftWithoutActiveAd {
+		t.Fatalf("got %+v, %v; a paused sibling on an enabled campaign is not active", res, err)
+	}
+	// On a PAUSED campaign (every ad paused by its cascade) a recorded, unheld sibling counts:
+	// the next campaign resume enables it.
+	res, err = gAdDispatcher(t, func() *gAdAPI {
+		a := twoAdSearchAPI()
+		a.campaignStatus, a.ads[0].Status, a.ads[1].Status = "PAUSED", "PAUSED", "PAUSED"
+		return a
+	}()).ToggleGoogleAdStatus(context.Background(), "p1", model.ProviderGoogleAds, gAdCampaign(""), "333", "21", model.MetaAdSetStatusPaused, nil)
 	if err != nil || res.LeftWithoutActiveAd {
-		t.Fatalf("got %+v, %v; a recorded, unheld sibling is enabled by a campaign resume", res, err)
+		t.Fatalf("got %+v, %v; a recorded, unheld sibling on a paused campaign is enabled by its resume", res, err)
 	}
 }
 

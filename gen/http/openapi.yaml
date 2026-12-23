@@ -24546,7 +24546,7 @@ definitions:
                 example: "150000000001"
             ad_group_left_without_active_ad:
                 type: boolean
-                description: 'True when, after this change, the ad group has no ad that is ENABLED on Google or that a campaign resume would enable: it serves nothing. Always false on a resume.'
+                description: 'True when, after this change, the ad group has no ad that is ENABLED on Google or, while the campaign is PAUSED, that its next resume would enable: it serves nothing. Always false on a resume.'
                 example: false
             ad_group_status:
                 type: string

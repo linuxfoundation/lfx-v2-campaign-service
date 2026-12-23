@@ -36,7 +36,8 @@ type GoogleAdStatusResult struct {
 	// OtherEnabledAds counts the OTHER ads of the same ad group Google reported ENABLED.
 	OtherEnabledAds int
 	// LeftWithoutActiveAd is true when, after the change, the ad group has no ad that is ENABLED
-	// on Google or that a campaign resume would enable (a recorded ad not held as paused).
+	// on Google or, while the campaign is PAUSED, that its next resume would enable (a recorded ad
+	// not held as paused).
 	LeftWithoutActiveAd bool
 }
 

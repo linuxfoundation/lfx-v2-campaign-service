@@ -160,9 +160,12 @@ func TestUpdateAdGroupsAndAdsStatus_NoAdsGroupSendsNoAd(t *testing.T) {
 	if err := c.UpdateAdGroupsAndAdsStatus(context.Background(), []AdGroupStatusTarget{{AdGroupID: "11", NoAds: true}}, StatusEnabled); err != nil {
 		t.Fatalf("UpdateAdGroupsAndAdsStatus: %v", err)
 	}
-	for _, p := range paths {
+	mu.Lock()
+	sent := append([]string(nil), paths...)
+	mu.Unlock()
+	for _, p := range sent {
 		if strings.Contains(p, "adGroupAds:mutate") {
-			t.Fatalf("an ad mutate was sent for a NoAds group: %v", paths)
+			t.Fatalf("an ad mutate was sent for a NoAds group: %v", sent)
 		}
 	}
 	if err := c.UpdateAdGroupsAndAdsStatus(context.Background(), []AdGroupStatusTarget{{AdGroupID: "11", AdIDs: []string{"21"}, NoAds: true}}, StatusEnabled); err == nil {

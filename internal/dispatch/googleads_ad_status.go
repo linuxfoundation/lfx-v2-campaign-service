@@ -143,13 +143,13 @@ func (d *GoogleAdsDispatcher) ToggleGoogleAdStatus(ctx context.Context, projectI
 			op, adID, adGroupID, campaignID, domain.ErrGoogleAdNotInCampaign)
 	}
 	if target.Status == googleads.StatusRemoved || target.AdGroupStatus == googleads.StatusRemoved {
-		return nil, fmt.Errorf("%s: ad %s~%s (ad group %s) is REMOVED: %w", op, adGroupID, adID, target.AdGroupStatus, domain.ErrGoogleAdUnwritable)
+		return nil, fmt.Errorf("%s: ad %s~%s is %s (its ad group is %s): %w", op, adGroupID, adID, target.Status, target.AdGroupStatus, domain.ErrGoogleAdUnwritable)
 	}
 	if target.Status != googleads.StatusEnabled && target.Status != googleads.StatusPaused {
 		return nil, fmt.Errorf("%s: ad %s~%s reports a status this service does not recognise; nothing was changed", op, adGroupID, adID)
 	}
 	out := &model.GoogleAdStatusResult{AdGroupID: adGroupID, AdID: adID, PreviousStatus: target.Status, AdGroupStatus: target.AdGroupStatus}
-	out.OtherEnabledAds, out.LeftWithoutActiveAd = googleAdsGroupActiveAfter(campaign, ads.Ads, adGroupID, adID, want)
+	out.OtherEnabledAds, out.LeftWithoutActiveAd = googleAdsGroupActiveAfter(campaign, ads.Status, ads.Ads, adGroupID, adID, want)
 	if target.Status == want {
 		out.Outcome = model.MetaAdSetAlreadyInState
 		return out, nil
@@ -174,9 +174,11 @@ func (d *GoogleAdsDispatcher) ToggleGoogleAdStatus(ctx context.Context, projectI
 
 // googleAdsGroupActiveAfter counts the OTHER ads of adGroupID that Google reports ENABLED, and says
 // whether the group is left with no active ad once this ad is at want. An other ad is active if
-// Google reports it ENABLED, or if it is one of the campaign's recorded ads not held as
-// deliberately paused, which a campaign resume enables (a paused campaign has every ad PAUSED).
-func googleAdsGroupActiveAfter(campaign *model.Campaign, ads []googleads.CampaignAd, adGroupID, adID, want string) (otherEnabled int, leftWithout bool) {
+// Google reports it ENABLED, or — only while the campaign itself is PAUSED, since its pause
+// cascaded to every ad — if it is one of the campaign's recorded ads not held as deliberately
+// paused, which the next campaign resume enables. On an ENABLED campaign a PAUSED sibling serves
+// nothing and no resume will run, so it does not count.
+func googleAdsGroupActiveAfter(campaign *model.Campaign, campaignStatus string, ads []googleads.CampaignAd, adGroupID, adID, want string) (otherEnabled int, leftWithout bool) {
 	if want == googleads.StatusEnabled {
 		for _, a := range ads {
 			if a.AdGroupID == adGroupID && a.AdID != adID && a.Status == googleads.StatusEnabled {
@@ -201,7 +203,8 @@ func googleAdsGroupActiveAfter(campaign *model.Campaign, ads []googleads.Campaig
 		case a.Status == googleads.StatusEnabled:
 			otherEnabled++
 			active++
-		case a.Status == googleads.StatusPaused && recorded[model.GoogleAdKey(a.AdGroupID, a.AdID)] &&
+		case a.Status == googleads.StatusPaused && campaignStatus == googleads.StatusPaused &&
+			recorded[model.GoogleAdKey(a.AdGroupID, a.AdID)] &&
 			!model.GoogleAdHeldPaused(campaign.Result, a.AdGroupID, a.AdID):
 			active++
 		}

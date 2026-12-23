@@ -2642,8 +2642,8 @@ type ToggleGoogleAdStatusResponseBody struct {
 	// change.
 	OtherEnabledAdsInAdGroup *int `form:"other_enabled_ads_in_ad_group,omitempty" json:"other_enabled_ads_in_ad_group,omitempty" xml:"other_enabled_ads_in_ad_group,omitempty"`
 	// True when, after this change, the ad group has no ad that is ENABLED on
-	// Google or that a campaign resume would enable: it serves nothing. Always
-	// false on a resume.
+	// Google or, while the campaign is PAUSED, that its next resume would enable:
+	// it serves nothing. Always false on a resume.
 	AdGroupLeftWithoutActiveAd *bool `form:"ad_group_left_without_active_ad,omitempty" json:"ad_group_left_without_active_ad,omitempty" xml:"ad_group_left_without_active_ad,omitempty"`
 	// A sentence for the operator when ad_group_left_without_active_ad is true;
 	// absent otherwise.

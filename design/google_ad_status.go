@@ -49,7 +49,7 @@ var GoogleAdStatusChange = Type("google-ad-status-change", func() {
 		Example("APPLIED")
 	})
 	Attribute("other_enabled_ads_in_ad_group", Int, "How many OTHER ads of the same ad group Google reported ENABLED before the change.", func() { Example(1) })
-	Attribute("ad_group_left_without_active_ad", Boolean, "True when, after this change, the ad group has no ad that is ENABLED on Google or that a campaign resume would enable: it serves nothing. Always false on a resume.", func() { Example(false) })
+	Attribute("ad_group_left_without_active_ad", Boolean, "True when, after this change, the ad group has no ad that is ENABLED on Google or, while the campaign is PAUSED, that its next resume would enable: it serves nothing. Always false on a resume.", func() { Example(false) })
 	Attribute("warning", String, "A sentence for the operator when ad_group_left_without_active_ad is true; absent otherwise.")
 	Attribute("deliberately_paused", Boolean, "This service's record after the call: true when the campaign row now holds a DELIBERATE pause of this ad, so toggle-campaign-status ACTIVE leaves it PAUSED; false after a confirmed resume.", func() { Example(true) })
 	Attribute("etag", String, "ETag header value: the campaign row's version after this call. It CHANGES when the call records or clears the deliberate pause; otherwise it is UNCHANGED.")
