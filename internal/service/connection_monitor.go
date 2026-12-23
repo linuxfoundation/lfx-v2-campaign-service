@@ -607,7 +607,7 @@ func (s *ConnectionService) MonitorGoogleAdsAccount(ctx context.Context, p *conn
 	}
 	return s.monitorAccount(ctx, p.ProjectID, accountID, p.Days, accountWide, model.ProviderGoogleAds, googleAdsMonitorDiscovery,
 		func(read *model.AccountMonitorRead) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
-			return rules.EvaluateGoogleMonitor(read.Rows, p.Days, read.Currency)
+			return rules.EvaluateGoogleMonitor(read.Rows, p.Days, time.Now(), read.Currency)
 		})
 }
 

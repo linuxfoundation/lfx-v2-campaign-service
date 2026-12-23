@@ -3476,10 +3476,10 @@ func (d *GoogleAdsDispatcher) readAccountMonitor(ctx context.Context, projectID 
 			SearchImpressionShare:           r.SearchImpressionShare,
 			SearchBudgetLostImpressionShare: r.SearchBudgetLostImpressionShare,
 			SearchRankLostImpressionShare:   r.SearchRankLostImpressionShare,
-			// Google Ads campaigns read by this port are not schedule-bound the way
-			// LinkedIn/Meta/Reddit's are (see model.AccountCampaignMetrics.PacingUnknown's
-			// doc comment); StartDate/EndDate are left empty and PacingUnknown false —
-			// monitor_google.go's pacing formula does not consult flight dates at all.
+			// #932: the campaign's own flight, account-local YYYY-MM-DD, "" when Google sent
+			// none. EvaluateGoogleMonitor clips the pacing window to it (#789).
+			StartDate:   r.StartDate,
+			EndDate:     r.EndDate,
 			FetchFailed: r.FetchFailed,
 			CampaignURL: buildGoogleAdsCampaignURL(r.CampaignID),
 		})

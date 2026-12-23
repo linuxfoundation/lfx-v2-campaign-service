@@ -72,6 +72,12 @@ type AccountCampaignRow struct {
 	// row cannot restore a code an earlier row contradicted. The dispatcher decides whether the
 	// account has one currency it can vouch for.
 	CurrencyCode string
+	// StartDate and EndDate are campaign.start_date_time / campaign.end_date_time (#932) as
+	// YYYY-MM-DD calendar days in the ad account's time zone, the zone Google reads them in. ""
+	// when Google sent none (an open-ended campaign has no end) or a value that is not a
+	// 'yyyy-MM-dd HH:mm:ss' date-time: absent, never a guessed day.
+	StartDate string
+	EndDate   string
 	// FetchFailed marks a row some part of whose upstream data could not be trusted: either its
 	// GAQL metrics fields could not be parsed (round-19 review), or its campaign_budget.
 	// amount_micros was present but unparseable alongside otherwise-good metrics (round-24/25
@@ -95,6 +101,8 @@ type monitorGaqlRow struct {
 		Name                   string `json:"name"`
 		Status                 string `json:"status"`
 		AdvertisingChannelType string `json:"advertisingChannelType"`
+		StartDateTime          string `json:"startDateTime"`
+		EndDateTime            string `json:"endDateTime"`
 	} `json:"campaign"`
 	CampaignBudget struct {
 		AmountMicros      string `json:"amountMicros"`
@@ -140,6 +148,17 @@ func cleanPrimaryStatusReasons(reasons []string) []string {
 		}
 	}
 	return out
+}
+
+// monitorCalendarDay is the YYYY-MM-DD calendar day of a campaign.start_date_time or
+// end_date_time value ('yyyy-MM-dd HH:mm:ss', account-local), or "" for an empty value or any
+// other shape. Only the date is kept: it is the account's own day, compared as a day downstream.
+func monitorCalendarDay(dateTime string) string {
+	t, ok := ParseCampaignDateTime(dateTime, time.UTC)
+	if !ok {
+		return ""
+	}
+	return t.Format(campaignDateOnlyLayout)
 }
 
 // monitorCurrencyField is customer.currency_code when the raw field is a JSON string, and "" for
@@ -263,8 +282,13 @@ const (
 	//
 	// campaign.primary_status and primary_status_reasons (#814) are NOT here: readPrimaryStatus
 	// reads them in a query of their own, so a refusal of those fields costs only the status.
+	//
+	// campaign.start_date_time and end_date_time (#932) are the v23+ names; campaign.start_date
+	// and end_date were removed and are rejected as unrecognized fields (see
+	// CampaignSettingsReadback.StartDateTime).
 	monitorAttributeSelect = "SELECT customer.currency_code, campaign.id, campaign.name, campaign.status, " +
-		"campaign.advertising_channel_type, campaign_budget.amount_micros, campaign_budget.total_amount_micros"
+		"campaign.advertising_channel_type, campaign.start_date_time, campaign.end_date_time, " +
+		"campaign_budget.amount_micros, campaign_budget.total_amount_micros"
 	monitorMetricsSelect = monitorAttributeSelect + ", metrics.impressions, metrics.clicks, metrics.cost_micros, metrics.conversions, metrics.conversions_value"
 	// monitorCampaignFilter is the scoped read's (ListAccountCampaignsIn) channel-type and status
 	// filter: the project's own ENABLED and PAUSED campaigns. The account read keeps the same
@@ -539,6 +563,8 @@ func (c *Client) readAccountMonitorRows(ctx context.Context, customerID, query s
 				IsSearchChannel: row.Campaign.AdvertisingChannelType == "SEARCH",
 				BudgetDailyUSD:  budgetUSD,
 				CurrencyCode:    currency,
+				StartDate:       monitorCalendarDay(row.Campaign.StartDateTime),
+				EndDate:         monitorCalendarDay(row.Campaign.EndDateTime),
 			}
 			byID[id] = existing
 			order = append(order, id)

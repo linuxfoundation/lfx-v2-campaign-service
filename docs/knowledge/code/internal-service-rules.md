@@ -20,7 +20,8 @@ directory.** The six `monitor_*.go` files (`monitor_google.go`,
 endpoints, and a seventh, `monitor_hubspot.go`, backs HubSpot's project-scoped email monitor
 (see the HubSpot section at the end). The first four were ported from the LFX One BFF's own four historically
 divergent rule engines; `monitor_microsoft.go` was written here, on the same shared helpers,
-for Microsoft's report-backed monitor (daily budgets only, so Google's daily pacing model;
+for Microsoft's report-backed monitor (daily budgets only, so Google's daily pacing model as it
+was before #789, over the whole window;
 a shared-budget campaign arrives `PacingUnknown` and is neither paced nor called a
 placeholder budget). `monitor_twitter.go` (`EvaluateTwitterMonitor`) is the second
 written-here engine, for X's report-backed monitor. It paces a DAILY budget first —
@@ -48,6 +49,14 @@ on a US/Pacific account each evening it counted a flight starting the next local
 scheduled and raised a false zero-delivery HIGH (`TestEvaluateTwitterMonitor_EveningInAccountTimezone`).
 With no window, pacing and the zero-delivery rule are skipped; the window-free rules still run.
 Microsoft's engine takes no date (daily budget × days, no flights), so it is unaffected.
+
+`EvaluateGoogleMonitor(rows, days, now, currency)` paces a daily budget over the days of
+`model.NewMonitorWindow(now, days)` the campaign was running (#789, `googleActiveDays`): the
+window clipped to the row's `StartDate` and `EndDate` when set, the whole window when not.
+Less than one full day (it starts today, starts after the window, or ended before it) reads
+`unknownPacingRow`, and so does every PAUSED campaign, which also raises no "Campaign is
+paused" item: LFX creates campaigns paused on purpose. The underspending item's expected
+figure uses the same clipped days.
 
 They were originally kept unmerged, bug for bug, so an OLD-vs-NEW differential
 diff against the still-live BFF stayed a meaningful faithfulness check. That

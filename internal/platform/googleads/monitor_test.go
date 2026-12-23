@@ -369,3 +369,60 @@ func TestListAccountCampaigns_RepeatedRowsCurrency(t *testing.T) {
 		})
 	}
 }
+
+// The account-monitor query selects each campaign's own flight (#932), by its v23+ names, and
+// each row carries it as account-local calendar days: an open-ended campaign has no end, and a
+// value of any other shape is absent, never a guessed day.
+func TestListAccountCampaigns_ReadsCampaignFlight(t *testing.T) {
+	var mu sync.Mutex
+	var gotBody string
+	tokenSrv := httptest.NewServer(http.HandlerFunc(tokenHandler))
+	t.Cleanup(tokenSrv.Close)
+	apiSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		b, _ := io.ReadAll(r.Body)
+		mu.Lock()
+		if gotBody == "" {
+			gotBody = string(b)
+		}
+		mu.Unlock()
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = io.WriteString(w, `{"results":[{
+			"campaign":{"id":"111","name":"Dated","status":"ENABLED","advertisingChannelType":"DEMAND_GEN",
+				"startDateTime":"2026-12-11 00:00:00","endDateTime":"2027-03-01 23:59:59"},
+			"campaignBudget":{"amountMicros":"1000000"},
+			"metrics":{"impressions":"100","clicks":"5","costMicros":"2000000"}
+		},{
+			"campaign":{"id":"222","name":"Open-ended","status":"ENABLED","advertisingChannelType":"DEMAND_GEN",
+				"startDateTime":"2026-12-01 00:00:00"},
+			"campaignBudget":{"amountMicros":"1000000"},
+			"metrics":{"impressions":"100","clicks":"5","costMicros":"2000000"}
+		},{
+			"campaign":{"id":"333","name":"Odd","status":"ENABLED","advertisingChannelType":"DEMAND_GEN",
+				"startDateTime":"2026-12-01","endDateTime":"soon"},
+			"campaignBudget":{"amountMicros":"1000000"},
+			"metrics":{"impressions":"100","clicks":"5","costMicros":"2000000"}
+		}]}`)
+	}))
+	t.Cleanup(apiSrv.Close)
+
+	c := NewClient(testCreds(), testAccount(), WithTokenURL(tokenSrv.URL), WithBaseURL(apiSrv.URL))
+	rows, err := c.ListAccountCampaigns(context.Background(), "1234567890", 7)
+	if err != nil {
+		t.Fatalf("ListAccountCampaigns: %v", err)
+	}
+	mu.Lock()
+	body := gotBody
+	mu.Unlock()
+	if !strings.Contains(body, "campaign.start_date_time, campaign.end_date_time") {
+		t.Errorf("query body = %s, want it to select campaign.start_date_time and end_date_time", body)
+	}
+	want := map[string][2]string{"111": {"2026-12-11", "2027-03-01"}, "222": {"2026-12-01", ""}, "333": {"", ""}}
+	if len(rows) != len(want) {
+		t.Fatalf("rows = %+v, want %d", rows, len(want))
+	}
+	for _, r := range rows {
+		if got := [2]string{r.StartDate, r.EndDate}; got != want[r.CampaignID] {
+			t.Errorf("campaign %s flight = %v, want %v", r.CampaignID, got, want[r.CampaignID])
+		}
+	}
+}
