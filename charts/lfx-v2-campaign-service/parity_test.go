@@ -168,8 +168,13 @@ const linkedInLeadFormDraftsPath = "/projects/:projectId/linkedin-ads/lead-form-
 // as the lead form create, so it is ruled the same way.
 const linkedInConversionRulesPath = "/projects/:projectId/linkedin-ads/conversion-rules"
 
+// metaLeadFormCreationsPath is the Meta Instant Form create (#1149). It makes a live form on the Page a
+// Meta create uses, the shared LF Page for every project without its own connection, so it is ruled
+// the same way. Its path is its own because the GET list at metaLeadFormsPath is in a GET-only rule.
+const metaLeadFormCreationsPath = "/projects/:projectId/meta-ads/lead-form-creations"
+
 // marketingOpsWritePaths is every path the marketing-ops-write-api rule must hold, in order.
-var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath}
+var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath, metaLeadFormCreationsPath}
 
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
@@ -294,6 +299,30 @@ func TestLinkedInAudienceForecastIsACampaignManagerRead(t *testing.T) {
 	}
 }
 
+// The Meta audience estimate (#1128) is a campaign_manager read, like the create whose targeting it
+// sizes, and the route forwards it.
+func TestMetaAudienceEstimateIsACampaignManagerRead(t *testing.T) {
+	ruleset := helmTemplate(t, "templates/ruleset.yaml")
+	const path = "/projects/p1/meta-ads/audience-estimate"
+	matched := false
+	for _, p := range rulePatterns(t, ruleset, projectAPIRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			matched = true
+		}
+	}
+	if !matched {
+		t.Errorf("%s rule must match %s", projectAPIRuleID, path)
+	}
+	for _, p := range rulePatterns(t, ruleset, marketingOpsRuleID) {
+		if ruleMatcher(t, p).MatchString(path) {
+			t.Errorf("%s rule pattern %s matches %s; the estimate is a campaign_manager read", marketingOpsRuleID, p, path)
+		}
+	}
+	if !extractRouteRegex(t, helmTemplate(t, "templates/httproute.yaml")).MatchString(path) {
+		t.Errorf("the route regex does not forward %s", path)
+	}
+}
+
 // metaCustomAudiencesPath is the Meta custom-audience read (#550). It lists every foundation's
 // audiences on the shared Meta ad account, so it is ruled by marketing-ops-api only, and
 // TestMetaCustomAudiencesIsAMarketingOpsRead pins that.
@@ -318,6 +347,21 @@ const metaSpendingLimitPath = "/projects/:projectId/meta-ads/spending-limit"
 // Meta ad account, so it is ruled by marketing-ops-api only, and TestMetaPixelsIsAMarketingOpsRead
 // pins that.
 const metaPixelsPath = "/projects/:projectId/meta-ads/pixels"
+
+// metaInstagramAccountsPath is the Meta Instagram account list (#1130). It lists every foundation's
+// Instagram accounts on the shared Meta ad account, so it is ruled by marketing-ops-api only, and
+// TestMetaInstagramAccountsIsAMarketingOpsRead pins that.
+const metaInstagramAccountsPath = "/projects/:projectId/meta-ads/instagram-accounts"
+
+// metaCustomConversionsPath is the Meta custom conversion list (#1138). It lists every foundation's
+// custom conversions on the shared Meta ad account, so it is ruled by marketing-ops-api only, and
+// TestMetaCustomConversionsIsAMarketingOpsRead pins that.
+const metaCustomConversionsPath = "/projects/:projectId/meta-ads/custom-conversions"
+
+// metaPagesPath is the Meta Page list (#1148). It lists every foundation's Pages on the shared
+// Meta ad account, so it is ruled by marketing-ops-api only, and TestMetaPagesIsAMarketingOpsRead
+// pins that.
+const metaPagesPath = "/projects/:projectId/meta-ads/pages"
 
 // redditCustomAudiencesPath is the Reddit custom-audience list (#549). It lists every
 // foundation's audiences on the shared LF Reddit ad account, so it is ruled by marketing-ops-api
@@ -360,7 +404,7 @@ const (
 )
 
 // marketingOpsPaths is every path the marketing-ops-api rule must hold, in order, and nothing else.
-var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInCampaignGroupsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath, metaPixelsPath, metaPublisherBlockListsPath, metaSpendingLimitPath}
+var marketingOpsPaths = []string{conversionActionsPath, googleAudiencesPath, userListsPath, sharedNegativeKeywordListsPath, redditCustomAudiencesPath, redditPixelsPath, twitterCustomAudiencesPath, microsoftRemarketingListsPath, microsoftConversionGoalsPath, linkedInAudiencesPath, linkedInConversionsPath, linkedInLeadFormsPath, linkedInCampaignGroupsPath, linkedInAdoptablePath, metaCustomAudiencesPath, metaLeadFormsPath, metaPixelsPath, metaInstagramAccountsPath, metaCustomConversionsPath, metaPagesPath, metaPublisherBlockListsPath, metaSpendingLimitPath}
 
 // ruleBlock isolates one rendered Heimdall rule (from its `- id: "<id>"` line up to
 // the next `- id:` or EOF) so path/authorizer extraction is scoped to a SINGLE rule.
@@ -477,6 +521,27 @@ func TestMetaSpendingLimitIsAMarketingOpsRead(t *testing.T) {
 // included) must not reach it.
 func TestMetaPixelsIsAMarketingOpsRead(t *testing.T) {
 	assertMarketingOpsRead(t, metaPixelsPath, "/projects/p1/meta-ads/pixels")
+}
+
+// TestMetaInstagramAccountsIsAMarketingOpsRead pins the same for the Meta Instagram account list
+// (#1130): the shared LF Meta ad account lists every foundation's accounts, so a campaign_manager
+// (executive_director included) must not reach it.
+func TestMetaInstagramAccountsIsAMarketingOpsRead(t *testing.T) {
+	assertMarketingOpsRead(t, metaInstagramAccountsPath, "/projects/p1/meta-ads/instagram-accounts")
+}
+
+// TestMetaCustomConversionsIsAMarketingOpsRead pins the same for the Meta custom conversion list
+// (#1138): the shared LF Meta ad account lists every foundation's custom conversions, so a
+// campaign_manager (executive_director included) must not reach it.
+func TestMetaCustomConversionsIsAMarketingOpsRead(t *testing.T) {
+	assertMarketingOpsRead(t, metaCustomConversionsPath, "/projects/p1/meta-ads/custom-conversions")
+}
+
+// TestMetaPagesIsAMarketingOpsRead pins the same for the Meta Page list (#1148): the shared LF
+// Meta ad account lists every foundation's Pages, so a campaign_manager (executive_director
+// included) must not reach it.
+func TestMetaPagesIsAMarketingOpsRead(t *testing.T) {
+	assertMarketingOpsRead(t, metaPagesPath, "/projects/p1/meta-ads/pages")
 }
 
 // TestGoogleAudiencesIsAMarketingOpsRead pins the same for the Google audience list (#496): it
@@ -815,6 +880,11 @@ func TestLinkedInConversionCreateIsAMarketingOpsWrite(t *testing.T) {
 	assertMarketingOpsWrite(t, linkedInConversionRulesPath, "/projects/p1/linkedin-ads/conversion-rules")
 }
 
+// TestMetaLeadFormCreateIsAMarketingOpsWrite pins the same for the Meta Instant Form create (#1149).
+func TestMetaLeadFormCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, metaLeadFormCreationsPath, "/projects/p1/meta-ads/lead-form-creations")
+}
+
 // assertMarketingOpsWrite pins one marketing-ops write: marketing-ops-write-api holds exactly
 // marketingOpsWritePaths, on POST only, gated on global_marketing_ops; neither project-api nor
 // marketing-ops-api matches path; pattern appears once in the RuleSet; and the route forwards it.
@@ -1100,6 +1170,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// the deepest spend-affecting mutation in this set. Like the ad-set toggle it inherits the
 		// briefs match and the campaign_manager rule; this row fails if a narrowing drops it.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ad-sets/120210000000000888/ads/120210000000000999/status", true},
+		// The read-only ad preview (get-meta-ad-preview, #1132) inherits the same match and rule.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ad-sets/120210000000000888/ads/120210000000000999/preview", true},
 		// The Reddit per-ad-group and per-ad pause/resume (cs#900) inherit the same briefs match and
 		// campaign_manager rule; these rows fail if a narrowing drops them.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/reddit-ad-groups/2054937812345678901/status", true},
@@ -1131,6 +1203,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/recommendations/changes", true},
 		// The LinkedIn creative add (cs#1035), the collection path of the same family.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-creatives", true},
+		// Adding an ad to a Meta campaign (#1105).
+		{"/projects/p1/briefs/b-42/campaigns/c-9/meta-ads", true},
 		// The LinkedIn campaign archive (cs#1040).
 		{"/projects/p1/briefs/b-42/campaigns/c-9/linkedin-archive", true},
 		// The read-only list of a Reddit campaign's recorded ad groups and ads (cs#911), one segment
@@ -1167,9 +1241,16 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/meta-ads/targeting-search", true},
 		{"/projects/p1/meta-ads/targeting-search/x", false},
 		{"/projects/p1/linkedin-ads/targeting-search", false},
+		// The Meta audience estimate (#1128): a campaign_manager read at the base path only.
+		{"/projects/p1/meta-ads/audience-estimate", true},
+		{"/projects/p1/meta-ads/audience-estimate/x", false},
 		// The Meta Instant Form list (#550): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/lead-forms", true},
 		{"/projects/p1/meta-ads/lead-forms/x", false},
+		// The Meta Instant Form create (#1149): a marketing-ops write at the base path only.
+		{"/projects/p1/meta-ads/lead-form-creations", true},
+		{"/projects/p1/meta-ads/lead-form-creations/x", false},
+		{"/projects/p1/linkedin-ads/lead-form-creations", false},
 		// The Meta Publisher Block List list (#835): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/publisher-block-lists", true},
 		{"/projects/p1/meta-ads/publisher-block-lists/x", false},
@@ -1179,6 +1260,15 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// The Meta pixel list (#834): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/pixels", true},
 		{"/projects/p1/meta-ads/pixels/x", false},
+		// The Meta Instagram account list (#1130): a marketing-ops read at the base path only.
+		{"/projects/p1/meta-ads/instagram-accounts", true},
+		{"/projects/p1/meta-ads/instagram-accounts/x", false},
+		// The Meta custom conversion list (#1138): a marketing-ops read at the base path only.
+		{"/projects/p1/meta-ads/custom-conversions", true},
+		{"/projects/p1/meta-ads/custom-conversions/x", false},
+		// The Meta Page list (#1148): a marketing-ops read at the base path only.
+		{"/projects/p1/meta-ads/pages", true},
+		{"/projects/p1/meta-ads/pages/x", false},
 		{"/projects/p1/reddit-ads/lead-forms", false},
 		{"/projects/p1/twitter-ads/custom-audiences", true},
 		{"/projects/p1/twitter-ads/custom-audiences/x", false},

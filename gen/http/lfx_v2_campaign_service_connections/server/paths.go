@@ -284,6 +284,21 @@ func ListMetaPixelsLfxV2CampaignServiceConnectionsPath(projectID string) string 
 	return fmt.Sprintf("/projects/%v/meta-ads/pixels", projectID)
 }
 
+// ListMetaInstagramAccountsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-meta-instagram-accounts HTTP endpoint.
+func ListMetaInstagramAccountsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/instagram-accounts", projectID)
+}
+
+// ListMetaCustomConversionsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-meta-custom-conversions HTTP endpoint.
+func ListMetaCustomConversionsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/custom-conversions", projectID)
+}
+
+// ListMetaPagesLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-meta-pages HTTP endpoint.
+func ListMetaPagesLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/pages", projectID)
+}
+
 // GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service get-meta-account-spending-limit HTTP endpoint.
 func GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/meta-ads/spending-limit", projectID)
@@ -377,6 +392,16 @@ func SearchLinkedinAdsTargetingEntitiesLfxV2CampaignServiceConnectionsPath(proje
 // ForecastLinkedinAdsAudienceLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service forecast-linkedin-ads-audience HTTP endpoint.
 func ForecastLinkedinAdsAudienceLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/linkedin-ads/audience-forecast", projectID)
+}
+
+// EstimateMetaAdsAudienceLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service estimate-meta-ads-audience HTTP endpoint.
+func EstimateMetaAdsAudienceLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/audience-estimate", projectID)
+}
+
+// CreateMetaAdsLeadFormLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-meta-ads-lead-form HTTP endpoint.
+func CreateMetaAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/lead-form-creations", projectID)
 }
 
 // CreateLinkedinAdsLeadFormLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service create-linkedin-ads-lead-form HTTP endpoint.

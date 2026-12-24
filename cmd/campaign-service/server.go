@@ -198,12 +198,21 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	encodeConversionErr := connsvcsvr.EncodeCreateLinkedinAdsConversionRuleError(nonEchoingResponseEncoder, nil)
 	connServer.CreateLinkedinAdsConversionRule = gateCreateRoute(service.LinkedInConversionCreateEnabled, service.LinkedInConversionCreateDisabledError,
 		encodeConversionErr, refuseMalformedAccountQuery(encodeConversionErr, connServer.CreateLinkedinAdsConversionRule))
+	// The Meta Instant Form create (#1149) is gated before decoding the same way. It takes no
+	// account_id: the Page is always the connection's.
+	connServer.CreateMetaAdsLeadForm = gateCreateRoute(service.MetaLeadFormCreateEnabled, service.MetaLeadFormCreateDisabledError,
+		connsvcsvr.EncodeCreateMetaAdsLeadFormError(nonEchoingResponseEncoder, nil), connServer.CreateMetaAdsLeadForm)
 	connsvcsvr.Mount(mux, connServer)
 
 	if briefEndpoints == nil {
 		return nil, fmt.Errorf("buildMux: briefEndpoints is nil (brief routes would be unmounted)")
 	}
-	briefServer := briefsvcsvr.New(briefEndpoints, mux, goahttp.RequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	// The briefs, audiences and audience-builder servers walk each JSON body once for a key that
+	// one object repeats (cs#850), which encoding/json would silently resolve to the last value:
+	// logged with the route, the key paths and the principal (DuplicateKeyReport), and refused
+	// with a 400 only when STRICT_JSON_DUPLICATE_KEYS_ENABLED is "true".
+	briefServer := briefsvcsvr.New(briefEndpoints, mux, middleware.DuplicateKeyRequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	briefServer.Use(middleware.DuplicateKeyReport)
 	// The LinkedIn creative, conversion and daily reads (#984): Goa decodes `?start_date=` as omitted, so a
 	// blank date (a screen with no date picked) would silently read the trailing 30 days, and an
 	// invalid escape would drop the date the same way. Both are the route's typed 400 instead.
@@ -218,13 +227,15 @@ func buildMux(ctx context.Context, cfg *config.Config, endpoints *svc.Endpoints,
 	if audienceEndpoints == nil {
 		return nil, fmt.Errorf("buildMux: audienceEndpoints is nil (audience routes would be unmounted)")
 	}
-	audienceServer := audiencesvcsvr.New(audienceEndpoints, mux, goahttp.RequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	audienceServer := audiencesvcsvr.New(audienceEndpoints, mux, middleware.DuplicateKeyRequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	audienceServer.Use(middleware.DuplicateKeyReport)
 	audiencesvcsvr.Mount(mux, audienceServer)
 
 	if exploreEndpoints == nil {
 		return nil, fmt.Errorf("buildMux: exploreEndpoints is nil (audience-builder routes would be unmounted)")
 	}
-	exploreServer := exploresvcsvr.New(exploreEndpoints, mux, goahttp.RequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	exploreServer := exploresvcsvr.New(exploreEndpoints, mux, middleware.DuplicateKeyRequestDecoder, nonEchoingResponseEncoder, eh, nil)
+	exploreServer.Use(middleware.DuplicateKeyReport)
 	exploresvcsvr.Mount(mux, exploreServer)
 
 	// The email wizard's progress stream is the one route in this service that is not a Goa
@@ -300,6 +311,9 @@ func buildServer(cfg *config.Config, handler http.Handler) *http.Server {
 		ReadTimeout:  constants.DefaultReadTimeout,
 		WriteTimeout: constants.DefaultWriteTimeout,
 		IdleTimeout:  constants.DefaultIdleTimeout,
+		// The headers are read before authentication and before any body cap applies; unset,
+		// net/http allows 1 MiB of them per request.
+		MaxHeaderBytes: constants.MaxRequestHeaderBytes,
 	}
 }
 

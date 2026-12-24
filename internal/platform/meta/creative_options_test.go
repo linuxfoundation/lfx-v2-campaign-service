@@ -91,7 +91,7 @@ func TestCreateCampaign_CreativeOptionRefusalsSendNothing(t *testing.T) {
 		{"INTERESTED is not a Meta button", "traffic", "INTERESTED", "", "\"INTERESTED\" is not one of"},
 		{"EVENT_RSVP is a Facebook Events button", "traffic", "EVENT_RSVP", "", "\"EVENT_RSVP\" is not one of"},
 		{"unknown event", "conversions", "", "ADD_TO_CART", "metaConfig.conversionEvent: \"ADD_TO_CART\" is not one of PURCHASE"},
-		{"event on traffic", "traffic", "", "LEAD", "applies only to the conversions objective (objective is \"traffic\")"},
+		{"event on traffic", "traffic", "", "LEAD", "applies only to the conversions and leads objectives (objective is \"traffic\")"},
 		{"event on the default objective", "", "", "LEAD", "objective is \"traffic\""},
 		{"event on awareness", "Awareness", "", "PURCHASE", "objective is \"awareness\""},
 	} {

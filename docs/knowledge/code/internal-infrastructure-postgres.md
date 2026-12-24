@@ -622,7 +622,8 @@ leaving headroom over reusing a number a sibling branch might renumber into.
 - `000067` — `creative_assets.mime_type` admits `application/x-subrip` (#1068), the same way: the
   CHECK is replaced with `000059`'s list plus the SRT type, and the down restores `000059`'s list
   (refusing while an SRT row is stored). An SRT stores NULL `width`/`height`. `snapshotAssetIDs`
-  extracts a `captionsAssetId` key (`snapshotCaptionsAssetIDKey`), so a video's captions are guarded.
+  extracts a `captionsAssetId` key (`snapshotCaptionsAssetIDKey`), so a video's captions are guarded, and
+  since #1167 a `storyImageAssetId` key (`snapshotStoryImageAssetIDKey`) for a Meta variant's Stories image.
 
 - `000063` — nullable `creative_assets.role` TEXT (#716) with the named allow-list
   `creative_assets_role_check CHECK (role IN ('logo', 'image'))`. NULL is "unset" and the CHECK

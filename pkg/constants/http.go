@@ -268,6 +268,19 @@ const DecodeAdmissionWait = 250 * time.Millisecond
 // answered honestly rather than being killed by the write deadline with no response at all.
 const UploadAdmissionWait = 250 * time.Millisecond
 
+// MaxRequestHeaderBytes caps the request line and headers of every request (#1152).
+//
+// net/http reads them before any handler runs, so whatever this admits is allocated for a caller
+// nobody has checked yet, and no body cap or upload admission covers it. Left unset, net/http
+// allows 1 MiB per request.
+//
+// Sized from the largest legitimate request: a login token of a few KiB plus the longest query
+// string the API bounds, the HubSpot email search's `match` (8 values of 120 characters, about
+// 11.5 KiB when every character is a percent-encoded emoji). 64 KiB leaves several times that.
+// The values the API does not bound (event_slug, the `q` searches) are far shorter in real use.
+// net/http adds 4 KiB of slack of its own and answers 431 above it.
+const MaxRequestHeaderBytes = 64 << 10 // 64 KiB
+
 // DefaultReadTimeout bounds the time spent reading an ENTIRE request, headers and body.
 //
 // DefaultReadHeaderTimeout bounds only the headers, which leaves a slowloris able to dribble a
@@ -318,3 +331,11 @@ const DefaultIndexerSyncWait = 10 * time.Second
 // the request answers within this long of the write starting. LFX One's API client gives up
 // after 30s, so a later answer would reach nobody.
 const MaxIndexerSyncWait = 30 * time.Second
+
+// EnvStrictJSONDuplicateKeysEnabled turns the repeated-JSON-key check on the briefs, audiences and
+// audience-builder request bodies (cs#850) from logging into refusing. encoding/json keeps the LAST
+// of two repeated keys, so {"locationFacet":"profileLocations","locationFacet":"locations"} reaches
+// the service as "locations" with no sign the caller sent two values. Every such body is logged
+// (middleware.DuplicateKeyRequestDecoder); only the exact value "true" also answers it with a 400
+// naming the repeated key's path. Off by default for one release of logs before the contract changes.
+const EnvStrictJSONDuplicateKeysEnabled = "STRICT_JSON_DUPLICATE_KEYS_ENABLED"

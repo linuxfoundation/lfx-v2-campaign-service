@@ -71,6 +71,9 @@ type Endpoints struct {
 	ListMetaLeadForms                       goa.Endpoint
 	ListMetaPublisherBlockLists             goa.Endpoint
 	ListMetaPixels                          goa.Endpoint
+	ListMetaInstagramAccounts               goa.Endpoint
+	ListMetaCustomConversions               goa.Endpoint
+	ListMetaPages                           goa.Endpoint
 	GetMetaAccountSpendingLimit             goa.Endpoint
 	ListRedditAdsCustomAudiences            goa.Endpoint
 	ListRedditAdsPixels                     goa.Endpoint
@@ -90,6 +93,8 @@ type Endpoints struct {
 	GetLinkedinAdsCreateAccount             goa.Endpoint
 	SearchLinkedinAdsTargetingEntities      goa.Endpoint
 	ForecastLinkedinAdsAudience             goa.Endpoint
+	EstimateMetaAdsAudience                 goa.Endpoint
+	CreateMetaAdsLeadForm                   goa.Endpoint
 	CreateLinkedinAdsLeadForm               goa.Endpoint
 	CreateLinkedinAdsConversionRule         goa.Endpoint
 	GetMicrosoftAdsKeywords                 goa.Endpoint
@@ -181,6 +186,9 @@ func NewEndpoints(s Service) *Endpoints {
 		ListMetaLeadForms:                       NewListMetaLeadFormsEndpoint(s, a.JWTAuth),
 		ListMetaPublisherBlockLists:             NewListMetaPublisherBlockListsEndpoint(s, a.JWTAuth),
 		ListMetaPixels:                          NewListMetaPixelsEndpoint(s, a.JWTAuth),
+		ListMetaInstagramAccounts:               NewListMetaInstagramAccountsEndpoint(s, a.JWTAuth),
+		ListMetaCustomConversions:               NewListMetaCustomConversionsEndpoint(s, a.JWTAuth),
+		ListMetaPages:                           NewListMetaPagesEndpoint(s, a.JWTAuth),
 		GetMetaAccountSpendingLimit:             NewGetMetaAccountSpendingLimitEndpoint(s, a.JWTAuth),
 		ListRedditAdsCustomAudiences:            NewListRedditAdsCustomAudiencesEndpoint(s, a.JWTAuth),
 		ListRedditAdsPixels:                     NewListRedditAdsPixelsEndpoint(s, a.JWTAuth),
@@ -200,6 +208,8 @@ func NewEndpoints(s Service) *Endpoints {
 		GetLinkedinAdsCreateAccount:             NewGetLinkedinAdsCreateAccountEndpoint(s, a.JWTAuth),
 		SearchLinkedinAdsTargetingEntities:      NewSearchLinkedinAdsTargetingEntitiesEndpoint(s, a.JWTAuth),
 		ForecastLinkedinAdsAudience:             NewForecastLinkedinAdsAudienceEndpoint(s, a.JWTAuth),
+		EstimateMetaAdsAudience:                 NewEstimateMetaAdsAudienceEndpoint(s, a.JWTAuth),
+		CreateMetaAdsLeadForm:                   NewCreateMetaAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsLeadForm:               NewCreateLinkedinAdsLeadFormEndpoint(s, a.JWTAuth),
 		CreateLinkedinAdsConversionRule:         NewCreateLinkedinAdsConversionRuleEndpoint(s, a.JWTAuth),
 		GetMicrosoftAdsKeywords:                 NewGetMicrosoftAdsKeywordsEndpoint(s, a.JWTAuth),
@@ -289,6 +299,9 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListMetaLeadForms = m(e.ListMetaLeadForms)
 	e.ListMetaPublisherBlockLists = m(e.ListMetaPublisherBlockLists)
 	e.ListMetaPixels = m(e.ListMetaPixels)
+	e.ListMetaInstagramAccounts = m(e.ListMetaInstagramAccounts)
+	e.ListMetaCustomConversions = m(e.ListMetaCustomConversions)
+	e.ListMetaPages = m(e.ListMetaPages)
 	e.GetMetaAccountSpendingLimit = m(e.GetMetaAccountSpendingLimit)
 	e.ListRedditAdsCustomAudiences = m(e.ListRedditAdsCustomAudiences)
 	e.ListRedditAdsPixels = m(e.ListRedditAdsPixels)
@@ -308,6 +321,8 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.GetLinkedinAdsCreateAccount = m(e.GetLinkedinAdsCreateAccount)
 	e.SearchLinkedinAdsTargetingEntities = m(e.SearchLinkedinAdsTargetingEntities)
 	e.ForecastLinkedinAdsAudience = m(e.ForecastLinkedinAdsAudience)
+	e.EstimateMetaAdsAudience = m(e.EstimateMetaAdsAudience)
+	e.CreateMetaAdsLeadForm = m(e.CreateMetaAdsLeadForm)
 	e.CreateLinkedinAdsLeadForm = m(e.CreateLinkedinAdsLeadForm)
 	e.CreateLinkedinAdsConversionRule = m(e.CreateLinkedinAdsConversionRule)
 	e.GetMicrosoftAdsKeywords = m(e.GetMicrosoftAdsKeywords)
@@ -1629,6 +1644,77 @@ func NewListMetaPixelsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.En
 	}
 }
 
+// NewListMetaInstagramAccountsEndpoint returns an endpoint function that calls
+// the method "list-meta-instagram-accounts" of service
+// "lfx-v2-campaign-service-connections".
+func NewListMetaInstagramAccountsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaInstagramAccountsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaInstagramAccounts(ctx, p)
+	}
+}
+
+// NewListMetaCustomConversionsEndpoint returns an endpoint function that calls
+// the method "list-meta-custom-conversions" of service
+// "lfx-v2-campaign-service-connections".
+func NewListMetaCustomConversionsEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaCustomConversionsPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaCustomConversions(ctx, p)
+	}
+}
+
+// NewListMetaPagesEndpoint returns an endpoint function that calls the method
+// "list-meta-pages" of service "lfx-v2-campaign-service-connections".
+func NewListMetaPagesEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaPagesPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaPages(ctx, p)
+	}
+}
+
 // NewGetMetaAccountSpendingLimitEndpoint returns an endpoint function that
 // calls the method "get-meta-account-spending-limit" of service
 // "lfx-v2-campaign-service-connections".
@@ -2082,6 +2168,54 @@ func NewForecastLinkedinAdsAudienceEndpoint(s Service, authJWTFn security.AuthJW
 			return nil, err
 		}
 		return s.ForecastLinkedinAdsAudience(ctx, p)
+	}
+}
+
+// NewEstimateMetaAdsAudienceEndpoint returns an endpoint function that calls
+// the method "estimate-meta-ads-audience" of service
+// "lfx-v2-campaign-service-connections".
+func NewEstimateMetaAdsAudienceEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*EstimateMetaAdsAudiencePayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.EstimateMetaAdsAudience(ctx, p)
+	}
+}
+
+// NewCreateMetaAdsLeadFormEndpoint returns an endpoint function that calls the
+// method "create-meta-ads-lead-form" of service
+// "lfx-v2-campaign-service-connections".
+func NewCreateMetaAdsLeadFormEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*CreateMetaAdsLeadFormPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.CreateMetaAdsLeadForm(ctx, p)
 	}
 }
 

@@ -2064,6 +2064,10 @@ var _ = Service("lfx-v2-campaign-service-connections", func() {
 	linkedInAdsLookupMethods()
 	// The LinkedIn audience forecast (#985) is declared in design/linkedin_audience_forecast.go.
 	linkedInAdsAudienceForecastMethod()
+	// The Meta audience estimate (#1128) is declared in design/meta_audience_estimate.go.
+	metaAdsAudienceEstimateMethod()
+	// The Meta Instant Form create (#1149) is declared in design/meta_lead_form_create.go.
+	metaAdsLeadFormCreateMethod()
 	linkedInAdsLeadFormCreateMethod()
 	linkedInAdsConversionCreateMethod()
 

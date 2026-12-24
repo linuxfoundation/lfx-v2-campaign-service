@@ -21,9 +21,9 @@ spec:
     # google-ads/user-lists, google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences|pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists|conversion-goals, linkedin-ads/audiences, linkedin-ads/conversions,
     # linkedin-ads/lead-forms, linkedin-ads/campaign-groups,
-    # meta-ads/custom-audiences, meta-ads/lead-forms, meta-ads/pixels,
-    # meta-ads/publisher-block-lists and meta-ads/spending-limit, and the reddit-ads/retargeting-audiences,
-    # linkedin-ads/lead-form-drafts and linkedin-ads/conversion-rules creates, gated on
+    # meta-ads/custom-audiences, meta-ads/lead-forms, meta-ads/pixels, meta-ads/instagram-accounts,
+    # meta-ads/custom-conversions, meta-ads/pages, meta-ads/publisher-block-lists and meta-ads/spending-limit, and the reddit-ads/retargeting-audiences,
+    # linkedin-ads/lead-form-drafts, linkedin-ads/conversion-rules and meta-ads/lead-form-creations creates, gated on
     # `global_marketing_ops`).
     #
     # project-service owns `PathPrefix: /projects/`, so we cannot claim that
@@ -45,11 +45,12 @@ spec:
     #
     # The trailing wildcard is per-family and MUST mirror the RuleSet
     # (ruleset.yaml `project-api`, plus `marketing-ops-write-api` for
-    # reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts and linkedin-ads/conversion-rules, and `marketing-ops-api` for
+    # reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts, linkedin-ads/conversion-rules and
+    # meta-ads/lead-form-creations, and `marketing-ops-api` for
     # google-ads/conversion-actions, google-ads/audiences, google-ads/user-lists,
     # google-ads/shared-negative-keyword-lists,
     # reddit-ads/custom-audiences|pixels, twitter-ads/custom-audiences, microsoft-ads/remarketing-lists|conversion-goals,
-    # linkedin-ads/audiences|conversions|lead-forms|campaign-groups|adoptable-campaigns and meta-ads/custom-audiences|lead-forms|pixels|publisher-block-lists|spending-limit) exactly, or the route would forward sub-paths
+    # linkedin-ads/audiences|conversions|lead-forms|campaign-groups|adoptable-campaigns and meta-ads/custom-audiences|lead-forms|pixels|instagram-accounts|custom-conversions|pages|publisher-block-lists|spending-limit) exactly, or the route would forward sub-paths
     # Heimdall has no rule for (a route/rule parity violation — an unruled path is
     # denied, or worse). Only briefs/jobs/hubspot carry `**` in the RuleSet, so
     # only they get the free `(/.*)?` tail here — which is also what routes every
@@ -59,12 +60,12 @@ spec:
     # #768), the keyword-targeting read, removals and
     # additions (campaigns/{id}/keyword-targeting[/removals|/additions], LFXV2-2665 and #564
     # gap 12), the Meta ad-set read and pause/resume
-    # (campaigns/{id}/meta-ad-sets[/{adSetId}/status|/{adSetId}/ads[/{adId}/status]], LFXV2-2665, #550) and the Reddit per-entity pause/resume (campaigns/{id}/reddit-ad-groups/{adGroupId}/status, campaigns/{id}/reddit-ads/{adId}/status, cs#900) with its read-only list (campaigns/{id}/reddit-entities, cs#911) and the Reddit per-ad creative change (campaigns/{id}/reddit-ads/{adId}/creative, cs#945) and the LinkedIn per-creative pause/resume (campaigns/{id}/linkedin-creatives/{creativeId}/status, cs#982) and its add (campaigns/{id}/linkedin-creatives, cs#1035), the Google Ads per-ad pause/resume (campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status, #1021) with its list (campaigns/{id}/google-ads) and the LinkedIn campaign archive (campaigns/{id}/linkedin-archive, cs#1040), with no branch of its own. The connection-* family is ruled
+    # (campaigns/{id}/meta-ad-sets[/{adSetId}/status|/{adSetId}/ads[/{adId}/status|/{adId}/preview]], LFXV2-2665, #550, #1132) and ad add (campaigns/{id}/meta-ads, #1105) and the Reddit per-entity pause/resume (campaigns/{id}/reddit-ad-groups/{adGroupId}/status, campaigns/{id}/reddit-ads/{adId}/status, cs#900) with its read-only list (campaigns/{id}/reddit-entities, cs#911) and the Reddit per-ad creative change (campaigns/{id}/reddit-ads/{adId}/creative, cs#945) and the LinkedIn per-creative pause/resume (campaigns/{id}/linkedin-creatives/{creativeId}/status, cs#982) and its add (campaigns/{id}/linkedin-creatives, cs#1035), the Google Ads per-ad pause/resume (campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status, #1021) with its list (campaigns/{id}/google-ads) and the LinkedIn campaign archive (campaigns/{id}/linkedin-archive, cs#1040), with no branch of its own. The connection-* family is ruled
     # for exactly the base, /test, and /set-credential sub-paths;
     # google-ads/keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions|shared-negative-keyword-lists,
     # microsoft-ads/keywords|audience|campaign-ref|remarketing-lists|conversion-goals,
     # (linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience, linkedin-ads/audiences|conversions|lead-forms|lead-form-drafts|conversion-rules|campaign-groups|adoptable-campaigns|create-account|targeting-entities|audience-forecast,
-    # meta-ads/custom-audiences|targeting-search|lead-forms|pixels|publisher-block-lists|spending-limit, reddit-ads/keywords|custom-audiences|pixels|targeting-search|retargeting-audiences, twitter-ads/custom-audiences
+    # meta-ads/custom-audiences|targeting-search|audience-estimate|lead-forms|lead-form-creations|pixels|instagram-accounts|custom-conversions|pages|publisher-block-lists|spending-limit, reddit-ads/keywords|custom-audiences|pixels|targeting-search|retargeting-audiences, twitter-ads/custom-audiences
     # and (meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref are
     # ruled at the base path only. There is NO per-provider /metrics branch: the chart used to
     # route (google-ads|linkedin-ads|meta-ads|reddit-ads|twitter-ads)/metrics, but no design/
@@ -130,7 +131,7 @@ spec:
           value: ^/projects/[^/]+/(connection-(google-ads|meta-ads|linkedin-ads|microsoft-ads|twitter-ads|reddit-ads)(/(test|set-credential|accounts|account-monitor))?|connection-hubspot(/(test|set-credential|emails|campaigns|images|account-monitor))?|(briefs|jobs|hubspot)(/.*)?|fetch-event-url|send-workflows)$
       - path:
           type: RegularExpression
-          value: ^/projects/[^/]+/(google-ads/(keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions|shared-negative-keyword-lists)|microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)|(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience|linkedin-ads/(audiences|conversions|lead-forms|lead-form-drafts|conversion-rules|campaign-groups|adoptable-campaigns|create-account|targeting-entities|audience-forecast)|meta-ads/(custom-audiences|targeting-search|lead-forms|pixels|publisher-block-lists|spending-limit)|reddit-ads/(keywords|custom-audiences|pixels|targeting-search|retargeting-audiences)|twitter-ads/custom-audiences|(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref)$
+          value: ^/projects/[^/]+/(google-ads/(keywords|audience|audiences|campaign-ref|geo-targets|user-lists|conversion-actions|shared-negative-keyword-lists)|microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)|(linkedin-ads|meta-ads|reddit-ads|twitter-ads)/audience|linkedin-ads/(audiences|conversions|lead-forms|lead-form-drafts|conversion-rules|campaign-groups|adoptable-campaigns|create-account|targeting-entities|audience-forecast)|meta-ads/(custom-audiences|targeting-search|audience-estimate|lead-forms|lead-form-creations|pixels|instagram-accounts|custom-conversions|pages|publisher-block-lists|spending-limit)|reddit-ads/(keywords|custom-audiences|pixels|targeting-search|retargeting-audiences)|twitter-ads/custom-audiences|(meta-ads|reddit-ads|twitter-ads|linkedin-ads)/campaign-ref)$
       - path:
           type: RegularExpression
           value: ^/projects/[^/]+/audience-builder/(capabilities|events|discover|lists/(search|describe)|suppression-lists|last-sent|brand-newsletters|newsletter-brands|existing-master-lists|preview-count|compose-master|attach-existing|qa/run|custom/(interpret|preview|create))$

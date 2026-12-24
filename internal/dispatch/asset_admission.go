@@ -5,6 +5,7 @@ package dispatch
 
 import (
 	"context"
+	"fmt"
 	"time"
 
 	"golang.org/x/sync/semaphore"
@@ -172,4 +173,12 @@ func (a *AssetReserver) reserve(ctx context.Context, want int64) (func(), bool) 
 // returned func releases exactly what was taken, false means "no capacity in time".
 func (a *AssetReserver) Reserve(ctx context.Context, want int64) (func(), bool) {
 	return a.reserve(ctx, want)
+}
+
+// assetCapacityError is a Meta dispatch refused because the shared asset budget had no room in time:
+// a state of this process, not of the request. AddMetaAd tells it from the refusals of the asset.
+type assetCapacityError struct{ totalBytes int64 }
+
+func (e *assetCapacityError) Error() string {
+	return fmt.Sprintf("meta variants reference %d bytes of creative assets, which exceeds the memory concurrently available for dispatch; retry when other dispatches finish", e.totalBytes)
 }

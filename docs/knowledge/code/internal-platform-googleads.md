@@ -4058,6 +4058,14 @@ validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.f
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
 
+**Demand Gen takes the same cap behind a flag (C16, #1106).** While
+`CampaignInput.DemandGenFrequencyCap` is set, `validateFrequencyCap` accepts a Demand Gen cap under
+the same range and unit rules. `demandGenCampaignCreate.FrequencyCaps` then carries the same entry,
+and the same `Frequency cap:` step follows the campaign step. While it is not set, Demand Gen
+refuses the cap naming `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED`. Google's documentation still
+does not place `frequency_caps` on Demand Gen, so the flag stays off until the validateOnly probe on
+#1106 accepts it. Demand Gen has no resume, so nothing else reads the cap.
+
 **IP and app category exclusions are campaign criteria (`ip_app_exclusions.go`, C14, #1100).**
 `CampaignInput.ExcludedIPAddresses` become negative `ipBlock` creates on Search, Display and
 Performance Max (an address or a CIDR range in canonical form, host bits refused, at most 500),

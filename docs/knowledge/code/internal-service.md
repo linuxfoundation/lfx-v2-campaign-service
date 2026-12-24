@@ -1894,7 +1894,7 @@ a platform.
 **The state gate ALLOWS `created_degraded`**, unlike an activate. That status means the campaign
 definitely exists upstream with unverified wiring, and it can be spending — so the campaign most
 likely to need its budget cut would otherwise be the one this service could not cut. Nothing
-here activates anything, and because only the budget columns are written, `status` is left
+here activates anything, and because only the budget is written (for one of several Meta ad sets, its amount in `Result` too), `status` is left
 exactly as found and the reconciliation marker survives the change untouched.
 
 **Ordering, and why each refusal sits where it does.** The `If-Match` version is checked against
@@ -2661,6 +2661,23 @@ the fixed client messages are templated by `metaLeverNoun` ("ad set"/"ad sets", 
 ad-set strings unchanged. `classifyMetaAdSetError` has a `toggle_ad` verb mapping the ad sentinels
 (`ErrMetaAdInvalid` 400, `ErrMetaAdNotInAdSet`/`ErrMetaAdNotRecorded`/`ErrMetaAdUnwritable` 409).
 `ToggleCampaignStatus` maps `ErrMetaHeldAdActive` to 409 next to `ErrMetaHeldAdSetActive`.
+## Meta ad add (`meta_ad_add.go`, #1105)
+
+`BriefService.AddMetaAd` serves `add-meta-ad` through the optional `MetaAdAdder`
+(`Orchestrator.AddMetaAd`, op `add_meta_ad`, under `creativeAddCallTimeout`). It refuses with 400 unless
+`META_AD_ADD_ENABLED` is exactly `"true"`, and a `replaces_ad_id` without `activate` or while
+`META_AD_PAUSE_ENABLED` is off. If-Match and the claim are as on the per-ad lever. The brief must be
+approved, as at create (400), and is confirmed again under the claim, on the claim's own connection
+(`ConfirmBriefApprovedUnderClaim`, 409).
+Adding writes nothing to the row; it is checked again at the claimed version before success is reported,
+and a row that moved is a 409 saying the ad WAS added.
+
+A replace releases the claim and calls `ToggleMetaAdStatus` for the old ad, only after the new ad is
+confirmed ACTIVE, so that lever records the deliberate pause; its failure keeps its status code and is
+prefixed with the new ad's id (`replacePauseErr`, shared with the LinkedIn add). `metaAdAddWriteErr`
+answers every Meta failure after the first write with a 503 naming what exists; an unconfirmed one holds the
+claim for the cooldown.
+
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 
 `ListMetaAds` serves `list-meta-ads` through the optional `MetaAdReader` capability
@@ -2669,6 +2686,13 @@ no If-Match, no ETag, nothing persisted. `window` and `ad_set_id` (`metaAdSetIDO
 the row is loaded; the capability is checked before provisioning. Errors go through
 `classifyMetaAdSetError` with verb `read_ads` (its own 503 and not-provisioned wording). See
 [Meta Ad Read Under an Ad Set](../architecture/meta-ads.md).
+
+## Meta ad preview (`meta_ad_preview.go`, #1132)
+
+`GetMetaAdPreview` serves `get-meta-ad-preview` through the optional `MetaAdPreviewer` capability
+(`Orchestrator.ReadMetaAdPreview` under `metricsCallTimeout`, upstream op `read_meta_ad_preview`), with
+`ListMetaAds`'s order and `classifyMetaAdSetError` verb `preview_ad`. The response is `no-store`: its
+`preview_url` may grant access to the preview. See [Meta Ad Preview](../architecture/meta-ad-preview.md).
 
 
 ## LinkedIn audience read (`connection_linkedin_audience.go`, LFXV2-2665)
@@ -3261,6 +3285,17 @@ non-empty `bid_pricing.ad_account_id` joins the segment inputs in `requireMarket
 (`linkedInBidPricingQuery`) and the answer goes out as `bid_pricing`, each amount absent when
 LinkedIn left it out (`linkedInAdsMoney`).
 
+## Meta audience estimate (`meta_audience_estimate.go`, #1128)
+
+`EstimateMetaAdsAudience` serves `POST .../meta-ads/audience-estimate` through the
+`MetaAudienceEstimator` dispatcher capability (`ReadMetaAudienceEstimate`, 30 s, recorded as
+`estimate_meta_audience` only when Meta was reached; a refusal after a validation read is not recorded as
+a failure). Order: the reserved LF scope, the `META_AUDIENCE_ESTIMATE_ENABLED` gate (400), a `metaConfig`
+that is an object (400), then, for every input `MetaMarketingOpsInputs` names (the create's own list:
+custom audiences, a lead form, block lists, a website leads pixel, a custom conversion), `requireGlobalMarketingOps`, fail closed (403 or 503). A
+dispatcher `PreflightRefusal` is a 400 with its sentence; any other error goes through
+`classifyTargetingLookupError`. The two bounds are present only when `status` is `available`.
+
 ## LinkedIn Lead Gen Form create (`linkedin_lead_form_create.go`, #1067)
 
 `CreateLinkedinAdsLeadForm` serves `POST .../linkedin-ads/lead-form-drafts` through the
@@ -3273,6 +3308,19 @@ list element included). `classifyLeadFormCreateError`: an unconfirmed outcome is
 form may exist, before anything else; LinkedIn's 403 is a 400 naming `rw_ads` and a non-VIEWER ad
 account role (#1084; it fell through to a 503 before); a definite 4xx other than 401/403/429 is a
 400 with only LinkedIn's status and reason; the rest goes through `classifyTargetingLookupError`.
+
+## Meta Instant Form create (`meta_lead_form_create.go`, #1149)
+
+`CreateMetaAdsLeadForm` serves `POST .../meta-ads/lead-form-creations` through the
+`MetaLeadFormCreator` dispatcher capability (`Orchestrator.CreateMetaLeadForm`, 30 s, recorded as
+`create_meta_lead_form` only when Meta was reached; a refusal after the Page read is not recorded as a
+failure). Order: the reserved LF scope, the `META_LEAD_FORM_CREATE_ENABLED` gate (400, also answered by
+`gateCreateRoute` before the body is read), `requireGlobalMarketingOps` (403, or 503 when it cannot be
+checked), then `meta.NormalizeLeadFormSpec` (400, a null list element included).
+`classifyMetaLeadFormCreateError`: a refusal after the Page read is a 400 with its sentence; a
+`meta.LeadFormNotCreatedError` is a 400 when Meta refused the read, else a 503, both saying no form was
+created; an unconfirmed outcome is a 503 saying the form may exist and to check `list-meta-lead-forms`; a
+definite refusal is a 400 with only Meta's status and codes. From Meta's docs, never run live.
 
 ## LinkedIn conversion rule create (`linkedin_conversion_create.go`, #1073)
 

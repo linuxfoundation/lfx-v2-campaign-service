@@ -1021,7 +1021,11 @@ var (
 	// (Meta reports it DELETED or ARCHIVED). Nothing was changed; mapped to 409.
 	ErrMetaAdSetUnwritable = errors.New("the ad set's status cannot be changed")
 
-	// ErrMetaAdSetNotRecorded indicates an ACTIVATE of an ad set other than the one this service
+	// ErrMetaSeveralAdSets indicates an edit that must say which ad set it is for (#1163), or a bid edit,
+	// on a campaign created with several (#1161). Nothing was changed; mapped to 409.
+	ErrMetaSeveralAdSets = errors.New("the campaign has several ad sets")
+
+	// ErrMetaAdSetNotRecorded indicates an ACTIVATE or an edit (#1163) of an ad set other than the one this service
 	// created for the campaign (the row's recorded ad set): this service never verified that ad
 	// set's targeting, so it will not switch its delivery on. Pausing any of the campaign's ad
 	// sets stays allowed. Decided before any write; mapped to 409.
@@ -1037,6 +1041,10 @@ var (
 	// ErrMetaAdInvalid indicates an ad id that cannot name a Meta ad (not a canonical numeric id).
 	// Refused before any connection work; mapped to 400 (#550, gap 14).
 	ErrMetaAdInvalid = errors.New("not a valid meta ad id")
+
+	// ErrMetaAdPreviewFormatInvalid indicates an ad preview format outside
+	// model.MetaAdPreviewFormats. Refused before any connection work; mapped to 400 (#1132).
+	ErrMetaAdPreviewFormatInvalid = errors.New("not a supported meta ad preview format")
 
 	// ErrMetaAdNotInAdSet indicates the named ad is not provably an ad of the named ad set of THIS
 	// campaign under the project's connected ad account. Decided by a read BEFORE any write, so
@@ -1058,6 +1066,27 @@ var (
 	// activating the campaign would let it serve, so nothing is written; mapped to 409. The operator
 	// pauses the ad, or clears the record by resuming it, through toggle-meta-ad-status first.
 	ErrMetaHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Meta")
+
+	// ErrMetaAdAddUnsupported indicates add-meta-ad (#1105) on a platform whose dispatcher cannot add
+	// an ad. Mapped to 400.
+	ErrMetaAdAddUnsupported = errors.New("adding an ad is supported for Meta campaigns only")
+
+	// ErrMetaAdAddInvalid indicates a new ad refused because of the REQUEST (its copy, image or video)
+	// or the brief's event name or registration URL, before anything was sent. Mapped to 400.
+	ErrMetaAdAddInvalid = errors.New("the new meta ad is not valid")
+
+	// ErrMetaAdAddUnfit indicates a campaign that cannot take a new ad here, whatever the request: it
+	// was adopted, it is a carousel, its recorded settings cannot be used, or Meta reports it, or its
+	// ad set, deleted, archived or not as recorded. Decided before anything was sent; mapped to 409.
+	ErrMetaAdAddUnfit = errors.New("the meta campaign cannot take a new ad here")
+
+	// ErrMetaAdAddNoTime indicates an add refused before its first write because too little of the
+	// request's deadline was left for it. Mapped to 503.
+	ErrMetaAdAddNoTime = errors.New("too little of the request's time was left to add the ad; nothing was created")
+
+	// ErrMetaAdAddBusy indicates an add refused before anything was sent because the memory this
+	// service shares between dispatches had no room for the new ad's image or video. Mapped to 503.
+	ErrMetaAdAddBusy = errors.New("no memory was available for the new ad's image or video; nothing was created")
 
 	// ErrRedditEntityStatusUnsupported indicates a per-entity Reddit status change (cs#900) on a
 	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.

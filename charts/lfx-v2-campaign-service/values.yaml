@@ -264,6 +264,15 @@ app:
     EVENTING_ENABLED:
       value: "true"
 
+    # Refuses a briefs, audiences or audience-builder request body that repeats
+    # a JSON key in one object (cs#850) with a 400 naming the key path. Off, the
+    # body is decoded as before (the last value wins) and logged once with the
+    # route, the key paths, the user agent and the principal's kind (never the
+    # principal). Phase 1 ships "false" for a
+    # release of logs; only "true" enables it.
+    STRICT_JSON_DUPLICATE_KEYS_ENABLED:
+      value: "false"
+
     # Opt-in for Reddit campaign metrics reads. Default OFF: Reddit's reporting
     # endpoint has no public documentation (LFXV2-2995), so the request shape,
     # response shape, and spend currency unit the client uses are a best-effort
@@ -798,8 +807,10 @@ app:
 
     # Opts this deployment IN to conversions in the Meta metrics read (#550)
     # and the daily performance read (#1009): for a campaign this service
-    # created with the conversions objective, the Insights read also requests
-    # `actions` and reports the recorded event's action type as conversions.
+    # created with the conversions objective or as a website leads campaign
+    # (#1134), the Insights read also requests
+    # `actions` and reports the action type of the recorded event, or of the
+    # recorded custom conversion (#1139), as conversions.
     # Read-only, but the event-to-action-type mapping has not been checked
     # against a live account and a wrong one would publish a false zero. While
     # off, Meta conversions stay unavailable, as before. Any value other than
@@ -1045,6 +1056,14 @@ app:
     GOOGLE_ADS_FREQUENCY_CAP_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.frequencyCap on Demand Gen as
+    # well (C16, #1106), sent as that campaign's frequencyCaps as on Display.
+    # Both this and GOOGLE_ADS_FREQUENCY_CAP_ENABLED must be "true". Off until
+    # a validateOnly probe accepts it; while off, a Demand Gen create with a
+    # cap is refused before anything is sent. Any value other than "true" is off.
+    GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to googleAdsConfig.excludedIpAddresses (C14, #1100):
     # negative IP_BLOCK campaign criteria on Search, Display and Performance Max.
     # Off until a validateOnly probe accepts it; while off, a create carrying the
@@ -1106,6 +1125,28 @@ app:
     META_CONVERSION_EVENT_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to metaConfig.conversionEvent on the leads objective
+    # (#1134): with a pixelId it makes an OUTCOME_LEADS campaign that optimizes for
+    # the event on the website, instead of website traffic. The only flag for the
+    # event on leads; META_CONVERSION_EVENT_ENABLED covers only the conversions
+    # objective. Off by default until the payload is verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. While off, a create carrying the
+    # event on leads is refused with a 400 before any job exists. The pixelId of
+    # such a create needs global_marketing_ops. Any value other than "true" is
+    # treated as off.
+    META_WEBSITE_LEADS_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to metaConfig.customConversionId on the conversions and
+    # leads objectives (#1139): the ad set optimizes for that custom conversion
+    # instead of a pixel's event. The only flag the field needs. Off by default until
+    # the payload, which Meta's docs do not confirm, is verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. While off, a create carrying the
+    # field is refused with a 400 before any job exists. The field needs
+    # global_marketing_ops. Any value other than "true" is treated as off.
+    META_CUSTOM_CONVERSION_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.optimizationGoal (#550):
     # LANDING_PAGE_VIEWS instead of LINK_CLICKS as the traffic objective's ad set
     # optimization goal. Off by default until the ad set payload is verified
@@ -1114,6 +1155,28 @@ app:
     # names no account resource, so it needs no global_marketing_ops. Any value
     # other than "true" is treated as off.
     META_OPTIMIZATION_GOAL_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to the further metaConfig.optimizationGoal values
+    # (#1159): REACH and IMPRESSIONS on traffic; REACH, IMPRESSIONS,
+    # AD_RECALL_LIFT and THRUPLAY on awareness; LEAD_GENERATION and QUALITY_LEAD
+    # on leads with an Instant Form. The only goal flag those values need; it does
+    # not cover LINK_CLICKS and LANDING_PAGE_VIEWS. Off by default until the
+    # payloads are verified against a live ad account; set exactly "true" in
+    # lfx-v2-argocd. While off, a create carrying one of them is refused with a
+    # 400 before any job exists. It names no account resource, so it needs no
+    # global_marketing_ops. Any value other than "true" is treated as off.
+    META_MORE_OPTIMIZATION_GOALS_ENABLED:
+      value: "false"
+
+    # Opt this deployment IN to metaConfig.adSets (#1161): 2 to 5 ad sets in one
+    # campaign, each with its own name, budget and audience, all running the same
+    # ads. Off by default until the payloads are verified against a live ad
+    # account; set exactly "true" in lfx-v2-argocd. While off, a create carrying
+    # the field is refused with a 400 before any job exists. An entry's targeting
+    # also needs the flags of the fields it uses, and its custom audiences need
+    # global_marketing_ops. Any value other than "true" is treated as off.
+    META_AD_SETS_ENABLED:
       value: "false"
 
     # Opt this deployment IN to metaConfig.frequencyCap (#550): an
@@ -1210,6 +1273,15 @@ app:
     META_ADVANTAGE_PLACEMENTS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to the remaining manual placements of
+    # metaConfig.placements (#1145): the other Facebook and Instagram positions
+    # and Threads. Off by default until it is verified against a live ad account;
+    # set exactly "true" in lfx-v2-argocd. While off, naming one, true or false,
+    # is refused with a 400. It names no account resource. Any value other than
+    # "true" is treated as off.
+    META_MORE_PLACEMENTS_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to toggle-meta-ad-status (#550): the per-ad
     # pause/resume lever under meta-ad-sets/{adSetId}/ads/{adId}/status. Off, the
     # endpoint answers 400. A campaign resume honours a per-ad deliberate-pause
@@ -1220,11 +1292,21 @@ app:
     META_AD_PAUSE_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to add-meta-ad (#1105): one new ad, created PAUSED,
+    # in the ad set LFX created for a live Meta campaign, optionally activated.
+    # Off, the endpoint answers 400. Replacing (pausing) another ad also needs
+    # META_AD_PAUSE_ENABLED. Set exactly "true" in lfx-v2-argocd once a paused add
+    # is verified against a live ad account. Any value other than "true" is
+    # treated as off.
+    META_AD_ADD_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.leadFormId (#550): an existing
     # Instant Form that turns the leads objective into an OUTCOME_LEADS lead ad
     # (LEAD_GENERATION ad set, the form on every creative). The form is read
     # before anything is created and must be an active form of the connection's
-    # Page; this service never creates a form or accepts lead terms. Sending it
+    # Page; a campaign create never creates a form, and this service never
+    # accepts lead terms. Sending it
     # needs global_marketing_ops (the shared LF Page holds every foundation's
     # forms). Off by
     # default until the payload is verified against a live ad account; set
@@ -1233,6 +1315,31 @@ app:
     # It also gates GET /projects/{p}/meta-ads/lead-forms, the form picker read
     # (global_marketing_ops; 400 while off).
     META_LEAD_FORMS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to Meta video and carousel ads with an Instant Form
+    # (#1166): a videoAssetId, or metaConfig.format "carousel" with image cards,
+    # beside metaConfig.leadFormId. Needs META_LEAD_FORMS_ENABLED, and
+    # META_VIDEO_ENABLED or META_CAROUSEL_ENABLED, too. It also lets a video be
+    # added to a live lead form campaign. Off by default until the payloads are
+    # verified against a live ad account; set exactly "true" in lfx-v2-argocd.
+    # While off, such a create is refused with a 400 before any job exists. Any
+    # value other than "true" is off.
+    META_LEAD_FORM_MEDIA_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Meta Instant Form create (#1149),
+    # POST /projects/{project_id}/meta-ads/lead-form-creations (Meta
+    # POST /{page_id}/leadgen_forms): a form on the Facebook Page of the
+    # connection a Meta create uses, whose id then goes into
+    # metaConfig.leadFormId (which needs META_LEAD_FORMS_ENABLED too). The form
+    # is live at once and can be archived but never deleted. Gated on
+    # global_marketing_ops at the gateway (marketing-ops-write-api) and in the
+    # service. The connection's user needs the ADVERTISE task on the Page, and
+    # the Page must have accepted Meta's lead ads terms. Built from Meta's docs
+    # and never run live. While off, the create answers 400 before the body is
+    # read. Any value other than "true" is treated as off.
+    META_LEAD_FORM_CREATE_ENABLED:
       value: "false"
 
     # Opt this deployment IN to Meta video ads (#550 gap 9):
@@ -1256,6 +1363,16 @@ app:
     META_VIDEO_THUMBNAIL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.variants[].storyImageAssetId and
+    # storyImageUrl (#1167): a second image of a single-image variant, shown in
+    # Stories. Not with Audience Network, Reels or Threads. Off by default until
+    # the creative and its placement rules are verified against a live ad account;
+    # set exactly "true" in lfx-v2-argocd.
+    # While off, a create carrying either is refused with a 400 before any job
+    # exists. Any value other than "true" is off.
+    META_STORY_IMAGE_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
     # Meta ad whose 2-10 cards are the variants (link_data.child_attachments)
     # instead of one ad per variant. Off by default until the payload is verified
@@ -1271,6 +1388,35 @@ app:
     # lfx-v2-argocd. While off, a create carrying the field is refused with a
     # 400 before any job exists. Any value other than "true" is off.
     META_CAROUSEL_CARD_LINKS_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to video cards in a Meta carousel (#1144): a
+    # videoAssetId on a variant of metaConfig.format "carousel". Needs
+    # META_CAROUSEL_ENABLED and META_VIDEO_ENABLED too, and
+    # META_VIDEO_THUMBNAIL_ENABLED for a card's own thumbnail. Off by default
+    # until the payload is verified against a live ad account, on Instagram
+    # above all; set exactly "true" in lfx-v2-argocd. While off, such a create
+    # is refused with a 400 before any job exists. Any value other than "true"
+    # is off.
+    META_CAROUSEL_VIDEO_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.format "boost" (#1136): ONE Meta ad
+    # that promotes metaConfig.boostPost, an existing post of the connection's
+    # Page, instead of new copy. Off by default until the post read and the
+    # creative are verified against a live ad account; set exactly "true" in
+    # lfx-v2-argocd. While off, a create carrying either is refused with a 400
+    # before any job exists. Any value other than "true" is off.
+    META_BOOST_POST_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to metaConfig.dynamicCreative (#1154): ONE Meta ad
+    # carrying up to 10 images and 5 of each text, from which Meta picks the
+    # combination, instead of metaConfig.variants. Off by default until the ad
+    # set and the creative are verified against a live ad account; set exactly
+    # "true" in lfx-v2-argocd. While off, a create carrying one is refused with
+    # a 400 before any job exists. Any value other than "true" is off.
+    META_DYNAMIC_CREATIVE_ENABLED:
       value: "false"
 
     # Opts this deployment IN to metaConfig.targeting (#550): age, gender,
@@ -1316,6 +1462,25 @@ app:
     META_INTEREST_TARGETING_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.targeting.narrow (#1052): groups of
+    # interests, behaviors and work positions a person must also match, each
+    # one more entry of the ad set's flexible_spec. Each list in a group also
+    # needs the flag of the top-level list of that name. Off by default until
+    # the payload is verified against a live ad account. Any value other than
+    # "true" is treated as off.
+    META_NARROW_TARGETING_ENABLED:
+      value: "false"
+
+    # Opts this deployment IN to the Meta audience estimate (#1128):
+    # POST /projects/{id}/meta-ads/audience-estimate checks and builds the
+    # targeting a create would send with the create's own code, then reads
+    # Meta's estimated audience size for it. Read only. Each targeting option
+    # also needs its own create flag. Off, the endpoint answers 400. Off by
+    # default until one estimate is verified against a live ad account. Any
+    # value other than "true" is treated as off.
+    META_AUDIENCE_ESTIMATE_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.targeting.regions and
     # metaConfig.targeting.cities (#550): Meta geo-location keys added to the ad
     # set's country targeting. Every key is looked up before anything is
@@ -1329,7 +1494,8 @@ app:
 
     # Opts this deployment IN to metaConfig.targeting.zips (Meta postal code
     # keys added to the targeting), excludedRegions and excludedCities (places
-    # left out of it) (#1039). Every key is looked up before anything is
+    # left out of it) (#1039), and cityRadius, the distance around every
+    # targeted city (#1048). Every key is looked up before anything is
     # created; an excluded place outside every targeted one fails the job with
     # nothing created. Same rules as META_REGION_TARGETING_ENABLED. Off by
     # default until the payload is verified against a live ad account. Any

@@ -17,39 +17,12 @@ import (
 // IMPRESSIONS).
 const OptimizationLandingPageViews = "LANDING_PAGE_VIEWS"
 
-// trafficOptimizationGoals are the goals metaConfig.optimizationGoal accepts (#550, gap 11). Only
-// the traffic objective takes a choice: every other objective keeps its one fixed goal. Leads is
-// kept on its own goal either way: LINK_CLICKS for its website-traffic mapping (no leadFormId), and
-// LEAD_GENERATION for an instant-form lead ad (leadFormObjectiveParams, lead_forms.go).
-var trafficOptimizationGoals = []string{OptimizationLinkClicks, OptimizationLandingPageViews}
-
-// NormalizeOptimizationGoal returns the ad set optimization_goal metaConfig.optimizationGoal asks
-// for: "" for a blank value (the objective's own goal, unchanged), else the upper-cased goal when
-// the objective (as CreateCampaign reads it, empty meaning traffic) is traffic and the goal is in
-// trafficOptimizationGoals. A goal on any other objective, or outside the list, is a refusal raised
-// before any request.
-func NormalizeOptimizationGoal(objective, goal string) (string, error) {
-	v := strings.ToUpper(strings.TrimSpace(goal))
-	if v == "" {
-		return "", nil
-	}
-	if obj := defaultObjective(strings.ToLower(strings.TrimSpace(objective))); obj != "traffic" {
-		return "", creativeOptionInvalid("optimizationGoal", "applies only to the traffic objective (objective is %s); omit it", domain.CallerValue(obj))
-	}
-	for _, g := range trafficOptimizationGoals {
-		if v == g {
-			return v, nil
-		}
-	}
-	return "", creativeOptionInvalid("optimizationGoal", "%s is not one of %s", domain.CallerValue(goal), strings.Join(trafficOptimizationGoals, ", "))
-}
-
 // FrequencyCap is metaConfig.frequencyCap (#550, gap 18): at most MaxImpressions impressions per
 // person every IntervalDays days, sent as the ad set's `frequency_control_specs`
 // (`[{"event":"IMPRESSIONS","interval_days":…,"max_frequency":…}]`, Ad Set reference). Meta takes
-// it only on an ad set that optimizes for REACH (or THRUPLAY), which here is the awareness
-// objective, so it is refused on every other one rather than sent and refused by Meta after the
-// campaign exists.
+// it only on an ad set that optimizes for REACH or THRUPLAY, which here is the awareness objective
+// with its own goal (REACH) or with THRUPLAY. Every other objective, and awareness with another goal
+// (CheckGoalDelivery), is refused rather than sent and refused by Meta after the campaign exists.
 type FrequencyCap struct {
 	MaxImpressions int `json:"maxImpressions"`
 	IntervalDays   int `json:"intervalDays"`

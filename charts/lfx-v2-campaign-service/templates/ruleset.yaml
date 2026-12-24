@@ -75,7 +75,7 @@ spec:
     # Microsoft remarketing lists and conversion goals, the LinkedIn ad-segment and conversion-rule
     # pickers and the Meta Instant Form list, gated on `global_marketing_ops`
     # (marketing-ops-api below), and the Reddit retargeting audience create, gated on it by
-    # marketing-ops-write-api, as are the LinkedIn lead form and conversion rule creates. The projectId is
+    # marketing-ops-write-api, as are the LinkedIn lead form and conversion rule creates and the Meta Instant Form create. The projectId is
     # captured from the URL and the authorizer checks it against `project:{id}`.
     #
     # When OpenFGA is disabled (local dev only) all requests are allowed, matching
@@ -87,9 +87,9 @@ spec:
     # google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists, microsoft-ads/conversion-goals, linkedin-ads/audiences,
     # linkedin-ads/conversions, linkedin-ads/lead-forms, linkedin-ads/campaign-groups, meta-ads/custom-audiences,
-    # meta-ads/lead-forms, meta-ads/pixels, meta-ads/publisher-block-lists and meta-ads/spending-limit
-    # (marketing-ops-api below), and reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts and
-    # linkedin-ads/conversion-rules (marketing-ops-write-api). This is a
+    # meta-ads/lead-forms, meta-ads/pixels, meta-ads/instagram-accounts, meta-ads/custom-conversions, meta-ads/pages, meta-ads/publisher-block-lists and meta-ads/spending-limit
+    # (marketing-ops-api below), and reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts,
+    # linkedin-ads/conversion-rules and meta-ads/lead-form-creations (marketing-ops-write-api). This is a
     # SINGLE rule covering every other routed family — connections, briefs, campaigns
     # (under a brief), jobs, the google-ads reads and create-form lookups,
     # meta-ads, reddit-ads, twitter-ads and linkedin-ads audience, the meta-ads targeting-search
@@ -219,6 +219,8 @@ spec:
           # Meta ad-set read and pause/resume, /campaigns/{id}/meta-ad-sets[/{adSetId}/status]
           # (LFXV2-2665), the read-only ad listing /campaigns/{id}/meta-ad-sets/{adSetId}/ads and
           # the per-ad pause/resume /campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status (#550),
+          # the read-only ad preview /campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/preview (#1132),
+          # the Meta ad add /campaigns/{id}/meta-ads (#1105),
           # and the Reddit /campaigns/{id}/reddit-ad-groups/{adGroupId}/status and
           # /campaigns/{id}/reddit-ads/{adId}/status (cs#900) with their read-only list
           # /campaigns/{id}/reddit-entities (cs#911) and the per-ad creative change
@@ -303,6 +305,11 @@ spec:
           # campaign_manager like the Google geo-targets search, NOT marketing-ops-api with the
           # meta-ads/custom-audiences picker, which lists resources on the shared LF account.
           - path: /projects/:projectId/meta-ads/targeting-search
+          # Meta audience estimate (#1128): the size of the targeting a create would send, checked by
+          # the create's own code. campaign_manager like the create itself; inputs that name a
+          # resource of the shared account (custom audiences) also need global_marketing_ops, checked
+          # in the service as the create checks them. POST only because of the nested body; a pure read.
+          - path: /projects/:projectId/meta-ads/audience-estimate
           # LinkedIn targeting typeahead (#585): LinkedIn's own taxonomy (skills, titles, places),
           # the same for every token and naming nothing any ad account holds, so campaign_manager
           # like the Google geo-targets search, NOT marketing-ops-api with the account pickers
@@ -473,6 +480,15 @@ spec:
           # The Meta pixel list (#834), for the metaConfig.pixelId picker. The shared LF Meta ad
           # account lists every foundation's pixels.
           - path: /projects/:projectId/meta-ads/pixels
+          # The Meta Instagram account list (#1130), for the metaConfig.instagramUserId picker. The
+          # shared LF Meta ad account lists every foundation's Instagram accounts.
+          - path: /projects/:projectId/meta-ads/instagram-accounts
+          # The Meta custom conversion list (#1138). The shared LF Meta ad account lists every
+          # foundation's custom conversions.
+          - path: /projects/:projectId/meta-ads/custom-conversions
+          # The Meta Page list (#1148): the Pages the ad account can advertise with. The shared LF
+          # Meta ad account lists every foundation's Pages.
+          - path: /projects/:projectId/meta-ads/pages
           # The Meta Publisher Block List list (#835), for the metaConfig.brandSafety
           # excludedPublisherListIds picker. The shared LF Meta ad account lists every
           # foundation's block lists.
@@ -517,7 +533,8 @@ spec:
     # The marketing-ops WRITES: creating a Reddit retargeting custom audience on the LF Reddit ad
     # account every foundation shares (#947), and building a LinkedIn Lead Gen Form on the ad
     # account a LinkedIn create uses, the LF system account for every project without its own
-    # (#1067) or a conversion rule on that same account (#1073). A project's executive_director (part of campaign_manager) must not do either for
+    # (#1067) or a conversion rule on that same account (#1073), and building a Meta Instant Form
+    # on the Page a Meta create uses, the shared LF Page in the same case (#1149). A project's executive_director (part of campaign_manager) must not do any of these for
     # another foundation. Its own rule, POST only, so
     # marketing-ops-api stays GET only and no read path admits a write. Same global_marketing_ops
     # relation and slug/UUID branches; parity_test.go pins it.
@@ -530,6 +547,7 @@ spec:
           - path: /projects/:projectId/reddit-ads/retargeting-audiences
           - path: /projects/:projectId/linkedin-ads/lead-form-drafts
           - path: /projects/:projectId/linkedin-ads/conversion-rules
+          - path: /projects/:projectId/meta-ads/lead-form-creations
       execute:
         - authenticator: oidc
         - authenticator: anonymous_authenticator

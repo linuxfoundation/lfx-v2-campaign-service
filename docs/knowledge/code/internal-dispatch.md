@@ -420,7 +420,7 @@ campaign exists goes through `sanitizeSnapshotText`, and the ad copy is the fiel
 a password-reset link pasted into an intro text, primary text or body keeps its secret in the
 PATH, which a query strip never touches. A field the client REFUSES unless it is a URN, an enum
 or a numeric id stays verbatim, and each builder's doc comment names which those are (for
-example LinkedIn `imageUrn` and `employerExclusions`, Meta `objective` and `instagramUserId`,
+example LinkedIn `imageUrn` and `employerExclusions`, Meta `objective`, `instagramUserId` and `customConversionId`,
 Reddit `objective`). A field validated only when it is used — LinkedIn `skills`/`groups` on a
 profile `targetingProfile` does not select, Reddit `callToAction` once `postUrl` is
 set, `videoGoal` outside `video_views`, Meta `pixelId` outside a pixel objective, Meta
@@ -1329,6 +1329,11 @@ exactly `"true"`. With it on the cap is mapped to `googleads.CampaignInput.Frequ
 verbatim; the channel, range and unit refusals are the client's `validateFrequencyCap`. It names
 no account resource, so it is in `sharedAccountUngatedFields`. Pinned by
 `TestGoogleAds_FrequencyCapGate` and `TestGoogleAds_FrequencyCapReachesTheDisplayCampaign`.
+`GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` (C16, #1106,
+`googleAdsDemandGenFrequencyCapEnabled`) stacks on it for Demand Gen. It is passed as
+`CampaignInput.DemandGenFrequencyCap`, and the client refuses a Demand Gen cap, naming the flag,
+until it is on. Pinned by `TestGoogleAds_FrequencyCapRefusedOnDemandGen` and
+`TestGoogleAds_FrequencyCapReachesTheDemandGenCampaign`.
 
 `GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` (C14, #1100;
 `googleAdsIPExclusionsEnabled`, `googleAdsAppCategoryExclusionsEnabled`) gate
@@ -2224,7 +2229,7 @@ published reference rather than inferred from what the clients happened to reque
 | Google Ads | Yes | `metrics.conversions` (added to the GAQL SELECT) | `DOUBLE` — a bare JSON number, unlike the int64 metrics Google encodes as strings |
 | LinkedIn | Yes | `externalWebsiteConversions`, named in the request's `fields` list | `long` |
 | Microsoft | Yes | `ConversionsQualified` report column | `double` |
-| Meta | **Recorded event only** (#550) | conversions live in the Insights `actions` array as `{action_type, value}`; only for a campaign whose create result records a conversion event, and only while `META_CONVERSIONS_METRICS_ENABLED` is on, is that event's action type read (otherwise unavailable) | the `value` string, parsed as a non-negative float |
+| Meta | **Recorded event only** (#550) | conversions live in the Insights `actions` array as `{action_type, value}`; only for a campaign whose create result records a conversion event or a custom conversion (#1139), and only while `META_CONVERSIONS_METRICS_ENABLED` is on, is its action type read (otherwise unavailable) | the `value` string, parsed as a non-negative float |
 | X (Twitter) | **No scalar** | split across `conversion_purchases`, `conversion_sign_ups`, … each a JSON object, under metric groups this client does not request | — |
 | Reddit | **Not requested** | the v3 report request names only `IMPRESSIONS`, `CLICKS` and `SPEND` | — |
 | HubSpot (email) | **No such concept** | the statistics counter vocabulary contains no conversion counter | — |
@@ -2848,6 +2853,30 @@ foreign → an ordinary error, nothing written) and activates through
 `meta.Client.ActivateCampaignHolding`, which leaves those ads (and a held ad set) untouched.
 `ReadMetaAds` sets `DeliberatelyPaused` for an ad of the recorded ad set on that record.
 
+## Meta ad add (`meta_ad_add.go`, #1105)
+
+`MetaDispatcher.AddMetaAd` implements `service.MetaAdAdder`: one ad in the campaign's recorded ad set.
+Before any write, in this order:
+
+- The row: a valid campaign id, an ad set (none means adopted or never fully created), and a config
+  snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
+  carousel or a boost is refused by the snapshot's or the result's format, and a lead form must match the result's.
+  So is a dynamic creative (`metaIsDynamicCreative`, #1154): Meta allows one ad in its ad set.
+  A custom conversion must be the result's too (#1139). A website leads snapshot (#1134) needs a
+  conversion event or a custom conversion in the result, and a lead form one must have neither.
+- The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
+  `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.
+- Meta: `openMetaAdSet`, `metaClosedStatus`, the campaign's objective against the snapshot's, for a video
+  the ad set's own placements (`GetAdSetTargeting`: the right column alone is a 400), the replaced
+  ad (`GetAdState`), the ad count (`CountAdSetAds`, the new variant number less one), the Instant Form.
+
+A campaign that cannot take the ad is `ErrMetaAdAddUnfit` (409), a bad request `ErrMetaAdAddInvalid`
+(400), too little time `ErrMetaAdAddNoTime` and no free asset memory `ErrMetaAdAddBusy` (both 503).
+The client is built here, not cached, because the
+creative needs the connection's `page_id`. `metaAdAddWording` turns the create's refusals into this
+endpoint's member names. A failure from the first upload on is a `*model.MetaAdAddWriteError`: its
+stage, whether the outcome is unconfirmed, and the ids known to exist.
+
 ## Meta ads under an ad set (`meta_ads.go`, decision D7 first step)
 
 `MetaDispatcher` implements `service.MetaAdReader` (`ReadMetaAds`), read-only. Window, `ad_set_id`
@@ -2857,6 +2886,13 @@ under the connection's account (`ErrMetaAdSetNotInCampaign`, 409, nothing else r
 `meta.Client.ListAdSetAds`, whose `ErrAdAccountMismatch` maps to
 `ErrCampaignUpstreamIdentityMismatch`. `ReadAt` comes from the `settingsNow` clock. See
 [Meta Ad Read Under an Ad Set](../architecture/meta-ads.md). Tests: `meta_ads_test.go`.
+
+## Meta ad preview (`meta_ad_preview.go`, #1132)
+
+`MetaDispatcher` implements `service.MetaAdPreviewer` (`ReadMetaAdPreview`), read-only. The ids, the format
+(`ErrMetaAdPreviewFormatInvalid`) and the stored campaign id are checked first, then `metaAdSetScope`;
+`GetAdState` must report the ad set, campaign and account (`ErrMetaAdNotInAdSet`) before
+`meta.Client.GetAdPreview` is called. See [Meta Ad Preview](../architecture/meta-ad-preview.md).
 
 `noOwnConnection` (`creds.go`) now wraps `domain.ErrConnectionAbsent` alongside `ErrNotFound`, so
 a caller can answer "no connection" precisely; every existing `ErrNotFound` match is unaffected.
@@ -6407,6 +6443,15 @@ must be selected: `ErrAccountNotSelected`, system-scoped on the LF row, and a po
 `linkedinAccountIDUnusable`, both before the count is sent). One `adBudgetPricing` call follows the count; its
 failure fails the read.
 
+**Meta audience estimate (#1128).** `MetaDispatcher` implements `service.MetaAudienceEstimator`
+(`meta_audience_estimate.go`). `metaEstimateInput` decodes a create's `{"metaConfig": …}` and runs
+`PreflightCreate`'s checks, create flags included, for every field that decides the audience, before any
+credential is resolved. `callToAction` does not decide it and is not judged. A field of the wrong type is
+a refusal that names it. Credentials, the ad account
+and the Page then resolve as for a create (the LF system connection included), and
+`meta.PrepareAudienceEstimate` and `Client.EstimateAudience` do the rest. `called` is false until Meta is
+asked. The client is built per request, because the cached one carries no Page.
+
 **LinkedIn conversions (#552).** `linkedinConfig.Conversions` is gated by
 `linkedinConversionsEnabled` (`LINKEDIN_ADS_CONVERSIONS_ENABLED`, off by default) and validated by
 `linkedin.ValidateConversions` in `linkedinConversions`, which `PreflightCreate` (synchronous 400)
@@ -6622,7 +6667,8 @@ recorded `LEAD_GENERATION`, so the settings readback compares it.
 shape, no `imageUrl`, and an `imageAssetId` as its thumbnail only behind `META_VIDEO_THUMBNAIL_ENABLED`, #1031) runs in `PreflightCreate` and `Dispatch`. `resolveVariantAssets` resolves
 each variant's image slot and video slot through one `resolveSlot` closure (shared dedupe cache and
 `AssetReserver` reservation); `checkMetaSlotMime` refuses a non-MP4 named as a video and an MP4 named
-as an image. `TestPlatformConfigsNameTheirAssetUnderOneKey` accepts `videoAssetId` as the second
+as an image. A video variant beside a `leadFormId` needs `META_LEAD_FORM_MEDIA_ENABLED` (#1166), on an added ad
+too. `TestPlatformConfigsNameTheirAssetUnderOneKey` accepts `videoAssetId` as the second
 snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 
 **Meta carousel format (#550 gap 10).** `metaConfig.Format` is gated and validated by
@@ -6630,7 +6676,27 @@ snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 `PreflightCreate` and `Dispatch`, and type-checked through `metaStringConfigKeys`. `Dispatch`
 compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created carousel is not
 `created_degraded`. `checkMetaCardLinks` gates a card's `linkUrl`
-(`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+(`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032), and `checkMetaFormat` a video card (`META_CAROUSEL_VIDEO_ENABLED`,
+#1144) on top of `checkMetaVideoVariants`. A `leadFormId` on a carousel needs `META_LEAD_FORM_MEDIA_ENABLED`
+and passes `meta.CheckCarouselLeadForm` (#1166). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+
+**Meta boost format (`meta_boost.go`, #1136).** `checkMetaFormat` hands format `"boost"`, and any
+`boostPost`, to `checkMetaBoost`: `META_BOOST_POST_ENABLED`, then `meta.CheckBoost`, in `PreflightCreate`
+and `Dispatch`. `metaRequestedAds` is one. `metaIsBoost` (result or snapshot) makes `metaAdAddSnapshot`
+refuse the campaign. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
+
+**Meta dynamic creative (`meta_dynamic_creative.go`, #1154).** `checkMetaDynamicCreative`
+(`META_DYNAMIC_CREATIVE_ENABLED`, then `meta.NormalizeDynamicCreative`) runs in `PreflightCreate`, on the value
+`decodeMetaDynamicCreative` read by itself, and in `Dispatch`. The images go through the variants' stored-asset
+resolver (`resolveNamedAssets`): same brief scope, reservation and type check. `metaRequestedAds` is one. The
+snapshot keeps the block with URLs and texts redacted as a variant's are. See
+[internal/platform/meta](internal-platform-meta.md).
+
+**Meta Stories image (`meta_story_image.go`, #1167).** `checkMetaStoryImages` (`META_STORY_IMAGE_ENABLED`, then
+`meta.CheckStoryImages`) runs in `PreflightCreate` and `Dispatch`, after the placements are decoded and checked.
+`resolveNamedAssets` resolves `storyImageAssetId` as a third slot of the variant, and the snapshot redacts
+`storyImageUrl` as it does `imageUrl`. `add-meta-ad` has no such field. See
+[internal/platform/meta](internal-platform-meta.md).
 
 **LinkedIn targeting update lever (#666, #552 gap 10).** `linkedin_targeting_update.go` makes
 `LinkedInDispatcher` a `service.TargetingWriter`. `WriteTargeting` refuses (400, `rejectedTargetingError`
@@ -6766,6 +6832,21 @@ own reported and not DELETED/ARCHIVED, start and end readable, not ended (409), 
 One `UpdateAdSetEndDate`; an outcome `meta.ClassifyAdSetWrite` calls unconfirmed is `unconfirmedScheduleWriteError`,
 `meta.ErrScheduleRefused` is a 400. Meta's minimum budget for a longer flight varies by account and is left
 to Meta's own refusal. `recordMetaEndDate` sets `EndDate` and the snapshot's `endDate`.
+
+**Meta several ad sets (#1161).** `meta_several_ad_sets.go`. `decodeMetaAdSets` decodes `metaConfig.adSets` strictly
+from its raw value, after the `META_AD_SETS_ENABLED` gate, and refuses campaign-level budget, geoTargets or targeting on
+their raw values. `checkMetaAdSets` runs the campaign-level checks on a view of the config per entry. PreflightCreate and
+Dispatch call both. The row's budget is the sum (`metaRowBudget`) and the ads asked for are variants times ad sets
+(`metaRequestedAds`). Such a row records no single ad set, so `metaAdSetID` is empty. `ToggleStatus` hands it to
+`toggleSeveralAdSets`. The levers on one ad set or ad ask `model.MetaAdSetRecorded`. The settings readback leaves the recorded
+regions and cities unknown, and the audience estimate refuses the field.
+
+**Editing one of several ad sets (#1163).** `meta_several_ad_set_edits.go`. `metaAdSetForEdit` picks the ad set of a budget,
+targeting or add-ad change: the id the request names when the row records it (`domain.ErrMetaAdSetNotRecorded`
+otherwise), the only one without an id, `domain.ErrMetaSeveralAdSets` when there are several. `openMetaAdSet` proves
+that one; `openMetaAdSets` proves all of them for an end date. `checkMetaBudgetAgainstBid` runs only on a campaign with
+several. `partialScheduleError` carries which ad sets have the new end; the service returns its reason with a 503.
+`WriteBid` still answers `ErrMetaSeveralAdSets`.
 
 **Meta targeting update lever (#981).** `meta_targeting_update.go` makes `MetaDispatcher` a
 `service.TargetingWriter`. `WriteTargeting` refuses (400) while `META_TARGETING_UPDATE_ENABLED` is not exactly `"true"`,

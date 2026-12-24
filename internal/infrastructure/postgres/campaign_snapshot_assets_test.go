@@ -98,6 +98,13 @@ func TestSnapshotAssetIDs_FindsLinkedInCaptionsKey(t *testing.T) {
 	wantIDs(t, `{"variants":[{"CaptionsAssetID":"`+assetB+`"}]}`, assetB)
 }
 
+// TestSnapshotAssetIDs_FindsMetaStoryImageKey pins a Meta variant's Stories image (#1167), in the stored
+// PascalCase spelling too.
+func TestSnapshotAssetIDs_FindsMetaStoryImageKey(t *testing.T) {
+	wantIDs(t, `{"metaConfig":{"variants":[{"imageAssetId":"`+assetA+`","storyImageAssetId":"`+assetB+`"}]}}`, assetA, assetB)
+	wantIDs(t, `{"variants":[{"StoryImageAssetID":"`+assetB+`"}]}`, assetB)
+}
+
 // TestSnapshotAssetIDs_WalksNestedShapes pins that the walk reaches the place the two biggest
 // platforms actually put the id: inside `variants`, an ARRAY of objects. A top-level-only scan
 // would find nothing at all for Meta and LinkedIn.

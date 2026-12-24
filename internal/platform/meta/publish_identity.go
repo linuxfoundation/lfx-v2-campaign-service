@@ -75,13 +75,14 @@ func DSATargets(geoTargets []string) []string {
 // UsesInstagram reports whether the placements, after the defaults are applied, put the ad set on
 // Instagram (Instagram Feed, Stories or Reels — Stories and Reels both include Instagram's
 // positions). The default placements include Instagram Feed, so the zero value reports true, and
-// automatic placements include Instagram.
+// automatic placements include Instagram. So do the Instagram ones of MorePlacements. Threads needs
+// Instagram Feed (CheckPlacements), so it is not asked about.
 func UsesInstagram(p Placement) bool {
 	if p.Automatic {
 		return true
 	}
 	pl := mergePlacements(p)
-	return deref(pl.InstagramFeed) || deref(pl.Stories) || deref(pl.Reels)
+	return deref(pl.InstagramFeed) || deref(pl.Stories) || deref(pl.Reels) || pl.on(platformInstagram)
 }
 
 // CheckPublishIdentity normalizes the identity fields (trimmed in place, so a whitespace-only

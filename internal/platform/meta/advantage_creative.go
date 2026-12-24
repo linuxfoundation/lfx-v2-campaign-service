@@ -42,18 +42,21 @@ func NormalizeCreativeEnrollment(status string) (string, error) {
 
 // applyCreativeEnrollment sets degrees_of_freedom_spec and contextual_multi_ads on an adcreative
 // body (#831). status is NormalizeCreativeEnrollment's result: "" leaves the body untouched. Every
-// feature listed for the creative's media gets status; multi-advertiser ads are always OPT_OUT
+// feature listed for the creative's media (image, video, or both in a mixed carousel) gets status, as a
+// feature left out follows the account's default; Meta's guide says one that does not fit the ad is
+// removed. Multi-advertiser ads are always OPT_OUT
 // (Meta opts a creative in when contextual_multi_ads is absent). Both are create-time fields:
 // whether an existing creative can be changed is not documented, so no update path sends them.
-func applyCreativeEnrollment(body map[string]any, status string, video bool) {
+func applyCreativeEnrollment(body map[string]any, status string, image, video bool) {
 	if status == "" {
 		return
 	}
 	features := append([]string{}, advantageCreativeCommonFeatures...)
+	if image {
+		features = append(features, advantageCreativeImageFeatures...)
+	}
 	if video {
 		features = append(features, advantageCreativeVideoFeatures...)
-	} else {
-		features = append(features, advantageCreativeImageFeatures...)
 	}
 	spec := make(map[string]any, len(features))
 	for _, f := range features {

@@ -52,7 +52,7 @@ func TestMeta_PreflightCreate_Format(t *testing.T) {
 			{name: "carousel", config: `{"metaConfig":{"format":"carousel",` + carouselCards + `}}`},
 			{name: "unknown", config: `{"metaConfig":{"format":"slideshow"}}`, want: `metaConfig.format: "slideshow" is not one of single, carousel`},
 			{name: "lead form", config: `{"metaConfig":{"format":"carousel","objective":"leads","leadFormId":"1234567890",` + carouselCards + `}}`,
-				want: "a carousel cannot be combined with leadFormId"},
+				want: "metaConfig.leadFormId in a carousel is disabled on this deployment (META_LEAD_FORM_MEDIA_ENABLED is not \"true\")"},
 			{name: "one card", config: `{"metaConfig":{"format":"carousel","variants":[{"primaryText":"P","headline":"H","imageUrl":"https://cdn.example.org/k.png"}]}}`,
 				want: "a carousel needs 2 to 10 variants"},
 			{name: "card without image", config: `{"metaConfig":{"format":"carousel","variants":[{"primaryText":"P","headline":"H","imageUrl":"https://cdn.example.org/k.png"},{"headline":"H2"}]}}`,
