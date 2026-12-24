@@ -693,8 +693,9 @@ openssl rand -base64 32
   performance read (#1009): for a
   campaign this service created with the conversions objective or as a
   website leads campaign (#1134), the Insights
-  read also requests `actions` and reports the recorded conversion event's
-  action type as `conversions` (#175 statuses). Only the exact value `true`
+  read also requests `actions` and reports the action type of the recorded
+  conversion event, or of the recorded custom conversion (#1139), as
+  `conversions` (#175 statuses). Only the exact value `true`
   enables it; anything else keeps the read as before (conversions
   `unavailable`, no `actions` requested). Read-only, but the event-to-action
   mapping is unverified live and a wrong one would publish a false zero. The
@@ -1004,6 +1005,15 @@ openssl rand -base64 32
   with a 400 before any job exists. The `pixelId` of such a create needs
   `global_marketing_ops`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_CUSTOM_CONVERSION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.customConversionId` on the `conversions` and
+  `leads` objectives (#1139): the ad set optimizes for that custom conversion
+  instead of a pixel's event. It is the only flag the field needs. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  carrying the field is refused with a 400 before any job exists. The field
+  needs `global_marketing_ops`. The payload is not confirmed by Meta's docs or
+  verified live. The chart sets it to `"false"`; enable it per-environment in
+  the ArgoCD overlay.
 - `META_OPTIMIZATION_GOAL_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.optimizationGoal` (#550):
   `LANDING_PAGE_VIEWS` instead of `LINK_CLICKS` as the traffic objective's

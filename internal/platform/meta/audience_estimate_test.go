@@ -120,8 +120,10 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 		"website leads": func(in *CampaignInput) {
 			in.Objective, in.PixelID, in.ConversionEvent = "leads", " 4242 ", "lead"
 		},
-		"lead form":         func(in *CampaignInput) { in.Objective, in.LeadFormID = "leads", "555" },
-		"optimization goal": func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" },
+		"custom conversion on conversions": func(in *CampaignInput) { in.Objective, in.CustomConversionID = "conversions", " 7788 " },
+		"custom conversion on leads":       func(in *CampaignInput) { in.Objective, in.CustomConversionID = "leads", "7788" },
+		"lead form":                        func(in *CampaignInput) { in.Objective, in.LeadFormID = "leads", "555" },
+		"optimization goal":                func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" },
 		"placements": func(in *CampaignInput) {
 			in.Placements = Placement{FacebookFeed: &off, InstagramFeed: &on, Stories: &on, Reels: &on}
 		},
@@ -203,13 +205,17 @@ func TestPrepareAudienceEstimate_RefusesInTheCreatesWords(t *testing.T) {
 	defer srv.Close()
 	young := 12
 	for name, edit := range map[string]func(*CampaignInput){
-		"objective":              func(in *CampaignInput) { in.Objective = "fame" },
-		"no usable country":      func(in *CampaignInput) { in.GeoTargets = []string{"IR"} },
-		"regulated only":         func(in *CampaignInput) { in.GeoTargets = []string{"SG"} },
-		"age":                    func(in *CampaignInput) { in.Targeting = &AudienceTargeting{AgeMin: &young} },
-		"conversions no pixel":   func(in *CampaignInput) { in.Objective = "conversions" },
-		"website leads no pixel": func(in *CampaignInput) { in.Objective, in.ConversionEvent = "leads", "LEAD" },
-		"optimization goal":      func(in *CampaignInput) { in.OptimizationGoal = "FAME" },
+		"objective":                    func(in *CampaignInput) { in.Objective = "fame" },
+		"no usable country":            func(in *CampaignInput) { in.GeoTargets = []string{"IR"} },
+		"regulated only":               func(in *CampaignInput) { in.GeoTargets = []string{"SG"} },
+		"age":                          func(in *CampaignInput) { in.Targeting = &AudienceTargeting{AgeMin: &young} },
+		"conversions no pixel":         func(in *CampaignInput) { in.Objective = "conversions" },
+		"website leads no pixel":       func(in *CampaignInput) { in.Objective, in.ConversionEvent = "leads", "LEAD" },
+		"custom conversion on traffic": func(in *CampaignInput) { in.CustomConversionID = "7788" },
+		"custom conversion and a pixel": func(in *CampaignInput) {
+			in.Objective, in.CustomConversionID, in.PixelID = "conversions", "7788", "4242"
+		},
+		"optimization goal": func(in *CampaignInput) { in.OptimizationGoal = "FAME" },
 		"special ad category": func(in *CampaignInput) {
 			in.SpecialAdCategories, in.Targeting = []string{"EMPLOYMENT"}, &AudienceTargeting{Genders: []string{"male"}}
 		},

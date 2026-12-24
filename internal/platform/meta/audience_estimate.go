@@ -83,7 +83,11 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 	if q.placements, err = buildPlacementTargeting(in.Placements); err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
-	if q.promotedObject, err = buildPromotedObject(objective, pageID, in.PixelID); err != nil {
+	customConversion, err := NormalizeCustomConversion(in)
+	if err != nil {
+		return nil, err
+	}
+	if q.promotedObject, err = buildPromotedObject(objective, pageID, in.PixelID, customConversion); err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
 	if r.leadFormID, err = NormalizeLeadForm(objective, in.LeadFormID); err != nil {
@@ -99,8 +103,8 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 	if err := CheckWebsiteLeads(objective, event, in.PixelID, in.LeadFormID); err != nil {
 		return nil, err
 	}
-	if IsWebsiteLeads(objective, event) {
-		params, q.promotedObject = websiteLeadObjectiveParams, websiteLeadPromotedObject(in.PixelID, event)
+	if IsWebsiteLeads(objective, event, customConversion) {
+		params, q.promotedObject = websiteLeadObjectiveParams, websiteLeadPromotedObject(in.PixelID, event, customConversion)
 	} else if event != "" && q.promotedObject != nil {
 		q.promotedObject["custom_event_type"] = event
 	}

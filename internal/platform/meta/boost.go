@@ -90,6 +90,7 @@ func CheckBoost(in CampaignInput) error {
 		{strings.TrimSpace(in.LeadFormID) != "", "leadFormId", "an existing post cannot be given an Instant Form; omit it"},
 		{strings.TrimSpace(in.CallToAction) != "", "callToAction", "an existing post keeps its own button; omit it"},
 		{strings.TrimSpace(in.ConversionEvent) != "", "conversionEvent", "a boost does not optimize for a conversion event; omit it"},
+		{strings.TrimSpace(in.CustomConversionID) != "", "customConversionId", "a boost does not optimize for a custom conversion; omit it"},
 		{strings.TrimSpace(in.PixelID) != "", "pixelId", "a boost does not optimize for a pixel's events; omit it"},
 		{in.BidCap != 0, "bidding", "manual bidding pays per link click, which Meta allows only with a button, and an existing post cannot be given one; use automatic bidding"},
 		{strings.EqualFold(strings.TrimSpace(in.CreativeEnrollment), EnrollOptIn), "advantageCreative", "a boost does not let Meta change an existing post; omit it"},

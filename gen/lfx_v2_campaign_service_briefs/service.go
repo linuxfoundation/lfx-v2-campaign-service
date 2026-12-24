@@ -245,9 +245,16 @@ type Service interface {
 	// website; there the flag is META_WEBSITE_LEADS_ENABLED instead, and a missing
 	// or malformed pixelId, a leadFormId or manual bidding with it is a
 	// synchronous 400. Without the event, leads is a website traffic campaign, or
-	// an Instant Form ad with leadFormId. Likewise metaConfig.optimizationGoal
-	// outside LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than
-	// traffic, LANDING_PAGE_VIEWS with manual bidding, or the field while
+	// an Instant Form ad with leadFormId. metaConfig.customConversionId (#1139:
+	// the numeric string id of a custom conversion of the ad account) makes a
+	// conversions or leads campaign that optimizes for that custom conversion
+	// instead of a pixel's event, on leads an OUTCOME_LEADS one on the website;
+	// pixelId is then not required. On another objective, malformed, beside
+	// pixelId, conversionEvent, leadFormId, manual bidding or format boost, or
+	// while META_CUSTOM_CONVERSION_ENABLED is not "true" (the only flag it needs),
+	// it is a synchronous 400. Likewise metaConfig.optimizationGoal outside
+	// LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic,
+	// LANDING_PAGE_VIEWS with manual bidding, or the field while
 	// META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a
 	// metaConfig.frequencyCap on an objective other than awareness, with
 	// maxImpressions or intervalDays outside 1-90, or while
@@ -304,18 +311,18 @@ type Service interface {
 	// the job with nothing created). So is a metaConfig.format boost (#1136: one
 	// ad promoting boostPost, an existing post of the connection's Page as <page
 	// id>_<post id>) without a valid boostPost, with variants, leadFormId,
-	// callToAction, conversionEvent, pixelId, manual bidding or advantageCreative
-	// true, or on an objective other than awareness, engagement and traffic; a
-	// boostPost with another format; or either while META_BOOST_POST_ENABLED is
-	// not "true". The post is read before anything is created: one the connected
-	// Page did not publish, that is not public or not promotable, or that cannot
-	// be read fails the job with nothing created. REDDIT SHARED-ACCOUNT INPUTS
-	// (#549): a redditConfig that sets customAudienceIds or
-	// excludedCustomAudienceIds (any non-empty list) on a create that selects
-	// reddit-ads requires global_marketing_ops on this project in the same single
-	// check, with the same 403 and 503; the custom audiences belong to the LF
-	// Reddit ad account every foundation shares. X SHARED-ACCOUNT INPUTS (#564):
-	// likewise a twitterConfig that sets customAudienceIds or
+	// callToAction, conversionEvent, customConversionId, pixelId, manual bidding
+	// or advantageCreative true, or on an objective other than awareness,
+	// engagement and traffic; a boostPost with another format; or either while
+	// META_BOOST_POST_ENABLED is not "true". The post is read before anything is
+	// created: one the connected Page did not publish, that is not public or not
+	// promotable, or that cannot be read fails the job with nothing created.
+	// REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets
+	// customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a
+	// create that selects reddit-ads requires global_marketing_ops on this project
+	// in the same single check, with the same 403 and 503; the custom audiences
+	// belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT
+	// INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or
 	// excludedCustomAudienceIds (any non-empty list) on a create that selects
 	// twitter-ads requires global_marketing_ops on this project in the same single
 	// check; those audiences belong to the LF X ad account. MICROSOFT
@@ -368,17 +375,19 @@ type Service interface {
 	// connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds
 	// names Publisher Block Lists of the shared ad account (#835), and a
 	// metaConfig.pixelId (any value but null or "") on the leads objective with a
-	// conversionEvent names a pixel of that account (#1134); each requires
-	// global_marketing_ops on this project (403 naming them, 503 when the check
-	// cannot be made); age, gender, advantageAudience and the conversions
-	// objective's pixelId are not gated. An invalid metaConfig.targeting, or any
-	// targeting block while META_AUDIENCE_TARGETING_ENABLED is not "true" on the
-	// deployment, is a synchronous 400 "invalid campaign config:
-	// metaConfig.targeting..."; a block that sets only targeting.locales,
-	// targeting.devicePlatforms, targeting.interests, targeting.regions,
-	// targeting.cities, targeting.behaviors, targeting.workPositions,
-	// targeting.userOs, targeting.zips, targeting.excludedRegions,
-	// targeting.excludedCities, targeting.cityRadius or targeting.narrow needs
+	// conversionEvent names a pixel of that account (#1134), and a
+	// metaConfig.customConversionId (any value but null or "") names a custom
+	// conversion of that account (#1139); each requires global_marketing_ops on
+	// this project (403 naming them, 503 when the check cannot be made); age,
+	// gender, advantageAudience and the conversions objective's pixelId are not
+	// gated. An invalid metaConfig.targeting, or any targeting block while
+	// META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
+	// synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block
+	// that sets only targeting.locales, targeting.devicePlatforms,
+	// targeting.interests, targeting.regions, targeting.cities,
+	// targeting.behaviors, targeting.workPositions, targeting.userOs,
+	// targeting.zips, targeting.excludedRegions, targeting.excludedCities,
+	// targeting.cityRadius or targeting.narrow needs
 	// META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED,
 	// META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED,
 	// META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or
@@ -3342,31 +3351,31 @@ type CampaignCreateInput struct {
 	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
 	// two decimals, a whole minor unit of the account currency (checked against
 	// the currency at dispatch), and only for the traffic or leads objective
-	// (leads without leadFormId and without conversionEvent); Reddit only for the
-	// traffic objective (a target cost or cost cap: see REDDIT BID STRATEGIES;
-	// with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM
-	// bid of 3.50 to 100, and video_views with videoGoal VIDEO_VIEW_15S, a CPV15
-	// bid, #943); LinkedIn whole cents; X at most the campaign's daily budget (X
-	// does not accept a line item bid above it). REDDIT CUSTOM AUDIENCES (#549):
-	// redditConfig takes `customAudienceIds` and `excludedCustomAudienceIds`,
-	// arrays of Reddit custom audience ids (list-reddit-ads-custom-audiences
-	// offers them) to target and to exclude, sent as the ad group's
-	// targeting.custom_audience_ids and targeting.excluded_custom_audience_ids on
-	// every ad-group attempt, including the retry that drops communities and
-	// interests. Each id is 1-64 letters, digits, underscores or single dots
-	// between them, sent exactly as given; at most 100 per list; no id twice and
-	// none in both lists. Off unless REDDIT_CUSTOM_AUDIENCES_ENABLED is "true"
-	// (built from Reddit's public OpenAPI document, not yet exercised live), and
-	// only for global_marketing_ops (see create-campaigns). Keys are exact:
-	// `bidding`, `strategy` and `bidAmount`; a case variant (`Bidding`,
-	// `Strategy`) or an unknown key inside `bidding` is refused. `automatic` with
-	// a `bidAmount`, an unknown strategy, a wrong JSON type, an explicit null or
-	// empty value (only an ABSENT field defaults: `"strategy": null` or `""`,
-	// `"bidAmount": null` and `"bidding": null` are refused), or a bid breaking
-	// these rules is refused synchronously with 400 "invalid campaign config:
-	// <configKey>.bidding: ..." before any job exists. googleAdsConfig.bidding is
-	// refused with 400: Google Ads takes its strategy from
-	// googleAdsConfig.biddingStrategy and a manual bid from
+	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
+	// only for the traffic objective (a target cost or cost cap: see REDDIT BID
+	// STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
+	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
+	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
+	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
+	// CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and
+	// `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
+	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
+	// sent as the ad group's targeting.custom_audience_ids and
+	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
+	// the retry that drops communities and interests. Each id is 1-64 letters,
+	// digits, underscores or single dots between them, sent exactly as given; at
+	// most 100 per list; no id twice and none in both lists. Off unless
+	// REDDIT_CUSTOM_AUDIENCES_ENABLED is "true" (built from Reddit's public
+	// OpenAPI document, not yet exercised live), and only for global_marketing_ops
+	// (see create-campaigns). Keys are exact: `bidding`, `strategy` and
+	// `bidAmount`; a case variant (`Bidding`, `Strategy`) or an unknown key inside
+	// `bidding` is refused. `automatic` with a `bidAmount`, an unknown strategy, a
+	// wrong JSON type, an explicit null or empty value (only an ABSENT field
+	// defaults: `"strategy": null` or `""`, `"bidAmount": null` and `"bidding":
+	// null` are refused), or a bid breaking these rules is refused synchronously
+	// with 400 "invalid campaign config: <configKey>.bidding: ..." before any job
+	// exists. googleAdsConfig.bidding is refused with 400: Google Ads takes its
+	// strategy from googleAdsConfig.biddingStrategy and a manual bid from
 	// googleAdsConfig.cpcBid. GOOGLE ADS CPC BID: googleAdsConfig.cpcBid is the ad
 	// group's manual max cost-per-click bid, sent as cpcBidMicros, in whole units
 	// of the ad account's own currency (no FX conversion, like the budget). Search
@@ -4382,9 +4391,10 @@ type CampaignMetrics struct {
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
 	// for a campaign this service created with the conversions objective or as a
-	// website leads campaign (its recorded conversion event's Insights action,
-	// #550) while META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable
-	// otherwise; LinkedIn when no returned analytics element carried
+	// website leads campaign (the Insights action of its recorded conversion
+	// event, #550, or custom conversion, #1139) while
+	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
+	// LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
 	// is missing or every cell is blank (no Universal Event Tracking).
 	// `incomplete`: a conversion-capable channel (LinkedIn, Microsoft) reported
@@ -5177,9 +5187,9 @@ type DailyPerformanceRow struct {
 	// read (503).
 	Spend *float64
 	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
-	// it. Meta: the count of the campaign's recorded conversion event, as on
-	// get-campaign-metrics; ABSENT when no event is recorded, conversions
-	// reporting is off, or Meta's count that day is not a whole number.
+	// it. Meta: the count of the campaign's recorded conversion event or custom
+	// conversion, as on get-campaign-metrics; ABSENT when neither is recorded,
+	// conversions reporting is off, or Meta's count that day is not a whole number.
 	Conversions *int64
 	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
 	// not report it, and always on Meta.

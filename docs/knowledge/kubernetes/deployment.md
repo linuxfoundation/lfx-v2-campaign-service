@@ -135,6 +135,12 @@ campaign optimizing for the event on the website. It is the only flag for the ev
 `META_CONVERSION_EVENT_ENABLED` covers only the conversions objective. The `pixelId` of such a create
 needs `global_marketing_ops`.
 
+`META_CUSTOM_CONVERSION_ENABLED` is the same kind of gate, defaulting to `"false"` (#1139), for
+`metaConfig.customConversionId` on the `conversions` and `leads` objectives (the ad set optimizes for
+that custom conversion instead of a pixel's event). It is the only flag the field needs. The field needs
+`global_marketing_ops`. Meta's docs do not confirm the payload, so verify it with one paused create
+before relying on it.
+
 `META_OPTIMIZATION_GOAL_ENABLED` is the same kind of gate, defaulting to `"false"` (#550): it opts
 a cluster in to `metaConfig.optimizationGoal` (`LANDING_PAGE_VIEWS` instead of `LINK_CLICKS` on a
 traffic ad set). Only exactly `"true"` enables it; off, a create carrying the field is refused with

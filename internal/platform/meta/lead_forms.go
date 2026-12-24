@@ -30,7 +30,7 @@ const DestinationOnAd = "ON_AD"
 // billing_event IMPRESSIONS, destination_type ON_AD and promoted_object {"page_id"}; the creative's
 // link_data.call_to_action.value carries lead_gen_form_id. Without a form the leads objective keeps
 // its interim website-traffic mapping (objectiveParams["leads"]), or is a website leads campaign
-// when a conversion event is named (websiteLeadObjectiveParams).
+// when a conversion event or a custom conversion is named (websiteLeadObjectiveParams).
 var leadFormObjectiveParams = ObjectiveParams{
 	CampaignObjective:  "OUTCOME_LEADS",
 	OptimizationGoal:   OptimizationLeadGeneration,

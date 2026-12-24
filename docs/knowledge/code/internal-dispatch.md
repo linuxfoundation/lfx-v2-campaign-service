@@ -420,7 +420,7 @@ campaign exists goes through `sanitizeSnapshotText`, and the ad copy is the fiel
 a password-reset link pasted into an intro text, primary text or body keeps its secret in the
 PATH, which a query strip never touches. A field the client REFUSES unless it is a URN, an enum
 or a numeric id stays verbatim, and each builder's doc comment names which those are (for
-example LinkedIn `imageUrn` and `employerExclusions`, Meta `objective` and `instagramUserId`,
+example LinkedIn `imageUrn` and `employerExclusions`, Meta `objective`, `instagramUserId` and `customConversionId`,
 Reddit `objective`). A field validated only when it is used — LinkedIn `skills`/`groups` on a
 profile `targetingProfile` does not select, Reddit `callToAction` once `postUrl` is
 set, `videoGoal` outside `video_views`, Meta `pixelId` outside a pixel objective, Meta
@@ -2229,7 +2229,7 @@ published reference rather than inferred from what the clients happened to reque
 | Google Ads | Yes | `metrics.conversions` (added to the GAQL SELECT) | `DOUBLE` — a bare JSON number, unlike the int64 metrics Google encodes as strings |
 | LinkedIn | Yes | `externalWebsiteConversions`, named in the request's `fields` list | `long` |
 | Microsoft | Yes | `ConversionsQualified` report column | `double` |
-| Meta | **Recorded event only** (#550) | conversions live in the Insights `actions` array as `{action_type, value}`; only for a campaign whose create result records a conversion event, and only while `META_CONVERSIONS_METRICS_ENABLED` is on, is that event's action type read (otherwise unavailable) | the `value` string, parsed as a non-negative float |
+| Meta | **Recorded event only** (#550) | conversions live in the Insights `actions` array as `{action_type, value}`; only for a campaign whose create result records a conversion event or a custom conversion (#1139), and only while `META_CONVERSIONS_METRICS_ENABLED` is on, is its action type read (otherwise unavailable) | the `value` string, parsed as a non-negative float |
 | X (Twitter) | **No scalar** | split across `conversion_purchases`, `conversion_sign_ups`, … each a JSON object, under metric groups this client does not request | — |
 | Reddit | **Not requested** | the v3 report request names only `IMPRESSIONS`, `CLICKS` and `SPEND` | — |
 | HubSpot (email) | **No such concept** | the statistics counter vocabulary contains no conversion counter | — |
@@ -2861,7 +2861,8 @@ Before any write, in this order:
 - The row: a valid campaign id, an ad set (none means adopted or never fully created), and a config
   snapshot that can be used (`metaAdAddSnapshot`). `update-campaign` can replace the snapshot, so a
   carousel or a boost is refused by the snapshot's or the result's format, and a lead form must match the result's.
-  A website leads snapshot (#1134) needs a conversion event in the result, and a lead form one must have none.
+  A custom conversion must be the result's too (#1139). A website leads snapshot (#1134) needs a
+  conversion event or a custom conversion in the result, and a lead form one must have neither.
 - The request: `checkMetaVideoVariants`, the brief's event name and registration URL, and
   `meta.ValidateAdAddVariant`; then `resolveVariantAssets`.
 - Meta: `openMetaAdSet`, `metaClosedStatus`, the campaign's objective against the snapshot's, the replaced

@@ -747,17 +747,17 @@ type Service interface {
 	// locations, custom audiences, block lists and the lead form run first. Only
 	// the fields that decide the audience are used: geoTargets, targeting,
 	// placements, advantagePlacements, objective, optimizationGoal, pixelId,
-	// conversionEvent, leadFormId, specialAdCategories, specialAdCategoryCountries
-	// and brandSafety. The EU DSA disclosures are not required. Off (400) unless
-	// META_AUDIENCE_ESTIMATE_ENABLED is "true". Gated on campaign_manager of
-	// {project_id}, like the create; targeting.customAudiences,
-	// targeting.excludedCustomAudiences, leadFormId,
-	// brandSafety.excludedPublisherListIds and the pixelId of a leads objective
-	// with a conversionEvent also need global_marketing_ops, as on the create (403
-	// without it, 503 when the role cannot be checked). Credentials resolve as for
-	// a create. 503 when Meta's answer is not usable. POST only because the
-	// targeting is a nested body: a pure read, nothing is persisted and nothing is
-	// written to Meta.
+	// conversionEvent, customConversionId, leadFormId, specialAdCategories,
+	// specialAdCategoryCountries and brandSafety. The EU DSA disclosures are not
+	// required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is "true". Gated
+	// on campaign_manager of {project_id}, like the create;
+	// targeting.customAudiences, targeting.excludedCustomAudiences, leadFormId,
+	// customConversionId, brandSafety.excludedPublisherListIds and the pixelId of
+	// a leads objective with a conversionEvent also need global_marketing_ops, as
+	// on the create (403 without it, 503 when the role cannot be checked).
+	// Credentials resolve as for a create. 503 when Meta's answer is not usable.
+	// POST only because the targeting is a nested body: a pure read, nothing is
+	// persisted and nothing is written to Meta.
 	EstimateMetaAdsAudience(context.Context, *EstimateMetaAdsAudiencePayload) (res *MetaAdsAudienceEstimate, err error)
 	// Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn
 	// create for this project uses (#1067), with LinkedIn POST /rest/leadForms

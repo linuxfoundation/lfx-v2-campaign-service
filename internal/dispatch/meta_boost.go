@@ -35,7 +35,7 @@ func checkMetaBoost(cfg metaConfig) (bool, error) {
 	in := meta.CampaignInput{
 		Format: cfg.Format, BoostPost: cfg.BoostPost, Variants: cfg.Variants, Objective: cfg.Objective,
 		LeadFormID: cfg.LeadFormID, CallToAction: cfg.CallToAction, ConversionEvent: cfg.ConversionEvent,
-		PixelID: cfg.PixelID, BidCap: plan.amount,
+		CustomConversionID: cfg.CustomConversionID, PixelID: cfg.PixelID, BidCap: plan.amount,
 	}
 	if cfg.AdvantageCreative {
 		in.CreativeEnrollment = meta.EnrollOptIn
