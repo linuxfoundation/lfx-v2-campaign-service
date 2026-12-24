@@ -126,18 +126,40 @@ func TestListMetaCustomConversions_UnsupportedPlatform(t *testing.T) {
 	}
 }
 
-// The read runs under its own budget, and a nil result with no error is an error.
-func TestReadMetaCustomConversions_TimeoutAndNilResult(t *testing.T) {
-	d := &mockMetaCustomConversionDispatcher{res: &model.MetaCustomConversions{AccountID: "act_1", CustomConversions: []model.MetaCustomConversion{}}}
+// The read runs under its own budget, and only a read that reached Meta is recorded as an upstream
+// call.
+func TestReadMetaCustomConversions_BudgetAndMetric(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		d    *mockMetaCustomConversionDispatcher
+		want int
+	}{
+		{"read", &mockMetaCustomConversionDispatcher{res: &model.MetaCustomConversions{CustomConversions: []model.MetaCustomConversion{}}}, 1},
+		{"upstream failure", &mockMetaCustomConversionDispatcher{err: errors.New("meta: 500")}, 1},
+		{"no connection", &mockMetaCustomConversionDispatcher{err: domain.ErrNotFound, notCalled: true}, 0},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			rec := &recordingMetrics{}
+			o := NewOrchestrator(&fakeCampaignRepo{}, newFakeJobRepo(), map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: tc.d})
+			o.SetMetrics(rec)
+			before := time.Now()
+			if _, err := o.ReadMetaCustomConversions(context.Background(), "cncf", model.ProviderMetaAds); !errors.Is(err, tc.d.err) {
+				t.Errorf("err = %v, want %v", err, tc.d.err)
+			}
+			if lo, hi := before.Add(metaCustomConversionsCallTimeout), time.Now().Add(metaCustomConversionsCallTimeout); tc.d.deadline.Before(lo) || tc.d.deadline.After(hi) {
+				t.Errorf("deadline %v not within [%v, %v]", tc.d.deadline, lo, hi)
+			}
+			if got := len(rec.upstreamCalls()); got != tc.want {
+				t.Errorf("%d upstream calls recorded, want %d", got, tc.want)
+			}
+		})
+	}
+}
+
+// A nil slice with no error is an error.
+func TestReadMetaCustomConversions_NilResult(t *testing.T) {
+	d := &mockMetaCustomConversionDispatcher{res: &model.MetaCustomConversions{AccountID: "act_1"}}
 	o := &Orchestrator{dispatchers: map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: d}}
-	before := time.Now()
-	if _, err := o.ReadMetaCustomConversions(context.Background(), "cncf", model.ProviderMetaAds); err != nil {
-		t.Fatalf("ReadMetaCustomConversions: %v", err)
-	}
-	if lo, hi := before.Add(metaCustomConversionsCallTimeout), time.Now().Add(metaCustomConversionsCallTimeout); d.deadline.Before(lo) || d.deadline.After(hi) {
-		t.Fatalf("deadline %v not within [%v, %v]", d.deadline, lo, hi)
-	}
-	d.res = &model.MetaCustomConversions{AccountID: "act_1"}
 	if _, err := o.ReadMetaCustomConversions(context.Background(), "cncf", model.ProviderMetaAds); err == nil {
 		t.Fatal("a nil CustomConversions slice with no error must fail the read")
 	}
