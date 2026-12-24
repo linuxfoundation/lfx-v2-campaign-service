@@ -133,7 +133,7 @@ matching Heimdall rule is rejected. The RuleSet's `project-api` rule covers ever
 routed project-nested family except `google-ads/conversion-actions`,
 `google-ads/audiences`, `google-ads/user-lists`, `google-ads/shared-negative-keyword-lists`,
 `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`, `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`,
-`linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `linkedin-ads/campaign-groups`, `meta-ads/custom-audiences`, `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/instagram-accounts`, `meta-ads/custom-conversions`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, which its
+`linkedin-ads/audiences`, `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `linkedin-ads/campaign-groups`, `meta-ads/custom-audiences`, `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/instagram-accounts`, `meta-ads/custom-conversions`, `meta-ads/pages`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, which its
 `marketing-ops-api` rule covers, and `reddit-ads/retargeting-audiences`, `linkedin-ads/lead-form-drafts` and `linkedin-ads/conversion-rules`, which its
 `marketing-ops-write-api` rule covers (#947, #1067, #1073) (`linkedin-ads/targeting-entities`, #585, and
 `linkedin-ads/audience-forecast`, #985, share the
@@ -170,7 +170,7 @@ project; `TestGoogleAudiencesIsAMarketingOpsRead`, `TestUserListsIsAMarketingOps
 `TestMetaCustomAudiencesIsAMarketingOpsRead` pins `meta-ads/custom-audiences` (#550)
 (`TestMetaTargetingSearchIsACampaignManagerRead` pins its sibling `meta-ads/targeting-search` to
 `project-api`, and `TestMetaAudienceEstimateIsACampaignManagerRead` does so for
-`meta-ads/audience-estimate` (#1128); the route regex carries them as `meta-ads/(custom-audiences|targeting-search|audience-estimate|lead-forms|pixels|instagram-accounts|custom-conversions|publisher-block-lists|spending-limit)`;
+`meta-ads/audience-estimate` (#1128); the route regex carries them as `meta-ads/(custom-audiences|targeting-search|audience-estimate|lead-forms|pixels|instagram-accounts|custom-conversions|pages|publisher-block-lists|spending-limit)`;
 `TestRedditTargetingSearchIsACampaignManagerRead` pins `reddit-ads/targeting-search` (#870) to
 `project-api` the same way, carried as `reddit-ads/(keywords|custom-audiences|pixels|targeting-search)`),
 `TestMetaLeadFormsIsAMarketingOpsRead` pins `meta-ads/lead-forms` (#550),
@@ -179,6 +179,7 @@ project; `TestGoogleAudiencesIsAMarketingOpsRead`, `TestUserListsIsAMarketingOps
 `TestMetaPixelsIsAMarketingOpsRead` pins `meta-ads/pixels` (#834),
 `TestMetaInstagramAccountsIsAMarketingOpsRead` pins `meta-ads/instagram-accounts` (#1130),
 `TestMetaCustomConversionsIsAMarketingOpsRead` pins `meta-ads/custom-conversions` (#1138),
+`TestMetaPagesIsAMarketingOpsRead` pins `meta-ads/pages` (#1148),
 `TestTwitterCustomAudiencesIsAMarketingOpsRead` pins `twitter-ads/custom-audiences` (#564),
 `TestMicrosoftRemarketingListsIsAMarketingOpsRead` pins `microsoft-ads/remarketing-lists` (#563;
 the route regex's `microsoft-ads/(keywords|audience|campaign-ref|remarketing-lists|conversion-goals)`

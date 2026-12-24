@@ -538,6 +538,13 @@ func (d upstreamCapableDispatcher) ListMetaCustomConversions(context.Context, st
 	return &model.MetaCustomConversions{CustomConversions: []model.MetaCustomConversion{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListMetaPages(context.Context, string, model.Provider) (*model.MetaPages, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaPages{Pages: []model.MetaPage{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, string, model.Provider) (*model.RedditCustomAudiences, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1280,6 +1287,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListMetaCustomConversions,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaCustomConversions(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta pages",
+			op:   opListMetaPages,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaPages(ctx, "p1", platform)
 				return err
 			},
 		},

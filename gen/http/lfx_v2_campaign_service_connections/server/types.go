@@ -1133,6 +1133,24 @@ type ListMetaCustomConversionsResponseBody struct {
 	CustomConversionCount int `form:"custom_conversion_count" json:"custom_conversion_count" xml:"custom_conversion_count"`
 }
 
+// ListMetaPagesResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body.
+type ListMetaPagesResponseBody struct {
+	// The Meta ad account the Pages were read for: the account a Meta create for
+	// this project uses
+	AccountID string `form:"account_id" json:"account_id" xml:"account_id"`
+	// The Page of the Meta connection this project uses. Absent when the
+	// connection has none. When no row is `connected`, Meta did not list this Page
+	// for the ad account.
+	PageID *string `form:"page_id,omitempty" json:"page_id,omitempty" xml:"page_id,omitempty"`
+	// Every Page Meta lists for the ad account, sorted by name (ignoring case),
+	// then id
+	Pages []*MetaPageResponseBody `form:"pages" json:"pages" xml:"pages"`
+	// How many Pages are in `pages`
+	PageCount int `form:"page_count" json:"page_count" xml:"page_count"`
+}
+
 // GetMetaAccountSpendingLimitResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body.
@@ -5568,6 +5586,66 @@ type ListMetaCustomConversionsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ListMetaPagesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "BadRequest" error.
+type ListMetaPagesBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPagesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ListMetaPagesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPagesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ListMetaPagesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPagesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "NotFound" error.
+type ListMetaPagesNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPagesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ListMetaPagesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ListMetaPagesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ListMetaPagesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetMetaAccountSpendingLimitBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body for the
@@ -9123,6 +9201,20 @@ type MetaCustomConversionResponseBody struct {
 	IsUnavailable *bool `form:"is_unavailable,omitempty" json:"is_unavailable,omitempty" xml:"is_unavailable,omitempty"`
 }
 
+// MetaPageResponseBody is used to define fields on response body types.
+type MetaPageResponseBody struct {
+	// The Facebook Page id
+	ID string `form:"id" json:"id" xml:"id"`
+	// The Page's name. Not an identifier; empty when Meta sent none.
+	Name string `form:"name" json:"name" xml:"name"`
+	// Whether the Page is published. Absent when Meta did not report it, which
+	// means unknown, not false.
+	IsPublished *bool `form:"is_published,omitempty" json:"is_published,omitempty" xml:"is_published,omitempty"`
+	// True when this is the Page of the Meta connection this project uses
+	// (`page_id`)
+	Connected bool `form:"connected" json:"connected" xml:"connected"`
+}
+
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
 // body types.
 type RedditAdsCustomAudienceResponseBody struct {
@@ -11584,6 +11676,30 @@ func NewListMetaCustomConversionsResponseBody(res *lfxv2campaignserviceconnectio
 		}
 	} else {
 		body.CustomConversions = []*MetaCustomConversionResponseBody{}
+	}
+	return body
+}
+
+// NewListMetaPagesResponseBody builds the HTTP response body from the result
+// of the "list-meta-pages" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPagesResponseBody(res *lfxv2campaignserviceconnections.MetaPages) *ListMetaPagesResponseBody {
+	body := &ListMetaPagesResponseBody{
+		AccountID: res.AccountID,
+		PageID:    res.PageID,
+		PageCount: res.PageCount,
+	}
+	if res.Pages != nil {
+		body.Pages = make([]*MetaPageResponseBody, len(res.Pages))
+		for i, val := range res.Pages {
+			if val == nil {
+				body.Pages[i] = nil
+				continue
+			}
+			body.Pages[i] = marshalLfxv2campaignserviceconnectionsMetaPageToMetaPageResponseBody(val)
+		}
+	} else {
+		body.Pages = []*MetaPageResponseBody{}
 	}
 	return body
 }
@@ -16728,6 +16844,72 @@ func NewListMetaCustomConversionsUnauthorizedResponseBody(res *lfxv2campaignserv
 	return body
 }
 
+// NewListMetaPagesBadRequestResponseBody builds the HTTP response body from
+// the result of the "list-meta-pages" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPagesBadRequestResponseBody(res *lfxv2campaignserviceconnections.BadRequestError) *ListMetaPagesBadRequestResponseBody {
+	body := &ListMetaPagesBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPagesServiceUnavailableResponseBody builds the HTTP response body
+// from the result of the "list-meta-pages" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPagesServiceUnavailableResponseBody(res *lfxv2campaignserviceconnections.ConnServiceUnavailableError) *ListMetaPagesServiceUnavailableResponseBody {
+	body := &ListMetaPagesServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPagesInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "list-meta-pages" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPagesInternalServerErrorResponseBody(res *lfxv2campaignserviceconnections.InternalServerError) *ListMetaPagesInternalServerErrorResponseBody {
+	body := &ListMetaPagesInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPagesNotFoundResponseBody builds the HTTP response body from the
+// result of the "list-meta-pages" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPagesNotFoundResponseBody(res *lfxv2campaignserviceconnections.NotFoundError) *ListMetaPagesNotFoundResponseBody {
+	body := &ListMetaPagesNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPagesPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "list-meta-pages" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPagesPayloadTooLargeResponseBody(res *lfxv2campaignserviceconnections.PayloadTooLargeError) *ListMetaPagesPayloadTooLargeResponseBody {
+	body := &ListMetaPagesPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewListMetaPagesUnauthorizedResponseBody builds the HTTP response body from
+// the result of the "list-meta-pages" endpoint of the
+// "lfx-v2-campaign-service-connections" service.
+func NewListMetaPagesUnauthorizedResponseBody(res *lfxv2campaignserviceconnections.UnauthorizedError) *ListMetaPagesUnauthorizedResponseBody {
+	body := &ListMetaPagesUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetMetaAccountSpendingLimitBadRequestResponseBody builds the HTTP
 // response body from the result of the "get-meta-account-spending-limit"
 // endpoint of the "lfx-v2-campaign-service-connections" service.
@@ -20739,6 +20921,16 @@ func NewListMetaInstagramAccountsPayload(projectID string, bearerToken *string) 
 // endpoint payload.
 func NewListMetaCustomConversionsPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload {
 	v := &lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewListMetaPagesPayload builds a lfx-v2-campaign-service-connections service
+// list-meta-pages endpoint payload.
+func NewListMetaPagesPayload(projectID string, bearerToken *string) *lfxv2campaignserviceconnections.ListMetaPagesPayload {
+	v := &lfxv2campaignserviceconnections.ListMetaPagesPayload{}
 	v.ProjectID = projectID
 	v.BearerToken = bearerToken
 

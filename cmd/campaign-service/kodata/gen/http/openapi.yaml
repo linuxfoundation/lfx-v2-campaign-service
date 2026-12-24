@@ -18739,6 +18739,78 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/pages:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: list-meta-pages lfx-v2-campaign-service-connections
+            description: 'List the Facebook Pages the Meta ad account a Meta create for this project uses can advertise with, live from the ad account''s promote_pages edge (id, name, is_published) (#1148). Credentials resolve as for a create. `connected` marks the Page of the connection this project uses, which `page_id` also returns, so a connected Page that Meta did not list is visible. An unpublished Page is listed with its state; Meta''s reference does not say whether the edge includes unpublished Pages. The edge is taken from Meta''s reference and is not verified against a live account. Sorted by name ignoring case, then id. The read walks at most 500 Pages; more fails it with 503 rather than truncating, and that 503 does not clear on retry. The Meta ad account is shared by every foundation, so the response lists EVERY foundation''s Pages; like list-meta-custom-audiences it is gated on global_marketing_ops of {project_id}, not campaign_manager. Page access tokens are never requested or returned. A pure read: nothing is persisted.'
+            operationId: lfx-v2-campaign-service-connections#list-meta-pages
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaPages'
+                        required:
+                            - account_id
+                            - pages
+                            - page_count
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/meta-ads/pixels:
         get:
             tags:
@@ -39386,6 +39458,83 @@ definitions:
             status: LEARNING
         required:
             - status
+    MetaPage:
+        title: MetaPage
+        type: object
+        properties:
+            connected:
+                type: boolean
+                description: True when this is the Page of the Meta connection this project uses (`page_id`)
+                example: true
+            id:
+                type: string
+                description: The Facebook Page id
+                example: "104000000000002"
+            is_published:
+                type: boolean
+                description: Whether the Page is published. Absent when Meta did not report it, which means unknown, not false.
+                example: true
+            name:
+                type: string
+                description: The Page's name. Not an identifier; empty when Meta sent none.
+                example: The Linux Foundation
+        example:
+            connected: true
+            id: "104000000000002"
+            is_published: true
+            name: The Linux Foundation
+        required:
+            - id
+            - name
+            - connected
+    MetaPages:
+        title: MetaPages
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The Meta ad account the Pages were read for: the account a Meta create for this project uses'
+                example: act_193556282970417
+            page_count:
+                type: integer
+                description: How many Pages are in `pages`
+                example: 2
+                format: int64
+            page_id:
+                type: string
+                description: The Page of the Meta connection this project uses. Absent when the connection has none. When no row is `connected`, Meta did not list this Page for the ad account.
+                example: "104000000000002"
+            pages:
+                type: array
+                items:
+                    $ref: '#/definitions/MetaPage'
+                description: Every Page Meta lists for the ad account, sorted by name (ignoring case), then id
+                example:
+                    - connected: false
+                      id: "104000000000001"
+                      is_published: true
+                      name: Cloud Native Computing Foundation
+                    - connected: true
+                      id: "104000000000002"
+                      is_published: true
+                      name: The Linux Foundation
+        example:
+            account_id: act_193556282970417
+            page_count: 2
+            page_id: "104000000000002"
+            pages:
+                - connected: false
+                  id: "104000000000001"
+                  is_published: true
+                  name: Cloud Native Computing Foundation
+                - connected: true
+                  id: "104000000000002"
+                  is_published: true
+                  name: The Linux Foundation
+        required:
+            - account_id
+            - pages
+            - page_count
     MetaPixel:
         title: MetaPixel
         type: object

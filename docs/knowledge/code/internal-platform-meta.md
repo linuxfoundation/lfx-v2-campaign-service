@@ -1259,6 +1259,28 @@ service sorts by name, then id. The route is on the gateway's `marketing-ops-api
 (`global_marketing_ops`), because the LF Meta ad account is shared by every foundation. No flag. The edge
 and its fields come from Meta's reference and are not verified live.
 
+## Page listing (`promote_pages.go`, #1148)
+
+`Client.ListPromotePages` backs `GET /projects/{project_id}/meta-ads/pages` (`list-meta-pages`), the
+Pages the ad account can advertise with: `GET /act_<id>/promote_pages?fields=id,name,is_published&limit=100`,
+walked like the pixel listing above (all or nothing, at most 5 pages and 500 rows,
+`ErrPromotePageListTooLarge` past that). Each row must carry a numeric id and appear once; a missing
+name is empty, and a missing `is_published` stays unknown rather than false. An unpublished Page is
+listed with its state. A Page node also has an `access_token` field: it is never requested, decoded,
+logged or returned, and a test pins the exact field list.
+
+`MetaDispatcher` resolves with `creds.resolve`, so the ad account is the one a create runs on, and
+returns the connection's trimmed `page_id` beside the rows; the row with that id is `connected`. No
+connected row means Meta did not list the connection's Page, and a connection without a `page_id` is
+not an error here. The service sorts by name, then id. The route is on the gateway's
+`marketing-ops-api` rule (`global_marketing_ops`), because the LF Meta ad account is shared by every
+foundation. No flag.
+
+Taken from Meta's reference (`ad-account/promote_pages` and the Page node) and not verified live. The
+edge's reference documents no parameters, page size or limit, and does not say whether unpublished
+Pages are included. It names the permissions `pages_show_list` and `pages_manage_ads`; whether the
+connection's token holds them is not checked.
+
 ## Custom audience listing (`custom_audiences.go`, #550)
 
 `Client.ListCustomAudiences` backs `GET /projects/{project_id}/meta-ads/custom-audiences`
