@@ -24,6 +24,11 @@ func TestRequestHeaderLimit(t *testing.T) {
 		w.WriteHeader(http.StatusNoContent)
 	}))
 
+	// The refusal cases below scale with the constant, so pin the budget itself here.
+	if srv.MaxHeaderBytes != 64<<10 {
+		t.Errorf("MaxHeaderBytes = %d, want 64 KiB", srv.MaxHeaderBytes)
+	}
+
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatalf("listen: %v", err)

@@ -277,6 +277,7 @@ const UploadAdmissionWait = 250 * time.Millisecond
 // Sized from the largest legitimate request: a login token of a few KiB plus the longest query
 // string the API bounds, the HubSpot email search's `match` (8 values of 120 characters, about
 // 11.5 KiB when every character is a percent-encoded emoji). 64 KiB leaves several times that.
+// The values the API does not bound (event_slug, the `q` searches) are far shorter in real use.
 // net/http adds 4 KiB of slack of its own and answers 431 above it.
 const MaxRequestHeaderBytes = 64 << 10 // 64 KiB
 
