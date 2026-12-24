@@ -303,3 +303,27 @@ func moneyRulesSkippedItem(currency, skipped string, rows []model.AccountMonitor
 	}
 	return model.AccountMonitorActionItem{Priority: model.MonitorPriorityLow, Issue: issue, Action: action}, true
 }
+
+// dailyActiveDays is how many days of window (both ends inclusive, as Google's segments.date
+// BETWEEN and Microsoft's report range) the campaign was running: the window clipped to
+// m.StartDate and m.EndDate, each only when set and parseable. Shared by the two daily-budget
+// engines, Google's and Microsoft's (#789, #1122). 0 when the clipped span is empty, and 0 when
+// the campaign started on the window's last day or the day before it. The window's days are UTC
+// and the campaign's are its own (Google's account zone, Microsoft's campaign zone), so the
+// window's last UTC day can be a day the campaign has not reached (every evening in the
+// Americas): a campaign that started on either of those days may have run less than one full
+// day, and reads unknown rather than underspending. It reads paced from its second full day on.
+func dailyActiveDays(m model.AccountCampaignMetrics, window model.MonitorWindow) int {
+	from, to := window.Start, window.End
+	start := parseMonitorDate(m.StartDate)
+	if !start.IsZero() && start.After(from) {
+		from = start
+	}
+	if end := parseMonitorDate(m.EndDate); !end.IsZero() && end.Before(to) {
+		to = end
+	}
+	if from.After(to) || (!start.IsZero() && !start.Before(window.End.AddDate(0, 0, -1))) {
+		return 0
+	}
+	return int(to.Sub(from).Hours()/24) + 1
+}

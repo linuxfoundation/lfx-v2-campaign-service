@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"math"
 	"strings"
+	"time"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 )
@@ -65,10 +66,22 @@ const (
 // items for a Microsoft Advertising account.
 //
 // Pacing follows Google's daily model exactly (EvaluateGoogleMonitor): expected spend is
-// BudgetDay * days and pacingPct = round(spend / expected * 100), placed on the shared ladder.
-// That is the right model rather than Meta/LinkedIn/Reddit's flight-prorated one because
-// Microsoft v13 campaigns carry DAILY budgets only — TotalBudget is always 0 and there are no
-// flight dates to prorate against.
+// BudgetDay times the days of the window the campaign was running, and pacingPct =
+// round(spend / expected * 100), placed on the shared ladder. That is the right model rather than
+// Meta/LinkedIn/Reddit's flight-prorated one because Microsoft v13 campaigns carry DAILY budgets
+// only (TotalBudget is always 0).
+//
+// days and now give the window, model.NewMonitorWindow(now, days): the caller passes the saved
+// report's last day as now, so the rules pace the days the report covered. The window is clipped
+// to the row's StartDate and EndDate when the read reported them (#1122, read from the
+// campaign's ad groups), and is the whole window when it did not. A campaign that ran less than
+// one full day of the window (it started on its last day or the day before, after it, or ended
+// before it) reads unknown (dailyActiveDays).
+//
+// A manually Paused campaign is not evaluated at all (#1122, as Google's #789): its pacing reads
+// unknown and it raises no action item. LFX creates campaigns paused on purpose. BudgetPaused and
+// BudgetAndManualPaused are not manual pauses alone: Microsoft stopped them for budget, and they
+// keep their HIGH finding.
 //
 // A row is reported with unknown pacing (unknownPacingRow) when:
 //   - FetchFailed: the dispatcher had no trustworthy metrics/budget for it. Returned via
@@ -77,13 +90,14 @@ const (
 //     several campaigns, so this campaign's own share is unknowable. BudgetDay is 0 there by
 //     construction, not a placeholder, so the placeholder-budget rule must not fire either.
 //     The budget-independent rules still run.
-//   - expected <= 0: no budget (or no window) to pace against. The budget-independent rules
+//   - expected <= 0: no budget, or no full day of the window, to pace against. The budget-independent rules
 //     still run, and so does the placeholder-budget rule — a 0 budget on an active,
 //     non-shared campaign IS the placeholder finding, at HIGH.
 //
 // currency is the ad account's ISO 4217 code as the read reported it, or "". It sizes the
 // placeholder-budget and high-CPC rules in the account's own currency; see monitorUnitsPerUSD.
-func EvaluateMicrosoftMonitor(rows []model.AccountCampaignMetrics, days int, currency string) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
+func EvaluateMicrosoftMonitor(rows []model.AccountCampaignMetrics, days int, now time.Time, currency string) ([]model.AccountMonitorRow, []model.AccountMonitorActionItem) {
+	window := model.NewMonitorWindow(now, days)
 	out := make([]model.AccountMonitorRow, 0, len(rows))
 	items := make([]model.AccountMonitorActionItem, 0)
 
@@ -93,7 +107,12 @@ func EvaluateMicrosoftMonitor(rows []model.AccountCampaignMetrics, days int, cur
 			continue
 		}
 
-		expectedSpend := m.BudgetDay * float64(days)
+		if strings.EqualFold(m.Status, msStatusPaused) {
+			out = append(out, unknownPacingRow(m))
+			continue
+		}
+		activeDays := dailyActiveDays(m, window)
+		expectedSpend := m.BudgetDay * float64(activeDays)
 		if m.PacingUnknown || expectedSpend <= 0 {
 			row := unknownPacingRow(m)
 			out = append(out, row)
@@ -101,7 +120,7 @@ func EvaluateMicrosoftMonitor(rows []model.AccountCampaignMetrics, days int, cur
 			// make a plain zero-budget row indistinguishable from a shared-budget one and silence
 			// the placeholder rule exactly where it should fire. m.PacingUnknown is still the
 			// dispatcher's own shared-budget signal here.
-			items = append(items, microsoftActionItems(m, 0, row.PacingLabel, days, currency)...)
+			items = append(items, microsoftActionItems(m, 0, row.PacingLabel, activeDays, currency)...)
 			continue
 		}
 
@@ -109,20 +128,36 @@ func EvaluateMicrosoftMonitor(rows []model.AccountCampaignMetrics, days int, cur
 		label := pacingLabelFor(pacingPct)
 		row := model.AccountMonitorRow{Metrics: m, PacingPct: pacingPct, PacingLabel: label}
 		out = append(out, row)
-		items = append(items, microsoftActionItems(m, pacingPct, label, days, currency)...)
+		items = append(items, microsoftActionItems(m, pacingPct, label, activeDays, currency)...)
 	}
 
-	if it, ok := moneyRulesSkippedItem(currency, moneyRulesSkippedGoogleMicrosoft, out); ok {
+	// Over the rows the money rules looked at: a Paused campaign is not evaluated, so it must not
+	// raise the "checks were skipped" notice either.
+	if it, ok := moneyRulesSkippedItem(currency, moneyRulesSkippedGoogleMicrosoft, microsoftEvaluatedRows(out)); ok {
 		items = append(items, it)
 	}
 	sortByPriority(items)
 	return out, items
 }
 
+// microsoftEvaluatedRows is rows without the Paused campaigns, which EvaluateMicrosoftMonitor
+// skips.
+func microsoftEvaluatedRows(rows []model.AccountMonitorRow) []model.AccountMonitorRow {
+	out := make([]model.AccountMonitorRow, 0, len(rows))
+	for _, r := range rows {
+		if !strings.EqualFold(r.Metrics.Status, msStatusPaused) {
+			out = append(out, r)
+		}
+	}
+	return out
+}
+
 // microsoftActionItems evaluates every rule independently for one row. m must be the row as the
 // dispatcher sent it, so m.PacingUnknown means "shared budget" and nothing else. label is a real
 // pacing verdict only on the paced path; on the unknown path the caller passes the placeholder
-// normal label, so the three pacing rules cannot fire.
+// normal label, so the three pacing rules cannot fire. days is the days the campaign was paced
+// over (dailyActiveDays), for the expected-spend figures. It is never called for a Paused campaign
+// (#1122).
 func microsoftActionItems(m model.AccountCampaignMetrics, pacingPct float64, label model.MonitorPacingLabel, days int, currency string) []model.AccountMonitorActionItem {
 	var items []model.AccountMonitorActionItem
 	status := strings.ToLower(m.Status)
@@ -163,11 +198,6 @@ func microsoftActionItems(m model.AccountCampaignMetrics, pacingPct float64, lab
 	}
 
 	// MED
-	if status == msStatusPaused {
-		add(model.MonitorPriorityMed,
-			fmt.Sprintf("Campaign is paused — spent %s before pause", accountMoney(m.Spend)),
-			"Check if this was intentionally paused or if the event is still upcoming and needs reactivation")
-	}
 	if label == model.MonitorPacingUnderspending && active {
 		add(model.MonitorPriorityMed,
 			fmt.Sprintf("Only spending %.0f%% of a daily budget of %s — %s spent vs %s expected",

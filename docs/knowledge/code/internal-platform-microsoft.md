@@ -1102,6 +1102,15 @@ orchestrator saves the state between requests instead (see
   Incomplete Data" is reported as `Partial` rather than refused, unlike the per-campaign read,
   because the monitor's window always includes today.
 
+`monitor_flight.go`'s `ReadCampaignFlights` (#1122) gives the monitor each campaign's flight:
+the v13 Campaign has none, so it reads the campaign's ad groups (`AdGroups/QueryByCampaignId`,
+one read per campaign, at most 4 at a time, within 4 s or a quarter of the caller's remaining
+deadline). Start is the earliest ad group `StartDate`, end the latest `EndDate`; either is empty
+when any ad group lacks a usable one. Fail-soft: a failed read leaves that campaign out of the
+answer, and one summary warning says how many of the requested campaigns were read. The
+dispatcher's `FillAccountCampaignFlights` calls it, through the orchestrator, only on the rows a
+response returns and only once a report has finished. Unverified against a live account.
+
 `account_currency.go`'s `AccountCurrency` reads the account's currency for the monitor's
 `currency` field — the campaign list and the report carry none — with ONE Customer Management
 `Account/Query` (`GetAccount`, `doCustomerRequest`, idempotent). The body must pass

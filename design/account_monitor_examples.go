@@ -16,7 +16,7 @@ import (
 //
 // AccountMonitor is ONE result type shared by six platforms whose rows differ: Google alone sets
 // campaign_url, only Google and Microsoft can be search campaigns, Google and Microsoft report no
-// flight dates or lifetime budget, Meta/Reddit/X measure no conversions, each platform has its
+// lifetime budget, Meta/Reddit/X measure no conversions, each platform has its
 // own status literals and pacing formula, only the report-backed platforms (Microsoft, X) set
 // metrics_as_of / metrics_window_* / metrics_pending. No
 // single example is a response all six handlers could return, so AccountMonitor and AccountMonitorCampaign carry none (Meta
@@ -252,8 +252,9 @@ func redditAccountMonitorExample() map[string]any {
 	}}, false, accountMonitorExampleCurrency)
 }
 
-// Microsoft Ads: report-backed; daily budgets only, no flight dates, paced as budget_day*days:
-// 720/(60*30) = 40% (underspending), 1000/(40*30) = 83% (normal).
+// Microsoft Ads: report-backed; daily budgets only. These rows carry no flight dates (#1122: the
+// dates come from the ad groups, and are empty when that read fails), so they pace the whole
+// window, budget_day*days: 720/(60*30) = 40% (underspending), 1000/(40*30) = 83% (normal).
 func microsoftAccountMonitorExample() map[string]any {
 	return accountMonitorExample("187654321", []map[string]any{
 		{

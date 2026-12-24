@@ -62,6 +62,10 @@ var (
 	// monitor's live campaign list (microsoft.Client.ListAccountCampaigns), a query by account
 	// id. The create endpoint is POST .../Campaigns, which this rule does not match.
 	ruleMicrosoftCampaignQuery = postRule{"microsoft campaign query by account", suffixRule("/campaignmanagement/v13/campaigns/querybyaccountid")}
+	// AdGroups/QueryByCampaignId is the account monitor's flight read (#1122,
+	// microsoft.Client.ReadCampaignFlights): one campaign's ad groups, by campaign id. The ad group
+	// create is POST .../AdGroups, which this rule does not match.
+	ruleMicrosoftAdGroupQuery = postRule{"microsoft ad group query by campaign", suffixRule("/campaignmanagement/v13/adgroups/querybycampaignid")}
 	// CustomerManagement Account/Query is the account monitor's currency read
 	// (microsoft.Client.AccountCurrency): one account looked up by id.
 	ruleMicrosoftAccountQuery = postRule{"microsoft account query", suffixRule("/customermanagement/v13/account/query")}
@@ -98,9 +102,10 @@ var postAllowlist = map[readMode]map[model.Provider][]postRule{
 		model.ProviderMicrosoftAds: {ruleTokenExchange, ruleMicrosoftReportSubmit, ruleMicrosoftReportPoll},
 	},
 	readAccountMonitor: {
-		// Microsoft's monitor lists campaigns, reads the currency and builds a Reporting report.
+		// Microsoft's monitor lists campaigns, reads the currency and each campaign's ad group
+		// flight, and builds a Reporting report.
 		model.ProviderMicrosoftAds: {ruleTokenExchange, ruleMicrosoftReportSubmit, ruleMicrosoftReportPoll,
-			ruleMicrosoftCampaignQuery, ruleMicrosoftAccountQuery},
+			ruleMicrosoftCampaignQuery, ruleMicrosoftAccountQuery, ruleMicrosoftAdGroupQuery},
 		// X's lists campaigns by GET and builds stats jobs.
 		model.ProviderTwitterAds: {ruleTwitterStatsJob},
 	},

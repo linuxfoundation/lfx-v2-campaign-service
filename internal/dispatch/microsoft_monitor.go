@@ -7,6 +7,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"strings"
 
@@ -31,6 +32,7 @@ import (
 var (
 	_ service.AccountReportReader   = (*MicrosoftDispatcher)(nil)
 	_ service.AccountCurrencyReader = (*MicrosoftDispatcher)(nil)
+	_ service.AccountFlightReader   = (*MicrosoftDispatcher)(nil)
 )
 
 // microsoftMonitorEnabled gates the report-backed monitor on the same flag as ReadMetrics, for
@@ -120,6 +122,38 @@ func (d *MicrosoftDispatcher) ListAccountCampaigns(ctx context.Context, projectI
 		out = append(out, row)
 	}
 	return out, nil
+}
+
+// FillAccountCampaignFlights implements service.AccountFlightReader: it sets StartDate/EndDate
+// (#1122) on the rows whose pacing can use them, from one ad group read per campaign
+// (microsoft.Client.ReadCampaignFlights). The orchestrator calls it on the rows the response
+// returns, once a finished report exists. Rows that never pace are not read, to keep the read
+// cheap: a manually Paused campaign (EvaluateMicrosoftMonitor does not evaluate it), a
+// shared-budget one (PacingUnknown) and one with no trusted metrics or budget (FetchFailed).
+// Their dates stay empty, as does any row whose read failed: fail-soft, the rules then pace the
+// whole window, as before #789. Same trust boundary as every method here.
+func (d *MicrosoftDispatcher) FillAccountCampaignFlights(ctx context.Context, projectID string, platform model.Provider, accountID string, rows []model.AccountCampaignMetrics) {
+	ids := make([]string, 0, len(rows))
+	for _, r := range rows {
+		if r.FetchFailed || r.PacingUnknown || strings.EqualFold(r.Status, "Paused") {
+			continue
+		}
+		ids = append(ids, r.PlatformCampaignID)
+	}
+	if len(ids) == 0 {
+		return
+	}
+	client, err := d.resolveMicrosoftMonitorClient(ctx, projectID, platform, accountID)
+	if err != nil {
+		slog.WarnContext(ctx, "microsoft-ads monitor: flight read skipped; dates left absent", "error", err)
+		return
+	}
+	flights := client.ReadCampaignFlights(ctx, ids)
+	for i := range rows {
+		if f, ok := flights[rows[i].PlatformCampaignID]; ok {
+			rows[i].StartDate, rows[i].EndDate = f.StartDate, f.EndDate
+		}
+	}
 }
 
 // ReadAccountCurrency implements service.AccountCurrencyReader: the account's currency from one

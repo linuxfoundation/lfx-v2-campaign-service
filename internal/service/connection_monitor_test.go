@@ -445,6 +445,34 @@ func TestMonitorMicrosoftAdsAccount_ReportsMetricsFreshness(t *testing.T) {
 	}
 }
 
+// Microsoft pacing is anchored to the saved report's last day, not the clock (#1122): a campaign
+// that started three days before the report ended paces those 3 days, 30/(10*3) = 100%. Paced
+// against today, the start would fall outside the window and the row would read unknown.
+func TestMonitorMicrosoftAdsAccount_PacesOnTheReportWindow(t *testing.T) {
+	campaigns := []model.AccountCampaignMetrics{
+		{PlatformCampaignID: "1", Name: "a", Status: "Active", BudgetDay: 10, StartDate: "2026-10-03"},
+	}
+	reader := &fakeReportReader{campaigns: campaigns, submitID: "r-next"}
+	store := &fakeReportStore{snap: &model.AccountReportSnapshot{Ready: &model.ReadyAccountReport{
+		AsOf:        time.Date(2026, 10, 5, 14, 30, 0, 0, time.UTC),
+		WindowStart: time.Date(2026, 9, 29, 0, 0, 0, 0, time.UTC),
+		WindowEnd:   time.Date(2026, 10, 5, 0, 0, 0, 0, time.UTC),
+		Rows:        []model.AccountReportRow{{PlatformCampaignID: "1", Spend: 30, Impressions: 1000, Clicks: 30}},
+	}}}
+	got, err := microsoftMonitorService(reader, store).MonitorMicrosoftAdsAccount(context.Background(),
+		&conn.MonitorMicrosoftAdsAccountPayload{ProjectID: "p", AccountID: "123", Days: 7})
+	if err != nil {
+		t.Fatalf("MonitorMicrosoftAdsAccount: %v", err)
+	}
+	if len(got.Campaigns) != 1 {
+		t.Fatalf("got %d campaigns, want 1", len(got.Campaigns))
+	}
+	c := got.Campaigns[0]
+	if c.PacingUnknown || c.PacingPct != 100 {
+		t.Errorf("pacing = %v%% (unknown %v), want 100%% over the report's last 3 days", c.PacingPct, c.PacingUnknown)
+	}
+}
+
 // With nothing finished yet, metrics_as_of is absent, metrics_pending is true, and no row is
 // evaluated: unavailable metrics must not read as a campaign spending nothing.
 func TestMonitorMicrosoftAdsAccount_FirstReadHasNoFindings(t *testing.T) {

@@ -20,8 +20,8 @@ directory.** The six `monitor_*.go` files (`monitor_google.go`,
 endpoints, and a seventh, `monitor_hubspot.go`, backs HubSpot's project-scoped email monitor
 (see the HubSpot section at the end). The first four were ported from the LFX One BFF's own four historically
 divergent rule engines; `monitor_microsoft.go` was written here, on the same shared helpers,
-for Microsoft's report-backed monitor (daily budgets only, so Google's daily pacing model as it
-was before #789, over the whole window;
+for Microsoft's report-backed monitor (daily budgets only, so Google's daily pacing model,
+flight-clipped and paused-skipped as Google's since #1122;
 a shared-budget campaign arrives `PacingUnknown` and is neither paced nor called a
 placeholder budget). `monitor_twitter.go` (`EvaluateTwitterMonitor`) is the second
 written-here engine, for X's report-backed monitor. It paces a DAILY budget first —
@@ -48,10 +48,10 @@ line items' flight dates use. A UTC-clock "today" disagreed with them for part o
 on a US/Pacific account each evening it counted a flight starting the next local day as
 scheduled and raised a false zero-delivery HIGH (`TestEvaluateTwitterMonitor_EveningInAccountTimezone`).
 With no window, pacing and the zero-delivery rule are skipped; the window-free rules still run.
-Microsoft's engine takes no date (daily budget × days, no flights), so it is unaffected.
+Microsoft's engine paces on the report's last day (see below), so it is unaffected.
 
 `EvaluateGoogleMonitor(rows, days, now, currency)` paces a daily budget over the days of
-`model.NewMonitorWindow(now, days)` the campaign was running (#789, `googleActiveDays`): the
+`model.NewMonitorWindow(now, days)` the campaign was running (#789, `dailyActiveDays` in `monitor_shared.go`): the
 window clipped to the row's `StartDate` and `EndDate` when set, the whole window when not.
 A campaign that started on the window's last (UTC) day or the day before, started after the
 window, or ended before it reads `unknownPacingRow`: the day before counts because the account's
@@ -59,6 +59,12 @@ own day can lag UTC's. Every PAUSED campaign reads unknown too and raises no act
 LFX creates campaigns paused on purpose. The caller passes the read's own window end as `now`,
 so the rules pace the days the read covered. The underspending item's expected
 figure uses the same clipped days.
+
+`EvaluateMicrosoftMonitor(rows, days, now, currency)` applies the same rules (#1122), through the
+same `dailyActiveDays`. The caller passes the saved report's `MetricsWindowEnd` as `now`. Only the
+manual `Paused` status is skipped; `BudgetPaused` and `BudgetAndManualPaused` keep their HIGH
+budget-exhausted item. The rows' dates come from the campaign's ad groups
+(`microsoft.Client.ReadCampaignFlights`).
 
 They were originally kept unmerged, bug for bug, so an OLD-vs-NEW differential
 diff against the still-live BFF stayed a meaningful faithfulness check. That

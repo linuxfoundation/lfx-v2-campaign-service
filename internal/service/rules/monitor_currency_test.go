@@ -25,7 +25,7 @@ func TestMonitorMoneyRules_SizedInAccountCurrency(t *testing.T) {
 			return items
 		}},
 		{"microsoft", "Active", func(rows []model.AccountCampaignMetrics, currency string) []model.AccountMonitorActionItem {
-			_, items := EvaluateMicrosoftMonitor(rows, 7, currency)
+			_, items := EvaluateMicrosoftMonitor(rows, 7, msTestNow, currency)
 			return items
 		}},
 	}
@@ -184,7 +184,7 @@ func TestMoneyRulesSkipped_IsVisible(t *testing.T) {
 			return items
 		}},
 		{"microsoft", "Active", func(rows []model.AccountCampaignMetrics, c string) []model.AccountMonitorActionItem {
-			_, items := EvaluateMicrosoftMonitor(rows, 7, c)
+			_, items := EvaluateMicrosoftMonitor(rows, 7, msTestNow, c)
 			return items
 		}},
 		{"twitter", "ACTIVE", func(rows []model.AccountCampaignMetrics, c string) []model.AccountMonitorActionItem {
@@ -252,7 +252,7 @@ func TestMoneyRulesSkipped_NamesTheZeroBudgetException(t *testing.T) {
 	}
 	ms := zeroBudget
 	ms.Status = "Active"
-	_, items = EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{ms}, 7, "")
+	_, items = EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{ms}, 7, msTestNow, "")
 	found := false
 	for _, it := range items {
 		found = found || strings.Contains(it.Issue, "zero daily budget is still flagged")

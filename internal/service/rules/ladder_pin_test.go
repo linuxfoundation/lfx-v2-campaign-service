@@ -99,7 +99,7 @@ func monitorCallers(t *testing.T) []monitorCaller {
 			return pinOneRow(t, rows)
 		}},
 		{"microsoft", roundedMonitorWant, func(m model.AccountCampaignMetrics) model.AccountMonitorRow {
-			rows, _ := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{m}, 10, "USD")
+			rows, _ := EvaluateMicrosoftMonitor([]model.AccountCampaignMetrics{m}, 10, msTestNow, "USD")
 			return pinOneRow(t, rows)
 		}},
 		{"meta", roundedMonitorWant, func(m model.AccountCampaignMetrics) model.AccountMonitorRow {
