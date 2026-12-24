@@ -144,6 +144,18 @@ type adGroupPlan struct {
 	// demographics: its dimensions go in the ad group's targetingSetting, its criteria in
 	// the group's criteria mutate.
 	observed adGroupObservationPlan
+	// adsEnabled creates the group's ads ENABLED inside the PAUSED group (#1116): set only by the
+	// add to a live campaign, where the group's own resume is what brings it live. The campaign
+	// create leaves it false, so its ads are PAUSED and its activation enables groups and ads.
+	adsEnabled bool
+}
+
+// adStatus is the status the group's ads are created with.
+func (p adGroupPlan) adStatus() string {
+	if p.adsEnabled {
+		return StatusEnabled
+	}
+	return StatusPaused
 }
 
 // criteria is everything this group's adGroupCriteria:mutate carries.

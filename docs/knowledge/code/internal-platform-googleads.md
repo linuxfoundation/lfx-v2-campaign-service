@@ -5140,3 +5140,18 @@ of the campaign cascade: a definite 400 wraps `ErrAdGroupStatusRefused`; a retri
 failure, 5xx or a 2xx that does not name the group is unconfirmed. An `AdGroupStatusTarget` with
 `AdsOnly` toggles the group's ads without the group, and `UpdateAdGroupsAndAdsStatus` sends no group
 mutate when every target is `AdsOnly`. Not probed live; the probe is on #1111.
+
+## Adding a Search ad group to a live campaign (`adgroup_add.go`, C17 step 3 #1116)
+
+`PlanSearchAdGroupAddition` validates one `SearchAdGroupAddition` by the create's rules
+(`namedAdGroupNameTooLong`, `validateCPCBid`, `validateKeywords` with at least one keyword,
+`validateAdSpecs` with 1-3 ads) against an empty `CampaignInput`, so short copy is refused, never
+padded, and a repeated keyword is refused rather than dropped; refusals are restated without the create's "campaign creation aborted" wording.
+`AddSearchAdGroup` runs `createAdGroupAndAd` for that one plan: the group PAUSED, its ads ENABLED
+inside it (`adGroupPlan.adsEnabled`; the create leaves it false, so its ads stay PAUSED), then its
+keywords. A definite 4xx on the group (not 401 or 403) wraps `ErrAdGroupAddRefused`, and a group
+mutate never sent (context done first, request not transmitted) wraps `ErrAdGroupAddNotSent`; any
+other failure is an
+`AdGroupAddIncompleteError` carrying the confirmed `AdGroupResult`. `ListCampaignSearchAdFinalURLs`
+reads the distinct final URLs of the campaign's non-REMOVED responsive search ads. Not probed live;
+the probe is on #1116.

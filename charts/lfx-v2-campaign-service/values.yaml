@@ -1845,6 +1845,16 @@ app:
     GOOGLE_ADS_AD_GROUP_STATUS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to adding an ad group to a live Search campaign
+    # (C17 step 3, #1116): POST .../campaigns/{id}/google-ad-groups creates one
+    # PAUSED ad group with its keywords and 1-3 responsive search ads, and records
+    # it on the campaign as deliberately paused; it goes live through the ad group
+    # resume above. Off, it answers 400. Set exactly "true" in lfx-v2-argocd once a
+    # validateOnly probe on a paused campaign passes. Any value other than "true"
+    # is treated as off.
+    GOOGLE_ADS_AD_GROUP_ADD_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to the Google Ads location change (C18, #1060):
     # PUT .../campaigns/{campaign_id}/google-locations sets a live Search,
     # Display, Performance Max or Video campaign's targeted (and optionally

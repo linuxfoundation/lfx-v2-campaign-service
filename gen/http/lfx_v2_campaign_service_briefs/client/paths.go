@@ -364,6 +364,11 @@ func ToggleGoogleAdGroupStatusLfxV2CampaignServiceBriefsPath(projectID string, b
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups/%v/status", projectID, briefID, campaignID, adGroupID)
 }
 
+// AddGoogleAdGroupLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service add-google-ad-group HTTP endpoint.
+func AddGoogleAdGroupLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
+	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-ad-groups", projectID, briefID, campaignID)
+}
+
 // GetGoogleLocationsLfxV2CampaignServiceBriefsPath returns the URL path to the lfx-v2-campaign-service-briefs service get-google-locations HTTP endpoint.
 func GetGoogleLocationsLfxV2CampaignServiceBriefsPath(projectID string, briefID string, campaignID string) string {
 	return fmt.Sprintf("/projects/%v/briefs/%v/campaigns/%v/google-locations", projectID, briefID, campaignID)

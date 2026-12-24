@@ -368,6 +368,8 @@ func (s *BriefService) classifyGoogleAdError(ctx context.Context, verb, projectI
 		failed = "the campaign's ads could not be read"
 	case "toggle_ad_group":
 		failed = "the ad group's status could not be changed; nothing was changed on Google Ads"
+	case "add_ad_group":
+		failed = "the ad group could not be added; nothing was created on Google Ads"
 	}
 	const nothing = " — nothing was changed"
 	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform, "op", verb + "_google_ad"}
