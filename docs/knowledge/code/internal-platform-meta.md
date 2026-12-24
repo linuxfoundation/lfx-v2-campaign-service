@@ -1360,10 +1360,10 @@ either way (`checkMetaBoolFieldShape`). Not live-verified: the feature keys per 
 ## Delivery options (`delivery_options.go`, #550)
 
 `CampaignInput.OptimizationGoal` (`metaConfig.optimizationGoal`, gap 11) replaces the traffic
-objective's fixed `optimization_goal` LINK_CLICKS (`NormalizeOptimizationGoal`: LINK_CLICKS or
-LANDING_PAGE_VIEWS, case-insensitive; empty keeps the objective's own goal). It is refused on any
-other objective, leads included: leads keeps LINK_CLICKS on its website-traffic mapping,
-LEAD_GENERATION on an instant-form lead ad and OFFSITE_CONVERSIONS on a website leads campaign. A manual bid is a link-click bid cap, so
+objective's fixed `optimization_goal` LINK_CLICKS (`NormalizeOptimizationGoal`,
+`optimization_goals.go`: LINK_CLICKS or LANDING_PAGE_VIEWS, case-insensitive; empty keeps the
+objective's own goal). Without an Instant Form, leads takes no choice: it keeps LINK_CLICKS on its
+website-traffic mapping and OFFSITE_CONVERSIONS on a website leads campaign. #1159 adds goals, below. A manual bid is a link-click bid cap, so
 `CreateCampaign`'s bid check now reads the EFFECTIVE goal: a bid with LANDING_PAGE_VIEWS is refused
 after the account read and before any write, and the dispatcher's `metaBidPlan` refuses the pair
 synchronously. The bid lever already reads the live ad set's goal (`AdSetBid.CPCBidCap`), so a
@@ -1372,6 +1372,19 @@ and are `domain.PreflightRefusal`s; the dispatcher gates the field behind
 `META_OPTIMIZATION_GOAL_ENABLED` (default off) in `PreflightCreate` and `Dispatch`, and type-checks
 it with the other `metaStringConfigKeys`. Not live-verified: the OUTCOME_TRAFFIC +
 LANDING_PAGE_VIEWS + billing_event IMPRESSIONS ad set.
+
+**More goals (#1159, `optimization_goals.go`).** From Meta's objective mapping table: REACH and IMPRESSIONS on
+traffic; REACH, IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY on awareness; LEAD_GENERATION and QUALITY_LEAD on leads
+with an Instant Form. All are billed on IMPRESSIONS. On awareness, every goal but REACH sends `promoted_object`
+`{"page_id"}`, as the table asks (`goalPromotedObject`); REACH keeps the body it always had, without one.
+`CheckGoalDelivery` refuses a frequency cap with IMPRESSIONS or AD_RECALL_LIFT (Meta takes it with REACH and
+THRUPLAY only) and a cost cap with REACH or IMPRESSIONS. `CheckGoalCreatives` refuses THRUPLAY unless every ad is
+a single video, and AD_RECALL_LIFT with images and videos mixed. `CampaignResult.OptimizationGoal` records the
+chosen goal when the run created the ad set, and `AddMetaAd` applies the same rule to a new ad from that result
+(the goal and each ad's `VideoID`), never from the config snapshot, which update-campaign can replace. The audience estimate sends the chosen goal and promoted object. The
+dispatcher gates these goals behind `META_MORE_OPTIMIZATION_GOALS_ENABLED` (default off) alone
+(`IsTrafficClickGoal` tells the two sets apart). Left out: VALUE, EVENT_RESPONSES, PAGE_LIKES, and THRUPLAY on
+engagement, whose destination type is in limited beta. Not verified live.
 
 `CampaignInput.FrequencyCap` (`metaConfig.frequencyCap`, gap 18: `maxImpressions` per person every
 `intervalDays`) is sent as the ad set's `frequency_control_specs`
