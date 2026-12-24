@@ -13664,6 +13664,219 @@ func EncodeToggleGoogleAdGroupStatusError(encoder func(context.Context, http.Res
 	}
 }
 
+// EncodeAddGoogleAdGroupResponse returns an encoder for responses returned by
+// the lfx-v2-campaign-service-briefs add-google-ad-group endpoint.
+func EncodeAddGoogleAdGroupResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
+	return func(ctx context.Context, w http.ResponseWriter, v any) error {
+		res, _ := v.(*lfxv2campaignservicebriefs.GoogleAdGroupAdded)
+		enc := encoder(ctx, w)
+		body := NewAddGoogleAdGroupResponseBody(res)
+		if res.Etag != nil {
+			w.Header().Set("Etag", *res.Etag)
+		}
+		w.WriteHeader(http.StatusCreated)
+		return enc.Encode(body)
+	}
+}
+
+// DecodeAddGoogleAdGroupRequest returns a decoder for requests sent to the
+// lfx-v2-campaign-service-briefs add-google-ad-group endpoint.
+func DecodeAddGoogleAdGroupRequest(mux goahttp.Muxer, decoder func(*http.Request) goahttp.Decoder) func(*http.Request) (*lfxv2campaignservicebriefs.AddGoogleAdGroupPayload, error) {
+	return func(r *http.Request) (*lfxv2campaignservicebriefs.AddGoogleAdGroupPayload, error) {
+		var payload *lfxv2campaignservicebriefs.AddGoogleAdGroupPayload
+		var (
+			body AddGoogleAdGroupRequestBody
+			err  error
+		)
+		err = decoder(r).Decode(&body)
+		if err != nil {
+			if errors.Is(err, io.EOF) {
+				return payload, goa.MissingPayloadError()
+			}
+			var gerr *goa.ServiceError
+			if errors.As(err, &gerr) {
+				return payload, gerr
+			}
+			return payload, goa.DecodePayloadError(err.Error())
+		}
+		err = ValidateAddGoogleAdGroupRequestBody(&body)
+		if err != nil {
+			return payload, err
+		}
+
+		var (
+			projectID   string
+			briefID     string
+			campaignID  string
+			bearerToken *string
+			ifMatch     *string
+
+			params = mux.Vars(r)
+		)
+		projectID = params["project_id"]
+		briefID = params["brief_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		campaignID = params["campaign_id"]
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		bearerTokenRaw := r.Header.Get("Authorization")
+		if bearerTokenRaw != "" {
+			bearerToken = &bearerTokenRaw
+		}
+		ifMatchRaw := r.Header.Get("If-Match")
+		if ifMatchRaw != "" {
+			ifMatch = &ifMatchRaw
+		}
+		if err != nil {
+			return payload, err
+		}
+		payload = NewAddGoogleAdGroupPayload(&body, projectID, briefID, campaignID, bearerToken, ifMatch)
+		if payload.BearerToken != nil {
+			cred := *payload.BearerToken
+			if index := strings.IndexByte(string(cred), ' '); index >= 0 {
+				// Remove authorization scheme prefix (e.g. "Bearer")
+				cred = cred[index+1:]
+				payload.BearerToken = &cred
+			}
+		}
+
+		return payload, nil
+	}
+}
+
+// EncodeAddGoogleAdGroupError returns an encoder for errors returned by the
+// add-google-ad-group lfx-v2-campaign-service-briefs endpoint.
+func EncodeAddGoogleAdGroupError(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder, formatter func(ctx context.Context, err error) goahttp.Statuser) func(context.Context, http.ResponseWriter, error) error {
+	encodeError := goahttp.ErrorEncoder(encoder, formatter)
+	return func(ctx context.Context, w http.ResponseWriter, v error) error {
+		var en goa.GoaErrorNamer
+		if !errors.As(v, &en) {
+			return encodeError(ctx, w, v)
+		}
+		switch en.GoaErrorName() {
+		case "BadRequest":
+			var res *lfxv2campaignservicebriefs.BadRequestError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupBadRequestResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusBadRequest)
+			return enc.Encode(body)
+		case "Conflict":
+			var res *lfxv2campaignservicebriefs.ConflictError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupConflictResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusConflict)
+			return enc.Encode(body)
+		case "ServiceUnavailable":
+			var res *lfxv2campaignservicebriefs.ConnServiceUnavailableError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupServiceUnavailableResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusServiceUnavailable)
+			return enc.Encode(body)
+		case "InternalServerError":
+			var res *lfxv2campaignservicebriefs.InternalServerError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupInternalServerErrorResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusInternalServerError)
+			return enc.Encode(body)
+		case "NotFound":
+			var res *lfxv2campaignservicebriefs.NotFoundError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupNotFoundResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusNotFound)
+			return enc.Encode(body)
+		case "PayloadTooLarge":
+			var res *lfxv2campaignservicebriefs.PayloadTooLargeError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupPayloadTooLargeResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusRequestEntityTooLarge)
+			return enc.Encode(body)
+		case "PreconditionFailed":
+			var res *lfxv2campaignservicebriefs.PreconditionFailedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupPreconditionFailedResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusPreconditionFailed)
+			return enc.Encode(body)
+		case "PreconditionRequired":
+			var res *lfxv2campaignservicebriefs.PreconditionRequiredError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupPreconditionRequiredResponseBody(res)
+			}
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusPreconditionRequired)
+			return enc.Encode(body)
+		case "Unauthorized":
+			var res *lfxv2campaignservicebriefs.UnauthorizedError
+			errors.As(v, &res)
+			enc := encoder(ctx, w)
+			var body any
+			if formatter != nil {
+				body = formatter(ctx, res)
+			} else {
+				body = NewAddGoogleAdGroupUnauthorizedResponseBody(res)
+			}
+			w.Header().Set("Www-Authenticate", res.WwwAuthenticate)
+			w.Header().Set("goa-error", res.GoaErrorName())
+			w.WriteHeader(http.StatusUnauthorized)
+			return enc.Encode(body)
+		default:
+			return encodeError(ctx, w, v)
+		}
+	}
+}
+
 // EncodeGetGoogleLocationsResponse returns an encoder for responses returned
 // by the lfx-v2-campaign-service-briefs get-google-locations endpoint.
 func EncodeGetGoogleLocationsResponse(encoder func(context.Context, http.ResponseWriter) goahttp.Encoder) func(context.Context, http.ResponseWriter, any) error {
@@ -18418,6 +18631,38 @@ func marshalLfxv2campaignservicebriefsGoogleCampaignAdToGoogleCampaignAdResponse
 		Status:                    v.Status,
 		DeliberatelyPaused:        v.DeliberatelyPaused,
 		AdGroupDeliberatelyPaused: v.AdGroupDeliberatelyPaused,
+	}
+
+	return res
+}
+
+// unmarshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput
+// builds a value of type *lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput
+// from a value of type *GoogleAdGroupKeywordInputRequestBody.
+func unmarshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput(v *GoogleAdGroupKeywordInputRequestBody) *lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput {
+	res := &lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput{
+		Text:      *v.Text,
+		MatchType: *v.MatchType,
+	}
+
+	return res
+}
+
+// unmarshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput
+// builds a value of type *lfxv2campaignservicebriefs.GoogleSearchAdInput from
+// a value of type *GoogleSearchAdInputRequestBody.
+func unmarshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput(v *GoogleSearchAdInputRequestBody) *lfxv2campaignservicebriefs.GoogleSearchAdInput {
+	res := &lfxv2campaignservicebriefs.GoogleSearchAdInput{
+		Path1: v.Path1,
+		Path2: v.Path2,
+	}
+	res.Headlines = make([]string, len(v.Headlines))
+	for i, val := range v.Headlines {
+		res.Headlines[i] = val
+	}
+	res.Descriptions = make([]string, len(v.Descriptions))
+	for i, val := range v.Descriptions {
+		res.Descriptions[i] = val
 	}
 
 	return res

@@ -1184,6 +1184,8 @@ func TestRouteRuleSetParity(t *testing.T) {
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-groups/150000000001/ads/700000000001/status", true},
 		// The per-ad-group pause/resume (#1111) inherits the same match and rule.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-groups/150000000001/status", true},
+		// The ad group add (#1116), the collection path of the same family.
+		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ad-groups", true},
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-ads", true},
 		// The Google Ads location read and change (#1060) inherit the same briefs match.
 		{"/projects/p1/briefs/b-42/campaigns/c-9/google-locations", true},

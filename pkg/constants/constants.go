@@ -766,6 +766,13 @@ const (
 	// paused campaign passes.
 	EnvGoogleAdsAdTextUpdateEnabled = "GOOGLE_ADS_AD_TEXT_UPDATE_ENABLED"
 
+	// EnvGoogleAdsAdGroupAddEnabled opts a deployment IN to adding an ad group to a live Search
+	// campaign (C17 step 3, #1116): POST .../google-ad-groups creates one PAUSED ad group with its
+	// keywords and 1-3 responsive search ads. Only the exact value "true" enables it; otherwise it
+	// answers 400 before Google is contacted. Off by default until a validateOnly probe on a paused
+	// campaign passes.
+	EnvGoogleAdsAdGroupAddEnabled = "GOOGLE_ADS_AD_GROUP_ADD_ENABLED"
+
 	// EnvGoogleAdsAssetUpdateEnabled opts a deployment IN to the Google Ads sitelink, callout and
 	// structured snippet change (C19 / G32, #1069): PUT .../campaigns/{campaign_id}/google-campaign-assets
 	// sets a live campaign's links of those types in one googleAds:mutate of asset creates, link

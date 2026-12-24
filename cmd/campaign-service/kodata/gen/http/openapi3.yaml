@@ -6575,6 +6575,198 @@ paths:
                                 message: The service is unavailable.
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups:
+        post:
+            tags:
+                - lfx-v2-campaign-service-briefs
+            summary: add-google-ad-group lfx-v2-campaign-service-briefs
+            description: 'Add ONE ad group to a live Google Ads SEARCH campaign this service created (C17 step 3, G31, #1116): the group is created PAUSED, with its keywords and 1-3 responsive search ads (ENABLED inside the paused group), by the campaign create''s own cascade and rules. It goes live through toggle-google-ad-group-status, whose activation gates apply. Refused with 400 before anything else unless the deployment sets GOOGLE_ADS_AD_GROUP_ADD_ENABLED to exactly "true". If-Match carries the campaign row''s ETag (428 when missing, 412 when stale) and the campaign''s write lock is held through the reads, the create and the row update. The campaign must be toggleable and created by this service, and its row must record its ad groups as a list (409 otherwise). The name, bid, keywords and ads are checked by the create''s rules (400). The campaign is READ first: it must exist and not be REMOVED (404) and be a SEARCH campaign (409: Display and Demand Gen ad groups are not added here yet); no ad group that is not REMOVED may have the same name ignoring case, the campaign may have at most 19 such groups, a cpc_bid needs a Manual CPC campaign, the row''s ad groups may not carry demographic exclusions or targeting (an added group would not inherit them), and its responsive search ads must carry exactly one final URL, which the new ads copy (409 otherwise). Then the ad group, its ads and its keywords are created, each request sent once, and the group is recorded on the campaign row — in its ad group list and on its deliberate-pause record, so a campaign resume leaves it PAUSED. Google''s definite refusal of the ad group is 400, nothing created. A lost answer, or a group created without every ad and keyword confirmed, is 503: what was confirmed is recorded, the write lock is held for a cooldown, and the group must be checked in Google Ads before retrying. Google Ads only: any other platform is **400**. **409** when the campaign is not provisioned, its recorded Google id cannot address a request, it does not record the customer it was created under (re-dispatch), or it belongs to a different customer than the project''s connection; an unusable connection or one with no ad account is 409. **404** with no connection, or when Google holds no campaign with this id. **500** when the LF system connection is missing or unusable or credentials cannot be decrypted. **503** when Google could not be read.'
+            operationId: lfx-v2-campaign-service-briefs#add-google-ad-group
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  schema:
+                    type: string
+                    description: Project UUID or slug that scopes the connection
+                    example: cncf
+                  example: cncf
+                - name: brief_id
+                  in: path
+                  description: Brief UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Brief UUID
+                    example: c20f20fb-124c-4cda-9b55-e4f45b9ae276
+                    format: uuid
+                  example: c20f20fb-124c-4cda-9b55-e4f45b9ae276
+                - name: campaign_id
+                  in: path
+                  description: Campaign UUID
+                  required: true
+                  schema:
+                    type: string
+                    description: Campaign UUID
+                    example: f785ef2f-f3fb-4bf5-909c-eb374f01e695
+                    format: uuid
+                  example: f785ef2f-f3fb-4bf5-909c-eb374f01e695
+                - name: If-Match
+                  in: header
+                  description: If-Match header carrying the current ETag/version
+                  schema:
+                    type: string
+                    description: If-Match header carrying the current ETag/version
+                    example: "3"
+                  example: "3"
+            requestBody:
+                description: Request body for add-google-ad-group.
+                required: true
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/AddGoogleAdGroupRequestBody'
+                        example:
+                            ads:
+                                - descriptions:
+                                    - Two days of labs with project maintainers.
+                                    - Seats are limited. Book yours now.
+                                  headlines:
+                                    - Kubernetes Security Training
+                                    - Hands-on Labs
+                                    - Register Today
+                                  path1: pf2
+                                  path2: aql
+                            cpc_bid: 1.5
+                            keywords:
+                                - match_type: Phrase
+                                  text: kubernetes security training
+                                - match_type: Phrase
+                                  text: kubernetes security training
+                                - match_type: Phrase
+                                  text: kubernetes security training
+                            name: Security
+            responses:
+                "201":
+                    description: Created response.
+                    headers:
+                        ETag:
+                            description: 'ETag header value: the campaign row''s version after the group was recorded on it.'
+                            schema:
+                                type: string
+                                description: 'ETag header value: the campaign row''s version after the group was recorded on it.'
+                                example: Consectetur fugiat ut maiores velit.
+                            example: Consectetur fugiat ut maiores velit.
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GoogleAdGroupAdded'
+                            example:
+                                ad_group_id: "150000000002"
+                                ad_ids:
+                                    - "700000000001"
+                                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                                deliberately_paused: true
+                                final_url: https://events.example.org/kubecon/?utm_source=google
+                                keyword_count: 3
+                                name: Security
+                                status: PAUSED
+                                steps:
+                                    - Reprehenderit aut cumque pariatur esse sed.
+                                    - Vero qui dolorem nemo.
+                "400":
+                    description: 'BadRequest: Bad request'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/BadRequestError'
+                            example:
+                                code: "400"
+                                message: The request was invalid.
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            schema:
+                                type: string
+                                description: Authentication challenge (RFC 9110 §15.5.2)
+                                example: Bearer
+                            example: Bearer
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnauthorizedError'
+                            example:
+                                code: "401"
+                                message: Unauthorized.
+                "404":
+                    description: 'NotFound: Resource not found'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/NotFoundError'
+                            example:
+                                code: "404"
+                                message: The connection was not found.
+                "409":
+                    description: 'Conflict: Conflict'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConflictError'
+                            example:
+                                code: "409"
+                                message: A connection for this provider already exists on the project.
+                                reason: already_exists
+                "412":
+                    description: 'PreconditionFailed: ETag mismatch'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PreconditionFailedError'
+                            example:
+                                code: "412"
+                                message: The supplied ETag does not match the current version.
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PayloadTooLargeError'
+                            example:
+                                code: "413"
+                                message: The request payload was too large.
+                "428":
+                    description: 'PreconditionRequired: If-Match header required'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PreconditionRequiredError'
+                            example:
+                                code: "428"
+                                message: An If-Match header is required.
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InternalServerError'
+                            example:
+                                code: "500"
+                                message: An internal server error occurred.
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConnServiceUnavailableError'
+                            example:
+                                code: "503"
+                                message: The service is unavailable.
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/status:
         post:
             tags:
@@ -31636,6 +31828,78 @@ components:
                 - asset_group_id
                 - asset_group_name
                 - status
+        AddGoogleAdGroupRequestBody:
+            type: object
+            properties:
+                ads:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleSearchAdInput'
+                    description: 1 to 3 responsive search ads
+                    example:
+                        - descriptions:
+                            - Two days of labs with project maintainers.
+                            - Seats are limited. Book yours now.
+                          headlines:
+                            - Kubernetes Security Training
+                            - Hands-on Labs
+                            - Register Today
+                          path1: pf2
+                          path2: aql
+                    minItems: 1
+                    maxItems: 3
+                cpc_bid:
+                    type: number
+                    description: Optional max CPC for the group in whole units of the ad account's currency; 0 or absent sends none. Only on a Manual CPC campaign; otherwise 409
+                    example: 1.5
+                    format: double
+                    minimum: 0
+                    maximum: 100000
+                keywords:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/GoogleAdGroupKeywordInput'
+                    description: 1 to 60 keywords
+                    example:
+                        - match_type: Phrase
+                          text: kubernetes security training
+                        - match_type: Phrase
+                          text: kubernetes security training
+                        - match_type: Phrase
+                          text: kubernetes security training
+                    minItems: 1
+                    maxItems: 60
+                name:
+                    type: string
+                    description: The ad group's name (its theme label), at most 255 characters, distinct within the campaign ignoring case
+                    example: Security
+                    minLength: 1
+                    maxLength: 255
+            description: Request body for add-google-ad-group.
+            example:
+                ads:
+                    - descriptions:
+                        - Two days of labs with project maintainers.
+                        - Seats are limited. Book yours now.
+                      headlines:
+                        - Kubernetes Security Training
+                        - Hands-on Labs
+                        - Register Today
+                      path1: pf2
+                      path2: aql
+                cpc_bid: 1.5
+                keywords:
+                    - match_type: Phrase
+                      text: kubernetes security training
+                    - match_type: Phrase
+                      text: kubernetes security training
+                    - match_type: Phrase
+                      text: kubernetes security training
+                name: Security
+            required:
+                - name
+                - keywords
+                - ads
         AddKeywordTargetingRequestBody:
             type: object
             properties:
@@ -40259,6 +40523,103 @@ components:
                     size: 4504693386713616226
             required:
                 - lists
+        GoogleAdGroupAdded:
+            type: object
+            properties:
+                ad_group_id:
+                    type: string
+                    description: The new ad group's Google id
+                    example: "150000000002"
+                ad_ids:
+                    type: array
+                    items:
+                        type: string
+                        example: Dolores qui.
+                    description: The new responsive search ads' ids, ENABLED inside the paused group
+                    example:
+                        - "700000000001"
+                campaign_id:
+                    type: string
+                    description: Campaign UUID
+                    example: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                deliberately_paused:
+                    type: boolean
+                    description: 'Always true: the new group is on the campaign''s deliberate-pause record, so toggle-campaign-status ACTIVE leaves it PAUSED until it is resumed with toggle-google-ad-group-status.'
+                    example: true
+                final_url:
+                    type: string
+                    description: The final URL the new ads carry, copied from the campaign's existing responsive search ads
+                    example: https://events.example.org/kubecon/?utm_source=google
+                keyword_count:
+                    type: integer
+                    description: How many keywords were created
+                    example: 3
+                    format: int64
+                name:
+                    type: string
+                    description: The ad group's name as sent
+                    example: Security
+                status:
+                    type: string
+                    description: 'The new ad group''s status: always PAUSED. Resume it with toggle-google-ad-group-status.'
+                    example: PAUSED
+                    enum:
+                        - PAUSED
+                steps:
+                    type: array
+                    items:
+                        type: string
+                        example: Reprehenderit aut cumque pariatur esse sed.
+                    description: The create's step lines, as the campaign create reports them
+                    example:
+                        - Reprehenderit aut cumque pariatur esse sed.
+                        - Vero qui dolorem nemo.
+            example:
+                ad_group_id: "150000000002"
+                ad_ids:
+                    - "700000000001"
+                campaign_id: 6f9619ff-8b86-d011-b42d-00c04fc964ff
+                deliberately_paused: true
+                final_url: https://events.example.org/kubecon/?utm_source=google
+                keyword_count: 3
+                name: Security
+                status: PAUSED
+                steps:
+                    - Reprehenderit aut cumque pariatur esse sed.
+                    - Vero qui dolorem nemo.
+            required:
+                - campaign_id
+                - ad_group_id
+                - name
+                - status
+                - ad_ids
+                - keyword_count
+                - final_url
+                - steps
+                - deliberately_paused
+        GoogleAdGroupKeywordInput:
+            type: object
+            properties:
+                match_type:
+                    type: string
+                    description: Exact, Phrase or Broad.
+                    example: Phrase
+                    enum:
+                        - Exact
+                        - Phrase
+                        - Broad
+                text:
+                    type: string
+                    description: The keyword text, checked by the Search create's keyword rules (Google's length and word limits). The same text twice under one match type, ignoring case and surrounding spaces, is 400.
+                    example: kubernetes security training
+                    minLength: 1
+                    maxLength: 200
+            example:
+                match_type: Phrase
+                text: kubernetes security training
+            required:
+                - text
+                - match_type
         GoogleAdGroupStatusChange:
             type: object
             properties:
@@ -42640,6 +43001,55 @@ components:
                 - match_type
                 - ad_group_id
                 - criterion_id
+        GoogleSearchAdInput:
+            type: object
+            properties:
+                descriptions:
+                    type: array
+                    items:
+                        type: string
+                        example: Impedit eaque necessitatibus fugiat dolor.
+                    description: '2 to 4 descriptions, each at most 90 characters. Nothing is padded: fewer than 2 usable descriptions is 400.'
+                    example:
+                        - Two days of labs with project maintainers.
+                        - Seats are limited. Book yours now.
+                    minItems: 2
+                    maxItems: 4
+                headlines:
+                    type: array
+                    items:
+                        type: string
+                        example: Blanditiis saepe.
+                    description: '3 to 15 headlines, each at most 30 characters (CJK and full-width count double). Nothing is padded: fewer than 3 usable headlines is 400.'
+                    example:
+                        - Kubernetes Security Training
+                        - Hands-on Labs
+                        - Register Today
+                    minItems: 3
+                    maxItems: 15
+                path1:
+                    type: string
+                    description: Optional display path after the final URL's domain, at most 15 characters.
+                    example: pf2
+                    maxLength: 15
+                path2:
+                    type: string
+                    description: Optional second display path, at most 15 characters; only with path1.
+                    example: aql
+                    maxLength: 15
+            example:
+                descriptions:
+                    - Two days of labs with project maintainers.
+                    - Seats are limited. Book yours now.
+                headlines:
+                    - Kubernetes Security Training
+                    - Hands-on Labs
+                    - Register Today
+                path1: pf2
+                path2: aql
+            required:
+                - headlines
+                - descriptions
         GoogleSearchThemeAssetGroup:
             type: object
             properties:

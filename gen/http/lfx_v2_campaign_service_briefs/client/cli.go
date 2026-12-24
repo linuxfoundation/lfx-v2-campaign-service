@@ -4991,6 +4991,147 @@ func BuildToggleGoogleAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleGoogl
 	return v, nil
 }
 
+// BuildAddGoogleAdGroupPayload builds the payload for the
+// lfx-v2-campaign-service-briefs add-google-ad-group endpoint from CLI flags.
+func BuildAddGoogleAdGroupPayload(lfxV2CampaignServiceBriefsAddGoogleAdGroupBody *string, lfxV2CampaignServiceBriefsAddGoogleAdGroupProjectID *string, lfxV2CampaignServiceBriefsAddGoogleAdGroupBriefID *string, lfxV2CampaignServiceBriefsAddGoogleAdGroupCampaignID *string, lfxV2CampaignServiceBriefsAddGoogleAdGroupBearerToken *string, lfxV2CampaignServiceBriefsAddGoogleAdGroupIfMatch *string) (*lfxv2campaignservicebriefs.AddGoogleAdGroupPayload, error) {
+	var err error
+	var body AddGoogleAdGroupRequestBody
+	{
+		if lfxV2CampaignServiceBriefsAddGoogleAdGroupBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddGoogleAdGroupBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ads\": [\n         {\n            \"descriptions\": [\n               \"Two days of labs with project maintainers.\",\n               \"Seats are limited. Book yours now.\"\n            ],\n            \"headlines\": [\n               \"Kubernetes Security Training\",\n               \"Hands-on Labs\",\n               \"Register Today\"\n            ],\n            \"path1\": \"pf2\",\n            \"path2\": \"aql\"\n         }\n      ],\n      \"cpc_bid\": 1.5,\n      \"keywords\": [\n         {\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security training\"\n         },\n         {\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security training\"\n         },\n         {\n            \"match_type\": \"Phrase\",\n            \"text\": \"kubernetes security training\"\n         }\n      ],\n      \"name\": \"Security\"\n   }'")
+		}
+		if body.Keywords == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("keywords", "body"))
+		}
+		if body.Ads == nil {
+			err = goa.MergeErrors(err, goa.MissingFieldError("ads", "body"))
+		}
+		if utf8.RuneCountInString(body.Name) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 1, true))
+		}
+		if utf8.RuneCountInString(body.Name) > 255 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.name", body.Name, utf8.RuneCountInString(body.Name), 255, false))
+		}
+		if body.CpcBid != nil {
+			if *body.CpcBid < 0 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.cpc_bid", *body.CpcBid, 0, true))
+			}
+			if *body.CpcBid > 100000 {
+				err = goa.MergeErrors(err, goa.InvalidRangeError("body.cpc_bid", *body.CpcBid, 100000, false))
+			}
+		}
+		if len(body.Keywords) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords", body.Keywords, len(body.Keywords), 1, true))
+		}
+		if len(body.Keywords) > 60 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.keywords", body.Keywords, len(body.Keywords), 60, false))
+		}
+		for _, e := range body.Keywords {
+			if e != nil {
+				if err2 := validateGoogleAdGroupKeywordInputRequestBody(e, "body.keywords[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if len(body.Ads) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ads", body.Ads, len(body.Ads), 1, true))
+		}
+		if len(body.Ads) > 3 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ads", body.Ads, len(body.Ads), 3, false))
+		}
+		for _, e := range body.Ads {
+			if e != nil {
+				if err2 := validateGoogleSearchAdInputRequestBody(e, "body.ads[*]"); err2 != nil {
+					err = goa.MergeErrors(err, err2)
+				}
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsAddGoogleAdGroupProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsAddGoogleAdGroupProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsAddGoogleAdGroupBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsAddGoogleAdGroupBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsAddGoogleAdGroupCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsAddGoogleAdGroupCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsAddGoogleAdGroupBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsAddGoogleAdGroupBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsAddGoogleAdGroupIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsAddGoogleAdGroupIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.AddGoogleAdGroupPayload{
+		Name:   body.Name,
+		CpcBid: body.CpcBid,
+	}
+	if body.Keywords != nil {
+		v.Keywords = make([]*lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput, len(body.Keywords))
+		for i, val := range body.Keywords {
+			if val == nil {
+				v.Keywords[i] = nil
+				continue
+			}
+			v.Keywords[i] = marshalGoogleAdGroupKeywordInputRequestBodyToLfxv2campaignservicebriefsGoogleAdGroupKeywordInput(val)
+		}
+	} else {
+		v.Keywords = []*lfxv2campaignservicebriefs.GoogleAdGroupKeywordInput{}
+	}
+	if body.Ads != nil {
+		v.Ads = make([]*lfxv2campaignservicebriefs.GoogleSearchAdInput, len(body.Ads))
+		for i, val := range body.Ads {
+			if val == nil {
+				v.Ads[i] = nil
+				continue
+			}
+			v.Ads[i] = marshalGoogleSearchAdInputRequestBodyToLfxv2campaignservicebriefsGoogleSearchAdInput(val)
+		}
+	} else {
+		v.Ads = []*lfxv2campaignservicebriefs.GoogleSearchAdInput{}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildGetGoogleLocationsPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-google-locations endpoint from CLI flags.
 func BuildGetGoogleLocationsPayload(lfxV2CampaignServiceBriefsGetGoogleLocationsProjectID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBriefID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleLocationsPayload, error) {

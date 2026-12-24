@@ -5546,6 +5546,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	googleBidStrategyMethods()
 	googleAdStatusMethods()
 	googleAdGroupStatusMethods()
+	googleAdGroupAddMethods()
 	googleLocationsMethods()
 	googleCampaignAssetsMethods()
 	googleSearchThemesMethods()

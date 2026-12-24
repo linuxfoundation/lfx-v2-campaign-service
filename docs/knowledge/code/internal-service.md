@@ -3226,6 +3226,18 @@ warning when a resumed group has no enabled ad. `classifyGoogleAdGroupError` map
 refusals and hands the rest to `classifyGoogleAdError`. `list-google-ads` reports
 `ad_group_deliberately_paused`; `toggleCampaignStatus` maps the held-group refusals to 409.
 
+## Google Ads ad group add (`google_ad_group_add.go`, C17 step 3 #1116)
+
+`AddGoogleAdGroup` serves `add-google-ad-group` behind `GOOGLE_ADS_AD_GROUP_ADD_ENABLED` through the
+`GoogleAdGroupAdder` capability (`add_google_ad_group`). If-Match, a toggleable campaign and the
+campaign claim, held through the dispatcher's reads and creates. A created group is recorded on the
+row whatever else happened (`googleAddedAdGroupRecord`: `model.WithGoogleAddedAdGroup` appends it to
+`adGroups` and puts it on `userPausedAdGroupIds`, through `writeMetaAdSetRecord`), so the campaign's
+pause reaches it and its resume leaves it PAUSED until `toggle-google-ad-group-status` resumes it. An
+outcome that is not definite holds the claim for the cooldown and answers 503 naming what exists.
+`classifyGoogleAdGroupAddError` maps the refusals (400, 409, with their reasons) and hands the rest
+to `classifyGoogleAdError`.
+
 ## LinkedIn creative add (`linkedin_creative_add.go`, cs#1035)
 
 `AddLinkedinCreative` serves `add-linkedin-creative` behind `LINKEDIN_ADS_CREATIVE_ADD_ENABLED`
