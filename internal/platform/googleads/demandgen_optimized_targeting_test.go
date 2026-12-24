@@ -89,3 +89,32 @@ func TestValidateGoogleChannelSettings_DemandGenOptimizedTargetingIsDemandGenOnl
 		}
 	}
 }
+
+// Every named group gets the setting and its own step line, not only the first.
+func TestCreateDemandGenCampaign_OptimizedTargetingReachesEveryAdGroup(t *testing.T) {
+	rig, c, base := newDGRig(t, twoGroupImages(t), nil)
+	in := twoGroupInput(base)
+	in.DemandGenOptimizedTargeting = true
+	res, err := c.CreateDemandGenCampaign(context.Background(), in)
+	if err != nil {
+		t.Fatalf("CreateDemandGenCampaign: %v", err)
+	}
+	groups := rig.sent("adGroups:mutate")
+	if len(groups) != 2 {
+		t.Fatalf("adGroups:mutate sent %d times, want 2", len(groups))
+	}
+	for i, g := range groups {
+		if !strings.Contains(string(g), `"optimizedTargetingEnabled":true`) {
+			t.Errorf("ad group %d create = %s, want optimizedTargetingEnabled true", i, g)
+		}
+	}
+	var lines int
+	for _, s := range res.Steps {
+		if strings.HasPrefix(s, demandGenOptimizedTargetingOnStep) {
+			lines++
+		}
+	}
+	if lines != 2 {
+		t.Errorf("steps = %v, want one optimized targeting line per group (2), got %d", res.Steps, lines)
+	}
+}

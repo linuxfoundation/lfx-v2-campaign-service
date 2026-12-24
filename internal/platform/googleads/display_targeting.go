@@ -622,8 +622,9 @@ func (c *Client) createCampaignPlacementExclusions(ctx context.Context, campaign
 }
 
 // validateGoogleChannelSettings fences the channel settings of #830, and Demand Gen optimized
-// targeting (C16, #1106), to the channel each belongs to. Only true is refused off-channel: false is the default on every channel, and a
-// caller that sends it has asked for nothing this client would have to drop.
+// targeting (C16, #1106), to the channel each belongs to. Only true is refused off-channel:
+// false is the default on every channel, and a caller that sends it has asked for nothing this
+// client would have to drop.
 func validateGoogleChannelSettings(kind string, in CampaignInput) error {
 	if in.DisplayOptimizedTargeting && kind != campaignKindDisplay {
 		return fmt.Errorf("google-ads: DisplayOptimizedTargeting is not supported on %s (it sets optimizedTargetingEnabled on the Display ad group); omit it", kind)
