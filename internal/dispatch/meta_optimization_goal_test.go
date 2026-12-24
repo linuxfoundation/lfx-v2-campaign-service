@@ -49,8 +49,9 @@ func TestMeta_PreflightCreate_OptimizationGoalFlagOn(t *testing.T) {
 		{name: "traffic", config: `{"metaConfig":{"objective":"traffic","optimizationGoal":"landing_page_views"}}`},
 		{name: "default objective", config: `{"metaConfig":{"optimizationGoal":"LINK_CLICKS"}}`},
 		{name: "awareness", config: `{"metaConfig":{"objective":"awareness","optimizationGoal":"LANDING_PAGE_VIEWS"}}`,
-			want: `invalid campaign config: metaConfig.optimizationGoal: applies only to the traffic objective (objective is "awareness")`},
-		{name: "unknown goal", config: `{"metaConfig":{"optimizationGoal":"REACH"}}`, want: `"REACH" is not one of LINK_CLICKS, LANDING_PAGE_VIEWS`},
+			want: `invalid campaign config: metaConfig.optimizationGoal: "LANDING_PAGE_VIEWS" is not one of REACH, IMPRESSIONS, AD_RECALL_LIFT, THRUPLAY`},
+		{name: "a #1159 goal needs its own flag", config: `{"metaConfig":{"optimizationGoal":"REACH"}}`,
+			want: "metaConfig.optimizationGoal is disabled on this deployment (META_MORE_OPTIMIZATION_GOALS_ENABLED is not \"true\")"},
 		{name: "manual bid with landing page views", config: `{"metaConfig":{"optimizationGoal":"landing_page_views","bidding":{"strategy":"manual","bidAmount":1.5}}}`,
 			want: "metaConfig.bidding: manual bidding is a cost-per-link-click bid cap, which needs the LINK_CLICKS optimization goal"},
 		{name: "manual bid with link clicks", config: `{"metaConfig":{"optimizationGoal":"LINK_CLICKS","bidding":{"strategy":"manual","bidAmount":1.5}}}`},
@@ -204,4 +205,40 @@ func TestMeta_DispatchCarriesTheFrequencyCap(t *testing.T) {
 	if camp != nil || !errors.As(err, &nuc) || !nuc.NoUpstreamCreate() || !strings.Contains(err.Error(), constants.EnvMetaFrequencyCapEnabled) {
 		t.Fatalf("Dispatch with the flag off = %+v, %v; want a NoUpstreamCreate refusal naming the flag", camp, err)
 	}
+}
+
+// The #1159 goals have a flag of their own: the older one does not open them, and theirs does not open
+// the older two. Every combination Meta does not take is a synchronous 400.
+func TestMeta_PreflightCreate_MoreOptimizationGoals(t *testing.T) {
+	const video = `"variants":[{"primaryText":"a","headline":"b","videoAssetId":"6f1c2d3e-4a5b-4c7d-8e9f-0a1b2c3d4e5f"}]`
+	const off = `metaConfig.optimizationGoal is disabled on this deployment (META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true")`
+	cfg := func(s string) string { return `{"metaConfig":{` + s + `}}` }
+	for _, env := range []string{constants.EnvMetaFrequencyCapEnabled, constants.EnvMetaCostCapEnabled, constants.EnvMetaVideoEnabled, constants.EnvMetaLeadFormsEnabled} {
+		t.Setenv(env, "true")
+	}
+	t.Run("flag off", func(t *testing.T) {
+		t.Setenv(constants.EnvMetaOptimizationGoalEnabled, "true")
+		for _, v := range []string{"", "TRUE"} {
+			t.Setenv(constants.EnvMetaMoreOptimizationGoalsEnabled, v)
+			runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
+				{name: "traffic reach", config: cfg(`"optimizationGoal":"reach"`), want: off},
+				{name: "awareness thruplay", config: cfg(`"objective":"awareness","optimizationGoal":"THRUPLAY",` + video), want: off},
+				{name: "link clicks", config: cfg(`"optimizationGoal":"LINK_CLICKS"`)},
+			})
+		}
+	})
+	t.Run("flag on", func(t *testing.T) {
+		t.Setenv(constants.EnvMetaOptimizationGoalEnabled, "false")
+		t.Setenv(constants.EnvMetaMoreOptimizationGoalsEnabled, "true")
+		runBiddingPreflight(t, &MetaDispatcher{}, model.ProviderMetaAds, []biddingPreflightCase{
+			{name: "traffic reach", config: cfg(`"optimizationGoal":"reach"`)},
+			{name: "quality lead", config: cfg(`"objective":"leads","leadFormId":"555","optimizationGoal":"QUALITY_LEAD"`)},
+			{name: "thruplay with a frequency cap", config: cfg(`"objective":"awareness","optimizationGoal":"THRUPLAY","frequencyCap":{"maxImpressions":2,"intervalDays":7},` + video)},
+			{name: "link clicks still needs its flag", config: cfg(`"optimizationGoal":"LINK_CLICKS"`), want: "META_OPTIMIZATION_GOAL_ENABLED is not"},
+			{name: "manual bid", config: cfg(`"optimizationGoal":"reach","bidding":{"strategy":"manual","bidAmount":1.5}`), want: "needs the LINK_CLICKS optimization goal"},
+			{name: "frequency cap", config: cfg(`"objective":"awareness","optimizationGoal":"IMPRESSIONS","frequencyCap":{"maxImpressions":2,"intervalDays":7}`), want: "metaConfig.frequencyCap: Meta takes it only"},
+			{name: "cost cap", config: cfg(`"optimizationGoal":"REACH","budget":100,"costCap":5`), want: "metaConfig.costCap: cannot be combined"},
+			{name: "thruplay image", config: cfg(`"objective":"awareness","optimizationGoal":"THRUPLAY","variants":[{"primaryText":"a","headline":"b"}]`), want: "every variant needs a videoAssetId"},
+		})
+	})
 }

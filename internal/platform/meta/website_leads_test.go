@@ -127,7 +127,7 @@ func TestCreateCampaign_WebsiteLeadsRefusalsWriteNothing(t *testing.T) {
 		"malformed pixel":    {func(in *CampaignInput) { in.PixelID = "PIX9" }, "metaConfig.pixelId: is not a Meta Pixel id"},
 		"an Instant Form":    {func(in *CampaignInput) { in.LeadFormID = "5550001" }, "metaConfig.conversionEvent: cannot be combined with leadFormId"},
 		"a purchase":         {func(in *CampaignInput) { in.ConversionEvent = "PURCHASE" }, `metaConfig.conversionEvent: "PURCHASE" is not one of LEAD, COMPLETE_REGISTRATION, SUBMIT_APPLICATION, SUBSCRIBE`},
-		"optimization goal":  {func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" }, "metaConfig.optimizationGoal: applies only to the traffic objective"},
+		"optimization goal":  {func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" }, "metaConfig.optimizationGoal: applies only to the traffic and awareness objectives"},
 		"attribution window": {func(in *CampaignInput) { in.AttributionSetting = &AttributionSetting{ClickThroughDays: 7} }, "metaConfig.attributionSetting: applies only to the conversions objective"},
 		"frequency cap":      {func(in *CampaignInput) { in.FrequencyCap = &FrequencyCap{MaxImpressions: 2, IntervalDays: 7} }, "metaConfig.frequencyCap: applies only to the awareness objective"},
 		"manual bid":         {func(in *CampaignInput) { in.BidCap = 1 }, `"leads" optimizes for OFFSITE_CONVERSIONS`},

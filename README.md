@@ -1021,6 +1021,15 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_MORE_OPTIMIZATION_GOALS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the further `metaConfig.optimizationGoal` values (#1159):
+  `REACH` and `IMPRESSIONS` on traffic; `REACH`, `IMPRESSIONS`,
+  `AD_RECALL_LIFT` and `THRUPLAY` on awareness; `LEAD_GENERATION` and
+  `QUALITY_LEAD` on leads with an Instant Form. It is the only goal flag those
+  values need. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying one of them is refused with a 400 before any
+  job exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
 - `META_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.frequencyCap` (#550): `maxImpressions` per person every
   `intervalDays` (1–90 each) on the awareness objective's ad set, sent as

@@ -2963,11 +2963,11 @@ type CampaignInput struct {
 	// request, and every custom audience it names is read and must belong to the connected ad
 	// account before the first mutating call (checkCustomAudiences).
 	Targeting *AudienceTargeting
-	// OptimizationGoal is the ad set's optimization_goal for the traffic objective
-	// (metaConfig.optimizationGoal, #550): LINK_CLICKS or LANDING_PAGE_VIEWS
-	// (NormalizeOptimizationGoal), empty meaning the objective's own goal. Refused before any
-	// request on any other objective, outside the list, or with a manual bid cap (a link-click cap
-	// needs the LINK_CLICKS goal).
+	// OptimizationGoal is the ad set's optimization_goal (metaConfig.optimizationGoal, #550, #1159), one
+	// the objective accepts (NormalizeOptimizationGoal), empty meaning the objective's own goal. Refused
+	// before any request outside that list, beside a cap or an ad it cannot run with
+	// (CheckGoalDelivery, CheckGoalCreatives), or with a manual bid cap (a link-click cap needs the
+	// LINK_CLICKS goal).
 	OptimizationGoal string
 	// AdSchedule runs the ad set only on some days and hours, in the ad account's time zone
 	// (metaConfig.adSchedule, #550 gap 16), sent as adset_schedule with pacing_type day_parting. Nil
@@ -3479,10 +3479,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The ad set's optimization goal: the objective's own unless metaConfig.optimizationGoal picks
 	// another one the objective accepts (#550, gap 11), checked here before any request.
 	optimizationGoal := objParams.OptimizationGoal
-	if g, gerr := NormalizeOptimizationGoal(objective, in.OptimizationGoal); gerr != nil {
-		return nil, gerr
-	} else if g != "" {
-		optimizationGoal = g
+	goal, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal)
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckGoalDelivery(goal, in.FrequencyCap != nil, in.CostCap != nil); err != nil {
+		return nil, err
+	}
+	if err := CheckGoalCreatives(goal, in.Format, in.Variants); err != nil {
+		return nil, err
+	}
+	if goal != "" {
+		optimizationGoal = goal
+		promotedObject = goalPromotedObject(objective, goal, c.account.PageID, promotedObject)
 	}
 
 	accountID := c.account.AccountID
@@ -3625,7 +3634,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	var bidCapMinor int64
 	if in.BidCap != 0 {
 		if optimizationGoal != OptimizationLinkClicks {
-			return nil, &bidAmountError{msg: fmt.Sprintf("manual bidding needs an ad set that optimizes for link clicks (traffic or leads, without optimizationGoal %s); %q optimizes for %s", OptimizationLandingPageViews, objective, optimizationGoal)}
+			return nil, &bidAmountError{msg: fmt.Sprintf("manual bidding needs an ad set that optimizes for link clicks (traffic or leads, without another optimizationGoal); %q optimizes for %s", objective, optimizationGoal)}
 		}
 		if bidCapMinor, err = CreateBidMinorUnits(in.BidCap, offset); err != nil {
 			return nil, err

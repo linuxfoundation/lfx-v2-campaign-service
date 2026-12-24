@@ -5161,15 +5161,24 @@ customConversionId?: string     — OPTIONAL custom conversion of the ad account
                                   global_marketing_ops (403, or 503 when the role cannot be checked).
                                   Meta's docs do not confirm that the id is accepted alone; third
                                   parties report it. Not verified against a live ad account.
-optimizationGoal?: string       — OPTIONAL ad set `optimization_goal` for the `traffic`
-                                  objective (#550), case-insensitive: LINK_CLICKS (default — the
-                                  only goal before #550) or LANDING_PAGE_VIEWS (delivers to people
-                                  likely to load the page, not just click). On any other objective
-                                  (leads included, in all its forms), or outside the
-                                  list, a synchronous 400. With manual
-                                  `bidding` (a link-click bid cap) LANDING_PAGE_VIEWS is a
-                                  synchronous 400 too. Refused with a 400 unless
-                                  META_OPTIMIZATION_GOAL_ENABLED is exactly "true".
+optimizationGoal?: string       — OPTIONAL ad set `optimization_goal`, case-insensitive; omitted,
+                                  the objective's own goal. By objective, its own goal first:
+                                    traffic: LINK_CLICKS, LANDING_PAGE_VIEWS (#550: people likely to
+                                      load the page, not just click), REACH, IMPRESSIONS;
+                                    awareness: REACH, IMPRESSIONS, AD_RECALL_LIFT (people likely to
+                                      remember the ad), THRUPLAY (people likely to play a video to its
+                                      end or for 15 seconds);
+                                    leads with `leadFormId`: LEAD_GENERATION, QUALITY_LEAD.
+                                  Any other pairing is a synchronous 400, and so is: any goal but
+                                  LINK_CLICKS with manual `bidding` (a link-click bid cap);
+                                  IMPRESSIONS or AD_RECALL_LIFT with `frequencyCap`; REACH or
+                                  IMPRESSIONS with `costCap`; THRUPLAY unless every variant has a
+                                  `videoAssetId` and the format is single; AD_RECALL_LIFT with images
+                                  and videos mixed. add-meta-ad applies the last two to the new ad.
+                                  LINK_CLICKS and LANDING_PAGE_VIEWS are refused with a 400 unless
+                                  META_OPTIMIZATION_GOAL_ENABLED is exactly "true"; every other goal
+                                  (#1159) unless META_MORE_OPTIMIZATION_GOALS_ENABLED is. The #1159
+                                  goals are not verified against a live ad account.
 frequencyCap?:                  — OPTIONAL impressions-per-person cap on the ad set (#550), for
   {maxImpressions: integer,       the `awareness` objective only (Meta takes a frequency cap only
    intervalDays: integer}         on a REACH ad set): at most `maxImpressions` impressions per

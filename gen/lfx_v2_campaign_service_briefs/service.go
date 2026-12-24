@@ -252,10 +252,17 @@ type Service interface {
 	// pixelId is then not required. On another objective, malformed, beside
 	// pixelId, conversionEvent, leadFormId, manual bidding or format boost, or
 	// while META_CUSTOM_CONVERSION_ENABLED is not "true" (the only flag it needs),
-	// it is a synchronous 400. Likewise metaConfig.optimizationGoal outside
-	// LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic,
-	// LANDING_PAGE_VIEWS with manual bidding, or the field while
-	// META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a
+	// it is a synchronous 400. Likewise metaConfig.optimizationGoal is a
+	// synchronous 400 when the objective does not accept it: traffic takes
+	// LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH,
+	// IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY; leads with leadFormId
+	// LEAD_GENERATION and QUALITY_LEAD; no other objective takes one. So is any
+	// goal but LINK_CLICKS with manual bidding, IMPRESSIONS or AD_RECALL_LIFT with
+	// frequencyCap, REACH or IMPRESSIONS with costCap, THRUPLAY with a variant
+	// that is not a video or a format other than single, AD_RECALL_LIFT with
+	// images and videos mixed, LINK_CLICKS or LANDING_PAGE_VIEWS while
+	// META_OPTIMIZATION_GOAL_ENABLED is not "true", and any other goal (#1159)
+	// while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true". So is a
 	// metaConfig.frequencyCap on an objective other than awareness, with
 	// maxImpressions or intervalDays outside 1-90, or while
 	// META_FREQUENCY_CAP_ENABLED is not "true". So is a

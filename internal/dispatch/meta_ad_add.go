@@ -86,6 +86,15 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	if err := checkMetaVideoVariants(metaConfig{Variants: []meta.AdVariant{variant}, LeadFormID: snap.LeadFormID}); err != nil {
 		return nil, metaAdAddInvalid(err)
 	}
+	// The campaign's goal decides which ads it can run (#1159): the new ad is judged with the ads the
+	// campaign was created with.
+	if err := meta.CheckGoalCreatives(snap.OptimizationGoal, snap.Format, append([]meta.AdVariant{variant}, snap.Variants...)); err != nil {
+		reason := "this campaign optimizes for ad recall, where Meta takes only images or only videos; make the new ad the kind its other ads are"
+		if strings.EqualFold(strings.TrimSpace(snap.OptimizationGoal), meta.OptimizationThruPlay) {
+			reason = "this campaign optimizes for video plays (ThruPlay), so its ads must be videos; set video_asset_id"
+		}
+		return nil, metaAdAddInvalid(domain.PreflightRefusalf("%s", reason))
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
 		return nil, metaAdAddInvalid(domain.PreflightRefusalf("the brief's event name or registration URL cannot be read"))
