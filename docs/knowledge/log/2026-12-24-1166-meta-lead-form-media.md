@@ -7,7 +7,8 @@ card's. A video card and a card's own link stay refused with a form. A single-im
 before.
 
 Also: when no ad was created and one may still exist, a create with one ad set now says to check Ads Manager
-first, not to create the ads by hand.
+first, not to create the ads by hand. For every kind of ad, a failed create now counts as definite only when Meta
+states a clear refusal.
 
 Details: `architecture/meta-video-ads.md`, `architecture/meta-carousel-ads.md`. Source: Meta's Lead Ads guide.
 Not verified against a live ad account.

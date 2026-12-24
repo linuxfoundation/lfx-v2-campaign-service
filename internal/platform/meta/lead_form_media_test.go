@@ -180,6 +180,9 @@ func TestCreateCampaign_NoAdStepNeedsDefiniteFailures(t *testing.T) {
 		{"every ad unclear", text, map[string]string{"ads 1": unclear, "ads 2": unclear}, verify},
 		{"unclear then refused", text, map[string]string{"ads 1": unclear, "ads 2": refused}, verify},
 		{"refused then unclear", text, map[string]string{"adcreatives 1": refused, "adcreatives 2": unclear}, verify},
+		{"temporary refusals", text, map[string]string{"ads 1": `400 {"error":{"message":"later","code":2}}`, "ads 2": `400 {"error":{"message":"later","code":100,"is_transient":true}}`}, verify},
+		{"generic error, then a timeout", text, map[string]string{"adcreatives 1": `400 {"error":{"message":"unknown","code":1}}`, "adcreatives 2": `408 {"error":{"message":"timeout","code":100}}`}, verify},
+		{"refusal without a Graph error", text[:1], map[string]string{"ads 1": `400 {}`}, verify},
 		{"unclear image uploads", image, map[string]string{"adimages 1": unclear, "adimages 2": unclear}, byHand},
 		{"unclear video upload", video, map[string]string{"advideos 1": unclear}, byHand},
 		{"one ad created", text, map[string]string{"ads 1": unclear}, ""},
@@ -200,4 +203,41 @@ func TestCreateCampaign_NoAdStepNeedsDefiniteFailures(t *testing.T) {
 			}
 		})
 	}
+}
+
+// Every kind of ad: a temporary refusal of its creative or ad leaves the outcome open, so nothing says to
+// create the ad by hand (#1166).
+func TestCreateCampaign_TemporaryRefusalIsUnclear(t *testing.T) {
+	const later = `400 {"error":{"message":"later","code":2}}`
+	carousel := metaFieldInput()
+	carousel.Format = FormatCarousel
+	carousel.Variants = []AdVariant{{PrimaryText: "P", Headline: "A", ImageURL: "https://cdn.example.org/a.png"}, {Headline: "B", ImageURL: "https://cdn.example.org/b.png"}}
+	dynamic := dynamicInput()
+	dynamic.DynamicCreative.Images = dynamic.DynamicCreative.Images[1:2]
+	several := adSetsInput(2)
+	several.Variants = several.Variants[:1]
+	check := func(t *testing.T, r *CampaignResult, err error) {
+		t.Helper()
+		if err != nil || r.AdCount != 0 {
+			t.Fatalf("CreateCampaign = %+v, %v; want a result without ads", r, err)
+		}
+		steps := strings.Join(r.Steps, "\n")
+		if !strings.Contains(steps, "UNCONFIRMED") || strings.Contains(steps, "manually") {
+			t.Errorf("steps %s\nwant an unconfirmed outcome and no advice to create the ad by hand", steps)
+		}
+	}
+	for name, in := range map[string]CampaignInput{"carousel": carousel, "dynamic creative": dynamic, "several ad sets": several} {
+		t.Run(name, func(t *testing.T) {
+			s := newAdSetsServer(t, map[string]string{"ads 1": later, "ads 2": later})
+			r, err := biddingClient(s.URL, 100).CreateCampaign(context.Background(), in)
+			check(t, r, err)
+		})
+	}
+	t.Run("boost", func(t *testing.T) {
+		replies := boostReplies()
+		replies["POST ads"] = reply{status: 400, body: later[4:]}
+		_, c := startBoostServer(t, replies)
+		r, err := c.CreateCampaign(context.Background(), boostInput())
+		check(t, r, err)
+	})
 }

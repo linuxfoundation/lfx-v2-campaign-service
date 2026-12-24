@@ -360,7 +360,7 @@ func carouselFailureStep(err error, ad carouselAd, variants []AdVariant) string 
 	if ad.creativeID != "" {
 		orphan = fmt.Sprintf(" (orphaned creative: %s)", ad.creativeID)
 	}
-	if createOutcomeAmbiguous(err) {
+	if adOutcomeUnclear(err) {
 		return fmt.Sprintf("Carousel ad/creative creation outcome UNCONFIRMED; it may have been created — verify in Meta Ads Manager before recreating%s: %s", orphan, detail)
 	}
 	return fmt.Sprintf("Carousel ad failed%s: %s", orphan, detail)

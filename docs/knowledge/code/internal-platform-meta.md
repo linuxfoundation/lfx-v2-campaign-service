@@ -1507,7 +1507,9 @@ its thumbnail: `prepareVideos` uploads it to `/adimages` beside the thumbnail re
 thumbnail read is skipped for a video whose variants all bring one. Per-variant video failures are
 non-fatal Steps lines; a cancelled caller returns the partial. When no ad was created, the last Steps line
 says to create them by hand only if every failure was definite; if a creative or ad request had an unclear
-outcome it is `noAdConfirmedStep`, which says to check Ads Manager first (#1166). `CampaignResult.VideoIDs` and
+outcome it is `noAdConfirmedStep`, which says to check Ads Manager first (#1166). `adOutcomeUnclear` decides
+that for every kind of ad, by `ClassifyAdSetWrite`: an HTTP 408, a transient error, codes 1 and 2 and an answer
+without a Graph error are unclear. `CampaignResult.VideoIDs` and
 `AdResult.VideoID` record the minted ids. See [Meta Video Ads](../architecture/meta-video-ads.md).
 
 ## Carousel ads (`carousel.go`, #550 gap 10)

@@ -332,7 +332,7 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 					return fmt.Errorf("meta campaign aborted while creating ad %d in ad set %s (campaign %s created, PAUSED; its creative: %s): %w", i+1, s.AdSetID, r.CampaignID, creativeID, ctx.Err())
 				}
 				errText := variantStepErrText(variant, video, err)
-				if createOutcomeAmbiguous(err) {
+				if adOutcomeUnclear(err) {
 					r.Steps = append(r.Steps, fmt.Sprintf("Ad creation outcome UNCONFIRMED for variant %d in ad set %s; it may have been created — verify in Meta Ads Manager before recreating (creative: %s): %s", i+1, s.AdSetID, creativeID, errText))
 					used++ // the creative may be in use, so it is not reported as unused
 				} else {

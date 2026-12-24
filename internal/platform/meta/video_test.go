@@ -535,7 +535,7 @@ func TestCreateCampaign_VideoCreativeFailureStepIsSafe(t *testing.T) {
 		t.Fatalf("CreateCampaign: %v", err)
 	}
 	steps := strings.Join(res.Steps, "\n")
-	if res.AdCount != 0 || !strings.Contains(steps, "Ad 1 failed") || strings.Contains(steps, "PROXY-ECHO-MARKER") || strings.Contains(steps, "THUMB-SIG") {
+	if res.AdCount != 0 || !strings.Contains(steps, "outcome UNCONFIRMED for variant 1") || strings.Contains(steps, "PROXY-ECHO-MARKER") || strings.Contains(steps, "THUMB-SIG") {
 		t.Fatalf("AdCount=%d steps %q: want the failure without the body or the thumbnail signature", res.AdCount, steps)
 	}
 }

@@ -4186,7 +4186,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			// or ad error Meta may have accepted it, and carouselFailureStep says to verify first
 			// (PR #653 review). A card upload or video failure sent no creative or ad request at all.
 			var upErr *uploadStageError
-			if errors.As(cerr, &upErr) || !createOutcomeAmbiguous(cerr) {
+			if errors.As(cerr, &upErr) || !adOutcomeUnclear(cerr) {
 				steps = append(steps, "No ads could be created — create them manually in Meta Ads Manager")
 			}
 		default:
@@ -4241,7 +4241,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			steps = append(steps, variantFailureStep(i, variant, video, creativeID, verr))
 			// A failed image upload sent no creative or ad request, whatever its own outcome.
 			var upErr *uploadStageError
-			if !errors.As(verr, &upErr) && createOutcomeAmbiguous(verr) {
+			if !errors.As(verr, &upErr) && adOutcomeUnclear(verr) {
 				adMayExist = true
 			}
 			continue

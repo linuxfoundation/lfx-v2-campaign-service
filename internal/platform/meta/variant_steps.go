@@ -11,6 +11,13 @@ import (
 // noAdConfirmedStep ends the Steps of a create without a confirmed ad when one may still exist.
 const noAdConfirmedStep = "No ad is confirmed — check Meta Ads Manager for ads that may exist before creating any there"
 
+// adOutcomeUnclear reports whether a failed creative or ad create may still have made one, as AddAd reads
+// it. It is stricter than createOutcomeAmbiguous: only a refusal Meta states clearly is definite, so an
+// HTTP 408, a transient error, Graph's generic codes 1 and 2, and an answer without a Graph error are not.
+func adOutcomeUnclear(err error) bool {
+	return ClassifyAdSetWrite(err) == AdSetWriteUnconfirmed
+}
+
 // displayDestination is what the Steps line of variant i's ad says it opens: the registration page, or the
 // Instant Form for a video lead ad, which carries no other link (withLeadForm).
 func displayDestination(in CampaignInput, i int, video preparedVideo) string {
@@ -61,14 +68,14 @@ func variantFailureStep(i int, variant AdVariant, video preparedVideo, creativeI
 		}
 		return msg
 	}
-	// An AMBIGUOUS error (transport/timeout, 5xx, or a 2xx with no id) means Meta MAY already have
-	// created the object, so "create it manually" could duplicate it: verify first. A 4xx rejection
-	// created nothing and keeps the definite wording.
+	// An unclear error means Meta MAY already have created the object, so "create it manually" could
+	// duplicate it: verify first. A refusal Meta states clearly created nothing and keeps the definite
+	// wording.
 	orphan := ""
 	if creativeID != "" {
 		orphan = fmt.Sprintf(" (orphaned creative: %s)", creativeID)
 	}
-	if createOutcomeAmbiguous(err) {
+	if adOutcomeUnclear(err) {
 		return fmt.Sprintf("Ad/creative creation outcome UNCONFIRMED for variant %d; it may have been created — verify in Meta Ads Manager before recreating%s: %s", i+1, orphan, text)
 	}
 	return fmt.Sprintf("Ad %d failed: %s%s", i+1, text, orphan)
