@@ -71,7 +71,10 @@ flight at once.
 the write deadline is installed when the headers are read and keeps expiring through the
 body read and the handler, so `DefaultReadTimeout` plus `UploadHandlerHeadroom` must stay
 within `DefaultWriteTimeout`. Extracting the constructor is what lets a test assert that on
-the real object instead of restating the constants. The cap sits inside the
+the real object instead of restating the constants. net/http enforces the header cap before the
+chain runs, so its `431` has no request id and no trace.
+
+The body cap (`MaxBodyBytesPerRoute`) sits inside the
 other wrappers so a refused request still carries a request id and is still traced, but
 outside the mux, because the Goa decoders behind the mux are what would otherwise buffer an
 unbounded body. Extracting it lets a test drive the REAL chain — a security control's

@@ -31,7 +31,7 @@ func TestRequestHeaderLimit(t *testing.T) {
 	go func() { _ = srv.Serve(ln) }()
 	t.Cleanup(func() { _ = srv.Close() })
 
-	// The longest query the API declares: 8 `match` values of 120 characters, each a
+	// The longest query the API bounds: 8 `match` values of 120 characters, each a
 	// four-byte rune that percent-encodes to 12 bytes.
 	longestQuery := url.Values{}
 	for range 8 {
