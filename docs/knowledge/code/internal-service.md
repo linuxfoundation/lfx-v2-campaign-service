@@ -1894,7 +1894,7 @@ a platform.
 **The state gate ALLOWS `created_degraded`**, unlike an activate. That status means the campaign
 definitely exists upstream with unverified wiring, and it can be spending — so the campaign most
 likely to need its budget cut would otherwise be the one this service could not cut. Nothing
-here activates anything, and because only the budget columns are written, `status` is left
+here activates anything, and because only the budget is written (for one of several Meta ad sets, its amount in `Result` too), `status` is left
 exactly as found and the reconciliation marker survives the change untouched.
 
 **Ordering, and why each refusal sits where it does.** The `If-Match` version is checked against

@@ -140,7 +140,7 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 	// it means the campaign definitely exists upstream with unverified wiring, and it can be
 	// spending — so the campaign most likely to need its budget cut would otherwise be the one
 	// this service could not cut. Nothing here activates anything, and the reconciliation
-	// marker survives untouched because this endpoint writes only the budget columns.
+	// marker survives untouched because this endpoint writes only the budget.
 	if !model.CampaignStatusToggleable(existing.Status) && existing.Status != model.CampaignStatusCreatedDegraded {
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not in a state where its budget can be changed (it is still provisioning or needs reconciliation); resolve its status first"}
 	}
@@ -388,7 +388,8 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 	// is now cancelled (client disconnect / shutdown) — otherwise the platform carries the new
 	// budget while the row still reports the old one, a silent divergence with no compensating
 	// rollback. Persist on a cancel-detached context, BOUNDED by persistResultTimeout so a
-	// stuck DB cannot hang shutdown grace. Only the budget columns are touched: Status in
+	// stuck DB cannot hang shutdown grace. Only the budget is touched (its columns, and
+	// for one of several Meta ad sets that ad set's amount in the result): Status in
 	// particular is left exactly as found, which is what preserves a 'created_degraded'
 	// campaign's reconciliation marker through a budget change.
 	if adSetID != "" && model.MetaHasSeveralAdSets(existing.Result) {

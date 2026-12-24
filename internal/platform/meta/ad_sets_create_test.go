@@ -237,6 +237,8 @@ func TestCreateCampaign_SeveralAdSets_AdFailures(t *testing.T) {
 		"ad refused":       {map[string]string{"ads 2": refused}, 3, "Ad 1 failed in ad set 202 (creative: 301)"},
 		"ad unclear":       {map[string]string{"ads 2": `500 {}`}, 3, "UNCONFIRMED for variant 1 in ad set 202"},
 		"creative refused": {map[string]string{"adcreatives 1": refused}, 2, "Ad 1 failed"},
+		// The closing line must not ask for new ads when the unclear ones may exist.
+		"every ad unclear": {map[string]string{"ads 1": `500 {}`, "ads 2": `500 {}`, "ads 3": `500 {}`, "ads 4": `500 {}`}, 0, "check Meta Ads Manager for ads that may exist before creating any"},
 		"unused creative":  {map[string]string{"ads 1": refused, "ads 2": refused}, 2, "Orphaned creative of variant 1: 301"},
 	} {
 		t.Run(name, func(t *testing.T) {

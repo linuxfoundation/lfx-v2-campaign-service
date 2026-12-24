@@ -327,9 +327,11 @@ Editing (#1163):
   (`model.RecordMetaAdSetBudget`), so pacing stays right. A new targeting is recorded in that ad set's entry of the
   snapshot's `adSets`, found by name; a snapshot `update-campaign` replaced is left alone.
 - An end date goes to every recorded ad set. All are read and checked before the first write, and one that already has
-  the end is not written. One deleted or archived ad set refuses the whole change. If a write fails once some ad set has
+  the end is not written. One that Meta reports deleted or archived is left out,
+  because it cannot run again; when all are, the change is refused. If a write fails once some ad set has
   the new end, or its outcome is unclear, the answer is 503 and says which ad sets have the new end and which do not.
-  The row keeps the old end, and sending the same end again finishes the change. The write lock is held for the cooldown
+  The row keeps the old end, and sending the same end again finishes the change. After Meta's definite refusal
+  it does not, so that 503 names the refusal and says to fix the ad set first. The write lock is held for the cooldown
   only when an outcome is unclear.
 
 ## Adding or replacing an ad (#1105)

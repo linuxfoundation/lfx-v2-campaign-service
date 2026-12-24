@@ -81,22 +81,29 @@ func (e *partialScheduleError) Unconfirmed() bool             { return e.unconfi
 func (e *partialScheduleError) SchedulePartialReason() string { return e.reason }
 
 // metaPartialSchedule says which ad sets have the new end (done), and which were not sent it (left),
-// when the write to failed did not succeed.
+// when the write to failed did not succeed. Meta's definite refusal repeats on a resend, so it gets its
+// own cause and advice.
 func metaPartialSchedule(done []string, failed string, left []string, unconfirmed bool, err error) error {
 	var parts []string
+	advice := "Check Meta Ads Manager, then send the same end date again to finish or the old one to go back"
 	if len(done) > 0 {
 		parts = append(parts, "the new end date is set on "+metaAdSetList(done))
 	}
-	if unconfirmed {
+	switch {
+	case unconfirmed:
 		parts = append(parts, "whether it reached "+metaAdSetList([]string{failed})+" is UNCONFIRMED")
-	} else {
+	case errors.Is(err, meta.ErrScheduleRefused):
+		parts = append(parts, "Meta refused it for "+metaAdSetList([]string{failed})+
+			" (for example, a lifetime budget too small for the longer flight), which keeps its old end date")
+		advice = "Fix that ad set (for example, its budget) and send the same end date again, or send another date or the old one"
+	default:
 		parts = append(parts, metaAdSetList([]string{failed})+" did not take it and keeps its old end date")
 	}
 	if len(left) > 0 {
 		parts = append(parts, metaAdSetList(left)+" was not changed")
 	}
 	return &partialScheduleError{unconfirmed: unconfirmed, err: err, reason: strings.Join(parts, "; ") +
-		"; the campaign still records the old end date. Check Meta Ads Manager, then send the same end date again to finish or the old one to go back"}
+		"; the campaign still records the old end date. " + advice}
 }
 
 func metaAdSetList(ids []string) string {

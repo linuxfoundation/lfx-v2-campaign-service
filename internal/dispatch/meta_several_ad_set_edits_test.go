@@ -161,9 +161,14 @@ func TestMeta_Edits_OneAdSetTakesItsOwnID(t *testing.T) {
 	if without, with := run(""), run("901"); !slices.Equal(without, with) || len(metaWrites(with)) != 2 {
 		t.Errorf("requests without the id %v, with it %v", without, with)
 	}
-	a := newAdSetEditAPI(t, nil)
+	// Its budget is not checked against the bid, so the bid is not read and a cost cap does not refuse it.
+	a := newAdSetEditAPI(t, map[string]metaAddAnswer{"bid 901": {body: `{"id":"901","campaign_id":"555","bid_strategy":"COST_CAP","bid_amount":999999}`}})
 	row := metaBudgetCampaign()
 	row.Result = []byte(`{"AccountID":"act_777","AdSetID":"901"}`)
+	if err := a.d.WriteBudget(context.Background(), "proj", model.ProviderMetaAds, row, model.BudgetChange{Amount: 25, Type: model.BudgetDaily, AdSetID: "901"}); err != nil || len(a.writes()) != 1 {
+		t.Errorf("one ad set with a cost cap: %v, writes %v", err, a.writes())
+	}
+	a = newAdSetEditAPI(t, nil)
 	err := a.d.WriteBudget(context.Background(), "proj", model.ProviderMetaAds, row, model.BudgetChange{Amount: 25, Type: model.BudgetDaily, AdSetID: "902"})
 	if !errors.Is(err, domain.ErrMetaAdSetNotRecorded) || len(a.requests()) != 0 {
 		t.Errorf("another id: %v, requests %v", err, a.requests())
@@ -221,17 +226,21 @@ func TestMeta_WriteTargeting_NamedAdSet(t *testing.T) {
 }
 
 func TestMeta_WriteSchedule_SeveralAdSets(t *testing.T) {
+	const refusal902 = "Meta refused it for ad set 902 (for example, a lifetime budget too small for the longer flight), which keeps its old end date"
 	const end = ` {"end_time":"2027-03-31T23:59:59+0000"}`
 	refused := metaAddAnswer{http.StatusBadRequest, `{"error":{"message":"no","code":100}}`}
+	denied := metaAddAnswer{http.StatusForbidden, `{"error":{"message":"no","code":200}}`}
 	unclear := metaAddAnswer{http.StatusInternalServerError, `{"error":{"message":"down","code":2}}`}
 	settings := func(id, status, end string) metaAddAnswer {
 		return metaAddAnswer{body: `{"id":"` + id + `","campaign_id":"555","status":"` + status + `","start_time":"2027-01-01T00:00:00+0000","end_time":"` + end + `"}`}
 	}
+	gone := func(id, status string) metaAddAnswer { return settings(id, status, "2027-01-31T23:59:59+0000") }
 	has := func(id string) metaAddAnswer { return settings(id, "PAUSED", "2027-03-31T23:59:59+0000") }
 	for name, tc := range map[string]struct {
 		answers     map[string]metaAddAnswer
 		writes      []string
 		reason      string // the reason of a partial change
+		advice      string // what that reason tells the caller to do
 		unconfirmed bool
 		refusal     string // the reason of a refusal that changed nothing
 	}{
@@ -240,12 +249,19 @@ func TestMeta_WriteSchedule_SeveralAdSets(t *testing.T) {
 		"all have it":        {answers: map[string]metaAddAnswer{"settings 901": has("901"), "settings 902": has("902"), "settings 903": has("903")}},
 		"the first refused":  {answers: map[string]metaAddAnswer{"POST 901": refused}, writes: []string{"/901" + end}, refusal: "ad set 901: Meta refused"},
 		"the second refused": {answers: map[string]metaAddAnswer{"POST 902": refused}, writes: []string{"/901" + end, "/902" + end},
-			reason: "the new end date is set on ad set 901; ad set 902 did not take it and keeps its old end date; ad set 903 was not changed;"},
+			reason: "the new end date is set on ad set 901; " + refusal902 + "; ad set 903 was not changed;", advice: "Fix that ad set"},
+		"resent, and refused again": {answers: map[string]metaAddAnswer{"settings 901": has("901"), "POST 902": refused}, writes: []string{"/902" + end},
+			reason: "the new end date is set on ad set 901; " + refusal902 + "; ad set 903 was not changed;", advice: "Fix that ad set"},
+		"the second not permitted": {answers: map[string]metaAddAnswer{"POST 902": denied}, writes: []string{"/901" + end, "/902" + end},
+			reason: "the new end date is set on ad set 901; ad set 902 did not take it and keeps its old end date; ad set 903 was not changed;", advice: "send the same end date again to finish"},
 		"the second unclear": {answers: map[string]metaAddAnswer{"POST 902": unclear}, writes: []string{"/901" + end, "/902" + end}, unconfirmed: true,
 			reason: "the new end date is set on ad set 901; whether it reached ad set 902 is UNCONFIRMED; ad set 903 was not changed;"},
 		"the first unclear": {answers: map[string]metaAddAnswer{"POST 901": unclear}, writes: []string{"/901" + end}, unconfirmed: true,
 			reason: "whether it reached ad set 901 is UNCONFIRMED; each of ad sets 902, 903 was not changed;"},
-		"the last deleted":      {answers: map[string]metaAddAnswer{"settings 903": settings("903", "DELETED", "2027-01-31T23:59:59+0000")}, refusal: "ad set 903: the ad set is deleted"},
+		"the last deleted":   {answers: map[string]metaAddAnswer{"settings 903": gone("903", "DELETED")}, writes: []string{"/901" + end, "/902" + end}},
+		"the first archived": {answers: map[string]metaAddAnswer{"settings 901": gone("901", "ARCHIVED")}, writes: []string{"/902" + end, "/903" + end}},
+		"all deleted": {answers: map[string]metaAddAnswer{"settings 901": gone("901", "DELETED"), "settings 902": gone("902", "DELETED"), "settings 903": gone("903", "ARCHIVED")},
+			refusal: "ad set 901: the ad set is deleted"},
 		"the last ended":        {answers: map[string]metaAddAnswer{"settings 903": settings("903", "PAUSED", "2027-01-05T23:59:59+0000")}, refusal: "ad set 903: the campaign has already ended"},
 		"the last not reported": {answers: map[string]metaAddAnswer{"settings 903": {http.StatusBadRequest, `{"error":{"message":"gone","code":100,"error_subcode":33}}`}}, refusal: "ad set 903: Meta does not report"},
 	} {
@@ -264,7 +280,7 @@ func TestMeta_WriteSchedule_SeveralAdSets(t *testing.T) {
 			var refusal *scheduleRefusalError
 			switch {
 			case tc.reason != "":
-				if !errors.As(err, &partial) || !strings.HasPrefix(partial.reason, tc.reason) || partial.unconfirmed != tc.unconfirmed {
+				if !errors.As(err, &partial) || !strings.HasPrefix(partial.reason, tc.reason) || !strings.Contains(partial.reason, tc.advice) || partial.unconfirmed != tc.unconfirmed {
 					t.Errorf("err = %v", err)
 				}
 			case tc.refusal != "":

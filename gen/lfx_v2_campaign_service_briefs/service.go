@@ -1087,20 +1087,22 @@ type Service interface {
 	// Meta omits a status or a readable start. 503: Meta could not be reached or
 	// the write is unconfirmed (verify before retrying). An end the ad set already
 	// has is recorded without a write. A campaign with several ad sets
-	// (metaConfig.adSets) gets the end on each: all are checked before the first
-	// write, and a change that stops part-way is a 503 that says which ad sets
-	// have the new end, with the old end still recorded; sending the same end
-	// again finishes it. The rest of this description is LinkedIn's. A MUTATION on
-	// a live paid campaign with update-campaign-bid's ONE-WAY invariant: nothing
-	// is recorded before LinkedIn confirms; a failed row write after that answers
-	// 500 with LinkedIn holding the new end, and re-sending the same request
-	// reconciles it (a campaign already ending there is recorded without a write).
-	// `end_date` is a YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC
-	// of that day, as at create. Sent as one PARTIAL_UPDATE of runSchedule
-	// carrying the campaign's own start, which LinkedIn makes immutable, and the
-	// new end; status, budget, bidding and targeting are never sent. When the new
-	// end is later than the campaign group's end, the group's end is widened to it
-	// first (the create path's widening: it never moves a group's end earlier). A
+	// (metaConfig.adSets) gets the end on each one not DELETED or ARCHIVED (409
+	// when all are): all are checked before the first write, and a change that
+	// stops part-way is a 503 that says which ad sets have the new end, with the
+	// old end still recorded; sending the same end again finishes it, unless Meta
+	// refused the end for an ad set, which the 503 says and which has to be fixed
+	// first. The rest of this description is LinkedIn's. A MUTATION on a live paid
+	// campaign with update-campaign-bid's ONE-WAY invariant: nothing is recorded
+	// before LinkedIn confirms; a failed row write after that answers 500 with
+	// LinkedIn holding the new end, and re-sending the same request reconciles it
+	// (a campaign already ending there is recorded without a write). `end_date` is
+	// a YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day,
+	// as at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the
+	// campaign's own start, which LinkedIn makes immutable, and the new end;
+	// status, budget, bidding and targeting are never sent. When the new end is
+	// later than the campaign group's end, the group's end is widened to it first
+	// (the create path's widening: it never moves a group's end earlier). A
 	// shorter end leaves the group alone. Behind
 	// LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off).
 	// **400** for a request fault: the gate off, an end_date that is not a
