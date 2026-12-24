@@ -307,6 +307,9 @@ func buildServer(cfg *config.Config, handler http.Handler) *http.Server {
 		ReadTimeout:  constants.DefaultReadTimeout,
 		WriteTimeout: constants.DefaultWriteTimeout,
 		IdleTimeout:  constants.DefaultIdleTimeout,
+		// The headers are read before authentication and before any body cap applies; unset,
+		// net/http allows 1 MiB of them per request.
+		MaxHeaderBytes: constants.MaxRequestHeaderBytes,
 	}
 }
 
