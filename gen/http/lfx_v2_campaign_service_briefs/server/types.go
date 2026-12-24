@@ -11685,11 +11685,12 @@ type MetaAdSetResponseBody struct {
 	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
-	// true for the ONE ad set this service created for the campaign (the id the
-	// campaign row recorded at dispatch). Always false on an adopted campaign,
-	// which records no ad set.
+	// true for an ad set this service created for the campaign (an id the campaign
+	// row recorded at dispatch): one, or several on a campaign made with
+	// metaConfig.adSets. Always false on an adopted campaign, which records no ad
+	// set.
 	Recorded bool `form:"recorded" json:"recorded" xml:"recorded"`
-	// true when this is the `recorded` ad set and the campaign row holds a
+	// true when this is a `recorded` ad set and the campaign row holds a
 	// DELIBERATE pause of it made through toggle-meta-ad-set-status: resuming the
 	// campaign (toggle-campaign-status ACTIVE) leaves this ad set PAUSED, and only
 	// resuming it through toggle-meta-ad-set-status clears this. It is this

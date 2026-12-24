@@ -6825,6 +6825,15 @@ One `UpdateAdSetEndDate`; an outcome `meta.ClassifyAdSetWrite` calls unconfirmed
 `meta.ErrScheduleRefused` is a 400. Meta's minimum budget for a longer flight varies by account and is left
 to Meta's own refusal. `recordMetaEndDate` sets `EndDate` and the snapshot's `endDate`.
 
+**Meta several ad sets (#1161).** `meta_several_ad_sets.go`. `decodeMetaAdSets` decodes `metaConfig.adSets` strictly
+from its raw value, after the `META_AD_SETS_ENABLED` gate, and refuses campaign-level budget, geoTargets or targeting on
+their raw values. `checkMetaAdSets` runs the campaign-level checks on a view of the config per entry. PreflightCreate and
+Dispatch call both. The row's budget is the sum (`metaRowBudget`) and the ads asked for are variants times ad sets
+(`metaRequestedAds`). Such a row records no single ad set, so `metaAdSetID` is empty: the budget, bid, end-date, targeting
+and add-ad levers check `metaSeveralAdSets` first and answer 409 with `domain.ErrMetaSeveralAdSets`. `ToggleStatus` hands it to
+`toggleSeveralAdSets`. The levers on one ad set or ad ask `model.MetaAdSetRecorded`. The settings readback leaves the recorded
+regions and cities unknown, and the audience estimate refuses the field.
+
 **Meta targeting update lever (#981).** `meta_targeting_update.go` makes `MetaDispatcher` a
 `service.TargetingWriter`. `WriteTargeting` refuses (400) while `META_TARGETING_UPDATE_ENABLED` is not exactly `"true"`,
 when `change.Meta` is nil or names nothing, and for a non-empty member whose create flag is off

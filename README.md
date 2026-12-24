@@ -1030,6 +1030,13 @@ openssl rand -base64 32
   closed, and a create carrying one of them is refused with a 400 before any
   job exists. The chart sets it to `"false"`; enable it per-environment in the
   ArgoCD overlay.
+- `META_AD_SETS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `metaConfig.adSets` (#1161): 2 to 5 ad sets in one campaign, each with its own
+  name, budget and audience, all running the same ads. Only the exact value
+  `true` enables it; anything else fails closed, and a create carrying the field
+  is refused with a 400 before any job exists. An entry's targeting also needs
+  the flags of the fields it uses. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
 - `META_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.frequencyCap` (#550): `maxImpressions` per person every
   `intervalDays` (1–90 each) on the awareness objective's ad set, sent as

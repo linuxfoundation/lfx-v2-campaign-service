@@ -42,6 +42,9 @@ func (d *MetaDispatcher) openMetaAdSet(ctx context.Context, projectID string, pl
 			op, campaign.PlatformCampaignID, errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch))
 	}
 	adSetID := strings.TrimSpace(metaAdSetID(campaign))
+	if metaSeveralAdSets(campaign) {
+		return nil, refuse(metaSeveralAdSetsReason(what), domain.ErrMetaSeveralAdSets)
+	}
 	if adSetID == "" {
 		return nil, refuse("this campaign records no ad set created here (it was adopted or never fully created); change its "+what+" in Meta Ads Manager",
 			fmt.Errorf("campaign %s records no ad set", campaign.PlatformCampaignID))

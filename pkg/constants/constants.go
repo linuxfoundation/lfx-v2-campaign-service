@@ -1071,6 +1071,13 @@ const (
 	// until the payloads are verified against a live ad account.
 	EnvMetaMoreOptimizationGoalsEnabled = "META_MORE_OPTIMIZATION_GOALS_ENABLED"
 
+	// EnvMetaAdSetsEnabled opts a deployment IN to metaConfig.adSets (#1161): 2 to 5 ad sets in one
+	// campaign, each with its own name, budget and audience, all running the same ads. Only the exact value
+	// "true" enables it; anything else refuses the field with a 400 before any job exists. Off by default
+	// until the payloads are verified against a live ad account. An entry's targeting also needs the flags
+	// of the fields it uses. Status changes and reads of a campaign made this way do not need the flag.
+	EnvMetaAdSetsEnabled = "META_AD_SETS_ENABLED"
+
 	// EnvMetaFrequencyCapEnabled opts a deployment IN to metaConfig.frequencyCap (#550, gap 18):
 	// an impressions-per-person cap on the awareness objective's ad set (frequency_control_specs).
 	// Same rules as EnvMetaCallToActionEnabled: only the exact value "true" enables it, a create

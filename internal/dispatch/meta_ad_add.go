@@ -63,6 +63,9 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	if brief == nil {
 		return nil, fmt.Errorf("%s: no brief: %w", op, domain.ErrServiceDefect)
 	}
+	if metaSeveralAdSets(campaign) {
+		return nil, metaAdAddUnfit(metaSeveralAdSetsReason("ads"), domain.ErrMetaSeveralAdSets)
+	}
 	if strings.TrimSpace(metaAdSetID(campaign)) == "" {
 		return nil, metaAdAddUnfit("this campaign records no ad set created here (it was adopted or never fully created); add the ad in Meta Ads Manager", nil)
 	}

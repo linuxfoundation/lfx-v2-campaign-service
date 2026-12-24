@@ -23,11 +23,11 @@ type metaPauseRecord struct {
 	actor string
 }
 
-// adSetPauseRecord sets the ad-set record to adSetID, or clears it when adSetID is "".
-func adSetPauseRecord(adSetID string) metaPauseRecord {
+// adSetPauseRecord records the deliberate pause of adSetID (paused) or clears it (!paused).
+func adSetPauseRecord(adSetID string, paused bool) metaPauseRecord {
 	return metaPauseRecord{
-		apply: func(r json.RawMessage) (json.RawMessage, error) { return model.WithMetaUserPausedAdSet(r, adSetID) },
-		holds: func(r json.RawMessage) bool { return model.MetaUserPausedAdSetID(r) == adSetID },
+		apply: func(r json.RawMessage) (json.RawMessage, error) { return model.WithMetaAdSetPause(r, adSetID, paused) },
+		holds: func(r json.RawMessage) bool { return model.MetaAdSetPauseRecorded(r, adSetID) == paused },
 		actor: "toggle meta ad set status",
 	}
 }

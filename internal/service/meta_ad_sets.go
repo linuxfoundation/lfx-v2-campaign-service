@@ -249,8 +249,8 @@ func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.Togg
 
 	// The deliberate-pause record (LFXV2-2665, product decision 2026-10-13): a pause of the
 	// campaign's RECORDED ad set made here must survive a campaign pause/resume, so it is kept in
-	// the row's Result blob (model.WithMetaUserPausedAdSet), which the campaign toggle reads. Only
-	// the recorded ad set is tracked — it is the only one the campaign ACTIVATE cascade touches —
+	// the row's Result blob (model.WithMetaAdSetPause), which the campaign toggle reads. Only a
+	// recorded ad set is tracked — the campaign ACTIVATE cascade touches no other —
 	// so an ADOPTED row (which records none) and a hand-added ad set persist nothing, exactly as
 	// before. The record is
 	//   - SET before the write is sent (the beforeWrite hook), or after ALREADY_IN_STATE, so a
@@ -266,12 +266,11 @@ func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.Togg
 	// The one state this must never produce is a pause on record over an ad set that was never
 	// paused — list-meta-ad-sets would report it deliberately paused while it serves — so once a
 	// pause record MAY have landed, the pause is always sent.
-	recorded := model.MetaRecordedAdSetID(existing.Result)
-	onRecord := model.MetaUserPausedAdSetID(existing.Result)
-	tracked := recorded != "" && p.AdSetID == recorded
-	setRecord := tracked && p.Status == model.MetaAdSetStatusPaused && onRecord != p.AdSetID
-	clearRecord := tracked && p.Status == model.MetaAdSetStatusActive && onRecord == p.AdSetID
-	setRec, clearRec := adSetPauseRecord(p.AdSetID), adSetPauseRecord("")
+	onRecord := model.MetaAdSetPauseRecorded(existing.Result, p.AdSetID)
+	tracked := model.MetaAdSetRecorded(existing.Result, p.AdSetID)
+	setRecord := tracked && p.Status == model.MetaAdSetStatusPaused && !onRecord
+	clearRecord := tracked && p.Status == model.MetaAdSetStatusActive && onRecord
+	setRec, clearRec := adSetPauseRecord(p.AdSetID, true), adSetPauseRecord(p.AdSetID, false)
 
 	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version)
 	if cerr != nil {
@@ -330,7 +329,7 @@ func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.Togg
 			// for the cooldown so a second caller cannot pile another write onto it. A pause's
 			// record stays set and a resume's stays uncleared: unknown is treated as paused.
 			slog.WarnContext(ctx, "meta ad set status change is UNCONFIRMED (the platform may or may not reflect it)",
-				append(logFields, "pause_on_record", tracked && (intentRecorded || onRecord == p.AdSetID), "error", safeErrSummary(terr))...)
+				append(logFields, "pause_on_record", tracked && (intentRecorded || onRecord), "error", safeErrSummary(terr))...)
 			return nil, s.answerUnconfirmedAdSetWrite(ctx, campaignRepo, row, setRec, curVersion, &lockToken, recordUnknown, &releaseNow, logFields)
 		}
 		if errors.Is(intentErr, errMetaAdSetClaimLost) {

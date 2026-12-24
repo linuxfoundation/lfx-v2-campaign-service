@@ -376,8 +376,8 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // MetaMarketingOpsInputs names, in config order, the metaConfig inputs this config sets that name
 // an EXISTING resource of the shared LF Meta connection (#550): leadFormId (an Instant Form of the
 // connection's Page, which for a project without its own connection is the shared LF Page holding
-// every foundation's forms), targeting.customAudiences, targeting.excludedCustomAudiences and
-// brandSafety.excludedPublisherListIds (Publisher Block Lists of the ad account, #835), and pixelId
+// every foundation's forms), targeting.customAudiences, targeting.excludedCustomAudiences (at
+// the campaign level and in every adSets entry, #1161) and brandSafety.excludedPublisherListIds (Publisher Block Lists of the ad account, #835), and pixelId
 // on a website leads campaign (#1134: the leads objective with a conversionEvent or a
 // customConversionId), as its picker list-meta-pixels is. pixelId on the conversions objective predates
 // this gate and is not gated. customConversionId (#1139), a custom conversion of the ad account, is
@@ -419,8 +419,18 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		BrandSafety *struct {
 			ExcludedPublisherListIDs []string `json:"excludedPublisherListIds"`
 		} `json:"brandSafety"`
+		AdSets json.RawMessage `json:"adSets"`
 	}
 	_ = json.Unmarshal(raw, &cfg) // a partial decode is still inspected, as for Google
+	// Decoded from its raw value, as the dispatcher does: a repeated key would otherwise leave parts of
+	// the earlier list in the later one.
+	var adSets []struct {
+		Targeting *struct {
+			CustomAudiences         []string `json:"customAudiences"`
+			ExcludedCustomAudiences []string `json:"excludedCustomAudiences"`
+		} `json:"targeting"`
+	}
+	_ = json.Unmarshal(cfg.AdSets, &adSets)
 	// The dispatcher decodes these ids into strings, where a later `null` under a case variant
 	// of the key leaves an earlier value in place while the RawMessage above ends as null. Decode them
 	// the dispatcher's way too, so that pair is still gated.
@@ -448,6 +458,17 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		}
 		if len(cfg.Targeting.ExcludedCustomAudiences) > 0 {
 			set = append(set, "targeting.excludedCustomAudiences")
+		}
+	}
+	for i, s := range adSets {
+		if s.Targeting == nil {
+			continue
+		}
+		if len(s.Targeting.CustomAudiences) > 0 {
+			set = append(set, "adSets entry "+strconv.Itoa(i+1)+" targeting.customAudiences")
+		}
+		if len(s.Targeting.ExcludedCustomAudiences) > 0 {
+			set = append(set, "adSets entry "+strconv.Itoa(i+1)+" targeting.excludedCustomAudiences")
 		}
 	}
 	if cfg.BrandSafety != nil && len(cfg.BrandSafety.ExcludedPublisherListIDs) > 0 {

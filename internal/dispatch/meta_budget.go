@@ -95,6 +95,9 @@ func (d *MetaDispatcher) WriteBudget(ctx context.Context, projectID string, plat
 	// not name one is unprovisioned for this purpose: there is nothing addressable to write,
 	// and the refusal is deterministic, so it is a 409 rather than the default 503.
 	adSetID := metaAdSetID(campaign)
+	if metaSeveralAdSets(campaign) {
+		return fmt.Errorf("write meta campaign budget: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrMetaSeveralAdSets)
+	}
 	if strings.TrimSpace(adSetID) == "" {
 		return fmt.Errorf("%w: meta campaign %s records no ad set — either it was never provisioned, or the campaign was ADOPTED, which records none — and a meta budget lives on the ad set, so there is nothing to write; change the budget in Meta Ads Manager", domain.ErrCampaignNotProvisioned, campaign.PlatformCampaignID)
 	}
