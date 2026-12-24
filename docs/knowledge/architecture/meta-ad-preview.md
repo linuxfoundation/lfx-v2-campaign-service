@@ -36,7 +36,7 @@ a preview before create would first have to upload the media.
 | `instagram_stories` | `INSTAGRAM_STORY` |
 | `instagram_reels` | `INSTAGRAM_REELS` |
 
-Audience Network, which a create can also choose, has no format here.
+Audience Network and the placements of #1145, which a create can also choose, have no format here.
 
 ## The preview address
 

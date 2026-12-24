@@ -85,6 +85,9 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	if err := checkMetaVideoVariants(metaConfig{Variants: []meta.AdVariant{variant}, LeadFormID: snap.LeadFormID}); err != nil {
 		return nil, metaAdAddInvalid(err)
 	}
+	if variant.VideoAssetID != "" && meta.OnlyRightColumn(metaPlacements(snap)) {
+		return nil, metaAdAddInvalid(domain.PreflightRefusalf("this campaign runs only in Facebook's right column, where Meta does not accept a video ad on its own; add an image ad"))
+	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
 		return nil, metaAdAddInvalid(domain.PreflightRefusalf("the brief's event name or registration URL cannot be read"))

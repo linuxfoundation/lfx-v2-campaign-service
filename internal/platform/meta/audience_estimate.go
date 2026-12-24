@@ -87,6 +87,9 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 	if err != nil {
 		return nil, err
 	}
+	if err := CheckPlacementObjective(in.Placements, objective, in.LeadFormID); err != nil {
+		return nil, err
+	}
 	if q.promotedObject, err = buildPromotedObject(objective, pageID, in.PixelID, customConversion); err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}

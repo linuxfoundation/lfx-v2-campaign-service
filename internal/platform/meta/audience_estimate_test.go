@@ -128,6 +128,7 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 			in.Placements = Placement{FacebookFeed: &off, InstagramFeed: &on, Stories: &on, Reels: &on}
 		},
 		"advantage placements": func(in *CampaignInput) { in.Placements = Placement{Automatic: true} },
+		"more placements":      func(in *CampaignInput) { in.Placements.MorePlacements = allMorePlacements() },
 		"advantage audience":   func(in *CampaignInput) { in.Targeting = &AudienceTargeting{AdvantageAudience: &on} },
 		"audience": func(in *CampaignInput) {
 			in.Targeting = &AudienceTargeting{AgeMin: &age, Genders: []string{"female"}, ExcludedCustomAudiences: []string{"222"},

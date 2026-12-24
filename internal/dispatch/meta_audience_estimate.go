@@ -76,6 +76,9 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 	if err != nil {
 		return none, err
 	}
+	if _, err := decodeMetaPlacements(config); err != nil {
+		return none, err
+	}
 	bs, err := decodeMetaBrandSafety(config)
 	if err != nil {
 		return none, err
@@ -94,6 +97,9 @@ func metaEstimateInput(config json.RawMessage) (meta.CampaignInput, error) {
 		return none, err
 	}
 	if err := checkMetaAdvantagePlacements(cfg); err != nil {
+		return none, err
+	}
+	if err := checkMetaPlacements(cfg); err != nil {
 		return none, err
 	}
 	if err := checkMetaTargeting(t, cfg.Placements, cfg.Objective); err != nil {

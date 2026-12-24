@@ -205,6 +205,8 @@ type Placement struct {
 	// be set beside it (CheckAutomaticPlacements). The dispatcher sets it from
 	// metaConfig.advantagePlacements; it is not a key of metaConfig.placements.
 	Automatic bool `json:"-"`
+	// MorePlacements are the placements of #1145, read from the same metaConfig.placements object.
+	MorePlacements
 }
 
 // defaultPlacements mirrors META_DEFAULT_PLACEMENTS: feed placements on,
@@ -242,6 +244,7 @@ func mergePlacements(over Placement) Placement {
 	if over.MessengerInbox != nil {
 		out.MessengerInbox = over.MessengerInbox
 	}
+	out.MorePlacements = over.MorePlacements // off unless set
 	return out
 }
 
@@ -2309,9 +2312,12 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	if over.Automatic {
 		return map[string]any{}, nil
 	}
+	if err := CheckPlacements(over); err != nil {
+		return nil, err
+	}
 	pl := mergePlacements(over)
 
-	var publisherPlatforms, facebookPositions, instagramPositions []string
+	var publisherPlatforms, facebookPositions, instagramPositions, threadsPositions []string
 	// Track membership in a set so addPlatform is O(1) rather than a linear scan
 	// of publisherPlatforms on every call (the slice preserves insertion order).
 	seenPlatforms := make(map[string]struct{})
@@ -2345,6 +2351,20 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	if deref(pl.AudienceNetwork) {
 		addPlatform("audience_network")
 	}
+	for _, m := range pl.list() {
+		if !deref(m.value) {
+			continue
+		}
+		addPlatform(m.platform)
+		switch m.platform {
+		case platformFacebook:
+			facebookPositions = append(facebookPositions, m.position)
+		case platformInstagram:
+			instagramPositions = append(instagramPositions, m.position)
+		case platformThreads:
+			threadsPositions = append(threadsPositions, m.position)
+		}
+	}
 	if deref(pl.MessengerInbox) {
 		// Messenger Inbox was removed as a Meta Ads placement in November 2025, so
 		// "messenger" / "messenger_home" is not valid on Graph API v25.0: it would
@@ -2354,7 +2374,7 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	}
 
 	if len(publisherPlatforms) == 0 {
-		return nil, fmt.Errorf("at least one placement must be enabled (facebookFeed, instagramFeed, stories, reels, or audienceNetwork)")
+		return nil, fmt.Errorf("at least one placement must be enabled (such as FacebookFeed, InstagramFeed, Stories or Reels)")
 	}
 
 	targeting := map[string]any{"publisher_platforms": publisherPlatforms}
@@ -2363,6 +2383,9 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	}
 	if len(instagramPositions) > 0 {
 		targeting["instagram_positions"] = instagramPositions
+	}
+	if len(threadsPositions) > 0 {
+		targeting["threads_positions"] = threadsPositions
 	}
 	return targeting, nil
 }
@@ -3343,6 +3366,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	// A custom conversion (#1139) is checked first: it takes the place of the pixel.
 	if in.CustomConversionID, err = NormalizeCustomConversion(in); err != nil {
+		return nil, err
+	}
+	if err := CheckPlacementObjective(in.Placements, objective, in.LeadFormID); err != nil {
+		return nil, err
+	}
+	if err := CheckPlacementVideo(in.Placements, in.Variants); err != nil {
 		return nil, err
 	}
 	promotedObject, err := buildPromotedObject(objective, c.account.PageID, in.PixelID, in.CustomConversionID)

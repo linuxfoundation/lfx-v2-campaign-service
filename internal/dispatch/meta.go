@@ -264,6 +264,28 @@ func checkMetaAdvantagePlacements(cfg metaConfig) error {
 	return meta.CheckAutomaticPlacements(metaPlacements(cfg))
 }
 
+// checkMetaPlacements refuses a metaConfig.placements that names a placement of #1145, on or off, while
+// META_MORE_PLACEMENTS_ENABLED is not exactly "true" (read per call), and otherwise placements Meta does
+// not accept together (meta.CheckPlacements) or on the objective (meta.CheckPlacementObjective).
+func checkMetaPlacements(cfg metaConfig) error {
+	if field := cfg.Placements.Named(); field != "" && os.Getenv(constants.EnvMetaMorePlacementsEnabled) != "true" {
+		return metaCreativeOptionDisabled("placements."+field, constants.EnvMetaMorePlacementsEnabled)
+	}
+	if err := meta.CheckPlacements(metaPlacements(cfg)); err != nil {
+		return err
+	}
+	return meta.CheckPlacementObjective(cfg.Placements, cfg.Objective, cfg.LeadFormID)
+}
+
+// checkMetaCreatePlacements is checkMetaPlacements plus the rule that depends on the ads, which the
+// audience estimate does not read.
+func checkMetaCreatePlacements(cfg metaConfig) error {
+	if err := checkMetaPlacements(cfg); err != nil {
+		return err
+	}
+	return meta.CheckPlacementVideo(metaPlacements(cfg), cfg.Variants)
+}
+
 // metaPlacements is meta.CampaignInput.Placements for cfg.
 func metaPlacements(cfg metaConfig) meta.Placement {
 	p := cfg.Placements
@@ -1197,6 +1219,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	}
 	// The creative format and the carousel's cards (#550 gap 10), before any request.
 	if err := checkMetaFormat(cfg); err != nil {
+		return nil, notCreated(err)
+	}
+	// The placements gate and rules (#1145), before any Meta request.
+	if err := checkMetaCreatePlacements(cfg); err != nil {
 		return nil, notCreated(err)
 	}
 	// The audience targeting gate and its shape (#550), before any Meta request. The client
@@ -2282,6 +2308,18 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaFormat(cfg); err != nil {
 		return err
 	}
+	// The placements (#1145): decoded on their own, since a wrong-typed one would decode to nil above
+	// and pass as absent.
+	placements, err := decodeMetaPlacements(config)
+	if err != nil {
+		return err
+	}
+	if placements != nil {
+		cfg.Placements = *placements
+	}
+	if err := checkMetaCreatePlacements(cfg); err != nil {
+		return err
+	}
 	// The audience targeting (#550): a wrong-typed block would decode to nil above and pass as
 	// absent, so it is decoded on its own first and a type error is a 400 too.
 	t, err := decodeMetaTargeting(config)
@@ -2420,6 +2458,12 @@ func checkMetaBoolFieldShape(config json.RawMessage) error {
 func decodeMetaTargeting(config json.RawMessage) (*meta.AudienceTargeting, error) {
 	return decodeMetaConfigObject[meta.AudienceTargeting](config, "targeting",
 		"ageMin, ageMax (integers), genders, customAudiences, excludedCustomAudiences (string lists), advantageAudience (boolean), locales (an integer list), devicePlatforms, interests, regions, cities, behaviors, workPositions, userOs, zips, excludedRegions and excludedCities (string lists), cityRadius (an object of distance, an integer, and unit, a string), narrow (a list of objects of interests, behaviors and workPositions, string lists)")
+}
+
+// decodeMetaPlacements decodes metaConfig.placements on its own, for the same reason as
+// decodeMetaTargeting.
+func decodeMetaPlacements(config json.RawMessage) (*meta.Placement, error) {
+	return decodeMetaConfigObject[meta.Placement](config, "placements", "booleans, one per placement")
 }
 
 // decodeMetaFrequencyCap decodes metaConfig.frequencyCap on its own, for the same reason as
