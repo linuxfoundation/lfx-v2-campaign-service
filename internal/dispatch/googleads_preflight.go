@@ -39,8 +39,12 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 	var gated struct {
 		DemandGenChannels     json.RawMessage `json:"demandGenChannels"`
 		ExcludedContentLabels json.RawMessage `json:"excludedContentLabels"`
-		CombinedAudiences     json.RawMessage `json:"combinedAudiences"`
-		DisplayAdGroups       json.RawMessage `json:"displayAdGroups"`
+		// C14 (#1100): IP and mobile app category exclusions.
+		ExcludedIPAddresses         json.RawMessage `json:"excludedIpAddresses"`
+		ExcludedMobileAppCategories json.RawMessage `json:"excludedMobileAppCategories"`
+		CombinedAudiences           json.RawMessage `json:"combinedAudiences"`
+		DisplayAdGroups             json.RawMessage `json:"displayAdGroups"`
+		DisplayCreative             json.RawMessage `json:"displayCreative"`
 		// C11 (#1085): Performance Max URL exclusions.
 		PMaxURLExclusions json.RawMessage `json:"performanceMaxUrlExclusions"`
 		// C11 part 2 (#1092): the Performance Max page feed.
@@ -73,6 +77,24 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 		return googleAdsCreateConfigDisabled("excludedContentLabels is",
 			constants.EnvGoogleAdsContentSuitabilityEnabled, "excludedContentLabels")
 	}
+	// C14 (#1100): either exclusion list must be a list, and a non-empty one is refused while
+	// its gate is off, whatever its entries hold and on any channel.
+	for _, g := range []struct {
+		field, env string
+		raw        json.RawMessage
+		on         func() bool
+	}{
+		{"excludedIpAddresses", constants.EnvGoogleAdsIPExclusionsEnabled, gated.ExcludedIPAddresses, googleAdsIPExclusionsEnabled},
+		{"excludedMobileAppCategories", constants.EnvGoogleAdsAppCategoryExclusionsEnabled, gated.ExcludedMobileAppCategories, googleAdsAppCategoryExclusionsEnabled},
+	} {
+		if err := googleAdsPreflightListShape(g.field, "strings", g.raw); err != nil {
+			return err
+		}
+		var list []json.RawMessage
+		if json.Unmarshal(g.raw, &list) == nil && len(list) > 0 && !g.on() {
+			return googleAdsCreateConfigDisabled(g.field+" is", g.env, g.field)
+		}
+	}
 	// #972: any non-empty combinedAudiences list, campaign-level or on a displayAdGroups entry,
 	// whatever its entries hold and on any channel. A value of the wrong type is left to
 	// Dispatch's decode.
@@ -81,6 +103,14 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 			fields := strings.Join(set, ", ")
 			return googleAdsCreateConfigDisabled("Display combined audience targeting ("+fields+") is",
 				constants.EnvGoogleAdsCombinedAudiencesEnabled, fields)
+		}
+	}
+	// C13 (#1096): any video, colour, flexibility or format option on any Display creative.
+	if !googleAdsDisplayCreativeOptionsEnabled() {
+		if set := googleAdsPreflightDisplayOptionsSet(gated.DisplayCreative, gated.DisplayAdGroups); len(set) > 0 {
+			fields := strings.Join(set, ", ")
+			return googleAdsCreateConfigDisabled("youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and formatSetting ("+fields+") are",
+				constants.EnvGoogleAdsDisplayCreativeOptionsEnabled, "them")
 		}
 	}
 	// C11 (#1085): a performanceMaxUrlExclusions value that is not a list is refused for its
@@ -126,6 +156,75 @@ func (d *GoogleAdsDispatcher) PreflightCreate(_ context.Context, _ string, _ mod
 			constants.EnvGoogleAdsPMaxPageFeedsEnabled, "performanceMaxPageFeed")
 	}
 	return domain.ErrPreflightNotApplicable
+}
+
+// googleAdsPreflightDisplayOptionsSet names, as googleAdsDisplayCreativeOptionsSet does, the raw
+// Display creatives that carry a C13 option. A key counts as set when it is present with any
+// value but null, "" or [], so a value of the wrong type is refused by the gate too rather than
+// slipping past it. Each group is decoded on its own, so one malformed entry does not hide
+// another's options.
+func googleAdsPreflightDisplayOptionsSet(campaign, groups json.RawMessage) []string {
+	// displayOptionValueSet decodes the value rather than matching its text, so `[ ]` and `""`
+	// read as unset exactly as Dispatch's decode does; anything else, a wrong type included, is set.
+	displayOptionValueSet := func(v json.RawMessage) bool {
+		if len(v) == 0 {
+			return false
+		}
+		var x any
+		if json.Unmarshal(v, &x) != nil {
+			return true
+		}
+		switch t := x.(type) {
+		case nil:
+			return false
+		case string:
+			return t != ""
+		case []any:
+			return len(t) > 0
+		}
+		return true
+	}
+	optionsIn := func(raw json.RawMessage) bool {
+		var c struct {
+			YouTubeVideoIDs    json.RawMessage `json:"youtubeVideoIds"`
+			MainColor          json.RawMessage `json:"mainColor"`
+			AccentColor        json.RawMessage `json:"accentColor"`
+			AllowFlexibleColor json.RawMessage `json:"allowFlexibleColor"`
+			FormatSetting      json.RawMessage `json:"formatSetting"`
+		}
+		// Dispatch's typed decode too: it folds case-variant duplicate keys into one field, where a
+		// later null leaves an earlier value standing, so what it would send must count as set.
+		var typed googleAdsDisplayCreativeConfig
+		if json.Unmarshal(raw, &typed) == nil && typed.optionsSet() {
+			return true
+		}
+		if json.Unmarshal(raw, &c) != nil {
+			return false
+		}
+		for _, v := range []json.RawMessage{c.YouTubeVideoIDs, c.MainColor, c.AccentColor, c.AllowFlexibleColor, c.FormatSetting} {
+			if displayOptionValueSet(v) {
+				return true
+			}
+		}
+		return false
+	}
+	var set []string
+	if optionsIn(campaign) {
+		set = append(set, "displayCreative")
+	}
+	var entries []json.RawMessage
+	if json.Unmarshal(groups, &entries) != nil {
+		return set
+	}
+	for i, raw := range entries {
+		var g struct {
+			Creative json.RawMessage `json:"creative"`
+		}
+		if json.Unmarshal(raw, &g) == nil && optionsIn(g.Creative) {
+			set = append(set, "displayAdGroups entry "+strconv.Itoa(i+1)+" creative")
+		}
+	}
+	return set
 }
 
 // pageFeedEntries names what a performanceMaxPageFeed.pages entry is, for the shape refusals.

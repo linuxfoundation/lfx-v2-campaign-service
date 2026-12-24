@@ -38,6 +38,10 @@ const (
 	// create only while GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED is on; see
 	// targetImpressionShare.
 	biddingTargetImpressionShare = "target-impression-share"
+	// biddingManualCPM is Display's viewable CPM (C27 part 2, #1104): the caller sets a bid per
+	// thousand viewable impressions. Offered at create only while
+	// GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED is on; see manualCPM.
+	biddingManualCPM = "manual-cpm"
 )
 
 const (
@@ -95,6 +99,11 @@ func nonCanonicalConversionAction(action string) error {
 // long deprecated) and this client sends none of them, so the type is deliberately empty
 // and marshals to `{}` — which is what names the strategy.
 type manualCPC struct{}
+
+// manualCPM is `campaign.manual_cpm`, Display's viewable CPM (C27 part 2, #1104). The proto
+// message has no fields, so it marshals to `{}`; the bid itself is each ad group's
+// cpmBidMicros. NOT PROBED: the probe is listed on #1104.
+type manualCPM struct{}
 
 // targetSpend is `campaign.target_spend`, the strategy the Google Ads UI calls Maximize
 // Clicks. Empty for the same reason manualCPC is: its only remaining field,
@@ -187,6 +196,9 @@ type biddingFields struct {
 	// TargetImpressionShare is set on Search only, behind
 	// GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED (C27); see targetImpressionShare.
 	TargetImpressionShare *targetImpressionShare `json:"targetImpressionShare,omitempty"`
+	// ManualCpm is set on Display only, behind GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED (C27
+	// part 2); see manualCPM.
+	ManualCpm *manualCPM `json:"manualCpm,omitempty"`
 }
 
 // biddingPlan is the validated, resolved bidding intent: which strategy, its target if it
@@ -244,6 +256,8 @@ func (p biddingPlan) fields() biddingFields {
 		f.MaximizeConversionValue = &maximizeConversionValue{TargetRoas: p.targetROAS}
 	case biddingTargetImpressionShare:
 		f.TargetImpressionShare = p.impressionShare
+	case biddingManualCPM:
+		f.ManualCpm = &manualCPM{}
 	}
 	return f
 }
@@ -437,6 +451,22 @@ var displayBiddingStrategies = map[string]bool{
 var displayBiddingStrategiesWithManualCPC = unionStrategies(displayBiddingStrategies,
 	map[string]bool{biddingManualCPC: true})
 
+// displayStrategies is the set a Display CREATE takes on this deployment: the automated set,
+// plus manual CPC while GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED is on (C9), plus viewable CPM
+// while GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED is on (C27 part 2, #1104; NOT PROBED). The live
+// bid strategy change keeps displayBiddingStrategies, so it never switches a campaign to
+// either: its ad groups may carry no bid of that kind.
+func displayStrategies(manualCPC, viewableCPM bool) map[string]bool {
+	allowed := displayBiddingStrategies
+	if manualCPC {
+		allowed = displayBiddingStrategiesWithManualCPC
+	}
+	if viewableCPM {
+		allowed = unionStrategies(allowed, map[string]bool{biddingManualCPM: true})
+	}
+	return allowed
+}
+
 // searchBiddingStrategies is the set this client will send on SEARCH without
 // GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED. Search is the channel the manual and the automated
 // strategies were both designed for, and `manualCpc` is what this client has always sent there.
@@ -487,7 +517,7 @@ func biddingSetIsLiveVerified(kind string) bool {
 // first strategy a channel accepts that Search does not would have been reported as an
 // unknown NAME, which is an over-refusal of a create Google would have taken. The union
 // cannot under-report, and it cannot drift, because there is no second list to maintain.
-var knownBiddingStrategies = unionStrategies(searchBiddingStrategiesWithImpressionShare, demandGenBiddingStrategies, performanceMaxBiddingStrategies, videoBiddingStrategies, displayBiddingStrategies)
+var knownBiddingStrategies = unionStrategies(searchBiddingStrategiesWithImpressionShare, demandGenBiddingStrategies, performanceMaxBiddingStrategies, videoBiddingStrategies, displayStrategies(true, true))
 
 // unionStrategies collects every name in the given sets into a new map. A new map, not one of
 // the inputs: the result is a distinct concept from any single channel's set, and sharing
@@ -549,10 +579,7 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	case campaignKindVideo:
 		allowed = videoBiddingStrategies
 	case campaignKindDisplay:
-		allowed = displayBiddingStrategies
-		if in.DisplayManualCPC {
-			allowed = displayBiddingStrategiesWithManualCPC
-		}
+		allowed = displayStrategies(in.DisplayManualCPC, in.DisplayViewableCPM)
 	default:
 		allowed = searchBiddingStrategies
 		if in.TargetImpressionShare {
@@ -590,6 +617,9 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 				reason = "the automated strategies verified by a validateOnly probe, and manual CPC, enabled on this deployment (GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED) but not yet probed"
 			}
 		}
+		if strategy == biddingManualCPM && kind == campaignKindDisplay {
+			reason = "viewable CPM is off on this deployment (GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED), not refused by Google"
+		}
 		if strategy == biddingTargetImpressionShare && kind == campaignKindSearch {
 			reason = "target impression share is off on this deployment (GOOGLE_ADS_TARGET_IMPRESSION_SHARE_ENABLED), not refused by Google"
 		}
@@ -599,6 +629,12 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 		remedy := "omit BiddingStrategy for the channel default, or create a Search campaign"
 		if kind == campaignKindSearch {
 			remedy = "omit BiddingStrategy for the channel default, or choose another Search strategy"
+		}
+		// Viewable CPM off Display (C27 part 2): the channel is the reason on every channel, Video's
+		// unverified set included, and Search is not the remedy, since it does not take it either.
+		if strategy == biddingManualCPM && kind != campaignKindDisplay {
+			reason = "viewable CPM is a Display strategy"
+			remedy = "omit BiddingStrategy for the channel default, or create a Display campaign"
 		}
 		return biddingPlan{}, fmt.Errorf("google-ads: bidding strategy %q is not supported on %s (this client sends only %s there, %s); %s", strategy, kind, strings.Join(sortedKeys(allowed), ", "), reason, remedy)
 	}
@@ -643,6 +679,11 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	if err != nil {
 		return biddingPlan{}, err
 	}
+	// A CPM bid under any other strategy is REFUSED rather than carried, for the reason the CPC
+	// arm below gives: Google stores it on the ad group and never bids it (C27 part 2).
+	if strategy != biddingManualCPM && (in.CPMBid != 0 || displayAdGroupsCarryCPMBid(in.DisplayAdGroups)) {
+		return biddingPlan{}, fmt.Errorf("google-ads: a CPM bid is used only by the %q bidding strategy, not %q; omit cpmBid and every displayAdGroups cpmBid, or use %q", biddingManualCPM, strategy, biddingManualCPM)
+	}
 	targetCPAMicros, err := validateTargetCPA(in.TargetCPA)
 	if err != nil {
 		return biddingPlan{}, err
@@ -663,6 +704,10 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// a caller who wants their bid honoured names manual-cpc, which is also Search's default (on
 	// Display it is reachable only behind GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED, whose flag-off
 	// refusal of any bid comes earlier in the preflight).
+	// Viewable CPM (C27 part 2) is manual too, so its refusal says what it bids instead.
+	if strategy == biddingManualCPM && (in.CPCBid != 0 || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) {
+		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is not used by the %q bidding strategy, which bids per thousand viewable impressions (cpmBid); omit cpcBid and every displayAdGroups cpcBid", biddingManualCPM)
+	}
 	if strategy != biddingManualCPC && (in.CPCBid != 0 || adGroupsCarryCPCBid(in.AdGroups) || displayAdGroupsCarryCPCBid(in.DisplayAdGroups)) {
 		return biddingPlan{}, fmt.Errorf("google-ads: a CPC bid is ignored by the %q bidding strategy (Google keeps the ad-group bid but never bids it while the campaign bids automatically); omit the CPC bid, or use %q", strategy, biddingManualCPC)
 	}
@@ -694,6 +739,11 @@ func validateBiddingPlan(kind, customerID string, in CampaignInput) (biddingPlan
 	// the modifier to exclude the device, or name manual-cpc to bid by device.
 	if strategy != biddingManualCPC {
 		for i, d := range in.DeviceBidModifiers {
+			// Viewable CPM is manual bidding, and Google may honour a device adjustment under it;
+			// it stays refused only because no probe has shown that (C27 part 2, #1104).
+			if d.BidModifier != 0 && strategy == biddingManualCPM {
+				return biddingPlan{}, fmt.Errorf("google-ads: device bid modifier %d adjusts the bid by %v, which this client does not yet send with the %q bidding strategy (not probed, #1104); set it to 0 to exclude the device instead", i, d.BidModifier, biddingManualCPM)
+			}
 			if d.BidModifier != 0 {
 				return biddingPlan{}, fmt.Errorf("google-ads: device bid modifier %d adjusts the bid by %v, which the %q bidding strategy ignores (Google stores the adjustment and never bids it while the campaign bids automatically); set it to 0 to exclude the device instead, or use %q to bid by device", i, d.BidModifier, strategy, biddingManualCPC)
 			}
@@ -767,6 +817,28 @@ func adGroupsCarryCPCBid(groups []AdGroupSpec) bool {
 		}
 	}
 	return false
+}
+
+// displayAdGroupsCarryCPMBid reports whether any Display ad group sets its own CPM bid (C27
+// part 2).
+func displayAdGroupsCarryCPMBid(groups []DisplayAdGroup) bool {
+	for _, g := range groups {
+		if g.CPMBid != 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// validateCPMBid converts a viewable CPM bid, per thousand viewable impressions in the account
+// currency, to micros (C27 part 2). 0 is UNSET. The CPC bid's bounds apply: both are a bid in
+// the account currency, and Google publishes no tighter range for either.
+func validateCPMBid(bid float64) (int64, error) {
+	micros, err := validateCPCBid(bid)
+	if err != nil {
+		return 0, fmt.Errorf("google-ads: cpm bid: %w", err)
+	}
+	return micros, nil
 }
 
 // displayAdGroupsCarryCPCBid is adGroupsCarryCPCBid for the Display ad group list (C9).

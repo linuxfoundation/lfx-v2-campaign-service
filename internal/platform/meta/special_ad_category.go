@@ -64,11 +64,11 @@ func NormalizeSpecialAdCategories(categories, countries []string) (cats, ccs []s
 
 // CheckSpecialAdCategoryTargeting refuses targeting a campaign in a special ad category may not
 // use: an age range narrower than 18 to 65+, one gender, interests (Meta allows only its own
-// approved list, which this service does not read), behaviors, work positions, and cities, which
-// Meta requires with a radius this service does not send. Advantage+ audience is refused as
-// untested with a category. Empty lists and Meta's default ages pass. Audiences need a
-// read: checkCustomAudiences refuses a lookalike, checkAudiencesForSpecialAdCategory any other Meta
-// does not allow.
+// approved list, which this service does not read), behaviors, work positions, postal codes, and cities
+// without the wider radius Meta asks for (cityRadiusLimits). Excluded locations and Advantage+
+// audience are refused as untested with a category. Empty lists and Meta's default ages pass. Audiences
+// need a read: checkCustomAudiences refuses a lookalike, checkAudiencesForSpecialAdCategory any other
+// Meta does not allow.
 func CheckSpecialAdCategoryTargeting(t *AudienceTargeting) error {
 	if t == nil {
 		return nil
@@ -87,7 +87,10 @@ func CheckSpecialAdCategoryTargeting(t *AudienceTargeting) error {
 		{len(t.Interests) > 0, "interests are not supported"},
 		{len(t.Behaviors) > 0, "behaviors are not allowed"},
 		{len(t.WorkPositions) > 0, "workPositions are not allowed"},
-		{len(t.Cities) > 0, "cities need a radius, which this service does not send; target countries or regions"},
+		{len(t.Narrow) > 0, "narrow is not supported"},
+		{len(t.Cities) > 0 && !t.CityRadius.wideEnoughForSpecialAds(), "cities need a cityRadius of at least 15 miles or 25 kilometers"},
+		{len(t.Zips) > 0, "zips are not allowed"},
+		{t.excludesGeo(), "excluded locations are not supported"},
 		{t.AdvantageAudience != nil && *t.AdvantageAudience, "advantageAudience true is not supported"},
 	} {
 		if r.broken {
@@ -99,7 +102,7 @@ func CheckSpecialAdCategoryTargeting(t *AudienceTargeting) error {
 
 // specialAdCategoryCountries returns the countries to declare: the caller's when sent, which must
 // then cover every targeted country, else the targeted countries themselves. targeted holds the
-// country targets and the parent countries of any region.
+// country targets and the parent countries of any region or city.
 func specialAdCategoryCountries(declared, targeted []string) ([]string, error) {
 	if len(declared) == 0 {
 		out := slices.Clone(targeted)

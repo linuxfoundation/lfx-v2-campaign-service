@@ -4,9 +4,13 @@
 package service
 
 import (
+	"bytes"
 	"context"
 	"errors"
 	"fmt"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 
@@ -15,6 +19,8 @@ import (
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/middleware"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
 // stubVerifier maps a token to the actor it names — the whole contract this package
@@ -307,5 +313,31 @@ func TestJWTAuth_UnauthorizedMessageIsOpaqueAcrossServices(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// TestAuthenticate_NotesPrincipalForDuplicateKeyWarning (cs#850): a body that repeated a JSON key
+// is logged after the handler with the kind of principal authenticate verified, never the username.
+func TestAuthenticate_NotesPrincipalForDuplicateKeyWarning(t *testing.T) {
+	t.Setenv(constants.EnvStrictJSONDuplicateKeysEnabled, "")
+	var buf bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelWarn})))
+	t.Cleanup(func() { slog.SetDefault(prev) })
+
+	var g authGuard
+	g.SetTokenVerifier(verifierFor("tok", &model.Actor{Username: "jdoe"}))
+	h := middleware.DuplicateKeyReport(http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) {
+		var v any
+		if err := middleware.DuplicateKeyRequestDecoder(r).Decode(&v); err != nil {
+			t.Fatal(err)
+		}
+		if _, msg, _ := g.authenticate(r.Context(), "tok"); msg != "" {
+			t.Fatalf("authenticate: %s", msg)
+		}
+	}))
+	h.ServeHTTP(httptest.NewRecorder(), httptest.NewRequest(http.MethodPost, "/x", strings.NewReader(`{"a":1,"a":2}`)))
+	if !strings.Contains(buf.String(), `"principal_kind":"user"`) || strings.Contains(buf.String(), "jdoe") {
+		t.Errorf("warning must carry the principal kind and not the username: %q", buf.String())
 	}
 }

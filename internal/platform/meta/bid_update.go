@@ -50,7 +50,7 @@ import (
 // WHAT THE CREATE PATH SENDS DECIDES WHICH CAMPAIGNS THIS LEG ACCEPTS: a create with manual
 // bidding (CampaignInput.BidCap) makes the ad set a link-click bid cap — bid_strategy
 // LOWEST_COST_WITH_BID_CAP, billing_event and optimization_goal LINK_CLICKS — which this lever
-// reads as a max CPC. An automatic create (billing_event IMPRESSIONS, LOWEST_COST_WITHOUT_CAP) is
+// reads as a max CPC. An automatic create (billing_event IMPRESSIONS, LOWEST_COST_WITHOUT_CAP or COST_CAP) is
 // refused by the dispatcher (409) until an operator moves its ad set to a link-click bid cap in
 // Ads Manager. Writing bid_amount under LOWEST_COST_WITHOUT_CAP would either be refused by Meta or
 // be read as half of a strategy switch; this path never sends bid_strategy or billing_event.
@@ -162,9 +162,10 @@ const BidCapDailyBudgetMultiple = 5
 
 // ManualBidSupported reports whether a campaign with this objective can be created with manual
 // bidding: only an objective whose ad set optimizes for LINK_CLICKS (traffic, and leads, which runs
-// as traffic here) can carry the link-click bid cap the bid lever reads as a max CPC. objective is
-// normalized the way CreateCampaign normalizes it (trimmed, lower-cased, empty = traffic); an
-// unknown objective reports false.
+// as traffic here) can carry the link-click bid cap the bid lever reads as a max CPC. A leads create
+// with an Instant Form, a conversion event or a custom conversion does not, and its caller refuses the
+// pair. objective is normalized the way CreateCampaign normalizes it (trimmed, lower-cased, empty =
+// traffic); an unknown objective reports false.
 func ManualBidSupported(objective string) bool {
 	p, ok := objectiveParams[defaultObjective(strings.ToLower(strings.TrimSpace(objective)))]
 	return ok && p.OptimizationGoal == OptimizationLinkClicks

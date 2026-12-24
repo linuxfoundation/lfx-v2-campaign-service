@@ -70,6 +70,8 @@ func (d *noAdSetDispatcher) Dispatch(context.Context, *model.CampaignBrief, mode
 // adSetRepo is the toggle fake plus a record of how the claim was released.
 type adSetRepo struct {
 	*toggleCampaignRepo
+	// briefs answers ConfirmBriefApprovedUnderClaim, which needs a held claim's token.
+	briefs    *fakeBriefRepo
 	cooldowns int
 	// verifyErr, when set, is what VerifyClaimedVersion returns after the write.
 	verifyErr error
@@ -153,6 +155,13 @@ func (r *adSetRepo) apply(ctx context.Context, c *model.Campaign, expectedVersio
 	r.got.Result = append(json.RawMessage(nil), c.Result...)
 	r.dataMu.Unlock()
 	return out, nil
+}
+
+func (r *adSetRepo) ConfirmBriefApprovedUnderClaim(ctx context.Context, projectID, briefID string, expectedVersion int64, tok domain.CampaignLockToken) error {
+	if r.briefs == nil || tok.CampaignID == "" {
+		return errors.New("no claim is held, or the test set no briefs")
+	}
+	return r.briefs.ConfirmBriefApproved(ctx, projectID, briefID, expectedVersion)
 }
 
 func (r *adSetRepo) VerifyClaimedVersion(ctx context.Context, projectID, briefID, campaignID string, expectedVersion int64, tok domain.CampaignLockToken) (*model.Campaign, error) {
@@ -436,7 +445,7 @@ func TestToggleMetaAdSetStatus_ErrorMappingUsesFixedText(t *testing.T) {
 		{"adopted activate", fmt.Errorf("%w: %s", domain.ErrCampaignNotProvisioned, secret), 409, "ADOPTED"},
 		{"not this campaign's ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetNotInCampaign), 409, "does not belong to this campaign"},
 		{"deleted ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetUnwritable), 409, "deleted or archived"},
-		{"activate a non-recorded ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetNotRecorded), 409, "only the ad set this service created"},
+		{"activate a non-recorded ad set", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetNotRecorded), 409, "only an ad set this service created"},
 		{"invalid stored platform id", fmt.Errorf("%s: %w", secret, domain.ErrStoredPlatformIDInvalid), 409, "stored Meta id is not valid"},
 		{"invalid ad set id", fmt.Errorf("%s: %w", secret, domain.ErrMetaAdSetInvalid), 400, "ad_set_id"},
 		{"unknown provenance", errors.Join(domain.ErrCampaignProvenanceUnknown, domain.ErrCampaignAccountMismatch, errors.New(secret)), 409, "does not record which ad account"},

@@ -41,7 +41,7 @@ func sameJSON(t *testing.T, got any, want string) bool {
 // Every member the update does not name goes back as Meta reported it, and an entry that stays
 // keeps the object Meta reported.
 func TestPlanTargetingUpdate_Merges(t *testing.T) {
-	const placements = `"publisher_platforms":["facebook"],"device_platforms":["mobile"],"future_member":{"a":[2,1]}`
+	const placements = `"publisher_platforms":["facebook","instagram","threads"],"facebook_positions":["feed","marketplace"],"threads_positions":["threads_stream"],"device_platforms":["mobile"],"future_member":{"a":[2,1]}`
 	const geo = `"geo_locations":{"countries":["US"],"location_types":["home","recent"]}`
 	for _, tc := range []struct {
 		name, cur string
@@ -104,6 +104,8 @@ func TestPlanTargetingUpdate_Refuses(t *testing.T) {
 		{"other detailed targeting outside flexible_spec", `{` + us + `,"industries":[{"id":"1"}]}`, TargetingUpdate{Interests: []string{"3"}}, ErrTargetingNarrowed, ""},
 		{"advantage on over held audiences", `{` + us + `,"custom_audiences":[{"id":"9"}],"targeting_automation":{"advantage_audience":0}}`, TargetingUpdate{AdvantageAudience: boolp(true)}, nil, "send customAudiences"},
 		{"postal codes", `{"geo_locations":{"zips":[{"key":"US:94304"}]}}`, TargetingUpdate{Countries: []string{"US"}}, ErrTargetingOtherLocations, ""},
+		{"excluded places", `{` + us + `,"excluded_geo_locations":{"regions":[{"key":"3847"}]}}`, TargetingUpdate{Regions: []string{"3847"}}, ErrTargetingOtherLocations, ""},
+		{"unreadable excluded places", `{` + us + `,"excluded_geo_locations":"x"}`, TargetingUpdate{Countries: []string{"CA"}}, ErrTargetingUnreadable, ""},
 		{"suggested ages", `{` + us + `,"age_range":[25,45]}`, TargetingUpdate{AgeMin: intp(20)}, ErrTargetingUnreadable, ""},
 		{"unreadable list", `{` + us + `,"custom_audiences":"x"}`, TargetingUpdate{CustomAudiences: []string{"9"}}, ErrTargetingUnreadable, ""},
 	} {
@@ -136,5 +138,32 @@ func TestNormalizeTargetingUpdate_CountriesAreRefusedNotDropped(t *testing.T) {
 	got, err := NormalizeTargetingUpdate(TargetingUpdate{Countries: []string{" us", "US", "de"}, Regions: []string{}})
 	if err != nil || !reflect.DeepEqual(got, TargetingUpdate{Countries: []string{"US", "DE"}, Regions: []string{}}) {
 		t.Errorf("got %+v, %v", got, err)
+	}
+}
+
+// Postal codes and excluded places are locations too: a special ad category's countries were declared
+// for them, so a change to either must count as one (PlannedTargeting.LocationsChanged).
+func TestLocationMembers_CountEveryLocation(t *testing.T) {
+	const base = `{"geo_locations":{"countries":["US"],"zips":[{"key":"US:94304"}]},"excluded_geo_locations":{"regions":[{"key":"3847"}],"cities":[{"key":"8"}]},"age_min":18}`
+	members := func(s string) map[string]json.RawMessage {
+		m := map[string]json.RawMessage{}
+		if err := json.Unmarshal([]byte(s), &m); err != nil {
+			t.Fatal(err)
+		}
+		return locationMembers(m)
+	}
+	for _, tc := range []struct {
+		name, old, new string
+		want           bool
+	}{
+		{"postal code", `US:94304`, `US:10001`, true},
+		{"excluded region", `3847`, `3848`, true},
+		{"excluded city", `"8"`, `"9"`, true},
+		{"age", `"age_min":18`, `"age_min":25`, false},
+	} {
+		got, err := targetingDiffers(members(base), members(strings.Replace(base, tc.old, tc.new, 1)))
+		if err != nil || got != tc.want {
+			t.Errorf("%s: moved = %v, %v; want %v", tc.name, got, err, tc.want)
+		}
 	}
 }

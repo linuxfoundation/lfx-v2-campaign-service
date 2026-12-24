@@ -25,10 +25,13 @@ objective->parameter mapping (awareness/traffic/engagement/leads/conversions),
 placement/promoted-object building, and UTM URL construction that preserves any
 URL fragment.
 
-The `leads` objective has two paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
+The `leads` objective has three paths. With `CampaignInput.LeadFormID` (an existing Instant Form,
 #550 gap 8, `lead_forms.go`) it is a real lead ad: OUTCOME_LEADS, a LEAD_GENERATION ad set with
 destination ON_AD and a page_id promoted object, and every creative's button opens the form — see
-`CampaignInput.LeadFormID` under "Delivery options" below. Without a form it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
+`CampaignInput.LeadFormID` under "Delivery options" below. With `CampaignInput.ConversionEvent` and
+`PixelID` (#1134, `website_leads.go`) it is a website leads campaign: OUTCOME_LEADS, an
+OFFSITE_CONVERSIONS ad set with destination WEBSITE and a pixel promoted object — see "Website leads"
+below; `CampaignInput.CustomConversionID` (#1139) does the same with the custom conversion promoted. With none of them it INTENTIONALLY DIVERGES from the `@lfx-one/shared` TS
 contract (`campaign.constants.ts` maps leads -> LEAD_GENERATION with a page_id promoted object,
 which needs a form on every creative) and runs a WEBSITE-TRAFFIC campaign: OUTCOME_TRAFFIC
 optimizing for LINK_CLICKS to the registration (lead-capture) URL, with no promoted object.
@@ -476,7 +479,7 @@ billing_events, the bid amount is for each occurrence, and has a minimum value 1
 AND `billing_event == LINK_CLICKS` AND `optimization_goal == LINK_CLICKS` (`AdSetBid.CPCBidCap`).
 An impression-billed cap is a CPM, `CLICKS` billing is any click rather than a link click,
 `COST_CAP` is a target average. **An AUTOMATIC create sends `billing_event: IMPRESSIONS` and
-`bid_strategy: LOWEST_COST_WITHOUT_CAP`**, which is refused (409) until an operator moves its ad
+`bid_strategy: LOWEST_COST_WITHOUT_CAP`** (`COST_CAP` with a cost cap, #1038), which is refused (409) until an operator moves its ad
 set to a link-click bid cap; a MANUAL create (`CampaignInput.BidCap`, below) produces the bid cap
 this write accepts.
 
@@ -618,7 +621,7 @@ value fails the read rather than publishing an authoritative zero. Rows are summ
 across campaigns with an overflow check; CTR is computed after aggregation; order is impressions
 descending then values. Any failure — including any one breakdown's — returns no rows. No
 conversions: Meta has no scalar conversions metric (the campaign metrics read takes them from a
-recorded event's action type; see below).
+recorded event's or custom conversion's action type; see below).
 
 The whole call runs under the orchestrator's `metricsCallTimeout` (20s) — every
 requested breakdown (at most three), up to 20 sequential pages each, and any 429 backoff — the
@@ -709,14 +712,15 @@ Meta's Marketing API reference (ad creative; ad set):
   bound to the ad creative as the top-level `instagram_user_id` adcreative field
   (Graph v22.0+; the legacy name is `instagram_actor_id`), SIBLING to
   `object_story_spec`, not nested inside it. It is sent only when the ad set runs on
-  Instagram (`UsesInstagram`: Instagram Feed, Stories or Reels after the defaults,
+  Instagram (`UsesInstagram`: Instagram Feed, Stories, Reels or an Instagram one of `MorePlacements`, after the defaults,
   which include Instagram Feed); a Facebook-only ad set's creative is unchanged. An ad
   on an Instagram placement without it is flagged "Please add Instagram account" and
   cannot be published. A SUPPLIED value must be numeric (`numericIDRE`), because the
   field is otherwise consumed only at the creative POST, after the campaign and ad set
   exist, where a 4xx leaves a `created_degraded` campaign with no publishable ad. An
   ABSENT value is not refused: requiring it would refuse every existing caller that has
-  not yet collected an Instagram account.
+  not yet collected an Instagram account. `list-meta-instagram-accounts` lists ids to pick
+  from; the create does not check the value against that list.
 - **`DSABeneficiary` / `DSAPayor`** (config `dsaBeneficiary` / `dsaPayor`) — the EU
   Digital Services Act advertiser/payer disclosures set on the ad set as
   `dsa_beneficiary` / `dsa_payor`. Meta: "For ad sets targeting the EU and/or
@@ -1073,8 +1077,8 @@ distinct review reason keys and issue summaries (sorted, at most 10). Tests: `ad
 
 ## Create-time bidding (`CampaignInput.BidCap`, LFXV2-2665)
 
-`BidCap` zero is AUTOMATIC: the ad set is created exactly as before (`LOWEST_COST_WITHOUT_CAP`,
-`billing_event` `IMPRESSIONS`, no `bid_amount`). A positive `BidCap` is MANUAL: the ad set is
+`BidCap` zero is AUTOMATIC: `billing_event` `IMPRESSIONS` with `LOWEST_COST_WITHOUT_CAP` and no
+`bid_amount`, or `COST_CAP` when `CostCap` is set (see Cost cap below). A positive `BidCap` is MANUAL: the ad set is
 created as a link-click bid cap — `bid_strategy` `LOWEST_COST_WITH_BID_CAP`, `billing_event`
 `LINK_CLICKS`, `bid_amount` in minor units — the one shape `AdSetBid.CPCBidCap` (and so the bid
 lever) reads as a max CPC. Both checks run before the first mutating call: the objective must
@@ -1109,13 +1113,13 @@ an empty `special_ad_categories` and no country. `NormalizeSpecialAdCategories` 
 Meta judges a category's targeting at the ad set POST, after the campaign exists, so
 `CheckSpecialAdCategoryTargeting` applies its rules before any request: default ages only, no single
 gender, no interests (Meta allows only an approved list, which this service does not read), behaviors
-or work positions, and no cities (Meta requires a radius, which this service does not send).
+or work positions, and no cities without a `CityRadius` of at least 15 miles or 25 kilometers.
 Advantage+ audience is refused as untested. `checkCustomAudiences` refuses a `LOOKALIKE` audience, included
 or excluded. `checkAudiencesForSpecialAdCategory` then asks Meta about each named audience
 (`is_eligible_for_sac_campaigns`, with the ad account, categories and countries), because some customer
 lists may not be used in a category: false is a refusal, and an answer without true or false stops the
 create. Meta documents the inputs but not the answer's shape; it is read as a boolean, unverified live. The rules apply in every country, which is stricter than Meta outside the US, Canada and
-Europe. Omitted countries become the targeted ones, a region's country included; supplied ones must
+Europe. Omitted countries become the targeted ones, a region's or city's country included; supplied ones must
 cover them.
 
 A campaign reused by name must already hold the same categories and countries
@@ -1134,12 +1138,71 @@ snapshot, which `update-campaign` can replace; it also covers one set in Ads Man
 fractional amount, or a currency outside the map is an error. This service never writes the limit: the
 ad account is shared by every foundation.
 
+## Audience estimate (`audience_estimate.go`, `ad_set_targeting.go`, #1128)
+
+`Client.EstimateAudience` backs `POST /projects/{project_id}/meta-ads/audience-estimate`: the create's
+validation reads, then one `GET /act_<id>/delivery_estimate` with `targeting_spec`, `optimization_goal`,
+`promoted_object` and `fields=estimate_mau_lower_bound,estimate_mau_upper_bound,estimate_ready`.
+`CreateCampaign` and the estimate share `resolveGeoCountries`, `checkTargetingReads` and
+`adSetTargeting`, moved out of `CreateCampaign` unchanged. `PrepareAudienceEstimate` repeats only the
+create's choice of goal and promoted object; `TestEstimateAudience_AsksForWhatTheCreateSends` runs both
+and compares the reads, the targeting, the goal and the promoted object.
+
+`decodeAudienceEstimate` gives a size only for a ready estimate with two ordered, non-negative bounds.
+`estimate_ready` false is `not_ready`. Both bounds `-1`, or both `0`, is `unavailable`. A missing
+`estimate_ready` or bound, a negative or inverted range, or any count of rows but one is an error. The EU
+DSA disclosures are not asked for. The message of a failed estimate
+request never carries the query string (`scrubAudienceEstimateError`), because the query is the whole
+targeting.
+
+Not `/reachestimate`: its page requires `countries`, which a create may leave out, and it takes no
+optimization goal. Not verified live: the field names (documented on the ad set's own estimate and in
+Meta's SDK, not on the ad account edge's page), what `-1` and `0` mean on this edge, and how long a
+targeting Meta takes in a GET.
+
 ## Advantage+ placements (`automatic_placements.go`, #1037)
 
 `Placement.Automatic` (the dispatcher sets it from `metaConfig.advantagePlacements`) makes
 `buildPlacementTargeting` send no `publisher_platforms` or positions: Meta then considers all of its
 default ones. `CheckAutomaticPlacements` refuses it beside a chosen placement, on or off. It counts as
 Instagram (`UsesInstagram`), so `instagramUserId` is still sent.
+
+## More manual placements (`more_placements.go`, #1145)
+
+`MorePlacements` is embedded in `Placement`, so its 14 fields are keys of `metaConfig.placements` too: the
+other Facebook and Instagram positions, and `ThreadsFeed`. All are off by default, behind
+`META_MORE_PLACEMENTS_ENABLED`, which also refuses one set to `false`. Their positions follow today's, in
+`list`'s order. The rules are those of Meta's Placement Targeting page, checked before a job exists and
+again by the client:
+
+- `CheckPlacements` (flag or not): Audience Network cannot be the only placement. Marketplace, search,
+  in-stream, profile feed and notification need `FacebookFeed`; `ThreadsFeed` needs `InstagramFeed`.
+- `CheckPlacementObjective`: no right column on awareness, engagement or a lead form, no in-stream on
+  conversions. The audience estimate applies it too.
+- `CheckPlacementVideo`: the right column cannot be a video ad's only placement. Adding a video ad to such
+  a campaign (`AddMetaAd`) is refused the same way, on the ad set's placements as Meta reports them now.
+
+Left to Meta, since the page does not call them invalid: a carousel on Instagram explore, profile or Reels
+placements (the page names only `stream`, `story` and `ig_search` for carousels), an image ad in in-stream or
+on Reels overlay, website leads in the right column or in-stream, the right column with mobile only, and a carousel with a
+video card whose only placement is the right column (`CheckPlacementVideo` passes the `carousel` format).
+The page also says `publisher_platforms` must include `facebook`, against its own Instagram-only examples;
+nothing is refused for that. A boosted post's own format is not known here. Threads ads send only
+`instagram_user_id`; the page names no Threads account. Not verified live.
+
+## Cost cap (`cost_cap.go`, #1038)
+
+`CampaignInput.CostCap` (whole account-currency units) creates the ad set with `bid_strategy:
+COST_CAP` and `bid_amount` in minor units, still billed on `IMPRESSIONS`. Meta aims for that
+AVERAGE cost per result; it is not a maximum bid, so `CPCBidCap` is false and the bid lever refuses
+the ad set, and the campaign row records `automatic`. `CheckCostCap` refuses, before any request, an
+amount not above zero, over 1,000,000 or not below the budget, and one beside a manual bid, an ad
+schedule (Meta requires standard pacing; a schedule sends `day_parting`) or the awareness objective
+(reach is not on Meta's list of compatible objectives). `costCapMinorUnits` refuses one finer than
+the currency's minor unit after the account read and before the first write. Meta does not document
+which optimization goals are compatible, nor a budget minimum, so a paused live create must confirm
+each objective before the flag is turned on. Minimum ROAS is not built: it needs the `VALUE` goal,
+purchase values from the pixel and an eligible account.
 
 ## Spend cap and brand safety (`brand_safety.go`, #835)
 
@@ -1182,6 +1245,65 @@ sorts by name, then id. The route is on the gateway's `marketing-ops-api` rule
 (`global_marketing_ops`), because the LF Meta ad account is shared by every foundation. No flag. Not
 verified live: the edge's default population (owned vs shared pixels).
 
+## Instagram account listing (`instagram_accounts.go`, #1130)
+
+`Client.ListInstagramAccounts` backs `GET /projects/{project_id}/meta-ads/instagram-accounts`
+(`list-meta-instagram-accounts`), the picker for `metaConfig.instagramUserId`:
+`GET /act_<id>/instagram_accounts?fields=id,username&limit=100`, walked like the pixel listing above
+(all or nothing, at most 5 pages, `ErrInstagramAccountListTooLarge` past that). Each row must carry a
+numeric id and appear once; a missing username is empty. `MetaDispatcher` resolves with `creds.resolve`, so the ad
+account is the one a create runs on; the service sorts by username, then id. The route is on the
+gateway's `marketing-ops-api` rule (`global_marketing_ops`), because the LF Meta ad account is shared
+by every foundation. No flag.
+
+Why this edge: Meta's v25.0 reference says `/{ad-account-id}/instagram_accounts` returns IGUser nodes,
+and its Business Manager guide uses it "to check all the Instagram accounts associated with an ad
+account" and calls the `id` "required for creating ads". The Page's `instagram_accounts` edge needs a
+Page access token, and a connection has no separate field for one. Not verified live: that a creative accepts every
+listed id as `instagram_user_id`, and whether an account connected only to the Page is listed.
+
+## Custom conversion listing (`custom_conversions.go`, #1138)
+
+`Client.ListCustomConversions` backs `GET /projects/{project_id}/meta-ads/custom-conversions`
+(`list-meta-custom-conversions`): `GET /act_<id>/customconversions` with
+`fields=id,name,custom_event_type,pixel{id},last_fired_time,is_archived,is_unavailable&limit=100`, walked
+like the pixel listing above (all or nothing, at most 5 pages, `ErrCustomConversionListTooLarge` past
+that). Meta documents at most 100 custom conversions per ad account but not whether archived ones count,
+so the bound stays at the pixel walk's 500.
+
+Each row must carry a numeric id and appear once; a pixel must carry a numeric id and a
+`last_fired_time` must parse. What Meta leaves out stays absent: no pixel, no last fire, and an omitted
+`is_archived` or `is_unavailable`, which is unknown, not false. A `custom_event_type` this service does
+not know is returned as it is; one that does not match `statusTokenRE` is absent and does not fail the
+read. Archived and unavailable rows are listed with their state.
+
+`MetaDispatcher` resolves with `creds.resolve`, so the ad account is the one a create runs on; the
+service sorts by name, then id. The route is on the gateway's `marketing-ops-api` rule
+(`global_marketing_ops`), because the LF Meta ad account is shared by every foundation. No flag. The edge
+and its fields come from Meta's reference and are not verified live.
+
+## Page listing (`promote_pages.go`, #1148)
+
+`Client.ListPromotePages` backs `GET /projects/{project_id}/meta-ads/pages` (`list-meta-pages`), the
+Pages the ad account can advertise with: `GET /act_<id>/promote_pages?fields=id,name,is_published&limit=100`,
+walked like the pixel listing above (all or nothing, at most 5 pages and 500 rows,
+`ErrPromotePageListTooLarge` past that). Each row must carry a numeric id and appear once; a missing
+name is empty, and a missing `is_published` stays unknown rather than false. An unpublished Page is
+listed with its state. A Page node also has an `access_token` field: it is never requested, decoded,
+logged or returned, and a test pins the exact field list.
+
+`MetaDispatcher` resolves with `creds.resolve`, so the ad account is the one a create runs on, and
+returns the connection's trimmed `page_id` beside the rows; the row with that id is `connected`. No
+connected row means Meta did not list the connection's Page, and a connection without a `page_id` is
+not an error here. The service sorts by name, then id. The route is on the gateway's
+`marketing-ops-api` rule (`global_marketing_ops`), because the LF Meta ad account is shared by every
+foundation. No flag.
+
+Taken from Meta's reference (`ad-account/promote_pages` and the Page node) and not verified live. The
+edge's reference documents no parameters, page size or limit, and does not say whether unpublished
+Pages are included. It names the permissions `pages_show_list` and `pages_manage_ads`; whether the
+connection's token holds them is not checked.
+
 ## Custom audience listing (`custom_audiences.go`, #550)
 
 `Client.ListCustomAudiences` backs `GET /projects/{project_id}/meta-ads/custom-audiences`
@@ -1208,7 +1330,7 @@ GET_OFFER, GET_DETAILS, FIND_OUT_MORE: values of the Graph v25.0
 `AdCreativeLinkDataCallToAction.Type` enum that send the click to the ad's link; REGISTER_NOW and
 INTERESTED are not values, and EVENT_RSVP is left out as a Facebook Events button). `CampaignInput.ConversionEvent` replaces the promoted object's fixed `custom_event_type`
 PURCHASE for the conversions objective (`NormalizeConversionEvent`: COMPLETE_REGISTRATION, LEAD,
-SUBMIT_APPLICATION, SUBSCRIBE or PURCHASE), and is refused on any other objective, where no pixel is
+SUBMIT_APPLICATION, SUBSCRIBE or PURCHASE). On leads it makes a website leads campaign (below), and it is refused on any other objective, where no pixel is
 promoted and it would be silently ignored. Both are checked with the other deterministic inputs
 before any request; refusals wrap `domain.ErrCreateConfigInvalid` (400) and are
 `domain.PreflightRefusal`s. The dispatcher gates each behind its own default-off flag
@@ -1224,7 +1346,8 @@ objective; the three #832 buttons in particular wait on one paused create per ob
 refused otherwise before any request). Non-empty, every creative — single image, video and
 carousel — carries `degrees_of_freedom_spec.creative_features_spec.<feature>.enroll_status` for
 adapt_to_placement, enhance_cta and text_optimizations, plus image_animation and image_touchups on an
-image or carousel creative or video_auto_crop and video_filtering on a video one, and
+image creative or video_auto_crop and video_filtering on a video one (a carousel gets those of the media
+its cards carry, both when mixed, #1144), and
 `contextual_multi_ads: {"enroll_status": "OPT_OUT"}` whatever the status. Since v22 the
 standard_enhancements bundle is deprecated, so each feature is set on its own; without
 contextual_multi_ads Meta opts the creative in to multi-advertiser ads. Empty sends neither, so the
@@ -1237,10 +1360,10 @@ either way (`checkMetaBoolFieldShape`). Not live-verified: the feature keys per 
 ## Delivery options (`delivery_options.go`, #550)
 
 `CampaignInput.OptimizationGoal` (`metaConfig.optimizationGoal`, gap 11) replaces the traffic
-objective's fixed `optimization_goal` LINK_CLICKS (`NormalizeOptimizationGoal`: LINK_CLICKS or
-LANDING_PAGE_VIEWS, case-insensitive; empty keeps the objective's own goal). It is refused on any
-other objective, leads included: leads keeps LINK_CLICKS on its website-traffic mapping and
-LEAD_GENERATION on an instant-form lead ad. A manual bid is a link-click bid cap, so
+objective's fixed `optimization_goal` LINK_CLICKS (`NormalizeOptimizationGoal`,
+`optimization_goals.go`: LINK_CLICKS or LANDING_PAGE_VIEWS, case-insensitive; empty keeps the
+objective's own goal). Without an Instant Form, leads takes no choice: it keeps LINK_CLICKS on its
+website-traffic mapping and OFFSITE_CONVERSIONS on a website leads campaign. #1159 adds goals, below. A manual bid is a link-click bid cap, so
 `CreateCampaign`'s bid check now reads the EFFECTIVE goal: a bid with LANDING_PAGE_VIEWS is refused
 after the account read and before any write, and the dispatcher's `metaBidPlan` refuses the pair
 synchronously. The bid lever already reads the live ad set's goal (`AdSetBid.CPCBidCap`), so a
@@ -1249,6 +1372,19 @@ and are `domain.PreflightRefusal`s; the dispatcher gates the field behind
 `META_OPTIMIZATION_GOAL_ENABLED` (default off) in `PreflightCreate` and `Dispatch`, and type-checks
 it with the other `metaStringConfigKeys`. Not live-verified: the OUTCOME_TRAFFIC +
 LANDING_PAGE_VIEWS + billing_event IMPRESSIONS ad set.
+
+**More goals (#1159, `optimization_goals.go`).** From Meta's objective mapping table: REACH and IMPRESSIONS on
+traffic; REACH, IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY on awareness; LEAD_GENERATION and QUALITY_LEAD on leads
+with an Instant Form. All are billed on IMPRESSIONS. On awareness, every goal but REACH sends `promoted_object`
+`{"page_id"}`, as the table asks (`goalPromotedObject`); REACH keeps the body it always had, without one.
+`CheckGoalDelivery` refuses a frequency cap with IMPRESSIONS or AD_RECALL_LIFT (Meta takes it with REACH and
+THRUPLAY only) and a cost cap with REACH or IMPRESSIONS. `CheckGoalCreatives` refuses THRUPLAY unless every ad is
+a single video, and AD_RECALL_LIFT with images and videos mixed. `CampaignResult.OptimizationGoal` records the
+chosen goal when the run created the ad set, and `AddMetaAd` applies the same rule to a new ad from that result
+(the goal and each ad's `VideoID`), never from the config snapshot, which update-campaign can replace. The audience estimate sends the chosen goal and promoted object. The
+dispatcher gates these goals behind `META_MORE_OPTIMIZATION_GOALS_ENABLED` (default off) alone
+(`IsTrafficClickGoal` tells the two sets apart). Left out: VALUE, EVENT_RESPONSES, PAGE_LIKES, and THRUPLAY on
+engagement, whose destination type is in limited beta. Not verified live.
 
 `CampaignInput.FrequencyCap` (`metaConfig.frequencyCap`, gap 18: `maxImpressions` per person every
 `intervalDays`) is sent as the ad set's `frequency_control_specs`
@@ -1263,9 +1399,9 @@ payload and the 1–90 bounds.
 
 `CampaignInput.AttributionSetting` (`metaConfig.attributionSetting`, #964: `clickThroughDays`,
 `viewThroughDays`, `engagedViewDays`) is sent as the ad set's `attribution_spec` (`CLICK_THROUGH`,
-then `VIEW_THROUGH` and `ENGAGED_VIDEO_VIEW` when set). Only the conversions objective's ad set
-optimizes for a pixel event, so `NormalizeAttributionSetting` (`attribution.go`) refuses it on every
-other objective, a click-through window other than 1 or 7 days, a view-through or engaged-view
+then `VIEW_THROUGH` and `ENGAGED_VIDEO_VIEW` when set). `NormalizeAttributionSetting`
+(`attribution.go`) refuses it on every objective but conversions (a website leads campaign included:
+which windows Meta takes for OUTCOME_LEADS was not found), a click-through window other than 1 or 7 days, a view-through or engaged-view
 window other than 0 or 1, and engaged-view without view-through. A reused ad set keeps its own
 window, with a warning step. The dispatcher gates it behind `META_ATTRIBUTION_SETTING_ENABLED`
 (default off) and `PreflightCreate` decodes it on its own (`decodeMetaAttributionSetting`). Not
@@ -1286,18 +1422,23 @@ settings readback section).
 
 `CampaignInput.LeadFormID` (`metaConfig.leadFormId`, gap 8, `lead_forms.go`) names an existing
 Instant Form of the connection's Page; the owner decided (2026-11-14) that LFX never creates a form
-or accepts the Page's lead terms. `NormalizeLeadForm` refuses it on any objective but leads and when
+or accepts the Page's lead terms. On 2026-12-24 the owner changed the first half: LFX may create a form,
+but only through the separate call of #1149 (Instant Form create, below), which is off by default. A
+campaign create still never does, and LFX still never accepts the terms. `NormalizeLeadForm` refuses it on any objective but leads and when
 it is not a numeric string of at most 20 digits; with it `CreateCampaign` swaps in
 `leadFormObjectiveParams` (OUTCOME_LEADS, LEAD_GENERATION, a `page_id` promoted object), adds
 `destination_type: ON_AD` to the ad set, and `withLeadForm` replaces every creative's
 `call_to_action.value` with `{"lead_gen_form_id": …}` (the link stays the UTM registration URL).
+On a video the value also holds the link `http://fb.me/`, and `withCarouselLeadForm` puts the form on a
+carousel's button and on every card's (#1166); `CheckCarouselLeadForm` refuses a video card or a card's own
+link beside a form. The dispatcher gates both behind `META_LEAD_FORM_MEDIA_ENABLED`.
 `CheckLeadFormCallToAction` limits the button to LEARN_MORE, SIGN_UP, APPLY_NOW, SUBSCRIBE and
 DOWNLOAD. The effective goal is LEAD_GENERATION, so the existing bid check refuses a manual
 link-click cap after the account read, and `metaBidPlan` refuses it synchronously. After the
 account preflight, before any write, `checkLeadForm` reads `GET /{form}?fields=id,page,status`: a
 form of another Page or not ACTIVE is a refusal; a failed read or an answer that does not name the
-form and its Page is an error. Without a form, leads keeps the interim traffic mapping and reads
-nothing. The dispatcher gates it behind `META_LEAD_FORMS_ENABLED` (default off) in
+form and its Page is an error. Without a form, leads reads nothing and keeps the interim traffic
+mapping, unless a conversion event or a custom conversion is named (next). The dispatcher gates it behind `META_LEAD_FORMS_ENABLED` (default off) in
 `PreflightCreate` and `Dispatch` and type-checks it with the `metaStringConfigKeys`;
 `service.MetaMarketingOpsInputs` puts any value but null or `""` behind `global_marketing_ops`,
 because for a project without its own connection the Page is the shared LF Page that holds every
@@ -1306,6 +1447,40 @@ live: whether the connection's token may read the form node (it may need `pages_
 `leads_retrieval`), the lead-ad CTA subset, the ON_AD ad set payload, and lead ads on the Audience
 Network placement.
 
+**Website leads (#1134, `website_leads.go`).** `ConversionEvent` on the leads objective makes a website
+leads campaign (`IsWebsiteLeads`). `CreateCampaign` and `PrepareAudienceEstimate` swap in
+`websiteLeadObjectiveParams` (OUTCOME_LEADS, OFFSITE_CONVERSIONS) and a promoted object of the pixel and
+the event; the create also sends `destination_type: WEBSITE`. The creatives, billing on impressions,
+the names and the `Leads` label are the traffic mapping's. The events are LEAD, COMPLETE_REGISTRATION,
+SUBMIT_APPLICATION and SUBSCRIBE. `CheckWebsiteLeads` refuses the event with a lead form, or without a
+usable `PixelID`, before any request. A cost cap is allowed; a manual link-click bid, an
+`OptimizationGoal` and an `AttributionSetting` are refused. The event is recorded in
+`CampaignResult.ConversionEvent`, so the conversions metrics read counts it. The dispatcher gates it
+behind `META_WEBSITE_LEADS_ENABLED` (default off) and not `META_CONVERSION_EVENT_ENABLED`, and
+`service.MetaMarketingOpsInputs` puts its `pixelId` behind `global_marketing_ops` (the shared account
+lists every foundation's pixels); the conversions objective's `pixelId` is not gated. Without an
+event every leads request is as before. Not verified live: the ad set payload, and which events Meta
+takes for OUTCOME_LEADS (its developer pages do not list them).
+
+**Custom conversion (#1139, `custom_conversion.go`).** `CustomConversionID`
+(`metaConfig.customConversionId`) makes a conversions or leads ad set optimize for a custom conversion
+instead of a pixel's event: OFFSITE_CONVERSIONS billed on impressions, with
+`promoted_object: {"custom_conversion_id"}` alone, so the conversions objective's pixel is not required.
+On leads it is a website leads campaign (`IsWebsiteLeads`) in every other respect.
+`NormalizeCustomConversion` refuses, before any request, another objective, a malformed id, and one
+beside `PixelID`, `ConversionEvent`, `LeadFormID` or a manual bid; `CheckBoost` refuses it on a boost. A
+cost cap is allowed, and an `AttributionSetting` on conversions only. `CampaignResult.CustomConversionID`
+records the id under `ConversionEvent`'s rule (only when this run created the ad set), and
+`ConversionEvent` is then empty. The dispatcher gates the field behind `META_CUSTOM_CONVERSION_ENABLED`
+(default off) alone, and `service.MetaMarketingOpsInputs` puts any value but null or `""` behind
+`global_marketing_ops` on every objective.
+
+Meta's reference lists `custom_conversion_id` but does not say what must accompany it. Third parties
+report that the id alone works for OUTCOME_SALES and OUTCOME_LEADS, and that Meta refuses it beside a
+pixel and an event (the sources are in `custom_conversion.go`). Meta's docs do not confirm this and it is
+not verified live. An ad set is also reported to read back with `pixel_id` and `custom_event_type` OTHER
+added, so a read-back must not be compared with the exact shape sent; nothing here reads one back.
+
 **Per-ad status (gap 14, `ad_status.go`).** `GetAdState` reads
 `GET /{ad}?fields=id,adset_id,campaign_id,account_id,status` (id echoed, every field present and
 canonical) and `UpdateAdStatusOnce` sends one unretried `POST /{ad} {status}`, sharing
@@ -1313,6 +1488,11 @@ canonical) and `UpdateAdStatusOnce` sends one unretried `POST /{ad} {status}`, s
 campaign-id rule. `ActivateCampaignHolding(campaign, adSet, holdAdSet, heldAdIDs)` is the ACTIVATE
 cascade that skips each held ad's POST (and the ad set's when held); `updateCampaignTree` /
 `updateAdSetAndAds` carry the held set, which PAUSE never uses.
+
+**Ad preview (`ad_preview.go`, #1132).** `GetAdPreview` reads `GET /{ad}/previews?ad_format=…` for one of
+`adPreviewFormats`, needs exactly one row, and returns only the checked `src` and size of its one iframe
+(`parseAdPreview`, `ErrAdPreviewUnusable`). No error carries the address. See
+[Meta Ad Preview](../architecture/meta-ad-preview.md).
 
 ## Video ads (`video.go`, #550 gap 9)
 
@@ -1325,18 +1505,108 @@ once to `/act_<id>/advideos` (`uploadVideo`: one attempt, multipart `source` fra
 `videoStorySpec` (`video_data`) instead of `objectStorySpec`. A variant's own `imageAssetId` (#1031) is
 its thumbnail: `prepareVideos` uploads it to `/adimages` beside the thumbnail reads, the creative sends `video_data.image_hash`, and the
 thumbnail read is skipped for a video whose variants all bring one. Per-variant video failures are
-non-fatal Steps lines; a cancelled caller returns the partial. `CampaignResult.VideoIDs` and
+non-fatal Steps lines; a cancelled caller returns the partial. When no ad was created, the last Steps line
+says to create them by hand only if every failure was definite; if a creative or ad request had an unclear
+outcome it is `noAdConfirmedStep`, which says to check Ads Manager first (#1166). `adOutcomeUnclear` decides
+that for every kind of ad, by `ClassifyAdSetWrite`: an HTTP 408, a transient error, codes 1 and 2 and an answer
+without a Graph error are unclear. `CampaignResult.VideoIDs` and
 `AdResult.VideoID` record the minted ids. See [Meta Video Ads](../architecture/meta-video-ads.md).
 
 ## Carousel ads (`carousel.go`, #550 gap 10)
 
 `CampaignInput.Format` (`NormalizeFormat`: single | carousel). A carousel is checked whole by
-`ValidateCarousel` (2-10 image cards, no video, one message) before the per-variant checks, which
+`ValidateCarousel` (2-10 cards, each an image or a video, one message) before the per-variant checks, which
 then require `primaryText` only on card 1; the creative name `<event> - Carousel` is bounded too.
 After the ad set, `createCarouselAd` replaces the variant loop: card images through the
-`uploadCache`, one `child_attachments` creative (`carouselStorySpec`), one ad. Failures are worded
+`uploadCache`, then the videos through `prepareCardVideos` (`prepareVideos`, #1144), one `child_attachments` creative (`carouselStorySpec`), one ad. Failures are worded
 by `carouselFailureStep` (card URLs scrubbed as `scrubURLFromErr` does). `CampaignResult.Format`
-and `AdResult.CardImageHashes` record it. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+and `AdResult.CardImageHashes` / `CardVideoIDs` record it. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+
+## Existing post ads (`boost.go`, #1136)
+
+`CampaignInput.Format` `"boost"` with `BoostPost`. `CheckBoost` and `checkBoostPage` refuse before any
+request, `checkBoostPost` reads the post before the first write, and `ensureBoostAd` replaces the variant
+loop: one creative by `object_story_id` with `url_tags`, read back by `checkBoostCreative`, and one ad.
+In an ad set reused by name `findBoostAd` returns the ad already promoting the post, so none is added.
+`CampaignResult.Format` and `BoostedPostID` record it. See [Meta Boost Ads](../architecture/meta-boost-ads.md).
+
+## Dynamic creative (`dynamic_creative.go`, #1154)
+
+`CampaignInput.DynamicCreative` (`metaConfig.dynamicCreative`) replaces the variants: one ad whose creative
+holds 1-10 images, 1-5 primary texts and headlines and up to 5 descriptions. Meta picks the combination. It is
+a block of its own because a variant is one ad with one text of each kind, under shorter limits.
+
+- `NormalizeDynamicCreative` holds every rule, for the dispatcher and the client: conversions or website leads
+  (`IsWebsiteLeads`); no variants, other format, boost, Instant Form, Advantage+ creative opt-in or other
+  optimization goal; the limits; no blank or repeated value. `checkDynamicCreativeResolved` then requires the
+  stored bytes, refuses the same file twice and bounds the creative's name. All before the first request.
+- The ad set gains `is_dynamic_creative: true`. `createDynamicAd` uploads stored images through the
+  `uploadCache`, then sends one creative (`asset_feed_spec` beside an `object_story_spec` of only the Page and
+  Instagram account) and one ad. An `imageUrl` goes to Meta as `url`; this service never fetches it.
+- A failed image creates no creative, and the campaign is `created_degraded` with the reason in Steps.
+- An ad set found by name is a conflict: Meta allows one ad per such ad set.
+- `CampaignResult.DynamicCreative` and `AdResult.DynamicImageHashes` record it.
+
+Meta does not let such an ad be deleted or archived by itself. This client deletes and archives nothing, so
+no path changes; a creative left behind by a failed ad is named in Steps, as for a variant.
+
+Without the option every request is unchanged (`TestCreateCampaign_NoDynamicCreativeChangesNothing`).
+
+**From Meta's docs only** (Dynamic Creative and Asset Feed Spec options, read 2026-12-24), not verified against
+a live account: the whole payload; an image by `url`, since the page also says images should be in the account's
+image library; the Advantage+ features sent as OPT_OUT beside `asset_feed_spec` where
+`META_ADVANTAGE_CREATIVE_ENABLED` is on; a cost cap, an attribution window and each placement on such an ad set;
+and how many rows the ad preview returns. Meta's pages do not cover Instant Forms or Advantage+ creative here,
+so both are refused.
+
+## Stories image (`story_image.go`, #1167)
+
+`AdVariant.StoryImageAssetID` or `StoryImageURL` is a second image of a single-image variant, shown in Stories.
+The creative is an `asset_feed_spec` with `optimization_type` PLACEMENT, both images labelled, and exactly two rules.
+
+- `storyPlacementRules` splits `buildPlacementTargeting`'s own output, the ad set's placements, into the Stories
+  positions and all the others. Meta does not say what happens to a placement no rule matches, so together the rules
+  name each position once (`TestStoryPlacementRules_CoverTheAdSet`, over every permitted combination). A
+  platform without positions is an error. That is how the ad set names Audience Network, meaning all of them, and
+  Meta's customization and targeting pages list different ones, so `CheckStoryImages` refuses that placement.
+- `CheckStoryImages` holds the refusals, for the dispatcher and the client: placements that are off, alone,
+  automatic or not on Meta's list; engagement; Instant Form, video, carousel, boost, Advantage+ creative opt-in; no
+  own image, or the same one. `checkStoryImagesResolved` then compares the bytes. All before the first request.
+- `applyStoryImage` uploads through the `uploadCache` and turns the variant's creative body into this one. The
+  Instagram account goes inside `object_story_spec`, as in Meta's examples. The ad set body does not change.
+- The other variants keep their creative, and several ad sets share it as any other. `AdResult.StoryImageHash`
+  records the image. `ValidateAdAddVariant` refuses one: an added ad has one image.
+- A targeting update keeps the ad set's placements, so it cannot make the rules stale. An edit in Ads Manager can.
+
+**From Meta's docs only** (Placement Asset Customization and asset customization rules, read 2026-12-24), not
+verified against a live account: the whole payload; an image by `url`; the Advantage+ features sent as OPT_OUT
+beside the rules; website leads, whose older objective name (CONVERSIONS or LEAD_GENERATION) is listed either way; and how many rows the
+ad preview returns.
+
+## Several ad sets (`ad_sets_create.go`, `ad_sets_status.go`, #1161)
+
+`CampaignInput.AdSets` (`metaConfig.adSets`) makes 2 to 5 ad sets, each with its own name, budget, geo targets and
+targeting, that all run the same ads. `NormalizeAdSets` holds the rules of the list.
+
+**One path for the checks.** `CreateCampaign` turns every input into `adSetPlan`s: one plan (entry 0) without
+`AdSets`, else one per entry. Each per-ad-set check is a loop over the plans, so a check added there covers both kinds
+of create. `AdSetEntryError` names the entry and keeps the error's kind (refusal, bid amount, budget amount); it
+returns entry 0's errors unchanged. `checkPlanReads` reads the lead form and block lists once, and declares a special
+ad category for the countries of ALL ad sets, because Meta takes that declaration on the campaign.
+
+**Writes** (`createSeveralAdSets`): the campaign, every ad set, then each creative once and one ad per ad set
+carrying it. The shared part of the ad set body is the one a create with one ad set sends. A refused or unclear
+ad set stops the create before any ad; the partial result lists what exists. A creative no ad carries is named in
+Steps.
+
+**Result.** `CampaignResult.AdSets` lists them, `AdResult.AdSetID` says which one an ad is in, and `AdSetID` stays
+EMPTY, so code that reads the one ad set refuses the campaign instead of acting on one of several.
+
+**Status** (`UpdateAdSetsStatus`): ACTIVATE lists the ads of every ad set before its first write and refuses if one has
+none, then activates each ad set's ads and the ad set, the campaign last, leaving held ones alone. PAUSE sends the
+campaign first and tries every ad set.
+
+Without `AdSets` the requests and the stored result are unchanged. Not verified live.
 
 ## Audience targeting (`targeting.go`, #550)
 
@@ -1397,7 +1667,9 @@ is a subset of `mobile` and `desktop`, lower-cased and de-duplicated; one device
 `targeting.device_platforms`, both or none is Meta's default and sends nothing. A device is a
 placement control, not an inclusion, so it sends no Advantage+ flag. `CheckDevicePlacements`
 refuses desktop-only with the Audience Network placement (mobile apps only), in the client after
-normalizing and in `checkMetaTargeting`; other device/placement pairs are left to Meta until a probe.
+normalizing and in `checkMetaTargeting`. It also refuses desktop-only with only Instagram placements
+other than Instagram Feed (#1145): Meta's page says Instagram with desktop reaches no one, but also that
+`stream` is shown on the desktop web. Other device/placement pairs are left to Meta until a probe.
 Its own flag, `META_DEVICE_TARGETING_ENABLED` (default off), gates it exactly as
 `META_LOCALE_TARGETING_ENABLED` gates locales. Not verified live: the payload, and whether Meta
 refuses desktop-only with the Instagram, Stories or Reels placements.
@@ -1446,6 +1718,17 @@ the locale flag; not behind `global_marketing_ops`. Not verified live: the refer
 request's `targeting_list` but not the row fields (`id`, `valid` are inferred from the search page's
 validation example), and the `flexible_spec` keys.
 
+**Narrowing (#1052, `narrow_targeting.go`).** `AudienceTargeting.Narrow` (`metaConfig.targeting.narrow`)
+is up to `MaxNarrowGroups` (3) groups of `interests`, `behaviors` and `workPositions`. `apply` sends each
+as one more `flexible_spec` entry after the top-level one, so a person must match an item of every
+entry. `allDetailed` gives `checkInterests` and `checkDetailedTargeting` each distinct id of all of them,
+in the same reads; each list's cap of 25 covers the main list and the groups together, so those requests
+grow no longer. An empty group and a group with nothing to narrow are refused. Behind
+`META_NARROW_TARGETING_ENABLED`, and each list also needs the flag of its top-level namesake; a special
+ad category refuses it. The targeting update already refuses a narrowed ad set
+(`ErrTargetingNarrowed`). Not built: detailed targeting exclusions, which Meta's targeting pages do not
+describe. Not verified live.
+
 **Regions and cities (gap 13, `geo_targeting.go`).** `AudienceTargeting.Regions` and `.Cities`
 (`metaConfig.targeting.regions` / `.cities`) are numeric Meta geo-location keys, de-duplicated, at
 most `MaxGeoKeys` (25) each, ADDED to the ad set's `geo_locations` beside the countries
@@ -1461,10 +1744,35 @@ country target (Meta refuses overlapping locations) or a DSA territory without b
 refusal, and so is a city whose `region_id` (decoded through `graphID`) is one of the request's
 regions, the same overlap one level down. A city whose country also holds a listed region but whose
 `region_id` is missing or null is an error: the overlap cannot be checked, so nothing is created. Its own flag, `META_REGION_TARGETING_ENABLED` (default off), gates it like the locale flag;
-not behind `global_marketing_ops`. Not built: a city radius (Meta's default radius applies) and zip
-codes. Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
+not behind `global_marketing_ops`. Not verified live: the lookup's answer shape, whether Meta refuses (rather than merges) an
 overlap. The settings readback reports the regions and cities as `regions` / `cities` while
 `META_TARGETING_READBACK_ENABLED` is on (see the settings readback section).
+
+**Postal codes and excluded places (#1039, `geo_targeting.go`).** `AudienceTargeting.Zips`
+(`US:94304`, at most `MaxZips`, 100) joins `geo_locations.zips` under every rule above, plus one: a
+postal code whose `primary_city_id` is a listed city is an overlap, and one without that id beside a
+listed city of its country is an error, as is an answer in another country than the key names. `ExcludedRegions` and
+`ExcludedCities` are sent as `excluded_geo_locations`. All go in the same lookup, and
+`checkGeoExclusions` refuses an excluded place outside every targeted country (or, for a city, listed
+region), since it would do nothing, and a city inside an excluded region. Behind
+`META_LOCATION_OPTIONS_ENABLED`. A special ad category refuses all three (Meta forbids postal codes;
+exclusions are untested with one). The targeting update changes none of them: it refuses new
+locations on an ad set that holds postal codes or excludes places (`ErrTargetingOtherLocations`:
+the new ones could contradict them), and otherwise keeps both as Meta reports them. The settings
+readback does not report them. Not verified live: that Meta takes `cities` in
+`excluded_geo_locations` (its guide shows `regions` only), and the lookup's postal code fields.
+
+**City radius (#1048, `geo_targeting.go`).** `AudienceTargeting.CityRadius` (`distance`, `unit`) is sent
+as `radius` / `distance_unit` on every listed city; without it Meta's default applies.
+`normalizeCityRadius` holds Meta's range per unit (10 to 50 miles, 17 to 80 kilometers) and refuses a
+radius with no city. Also behind `META_LOCATION_OPTIONS_ENABLED`. The targeting update keeps the radius
+of a city that stays and sends an added one without (`recordMetaTargeting` then drops the recorded
+radius, which stands for every city), and the settings readback does not report it. The
+overlap and country checks (sanctions, DSA, special ad category countries) look at the city itself, not
+the area its radius covers, so a border city can reach into a country they would refuse; check what Meta
+does there before the flag goes on. Not built: a radius around a
+point or an address (`custom_locations`), because the lookup that proves a place's country does not
+cover them.
 
 ## Instant Form list (`lead_forms.go`, #550 gap 8 picker read)
 
@@ -1481,6 +1789,34 @@ lists passes `checkLeadForm`. The service (`list-meta-lead-forms`) is behind
 reference documents only POST on `leadgen_forms`; the read is the Lead Ads retrieval guide's and
 may need a Page access token (`pages_manage_ads`, `leads_retrieval`) rather than the connection's.
 
+## Instant Form create (`lead_form_create.go`, #1149)
+
+`CreateLeadForm(ctx, spec)` builds one form on the client's own Page with `POST /{page_id}/leadgen_forms`.
+From Meta's docs, never run live. A Meta form is live at once, has no draft or validate-only mode, and can
+be archived but never edited or deleted, so everything is checked first and the POST is sent once.
+
+- `NormalizeLeadFormSpec` is the pure rule set the service, dispatcher and client all run: an https privacy
+  link always; a question list with a contact field (`EMAIL`, `WORK_EMAIL`, `PHONE`, `WORK_PHONE_NUMBER`),
+  unique predefined fields and no label on them; custom text or multiple choice; optional intro, disclaimer
+  with consents, thank-you page (`VIEW_WEBSITE` or `NONE`) and follow-up link. A blank optional field is
+  refused, not dropped. Only the 70-character link text is Meta's limit; every other cap is this service's.
+- Always sent: `block_display_for_non_targeted_viewer: true`, each checkbox's `is_required` (Meta defaults
+  it to true, this service to false) and `is_checked_by_default: false`. Custom question, option and
+  consent keys are positional.
+- `leadFormPageToken` reads `GET /{page_id}?fields=id,access_token,leadgen_tos_accepted` with the
+  connection's credential (10 s). Another Page's id, no token, or terms explicitly not accepted is a
+  `PreflightRefusal`; terms Meta does not report are let through. A failed read is a
+  `LeadFormNotCreatedError`, which never unwraps to the read's error, so it cannot be classed as a form
+  that may exist.
+- The Page token lives in a one-call copy of the client (`withAccessToken`) and goes only in the
+  Authorization header. `withholdUpstreamText` drops every word of either answer from the errors, because
+  `do` copies a Graph message verbatim and an echo can be truncated past an exact-value redaction; only the
+  status and Meta's numeric codes stay.
+- The POST uses `doCreate` and `ClassifyAdSetWrite`'s opt-in reading of a definite refusal: a transport
+  failure, 3xx, 429, 5xx, a rate limit (`leadFormThrottleCodes` adds Meta's Page and lead form codes,
+  80001 and 80005) or transient code, an error body that is not Meta's envelope, or a
+  2xx without a usable id is unconfirmed (`IsOutcomeUnconfirmed`).
+
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)
 
 `SearchTargeting(ctx, kind, query)` runs one Targeting Search for the metaConfig.targeting pickers:
@@ -1490,13 +1826,14 @@ may need a Page access token (`pages_manage_ads`, `leads_retrieval`) rather than
 filtered by name with `FilterTargetingOptions`; `SearchTargetingAll` returns it unfiltered for a
 caching caller), `locale` → `GET /search?type=adlocale&q=&limit=50` (the keys `locales` takes) and
 `location` → `GET /search?type=adgeolocation&q=&location_types=["region","city"]&limit=50` (the keys
-`regions` and `cities` take). Locale and location rows carry their identifier in `key`, not `id`, and
+`regions` and `cities` take); `postal_code` is the same with `location_types=["zip"]` (the keys `zips`
+takes, `zipKeyRE`), the main city as its `Description`. Locale, location and postal code rows carry their identifier in `key`, not `id`, and
 are kept only when that key is canonical (`canonicalCampaignIDRe`: no 0, no leading zero, as create
 requires; a locale key must also fit an int64) and, for a location, only when its `type` is `region`
 or `city`, de-duplicated by type and key; a location option also
 carries `LocationType`, `CountryCode` and `Region` for the picker's label. `NormalizeTargetingQuery` (2–100 characters after trimming, valid UTF-8, no control
-characters) is shared with the service layer. Rows keep a numeric id (`graphID`: string or number)
-and a non-blank name, drop a behavior row of another `type`, de-duplicate by id, read a negative size
+characters) is shared with the service layer. Rows keep a numeric id (`graphID`: string or number;
+a postal code keeps its `US:94304` key) and a non-blank name, drop a behavior row of another `type`, de-duplicate by id, read a negative size
 as absent and a work position's `subtext` as its description. The request is sent ONCE
 (`c.do(..., false)`), so a throttle is not retried. An `interest` search then reads `adinterestvalid` once for the page's ids (`keepTargetableInterests`, #795) and drops, counted in `dropped`, every row Meta answers `valid` false: Meta's search offers some interests its own validation refuses (Kubernetes, `164167310623435`, on 15 Dec 2026), which `checkInterests` then refused at create. The validation read is sent once too (`readInterestValidation(..., false)`; `checkInterests` passes `true` and keeps its throttle retry), and a failed read fails the search, so no unfiltered page is answered or cached. An id the read answers no row for is kept, since `checkInterests` still guards the create. `checkInterests` and the search share `readInterestValidation`. Every failure is a `targetingSearchError` whose
 message names only the kind and a fixed class (HTTP status and Graph code, throttle, unreadable
@@ -1516,6 +1853,26 @@ each checked per row; another account is `ErrAdAccountMismatch`), the account cu
 (`getChecked`). The listing is capped at `adListMaxPages` pages and reports `Truncated` past it;
 the Insights walk fails past `adInsightsMaxPages`. The caller proves the ad set is the campaign's
 first (`GetAdSetState`). See [Meta Ad Read Under an Ad Set](../architecture/meta-ads.md).
+
+## Ad add (`ad_add.go`, #1105)
+
+`AddAd` uploads one ad's media (`prepareVideos`, or `uploadCache` for an image) and calls the create's
+`createVariantAd`, which sends the creative and then the ad, PAUSED. `NormalizeAdAddCampaign` applies the
+create's rules to the settings a creative takes from its campaign, and `ValidateAdAddVariant` the
+per-variant checks it shares with `CreateCampaign` (`checkVariantText`, `checkVariantLimits`).
+
+Nothing is sent without `videoAdReserve` left (for a video, `videoWaitReserve` plus one request
+timeout), and the creative is not started without `videoAdReserve` left after the media
+(`ErrAdAddNoTime`). `WithSingleImageUpload` drops the image upload's throttle retry, so every write is
+sent once. A failure from the first upload on is an `*AdAddError`; the creative and ad outcomes use
+`ClassifyAdSetWrite`, and an answer without a canonical id is unconfirmed. Not run against a live ad
+account.
+
+Shared with `CreateCampaign`: `createForID` runs `identityjson.Check` on a creative's or an ad's 2xx body,
+so one naming two ids is unconfirmed, never the last id; and `prepareVideos` classifies a failed video
+upload with `ClassifyAdSetWrite`, so a transient 400 (code 1 or 2, `is_transient`) is unconfirmed. `AddAd`
+classifies its image and thumbnail uploads the same way, and an `/adimages` 2xx body with a repeated key is
+unconfirmed.
 
 ## Ad-set end date (`schedule_update.go`, #979)
 
@@ -1556,6 +1913,9 @@ entry whose `action_type` is the one asked for. `ConversionActionType` maps a re
 - SUBMIT_APPLICATION: `offsite_conversion.fb_pixel_submit_application`
 - SUBSCRIBE: `subscribe_website`
 
+`CustomConversionActionType` does so for a recorded custom conversion (#1139):
+`offsite_conversion.custom.<id>`, and none for a malformed stored id.
+
 The following are a measured zero: a row with no matching entry, a row with no `actions` (Meta
 omits empty lists), and no delivery (`data: []`). These fail the read as a malformed row
 (`transportError`) and never publish a number: two entries for the type, a null or non-list
@@ -1566,7 +1926,8 @@ text never echoes a value.
 
 `MetaDispatcher.ReadMetrics` uses it only for a campaign whose stored create result records a
 conversion event (`CampaignResult.ConversionEvent`, set when this service created the ad set with
-the conversions objective), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
+the conversions objective or for website leads) or a custom conversion (`CustomConversionID`, #1139, which
+is then the only thing counted), and only while `META_CONVERSIONS_METRICS_ENABLED` is `"true"`. It
 then sets `ConversionsReported`, and `ResolvedConversionsStatus` turns a zero against zero clicks
 into `no_conversions` as for every channel. Any other Meta campaign stays
 `ConversionsUnavailable`, and has no `actions` requested unless the extended read below is on.
@@ -1579,6 +1940,7 @@ Not verified live: no Meta call was made, and the action-type mapping is from th
 `OnFacebookLeads` (`onsite_conversion.lead_grouped`; 0 when not listed). An unreadable value leaves its field nil and
 does not fail the read, but a repeated key anywhere in the body fails all of it (`getChecked`); with no delivery (an empty list, or a row without impressions) all four are nil. `MetaDispatcher.ReadMetrics` sets `Extended` only while
 `META_EXTENDED_METRICS_ENABLED` is `"true"`, and reports `Leads` only for a row whose
-create result records the form (`CampaignResult.LeadFormID`, set when this run created the ad set). The editable config
+create result records the form (`CampaignResult.LeadFormID`, set when this run created the ad set), so
+never for a website leads or custom conversion campaign. The editable config
 snapshot is not used, so a campaign created before #987 reports no `Leads`.
 ThruPlay is not read: Meta's reference does not document the shape of its field.

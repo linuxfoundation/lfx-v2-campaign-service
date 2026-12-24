@@ -113,6 +113,10 @@ type UpdateCampaignBudgetRequestBody struct {
 	// The pacing the amount is expressed in. MUST match the campaign's current
 	// upstream pacing — this endpoint changes the amount, never the pacing.
 	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
+	// META ONLY (#1163): the ad set whose budget to change, one this service
+	// created for the campaign. Required on a campaign with several ad sets (409
+	// without it); omit it on any other.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 }
 
 // UpdateCampaignBidRequestBody is the type of the
@@ -231,6 +235,32 @@ type ToggleMetaAdSetStatusRequestBody struct {
 type ToggleMetaAdStatusRequestBody struct {
 	// Desired ad status, in Meta's vocabulary
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
+// AddMetaAdRequestBody is the type of the "lfx-v2-campaign-service-briefs"
+// service "add-meta-ad" endpoint HTTP request body.
+type AddMetaAdRequestBody struct {
+	// The ad's primary text: required, at most 125 characters.
+	PrimaryText *string `form:"primary_text,omitempty" json:"primary_text,omitempty" xml:"primary_text,omitempty"`
+	// The headline: required, at most 40 characters.
+	Headline *string `form:"headline,omitempty" json:"headline,omitempty" xml:"headline,omitempty"`
+	// Optional link description, at most 30 characters.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Optional image stored for THIS brief (upload-creative-asset). With
+	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
+	// link ad, as at create.
+	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
+	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
+	// META_LEAD_FORM_MEDIA_ENABLED.
+	VideoAssetID *string `form:"video_asset_id,omitempty" json:"video_asset_id,omitempty" xml:"video_asset_id,omitempty"`
+	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
+	Activate *bool `form:"activate,omitempty" json:"activate,omitempty" xml:"activate,omitempty"`
+	// Optional ad set the ad goes into (#1163), one this service created for the
+	// campaign. Required on a campaign with several ad sets (409 without it); the
+	// ads of the others are not touched.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
+	// Optional id of an ad of the same ad set to pause once the new ad is ACTIVE.
+	ReplacesAdID *string `form:"replaces_ad_id,omitempty" json:"replaces_ad_id,omitempty" xml:"replaces_ad_id,omitempty"`
 }
 
 // ToggleRedditAdGroupStatusRequestBody is the type of the
@@ -491,6 +521,14 @@ type ToggleGoogleAdStatusRequestBody struct {
 	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
 }
 
+// ToggleGoogleAdGroupStatusRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP request body.
+type ToggleGoogleAdGroupStatusRequestBody struct {
+	// Desired status: ACTIVE (Google ENABLED) or PAUSED
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+}
+
 // UpdateGoogleLocationsRequestBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "update-google-locations" endpoint
 // HTTP request body.
@@ -564,6 +602,17 @@ type UpdateGoogleAdTextRequestBody struct {
 	Path1 *string `form:"path1,omitempty" json:"path1,omitempty" xml:"path1,omitempty"`
 	// Responsive search ads only: the new second display path; empty clears it.
 	Path2 *string `form:"path2,omitempty" json:"path2,omitempty" xml:"path2,omitempty"`
+}
+
+// ChangeGoogleRecommendationRequestBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP request body.
+type ChangeGoogleRecommendationRequestBody struct {
+	// customers/{customer}/recommendations/{id}, as the recommendations read
+	// returns it
+	RecommendationResourceName *string `form:"recommendation_resource_name,omitempty" json:"recommendation_resource_name,omitempty" xml:"recommendation_resource_name,omitempty"`
+	// apply or dismiss
+	Action *string `form:"action,omitempty" json:"action,omitempty" xml:"action,omitempty"`
 }
 
 // RemoveGoogleNegativeKeywordsRequestBody is the type of the
@@ -1190,8 +1239,9 @@ type GetCampaignMetricsResponseBody struct {
 	// measurement, carried in `conversions` (the ONLY status that carries it).
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
-	// for a campaign this service created with the conversions objective (its
-	// recorded conversion event's Insights action, #550) while
+	// for a campaign this service created with the conversions objective or as a
+	// website leads campaign (the Insights action of its recorded conversion
+	// event, #550, or custom conversion, #1139) while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
 	// LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
@@ -2101,6 +2151,33 @@ type ListMetaAdsResponseBody struct {
 	AdCount int `form:"ad_count" json:"ad_count" xml:"ad_count"`
 }
 
+// GetMetaAdPreviewResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body.
+type GetMetaAdPreviewResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The Meta campaign id the ad was proven to belong to.
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The Meta ad set id the ad was proven to belong to.
+	AdSetID string `form:"ad_set_id" json:"ad_set_id" xml:"ad_set_id"`
+	// The Meta ad id previewed.
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// The ad format previewed.
+	Format string `form:"format" json:"format" xml:"format"`
+	// The address of Meta's preview page, to show in an iframe: always https on
+	// www.facebook.com. It may grant access to the preview, so do not store, cache
+	// or log it; read it again when it is needed. Meta documents it as valid for
+	// 24 hours and visible only to people with a role on the ad account.
+	PreviewURL string `form:"preview_url" json:"preview_url" xml:"preview_url"`
+	// The iframe's width in pixels. Absent when Meta gave no usable one.
+	Width *int `form:"width,omitempty" json:"width,omitempty" xml:"width,omitempty"`
+	// The iframe's height in pixels. Absent when Meta gave no usable one.
+	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
+	// When Meta was read (RFC3339, UTC).
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+}
+
 // ToggleMetaAdSetStatusResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint HTTP response body.
@@ -2139,6 +2216,30 @@ type ToggleMetaAdStatusResponseBody struct {
 	// whose outcome is unknown is never a 200: it is a 503 saying the change is
 	// unconfirmed.)
 	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+}
+
+// AddMetaAdResponseBody is the type of the "lfx-v2-campaign-service-briefs"
+// service "add-meta-ad" endpoint HTTP response body.
+type AddMetaAdResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The campaign's recorded ad set, which the new ad is in
+	AdSetID string `form:"ad_set_id" json:"ad_set_id" xml:"ad_set_id"`
+	// The NEW ad's id: the id toggle-meta-ad-status takes.
+	AdID string `form:"ad_id" json:"ad_id" xml:"ad_id"`
+	// The new ad's creative.
+	CreativeID string `form:"creative_id" json:"creative_id" xml:"creative_id"`
+	// The video uploaded for the new ad. Absent without `video_asset_id`.
+	VideoID *string `form:"video_id,omitempty" json:"video_id,omitempty" xml:"video_id,omitempty"`
+	// The new ad's configured status: PAUSED, or ACTIVE when `activate` was true
+	// and Meta confirmed it.
+	Status string `form:"status" json:"status" xml:"status"`
+	// The ad `replaces_ad_id` named, now PAUSED. Absent when nothing was replaced.
+	ReplacedAdID *string `form:"replaced_ad_id,omitempty" json:"replaced_ad_id,omitempty" xml:"replaced_ad_id,omitempty"`
+	// The pause of the replaced ad, as toggle-meta-ad-status reports it: APPLIED,
+	// or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when
+	// nothing was replaced.
+	ReplacedOutcome *string `form:"replaced_outcome,omitempty" json:"replaced_outcome,omitempty" xml:"replaced_outcome,omitempty"`
 }
 
 // ListRedditCampaignEntitiesResponseBody is the type of the
@@ -2841,6 +2942,43 @@ type ToggleGoogleAdStatusResponseBody struct {
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 }
 
+// ToggleGoogleAdGroupStatusResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body.
+type ToggleGoogleAdGroupStatusResponseBody struct {
+	// Campaign UUID
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// The ad group id whose status was addressed
+	AdGroupID string `form:"ad_group_id" json:"ad_group_id" xml:"ad_group_id"`
+	// The status requested
+	RequestedStatus string `form:"requested_status" json:"requested_status" xml:"requested_status"`
+	// The ad group's status the pre-write read observed, in Google's vocabulary
+	// (ENABLED or PAUSED).
+	PreviousStatus *string `form:"previous_status,omitempty" json:"previous_status,omitempty" xml:"previous_status,omitempty"`
+	// APPLIED — Google confirmed the change and a re-read shows it.
+	// ALREADY_IN_STATE — the pre-write read showed the ad group already at the
+	// requested status, so NOTHING WAS SENT. (A write whose outcome is unknown is
+	// never a 200: it is a 503 saying the change is unconfirmed.)
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// How many ads of this ad group Google reported ENABLED before the change. A
+	// resumed group with none serves nothing.
+	EnabledAdsInAdGroup int `form:"enabled_ads_in_ad_group" json:"enabled_ads_in_ad_group" xml:"enabled_ads_in_ad_group"`
+	// How many OTHER ad groups of the campaign Google reported ENABLED before the
+	// change.
+	OtherEnabledAdGroups int `form:"other_enabled_ad_groups" json:"other_enabled_ad_groups" xml:"other_enabled_ad_groups"`
+	// True when, after this pause, the campaign has no other ad group that is
+	// ENABLED on Google or, while the campaign is PAUSED, that its next resume
+	// would enable: it serves nothing. Always false on a resume.
+	CampaignLeftWithoutActiveAdGroup bool `form:"campaign_left_without_active_ad_group" json:"campaign_left_without_active_ad_group" xml:"campaign_left_without_active_ad_group"`
+	// A sentence for the operator when the campaign is left without an active ad
+	// group, or a resumed ad group has no enabled ad; absent otherwise.
+	Warning *string `form:"warning,omitempty" json:"warning,omitempty" xml:"warning,omitempty"`
+	// This service's record after the call: true when the campaign row now holds a
+	// DELIBERATE pause of this ad group, so toggle-campaign-status ACTIVE leaves
+	// it PAUSED; false after a confirmed resume.
+	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
+}
+
 // GetGoogleLocationsResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
 // HTTP response body.
@@ -3319,6 +3457,60 @@ type GetCampaignPlacementsResponseBody struct {
 	// True when the campaign had more than 200 placements in the window;
 	// `placements` holds the 200 with the most impressions.
 	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
+// GetCampaignRecommendationsResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body.
+type GetCampaignRecommendationsResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id that was read
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The campaign's platform
+	Platform string `form:"platform" json:"platform" xml:"platform"`
+	// The campaign's type as Google holds it (campaign.advertising_channel_type),
+	// as sent
+	CampaignType string `form:"campaign_type" json:"campaign_type" xml:"campaign_type"`
+	// Google's optimization score for the campaign, 0 to 1
+	// (campaign.optimization_score). ABSENT when Google did not compute one.
+	OptimizationScore *float64 `form:"optimization_score,omitempty" json:"optimization_score,omitempty" xml:"optimization_score,omitempty"`
+	// The campaign's weight in the account's optimization score
+	// (campaign.optimization_score_weight). ABSENT when Google did not compute one.
+	OptimizationScoreWeight *float64 `form:"optimization_score_weight,omitempty" json:"optimization_score_weight,omitempty" xml:"optimization_score_weight,omitempty"`
+	// ISO 4217 currency of every `cost_micros`, the customer's own
+	// (customer.currency_code). ABSENT when Google named none.
+	Currency *string `form:"currency,omitempty" json:"currency,omitempty" xml:"currency,omitempty"`
+	// When Google was read (RFC 3339, UTC)
+	ReadAt string `form:"read_at" json:"read_at" xml:"read_at"`
+	// The campaign's recommendations, by type then resource name; at most 100.
+	// Empty when Google has none. When `truncated`, these are the first 100 Google
+	// returned, not the first 100 in this order.
+	Recommendations []*RecommendationRowResponseBody `form:"recommendations" json:"recommendations" xml:"recommendations"`
+	// True when the campaign had more than 100 recommendations
+	Truncated bool `form:"truncated" json:"truncated" xml:"truncated"`
+}
+
+// ChangeGoogleRecommendationResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body.
+type ChangeGoogleRecommendationResponseBody struct {
+	// This service's campaign id
+	CampaignID string `form:"campaign_id" json:"campaign_id" xml:"campaign_id"`
+	// Google's campaign id
+	PlatformCampaignID string `form:"platform_campaign_id" json:"platform_campaign_id" xml:"platform_campaign_id"`
+	// The recommendation acted on
+	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
+	// Google's RecommendationType as read
+	Type string `form:"type" json:"type" xml:"type"`
+	// The action requested
+	Action string `form:"action" json:"action" xml:"action"`
+	// APPLIED: applied and the keyword read back in the ad group. DISMISSED:
+	// dismissed and read back. ALREADY_DISMISSED: Google already held it
+	// dismissed; nothing was sent.
+	Outcome string `form:"outcome" json:"outcome" xml:"outcome"`
+	// For APPLIED: the keyword added. ABSENT otherwise.
+	Keyword *GoogleRecommendationKeywordResponseBody `form:"keyword,omitempty" json:"keyword,omitempty" xml:"keyword,omitempty"`
 }
 
 // GetGoogleCampaignNegativesResponseBody is the type of the
@@ -6446,6 +6638,79 @@ type ListMetaAdsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetMetaAdPreviewBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "BadRequest" error.
+type GetMetaAdPreviewBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Conflict" error.
+type GetMetaAdPreviewConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetMetaAdPreviewServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type GetMetaAdPreviewServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "InternalServerError" error.
+type GetMetaAdPreviewInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "NotFound" error.
+type GetMetaAdPreviewNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type GetMetaAdPreviewPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetMetaAdPreviewUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Unauthorized" error.
+type GetMetaAdPreviewUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // ToggleMetaAdSetStatusBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -6626,6 +6891,99 @@ type ToggleMetaAdStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-status" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ToggleMetaAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "BadRequest" error.
+type AddMetaAdBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Conflict" error.
+type AddMetaAdConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AddMetaAdServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type AddMetaAdServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "InternalServerError" error.
+type AddMetaAdInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "NotFound" error.
+type AddMetaAdNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type AddMetaAdPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PreconditionFailed" error.
+type AddMetaAdPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PreconditionRequired" error.
+type AddMetaAdPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// AddMetaAdUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Unauthorized" error.
+type AddMetaAdUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code string `form:"code" json:"code" xml:"code"`
 	// Error message
@@ -9159,6 +9517,99 @@ type ToggleGoogleAdStatusUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// ToggleGoogleAdGroupStatusBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "BadRequest" error.
+type ToggleGoogleAdGroupStatusBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdGroupStatusConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "Conflict" error.
+type ToggleGoogleAdGroupStatusConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ToggleGoogleAdGroupStatusServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ToggleGoogleAdGroupStatusServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdGroupStatusInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ToggleGoogleAdGroupStatusInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdGroupStatusNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "NotFound" error.
+type ToggleGoogleAdGroupStatusNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdGroupStatusPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ToggleGoogleAdGroupStatusPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdGroupStatusPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "PreconditionFailed" error.
+type ToggleGoogleAdGroupStatusPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdGroupStatusPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "PreconditionRequired" error.
+type ToggleGoogleAdGroupStatusPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ToggleGoogleAdGroupStatusUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ToggleGoogleAdGroupStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleLocationsBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint
 // HTTP response body for the "BadRequest" error.
@@ -10189,6 +10640,152 @@ type GetCampaignPlacementsUnauthorizedResponseBody struct {
 	Message string `form:"message" json:"message" xml:"message"`
 }
 
+// GetCampaignRecommendationsBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "BadRequest" error.
+type GetCampaignRecommendationsBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "Conflict" error.
+type GetCampaignRecommendationsConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetCampaignRecommendationsServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type GetCampaignRecommendationsServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "InternalServerError" error.
+type GetCampaignRecommendationsInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "NotFound" error.
+type GetCampaignRecommendationsNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type GetCampaignRecommendationsPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// GetCampaignRecommendationsUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint HTTP response body for the "Unauthorized" error.
+type GetCampaignRecommendationsUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "BadRequest" error.
+type ChangeGoogleRecommendationBadRequestResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "Conflict" error.
+type ChangeGoogleRecommendationConflictResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// ChangeGoogleRecommendationServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "ServiceUnavailable" error.
+type ChangeGoogleRecommendationServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "InternalServerError" error.
+type ChangeGoogleRecommendationInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "NotFound" error.
+type ChangeGoogleRecommendationNotFoundResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "PayloadTooLarge" error.
+type ChangeGoogleRecommendationPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
+// ChangeGoogleRecommendationUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint HTTP response body for the "Unauthorized" error.
+type ChangeGoogleRecommendationUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code string `form:"code" json:"code" xml:"code"`
+	// Error message
+	Message string `form:"message" json:"message" xml:"message"`
+}
+
 // GetGoogleCampaignNegativesBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "get-google-campaign-negatives"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -10686,8 +11283,9 @@ type CampaignMetricsResponseBody struct {
 	// measurement, carried in `conversions` (the ONLY status that carries it).
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
-	// for a campaign this service created with the conversions objective (its
-	// recorded conversion event's Insights action, #550) while
+	// for a campaign this service created with the conversions objective or as a
+	// website leads campaign (the Insights action of its recorded conversion
+	// event, #550, or custom conversion, #1139) while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
 	// LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
@@ -11095,11 +11693,12 @@ type MetaAdSetResponseBody struct {
 	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
-	// true for the ONE ad set this service created for the campaign (the id the
-	// campaign row recorded at dispatch). Always false on an adopted campaign,
-	// which records no ad set.
+	// true for an ad set this service created for the campaign (an id the campaign
+	// row recorded at dispatch): one, or several on a campaign made with
+	// metaConfig.adSets. Always false on an adopted campaign, which records no ad
+	// set.
 	Recorded bool `form:"recorded" json:"recorded" xml:"recorded"`
-	// true when this is the `recorded` ad set and the campaign row holds a
+	// true when this is a `recorded` ad set and the campaign row holds a
 	// DELIBERATE pause of it made through toggle-meta-ad-set-status: resuming the
 	// campaign (toggle-campaign-status ACTIVE) leaves this ad set PAUSED, and only
 	// resuming it through toggle-meta-ad-set-status clears this. It is this
@@ -11181,13 +11780,12 @@ type MetaAdResponseBody struct {
 	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
-	// true when this is an ad of the campaign's recorded ad set and the campaign
-	// row holds a DELIBERATE pause of it made through toggle-meta-ad-status
-	// (#550): resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad
-	// PAUSED, and only resuming it through toggle-meta-ad-status clears this. It
-	// is this service's record, not Meta's — `status` is what Meta reports. The
-	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
-	// UNCONFIRMED 503.
+	// true when this is an ad of a recorded ad set and the campaign row holds a
+	// DELIBERATE pause of it made through toggle-meta-ad-status (#550): resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves this ad PAUSED, and only
+	// resuming it through toggle-meta-ad-status clears this. It is this service's
+	// record, not Meta's — `status` is what Meta reports. The same caveats as
+	// list-meta-ad-sets `deliberately_paused` apply after an UNCONFIRMED 503.
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
 	// (global first, then per placement, each by key), at most 10. Absent when
@@ -11730,9 +12328,9 @@ type DailyPerformanceRowResponseBody struct {
 	// read (503).
 	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
 	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
-	// it. Meta: the count of the campaign's recorded conversion event, as on
-	// get-campaign-metrics; ABSENT when no event is recorded, conversions
-	// reporting is off, or Meta's count that day is not a whole number.
+	// it. Meta: the count of the campaign's recorded conversion event or custom
+	// conversion, as on get-campaign-metrics; ABSENT when neither is recorded,
+	// conversions reporting is off, or Meta's count that day is not a whole number.
 	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
 	// not report it, and always on Meta.
@@ -11760,6 +12358,10 @@ type GoogleCampaignAdResponseBody struct {
 	// (toggle-google-ad-status), so toggle-campaign-status ACTIVE leaves it
 	// PAUSED. This service's record, not Google's.
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
+	// True when this service holds a DELIBERATE pause of the ad's ad group
+	// (toggle-google-ad-group-status, #1111), so toggle-campaign-status ACTIVE
+	// leaves the group PAUSED. This service's record, not Google's.
+	AdGroupDeliberatelyPaused bool `form:"ad_group_deliberately_paused" json:"ad_group_deliberately_paused" xml:"ad_group_deliberately_paused"`
 }
 
 // GoogleSitelinkResponseBody is used to define fields on response body types.
@@ -11968,6 +12570,63 @@ type PlacementRowResponseBody struct {
 	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 }
 
+// RecommendationRowResponseBody is used to define fields on response body
+// types.
+type RecommendationRowResponseBody struct {
+	// Google's resource name of the recommendation,
+	// customers/{customer}/recommendations/{id}; the handle an apply or dismiss
+	// names.
+	ResourceName string `form:"resource_name" json:"resource_name" xml:"resource_name"`
+	// Google's RecommendationType as sent (for example KEYWORD, CAMPAIGN_BUDGET,
+	// TARGET_CPA_OPT_IN, RESPONSIVE_SEARCH_AD). An open set: a value Google adds
+	// later passes through unchanged; UNSPECIFIED when Google sent none.
+	Type string `form:"type" json:"type" xml:"type"`
+	// Whether the recommendation was dismissed
+	Dismissed bool `form:"dismissed" json:"dismissed" xml:"dismissed"`
+	// Google's impact estimate. ABSENT when Google gave none.
+	Impact *RecommendationImpactResponseBody `form:"impact,omitempty" json:"impact,omitempty" xml:"impact,omitempty"`
+}
+
+// RecommendationImpactResponseBody is used to define fields on response body
+// types.
+type RecommendationImpactResponseBody struct {
+	// The campaign's estimate as it is (recommendation.impact.base_metrics).
+	// ABSENT when Google gave none.
+	Base *RecommendationMetricsResponseBody `form:"base,omitempty" json:"base,omitempty" xml:"base,omitempty"`
+	// The estimate with the recommendation applied
+	// (recommendation.impact.potential_metrics). ABSENT when Google gave none.
+	Potential *RecommendationMetricsResponseBody `form:"potential,omitempty" json:"potential,omitempty" xml:"potential,omitempty"`
+}
+
+// RecommendationMetricsResponseBody is used to define fields on response body
+// types.
+type RecommendationMetricsResponseBody struct {
+	// Estimated weekly impressions. ABSENT when Google did not estimate it.
+	Impressions *float64 `form:"impressions,omitempty" json:"impressions,omitempty" xml:"impressions,omitempty"`
+	// Estimated weekly clicks. ABSENT when Google did not estimate it.
+	Clicks *float64 `form:"clicks,omitempty" json:"clicks,omitempty" xml:"clicks,omitempty"`
+	// Estimated weekly cost in micro-units of `currency`. ABSENT when Google did
+	// not estimate it.
+	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
+	// Estimated weekly conversions. ABSENT when Google did not estimate it.
+	Conversions *float64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
+	// Estimated weekly conversion value. ABSENT when Google did not estimate it.
+	ConversionsValue *float64 `form:"conversions_value,omitempty" json:"conversions_value,omitempty" xml:"conversions_value,omitempty"`
+}
+
+// GoogleRecommendationKeywordResponseBody is used to define fields on response
+// body types.
+type GoogleRecommendationKeywordResponseBody struct {
+	// The keyword as read back in the ad group
+	Text string `form:"text" json:"text" xml:"text"`
+	// Exact, Phrase or Broad
+	MatchType string `form:"match_type" json:"match_type" xml:"match_type"`
+	// The ad group it was added to, one this service created for the campaign
+	AdGroupID string `form:"ad_group_id" json:"ad_group_id" xml:"ad_group_id"`
+	// Google's criterion id of the keyword
+	CriterionID string `form:"criterion_id" json:"criterion_id" xml:"criterion_id"`
+}
+
 // GoogleCampaignNegativeKeywordResponseBody is used to define fields on
 // response body types.
 type GoogleCampaignNegativeKeywordResponseBody struct {
@@ -12059,37 +12718,39 @@ type CampaignCreateInputRequestBody struct {
 	// (LFXV2-2665): microsoftConfig, metaConfig, redditConfig, twitterConfig and
 	// linkedInConfig each accept an optional `bidding` object, {"strategy":
 	// "automatic" | "manual", "bidAmount": number}. Omitted means automatic
-	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP; Reddit BIDLESS; X AUTO).
-	// DEFAULT CHANGES: a Microsoft campaign created with no bidding and no cpcBid
-	// used to get Microsoft's EnhancedCpc default and is now MaxClicks, so
-	// update-campaign-bid answers 409 for it; a LinkedIn campaign created with no
-	// bidding is now WEBSITE_VISIT / MAX_CLICK / CPM with a Traffic name segment.
-	// Manual-created campaigns are immediately eligible for the bid lever;
-	// eligibility follows the platform's current strategy. LinkedIn automatic
-	// creates an objectiveType WEBSITE_VISIT campaign bidding MAX_CLICK with
-	// costType CPM (decision 2026-10-13: automatic LinkedIn campaigns optimise for
-	// clicks because MAX_CONVERSION, the only automated target of
-	// WEBSITE_CONVERSION, needs a conversion association, which this service
-	// creates only when linkedInConfig.conversions is supplied (#552); automatic
-	// targets MAX_CLICK unless linkedInConfig.objective is "conversions", see
-	// LINKEDIN OBJECTIVE); LinkedIn manual keeps objectiveType WEBSITE_CONVERSION.
-	// `manual` requires `bidAmount`, the starting max cost-per-click bid in the ad
-	// account's own currency (LinkedIn: USD), greater than zero, at most 1,000,000
-	// and a whole number of micro-units; it creates the campaign in the shape
-	// update-campaign-bid accepts. Per platform, a manual bid must also be:
-	// Microsoft within 0.01–1,000 (a legacy microsoftConfig.cpcBid without
-	// `bidding` still means a manual bid at that amount; with `bidding` it must be
-	// omitted or equal bidAmount); Meta at most two decimals, a whole minor unit
-	// of the account currency (checked against the currency at dispatch), and only
-	// for the traffic or leads objective; Reddit only for the traffic objective (a
-	// target cost or cost cap: see REDDIT BID STRATEGIES; with adGroupBudgets and
-	// REDDIT_MANUAL_CPM_CPV_ENABLED also awareness, a CPM bid of 3.50 to 100, and
-	// video_views with videoGoal VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn
-	// whole cents; X at most the campaign's daily budget (X does not accept a line
-	// item bid above it). REDDIT CUSTOM AUDIENCES (#549): redditConfig takes
-	// `customAudienceIds` and `excludedCustomAudienceIds`, arrays of Reddit custom
-	// audience ids (list-reddit-ads-custom-audiences offers them) to target and to
-	// exclude, sent as the ad group's targeting.custom_audience_ids and
+	// (Microsoft MaxClicks; Meta LOWEST_COST_WITHOUT_CAP, or COST_CAP with
+	// metaConfig.costCap; Reddit BIDLESS; X AUTO). DEFAULT CHANGES: a Microsoft
+	// campaign created with no bidding and no cpcBid used to get Microsoft's
+	// EnhancedCpc default and is now MaxClicks, so update-campaign-bid answers 409
+	// for it; a LinkedIn campaign created with no bidding is now WEBSITE_VISIT /
+	// MAX_CLICK / CPM with a Traffic name segment. Manual-created campaigns are
+	// immediately eligible for the bid lever; eligibility follows the platform's
+	// current strategy. LinkedIn automatic creates an objectiveType WEBSITE_VISIT
+	// campaign bidding MAX_CLICK with costType CPM (decision 2026-10-13: automatic
+	// LinkedIn campaigns optimise for clicks because MAX_CONVERSION, the only
+	// automated target of WEBSITE_CONVERSION, needs a conversion association,
+	// which this service creates only when linkedInConfig.conversions is supplied
+	// (#552); automatic targets MAX_CLICK unless linkedInConfig.objective is
+	// "conversions", see LINKEDIN OBJECTIVE); LinkedIn manual keeps objectiveType
+	// WEBSITE_CONVERSION. `manual` requires `bidAmount`, the starting max
+	// cost-per-click bid in the ad account's own currency (LinkedIn: USD), greater
+	// than zero, at most 1,000,000 and a whole number of micro-units; it creates
+	// the campaign in the shape update-campaign-bid accepts. Per platform, a
+	// manual bid must also be: Microsoft within 0.01–1,000 (a legacy
+	// microsoftConfig.cpcBid without `bidding` still means a manual bid at that
+	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
+	// two decimals, a whole minor unit of the account currency (checked against
+	// the currency at dispatch), and only for the traffic or leads objective
+	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
+	// only for the traffic objective (a target cost or cost cap: see REDDIT BID
+	// STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
+	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
+	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
+	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
+	// CUSTOM AUDIENCES (#549): redditConfig takes `customAudienceIds` and
+	// `excludedCustomAudienceIds`, arrays of Reddit custom audience ids
+	// (list-reddit-ads-custom-audiences offers them) to target and to exclude,
+	// sent as the ad group's targeting.custom_audience_ids and
 	// targeting.excluded_custom_audience_ids on every ad-group attempt, including
 	// the retry that drops communities and interests. Each id is 1-64 letters,
 	// digits, underscores or single dots between them, sent exactly as given; at
@@ -12141,33 +12802,33 @@ type CampaignCreateInputRequestBody struct {
 	// only when this run created the ad group that carries them; a retry that
 	// reuses an existing ad group leaves its schedule unchanged and records no
 	// dates. META LAUNCH READINESS: metaConfig takes `instagramUserId` (the
-	// numeric Instagram account id, IGSID, bound to each ad creative as
-	// `instagram_user_id` when an Instagram placement is enabled — the default
-	// placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU
-	// Digital Services Act advertiser and payer, set on the ad set as
-	// `dsa_beneficiary` / `dsa_payor`). Supply both disclosures or neither; when
-	// geoTargets include any EU or EEA country (the 27 member states, Åland,
-	// France's outermost regions, Iceland, Liechtenstein and Norway) both are
-	// required, because Meta will not publish an EU-targeted ad set without them.
-	// A missing or one-sided pair, a disclosure over 256 characters or with a
-	// control, line-separator or bidi character, a non-numeric instagramUserId,
-	// and any of the three with a non-string JSON type (null counts as absent) are
-	// refused here with a 400, before any job exists. An absent instagramUserId is
-	// not refused, but Meta will not publish an Instagram placement without it.
-	// LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
-	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
-	// and `description`. `name` names the variant's creative (whitespace
-	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
-	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
-	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
-	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
-	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
-	// sends none. `description` is the article description, normalized like
-	// introText and cut to 300 characters; omitted sends an empty one. Refused
-	// with a 400 before any job exists: a value that is not a JSON string (null
-	// included), an unknown callToAction, two variants whose names match once
-	// normalized, and any callToAction while the deployment has not set
-	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// numeric Instagram account id, IGSID, which list-meta-instagram-accounts
+	// lists, bound to each ad creative as `instagram_user_id` when an Instagram
+	// placement is enabled — the default placements include Instagram Feed) and
+	// `dsaBeneficiary` / `dsaPayor` (the EU Digital Services Act advertiser and
+	// payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`). Supply both
+	// disclosures or neither; when geoTargets include any EU or EEA country (the
+	// 27 member states, Åland, France's outermost regions, Iceland, Liechtenstein
+	// and Norway) both are required, because Meta will not publish an EU-targeted
+	// ad set without them. A missing or one-sided pair, a disclosure over 256
+	// characters or with a control, line-separator or bidi character, a
+	// non-numeric instagramUserId, and any of the three with a non-string JSON
+	// type (null counts as absent) are refused here with a 400, before any job
+	// exists. An absent instagramUserId is not refused, but Meta will not publish
+	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
+	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
+	// strings `name`, `callToAction` and `description`. `name` names the variant's
+	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
+	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
+	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
+	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
+	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
+	// registration URL; omitted sends none. `description` is the article
+	// description, normalized like introText and cut to 300 characters; omitted
+	// sends an empty one. Refused with a 400 before any job exists: a value that
+	// is not a JSON string (null included), an unknown callToAction, two variants
+	// whose names match once normalized, and any callToAction while the deployment
+	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed
@@ -13090,6 +13751,10 @@ type RedditTargetingUpdateRequestBody struct {
 // MetaTargetingUpdateRequestBody is used to define fields on request body
 // types.
 type MetaTargetingUpdateRequestBody struct {
+	// The ad set to change (#1163), one this service created for the campaign.
+	// Required on a campaign with several ad sets (409 without it); omit it on any
+	// other. It is not itself a change.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 	// Lowest age targeted, 18 to 65. 18 is Meta's default.
 	AgeMin *int `form:"age_min,omitempty" json:"age_min,omitempty" xml:"age_min,omitempty"`
 	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
@@ -14233,6 +14898,24 @@ func NewListMetaAdsResponseBody(res *lfxv2campaignservicebriefs.MetaAds) *ListMe
 	return body
 }
 
+// NewGetMetaAdPreviewResponseBody builds the HTTP response body from the
+// result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewResponseBody(res *lfxv2campaignservicebriefs.MetaAdPreview) *GetMetaAdPreviewResponseBody {
+	body := &GetMetaAdPreviewResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		AdSetID:            res.AdSetID,
+		AdID:               res.AdID,
+		Format:             res.Format,
+		PreviewURL:         res.PreviewURL,
+		Width:              res.Width,
+		Height:             res.Height,
+		ReadAt:             res.ReadAt,
+	}
+	return body
+}
+
 // NewToggleMetaAdSetStatusResponseBody builds the HTTP response body from the
 // result of the "toggle-meta-ad-set-status" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -14258,6 +14941,22 @@ func NewToggleMetaAdStatusResponseBody(res *lfxv2campaignservicebriefs.MetaAdSta
 		RequestedStatus: res.RequestedStatus,
 		PreviousStatus:  res.PreviousStatus,
 		Outcome:         res.Outcome,
+	}
+	return body
+}
+
+// NewAddMetaAdResponseBody builds the HTTP response body from the result of
+// the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdResponseBody(res *lfxv2campaignservicebriefs.MetaAdAdd) *AddMetaAdResponseBody {
+	body := &AddMetaAdResponseBody{
+		CampaignID:      res.CampaignID,
+		AdSetID:         res.AdSetID,
+		AdID:            res.AdID,
+		CreativeID:      res.CreativeID,
+		VideoID:         res.VideoID,
+		Status:          res.Status,
+		ReplacedAdID:    res.ReplacedAdID,
+		ReplacedOutcome: res.ReplacedOutcome,
 	}
 	return body
 }
@@ -14959,6 +15658,25 @@ func NewToggleGoogleAdStatusResponseBody(res *lfxv2campaignservicebriefs.GoogleA
 	return body
 }
 
+// NewToggleGoogleAdGroupStatusResponseBody builds the HTTP response body from
+// the result of the "toggle-google-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusResponseBody(res *lfxv2campaignservicebriefs.GoogleAdGroupStatusChange) *ToggleGoogleAdGroupStatusResponseBody {
+	body := &ToggleGoogleAdGroupStatusResponseBody{
+		CampaignID:                       res.CampaignID,
+		AdGroupID:                        res.AdGroupID,
+		RequestedStatus:                  res.RequestedStatus,
+		PreviousStatus:                   res.PreviousStatus,
+		Outcome:                          res.Outcome,
+		EnabledAdsInAdGroup:              res.EnabledAdsInAdGroup,
+		OtherEnabledAdGroups:             res.OtherEnabledAdGroups,
+		CampaignLeftWithoutActiveAdGroup: res.CampaignLeftWithoutActiveAdGroup,
+		Warning:                          res.Warning,
+		DeliberatelyPaused:               res.DeliberatelyPaused,
+	}
+	return body
+}
+
 // NewGetGoogleLocationsResponseBody builds the HTTP response body from the
 // result of the "get-google-locations" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -15504,6 +16222,54 @@ func NewGetCampaignPlacementsResponseBody(res *lfxv2campaignservicebriefs.Campai
 		}
 	} else {
 		body.Placements = []*PlacementRowResponseBody{}
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsResponseBody builds the HTTP response body from
+// the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsResponseBody(res *lfxv2campaignservicebriefs.CampaignRecommendations) *GetCampaignRecommendationsResponseBody {
+	body := &GetCampaignRecommendationsResponseBody{
+		CampaignID:              res.CampaignID,
+		PlatformCampaignID:      res.PlatformCampaignID,
+		Platform:                res.Platform,
+		CampaignType:            res.CampaignType,
+		OptimizationScore:       res.OptimizationScore,
+		OptimizationScoreWeight: res.OptimizationScoreWeight,
+		Currency:                res.Currency,
+		ReadAt:                  res.ReadAt,
+		Truncated:               res.Truncated,
+	}
+	if res.Recommendations != nil {
+		body.Recommendations = make([]*RecommendationRowResponseBody, len(res.Recommendations))
+		for i, val := range res.Recommendations {
+			if val == nil {
+				body.Recommendations[i] = nil
+				continue
+			}
+			body.Recommendations[i] = marshalLfxv2campaignservicebriefsRecommendationRowToRecommendationRowResponseBody(val)
+		}
+	} else {
+		body.Recommendations = []*RecommendationRowResponseBody{}
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationResponseBody builds the HTTP response body from
+// the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationResponseBody(res *lfxv2campaignservicebriefs.GoogleRecommendationChange) *ChangeGoogleRecommendationResponseBody {
+	body := &ChangeGoogleRecommendationResponseBody{
+		CampaignID:         res.CampaignID,
+		PlatformCampaignID: res.PlatformCampaignID,
+		ResourceName:       res.ResourceName,
+		Type:               res.Type,
+		Action:             res.Action,
+		Outcome:            res.Outcome,
+	}
+	if res.Keyword != nil {
+		body.Keyword = marshalLfxv2campaignservicebriefsGoogleRecommendationKeywordToGoogleRecommendationKeywordResponseBody(res.Keyword)
 	}
 	return body
 }
@@ -18825,6 +19591,84 @@ func NewListMetaAdsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.Unau
 	return body
 }
 
+// NewGetMetaAdPreviewBadRequestResponseBody builds the HTTP response body from
+// the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetMetaAdPreviewBadRequestResponseBody {
+	body := &GetMetaAdPreviewBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewConflictResponseBody builds the HTTP response body from
+// the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetMetaAdPreviewConflictResponseBody {
+	body := &GetMetaAdPreviewConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewServiceUnavailableResponseBody builds the HTTP response
+// body from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetMetaAdPreviewServiceUnavailableResponseBody {
+	body := &GetMetaAdPreviewServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewInternalServerErrorResponseBody builds the HTTP response
+// body from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetMetaAdPreviewInternalServerErrorResponseBody {
+	body := &GetMetaAdPreviewInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewNotFoundResponseBody builds the HTTP response body from
+// the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetMetaAdPreviewNotFoundResponseBody {
+	body := &GetMetaAdPreviewNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewPayloadTooLargeResponseBody builds the HTTP response body
+// from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetMetaAdPreviewPayloadTooLargeResponseBody {
+	body := &GetMetaAdPreviewPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetMetaAdPreviewUnauthorizedResponseBody builds the HTTP response body
+// from the result of the "get-meta-ad-preview" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetMetaAdPreviewUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetMetaAdPreviewUnauthorizedResponseBody {
+	body := &GetMetaAdPreviewUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewToggleMetaAdSetStatusBadRequestResponseBody builds the HTTP response body
 // from the result of the "toggle-meta-ad-set-status" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -19019,6 +19863,106 @@ func NewToggleMetaAdStatusPreconditionRequiredResponseBody(res *lfxv2campaignser
 // "lfx-v2-campaign-service-briefs" service.
 func NewToggleMetaAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ToggleMetaAdStatusUnauthorizedResponseBody {
 	body := &ToggleMetaAdStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdBadRequestResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *AddMetaAdBadRequestResponseBody {
+	body := &AddMetaAdBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdConflictResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *AddMetaAdConflictResponseBody {
+	body := &AddMetaAdConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewAddMetaAdServiceUnavailableResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *AddMetaAdServiceUnavailableResponseBody {
+	body := &AddMetaAdServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdInternalServerErrorResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *AddMetaAdInternalServerErrorResponseBody {
+	body := &AddMetaAdInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdNotFoundResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *AddMetaAdNotFoundResponseBody {
+	body := &AddMetaAdNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdPayloadTooLargeResponseBody builds the HTTP response body from
+// the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *AddMetaAdPayloadTooLargeResponseBody {
+	body := &AddMetaAdPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdPreconditionFailedResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *AddMetaAdPreconditionFailedResponseBody {
+	body := &AddMetaAdPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdPreconditionRequiredResponseBody builds the HTTP response body
+// from the result of the "add-meta-ad" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *AddMetaAdPreconditionRequiredResponseBody {
+	body := &AddMetaAdPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewAddMetaAdUnauthorizedResponseBody builds the HTTP response body from the
+// result of the "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs"
+// service.
+func NewAddMetaAdUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *AddMetaAdUnauthorizedResponseBody {
+	body := &AddMetaAdUnauthorizedResponseBody{
 		Code:    res.Code,
 		Message: res.Message,
 	}
@@ -21707,6 +22651,106 @@ func NewToggleGoogleAdStatusUnauthorizedResponseBody(res *lfxv2campaignservicebr
 	return body
 }
 
+// NewToggleGoogleAdGroupStatusBadRequestResponseBody builds the HTTP response
+// body from the result of the "toggle-google-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ToggleGoogleAdGroupStatusBadRequestResponseBody {
+	body := &ToggleGoogleAdGroupStatusBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusConflictResponseBody builds the HTTP response
+// body from the result of the "toggle-google-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ToggleGoogleAdGroupStatusConflictResponseBody {
+	body := &ToggleGoogleAdGroupStatusConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ToggleGoogleAdGroupStatusServiceUnavailableResponseBody {
+	body := &ToggleGoogleAdGroupStatusServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ToggleGoogleAdGroupStatusInternalServerErrorResponseBody {
+	body := &ToggleGoogleAdGroupStatusInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusNotFoundResponseBody builds the HTTP response
+// body from the result of the "toggle-google-ad-group-status" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ToggleGoogleAdGroupStatusNotFoundResponseBody {
+	body := &ToggleGoogleAdGroupStatusNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ToggleGoogleAdGroupStatusPayloadTooLargeResponseBody {
+	body := &ToggleGoogleAdGroupStatusPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusPreconditionFailedResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusPreconditionFailedResponseBody(res *lfxv2campaignservicebriefs.PreconditionFailedError) *ToggleGoogleAdGroupStatusPreconditionFailedResponseBody {
+	body := &ToggleGoogleAdGroupStatusPreconditionFailedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusPreconditionRequiredResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusPreconditionRequiredResponseBody(res *lfxv2campaignservicebriefs.PreconditionRequiredError) *ToggleGoogleAdGroupStatusPreconditionRequiredResponseBody {
+	body := &ToggleGoogleAdGroupStatusPreconditionRequiredResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewToggleGoogleAdGroupStatusUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "toggle-google-ad-group-status"
+// endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewToggleGoogleAdGroupStatusUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ToggleGoogleAdGroupStatusUnauthorizedResponseBody {
+	body := &ToggleGoogleAdGroupStatusUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleLocationsBadRequestResponseBody builds the HTTP response body
 // from the result of the "get-google-locations" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -22801,6 +23845,162 @@ func NewGetCampaignPlacementsUnauthorizedResponseBody(res *lfxv2campaignserviceb
 	return body
 }
 
+// NewGetCampaignRecommendationsBadRequestResponseBody builds the HTTP response
+// body from the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *GetCampaignRecommendationsBadRequestResponseBody {
+	body := &GetCampaignRecommendationsBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsConflictResponseBody builds the HTTP response
+// body from the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *GetCampaignRecommendationsConflictResponseBody {
+	body := &GetCampaignRecommendationsConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *GetCampaignRecommendationsServiceUnavailableResponseBody {
+	body := &GetCampaignRecommendationsServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *GetCampaignRecommendationsInternalServerErrorResponseBody {
+	body := &GetCampaignRecommendationsInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsNotFoundResponseBody builds the HTTP response
+// body from the result of the "get-campaign-recommendations" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *GetCampaignRecommendationsNotFoundResponseBody {
+	body := &GetCampaignRecommendationsNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *GetCampaignRecommendationsPayloadTooLargeResponseBody {
+	body := &GetCampaignRecommendationsPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewGetCampaignRecommendationsUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "get-campaign-recommendations" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewGetCampaignRecommendationsUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *GetCampaignRecommendationsUnauthorizedResponseBody {
+	body := &GetCampaignRecommendationsUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationBadRequestResponseBody builds the HTTP response
+// body from the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationBadRequestResponseBody(res *lfxv2campaignservicebriefs.BadRequestError) *ChangeGoogleRecommendationBadRequestResponseBody {
+	body := &ChangeGoogleRecommendationBadRequestResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationConflictResponseBody builds the HTTP response
+// body from the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationConflictResponseBody(res *lfxv2campaignservicebriefs.ConflictError) *ChangeGoogleRecommendationConflictResponseBody {
+	body := &ChangeGoogleRecommendationConflictResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+		Reason:  res.Reason,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationServiceUnavailableResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationServiceUnavailableResponseBody(res *lfxv2campaignservicebriefs.ConnServiceUnavailableError) *ChangeGoogleRecommendationServiceUnavailableResponseBody {
+	body := &ChangeGoogleRecommendationServiceUnavailableResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationInternalServerErrorResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationInternalServerErrorResponseBody(res *lfxv2campaignservicebriefs.InternalServerError) *ChangeGoogleRecommendationInternalServerErrorResponseBody {
+	body := &ChangeGoogleRecommendationInternalServerErrorResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationNotFoundResponseBody builds the HTTP response
+// body from the result of the "change-google-recommendation" endpoint of the
+// "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationNotFoundResponseBody(res *lfxv2campaignservicebriefs.NotFoundError) *ChangeGoogleRecommendationNotFoundResponseBody {
+	body := &ChangeGoogleRecommendationNotFoundResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationPayloadTooLargeResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationPayloadTooLargeResponseBody(res *lfxv2campaignservicebriefs.PayloadTooLargeError) *ChangeGoogleRecommendationPayloadTooLargeResponseBody {
+	body := &ChangeGoogleRecommendationPayloadTooLargeResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
+// NewChangeGoogleRecommendationUnauthorizedResponseBody builds the HTTP
+// response body from the result of the "change-google-recommendation" endpoint
+// of the "lfx-v2-campaign-service-briefs" service.
+func NewChangeGoogleRecommendationUnauthorizedResponseBody(res *lfxv2campaignservicebriefs.UnauthorizedError) *ChangeGoogleRecommendationUnauthorizedResponseBody {
+	body := &ChangeGoogleRecommendationUnauthorizedResponseBody{
+		Code:    res.Code,
+		Message: res.Message,
+	}
+	return body
+}
+
 // NewGetGoogleCampaignNegativesBadRequestResponseBody builds the HTTP response
 // body from the result of the "get-google-campaign-negatives" endpoint of the
 // "lfx-v2-campaign-service-briefs" service.
@@ -23337,6 +24537,7 @@ func NewUpdateCampaignBudgetPayload(body *UpdateCampaignBudgetRequestBody, proje
 	v := &lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload{
 		Budget:     *body.Budget,
 		BudgetType: *body.BudgetType,
+		AdSetID:    body.AdSetID,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -23568,6 +24769,21 @@ func NewListMetaAdsPayload(projectID string, briefID string, campaignID string, 
 	return v
 }
 
+// NewGetMetaAdPreviewPayload builds a lfx-v2-campaign-service-briefs service
+// get-meta-ad-preview endpoint payload.
+func NewGetMetaAdPreviewPayload(projectID string, briefID string, campaignID string, adSetID string, adID string, format string, bearerToken *string) *lfxv2campaignservicebriefs.GetMetaAdPreviewPayload {
+	v := &lfxv2campaignservicebriefs.GetMetaAdPreviewPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdSetID = adSetID
+	v.AdID = adID
+	v.Format = format
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewToggleMetaAdSetStatusPayload builds a lfx-v2-campaign-service-briefs
 // service toggle-meta-ad-set-status endpoint payload.
 func NewToggleMetaAdSetStatusPayload(body *ToggleMetaAdSetStatusRequestBody, projectID string, briefID string, campaignID string, adSetID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleMetaAdSetStatusPayload {
@@ -23595,6 +24811,33 @@ func NewToggleMetaAdStatusPayload(body *ToggleMetaAdStatusRequestBody, projectID
 	v.CampaignID = campaignID
 	v.AdSetID = adSetID
 	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
+// NewAddMetaAdPayload builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint payload.
+func NewAddMetaAdPayload(body *AddMetaAdRequestBody, projectID string, briefID string, campaignID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.AddMetaAdPayload {
+	v := &lfxv2campaignservicebriefs.AddMetaAdPayload{
+		PrimaryText:  *body.PrimaryText,
+		Headline:     *body.Headline,
+		Description:  body.Description,
+		ImageAssetID: body.ImageAssetID,
+		VideoAssetID: body.VideoAssetID,
+		AdSetID:      body.AdSetID,
+		ReplacesAdID: body.ReplacesAdID,
+	}
+	if body.Activate != nil {
+		v.Activate = *body.Activate
+	}
+	if body.Activate == nil {
+		v.Activate = false
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
 
@@ -24107,6 +25350,22 @@ func NewToggleGoogleAdStatusPayload(body *ToggleGoogleAdStatusRequestBody, proje
 	return v
 }
 
+// NewToggleGoogleAdGroupStatusPayload builds a lfx-v2-campaign-service-briefs
+// service toggle-google-ad-group-status endpoint payload.
+func NewToggleGoogleAdGroupStatusPayload(body *ToggleGoogleAdGroupStatusRequestBody, projectID string, briefID string, campaignID string, adGroupID string, bearerToken *string, ifMatch *string) *lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload {
+	v := &lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload{
+		Status: *body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v
+}
+
 // NewGetGoogleLocationsPayload builds a lfx-v2-campaign-service-briefs service
 // get-google-locations endpoint payload.
 func NewGetGoogleLocationsPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetGoogleLocationsPayload {
@@ -24387,6 +25646,33 @@ func NewGetCampaignPlacementsPayload(projectID string, briefID string, campaignI
 	return v
 }
 
+// NewGetCampaignRecommendationsPayload builds a lfx-v2-campaign-service-briefs
+// service get-campaign-recommendations endpoint payload.
+func NewGetCampaignRecommendationsPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload {
+	v := &lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
+// NewChangeGoogleRecommendationPayload builds a lfx-v2-campaign-service-briefs
+// service change-google-recommendation endpoint payload.
+func NewChangeGoogleRecommendationPayload(body *ChangeGoogleRecommendationRequestBody, projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload {
+	v := &lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload{
+		RecommendationResourceName: *body.RecommendationResourceName,
+		Action:                     *body.Action,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v
+}
+
 // NewGetGoogleCampaignNegativesPayload builds a lfx-v2-campaign-service-briefs
 // service get-google-campaign-negatives endpoint payload.
 func NewGetGoogleCampaignNegativesPayload(projectID string, briefID string, campaignID string, bearerToken *string) *lfxv2campaignservicebriefs.GetGoogleCampaignNegativesPayload {
@@ -24612,6 +25898,12 @@ func ValidateUpdateCampaignBudgetRequestBody(body *UpdateCampaignBudgetRequestBo
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
 		}
 	}
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	return
 }
 
@@ -24808,6 +26100,57 @@ func ValidateToggleMetaAdStatusRequestBody(body *ToggleMetaAdStatusRequestBody) 
 	if body.Status != nil {
 		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	return
+}
+
+// ValidateAddMetaAdRequestBody runs the validations defined on
+// AddMetaAdRequestBody
+func ValidateAddMetaAdRequestBody(body *AddMetaAdRequestBody) (err error) {
+	if body.PrimaryText == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("primary_text", "body"))
+	}
+	if body.Headline == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("headline", "body"))
+	}
+	if body.PrimaryText != nil {
+		if utf8.RuneCountInString(*body.PrimaryText) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", *body.PrimaryText, utf8.RuneCountInString(*body.PrimaryText), 1, true))
+		}
+		if utf8.RuneCountInString(*body.PrimaryText) > 125 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", *body.PrimaryText, utf8.RuneCountInString(*body.PrimaryText), 125, false))
+		}
+	}
+	if body.Headline != nil {
+		if utf8.RuneCountInString(*body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(*body.Headline) > 40 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", *body.Headline, utf8.RuneCountInString(*body.Headline), 40, false))
+		}
+	}
+	if body.Description != nil {
+		if utf8.RuneCountInString(*body.Description) > 30 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.description", *body.Description, utf8.RuneCountInString(*body.Description), 30, false))
+		}
+	}
+	if body.ImageAssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+	}
+	if body.VideoAssetID != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.video_asset_id", *body.VideoAssetID, goa.FormatUUID))
+	}
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
+	if body.ReplacesAdID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_ad_id", *body.ReplacesAdID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.ReplacesAdID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.replaces_ad_id", *body.ReplacesAdID, utf8.RuneCountInString(*body.ReplacesAdID), 32, false))
 		}
 	}
 	return
@@ -25160,6 +26503,20 @@ func ValidateToggleGoogleAdStatusRequestBody(body *ToggleGoogleAdStatusRequestBo
 	return
 }
 
+// ValidateToggleGoogleAdGroupStatusRequestBody runs the validations defined on
+// ToggleGoogleAdGroupStatusRequestBody
+func ValidateToggleGoogleAdGroupStatusRequestBody(body *ToggleGoogleAdGroupStatusRequestBody) (err error) {
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "ACTIVE" || *body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+	}
+	return
+}
+
 // ValidateUpdateGoogleLocationsRequestBody runs the validations defined on
 // UpdateGoogleLocationsRequestBody
 func ValidateUpdateGoogleLocationsRequestBody(body *UpdateGoogleLocationsRequestBody) (err error) {
@@ -25301,6 +26658,31 @@ func ValidateUpdateGoogleAdTextRequestBody(body *UpdateGoogleAdTextRequestBody) 
 	if body.Path2 != nil {
 		if utf8.RuneCountInString(*body.Path2) > 200 {
 			err = goa.MergeErrors(err, goa.InvalidLengthError("body.path2", *body.Path2, utf8.RuneCountInString(*body.Path2), 200, false))
+		}
+	}
+	return
+}
+
+// ValidateChangeGoogleRecommendationRequestBody runs the validations defined
+// on ChangeGoogleRecommendationRequestBody
+func ValidateChangeGoogleRecommendationRequestBody(body *ChangeGoogleRecommendationRequestBody) (err error) {
+	if body.RecommendationResourceName == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("recommendation_resource_name", "body"))
+	}
+	if body.Action == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("action", "body"))
+	}
+	if body.RecommendationResourceName != nil {
+		if utf8.RuneCountInString(*body.RecommendationResourceName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", *body.RecommendationResourceName, utf8.RuneCountInString(*body.RecommendationResourceName), 1, true))
+		}
+		if utf8.RuneCountInString(*body.RecommendationResourceName) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", *body.RecommendationResourceName, utf8.RuneCountInString(*body.RecommendationResourceName), 512, false))
+		}
+	}
+	if body.Action != nil {
+		if !(*body.Action == "apply" || *body.Action == "dismiss") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", *body.Action, []any{"apply", "dismiss"}))
 		}
 	}
 	return
@@ -25642,6 +27024,12 @@ func validateRedditTargetingUpdateRequestBody(body *RedditTargetingUpdateRequest
 // ValidateMetaTargetingUpdateRequestBody runs the validations defined on
 // meta-targeting-update
 func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody) (err error) {
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	if body.AgeMin != nil {
 		if *body.AgeMin < 18 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.age_min", *body.AgeMin, 18, true))
@@ -25728,6 +27116,12 @@ func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody
 // validateMetaTargetingUpdateRequestBody checks meta-targeting-update and
 // reports errors using the path supplied by its caller
 func validateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody, path string) (err error) {
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	if body.AgeMin != nil {
 		if *body.AgeMin < 18 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".age_min", *body.AgeMin, 18, true))

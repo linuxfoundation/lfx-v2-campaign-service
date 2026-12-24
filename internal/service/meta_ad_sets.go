@@ -249,8 +249,8 @@ func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.Togg
 
 	// The deliberate-pause record (LFXV2-2665, product decision 2026-10-13): a pause of the
 	// campaign's RECORDED ad set made here must survive a campaign pause/resume, so it is kept in
-	// the row's Result blob (model.WithMetaUserPausedAdSet), which the campaign toggle reads. Only
-	// the recorded ad set is tracked — it is the only one the campaign ACTIVATE cascade touches —
+	// the row's Result blob (model.WithMetaAdSetPause), which the campaign toggle reads. Only a
+	// recorded ad set is tracked — the campaign ACTIVATE cascade touches no other —
 	// so an ADOPTED row (which records none) and a hand-added ad set persist nothing, exactly as
 	// before. The record is
 	//   - SET before the write is sent (the beforeWrite hook), or after ALREADY_IN_STATE, so a
@@ -266,12 +266,11 @@ func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.Togg
 	// The one state this must never produce is a pause on record over an ad set that was never
 	// paused — list-meta-ad-sets would report it deliberately paused while it serves — so once a
 	// pause record MAY have landed, the pause is always sent.
-	recorded := model.MetaRecordedAdSetID(existing.Result)
-	onRecord := model.MetaUserPausedAdSetID(existing.Result)
-	tracked := recorded != "" && p.AdSetID == recorded
-	setRecord := tracked && p.Status == model.MetaAdSetStatusPaused && onRecord != p.AdSetID
-	clearRecord := tracked && p.Status == model.MetaAdSetStatusActive && onRecord == p.AdSetID
-	setRec, clearRec := adSetPauseRecord(p.AdSetID), adSetPauseRecord("")
+	onRecord := model.MetaAdSetPauseRecorded(existing.Result, p.AdSetID)
+	tracked := model.MetaAdSetRecorded(existing.Result, p.AdSetID)
+	setRecord := tracked && p.Status == model.MetaAdSetStatusPaused && !onRecord
+	clearRecord := tracked && p.Status == model.MetaAdSetStatusActive && onRecord
+	setRec, clearRec := adSetPauseRecord(p.AdSetID, true), adSetPauseRecord(p.AdSetID, false)
 
 	_, lockToken, cerr := campaignRepo.ClaimCampaignVersion(ctx, p.ProjectID, p.BriefID, p.CampaignID, version)
 	if cerr != nil {
@@ -330,7 +329,7 @@ func (s *BriefService) ToggleMetaAdSetStatus(ctx context.Context, p *briefs.Togg
 			// for the cooldown so a second caller cannot pile another write onto it. A pause's
 			// record stays set and a resume's stays uncleared: unknown is treated as paused.
 			slog.WarnContext(ctx, "meta ad set status change is UNCONFIRMED (the platform may or may not reflect it)",
-				append(logFields, "pause_on_record", tracked && (intentRecorded || onRecord == p.AdSetID), "error", safeErrSummary(terr))...)
+				append(logFields, "pause_on_record", tracked && (intentRecorded || onRecord), "error", safeErrSummary(terr))...)
 			return nil, s.answerUnconfirmedAdSetWrite(ctx, campaignRepo, row, setRec, curVersion, &lockToken, recordUnknown, &releaseNow, logFields)
 		}
 		if errors.Is(intentErr, errMetaAdSetClaimLost) {
@@ -747,14 +746,31 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		// list-meta-ads (decision D7 first step) shares this mapping; only its wording differs.
 		opName = "read_meta_ads"
 		failed = "the ad set's ads could not be read from Meta"
+	case "preview_ad":
+		// get-meta-ad-preview (#1132) shares this mapping, with the ad sentinels first.
+		opName = opReadMetaAdPreview
+		failed = "the ad's preview could not be read from Meta"
 	case "toggle_ad":
 		// toggle-meta-ad-status (#550, gap 14) shares this mapping, with its own ad sentinels first.
 		opName = "toggle_meta_ad_status"
 		failed = "the ad's status could not be changed; nothing was changed on Meta"
 		nothing = " — nothing was changed"
+	case "add_ad":
+		// add-meta-ad (#1105) shares this mapping after its own sentinels (classifyMetaAdAddError).
+		opName = opAddMetaAd
+		failed = "the ad could not be added; nothing was created on Meta"
+		nothing = " — nothing was added"
 	}
 	logFields := []any{"project_id", projectID, "brief_id", briefID, "campaign_id", campaignID, "platform", platform, "op", opName}
-	if verb == "toggle_ad" {
+	if verb == "preview_ad" {
+		switch {
+		case errors.Is(aerr, domain.ErrMetaAdPreviewFormatInvalid):
+			return errMetaAdPreviewFormat()
+		case errors.Is(aerr, ErrCampaignNotProvisioned):
+			return &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so it has no ad to preview"}
+		}
+	}
+	if verb == "toggle_ad" || verb == "preview_ad" {
 		switch {
 		case errors.Is(aerr, domain.ErrMetaAdInvalid):
 			return &briefs.BadRequestError{Code: "400", Message: "ad_id must be a Meta ad id: 1-32 digits without a leading zero"}
@@ -763,7 +779,7 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 				append(logFields, "error", safeErrSummary(aerr))...)
 			return &briefs.ConflictError{Code: "409", Message: "the ad does not belong to this ad set of this campaign under the connected ad account" + nothing}
 		case errors.Is(aerr, domain.ErrMetaAdNotRecorded):
-			return &briefs.ConflictError{Code: "409", Message: "only an ad of the ad set this service created for the campaign can be activated here — resuming the campaign never activates any other ad; activate it in Meta Ads Manager. Pausing any of the campaign's ads is allowed" + nothing}
+			return &briefs.ConflictError{Code: "409", Message: "only an ad of an ad set this service created for the campaign can be activated here — resuming the campaign never activates any other ad; activate it in Meta Ads Manager. Pausing any of the campaign's ads is allowed" + nothing}
 		case errors.Is(aerr, domain.ErrMetaAdUnwritable):
 			return &briefs.ConflictError{Code: "409", Message: "the ad is deleted or archived on Meta, so its status cannot be changed" + nothing}
 		case errors.Is(aerr, ErrCampaignNotProvisioned):
@@ -799,7 +815,7 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 			append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.ConflictError{Code: "409", Message: "the ad set does not belong to this campaign under the connected ad account" + nothing}
 	case errors.Is(aerr, domain.ErrMetaAdSetNotRecorded):
-		return &briefs.ConflictError{Code: "409", Message: "only the ad set this service created for the campaign can be activated here — this one's targeting was never verified by this service; activate it in Meta Ads Manager. Pausing any of the campaign's ad sets is allowed" + nothing}
+		return &briefs.ConflictError{Code: "409", Message: "only an ad set this service created for the campaign can be activated here — this one's targeting was never verified by this service; activate it in Meta Ads Manager. Pausing any of the campaign's ad sets is allowed" + nothing}
 	case errors.Is(aerr, domain.ErrStoredPlatformIDInvalid):
 		slog.WarnContext(ctx, "meta ad sets blocked: the campaign row's stored platform id is not a valid Meta id",
 			append(logFields, "error", safeErrSummary(aerr))...)
@@ -854,3 +870,6 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: failed}
 	}
 }
+
+// metaAdSetIDShape is the 400 sentence of an edit's malformed ad_set_id (#1163).
+const metaAdSetIDShape = "ad_set_id must be a Meta ad set id: 1-32 digits without a leading zero"

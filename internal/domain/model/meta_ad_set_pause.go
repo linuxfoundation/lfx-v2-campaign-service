@@ -44,9 +44,11 @@ var ErrMetaResultNotObject = errors.New("the campaign's result blob is not a JSO
 // case-insensitively, exactly as the dispatcher's decode into meta.CampaignResult does, so the two
 // readers cannot disagree about which key a blob carries.
 type metaPauseView struct {
-	AdSetID           string
-	UserPausedAdSetID string
-	UserPausedAdIDs   []string
+	AdSetID            string
+	AdSets             []struct{ AdSetID string }
+	UserPausedAdSetID  string
+	UserPausedAdSetIDs []string
+	UserPausedAdIDs    []string
 }
 
 func decodeMetaPauseView(result json.RawMessage) metaPauseView {
@@ -68,11 +70,10 @@ func MetaUserPausedAdSetID(result json.RawMessage) string {
 	return decodeMetaPauseView(result).UserPausedAdSetID
 }
 
-// MetaAdSetHeldPaused reports whether adSetID is the campaign's recorded ad set AND a deliberate
+// MetaAdSetHeldPaused reports whether adSetID is a recorded ad set of the campaign AND a deliberate
 // pause of it is on record — the one case in which a campaign ACTIVATE leaves it PAUSED.
 func MetaAdSetHeldPaused(result json.RawMessage, adSetID string) bool {
-	v := decodeMetaPauseView(result)
-	return adSetID != "" && v.AdSetID == adSetID && v.UserPausedAdSetID == adSetID
+	return MetaAdSetRecorded(result, adSetID) && MetaAdSetPauseRecorded(result, adSetID)
 }
 
 // WithMetaUserPausedAdSet returns result with the deliberate-pause record set to adSetID, or

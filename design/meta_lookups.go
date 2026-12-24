@@ -38,7 +38,7 @@ var MetaCustomAudiences = Type("meta-custom-audiences", func() {
 
 // metaTargetingSearchKinds are the kinds search-meta-targeting-options serves. Mirrors
 // meta.TargetingSearchKinds, which a service test pins.
-var metaTargetingSearchKinds = []any{"interest", "behavior", "work_position", "locale", "location"}
+var metaTargetingSearchKinds = []any{"interest", "behavior", "work_position", "locale", "location", "postal_code"}
 
 // metaTargetingQueryMin and metaTargetingQueryMax mirror meta.MinTargetingQueryLen and
 // meta.MaxTargetingQueryLen. Goa applies both to the raw parameter; the service applies them again
@@ -54,12 +54,12 @@ const metaTargetingQueryPattern = `^\P{Cc}*[^\s\p{Cc}]\P{Cc}*$`
 
 // MetaTargetingOption is one option of the targeting search.
 var MetaTargetingOption = Type("meta-targeting-option", func() {
-	Attribute("id", String, "The option id, exactly what metaConfig.targeting.interests, behaviors, workPositions, regions or cities (per the type searched) takes; for locale, the key in decimal, which metaConfig.targeting.locales takes as an integer", func() {
+	Attribute("id", String, "The option id, exactly what metaConfig.targeting.interests, behaviors, workPositions, regions, cities or zips (per the type searched) takes; for locale, the key in decimal, which metaConfig.targeting.locales takes as an integer", func() {
 		Example("6003107902433")
 	})
 	Attribute("name", String, "Meta's display name for the option. Not an identifier.", func() { Example("Kubernetes") })
 	Attribute("path", ArrayOf(String), "Meta's category path for the option, outermost first. Absent when Meta sent none.")
-	Attribute("description", String, "Meta's description of the option (a work position's subtext). Absent when Meta sent none.")
+	Attribute("description", String, "Meta's description of the option (a work position's subtext, a postal code's main city). Absent when Meta sent none.")
 	Attribute("audience_size_lower_bound", Int64, "Meta's estimated audience size, lower bound (interests and behaviors). Absent when Meta reported none.", func() { Example(1200000) })
 	Attribute("audience_size_upper_bound", Int64, "Meta's estimated audience size, upper bound (interests and behaviors). Absent when Meta reported none.", func() { Example(1400000) })
 	Attribute("coverage", Int64, "Meta's estimated audience size (work positions). Absent when Meta reported none.", func() { Example(56000) })
@@ -67,8 +67,8 @@ var MetaTargetingOption = Type("meta-targeting-option", func() {
 		Enum("region", "city")
 		Example("city")
 	})
-	Attribute("country_code", String, "Location answers only: the ISO country the region or city is in. Absent when Meta sent none.", func() { Example("US") })
-	Attribute("region", String, "Location answers only: a city's region name, for its label. Absent when Meta sent none.", func() { Example("Texas") })
+	Attribute("country_code", String, "Location and postal_code answers only: the ISO country the place is in. Absent when Meta sent none.", func() { Example("US") })
+	Attribute("region", String, "Location and postal_code answers only: the place's region name, for its label. Absent when Meta sent none.", func() { Example("Texas") })
 	Required("id", "name")
 })
 
@@ -147,6 +147,73 @@ var MetaAccountSpendingLimit = Type("meta-account-spending-limit", func() {
 	Required("account_id", "currency", "amount_spent")
 })
 
+// MetaInstagramAccount is one Instagram account of the Meta ad account.
+var MetaInstagramAccount = Type("meta-instagram-account", func() {
+	Attribute("id", String, "The Instagram account id, what metaConfig.instagramUserId takes", func() { Example("17841400000000001") })
+	Attribute("username", String, "The account's Instagram username. Not an identifier; empty when Meta sent none.", func() { Example("linuxfoundation") })
+	Required("id", "username")
+})
+
+// MetaInstagramAccounts is the Instagram account read.
+var MetaInstagramAccounts = Type("meta-instagram-accounts", func() {
+	Attribute("account_id", String, "The Meta ad account the Instagram accounts were read from: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("instagram_accounts", ArrayOf(MetaInstagramAccount), "Every Instagram account Meta lists for the ad account, sorted by username (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "17841400000000001", "username": "cncf"},
+			{"id": "17841400000000002", "username": "linuxfoundation"},
+		})
+	})
+	Attribute("instagram_account_count", Int, "How many accounts are in `instagram_accounts`", func() { Example(2) })
+	Required("account_id", "instagram_accounts", "instagram_account_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"instagram_accounts": []map[string]any{
+			{"id": "17841400000000001", "username": "cncf"},
+			{"id": "17841400000000002", "username": "linuxfoundation"},
+		},
+		"instagram_account_count": 2,
+	})
+})
+
+// MetaPage is one Facebook Page the Meta ad account can advertise with. It never carries the Page's
+// access token.
+var MetaPage = Type("meta-page", func() {
+	Attribute("id", String, "The Facebook Page id", func() { Example("104000000000002") })
+	Attribute("name", String, "The Page's name. Not an identifier; empty when Meta sent none.", func() { Example("The Linux Foundation") })
+	Attribute("is_published", Boolean, "Whether the Page is published. Absent when Meta did not report it, which means unknown, not false.", func() { Example(true) })
+	Attribute("connected", Boolean, "True when this is the Page of the Meta connection this project uses (`page_id`)", func() { Example(true) })
+	Required("id", "name", "connected")
+})
+
+// MetaPages is the Page read.
+var MetaPages = Type("meta-pages", func() {
+	Attribute("account_id", String, "The Meta ad account the Pages were read for: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("page_id", String, "The Page of the Meta connection this project uses. Absent when the connection has none. When no row is `connected`, Meta did not list this Page for the ad account.", func() {
+		Example("104000000000002")
+	})
+	Attribute("pages", ArrayOf(MetaPage), "Every Page Meta lists for the ad account, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "104000000000001", "name": "Cloud Native Computing Foundation", "is_published": true, "connected": false},
+			{"id": "104000000000002", "name": "The Linux Foundation", "is_published": true, "connected": true},
+		})
+	})
+	Attribute("page_count", Int, "How many Pages are in `pages`", func() { Example(2) })
+	Required("account_id", "pages", "page_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"page_id":    "104000000000002",
+		"pages": []map[string]any{
+			{"id": "104000000000001", "name": "Cloud Native Computing Foundation", "is_published": true, "connected": false},
+			{"id": "104000000000002", "name": "The Linux Foundation", "is_published": true, "connected": true},
+		},
+		"page_count": 2,
+	})
+})
+
 // MetaPixel is one pixel (AdsPixel) of the Meta ad account.
 var MetaPixel = Type("meta-pixel", func() {
 	Attribute("id", String, "The pixel id, exactly what metaConfig.pixelId takes", func() { Example("1234567890123456") })
@@ -180,6 +247,48 @@ var MetaPixels = Type("meta-pixels", func() {
 			{"id": "2345678901234567", "name": "Training site"},
 		},
 		"pixel_count": 2,
+	})
+})
+
+// MetaCustomConversion is one custom conversion of the Meta ad account.
+var MetaCustomConversion = Type("meta-custom-conversion", func() {
+	Attribute("id", String, "The custom conversion's Meta id", func() { Example("3456789012345678") })
+	Attribute("name", String, "The custom conversion's name. Not an identifier; empty when Meta sent none.", func() {
+		Example("Event registration")
+	})
+	Attribute("custom_event_type", String, "The event the custom conversion counts as, in Meta's own words (PURCHASE, LEAD, OTHER, ...). A value this service does not know is returned as it is. Absent when Meta sent none, or a value that is not an upper-case token of at most 64 characters.", func() {
+		Example("COMPLETE_REGISTRATION")
+	})
+	Attribute("pixel_id", String, "The pixel that sends the events. Absent when Meta sent no pixel.", func() { Example("1234567890123456") })
+	Attribute("last_fired_time", String, "When the custom conversion last fired, in UTC. Absent when Meta reported none.", func() {
+		Format(FormatDateTime)
+		Example("2026-12-01T17:30:00Z")
+	})
+	Attribute("is_archived", Boolean, "Whether the custom conversion is archived. Absent when Meta did not say, which is unknown, not false.", func() { Example(false) })
+	Attribute("is_unavailable", Boolean, "Whether Meta reports the custom conversion as unavailable. Absent when Meta did not say, which is unknown, not false.", func() { Example(false) })
+	Required("id", "name")
+})
+
+// MetaCustomConversions is the custom conversion read.
+var MetaCustomConversions = Type("meta-custom-conversions", func() {
+	Attribute("account_id", String, "The Meta ad account the custom conversions were read from: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("custom_conversions", ArrayOf(MetaCustomConversion), "Every custom conversion of the account, archived and unavailable ones included, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "3456789012345678", "name": "Event registration", "custom_event_type": "COMPLETE_REGISTRATION", "pixel_id": "1234567890123456", "last_fired_time": "2026-12-01T17:30:00Z", "is_archived": false, "is_unavailable": false},
+			{"id": "4567890123456789", "name": "Old sponsor form", "custom_event_type": "LEAD", "is_archived": true, "is_unavailable": false},
+		})
+	})
+	Attribute("custom_conversion_count", Int, "How many custom conversions are in `custom_conversions`", func() { Example(2) })
+	Required("account_id", "custom_conversions", "custom_conversion_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"custom_conversions": []map[string]any{
+			{"id": "3456789012345678", "name": "Event registration", "custom_event_type": "COMPLETE_REGISTRATION", "pixel_id": "1234567890123456", "last_fired_time": "2026-12-01T17:30:00Z", "is_archived": false, "is_unavailable": false},
+			{"id": "4567890123456789", "name": "Old sponsor form", "custom_event_type": "LEAD", "is_archived": true, "is_unavailable": false},
+		},
+		"custom_conversion_count": 2,
 	})
 })
 
@@ -230,8 +339,8 @@ func metaAdsLookupMethods() {
 		Description("Search Meta's targeting taxonomy by name, live from Meta's Targeting Search " +
 			"(GET /search: type=adinterest for interest, type=adTargetingCategory&class=behaviors for behavior, " +
 			"type=adworkposition for work_position, type=adlocale for locale, type=adgeolocation with " +
-			"location_types region and city for location), for picking metaConfig.targeting.interests, behaviors, " +
-			"workPositions, locales, regions and cities by name instead of by key (#550). A location search keeps " +
+			"location_types region and city for location, or zip for postal_code), for picking metaConfig.targeting.interests, behaviors, " +
+			"workPositions, locales, regions, cities and zips by name instead of by key (#550). A location search keeps " +
 			"regions and cities only (countries go in geoTargets as ISO codes) and says which each one is in " +
 			"location_type. Meta serves behaviors as one browse of the whole " +
 			"class, so a behavior search keeps the options whose name contains the query, ignoring case. The answer " +
@@ -245,13 +354,13 @@ func metaAdsLookupMethods() {
 		Payload(func() {
 			bearerToken()
 			projectIDAttr()
-			Attribute("type", String, "What to search: interest (metaConfig.targeting.interests), behavior (behaviors), work_position (workPositions), locale (locales) or location (regions and cities).", func() {
+			Attribute("type", String, "What to search: interest (metaConfig.targeting.interests), behavior (behaviors), work_position (workPositions), locale (locales), location (regions and cities) or postal_code (zips).", func() {
 				Enum(metaTargetingSearchKinds...)
 				Example("interest")
 			})
 			Attribute("query", String, "Text to match against option names: 2 to 100 characters, no control "+
 				"characters. The limits apply to the value as sent, and surrounding space is then trimmed, so the "+
-				"trimmed text must still be at least 2 characters. Every distinct interest, work_position, locale or location query "+
+				"trimmed text must still be at least 2 characters. Every distinct interest, work_position, locale, location or postal_code query "+
 				"is a Meta call on a shared rate limit (only a repeated identical search is served from cache), so "+
 				"callers should debounce keystrokes rather than search on each one.", func() {
 				MinLength(metaTargetingQueryMin)
@@ -361,6 +470,98 @@ func metaAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/meta-ads/pixels")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-meta-instagram-accounts", func() {
+		Description("List the Instagram accounts of the Meta ad account a Meta create for this project uses, live " +
+			"from the ad account's instagram_accounts edge (id, username), for picking metaConfig.instagramUserId " +
+			"(#1130). Credentials resolve as for a create. Sorted by username ignoring case, then id. An account " +
+			"connected only to the Facebook Page may be missing, so an empty list does not prove there is none. The " +
+			"read walks at most 500 accounts; more fails it with 503 rather than truncating, and that 503 does not " +
+			"clear on retry. The Meta ad account is shared by every foundation, so the response lists EVERY " +
+			"foundation's Instagram accounts; like list-meta-custom-audiences it is gated on global_marketing_ops of " +
+			"{project_id}, not campaign_manager. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaInstagramAccounts)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/instagram-accounts")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("list-meta-custom-conversions", func() {
+		Description("List the custom conversions of the Meta ad account a Meta create for this project uses, live from " +
+			"the ad account's customconversions edge (id, name, custom_event_type, pixel, last_fired_time, " +
+			"is_archived, is_unavailable) (#1138). Credentials resolve as for a create. Archived and unavailable " +
+			"custom conversions are listed with their state, not left out, and a value Meta did not report is absent. " +
+			"Sorted by name ignoring case, then id. The read walks at most 500 custom conversions; more fails it with " +
+			"503 rather than truncating, and that 503 does not clear on retry. The Meta ad account is shared by every " +
+			"foundation, so the response lists EVERY foundation's custom conversions; like list-meta-pixels it is " +
+			"gated on global_marketing_ops of {project_id}, not campaign_manager. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaCustomConversions)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/custom-conversions")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-meta-pages", func() {
+		Description("List the Facebook Pages the Meta ad account a Meta create for this project uses can advertise " +
+			"with, live from the ad account's promote_pages edge (id, name, is_published) (#1148). Credentials " +
+			"resolve as for a create. `connected` marks the Page of the connection this project uses, which " +
+			"`page_id` also returns, so a connected Page that Meta did not list is visible. An unpublished Page is " +
+			"listed with its state; Meta's reference does not say whether the edge includes unpublished Pages. The " +
+			"edge is taken from Meta's reference and is not verified against a live account. Sorted by name " +
+			"ignoring case, then id. The read walks at most 500 Pages; more fails it with 503 rather than " +
+			"truncating, and that 503 does not clear on retry. The Meta ad account is shared by every foundation, " +
+			"so the response lists EVERY foundation's Pages; like list-meta-custom-audiences it is gated on " +
+			"global_marketing_ops of {project_id}, not campaign_manager. Page access tokens are never requested or " +
+			"returned. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaPages)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/pages")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)

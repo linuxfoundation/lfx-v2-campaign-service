@@ -16,6 +16,7 @@ import (
 	briefs "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_briefs"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/constants"
 )
 
@@ -375,14 +376,21 @@ func marketingOpsForbiddenMessage(fields []string) string {
 // MetaMarketingOpsInputs names, in config order, the metaConfig inputs this config sets that name
 // an EXISTING resource of the shared LF Meta connection (#550): leadFormId (an Instant Form of the
 // connection's Page, which for a project without its own connection is the shared LF Page holding
-// every foundation's forms), targeting.customAudiences, targeting.excludedCustomAudiences and
-// brandSafety.excludedPublisherListIds (Publisher Block Lists of the ad account, #835). That
-// ad account and Page are shared by every foundation, as the Google Ads account is, so only
+// every foundation's forms), targeting.customAudiences, targeting.excludedCustomAudiences (at
+// the campaign level and in every adSets entry, #1161) and brandSafety.excludedPublisherListIds (Publisher Block Lists of the ad account, #835), and pixelId
+// on a website leads campaign (#1134: the leads objective with a conversionEvent or a
+// customConversionId), as its picker list-meta-pixels is. pixelId on the conversions objective predates
+// this gate and is not gated. customConversionId (#1139), a custom conversion of the ad account, is
+// gated on every objective. That ad account and Page are shared by every foundation, as the Google Ads account is, so only
 // global_marketing_ops may send them; list-meta-lead-forms, the form picker, is gated the same way.
 // Age, gender and advantageAudience name no account resource and are not gated.
 //
-// leadFormId counts when it holds any value but null or "" (whitespace included, a number
-// included), so a malformed id is still gated rather than passed to the 400 check first.
+// boostPost (#1136) is not gated, as LinkedIn's is not, although the Page can be the shared LF one. Every
+// caller of this create may already publish ads of any copy as that Page. The client refuses, before
+// anything is created, a post that is not published there, so naming one reaches only what is public.
+//
+// leadFormId, customConversionId, and pixelId where it is gated, count when they hold any value but
+// null or "" (whitespace included, a number included), so a malformed id is still gated rather than passed to the 400 check first.
 //
 // Any non-empty list counts, whatever its entries hold, exactly as GoogleAdsMarketingOpsInputs
 // counts, and the envelope is decoded the way the dispatcher's unmarshalPlatformConfig decodes it.
@@ -401,26 +409,48 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 		return nil
 	}
 	var cfg struct {
-		LeadFormID json.RawMessage `json:"leadFormId"`
-		Targeting  *struct {
+		LeadFormID         json.RawMessage `json:"leadFormId"`
+		PixelID            json.RawMessage `json:"pixelId"`
+		CustomConversionID json.RawMessage `json:"customConversionId"`
+		Targeting          *struct {
 			CustomAudiences         []string `json:"customAudiences"`
 			ExcludedCustomAudiences []string `json:"excludedCustomAudiences"`
 		} `json:"targeting"`
 		BrandSafety *struct {
 			ExcludedPublisherListIDs []string `json:"excludedPublisherListIds"`
 		} `json:"brandSafety"`
+		AdSets json.RawMessage `json:"adSets"`
 	}
 	_ = json.Unmarshal(raw, &cfg) // a partial decode is still inspected, as for Google
-	// The dispatcher decodes leadFormId into a string, where a later `null` under a case variant
-	// of the key leaves an earlier value in place while the RawMessage above ends as null. Decode it
+	// Decoded from its raw value, as the dispatcher does: a repeated key would otherwise leave parts of
+	// the earlier list in the later one.
+	var adSets []struct {
+		Targeting *struct {
+			CustomAudiences         []string `json:"customAudiences"`
+			ExcludedCustomAudiences []string `json:"excludedCustomAudiences"`
+		} `json:"targeting"`
+	}
+	_ = json.Unmarshal(cfg.AdSets, &adSets)
+	// The dispatcher decodes these ids into strings, where a later `null` under a case variant
+	// of the key leaves an earlier value in place while the RawMessage above ends as null. Decode them
 	// the dispatcher's way too, so that pair is still gated.
 	var asDispatched struct {
-		LeadFormID string `json:"leadFormId"`
+		Objective          string `json:"objective"`
+		ConversionEvent    string `json:"conversionEvent"`
+		LeadFormID         string `json:"leadFormId"`
+		PixelID            string `json:"pixelId"`
+		CustomConversionID string `json:"customConversionId"`
 	}
 	_ = json.Unmarshal(raw, &asDispatched)
 	var set []string
-	if v := strings.TrimSpace(string(cfg.LeadFormID)); (v != "" && v != "null" && v != `""`) || strings.TrimSpace(asDispatched.LeadFormID) != "" {
+	if metaIDSet(cfg.LeadFormID, asDispatched.LeadFormID) {
 		set = append(set, "leadFormId")
+	}
+	if meta.IsWebsiteLeads(asDispatched.Objective, asDispatched.ConversionEvent, asDispatched.CustomConversionID) && metaIDSet(cfg.PixelID, asDispatched.PixelID) {
+		set = append(set, "pixelId")
+	}
+	if metaIDSet(cfg.CustomConversionID, asDispatched.CustomConversionID) {
+		set = append(set, "customConversionId")
 	}
 	if cfg.Targeting != nil {
 		if len(cfg.Targeting.CustomAudiences) > 0 {
@@ -430,10 +460,28 @@ func MetaMarketingOpsInputs(config json.RawMessage) []string {
 			set = append(set, "targeting.excludedCustomAudiences")
 		}
 	}
+	for i, s := range adSets {
+		if s.Targeting == nil {
+			continue
+		}
+		if len(s.Targeting.CustomAudiences) > 0 {
+			set = append(set, "adSets entry "+strconv.Itoa(i+1)+" targeting.customAudiences")
+		}
+		if len(s.Targeting.ExcludedCustomAudiences) > 0 {
+			set = append(set, "adSets entry "+strconv.Itoa(i+1)+" targeting.excludedCustomAudiences")
+		}
+	}
 	if cfg.BrandSafety != nil && len(cfg.BrandSafety.ExcludedPublisherListIDs) > 0 {
 		set = append(set, "brandSafety.excludedPublisherListIds")
 	}
 	return set
+}
+
+// metaIDSet reports whether an id field holds any value but null or "", as written or as the
+// dispatcher decodes it.
+func metaIDSet(raw json.RawMessage, dispatched string) bool {
+	v := strings.TrimSpace(string(raw))
+	return (v != "" && v != "null" && v != `""`) || strings.TrimSpace(dispatched) != ""
 }
 
 // metaMarketingOpsForbiddenMessage is the 403 sentence for the gated metaConfig fields, worded as

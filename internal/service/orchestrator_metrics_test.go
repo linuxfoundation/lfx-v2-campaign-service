@@ -24,6 +24,7 @@ import (
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain/model"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/linkedin"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 )
 
 // recordingMetrics captures what the orchestrator records. Guarded by a mutex
@@ -496,6 +497,13 @@ func (d upstreamCapableDispatcher) ListMetaLeadForms(context.Context, string, mo
 	return &model.MetaLeadForms{Forms: []model.MetaLeadForm{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) CreateMetaLeadForm(context.Context, string, model.Provider, meta.LeadFormSpec) (*model.MetaLeadFormCreated, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaLeadFormCreated{ID: "1"}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListMetaPublisherBlockLists(context.Context, string, model.Provider) (*model.MetaPublisherBlockLists, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -510,11 +518,39 @@ func (d upstreamCapableDispatcher) ReadMetaSpendingLimit(context.Context, string
 	return &model.MetaSpendingLimit{}, true, nil
 }
 
+func (d upstreamCapableDispatcher) EstimateMetaAudience(context.Context, string, model.Provider, json.RawMessage) (*model.MetaAudienceEstimate, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaAudienceEstimate{}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListMetaPixels(context.Context, string, model.Provider) (*model.MetaPixels, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
 	}
 	return &model.MetaPixels{Pixels: []model.MetaPixel{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) ListMetaInstagramAccounts(context.Context, string, model.Provider) (*model.MetaInstagramAccounts, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaInstagramAccounts{Accounts: []model.MetaInstagramAccount{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) ListMetaCustomConversions(context.Context, string, model.Provider) (*model.MetaCustomConversions, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaCustomConversions{CustomConversions: []model.MetaCustomConversion{}}, true, nil
+}
+
+func (d upstreamCapableDispatcher) ListMetaPages(context.Context, string, model.Provider) (*model.MetaPages, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaPages{Pages: []model.MetaPage{}}, true, nil
 }
 
 func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, string, model.Provider) (*model.RedditCustomAudiences, bool, error) {
@@ -707,6 +743,22 @@ func (d upstreamCapableDispatcher) ReadAssetResults(context.Context, string, mod
 	return &model.CampaignAssetResults{}, nil
 }
 
+// WriteGoogleRecommendation (#1098 part 2).
+func (d upstreamCapableDispatcher) WriteGoogleRecommendation(context.Context, string, model.Provider, *model.Campaign, model.GoogleRecommendationChange) (*model.GoogleRecommendationChangeResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleRecommendationChangeResult{}, nil
+}
+
+// ReadRecommendations (#1098).
+func (d upstreamCapableDispatcher) ReadRecommendations(context.Context, string, model.Provider, *model.Campaign) (*model.CampaignRecommendations, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.CampaignRecommendations{}, nil
+}
+
 // ReadPlacements (#1028).
 func (d upstreamCapableDispatcher) ReadPlacements(context.Context, string, model.Provider, *model.Campaign, int) (*model.CampaignPlacements, error) {
 	if d.err != nil {
@@ -761,6 +813,14 @@ func (d upstreamCapableDispatcher) ToggleGoogleAdStatus(context.Context, string,
 		return nil, d.err
 	}
 	return &model.GoogleAdStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// ToggleGoogleAdGroupStatus (#1111).
+func (d upstreamCapableDispatcher) ToggleGoogleAdGroupStatus(context.Context, string, model.Provider, *model.Campaign, string, string, MetaAdSetBeforeWrite) (*model.GoogleAdGroupStatusResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.GoogleAdGroupStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
 // ListGoogleAds (#1021).
@@ -980,6 +1040,14 @@ func (d upstreamCapableDispatcher) ToggleMetaAdSetStatus(context.Context, string
 	return &model.MetaAdSetStatusResult{Outcome: model.MetaAdSetApplied}, nil
 }
 
+// ReadMetaAdPreview implements the Meta ad preview (#1132) for the same reason.
+func (d upstreamCapableDispatcher) ReadMetaAdPreview(context.Context, string, model.Provider, *model.Campaign, string, string, string) (*model.MetaAdPreview, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.MetaAdPreview{}, nil
+}
+
 // ToggleMetaAdStatus implements the per-ad lever (#550) for the ad-set toggle's reason.
 func (d upstreamCapableDispatcher) ToggleMetaAdStatus(context.Context, string, model.Provider, *model.Campaign, string, string, string, MetaAdSetBeforeWrite) (*model.MetaAdStatusResult, error) {
 	if d.err != nil {
@@ -1018,6 +1086,14 @@ func (d upstreamCapableDispatcher) ToggleLinkedInCreativeStatus(context.Context,
 		return nil, d.err
 	}
 	return &model.LinkedInCreativeStatusResult{Outcome: model.MetaAdSetApplied}, nil
+}
+
+// AddMetaAd implements the Meta ad add (#1105) for the same reason.
+func (d upstreamCapableDispatcher) AddMetaAd(context.Context, string, model.Provider, *model.Campaign, *model.CampaignBrief, model.MetaAdAdd) (*model.MetaAdAddResult, error) {
+	if d.err != nil {
+		return nil, d.err
+	}
+	return &model.MetaAdAddResult{Status: "PAUSED"}, nil
 }
 
 // AddLinkedInCreative implements the LinkedIn creative add (cs#1035) for the same reason.
@@ -1191,10 +1267,42 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "estimate meta audience",
+			op:   opEstimateMetaAudience,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaAudienceEstimate(ctx, "p1", platform, nil)
+				return err
+			},
+		},
+		{
 			name: "list meta pixels",
 			op:   opListMetaPixels,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaPixels(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta instagram accounts",
+			op:   opListMetaInstagramAccounts,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaInstagramAccounts(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta custom conversions",
+			op:   opListMetaCustomConversions,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaCustomConversions(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta pages",
+			op:   opListMetaPages,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaPages(ctx, "p1", platform)
 				return err
 			},
 		},
@@ -1227,6 +1335,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opCreateLinkedInLeadForm,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.CreateLinkedInLeadForm(ctx, "p1", platform, linkedin.LeadFormDraft{})
+				return err
+			},
+		},
+		{
+			name: "create meta lead form",
+			op:   opCreateMetaLeadForm,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.CreateMetaLeadForm(ctx, "p1", platform, meta.LeadFormSpec{})
 				return err
 			},
 		},
@@ -1391,6 +1507,22 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "write google recommendation",
+			op:   opWriteGoogleRecommendation,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.WriteCampaignGoogleRecommendation(ctx, "p1", platform, campaign, model.GoogleRecommendationChange{})
+				return err
+			},
+		},
+		{
+			name: "read recommendations",
+			op:   opReadRecommendations,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadCampaignRecommendations(ctx, "p1", platform, campaign)
+				return err
+			},
+		},
+		{
 			name: "read placements",
 			op:   opReadPlacements,
 			call: func(ctx context.Context, o *Orchestrator) error {
@@ -1435,6 +1567,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opToggleGoogleAdStatus,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ToggleGoogleAdStatus(ctx, "p1", platform, campaign, "11", "21", model.MetaAdSetStatusPaused, nil)
+				return err
+			},
+		},
+		{
+			name: "toggle google ad group status",
+			op:   opToggleGoogleAdGroupStatus,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ToggleGoogleAdGroupStatus(ctx, "p1", platform, campaign, "11", model.MetaAdSetStatusPaused, nil)
 				return err
 			},
 		},
@@ -1591,6 +1731,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			},
 		},
 		{
+			name: "read meta ad preview",
+			op:   opReadMetaAdPreview,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaAdPreview(ctx, "p1", platform, campaign, "888", "999", model.MetaAdPreviewFacebookFeed)
+				return err
+			},
+		},
+		{
 			// A mutation of a live ad set's delivery: its failure rate is what an operator
 			// watches when pauses stop landing.
 			name: "toggle meta ad set status",
@@ -1641,6 +1789,15 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opChangeRedditAdCreative,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ChangeRedditAdCreative(ctx, "p1", platform, campaign, "ad1", model.RedditAdCreativeChange{Headline: "h"})
+				return err
+			},
+		},
+		{
+			// The Meta ad add (#1105): creates a creative and an ad on a live campaign.
+			name: "add meta ad",
+			op:   opAddMetaAd,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.AddMetaAd(ctx, "p1", platform, campaign, &model.CampaignBrief{}, model.MetaAdAdd{})
 				return err
 			},
 		},

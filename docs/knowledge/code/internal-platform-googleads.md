@@ -3358,7 +3358,7 @@ answers a different strategy per channel, and manual CPC and maximize-clicks are
 REFUSED here because Performance Max does not offer them. Geo is attached at CAMPAIGN
 level, as on Search, which is why proximity stays allowed on this channel; of the
 Search-only fields, only the sitelink, callout and structured-snippet extensions below are
-accepted.
+accepted, and, behind their C15 flags, the call, promotion, price and lead form extensions.
 
 **Performance Max device exclusions (#500).** Google creates four device rows on every
 Performance Max campaign itself, `negative: false`, with the fixed platform criterion ids
@@ -3390,12 +3390,31 @@ omitempty), and a step line follows each ad group step (`demandGenOptimizedTarge
 `validateGoogleChannelSettings` refuses `true` on every other channel. Not yet probed; the probe is
 on #1106.
 
+**Performance Max call, promotion, price and lead form assets (C15, #1102).** `validateAssetPlan`
+lets each of the four types through on Performance Max only while its own `CampaignInput` flag is
+set (`refusePMaxExtraAssets`), and then validates and links it exactly as on Search, through
+`createCampaignAssets` in Step 4b, before the asset group. One type's flag opens no other, and
+Demand Gen is unchanged. Not yet probed; the probes are on #1102.
+
 **Performance Max age exclusions (C10, #1010).** While `CampaignInput.PMaxAgeExclusions`
 (GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED) is set, `validateCriteriaPlan` lets `ExcludedAgeRanges`
 through on Performance Max, and they ride the same Step 4 batch as negative `ageRange` creates
 (the shape Search and Video send). Excluding all seven ranges, `UNDETERMINED` included, is
 refused, as excluding every device is. `ExcludedGenders` stays refused on PMax, and its probe is
 listed on #1010. Flag off, age is refused naming the flag. Not yet probed.
+
+**Display creative options (C13, #1096).** `DisplayCreative` takes `YouTubeVideoIDs` (bare ids,
+at most 5, checked by `validateYouTubeVideoIDs`), `MainColor` and `AccentColor` (`#RRGGBB`, both
+or neither, as Google requires), `AllowFlexibleColor` (false only with both colours) and
+`FormatSetting` (ALL_FORMATS, NON_NATIVE or NATIVE), validated in
+`display_creative_options.go`. The videos are created in the images' `assets:mutate`, after them,
+and referenced as `youtubeVideos`; with no option set the payload is unchanged. The Display resume
+reads and compares the colours and format only when the brief sets them. With colours,
+`allowFlexibleColor` is always sent, true when the caller left it out. A resumed ad that reads
+back colours without it is refused, because an absent boolean cannot be told from false. The
+preflight decodes each option value, so `[ ]` and `""` read as unset as they do in Dispatch.
+The dispatcher gates
+them behind GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED. Not yet probed.
 
 **Performance Max URL exclusions (C11, #1085).** `CampaignInput.PerformanceMaxURLExclusions`
 (`pmax_url_exclusions.go`) are sent in the same Step 4 batch as negative `webpage` criteria, each
@@ -4044,6 +4063,21 @@ and its help center describes frequency capping for Display and Video only, so i
 validateOnly probe. With a cap, the Display resume (#839) also reads `campaign.frequency_caps` and
 refuses unless they equal the brief's (it writes no campaign field, so it would otherwise finish
 an uncapped campaign); without one it reads nothing more.
+
+**Demand Gen takes the same cap behind a flag (C16, #1106).** While
+`CampaignInput.DemandGenFrequencyCap` is set, `validateFrequencyCap` accepts a Demand Gen cap under
+the same range and unit rules. `demandGenCampaignCreate.FrequencyCaps` then carries the same entry,
+and the same `Frequency cap:` step follows the campaign step. While it is not set, Demand Gen
+refuses the cap naming `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED`. Google's documentation still
+does not place `frequency_caps` on Demand Gen, so the flag stays off until the validateOnly probe on
+#1106 accepts it. Demand Gen has no resume, so nothing else reads the cap.
+
+**IP and app category exclusions are campaign criteria (`ip_app_exclusions.go`, C14, #1100).**
+`CampaignInput.ExcludedIPAddresses` become negative `ipBlock` creates on Search, Display and
+Performance Max (an address or a CIDR range in canonical form, host bits refused, at most 500),
+and `ExcludedMobileAppCategories` negative `mobileAppCategory` creates on Display, all in the Step
+4 `campaignCriteria:mutate`. Other channels are refused by name. The Display resume reads and
+matches both types. Not yet probed; the probes are on #1100.
 
 **Content label exclusions are campaign criteria (`content_labels.go`, G15, #966).**
 `CampaignInput.ExcludedContentLabels` (the dispatcher's `googleAdsConfig.excludedContentLabels`
@@ -4929,6 +4963,21 @@ the rest, which stay nil). A repeated placement, a foreign campaign, a negative 
 placement fails the read; more than `maxPlacementRows` (200) sets `Truncated`. See
 [Google Ads Placements Read](../architecture/placements-google.md).
 
+**Recommendations (#1098, `recommendations.go`).** `GetRecommendations(ctx, campaignID)` reads the
+live campaign row with `optimization_score`, its weight and the currency, then one search on
+`recommendation` filtered on `recommendation.campaign`. A foreign campaign or customer, a repeated
+resource name, a score outside 0..1 or an unusable figure fails the read; more than
+`maxRecommendationRows` (100) sets `Truncated`. `ValidateRecommendationResourceName` checks a
+`customers/{this customer}/recommendations/{id}` name. See
+[Google Ads Recommendations Read](../architecture/recommendations-google.md).
+
+**Recommendation apply or dismiss (#1098 part 2, `recommendation_apply.go`).** `GetRecommendation`
+reads one recommendation by resource name and proves it names this customer's campaign (and ad
+group). `ApplyKeywordRecommendation` sends `recommendations:apply` with `keyword {adGroup, matchType}`
+and no `cpcBidMicros`; `DismissRecommendation` sends `recommendations:dismiss`. Both send one
+operation once: not sent is NotAttempted, an ambiguous outcome or a result naming anything else is
+unconfirmed, a definite 400 is `ErrRecommendationRefused`.
+
 **Conversions by action (#952, `conversions_by_action.go`).** `GetConversionsByAction(ctx,
 campaignID, window)` runs `checkLiveCampaign` (shared with `GetSearchTerms`), then one `campaign`
 search segmented by `segments.conversion_action` over the window, ordered by conversions then all
@@ -4962,6 +5011,15 @@ sent as `locationFractionMicros`, 65 is 650,000) and `MaxCPCBidLimit` (under `va
 sent as `cpcBidCeilingMicros`), and refuses them under any other strategy. `biddingStrategiesFor`
 keeps `searchBiddingStrategies`, so `PlanBidStrategyChange` refuses it as not offered. Not
 probed; the probe is on #1093.
+
+**Display viewable CPM (C27 part 2, #1104).** `GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED`, passed as
+`CampaignInput.DisplayViewableCPM`, adds `manual-cpm` to a Display create's set
+(`displayStrategies`), sent as `manualCpm: {}`. `CPMBid` (and `DisplayAdGroup.CPMBid` per group,
+under `validateCPMBid`, the CPC bounds) is sent as each group's `cpmBidMicros`; it is REQUIRED on
+every group under `manual-cpm`, and refused under any other strategy, off Display and with the flag
+off (the preflight fence names the flag). The Display resume compares `ad_group.cpm_bid_micros` as
+it does the CPC bid, and selects that field only when the brief carries a CPM bid. `PlanBidStrategyChange` keeps `displayBiddingStrategies`, so it is not offered
+live. Not probed; the probe is on #1104.
 
 **Demand Gen target ROAS (C8, #1002).** `GOOGLE_ADS_DG_TARGET_ROAS_ENABLED`, passed to the client
 as `CampaignInput.DemandGenTargetROAS` and as the last argument of `PlanBidStrategyChange` and
@@ -5078,3 +5136,13 @@ operation the campaign cascade already sends per ad: a definite 400 wraps `ErrAd
 retried 429, transport failure, 5xx or a 2xx that does not name the ad is unconfirmed. An
 `AdGroupStatusTarget` with `NoAds` toggles the group alone, and `UpdateAdGroupsAndAdsStatus` sends no
 ad mutate when no ad remains. Not probed live; the probe is on #1021.
+
+## One ad group's status, and a campaign's ad groups (`adgroup_status.go`, C17 #1111)
+
+`ListCampaignAdGroups` reads every `ad_group` of a campaign (REMOVED included, by id, at most 1000;
+more is refused), including groups with no ad, under the same row guards as `ListCampaignAds`.
+`UpdateAdGroupStatus` sends one `adGroups:mutate` with mask `status` for one group, the first stage
+of the campaign cascade: a definite 400 wraps `ErrAdGroupStatusRefused`; a retried 429, transport
+failure, 5xx or a 2xx that does not name the group is unconfirmed. An `AdGroupStatusTarget` with
+`AdsOnly` toggles the group's ads without the group, and `UpdateAdGroupsAndAdsStatus` sends no group
+mutate when every target is `AdsOnly`. Not probed live; the probe is on #1111.

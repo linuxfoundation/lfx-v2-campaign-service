@@ -85,8 +85,6 @@ func (d *MetaDispatcher) ReadMetaAdSets(ctx context.Context, projectID string, p
 		}
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
-	recorded := metaAdSetID(campaign)
-	heldPaused := model.MetaUserPausedAdSetID(campaign.Result)
 	out := &model.MetaAdSets{
 		CampaignID:         campaign.ID,
 		PlatformCampaignID: sets.CampaignID,
@@ -100,15 +98,15 @@ func (d *MetaDispatcher) ReadMetaAdSets(ctx context.Context, projectID string, p
 			ID: as.ID, Listed: as.Listed, Name: as.Name, Status: as.Status,
 			EffectiveStatus: as.EffectiveStatus, BidStrategy: as.BidStrategy,
 			Impressions: as.Impressions, Clicks: as.Clicks, CostMicros: as.CostMicros, Ctr: as.Ctr,
-			Recorded: recorded != "" && as.ID == recorded,
+			Recorded: model.MetaAdSetRecorded(campaign.Result, as.ID),
 			Issues:   metaDeliveryIssues(as.Issues),
 		}
 		if lp := as.Learning; lp != nil {
 			m.Learning = &model.MetaLearningPhase{Status: lp.Status, Conversions: lp.Conversions}
 		}
-		// The row's record, not Meta's: the recorded ad set a pause through the ad-set lever is on
+		// The row's record, not Meta's: a recorded ad set a pause through the ad-set lever is on
 		// record for, which a campaign ACTIVATE leaves PAUSED (see ToggleStatus).
-		m.DeliberatelyPaused = m.Recorded && heldPaused == as.ID
+		m.DeliberatelyPaused = model.MetaAdSetHeldPaused(campaign.Result, as.ID)
 		var minor *int64
 		switch {
 		case as.DailyMinor != nil:
@@ -172,14 +170,14 @@ func (d *MetaDispatcher) ToggleMetaAdSetStatus(ctx context.Context, projectID st
 	if err != nil {
 		return nil, err
 	}
-	if metaStatus == meta.StatusActive && metaAdSetID(campaign) == "" {
+	if metaStatus == meta.StatusActive && len(model.MetaRecordedAdSetIDs(campaign.Result)) == 0 {
 		return nil, fmt.Errorf("%w: %s: meta campaign %s records no ad set of its own — it was ADOPTED, which does not verify targeting, or never fully provisioned — so this service will not activate anything under it; activate in Meta Ads Manager",
 			domain.ErrCampaignNotProvisioned, op, campaign.PlatformCampaignID)
 	}
-	// ACTIVATE only the ad set this service created: one added by hand in Ads Manager has
+	// ACTIVATE only an ad set this service created: one added by hand in Ads Manager has
 	// targeting this service never verified. Decided before any request. PAUSE is unrestricted.
-	if metaStatus == meta.StatusActive && adSetID != metaAdSetID(campaign) {
-		return nil, fmt.Errorf("%s: ad set %s is not the ad set this service created for campaign %s: %w",
+	if metaStatus == meta.StatusActive && !model.MetaAdSetRecorded(campaign.Result, adSetID) {
+		return nil, fmt.Errorf("%s: ad set %s is not an ad set this service created for campaign %s: %w",
 			op, adSetID, campaign.PlatformCampaignID, domain.ErrMetaAdSetNotRecorded)
 	}
 

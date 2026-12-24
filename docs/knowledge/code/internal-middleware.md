@@ -188,8 +188,9 @@ never complete.
 ## Strict body decoding (`strict_decoder.go`, #985)
 
 `ConnectionRequestDecoder` is the connections server's request decoder (`cmd/campaign-service/server.go`).
-It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`, today
-only `linkedin-ads/audience-forecast`, whose body is decoded with `DisallowUnknownFields` and must
+It is `goahttp.RequestDecoder` for every route except the POSTs in `strictBodyRouteSuffixes`:
+`linkedin-ads/audience-forecast`, `meta-ads/lead-form-creations` (below) and `meta-ads/audience-estimate` (#1128, whose `metaConfig` is free-form,
+so only its top level is checked for unknown keys). Such a body is decoded with `DisallowUnknownFields` and must
 be one JSON value with nothing but whitespace after it (checked with `Token` returning `io.EOF`:
 `More` reports false before a stray `]` or `}`). The forecast takes `linkedInConfig.targeting`, which the create refuses with an
 unknown key (dispatch `checkTargetingShape`), so a misspelled `exclude` is refused rather than
@@ -205,6 +206,31 @@ cap) passes through unchanged.
 A dotted `nonNullKeys` entry names a key inside an object: the forecast lists `bid_pricing` and
 each of its keys (#1005), so a null `objective` is refused as the create refuses it
 (`checkObjectiveShape`) rather than priced as the strategy's default.
+
+`meta-ads/lead-form-creations` (#1149) is strict too, with `noNulls`: a null at any depth is refused. A Meta
+form is live at once and can never be edited, so a misspelled `disclaimer`, or a consent whose `required`
+is null, must not publish a form without its consent text.
+
+## Repeated JSON keys (`duplicate_keys.go`, cs#850)
+
+`DuplicateKeyRequestDecoder` is the request decoder of the briefs, audiences and audience-builder
+servers (`cmd/campaign-service/server.go`). For a body Goa decodes as JSON (`application/json`, or
+no Content-Type) it decodes the first value exactly as `goahttp.RequestDecoder` does, through a
+`TeeReader` so the body is read no further than before, then walks only that value's bytes
+(`InputOffset`) once with `identityjson.DuplicateKeyPaths` (exact key comparison, the walker `identityjson.Check` uses for
+`ConnectionRequestDecoder`). Trailing bytes the decode ignores neither hide a repeat nor are read. Any
+other body, and the creative-asset upload (`isUploadRequest`, whose pre-auth peak
+`UploadAdmissionWeightBytes` prices without a second buffer), goes to `goahttp.RequestDecoder` untouched.
+
+Phase 1 only logs: `DuplicateKeyReport` (installed with each server's `Use`) writes one warning per
+request after the handler, with `route` (`r.Pattern`), `duplicate_key_paths` (at most 20; a key
+longer than 64 bytes or not `[A-Za-z0-9_-]` is written `?` as the path is built, and a path is cut
+at 512 bytes), `refused`, `user_agent` (first 200 bytes), and `principal_kind` (`system` for an
+Auth0 client-credentials principal ending `@clients`, else `user`), which the services'
+`authenticate` notes through `NotePrincipalKind` because JWTAuth runs after the decode. Values and
+the principal itself (an LFID username, personal data) are never logged. With `STRICT_JSON_DUPLICATE_KEYS_ENABLED` exactly `true` the
+decode returns an error naming the first path, which Goa answers as a `decode_payload` 400 before
+the service runs (so no `principal_kind` is logged). Phase 2 turns the flag on after one release of logs.
 
 ## Response-writer capabilities
 

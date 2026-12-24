@@ -28,10 +28,10 @@ import (
 // average, and LOWEST_COST_WITHOUT_CAP is automatic bidding: all are refused (ErrBidUnwritable,
 // 409), never re-bid, and the strategy is never sent.
 //
-// WHAT THE CREATE PATH SENDS MAKES THIS LEG NARROW: CreateCampaign creates the ad set with
-// billing_event IMPRESSIONS and LOWEST_COST_WITHOUT_CAP, so every Meta campaign this service
-// creates is refused here until an operator moves its ad set to a link-click bid cap in Ads
-// Manager.
+// WHAT THE CREATE PATH SENDS MAKES THIS LEG NARROW: only a create with manual bidding makes a
+// link-click bid cap. Any other ad set is billed on IMPRESSIONS under LOWEST_COST_WITHOUT_CAP or
+// COST_CAP (#1038), so its campaign is refused here until an operator moves the ad set to a
+// link-click bid cap in Ads Manager.
 //
 // NOTHING IS MUTATED UNTIL EVERY GUARD HAS PASSED.
 func (d *MetaDispatcher) WriteBid(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, bid model.BidChange) error {
@@ -46,6 +46,9 @@ func (d *MetaDispatcher) WriteBid(ctx context.Context, projectID string, platfor
 			bid.Type, domain.ErrBidUnwritable)
 	}
 	adSetID := strings.TrimSpace(metaAdSetID(campaign))
+	if metaSeveralAdSets(campaign) {
+		return fmt.Errorf("write meta campaign bid: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrMetaSeveralAdSets)
+	}
 	if adSetID == "" {
 		return fmt.Errorf("write meta campaign bid: campaign %s records no ad set created by this service — either it was never provisioned, or the campaign was ADOPTED, which records none — so there is no ad set whose bid this endpoint may set; change the bid in Meta Ads Manager: %w",
 			campaign.PlatformCampaignID, domain.ErrBidUnwritable)

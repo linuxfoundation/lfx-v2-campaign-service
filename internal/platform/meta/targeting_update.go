@@ -27,10 +27,10 @@ var (
 	// ("narrow audience further"), or held outside flexible_spec, so which entry a new list
 	// belongs to is unknown.
 	ErrTargetingNarrowed = errors.New("the ad set's detailed targeting is narrowed or held outside flexible_spec")
-	// ErrTargetingOtherLocations marks geo_locations holding a kind of location this service does
-	// not send (postal codes, DMAs, a radius, a country group), whose overlap with new locations
-	// cannot be checked.
-	ErrTargetingOtherLocations = errors.New("the ad set targets a kind of location this service does not send")
+	// ErrTargetingOtherLocations marks geo_locations holding a kind of location the update does not
+	// replace (postal codes, DMAs, a radius, a country group), or an ad set that leaves places out:
+	// how new locations fit with either is not checked.
+	ErrTargetingOtherLocations = errors.New("the ad set targets a kind of location this update does not change, or leaves places out")
 )
 
 // TargetingUpdate is a change to an ad set's audience (#981). A nil member is left as Meta holds
@@ -311,8 +311,8 @@ func planDetailed(next map[string]json.RawMessage, u TargetingUpdate) error {
 // location_types, which says who counts as "in" a location and is kept.
 var plannedGeoKeys = map[string]bool{"countries": true, "regions": true, "cities": true, "location_types": true}
 
-// planGeo replaces the named location lists, refusing any other kind of location and an update that
-// would leave none.
+// planGeo replaces the named location lists, refusing any other kind of location, an ad set that
+// leaves places out (new locations could contradict them) and an update that would leave none.
 func planGeo(next map[string]json.RawMessage, u TargetingUpdate) error {
 	geo := map[string]json.RawMessage{}
 	if raw, ok := next["geo_locations"]; ok && (json.Unmarshal(raw, &geo) != nil || geo == nil) {
@@ -320,6 +320,15 @@ func planGeo(next map[string]json.RawMessage, u TargetingUpdate) error {
 	}
 	for k := range geo {
 		if !plannedGeoKeys[k] {
+			return ErrTargetingOtherLocations
+		}
+	}
+	excluded := map[string]json.RawMessage{}
+	if raw, ok := next["excluded_geo_locations"]; ok && json.Unmarshal(raw, &excluded) != nil {
+		return ErrTargetingUnreadable
+	}
+	for k, v := range excluded {
+		if list := string(bytes.TrimSpace(v)); k != "location_types" && list != "[]" && list != "null" {
 			return ErrTargetingOtherLocations
 		}
 	}

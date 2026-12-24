@@ -499,6 +499,12 @@ type googleAdsConfig struct {
 	// what every campaign created before this field existed did. See
 	// googleads.validateCPCBid for the accepted range.
 	CPCBid float64 `json:"cpcBid"`
+	// CPMBid is the viewable CPM bid on "display" (C27 part 2, #1104): whole units of the ad
+	// account's currency per thousand viewable impressions, sent as every Display ad group's
+	// cpmBidMicros unless displayAdGroups[].cpmBid overrides it. REQUIRED under biddingStrategy
+	// "manual-cpm" and refused under any other, off Display, and while
+	// GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED is off.
+	CPMBid float64 `json:"cpmBid"`
 	// BiddingStrategy names how the campaign bids, in the labels the Google Ads UI
 	// uses: `manual-cpc`, `maximize-clicks`, `maximize-conversions`, `target-cpa`,
 	// `maximize-conversion-value`, `target-roas`.
@@ -667,6 +673,12 @@ type googleAdsConfig struct {
 	// the channel and vocabulary refusals are the client's preflight's
 	// (googleads.validateContentLabelExclusions). Left empty, nothing is excluded.
 	ExcludedContentLabels []string `json:"excludedContentLabels"`
+	// ExcludedIPAddresses (Search, Display, Performance Max) and ExcludedMobileAppCategories
+	// (Display) are the C14 exclusions (#1100), negative IP_BLOCK and MOBILE_APP_CATEGORY campaign
+	// criteria. Each is refused unless its own flag is "true"; the value refusals are the
+	// client's (googleads.validateIPExclusions, validateAppCategoryExclusions).
+	ExcludedIPAddresses         []string `json:"excludedIpAddresses"`
+	ExcludedMobileAppCategories []string `json:"excludedMobileAppCategories"`
 	// ExcludedIncomeRanges ("INCOME_RANGE_0_50", …) and ExcludedParentalStatuses
 	// ("PARENT", "NOT_A_PARENT", "UNDETERMINED") are demographic EXCLUSIONS attached to every
 	// ad group the campaign gets, not to the campaign (#473). Income ranges are taken on
@@ -696,13 +708,16 @@ type googleAdsConfig struct {
 	StructuredSnippets []googleAdsStructuredSnippetConfig `json:"structuredSnippets"`
 	// CallExtensions, Promotions and Prices are the other three extension types,
 	// under the same rules except the channel: optional, account-level assets
-	// linked to the campaign, and Search only. Location extensions are NOT here — see
+	// linked to the campaign, and Search only, except on Performance Max while that
+	// type's GOOGLE_ADS_PMAX_*_ASSETS_ENABLED flag is "true" (C15, #1102). Location
+	// extensions are NOT here — see
 	// internal/platform/googleads/assets_extended.go for why that is a gap rather
 	// than an omission. Image assets are searchAssets (#477), below.
 	CallExtensions []googleAdsCallExtensionConfig `json:"callExtensions"`
 	Promotions     []googleAdsPromotionConfig     `json:"promotions"`
 	Prices         []googleAdsPriceConfig         `json:"prices"`
-	// LeadForms is the seventh extension type and is also SEARCH ONLY. Unlike the
+	// LeadForms is the seventh extension type and is also SEARCH ONLY, except on
+	// Performance Max behind GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED (C15). Unlike the
 	// six above it changes the campaign's destination: see googleAdsLeadFormConfig.
 	LeadForms []googleAdsLeadFormConfig `json:"leadForms"`
 	// AdGroups splits the campaign into one ad group per theme, each with its own
@@ -834,7 +849,8 @@ type googleAdsConfig struct {
 	// (googleads.validateDemandGenChannels).
 	DemandGenChannels []string `json:"demandGenChannels"`
 	// FrequencyCap caps how often one user sees the campaign's ads (G13): {impressions,
-	// timeUnit} with timeUnit day, week or month. DISPLAY ONLY. Any frequencyCap object at all is
+	// timeUnit} with timeUnit day, week or month. Display, and Demand Gen while
+	// GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED is also "true" (C16, #1106). Any frequencyCap object at all is
 	// refused unless GOOGLE_ADS_FREQUENCY_CAP_ENABLED is "true" (googleAdsFrequencyCapEnabled);
 	// the range, unit and channel refusals are the client's preflight's
 	// (googleads.validateFrequencyCap).
@@ -1138,6 +1154,13 @@ func googleAdsDisplayContentTargetingEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDisplayContentTargetingEnabled) == "true"
 }
 
+// googleAdsDisplayViewableCPMEnabled reports whether this deployment opted in to viewable CPM
+// on a Display create (C27 part 2). Read per call, like the gates above. See
+// constants.EnvGoogleAdsDisplayViewableCPMEnabled.
+func googleAdsDisplayViewableCPMEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayViewableCPMEnabled) == "true"
+}
+
 // googleAdsDisplayManualCPCEnabled reports whether this deployment opted in to manual CPC on a
 // Display create (C9). Read per call, like the gates above. See
 // constants.EnvGoogleAdsDisplayManualCPCEnabled.
@@ -1149,6 +1172,12 @@ func googleAdsDisplayManualCPCEnabled() bool {
 // a Performance Max create (C10). Read per call. See constants.EnvGoogleAdsPMaxAgeExclusionsEnabled.
 func googleAdsPMaxAgeExclusionsEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsPMaxAgeExclusionsEnabled) == "true"
+}
+
+// googleAdsFlagOn reports whether env is exactly "true". Read per call. The C15 Performance Max
+// asset flags (#1102) use it, one per extension type.
+func googleAdsFlagOn(env string) bool {
+	return os.Getenv(env) == "true"
 }
 
 // googleAdsPMaxURLExclusionsEnabled reports whether this deployment opted in to URL exclusions
@@ -1254,6 +1283,13 @@ func googleAdsDemandGenOptimizedTargetingEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsDemandGenOptimizedTargetingEnabled) == "true"
 }
 
+// googleAdsDemandGenFrequencyCapEnabled reports whether this deployment also lets frequencyCap
+// through on Demand Gen (C16, #1106). It stacks on googleAdsFrequencyCapEnabled: both must be on.
+// Read per call. See constants.EnvGoogleAdsDemandGenFrequencyCapEnabled.
+func googleAdsDemandGenFrequencyCapEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDemandGenFrequencyCapEnabled) == "true"
+}
+
 // googleAdsDemandGenChannelsEnabled reports whether this deployment opted in to
 // googleAdsConfig.demandGenChannels (G14). Read per call, like the gates above; it keeps an ad
 // group shape no live create has exercised off the shared account until an operator turns it
@@ -1304,6 +1340,20 @@ func googleAdsCombinedAudienceFieldsSet(cfg googleAdsConfig) []string {
 // See constants.EnvGoogleAdsContentSuitabilityEnabled.
 func googleAdsContentSuitabilityEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsContentSuitabilityEnabled) == "true"
+}
+
+// googleAdsIPExclusionsEnabled reports whether this deployment opted in to
+// googleAdsConfig.excludedIpAddresses (C14). Read per call. See
+// constants.EnvGoogleAdsIPExclusionsEnabled.
+func googleAdsIPExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsIPExclusionsEnabled) == "true"
+}
+
+// googleAdsAppCategoryExclusionsEnabled reports whether this deployment opted in to
+// googleAdsConfig.excludedMobileAppCategories (C14). Read per call. See
+// constants.EnvGoogleAdsAppCategoryExclusionsEnabled.
+func googleAdsAppCategoryExclusionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsAppCategoryExclusionsEnabled) == "true"
 }
 
 // googleAdsFrequencyCapConfig is googleAdsConfig.frequencyCap on the wire (G13).
@@ -1572,6 +1622,14 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled("negativeKeywords on Performance Max is",
 			constants.EnvGoogleAdsPMaxNegativeKeywordsEnabled, "negativeKeywords")
 	}
+	// The Display creative options (C13): any video, colour, flexibility or format on any Display
+	// creative, campaign-level or per group, so the refusal never depends on the client's
+	// validation of the values.
+	if set := googleAdsDisplayCreativeOptionsSet(cfg); len(set) > 0 && !googleAdsDisplayCreativeOptionsEnabled() {
+		fields := strings.Join(set, ", ")
+		return nil, googleAdsInputDisabled("youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and formatSetting ("+fields+") are",
+			constants.EnvGoogleAdsDisplayCreativeOptionsEnabled, "them")
+	}
 	// URL exclusions on Performance Max (C11), on the same terms: any non-empty list, on any
 	// channel, so the refusal never depends on the client's own validation of the values.
 	if len(cfg.PerformanceMaxURLExclusions) > 0 && !googleAdsPMaxURLExclusionsEnabled() {
@@ -1645,6 +1703,15 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 	if len(cfg.ExcludedContentLabels) > 0 && !googleAdsContentSuitabilityEnabled() {
 		return nil, googleAdsInputDisabled("excludedContentLabels is",
 			constants.EnvGoogleAdsContentSuitabilityEnabled, "excludedContentLabels")
+	}
+	// The C14 exclusions, on the same terms: any non-empty list, on any channel.
+	if len(cfg.ExcludedIPAddresses) > 0 && !googleAdsIPExclusionsEnabled() {
+		return nil, googleAdsInputDisabled("excludedIpAddresses is",
+			constants.EnvGoogleAdsIPExclusionsEnabled, "excludedIpAddresses")
+	}
+	if len(cfg.ExcludedMobileAppCategories) > 0 && !googleAdsAppCategoryExclusionsEnabled() {
+		return nil, googleAdsInputDisabled("excludedMobileAppCategories is",
+			constants.EnvGoogleAdsAppCategoryExclusionsEnabled, "excludedMobileAppCategories")
 	}
 	// The Demand Gen channel controls (G14), on the same terms: any demandGenChannels list at
 	// all, `[]` included and on any channel, so the refusal never depends on the client's
@@ -1753,6 +1820,9 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		// The client refuses manual CPC and a bid on Display unless this is on (C9).
 		DisplayManualCPC:  googleAdsDisplayManualCPCEnabled(),
 		ConversionActions: cfg.ConversionActions,
+		// The client refuses viewable CPM and a CPM bid unless this is on (C27 part 2).
+		DisplayViewableCPM: googleAdsDisplayViewableCPMEnabled(),
+		CPMBid:             cfg.CPMBid,
 		// The client refuses target impression share unless this is on (C27).
 		TargetImpressionShare:   googleAdsTargetImpressionShareEnabled(),
 		ImpressionShareLocation: cfg.ImpressionShareLocation,
@@ -1776,28 +1846,38 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DeviceBidModifiers: deviceBidModifiers,
 		ExcludedAgeRanges:  cfg.ExcludedAgeRanges,
 		// The client refuses age exclusions on Performance Max unless this is on (C10).
-		PMaxAgeExclusions:        googleAdsPMaxAgeExclusionsEnabled(),
-		ExcludedGenders:          cfg.ExcludedGenders,
-		ExcludedContentLabels:    cfg.ExcludedContentLabels,
-		ExcludedIncomeRanges:     cfg.ExcludedIncomeRanges,
-		ExcludedParentalStatuses: cfg.ExcludedParentalStatuses,
-		ObservedDemographics:     cfg.ObservedDemographics,
-		Sitelinks:                googleAdsSitelinks(cfg.Sitelinks),
-		Callouts:                 cfg.Callouts,
-		StructuredSnippets:       googleAdsStructuredSnippets(cfg.StructuredSnippets),
-		CallExtensions:           googleAdsCallExtensions(cfg.CallExtensions),
-		Promotions:               googleAdsPromotions(cfg.Promotions),
-		Prices:                   googleAdsPrices(cfg.Prices),
-		LeadForms:                googleAdsLeadForms(cfg.LeadForms),
-		AdGroups:                 googleAdsAdGroups(cfg.AdGroups),
-		DemandGenCreative:        googleAdsDemandGenCreative(cfg.DemandGenCreative),
-		DemandGenVideoCreative:   googleAdsDemandGenVideoCreative(cfg.DemandGenVideoCreative),
-		DemandGenAds:             googleAdsDemandGenAds(cfg.DemandGenAds),
-		DemandGenAdGroups:        googleAdsDemandGenAdGroups(cfg.DemandGenAdGroups),
-		PerformanceMaxCreative:   googleAdsPerformanceMaxCreative(cfg.PerformanceMaxCreative),
-		VideoCreative:            googleAdsVideoCreative(cfg.VideoCreative),
-		DisplayCreative:          googleAdsDisplayCreative(cfg.DisplayCreative),
-		DisplayAdGroups:          googleAdsDisplayAdGroups(cfg.DisplayAdGroups),
+		PMaxAgeExclusions: googleAdsPMaxAgeExclusionsEnabled(),
+		// C15 (#1102): each Performance Max extension type behind its own flag; the client
+		// refuses a type whose flag is off, naming it.
+		PMaxCallAssets:      googleAdsFlagOn(constants.EnvGoogleAdsPMaxCallAssetsEnabled),
+		PMaxPromotionAssets: googleAdsFlagOn(constants.EnvGoogleAdsPMaxPromotionAssetsEnabled),
+		PMaxPriceAssets:     googleAdsFlagOn(constants.EnvGoogleAdsPMaxPriceAssetsEnabled),
+		PMaxLeadFormAssets:  googleAdsFlagOn(constants.EnvGoogleAdsPMaxLeadFormAssetsEnabled),
+		// The client refuses frequencyCap on Demand Gen unless this is on (C16, #1106).
+		DemandGenFrequencyCap:       googleAdsDemandGenFrequencyCapEnabled(),
+		ExcludedGenders:             cfg.ExcludedGenders,
+		ExcludedContentLabels:       cfg.ExcludedContentLabels,
+		ExcludedIPAddresses:         cfg.ExcludedIPAddresses,
+		ExcludedMobileAppCategories: cfg.ExcludedMobileAppCategories,
+		ExcludedIncomeRanges:        cfg.ExcludedIncomeRanges,
+		ExcludedParentalStatuses:    cfg.ExcludedParentalStatuses,
+		ObservedDemographics:        cfg.ObservedDemographics,
+		Sitelinks:                   googleAdsSitelinks(cfg.Sitelinks),
+		Callouts:                    cfg.Callouts,
+		StructuredSnippets:          googleAdsStructuredSnippets(cfg.StructuredSnippets),
+		CallExtensions:              googleAdsCallExtensions(cfg.CallExtensions),
+		Promotions:                  googleAdsPromotions(cfg.Promotions),
+		Prices:                      googleAdsPrices(cfg.Prices),
+		LeadForms:                   googleAdsLeadForms(cfg.LeadForms),
+		AdGroups:                    googleAdsAdGroups(cfg.AdGroups),
+		DemandGenCreative:           googleAdsDemandGenCreative(cfg.DemandGenCreative),
+		DemandGenVideoCreative:      googleAdsDemandGenVideoCreative(cfg.DemandGenVideoCreative),
+		DemandGenAds:                googleAdsDemandGenAds(cfg.DemandGenAds),
+		DemandGenAdGroups:           googleAdsDemandGenAdGroups(cfg.DemandGenAdGroups),
+		PerformanceMaxCreative:      googleAdsPerformanceMaxCreative(cfg.PerformanceMaxCreative),
+		VideoCreative:               googleAdsVideoCreative(cfg.VideoCreative),
+		DisplayCreative:             googleAdsDisplayCreative(cfg.DisplayCreative),
+		DisplayAdGroups:             googleAdsDisplayAdGroups(cfg.DisplayAdGroups),
 		// Mapped verbatim; the channel fence, blank and length refusals are the client's
 		// preflight's (displaySingleGroupName).
 		DisplayAdGroupName:  cfg.DisplayAdGroupName,
@@ -2637,6 +2717,43 @@ type googleAdsDisplayCreativeConfig struct {
 	// is optional and Google supplies its own button text when it is omitted.
 	BusinessName     string `json:"businessName"`
 	CallToActionText string `json:"callToActionText"`
+	// The C13 options (#1096): youtubeVideoIds (bare ids, at most 5), mainColor and
+	// accentColor (#RRGGBB, both or neither), allowFlexibleColor (false only with both colours)
+	// and formatSetting (ALL_FORMATS, NON_NATIVE or NATIVE). Any of them is refused unless
+	// GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED is "true" (googleAdsDisplayCreativeOptionsSet);
+	// the value refusals are the client's (googleads.validateDisplayCreativeOptions).
+	YouTubeVideoIDs    []string `json:"youtubeVideoIds"`
+	MainColor          string   `json:"mainColor"`
+	AccentColor        string   `json:"accentColor"`
+	AllowFlexibleColor *bool    `json:"allowFlexibleColor"`
+	FormatSetting      string   `json:"formatSetting"`
+}
+
+// optionsSet reports whether c names any C13 option. A nil creative names none.
+func (c *googleAdsDisplayCreativeConfig) optionsSet() bool {
+	return c != nil && (len(c.YouTubeVideoIDs) > 0 || c.MainColor != "" || c.AccentColor != "" ||
+		c.AllowFlexibleColor != nil || c.FormatSetting != "")
+}
+
+// googleAdsDisplayCreativeOptionsSet names, in config order, the Display creatives that set a
+// C13 option: displayCreative, then each displayAdGroups entry by 1-based position.
+func googleAdsDisplayCreativeOptionsSet(cfg googleAdsConfig) []string {
+	var set []string
+	if cfg.DisplayCreative.optionsSet() {
+		set = append(set, "displayCreative")
+	}
+	for i := range cfg.DisplayAdGroups {
+		if cfg.DisplayAdGroups[i].Creative.optionsSet() {
+			set = append(set, fmt.Sprintf("displayAdGroups entry %d creative", i+1))
+		}
+	}
+	return set
+}
+
+// googleAdsDisplayCreativeOptionsEnabled reports whether this deployment opted in to the C13
+// Display creative options. Read per call. See constants.EnvGoogleAdsDisplayCreativeOptionsEnabled.
+func googleAdsDisplayCreativeOptionsEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDisplayCreativeOptionsEnabled) == "true"
 }
 
 // googleAdsDisplayCreative maps the display-ad config to the client input, validating
@@ -2656,6 +2773,11 @@ func googleAdsDisplayCreative(in *googleAdsDisplayCreativeConfig) googleads.Disp
 		Descriptions:          in.Descriptions,
 		BusinessName:          in.BusinessName,
 		CallToActionText:      in.CallToActionText,
+		YouTubeVideoIDs:       in.YouTubeVideoIDs,
+		MainColor:             in.MainColor,
+		AccentColor:           in.AccentColor,
+		AllowFlexibleColor:    in.AllowFlexibleColor,
+		FormatSetting:         in.FormatSetting,
 	}
 }
 
@@ -2682,6 +2804,9 @@ type googleAdsDisplayAdGroupConfig struct {
 	// CPCBid is this group's manual CPC bid (C9), overriding googleAdsConfig.cpcBid; only under
 	// "manual-cpc" with GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED on. See googleads.DisplayAdGroup.
 	CPCBid float64 `json:"cpcBid"`
+	// CPMBid is this group's viewable CPM bid (C27 part 2), overriding googleAdsConfig.cpmBid;
+	// only under "manual-cpm" with GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED on.
+	CPMBid float64 `json:"cpmBid"`
 }
 
 // googleAdsDisplayDemographicsConfig is googleAdsConfig.displayDemographics on the wire (#499).
@@ -2723,6 +2848,7 @@ func googleAdsDisplayAdGroups(in []googleAdsDisplayAdGroupConfig) []googleads.Di
 			CombinedAudiences:        g.CombinedAudiences,
 			ExcludedAudienceSegments: g.ExcludedAudienceSegments,
 			CPCBid:                   g.CPCBid,
+			CPMBid:                   g.CPMBid,
 		}
 	}
 	return out
@@ -3879,15 +4005,18 @@ func (d *GoogleAdsDispatcher) ToggleStatus(ctx context.Context, projectID string
 		return fmt.Errorf("toggle google ads campaign status: campaign %s was created under customer %s but the project's current connection resolves to customer %s: %w",
 			campaign.PlatformCampaignID, created, client.CustomerID(), domain.ErrCampaignAccountMismatch)
 	}
-	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021) survive a campaign
-	// resume, as LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad to prove it is
-	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The record is
-	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED says. A PAUSE cascades to every ad as always.
+	// Deliberate per-ad pauses made through toggle-google-ad-status (#1021), and per-ad-group
+	// pauses made through toggle-google-ad-group-status (#1111), survive a campaign resume, as
+	// LinkedIn's, Reddit's and Meta's do: ACTIVATE reads each held ad and ad group to prove it is
+	// not ENABLED (fail closed) and leaves it PAUSED while the rest are enabled. The records are
+	// honoured whatever GOOGLE_ADS_AD_STATUS_ENABLED and GOOGLE_ADS_AD_GROUP_STATUS_ENABLED say. A
+	// PAUSE cascades to every ad group and ad as always.
 	if gaStatus == googleads.StatusEnabled {
-		if held := googleAdsHeldAds(campaign); len(held) > 0 && len(targets) > 0 {
-			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads paused",
-				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held))
-			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held)
+		held, heldGroups := googleAdsHeldAds(campaign), googleAdsHeldAdGroups(campaign)
+		if (len(held) > 0 || len(heldGroups) > 0) && len(targets) > 0 {
+			slog.InfoContext(ctx, "google ads campaign activate leaves its deliberately paused ads and ad groups paused",
+				"project_id", projectID, "platform_campaign_id", campaign.PlatformCampaignID, "held_ads", len(held), "held_ad_groups", len(heldGroups))
+			kept, hErr := googleAdsHoldTargets(ctx, client, campaign, targets, held, heldGroups)
 			if hErr != nil {
 				return hErr
 			}

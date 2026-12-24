@@ -533,6 +533,9 @@ type campaignCriterionCreate struct {
 	ContentLabel *contentLabelInfo `json:"contentLabel,omitempty"`
 	// Webpage is a Performance Max URL exclusion (C11, #1085), always sent with Negative.
 	Webpage *webpageInfo `json:"webpage,omitempty"`
+	// IPBlock and MobileAppCategory are the C14 exclusions (#1100), always sent with Negative.
+	IPBlock           *ipBlockInfo           `json:"ipBlock,omitempty"`
+	MobileAppCategory *mobileAppCategoryInfo `json:"mobileAppCategory,omitempty"`
 }
 
 // adGroupCriterionLocationCreate is the create payload for

@@ -1275,7 +1275,7 @@ func BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBu
 		}
 		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsUpdateCampaignBudgetBody), &body)
 		if err != nil {
-			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"budget\": 2500,\n      \"budget_type\": \"daily\"\n   }'")
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"ad_set_id\": \"120210000000000888\",\n      \"budget\": 2500,\n      \"budget_type\": \"daily\"\n   }'")
 		}
 		if body.Budget < 1e-06 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.budget", body.Budget, 1e-06, true))
@@ -1285,6 +1285,12 @@ func BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBu
 		}
 		if !(body.BudgetType == "daily" || body.BudgetType == "lifetime") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", body.BudgetType, []any{"daily", "lifetime"}))
+		}
+		if body.AdSetID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+			if utf8.RuneCountInString(*body.AdSetID) > 32 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+			}
 		}
 		if err != nil {
 			return nil, err
@@ -1341,6 +1347,7 @@ func BuildUpdateCampaignBudgetPayload(lfxV2CampaignServiceBriefsUpdateCampaignBu
 	v := &lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload{
 		Budget:     body.Budget,
 		BudgetType: body.BudgetType,
+		AdSetID:    body.AdSetID,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -2321,6 +2328,98 @@ func BuildListMetaAdsPayload(lfxV2CampaignServiceBriefsListMetaAdsProjectID *str
 	return v, nil
 }
 
+// BuildGetMetaAdPreviewPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-meta-ad-preview endpoint from CLI flags.
+func BuildGetMetaAdPreviewPayload(lfxV2CampaignServiceBriefsGetMetaAdPreviewProjectID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewBriefID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewCampaignID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewAdSetID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewAdID *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewFormat *string, lfxV2CampaignServiceBriefsGetMetaAdPreviewBearerToken *string) (*lfxv2campaignservicebriefs.GetMetaAdPreviewPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adSetID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewAdSetID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-set-id")
+		}
+		adSetID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewAdSetID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_set_id", adSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(adSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_set_id", adSetID, utf8.RuneCountInString(adSetID), 32, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adID string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewAdID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-id")
+		}
+		adID = *lfxV2CampaignServiceBriefsGetMetaAdPreviewAdID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_id", adID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(adID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_id", adID, utf8.RuneCountInString(adID), 32, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var format string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewFormat == nil {
+			return nil, fmt.Errorf("missing required flag --format")
+		}
+		format = *lfxV2CampaignServiceBriefsGetMetaAdPreviewFormat
+		if !(format == "facebook_feed" || format == "facebook_feed_desktop" || format == "facebook_stories" || format == "facebook_reels" || format == "instagram_feed" || format == "instagram_stories" || format == "instagram_reels") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("format", format, []any{"facebook_feed", "facebook_feed_desktop", "facebook_stories", "facebook_reels", "instagram_feed", "instagram_stories", "instagram_reels"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetMetaAdPreviewBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetMetaAdPreviewBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetMetaAdPreviewPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdSetID = adSetID
+	v.AdID = adID
+	v.Format = format
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildToggleMetaAdSetStatusPayload builds the payload for the
 // lfx-v2-campaign-service-briefs toggle-meta-ad-set-status endpoint from CLI
 // flags.
@@ -2507,6 +2606,124 @@ func BuildToggleMetaAdStatusPayload(lfxV2CampaignServiceBriefsToggleMetaAdStatus
 	v.CampaignID = campaignID
 	v.AdSetID = adSetID
 	v.AdID = adID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
+// BuildAddMetaAdPayload builds the payload for the
+// lfx-v2-campaign-service-briefs add-meta-ad endpoint from CLI flags.
+func BuildAddMetaAdPayload(lfxV2CampaignServiceBriefsAddMetaAdBody *string, lfxV2CampaignServiceBriefsAddMetaAdProjectID *string, lfxV2CampaignServiceBriefsAddMetaAdBriefID *string, lfxV2CampaignServiceBriefsAddMetaAdCampaignID *string, lfxV2CampaignServiceBriefsAddMetaAdBearerToken *string, lfxV2CampaignServiceBriefsAddMetaAdIfMatch *string) (*lfxv2campaignservicebriefs.AddMetaAdPayload, error) {
+	var err error
+	var body AddMetaAdRequestBody
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsAddMetaAdBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"activate\": true,\n      \"ad_set_id\": \"120210000000000888\",\n      \"description\": \"4yg\",\n      \"headline\": \"KubeCon + CloudNativeCon Europe\",\n      \"image_asset_id\": \"d32559cc-3afb-4227-85fe-ff3066695ff7\",\n      \"primary_text\": \"Join the cloud native community in Amsterdam.\",\n      \"replaces_ad_id\": \"120210000000000999\",\n      \"video_asset_id\": \"2eef034a-24b1-4c82-9f9f-6e50909811cd\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.PrimaryText) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", body.PrimaryText, utf8.RuneCountInString(body.PrimaryText), 1, true))
+		}
+		if utf8.RuneCountInString(body.PrimaryText) > 125 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.primary_text", body.PrimaryText, utf8.RuneCountInString(body.PrimaryText), 125, false))
+		}
+		if utf8.RuneCountInString(body.Headline) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 1, true))
+		}
+		if utf8.RuneCountInString(body.Headline) > 40 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.headline", body.Headline, utf8.RuneCountInString(body.Headline), 40, false))
+		}
+		if body.Description != nil {
+			if utf8.RuneCountInString(*body.Description) > 30 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.description", *body.Description, utf8.RuneCountInString(*body.Description), 30, false))
+			}
+		}
+		if body.ImageAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.image_asset_id", *body.ImageAssetID, goa.FormatUUID))
+		}
+		if body.VideoAssetID != nil {
+			err = goa.MergeErrors(err, goa.ValidateFormat("body.video_asset_id", *body.VideoAssetID, goa.FormatUUID))
+		}
+		if body.AdSetID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+			if utf8.RuneCountInString(*body.AdSetID) > 32 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+			}
+		}
+		if body.ReplacesAdID != nil {
+			err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_ad_id", *body.ReplacesAdID, "^[1-9][0-9]*$"))
+			if utf8.RuneCountInString(*body.ReplacesAdID) > 32 {
+				err = goa.MergeErrors(err, goa.InvalidLengthError("body.replaces_ad_id", *body.ReplacesAdID, utf8.RuneCountInString(*body.ReplacesAdID), 32, false))
+			}
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsAddMetaAdProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsAddMetaAdBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsAddMetaAdCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsAddMetaAdBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsAddMetaAdIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsAddMetaAdIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.AddMetaAdPayload{
+		PrimaryText:  body.PrimaryText,
+		Headline:     body.Headline,
+		Description:  body.Description,
+		ImageAssetID: body.ImageAssetID,
+		VideoAssetID: body.VideoAssetID,
+		Activate:     body.Activate,
+		AdSetID:      body.AdSetID,
+		ReplacesAdID: body.ReplacesAdID,
+	}
+	{
+		var zero bool
+		if v.Activate == zero {
+			v.Activate = false
+		}
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 	v.IfMatch = ifMatch
 
@@ -4685,6 +4902,95 @@ func BuildToggleGoogleAdStatusPayload(lfxV2CampaignServiceBriefsToggleGoogleAdSt
 	return v, nil
 }
 
+// BuildToggleGoogleAdGroupStatusPayload builds the payload for the
+// lfx-v2-campaign-service-briefs toggle-google-ad-group-status endpoint from
+// CLI flags.
+func BuildToggleGoogleAdGroupStatusPayload(lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBody *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusProjectID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBriefID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusCampaignID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusAdGroupID *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBearerToken *string, lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusIfMatch *string) (*lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload, error) {
+	var err error
+	var body ToggleGoogleAdGroupStatusRequestBody
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"status\": \"ACTIVE\"\n   }'")
+		}
+		if !(body.Status == "ACTIVE" || body.Status == "PAUSED") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", body.Status, []any{"ACTIVE", "PAUSED"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var adGroupID string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusAdGroupID == nil {
+			return nil, fmt.Errorf("missing required flag --ad-group-id")
+		}
+		adGroupID = *lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusAdGroupID
+		err = goa.MergeErrors(err, goa.ValidatePattern("ad_group_id", adGroupID, "^[0-9]+$"))
+		if utf8.RuneCountInString(adGroupID) > 19 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("ad_group_id", adGroupID, utf8.RuneCountInString(adGroupID), 19, false))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusBearerToken
+		}
+	}
+	var ifMatch *string
+	{
+		if lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusIfMatch != nil {
+			ifMatch = lfxV2CampaignServiceBriefsToggleGoogleAdGroupStatusIfMatch
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ToggleGoogleAdGroupStatusPayload{
+		Status: body.Status,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.AdGroupID = adGroupID
+	v.BearerToken = bearerToken
+	v.IfMatch = ifMatch
+
+	return v, nil
+}
+
 // BuildGetGoogleLocationsPayload builds the payload for the
 // lfx-v2-campaign-service-briefs get-google-locations endpoint from CLI flags.
 func BuildGetGoogleLocationsPayload(lfxV2CampaignServiceBriefsGetGoogleLocationsProjectID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBriefID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsCampaignID *string, lfxV2CampaignServiceBriefsGetGoogleLocationsBearerToken *string) (*lfxv2campaignservicebriefs.GetGoogleLocationsPayload, error) {
@@ -5818,6 +6124,129 @@ func BuildGetCampaignPlacementsPayload(lfxV2CampaignServiceBriefsGetCampaignPlac
 	v.BriefID = briefID
 	v.CampaignID = campaignID
 	v.Days = days
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildGetCampaignRecommendationsPayload builds the payload for the
+// lfx-v2-campaign-service-briefs get-campaign-recommendations endpoint from
+// CLI flags.
+func BuildGetCampaignRecommendationsPayload(lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID *string, lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken *string) (*lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload, error) {
+	var err error
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsGetCampaignRecommendationsCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsGetCampaignRecommendationsBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.GetCampaignRecommendationsPayload{}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
+// BuildChangeGoogleRecommendationPayload builds the payload for the
+// lfx-v2-campaign-service-briefs change-google-recommendation endpoint from
+// CLI flags.
+func BuildChangeGoogleRecommendationPayload(lfxV2CampaignServiceBriefsChangeGoogleRecommendationBody *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationProjectID *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationBriefID *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationCampaignID *string, lfxV2CampaignServiceBriefsChangeGoogleRecommendationBearerToken *string) (*lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload, error) {
+	var err error
+	var body ChangeGoogleRecommendationRequestBody
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationBody == nil {
+			return nil, fmt.Errorf("missing required flag --body")
+		}
+		err = json.Unmarshal([]byte(*lfxV2CampaignServiceBriefsChangeGoogleRecommendationBody), &body)
+		if err != nil {
+			return nil, fmt.Errorf("invalid JSON for body, \nerror: %s, \nexample of valid JSON:\n%s", err, "'{\n      \"action\": \"dismiss\",\n      \"recommendation_resource_name\": \"customers/1234567890/recommendations/0123456789\"\n   }'")
+		}
+		if utf8.RuneCountInString(body.RecommendationResourceName) < 1 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", body.RecommendationResourceName, utf8.RuneCountInString(body.RecommendationResourceName), 1, true))
+		}
+		if utf8.RuneCountInString(body.RecommendationResourceName) > 512 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.recommendation_resource_name", body.RecommendationResourceName, utf8.RuneCountInString(body.RecommendationResourceName), 512, false))
+		}
+		if !(body.Action == "apply" || body.Action == "dismiss") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.action", body.Action, []any{"apply", "dismiss"}))
+		}
+		if err != nil {
+			return nil, err
+		}
+	}
+	var projectID string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceBriefsChangeGoogleRecommendationProjectID
+	}
+	var briefID string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationBriefID == nil {
+			return nil, fmt.Errorf("missing required flag --brief-id")
+		}
+		briefID = *lfxV2CampaignServiceBriefsChangeGoogleRecommendationBriefID
+		err = goa.MergeErrors(err, goa.ValidateFormat("brief_id", briefID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var campaignID string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationCampaignID == nil {
+			return nil, fmt.Errorf("missing required flag --campaign-id")
+		}
+		campaignID = *lfxV2CampaignServiceBriefsChangeGoogleRecommendationCampaignID
+		err = goa.MergeErrors(err, goa.ValidateFormat("campaign_id", campaignID, goa.FormatUUID))
+		if err != nil {
+			return nil, err
+		}
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceBriefsChangeGoogleRecommendationBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceBriefsChangeGoogleRecommendationBearerToken
+		}
+	}
+	v := &lfxv2campaignservicebriefs.ChangeGoogleRecommendationPayload{
+		RecommendationResourceName: body.RecommendationResourceName,
+		Action:                     body.Action,
+	}
+	v.ProjectID = projectID
+	v.BriefID = briefID
+	v.CampaignID = campaignID
 	v.BearerToken = bearerToken
 
 	return v, nil

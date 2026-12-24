@@ -11405,6 +11405,604 @@ func DecodeListMetaPixelsResponse(decoder func(*http.Response) goahttp.Decoder, 
 	}
 }
 
+// BuildListMetaInstagramAccountsRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-connections"
+// service "list-meta-instagram-accounts" endpoint
+func (c *Client) BuildListMetaInstagramAccountsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", "*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListMetaInstagramAccountsLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListMetaInstagramAccountsRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-connections list-meta-instagram-accounts
+// server.
+func EncodeListMetaInstagramAccountsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", "*lfxv2campaignserviceconnections.ListMetaInstagramAccountsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListMetaInstagramAccountsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// list-meta-instagram-accounts endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeListMetaInstagramAccountsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListMetaInstagramAccountsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListMetaInstagramAccountsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			res := NewListMetaInstagramAccountsMetaInstagramAccountsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListMetaInstagramAccountsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListMetaInstagramAccountsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListMetaInstagramAccountsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListMetaInstagramAccountsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListMetaInstagramAccountsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListMetaInstagramAccountsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			err = ValidateListMetaInstagramAccountsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, NewListMetaInstagramAccountsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildListMetaCustomConversionsRequest instantiates a HTTP request object
+// with method and path set to call the "lfx-v2-campaign-service-connections"
+// service "list-meta-custom-conversions" endpoint
+func (c *Client) BuildListMetaCustomConversionsRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", "*lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListMetaCustomConversionsLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListMetaCustomConversionsRequest returns an encoder for requests sent
+// to the lfx-v2-campaign-service-connections list-meta-custom-conversions
+// server.
+func EncodeListMetaCustomConversionsRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", "*lfxv2campaignserviceconnections.ListMetaCustomConversionsPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListMetaCustomConversionsResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// list-meta-custom-conversions endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeListMetaCustomConversionsResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListMetaCustomConversionsResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListMetaCustomConversionsResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			err = ValidateListMetaCustomConversionsResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			res := NewListMetaCustomConversionsMetaCustomConversionsOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListMetaCustomConversionsBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			err = ValidateListMetaCustomConversionsBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			return nil, NewListMetaCustomConversionsBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListMetaCustomConversionsServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			err = ValidateListMetaCustomConversionsServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			return nil, NewListMetaCustomConversionsServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListMetaCustomConversionsInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			err = ValidateListMetaCustomConversionsInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			return nil, NewListMetaCustomConversionsInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListMetaCustomConversionsNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			err = ValidateListMetaCustomConversionsNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			return nil, NewListMetaCustomConversionsNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListMetaCustomConversionsPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			err = ValidateListMetaCustomConversionsPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			return nil, NewListMetaCustomConversionsPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListMetaCustomConversionsUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			err = ValidateListMetaCustomConversionsUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			return nil, NewListMetaCustomConversionsUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildListMetaPagesRequest instantiates a HTTP request object with method and
+// path set to call the "lfx-v2-campaign-service-connections" service
+// "list-meta-pages" endpoint
+func (c *Client) BuildListMetaPagesRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaPagesPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-pages", "*lfxv2campaignserviceconnections.ListMetaPagesPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: ListMetaPagesLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("GET", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "list-meta-pages", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeListMetaPagesRequest returns an encoder for requests sent to the
+// lfx-v2-campaign-service-connections list-meta-pages server.
+func EncodeListMetaPagesRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.ListMetaPagesPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "list-meta-pages", "*lfxv2campaignserviceconnections.ListMetaPagesPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		return nil
+	}
+}
+
+// DecodeListMetaPagesResponse returns a decoder for responses returned by the
+// lfx-v2-campaign-service-connections list-meta-pages endpoint. restoreBody
+// controls whether the response body should be restored after having been read.
+// DecodeListMetaPagesResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeListMetaPagesResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body ListMetaPagesResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			err = ValidateListMetaPagesResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			res := NewListMetaPagesMetaPagesOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body ListMetaPagesBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			err = ValidateListMetaPagesBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			return nil, NewListMetaPagesBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body ListMetaPagesServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			err = ValidateListMetaPagesServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			return nil, NewListMetaPagesServiceUnavailable(&body)
+		case http.StatusInternalServerError:
+			var (
+				body ListMetaPagesInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			err = ValidateListMetaPagesInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			return nil, NewListMetaPagesInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body ListMetaPagesNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			err = ValidateListMetaPagesNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			return nil, NewListMetaPagesNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body ListMetaPagesPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			err = ValidateListMetaPagesPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			return nil, NewListMetaPagesPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body ListMetaPagesUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			err = ValidateListMetaPagesUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			return nil, NewListMetaPagesUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "list-meta-pages", resp.StatusCode, string(body))
+		}
+	}
+}
+
 // BuildGetMetaAccountSpendingLimitRequest instantiates a HTTP request object
 // with method and path set to call the "lfx-v2-campaign-service-connections"
 // service "get-meta-account-spending-limit" endpoint
@@ -15334,6 +15932,442 @@ func DecodeForecastLinkedinAdsAudienceResponse(decoder func(*http.Response) goah
 				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
 			}
 			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildEstimateMetaAdsAudienceRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-connections"
+// service "estimate-meta-ads-audience" endpoint
+func (c *Client) BuildEstimateMetaAdsAudienceRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.EstimateMetaAdsAudiencePayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", "*lfxv2campaignserviceconnections.EstimateMetaAdsAudiencePayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: EstimateMetaAdsAudienceLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeEstimateMetaAdsAudienceRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-connections estimate-meta-ads-audience server.
+func EncodeEstimateMetaAdsAudienceRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.EstimateMetaAdsAudiencePayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", "*lfxv2campaignserviceconnections.EstimateMetaAdsAudiencePayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewEstimateMetaAdsAudienceRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+		}
+		return nil
+	}
+}
+
+// DecodeEstimateMetaAdsAudienceResponse returns a decoder for responses
+// returned by the lfx-v2-campaign-service-connections
+// estimate-meta-ads-audience endpoint. restoreBody controls whether the
+// response body should be restored after having been read.
+// DecodeEstimateMetaAdsAudienceResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignserviceconnections.ForbiddenError): http.StatusForbidden
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeEstimateMetaAdsAudienceResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusOK:
+			var (
+				body EstimateMetaAdsAudienceResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudienceResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			res := NewEstimateMetaAdsAudienceMetaAdsAudienceEstimateOK(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body EstimateMetaAdsAudienceBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudienceBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, NewEstimateMetaAdsAudienceBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body EstimateMetaAdsAudienceServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudienceServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, NewEstimateMetaAdsAudienceServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body EstimateMetaAdsAudienceForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudienceForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, NewEstimateMetaAdsAudienceForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body EstimateMetaAdsAudienceInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudienceInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, NewEstimateMetaAdsAudienceInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body EstimateMetaAdsAudienceNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudienceNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, NewEstimateMetaAdsAudienceNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body EstimateMetaAdsAudiencePayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudiencePayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, NewEstimateMetaAdsAudiencePayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body EstimateMetaAdsAudienceUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			err = ValidateEstimateMetaAdsAudienceUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, NewEstimateMetaAdsAudienceUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", resp.StatusCode, string(body))
+		}
+	}
+}
+
+// BuildCreateMetaAdsLeadFormRequest instantiates a HTTP request object with
+// method and path set to call the "lfx-v2-campaign-service-connections"
+// service "create-meta-ads-lead-form" endpoint
+func (c *Client) BuildCreateMetaAdsLeadFormRequest(ctx context.Context, v any) (*http.Request, error) {
+	var (
+		projectID string
+	)
+	{
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload)
+		if !ok {
+			return nil, goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", "*lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload", v)
+		}
+		projectID = p.ProjectID
+	}
+	u := &url.URL{Scheme: c.scheme, Host: c.host, Path: CreateMetaAdsLeadFormLfxV2CampaignServiceConnectionsPath(projectID)}
+	req, err := http.NewRequest("POST", u.String(), nil)
+	if err != nil {
+		return nil, goahttp.ErrInvalidURL("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", u.String(), err)
+	}
+	if ctx != nil {
+		req = req.WithContext(ctx)
+	}
+
+	return req, nil
+}
+
+// EncodeCreateMetaAdsLeadFormRequest returns an encoder for requests sent to
+// the lfx-v2-campaign-service-connections create-meta-ads-lead-form server.
+func EncodeCreateMetaAdsLeadFormRequest(encoder func(*http.Request) goahttp.Encoder) func(*http.Request, any) error {
+	return func(req *http.Request, v any) error {
+		p, ok := v.(*lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload)
+		if !ok {
+			return goahttp.ErrInvalidType("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", "*lfxv2campaignserviceconnections.CreateMetaAdsLeadFormPayload", v)
+		}
+		if p.BearerToken != nil {
+			head := *p.BearerToken
+			if !strings.Contains(head, " ") {
+				req.Header.Set("Authorization", "Bearer "+head)
+			} else {
+				req.Header.Set("Authorization", head)
+			}
+		}
+		body := NewCreateMetaAdsLeadFormRequestBody(p)
+		if err := encoder(req).Encode(&body); err != nil {
+			return goahttp.ErrEncodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+		}
+		return nil
+	}
+}
+
+// DecodeCreateMetaAdsLeadFormResponse returns a decoder for responses returned
+// by the lfx-v2-campaign-service-connections create-meta-ads-lead-form
+// endpoint. restoreBody controls whether the response body should be restored
+// after having been read.
+// DecodeCreateMetaAdsLeadFormResponse may return the following errors:
+//   - "BadRequest" (type *lfxv2campaignserviceconnections.BadRequestError): http.StatusBadRequest
+//   - "ServiceUnavailable" (type *lfxv2campaignserviceconnections.ConnServiceUnavailableError): http.StatusServiceUnavailable
+//   - "Forbidden" (type *lfxv2campaignserviceconnections.ForbiddenError): http.StatusForbidden
+//   - "InternalServerError" (type *lfxv2campaignserviceconnections.InternalServerError): http.StatusInternalServerError
+//   - "NotFound" (type *lfxv2campaignserviceconnections.NotFoundError): http.StatusNotFound
+//   - "PayloadTooLarge" (type *lfxv2campaignserviceconnections.PayloadTooLargeError): http.StatusRequestEntityTooLarge
+//   - "Unauthorized" (type *lfxv2campaignserviceconnections.UnauthorizedError): http.StatusUnauthorized
+//   - error: internal error
+func DecodeCreateMetaAdsLeadFormResponse(decoder func(*http.Response) goahttp.Decoder, restoreBody bool) func(*http.Response) (any, error) {
+	return func(resp *http.Response) (result any, decodeErr error) {
+		responseBody := resp.Body
+		if restoreBody {
+			b, readErr := io.ReadAll(responseBody)
+			closeErr := responseBody.Close()
+			if err := errors.Join(readErr, closeErr); err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			defer func() {
+				resp.Body = io.NopCloser(bytes.NewBuffer(b))
+			}()
+		} else {
+			defer func() {
+				if err := responseBody.Close(); err != nil {
+					decodeErr = errors.Join(decodeErr, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err))
+				}
+			}()
+		}
+		switch resp.StatusCode {
+		case http.StatusCreated:
+			var (
+				body CreateMetaAdsLeadFormResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			res := NewCreateMetaAdsLeadFormMetaAdsLeadFormCreatedCreated(&body)
+			return res, nil
+		case http.StatusBadRequest:
+			var (
+				body CreateMetaAdsLeadFormBadRequestResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormBadRequestResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, NewCreateMetaAdsLeadFormBadRequest(&body)
+		case http.StatusServiceUnavailable:
+			var (
+				body CreateMetaAdsLeadFormServiceUnavailableResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormServiceUnavailableResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, NewCreateMetaAdsLeadFormServiceUnavailable(&body)
+		case http.StatusForbidden:
+			var (
+				body CreateMetaAdsLeadFormForbiddenResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormForbiddenResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, NewCreateMetaAdsLeadFormForbidden(&body)
+		case http.StatusInternalServerError:
+			var (
+				body CreateMetaAdsLeadFormInternalServerErrorResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormInternalServerErrorResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, NewCreateMetaAdsLeadFormInternalServerError(&body)
+		case http.StatusNotFound:
+			var (
+				body CreateMetaAdsLeadFormNotFoundResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormNotFoundResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, NewCreateMetaAdsLeadFormNotFound(&body)
+		case http.StatusRequestEntityTooLarge:
+			var (
+				body CreateMetaAdsLeadFormPayloadTooLargeResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormPayloadTooLargeResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, NewCreateMetaAdsLeadFormPayloadTooLarge(&body)
+		case http.StatusUnauthorized:
+			var (
+				body CreateMetaAdsLeadFormUnauthorizedResponseBody
+				err  error
+			)
+			err = decoder(resp).Decode(&body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			err = ValidateCreateMetaAdsLeadFormUnauthorizedResponseBody(&body)
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			var (
+				wwwAuthenticate string
+			)
+			wwwAuthenticateRaw := resp.Header.Get("Www-Authenticate")
+			if wwwAuthenticateRaw == "" {
+				err = goa.MergeErrors(err, goa.MissingFieldError("www_authenticate", "header"))
+			}
+			wwwAuthenticate = wwwAuthenticateRaw
+			if err != nil {
+				return nil, goahttp.ErrValidationError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, NewCreateMetaAdsLeadFormUnauthorized(&body, wwwAuthenticate)
+		default:
+			body, err := io.ReadAll(resp.Body)
+			if err != nil {
+				return nil, goahttp.ErrDecodingError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
+			}
+			return nil, goahttp.ErrInvalidResponse("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", resp.StatusCode, string(body))
 		}
 	}
 }
@@ -21825,6 +22859,49 @@ func unmarshalMetaPixelResponseBodyToLfxv2campaignserviceconnectionsMetaPixel(v 
 	return res
 }
 
+// unmarshalMetaInstagramAccountResponseBodyToLfxv2campaignserviceconnectionsMetaInstagramAccount
+// builds a value of type *lfxv2campaignserviceconnections.MetaInstagramAccount
+// from a value of type *MetaInstagramAccountResponseBody.
+func unmarshalMetaInstagramAccountResponseBodyToLfxv2campaignserviceconnectionsMetaInstagramAccount(v *MetaInstagramAccountResponseBody) *lfxv2campaignserviceconnections.MetaInstagramAccount {
+	res := &lfxv2campaignserviceconnections.MetaInstagramAccount{
+		ID:       *v.ID,
+		Username: *v.Username,
+	}
+
+	return res
+}
+
+// unmarshalMetaCustomConversionResponseBodyToLfxv2campaignserviceconnectionsMetaCustomConversion
+// builds a value of type *lfxv2campaignserviceconnections.MetaCustomConversion
+// from a value of type *MetaCustomConversionResponseBody.
+func unmarshalMetaCustomConversionResponseBodyToLfxv2campaignserviceconnectionsMetaCustomConversion(v *MetaCustomConversionResponseBody) *lfxv2campaignserviceconnections.MetaCustomConversion {
+	res := &lfxv2campaignserviceconnections.MetaCustomConversion{
+		ID:              *v.ID,
+		Name:            *v.Name,
+		CustomEventType: v.CustomEventType,
+		PixelID:         v.PixelID,
+		LastFiredTime:   v.LastFiredTime,
+		IsArchived:      v.IsArchived,
+		IsUnavailable:   v.IsUnavailable,
+	}
+
+	return res
+}
+
+// unmarshalMetaPageResponseBodyToLfxv2campaignserviceconnectionsMetaPage
+// builds a value of type *lfxv2campaignserviceconnections.MetaPage from a
+// value of type *MetaPageResponseBody.
+func unmarshalMetaPageResponseBodyToLfxv2campaignserviceconnectionsMetaPage(v *MetaPageResponseBody) *lfxv2campaignserviceconnections.MetaPage {
+	res := &lfxv2campaignserviceconnections.MetaPage{
+		ID:          *v.ID,
+		Name:        *v.Name,
+		IsPublished: v.IsPublished,
+		Connected:   *v.Connected,
+	}
+
+	return res
+}
+
 // unmarshalRedditAdsCustomAudienceResponseBodyToLfxv2campaignserviceconnectionsRedditAdsCustomAudience
 // builds a value of type
 // *lfxv2campaignserviceconnections.RedditAdsCustomAudience from a value of
@@ -22266,6 +23343,200 @@ func unmarshalLinkedinAdsMoneyResponseBodyToLfxv2campaignserviceconnectionsLinke
 	res := &lfxv2campaignserviceconnections.LinkedinAdsMoney{
 		Amount:       *v.Amount,
 		CurrencyCode: *v.CurrencyCode,
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormQuestionToMetaAdsLeadFormQuestionRequestBody
+// builds a value of type *MetaAdsLeadFormQuestionRequestBody from a value of
+// type *lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion.
+func marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormQuestionToMetaAdsLeadFormQuestionRequestBody(v *lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion) *MetaAdsLeadFormQuestionRequestBody {
+	res := &MetaAdsLeadFormQuestionRequestBody{
+		PredefinedField: v.PredefinedField,
+		Type:            v.Type,
+		Label:           v.Label,
+	}
+	if v.Options != nil {
+		res.Options = make([]string, len(v.Options))
+		for i, val := range v.Options {
+			res.Options[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormIntroToMetaAdsLeadFormIntroRequestBody
+// builds a value of type *MetaAdsLeadFormIntroRequestBody from a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormIntro.
+func marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormIntroToMetaAdsLeadFormIntroRequestBody(v *lfxv2campaignserviceconnections.MetaAdsLeadFormIntro) *MetaAdsLeadFormIntroRequestBody {
+	res := &MetaAdsLeadFormIntroRequestBody{
+		Title:      v.Title,
+		Style:      v.Style,
+		ButtonText: v.ButtonText,
+	}
+	if v.Content != nil {
+		res.Content = make([]string, len(v.Content))
+		for i, val := range v.Content {
+			res.Content[i] = val
+		}
+	} else {
+		res.Content = []string{}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormDisclaimerToMetaAdsLeadFormDisclaimerRequestBody
+// builds a value of type *MetaAdsLeadFormDisclaimerRequestBody from a value of
+// type *lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer.
+func marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormDisclaimerToMetaAdsLeadFormDisclaimerRequestBody(v *lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer) *MetaAdsLeadFormDisclaimerRequestBody {
+	res := &MetaAdsLeadFormDisclaimerRequestBody{
+		Title: v.Title,
+		Body:  v.Body,
+	}
+	if v.Consents != nil {
+		res.Consents = make([]*MetaAdsLeadFormConsentRequestBody, len(v.Consents))
+		for i, val := range v.Consents {
+			if val == nil {
+				res.Consents[i] = nil
+				continue
+			}
+			res.Consents[i] = marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormConsentToMetaAdsLeadFormConsentRequestBody(val)
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormConsentToMetaAdsLeadFormConsentRequestBody
+// builds a value of type *MetaAdsLeadFormConsentRequestBody from a value of
+// type *lfxv2campaignserviceconnections.MetaAdsLeadFormConsent.
+func marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormConsentToMetaAdsLeadFormConsentRequestBody(v *lfxv2campaignserviceconnections.MetaAdsLeadFormConsent) *MetaAdsLeadFormConsentRequestBody {
+	res := &MetaAdsLeadFormConsentRequestBody{
+		Text:     v.Text,
+		Required: v.Required,
+	}
+	{
+		var zero bool
+		if res.Required == zero {
+			res.Required = false
+		}
+	}
+
+	return res
+}
+
+// marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormThankYouToMetaAdsLeadFormThankYouRequestBody
+// builds a value of type *MetaAdsLeadFormThankYouRequestBody from a value of
+// type *lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou.
+func marshalLfxv2campaignserviceconnectionsMetaAdsLeadFormThankYouToMetaAdsLeadFormThankYouRequestBody(v *lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou) *MetaAdsLeadFormThankYouRequestBody {
+	res := &MetaAdsLeadFormThankYouRequestBody{
+		Title:      v.Title,
+		Message:    v.Message,
+		ButtonType: v.ButtonType,
+		ButtonText: v.ButtonText,
+		WebsiteURL: v.WebsiteURL,
+	}
+
+	return res
+}
+
+// marshalMetaAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormQuestion
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion from a value of
+// type *MetaAdsLeadFormQuestionRequestBody.
+func marshalMetaAdsLeadFormQuestionRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormQuestion(v *MetaAdsLeadFormQuestionRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormQuestion{
+		PredefinedField: v.PredefinedField,
+		Type:            v.Type,
+		Label:           v.Label,
+	}
+	if v.Options != nil {
+		res.Options = make([]string, len(v.Options))
+		for i, val := range v.Options {
+			res.Options[i] = val
+		}
+	}
+
+	return res
+}
+
+// marshalMetaAdsLeadFormIntroRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormIntro
+// builds a value of type *lfxv2campaignserviceconnections.MetaAdsLeadFormIntro
+// from a value of type *MetaAdsLeadFormIntroRequestBody.
+func marshalMetaAdsLeadFormIntroRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormIntro(v *MetaAdsLeadFormIntroRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormIntro {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormIntro{
+		Title:      v.Title,
+		Style:      v.Style,
+		ButtonText: v.ButtonText,
+	}
+	if v.Content != nil {
+		res.Content = make([]string, len(v.Content))
+		for i, val := range v.Content {
+			res.Content[i] = val
+		}
+	} else {
+		res.Content = []string{}
+	}
+
+	return res
+}
+
+// marshalMetaAdsLeadFormDisclaimerRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormDisclaimer
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer from a value of
+// type *MetaAdsLeadFormDisclaimerRequestBody.
+func marshalMetaAdsLeadFormDisclaimerRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormDisclaimer(v *MetaAdsLeadFormDisclaimerRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormDisclaimer{
+		Title: v.Title,
+		Body:  v.Body,
+	}
+	if v.Consents != nil {
+		res.Consents = make([]*lfxv2campaignserviceconnections.MetaAdsLeadFormConsent, len(v.Consents))
+		for i, val := range v.Consents {
+			if val == nil {
+				res.Consents[i] = nil
+				continue
+			}
+			res.Consents[i] = marshalMetaAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormConsent(val)
+		}
+	}
+
+	return res
+}
+
+// marshalMetaAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormConsent
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormConsent from a value of type
+// *MetaAdsLeadFormConsentRequestBody.
+func marshalMetaAdsLeadFormConsentRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormConsent(v *MetaAdsLeadFormConsentRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormConsent {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormConsent{
+		Text:     v.Text,
+		Required: v.Required,
+	}
+	{
+		var zero bool
+		if res.Required == zero {
+			res.Required = false
+		}
+	}
+
+	return res
+}
+
+// marshalMetaAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormThankYou
+// builds a value of type
+// *lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou from a value of
+// type *MetaAdsLeadFormThankYouRequestBody.
+func marshalMetaAdsLeadFormThankYouRequestBodyToLfxv2campaignserviceconnectionsMetaAdsLeadFormThankYou(v *MetaAdsLeadFormThankYouRequestBody) *lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou {
+	res := &lfxv2campaignserviceconnections.MetaAdsLeadFormThankYou{
+		Title:      v.Title,
+		Message:    v.Message,
+		ButtonType: v.ButtonType,
+		ButtonText: v.ButtonText,
+		WebsiteURL: v.WebsiteURL,
 	}
 
 	return res

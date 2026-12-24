@@ -129,11 +129,33 @@ ad's button) and `metaConfig.conversionEvent` (the conversions objective's `cust
 Only exactly `"true"` enables each; off, a create carrying the field is refused with a 400 before
 any job exists. Neither names an account resource, so neither is behind `global_marketing_ops`.
 
+`META_WEBSITE_LEADS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1134), for
+`metaConfig.conversionEvent` on the `leads` objective, which with a `pixelId` makes an `OUTCOME_LEADS`
+campaign optimizing for the event on the website. It is the only flag for the event on `leads`;
+`META_CONVERSION_EVENT_ENABLED` covers only the conversions objective. The `pixelId` of such a create
+needs `global_marketing_ops`.
+
+`META_CUSTOM_CONVERSION_ENABLED` is the same kind of gate, defaulting to `"false"` (#1139), for
+`metaConfig.customConversionId` on the `conversions` and `leads` objectives (the ad set optimizes for
+that custom conversion instead of a pixel's event). It is the only flag the field needs. The field needs
+`global_marketing_ops`. Meta's docs do not confirm the payload, so verify it with one paused create
+before relying on it.
+
 `META_OPTIMIZATION_GOAL_ENABLED` is the same kind of gate, defaulting to `"false"` (#550): it opts
 a cluster in to `metaConfig.optimizationGoal` (`LANDING_PAGE_VIEWS` instead of `LINK_CLICKS` on a
 traffic ad set). Only exactly `"true"` enables it; off, a create carrying the field is refused with
 a 400 before any job exists. It names no account resource, so it is not behind
 `global_marketing_ops`.
+
+`META_MORE_OPTIMIZATION_GOALS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1159): it opts a
+cluster in to the goals that flag does not cover, on traffic, awareness and leads with an Instant Form. Off, a
+create carrying one is refused with a 400 before any job exists. See
+[internal/platform/meta](../code/internal-platform-meta.md).
+
+`META_AD_SETS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1161), for `metaConfig.adSets` (2 to 5 ad
+sets in one campaign, running the same ads). Off, a create carrying the field is refused with a 400 before any job
+exists. An entry's targeting also needs the flags of the fields it uses. Pausing, resuming and reading a campaign made
+this way do not need it. See [internal/platform/meta](../code/internal-platform-meta.md).
 
 `META_FREQUENCY_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
@@ -155,9 +177,17 @@ while it is off. Block list ids name resources of the shared ad account, so they
 `special_ad_categories` and `special_ad_category_country`). It gates create only: a campaign Meta
 lists in a category keeps its targeting rules in `update-campaign-targeting` whatever the flag says.
 
+`META_COST_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#1038), for
+`metaConfig.costCap` (the ad set's `bid_strategy: COST_CAP` and `bid_amount`). Only exactly `"true"`
+enables it; off, a create carrying the field is refused with a 400 before any job exists.
+
 `META_AD_PAUSE_ENABLED` defaults to `"false"` (#550) and opts a cluster in to
 `toggle-meta-ad-status`, the per-ad pause/resume lever; off, that endpoint is a 400. A campaign
 resume honours a per-ad deliberate-pause record whatever the flag says.
+
+`META_AD_ADD_ENABLED` defaults to `"false"` (#1105) and opts a cluster in to `add-meta-ad`, which adds
+one ad to a live Meta campaign's ad set; off, that endpoint is a 400. Its replace also needs
+`META_AD_PAUSE_ENABLED`.
 
 `REDDIT_ENTITY_STATUS_ENABLED` defaults to `"false"` (cs#900) and opts a cluster in to
 `toggle-reddit-ad-group-status` and `toggle-reddit-ad-status`, which pause or resume one recorded
@@ -184,6 +214,9 @@ multi-advertiser ads OPT_OUT; off, creatives send neither and `advantageCreative
 `META_ADVANTAGE_PLACEMENTS_ENABLED` defaults to `"false"` (#1037). On, `metaConfig.advantagePlacements:
 true` sends the ad set without placement fields, so Meta chooses; off, it is a 400.
 
+`META_MORE_PLACEMENTS_ENABLED` defaults to `"false"` (#1145). On, `metaConfig.placements` also takes the
+remaining Facebook and Instagram placements and Threads; off, naming one, `true` or `false`, is a 400.
+
 `META_LEAD_FORMS_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.leadFormId` (an existing Instant Form that makes the `leads` objective an
 `OUTCOME_LEADS` lead ad). The form is read and must be an active form of the connection's Page
@@ -191,6 +224,17 @@ before anything is created. Naming a form requires `global_marketing_ops` (403 w
 when the check cannot be made), because the shared LF Page holds every foundation's forms. The
 same flag gates `GET /projects/{p}/meta-ads/lead-forms`, the form picker read, which is also a
 `global_marketing_ops` read.
+
+`META_LEAD_FORM_MEDIA_ENABLED` is the same kind of gate, defaulting to `"false"` (#1166): it opts a cluster
+in to a video variant, or a carousel of image cards, beside `metaConfig.leadFormId`, and to adding a video to a
+lead form campaign. It adds to `META_LEAD_FORMS_ENABLED` and to `META_VIDEO_ENABLED` or `META_CAROUSEL_ENABLED`.
+Off, such a create is refused with a 400 before any job exists.
+
+`META_LEAD_FORM_CREATE_ENABLED` defaults to `"false"` (#1149) and gates the Meta Instant Form create
+(`POST .../meta-ads/lead-form-creations`), which makes a live form on the connection's Page that can
+never be deleted. Off, it answers 400 before the body is read. Only exactly `"true"` enables it. It
+needs `global_marketing_ops`, checked at the gateway and in the service. Built from Meta's docs and
+never run live.
 
 `META_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#550 gap 9): it opts a
 cluster in to `metaConfig.variants[].videoAssetId` (a stored MP4 run as a Meta video ad). Off, a
@@ -209,6 +253,25 @@ create is refused with a 400 before any job exists. See
 `META_CAROUSEL_CARD_LINKS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1032): it opts a
 cluster in to `metaConfig.variants[].linkUrl`, a carousel card's own link. It adds to
 `META_CAROUSEL_ENABLED`. Off, a create carrying one is refused with a 400 before any job exists.
+
+`META_CAROUSEL_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#1144): it opts a
+cluster in to a `videoAssetId` on a carousel card. It adds to `META_CAROUSEL_ENABLED` and
+`META_VIDEO_ENABLED` (and `META_VIDEO_THUMBNAIL_ENABLED` for a card's own thumbnail). Off, such a create is
+refused with a 400 before any job exists.
+
+`META_BOOST_POST_ENABLED` is the same kind of gate, defaulting to `"false"` (#1136): it opts a cluster
+in to `metaConfig.format: "boost"` with `boostPost`, one ad promoting an existing post of the connection's
+Page. Off, a create carrying either is refused with a 400 before any job exists. See
+[Meta Boost Ads](../architecture/meta-boost-ads.md).
+
+`META_STORY_IMAGE_ENABLED` is the same kind of gate, defaulting to `"false"` (#1167): it opts a cluster in to
+`metaConfig.variants[].storyImageAssetId` and `storyImageUrl`, a second image shown in Stories. Off, a create
+carrying either is refused with a 400 before any job exists. See
+[internal/platform/meta](../code/internal-platform-meta.md).
+
+`META_DYNAMIC_CREATIVE_ENABLED` is the same kind of gate, defaulting to `"false"` (#1154): it opts a cluster
+in to `metaConfig.dynamicCreative`, one ad of several images and texts. Off, a create carrying one is refused
+with a 400 before any job exists. See [internal/platform/meta](../code/internal-platform-meta.md).
 
 `META_AUDIENCE_TARGETING_ENABLED` is the same kind of gate for Meta, defaulting to `"false"`
 (#550): it opts a cluster in to `metaConfig.targeting` (age, gender, custom audiences to include
@@ -231,10 +294,24 @@ no account resource, so it is not behind `global_marketing_ops`.
 `metaConfig.targeting.interests` (detailed targeting interest ids, validated with Meta before
 anything is created), with the same rules as `META_LOCALE_TARGETING_ENABLED`.
 
+`META_NARROW_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#1052), for
+`metaConfig.targeting.narrow` (groups of interests, behaviors and work positions a person must also
+match). Each list in a group also needs the flag of the top-level list of that name.
+
+`META_AUDIENCE_ESTIMATE_ENABLED` defaults to `"false"` (#1128) and gates the Meta audience estimate
+(`POST .../meta-ads/audience-estimate`): the create's checks and validation reads, then one read-only
+`delivery_estimate` call. Off, the endpoint answers 400 before any credential is resolved. Only exactly
+`"true"` enables it, and each targeting option in the request also needs its own create flag.
+
 `META_REGION_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.regions` and `targeting.cities` (Meta geo-location keys added to the country
 targeting, each looked up and its parent country checked before anything is created), with the same
 rules as `META_LOCALE_TARGETING_ENABLED`.
+
+`META_LOCATION_OPTIONS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1039), for
+`metaConfig.targeting.zips` (postal codes added to the targeting), `excludedRegions` and
+`excludedCities` (places left out of it), each looked up before anything is created, and `cityRadius`
+(#1048, the distance around every targeted city).
 
 `META_BEHAVIOR_TARGETING_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.targeting.behaviors` and `targeting.workPositions` (detailed targeting ids, validated
@@ -296,6 +373,11 @@ exactly `"true"` enables it; off, Demand Gen refuses a target ROAS before anythi
 `target-impression-share` on a Search create, sent as `targetImpressionShare`. Not yet probed. Only
 exactly `"true"` enables it; off, the strategy is refused before anything upstream exists.
 
+`GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED` defaults to `"false"` (C27 part 2, #1104) and gates
+`manual-cpm` on a Display create, sent as `manualCpm` with each ad group's `cpmBidMicros`. Not yet
+probed. Only exactly `"true"` enables it; off, the strategy and any `cpmBid` are refused before
+anything upstream exists.
+
 `GOOGLE_ADS_SEARCH_SEGMENTS_ENABLED` defaults to `"false"` (C26, #1091) and gates user interests
 (affinity, in-market) and custom audiences in a Search create's `audienceSegments`. Only exactly
 `"true"` enables it; off, they are refused before anything upstream exists.
@@ -312,10 +394,27 @@ positive placement, topic and keyword criteria on a Display ad group at create. 
 `googleAdsConfig.demandGenOptimizedTargeting` (`optimizedTargetingEnabled` on every Demand Gen ad
 group). Not yet probed. Only exactly `"true"` enables it.
 
+`GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED`, `GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED`,
+`GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED` and `GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED` default to
+`"false"` (C15, #1102). Each lets a Performance Max create link one more extension type as a
+campaign asset. Not yet probed. Only exactly `"true"` enables a type; off, PMax refuses it before
+anything upstream exists.
+
+`GOOGLE_ADS_IP_EXCLUSIONS_ENABLED` and `GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED` default to
+`"false"` (C14, #1100) and gate `googleAdsConfig.excludedIpAddresses` (Search, Display,
+Performance Max) and `excludedMobileAppCategories` (Display), sent as negative campaign criteria.
+Not yet probed. Only exactly `"true"` enables each; off, a create naming the field is refused
+before anything upstream exists.
+
 `GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED` defaults to `"false"` (C10, #1010) and gates
 `googleAdsConfig.excludedAgeRanges` on a Performance Max create, sent as negative age range
 campaign criteria. Not yet probed. Only exactly `"true"` enables it; off, a PMax create naming them
 is refused before anything upstream exists. Gender exclusions stay refused on PMax.
+
+`GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED` defaults to `"false"` (C13, #1096) and gates the
+Display creative's `youtubeVideoIds`, `mainColor`, `accentColor`, `allowFlexibleColor` and
+`formatSetting`. Not yet probed. Only exactly `"true"` enables them; off, a create naming any of
+them is refused before anything upstream exists, synchronously from `PreflightCreate` too.
 
 `GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED` defaults to `"false"` (C11, #1085) and gates
 `googleAdsConfig.performanceMaxUrlExclusions` on a Performance Max create, sent as negative webpage
@@ -456,6 +555,12 @@ The read, `get-google-bid-strategy`, is not gated.
 answers 400 before Google is contacted. The list, `list-google-ads`, is not gated, and a campaign
 resume honours an existing deliberate-pause record whatever the flag says.
 
+`GOOGLE_ADS_AD_GROUP_STATUS_ENABLED` defaults to `"false"` (C17, #1111) and gates
+`toggle-google-ad-group-status`, one `adGroups:mutate` of ONE ad group's status. Not yet probed. Only
+exactly `"true"` enables it (`googleAdGroupStatusEnabled` in
+`internal/service/google_ad_group_status.go`); off, it answers 400 before Google is contacted. A
+campaign resume honours an existing ad group pause record whatever the flag says.
+
 `GOOGLE_ADS_LOCATION_UPDATE_ENABLED` defaults to `"false"` (C18, #1060) and gates
 `update-google-locations`, one `campaignCriteria:mutate` of location removes and creates on a live
 Google Ads campaign. Not yet probed. Only exactly `"true"` enables it, read per call
@@ -486,6 +591,13 @@ PUT answers 400 before Google is contacted. The read, `get-google-ad-schedules`,
 probed. Only exactly `"true"` enables it, read per call (`googleAdsAdTextUpdateEnabled` in
 `internal/dispatch/googleads_ad_text.go`); off, the PUT answers 400 before Google is contacted. The
 read, `get-google-ad-text`, is not gated.
+
+`GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED` defaults to `"false"` (C30 part 2, #1098) and gates
+`change-google-recommendation`, one `recommendations:apply` (KEYWORD only, no bid, also gated by
+`GOOGLE_ADS_KEYWORD_ADD_ENABLED`) or `recommendations:dismiss` on a live Google Ads campaign. Not yet
+probed. Only exactly `"true"` enables it, read per call (`googleAdsRecommendationsApplyEnabled` in
+`internal/dispatch/googleads_recommendation_change.go`); off, the POST answers 400 before Google is
+contacted. The read, `get-campaign-recommendations`, is not gated.
 
 `LINKEDIN_ADS_DELIVERY_OPTIONS_ENABLED` defaults to `"false"` (#667) and is the same kind of gate
 for `linkedInConfig.audienceExpansionEnabled` and `linkedInConfig.offsiteDeliveryEnabled`, the

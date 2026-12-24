@@ -606,13 +606,13 @@ func TestMetaAdSetRecord_RefusesToRunWithoutTheClaim(t *testing.T) {
 	s, repo := adSetService(recordedMetaRow(), model.ProviderMetaAds, &adSetDispatcher{})
 	row := recordedMetaRow()
 	zero := domain.CampaignLockToken{}
-	if _, err := s.settleMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888"), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
+	if _, err := s.settleMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888", true), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
 		t.Fatalf("settle without a claim: %v; want errMetaAdSetClaimLost", err)
 	}
-	if _, err := s.writeMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888"), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
+	if _, err := s.writeMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888", true), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
 		t.Fatalf("write without a claim: %v; want errMetaAdSetClaimLost", err)
 	}
-	if err := s.withdrawMetaAdSetRecord(context.Background(), repo, row, 3, &zero, true, adSetPauseRecord("888"), adSetPauseRecord("")); !errors.Is(err, errMetaAdSetClaimLost) {
+	if err := s.withdrawMetaAdSetRecord(context.Background(), repo, row, 3, &zero, true, adSetPauseRecord("888", true), adSetPauseRecord("888", false)); !errors.Is(err, errMetaAdSetClaimLost) {
 		t.Fatalf("withdraw without a claim: %v; want errMetaAdSetClaimLost", err)
 	}
 	if repo.replaces != 0 || repo.verifies != 0 || held(repo) {
@@ -690,6 +690,8 @@ func TestToggleCampaignStatus_HeldAdSetRefusals(t *testing.T) {
 		"linkedin every creative held":      {fmt.Errorf("verify: %w", domain.ErrLinkedInAllCreativesHeld), 409, "every creative of this campaign is deliberately paused"},
 		"google held ad enabled":            {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdActive), 409, "an ad of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED"},
 		"google every ad held":              {fmt.Errorf("verify: %w", domain.ErrGoogleAllAdsHeld), 409, "every ad of this campaign is deliberately paused"},
+		"google held ad group enabled":      {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdGroupActive), 409, "an ad group of this campaign is recorded as deliberately paused, but Google Ads reports it ENABLED"},
+		"google every ad group held":        {fmt.Errorf("verify: %w", domain.ErrGoogleAllAdGroupsHeld), 409, "every ad group of this campaign is deliberately paused"},
 		"google held ads leave no keywords": {fmt.Errorf("verify: %w", domain.ErrGoogleHeldAdsLeaveNoKeywords), 409, "every ad in this campaign's ad groups with keywords is deliberately paused"},
 		// A LinkedIn campaign archived through archive-linkedin-campaign (cs#1040).
 		"linkedin archived": {fmt.Errorf("toggle: %w", domain.ErrLinkedInArchivedActivate), 409, "does not report it un-archived"},

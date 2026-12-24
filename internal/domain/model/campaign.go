@@ -43,6 +43,8 @@ type BudgetChange struct {
 	// value named "lifetime" at all; each adapter maps its own, where the mapping can be
 	// stated once and tested.
 	Type BudgetType
+	// AdSetID names the ad set whose budget changes (Meta only, #1163); "" is the campaign's only one.
+	AdSetID string
 }
 
 // BidType is the unit a campaign's bid is expressed in.
@@ -64,7 +66,7 @@ type BiddingStrategy string
 // Bidding strategies. Automatic is the default when the dispatch config omits `bidding`.
 const (
 	// BiddingAutomatic lets the platform set every bid (Microsoft MaxClicks, Meta
-	// LOWEST_COST_WITHOUT_CAP, Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK).
+	// LOWEST_COST_WITHOUT_CAP or COST_CAP, Reddit BIDLESS, X AUTO, LinkedIn WEBSITE_VISIT + MAX_CLICK).
 	BiddingAutomatic BiddingStrategy = "automatic"
 	// BiddingManual creates the campaign with a manual max cost-per-click bid, in the exact shape
 	// the bid lever (update-campaign-bid) accepts, so that lever can change it later.
@@ -107,6 +109,8 @@ type TargetingChange struct {
 // non-nil one replaces it, and an EMPTY list clears it. Ages clear by naming Meta's defaults, 18 and
 // 65. The ids are Meta's own.
 type MetaTargetingChange struct {
+	// AdSetID names the ad set to change (#1163); "" is the campaign's only one.
+	AdSetID                 string
 	AgeMin                  *int
 	AgeMax                  *int
 	Genders                 []string
@@ -906,8 +910,8 @@ type CampaignMetrics struct {
 	// `actions` array as {action_type, value} objects, with no scalar campaign-level field, so
 	// collapsing that array into one number requires choosing WHICH action type counts. That
 	// choice is recorded for a campaign this service created with the conversions objective
-	// (meta.CampaignResult.ConversionEvent), and only for such a campaign, while
-	// META_CONVERSIONS_METRICS_ENABLED is "true", is the matching action type's value read. A
+	// or as a website leads campaign (meta.CampaignResult.ConversionEvent or
+	// CustomConversionID), and only for such a campaign, while META_CONVERSIONS_METRICS_ENABLED is "true", is the matching action type's value read. A
 	// row with no matching entry is a measured zero (Meta omits empty action lists). Every other
 	// Meta campaign leaves it nil with ConversionsUnavailable.
 	//

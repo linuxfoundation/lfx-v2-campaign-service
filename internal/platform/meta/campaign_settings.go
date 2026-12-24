@@ -50,6 +50,8 @@ type CampaignSettings struct {
 	Name       *string
 	// Status is the campaign's configured status (ACTIVE, PAUSED, DELETED, ARCHIVED, ...).
 	Status *string
+	// Objective is the campaign's ODAX objective (OUTCOME_TRAFFIC, ...), verbatim.
+	Objective *string
 	// AccountID is the account Meta reports the campaign under, normalised to "act_<digits>".
 	// GET /{id} is NOT account-scoped, so this is the only provenance proof the read carries and
 	// the dispatcher compares it with the row's recorded account.
@@ -105,6 +107,7 @@ type campaignSettingsWire struct {
 	ID        *string `json:"id"`
 	Name      *string `json:"name"`
 	Status    *string `json:"status"`
+	Objective *string `json:"objective"`
 	AccountID *string `json:"account_id"`
 }
 
@@ -190,7 +193,7 @@ func (c *Client) getCampaignSettings(ctx context.Context, campaignID, adSetID st
 	if account == "" {
 		return nil, fmt.Errorf("meta campaign settings read for %s: the campaign was returned without a readable account_id, so which ad account it belongs to cannot be established", campaignID)
 	}
-	out := &CampaignSettings{CampaignID: campaignID, Name: wire.Name, Status: wire.Status, AccountID: account}
+	out := &CampaignSettings{CampaignID: campaignID, Name: wire.Name, Status: wire.Status, Objective: wire.Objective, AccountID: account}
 	if adSetID == "" {
 		return out, nil
 	}

@@ -25,7 +25,6 @@ import (
 	"net/textproto"
 	"net/url"
 	"regexp"
-	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -108,7 +107,8 @@ const (
 	PromotedObjectNone PromotedObjectType = ""
 	// PromotedObjectPageID means the promoted_object carries a page_id.
 	PromotedObjectPageID PromotedObjectType = "page_id"
-	// PromotedObjectPixelID means the promoted_object carries a pixel_id.
+	// PromotedObjectPixelID means the promoted_object carries a pixel_id, or a custom_conversion_id in
+	// its place (#1139).
 	PromotedObjectPixelID PromotedObjectType = "pixel_id"
 )
 
@@ -152,6 +152,10 @@ var objectiveParams = map[string]ObjectiveParams{
 	// OUTCOME_LEADS + LINK_CLICKS is avoided because Meta requires a pixel_id + custom_event_type
 	// for that pairing, which would create the campaign then fail at the ad set, orphaning a paid
 	// resource.
+	//
+	// A caller that names a conversion event and a pixel (#1134) gets a website leads campaign
+	// instead: websiteLeadObjectiveParams (website_leads.go) replaces this entry for that create. The
+	// TS contract has no such mapping. A custom conversion (#1139) does the same, without a pixel.
 	//
 	// A caller that names an existing Instant Form (metaConfig.leadFormId, #550 gap 8)
 	// gets the real lead ad instead: leadFormObjectiveParams (lead_forms.go) replaces
@@ -201,6 +205,8 @@ type Placement struct {
 	// be set beside it (CheckAutomaticPlacements). The dispatcher sets it from
 	// metaConfig.advantagePlacements; it is not a key of metaConfig.placements.
 	Automatic bool `json:"-"`
+	// MorePlacements are the placements of #1145, read from the same metaConfig.placements object.
+	MorePlacements
 }
 
 // defaultPlacements mirrors META_DEFAULT_PLACEMENTS: feed placements on,
@@ -238,6 +244,7 @@ func mergePlacements(over Placement) Placement {
 	if over.MessengerInbox != nil {
 		out.MessengerInbox = over.MessengerInbox
 	}
+	out.MorePlacements = over.MorePlacements // off unless set
 	return out
 }
 
@@ -323,6 +330,9 @@ type Client struct {
 	// fields only so a test can shrink them.
 	videoWaitReserve time.Duration
 	videoAdReserve   time.Duration
+	// imageUploadRetries is how many times a throttled /adimages upload is sent again: retryMax,
+	// or none with WithSingleImageUpload.
+	imageUploadRetries int
 }
 
 // Option customizes a Client.
@@ -434,6 +444,8 @@ func NewClient(creds Credentials, account AccountConfig, opts ...Option) *Client
 		videoReadyWait:    defaultVideoReadyWait,
 		videoWaitReserve:  videoDeadlineReserve,
 		videoAdReserve:    videoAdReserve,
+
+		imageUploadRetries: retryMax,
 	}
 	for _, o := range opts {
 		o(c)
@@ -914,8 +926,8 @@ func (e *APIError) copyEnvelope(g *graphError) {
 	e.ErrorSubcode = g.ErrorSubcode
 	e.blameFields = g.blameFieldSpecs()
 	e.IsTransient = g.IsTransient
-	// Only an envelope the identity check accepted counts as read (see do() and uploadVideo); the
-	// /adimages upload path never sets trusted, and nothing there consults this field.
+	// Only an envelope the identity check accepted counts as read (see do(), uploadVideo and
+	// uploadImageAttempt).
 	e.EnvelopeParsed = g.trusted
 }
 
@@ -937,7 +949,7 @@ type graphError struct {
 	// IsTransient is Graph's own "retrying may succeed" flag. Read only to CLASSIFY a write.
 	IsTransient bool `json:"is_transient"`
 	// trusted records that the raw body this envelope was decoded from passed
-	// identityjson.Check. Set by do(), never decoded.
+	// identityjson.Check. Set by do() and the two uploads, never decoded.
 	trusted bool
 }
 
@@ -2257,7 +2269,9 @@ var regulatedCountries = map[string]bool{"SG": true, "TW": true, "KR": true}
 // Objective / placement / name / UTM builders
 // ---------------------------------------------------------------------------
 
-func buildPromotedObject(objective, pageID, pixelID string) (map[string]any, error) {
+// buildPromotedObject is the promoted_object of the objective's own mapping. customConversionID is
+// normalized (NormalizeCustomConversion); set, it takes the pixel's place, which is then not required.
+func buildPromotedObject(objective, pageID, pixelID, customConversionID string) (map[string]any, error) {
 	params, ok := objectiveParams[objective]
 	if !ok {
 		// Defensive: an unknown objective should never reach here (CreateCampaign
@@ -2269,6 +2283,9 @@ func buildPromotedObject(objective, pageID, pixelID string) (map[string]any, err
 	case PromotedObjectPageID:
 		return map[string]any{"page_id": pageID}, nil
 	case PromotedObjectPixelID:
+		if customConversionID != "" {
+			return customConversionPromotedObject(customConversionID), nil
+		}
 		trimmed := strings.TrimSpace(pixelID)
 		if trimmed == "" {
 			return nil, fmt.Errorf("pixelID must be a non-empty string for %s objective", domain.CallerValue(objective))
@@ -2295,9 +2312,12 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	if over.Automatic {
 		return map[string]any{}, nil
 	}
+	if err := CheckPlacements(over); err != nil {
+		return nil, err
+	}
 	pl := mergePlacements(over)
 
-	var publisherPlatforms, facebookPositions, instagramPositions []string
+	var publisherPlatforms, facebookPositions, instagramPositions, threadsPositions []string
 	// Track membership in a set so addPlatform is O(1) rather than a linear scan
 	// of publisherPlatforms on every call (the slice preserves insertion order).
 	seenPlatforms := make(map[string]struct{})
@@ -2331,6 +2351,20 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	if deref(pl.AudienceNetwork) {
 		addPlatform("audience_network")
 	}
+	for _, m := range pl.list() {
+		if !deref(m.value) {
+			continue
+		}
+		addPlatform(m.platform)
+		switch m.platform {
+		case platformFacebook:
+			facebookPositions = append(facebookPositions, m.position)
+		case platformInstagram:
+			instagramPositions = append(instagramPositions, m.position)
+		case platformThreads:
+			threadsPositions = append(threadsPositions, m.position)
+		}
+	}
 	if deref(pl.MessengerInbox) {
 		// Messenger Inbox was removed as a Meta Ads placement in November 2025, so
 		// "messenger" / "messenger_home" is not valid on Graph API v25.0: it would
@@ -2340,7 +2374,7 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	}
 
 	if len(publisherPlatforms) == 0 {
-		return nil, fmt.Errorf("at least one placement must be enabled (facebookFeed, instagramFeed, stories, reels, or audienceNetwork)")
+		return nil, fmt.Errorf("at least one placement must be enabled (such as FacebookFeed, InstagramFeed, Stories or Reels)")
 	}
 
 	targeting := map[string]any{"publisher_platforms": publisherPlatforms}
@@ -2349,6 +2383,9 @@ func buildPlacementTargeting(over Placement) (map[string]any, error) {
 	}
 	if len(instagramPositions) > 0 {
 		targeting["instagram_positions"] = instagramPositions
+	}
+	if len(threadsPositions) > 0 {
+		targeting["threads_positions"] = threadsPositions
 	}
 	return targeting, nil
 }
@@ -2394,7 +2431,11 @@ func buildCampaignName(in CampaignInput, geoTargets []string) string {
 			targeting += " " + p
 		}
 	}
-	return fmt.Sprintf("Events | %s | %s | %s | %s | Social | %s | %s", event, region, objective, targeting, project, funnel)
+	adFormat := "Social"
+	if IsBoostFormat(in.Format) {
+		adFormat = boostAdFormatSegment
+	}
+	return fmt.Sprintf("Events | %s | %s | %s | %s | %s | %s | %s", event, region, objective, targeting, adFormat, project, funnel)
 }
 
 // nameToken trims and pipe-strips one label token, so it can never add a name segment.
@@ -2800,7 +2841,7 @@ type AdVariant struct {
 	ImageMIME string `json:"-"`
 
 	// VideoAssetID references an MP4 uploaded against this brief (#550 gap 9): the variant
-	// becomes a VIDEO ad (object_story_spec.video_data). A config field like ImageAssetID — the
+	// becomes a VIDEO ad (object_story_spec.video_data), or a video card of a carousel (#1144). A config field like ImageAssetID — the
 	// dispatcher resolves it to VideoBytes/VideoMIME, and only it is snapshotted. A video
 	// variant's ImageAssetID is its thumbnail (#1031), and it takes no ImageURL
 	// (ValidateVideoVariant); without one Meta's auto-generated thumbnail is used.
@@ -2814,6 +2855,14 @@ type AdVariant struct {
 	// absolute https URL. It gets the registration link's UTM parameters. Refused on a variant of
 	// any other format (CheckCardLinks). omitempty keeps the snapshot of a config without it as it was.
 	LinkURL string `json:",omitempty"`
+
+	// StoryImageURL or StoryImageAssetID is a second image, shown in Stories in place of the variant's
+	// own (#1167, CheckStoryImages). They are set and resolved like ImageURL and ImageAssetID. omitempty
+	// keeps the snapshot of a config without them as it was.
+	StoryImageURL     string `json:",omitempty"`
+	StoryImageAssetID string `json:",omitempty"`
+	StoryImageBytes   []byte `json:"-"`
+	StoryImageMIME    string `json:"-"`
 }
 
 // CampaignInput mirrors MetaCampaignCreateRequest.
@@ -2826,7 +2875,9 @@ type CampaignInput struct {
 	// defaults to "traffic". "leads" runs an interim website-traffic campaign
 	// (OUTCOME_TRAFFIC optimizing for LINK_CLICKS to the registration URL); it does
 	// not build an on-Facebook instant lead form; with LeadFormID it attaches an
-	// existing one instead (OUTCOME_LEADS, #550 gap 8).
+	// existing one instead (OUTCOME_LEADS, #550 gap 8), and with ConversionEvent and
+	// PixelID, or with CustomConversionID, it optimizes for that conversion on the website
+	// (OUTCOME_LEADS, #1134, #1139).
 	Objective  string
 	GeoTargets []string
 	// Budget is the budget amount in whole units of the ad ACCOUNT's currency.
@@ -2865,8 +2916,8 @@ type CampaignInput struct {
 	HSToken        string
 	Variants       []AdVariant
 	// BidCap is the manual starting bid (LFXV2-2665), in whole units of the ad ACCOUNT's currency
-	// like Budget. ZERO means AUTOMATIC bidding: the ad set is created exactly as before, with
-	// bid_strategy LOWEST_COST_WITHOUT_CAP and billing_event IMPRESSIONS. A positive value creates
+	// like Budget. ZERO means Meta sets every bid: billing_event IMPRESSIONS, with bid_strategy
+	// LOWEST_COST_WITHOUT_CAP, or COST_CAP when CostCap is set. A positive value creates
 	// the ad set as a LINK-CLICK BID CAP — bid_strategy LOWEST_COST_WITH_BID_CAP, billing_event
 	// LINK_CLICKS, bid_amount in minor units — the one shape the bid lever reads as a max cost per
 	// click (AdSetBid.CPCBidCap; see bid_update.go for the cited reasoning). Only an objective that
@@ -2874,15 +2925,26 @@ type CampaignInput struct {
 	// of the currency's minor units, refused rather than rounded. Both are checked before the first
 	// mutating call.
 	BidCap float64
+	// CostCap (metaConfig.costCap, #1038) creates the ad set with bid_strategy COST_CAP and this
+	// average cost per result, in whole units of the ad ACCOUNT's currency. Nil sends nothing.
+	// Refused before any request by CheckCostCap, and before the first write when it is finer than
+	// the currency's minor unit. A reused ad set keeps its own bidding, as for BidCap.
+	CostCap *float64
 	// CallToAction is the button on every variant's ad (metaConfig.callToAction, #550): one of
 	// NormalizeCallToAction's allow-list, empty meaning DefaultCallToAction (LEARN_MORE, the only
 	// button before #550). Refused before any request when not in the list.
 	CallToAction string
 	// ConversionEvent is the promoted object's custom_event_type for the conversions objective
 	// (metaConfig.conversionEvent, #550): one of NormalizeConversionEvent's allow-list, empty meaning
-	// DefaultConversionEvent (PURCHASE, the only event before #550). Refused before any request on
-	// any other objective or when not in the list.
+	// DefaultConversionEvent (PURCHASE, the only event before #550). On the leads objective it makes
+	// the create a website leads campaign (website_leads.go, #1134), which needs PixelID and refuses
+	// LeadFormID. Refused before any request on any other objective or when not in the list.
 	ConversionEvent string
+	// CustomConversionID is the custom conversion the ad set optimizes for instead of a pixel's event
+	// (metaConfig.customConversionId, #1139), on the conversions and leads objectives. It is sent alone,
+	// so PixelID is then neither required nor allowed. Refused before any request by
+	// NormalizeCustomConversion's rules; empty changes nothing.
+	CustomConversionID string
 	// CreativeEnrollment is the enroll status every creative sends for its Advantage+ creative
 	// features (#831, advantage_creative.go): "" sends nothing, so the ad account's defaults apply
 	// (the payload before #831); OPT_OUT or OPT_IN sets each feature in
@@ -2892,19 +2954,32 @@ type CampaignInput struct {
 	CreativeEnrollment string
 	// Format is the creative format (metaConfig.format, #550 gap 10): "" or "single" keeps one ad
 	// per variant; "carousel" builds ONE ad whose cards are the variants (carousel.go,
-	// ValidateCarousel). Refused before any request when not one of the two.
+	// ValidateCarousel); "boost" builds ONE ad from BoostPost (boost.go). Refused before any request
+	// when not one of the three.
 	Format string
+	// BoostPost is the existing Page post a "boost" promotes (metaConfig.boostPost, #1136), as
+	// <page id>_<post id>. Refused with any other format (CheckBoost), and read before the first write
+	// (checkBoostPost).
+	BoostPost string
+	// DynamicCreative makes ONE ad of several images and texts (metaConfig.dynamicCreative, #1154) in
+	// place of Variants, in an ad set marked is_dynamic_creative. Refused before any request by
+	// NormalizeDynamicCreative's rules; nil changes nothing.
+	DynamicCreative *DynamicCreative
+	// AdSets makes several ad sets that all run the same ads (metaConfig.adSets, #1161), each with its
+	// own name, budget and audience in place of Budget, GeoTargets and Targeting. Refused before any
+	// request by NormalizeAdSets's rules; empty makes the one ad set.
+	AdSets []AdSetInput
 	// Targeting is the optional audience targeting (metaConfig.targeting, #550): age, gender,
 	// custom audiences to include and exclude, and the Advantage+ audience flag. Nil or zero adds
 	// nothing to the ad set's targeting. It is validated (NormalizeAudienceTargeting) before any
 	// request, and every custom audience it names is read and must belong to the connected ad
 	// account before the first mutating call (checkCustomAudiences).
 	Targeting *AudienceTargeting
-	// OptimizationGoal is the ad set's optimization_goal for the traffic objective
-	// (metaConfig.optimizationGoal, #550): LINK_CLICKS or LANDING_PAGE_VIEWS
-	// (NormalizeOptimizationGoal), empty meaning the objective's own goal. Refused before any
-	// request on any other objective, outside the list, or with a manual bid cap (a link-click cap
-	// needs the LINK_CLICKS goal).
+	// OptimizationGoal is the ad set's optimization_goal (metaConfig.optimizationGoal, #550, #1159), one
+	// the objective accepts (NormalizeOptimizationGoal), empty meaning the objective's own goal. Refused
+	// before any request outside that list, beside a cap or an ad it cannot run with
+	// (CheckGoalDelivery, CheckGoalCreatives), or with a manual bid cap (a link-click cap needs the
+	// LINK_CLICKS goal).
 	OptimizationGoal string
 	// AdSchedule runs the ad set only on some days and hours, in the ad account's time zone
 	// (metaConfig.adSchedule, #550 gap 16), sent as adset_schedule with pacing_type day_parting. Nil
@@ -2912,10 +2987,11 @@ type CampaignInput struct {
 	// (NormalizeAdSchedule).
 	AdSchedule *AdSchedule
 	// LeadFormID is an existing Instant Form of the connection's Page (metaConfig.leadFormId, #550
-	// gap 8), created in Ads Manager with the Page's lead terms already accepted; this service never
-	// creates a form or accepts terms. Only with the leads objective: the campaign is then
+	// gap 8), made in Ads Manager or by CreateLeadForm (#1149), with the Page's lead terms already
+	// accepted; CreateCampaign never creates a form, and this service never accepts terms. Only with the leads objective: the campaign is then
 	// OUTCOME_LEADS, the ad set a LEAD_GENERATION ad set with destination ON_AD, and every creative's
-	// button opens the form. Empty keeps leads' interim website-traffic mapping. The id shape is
+	// button opens the form. Empty keeps leads' interim website-traffic mapping, unless
+	// ConversionEvent or CustomConversionID is set. The id shape is
 	// checked before any request (NormalizeLeadForm) and the form is read before the first write
 	// (checkLeadForm).
 	LeadFormID string
@@ -2938,7 +3014,9 @@ type CampaignInput struct {
 	// special_ad_categories and special_ad_category_country. No category sends the empty list, as
 	// before. No countries declares the targeted ones. With a category, targeting Meta does not
 	// allow for it is refused before the first write (CheckSpecialAdCategoryTargeting).
-	SpecialAdCategories        []string
+	SpecialAdCategories []string
+	// SpecialAdCategoryCountries are the countries the category is declared for; empty means the
+	// targeted ones.
 	SpecialAdCategoryCountries []string
 	// BrandSafety is the ad set's brand_safety_content_filter_levels and
 	// excluded_publisher_list_ids (metaConfig.brandSafety, #835), sent in its targeting spec. Nil
@@ -3011,23 +3089,40 @@ type CampaignResult struct {
 	BidApplied bool
 	// ConversionEvent is the promoted object's custom_event_type on the ad set THIS run created
 	// (#550): the conversions objective's event (PURCHASE unless metaConfig.conversionEvent chose
-	// another), "" on any other objective. Like BidApplied it is set only when this run created the
+	// another) or a website leads campaign's (#1134), "" on any other create. Like BidApplied it is set only when this run created the
 	// ad set — a reused ad set keeps whatever event it was created with — so a reader of the
 	// persisted result (the conversions metrics read, gap 6) never filters on an event the live ad
 	// set does not optimize for. Set only on the successful result.
 	ConversionEvent string `json:",omitempty"`
+	// CustomConversionID is the custom conversion the ad set THIS run created optimizes for (#1139), set
+	// by ConversionEvent's rules. ConversionEvent is then empty.
+	CustomConversionID string `json:",omitempty"`
 	// LeadFormID is the Instant Form this run's ads carry (#987), "" without one. Set only when this
 	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
 	// record a later config edit cannot change. Rows created before #987 have none.
 	LeadFormID string `json:",omitempty"`
+	// OptimizationGoal is the goal metaConfig.optimizationGoal chose for the ad set THIS run created
+	// (#1159), "" for the objective's own goal and for a reused ad set. Set on a partial result too, so
+	// AddMetaAd knows which ads the ad set can run from a record a later config edit cannot change.
+	OptimizationGoal string `json:",omitempty"`
 	// VideoIDs names every video this run uploaded to the ad account (#550 gap 9), keyed by the
 	// variant's video asset id (or "variant-N" without one), whether or not its ad was created —
 	// so a video left unused by a failed or not-yet-ready variant is findable. Empty without
 	// video variants.
 	VideoIDs map[string]string `json:",omitempty"`
-	// Format is "carousel" when this run built one carousel ad from the variants (#550 gap 10);
-	// empty for one ad per variant. A carousel's full count is one ad.
+	// Format is "carousel" when this run built one carousel ad from the variants (#550 gap 10), and
+	// "boost" when it promotes an existing post (#1136); empty for one ad per variant. The full count
+	// of either is one ad.
 	Format string `json:",omitempty"`
+	// BoostedPostID is the existing Page post the campaign was made to promote (#1136).
+	BoostedPostID string `json:",omitempty"`
+	// DynamicCreative reports that the ad set was made for a dynamic creative (#1154). Meta takes one ad
+	// in it, which cannot be deleted or archived by itself. Set on a partial result too.
+	DynamicCreative bool `json:",omitempty"`
+	// AdSets is every ad set of a create that asked for several (#1161), in order. AdSetName and AdSetID
+	// are then empty, so a reader of the one ad set refuses the campaign instead of using one of them.
+	// The model package reads this key too (model.MetaRecordedAdSetIDs).
+	AdSets []AdSetResult `json:",omitempty"`
 	// Ads carries one entry per SUCCESSFULLY-created ad (so len(Ads) == AdCount), in
 	// variant order, each with its ad/creative ids and the image_hash attached to its
 	// creative. A per-variant failure contributes a Steps line, not an Ads entry.
@@ -3046,7 +3141,9 @@ type CampaignResult struct {
 // No json tags, matching CampaignResult's fields, so the marshalled keys stay the Go
 // field names on both the write (campaignFromMeta) and read sides.
 type AdResult struct {
-	Variant    int // 1-based, matching the "Variant N" creative name and utm_content=variant-N
+	Variant int // 1-based, matching the "Variant N" creative name and utm_content=variant-N
+	// AdSetID is the ad set the ad is in when the campaign has several (#1161), else empty.
+	AdSetID    string `json:",omitempty"`
 	AdID       string
 	CreativeID string
 	ImageHash  string
@@ -3056,6 +3153,15 @@ type AdResult struct {
 	// CardImageHashes is a carousel ad's per-card image_hash, in card order ("" for an imageUrl
 	// card), #550 gap 10. Empty for a single-format ad, whose hash is ImageHash.
 	CardImageHashes []string `json:",omitempty"`
+	// CardVideoIDs is a carousel ad's per-card video id, in card order ("" for an image card), #1144.
+	// Empty for a carousel without a video card.
+	CardVideoIDs []string `json:",omitempty"`
+	// DynamicImageHashes is a dynamic creative ad's image_hash per image, in order ("" for an imageUrl),
+	// #1154.
+	DynamicImageHashes []string `json:",omitempty"`
+	// StoryImageHash is the image_hash of the ad's separate Stories image (#1167), "" without one or for
+	// a storyImageUrl.
+	StoryImageHash string `json:",omitempty"`
 }
 
 // ---------------------------------------------------------------------------
@@ -3082,7 +3188,9 @@ type AdResult struct {
 func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*CampaignResult, error) {
 	steps := []string{}
 
-	if len(in.Variants) == 0 {
+	// A boost (#1136) promotes an existing post and takes no variants (CheckBoost).
+	boost := IsBoostFormat(in.Format)
+	if len(in.Variants) == 0 && !boost && in.DynamicCreative == nil {
 		return nil, domain.PreflightRefusalf("at least one ad variant is required for Meta campaign creation")
 	}
 	// The creative format (#550 gap 10): a carousel's cards are checked as a whole here, before
@@ -3091,9 +3199,31 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, err
 	}
+	if err := CheckBoost(in); err != nil {
+		return nil, err
+	}
+	// A dynamic creative (#1154) takes the place of the variants.
+	if in.DynamicCreative, err = NormalizeDynamicCreative(in); err != nil {
+		return nil, err
+	}
+	if err := checkDynamicCreativeResolved(in.DynamicCreative, in.EventName); err != nil {
+		return nil, err
+	}
+	// Several ad sets (#1161) take the place of the campaign-level budget and audience.
+	if in.AdSets, err = NormalizeAdSets(in); err != nil {
+		return nil, err
+	}
+	// A variant's separate Stories image (#1167) and the placements it needs.
+	if err := CheckStoryImages(in); err != nil {
+		return nil, err
+	}
+	if err := checkStoryImagesResolved(in.Variants); err != nil {
+		return nil, err
+	}
+	plans := newAdSetPlans(in)
 	carousel := format == FormatCarousel
 	if carousel {
-		if err := CheckCarouselLeadForm(in.LeadFormID); err != nil {
+		if err := CheckCarouselLeadForm(in.LeadFormID, in.Variants); err != nil {
 			return nil, err
 		}
 		if err := ValidateCarousel(in.Variants); err != nil {
@@ -3114,9 +3244,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// input ordering — a surprising mismatch. A partially-specified variant is a
 	// caller error, so fail fast (consistent with every other up-front check here).
 	for i, v := range in.Variants {
-		needsText := !carousel || i == 0
-		if (needsText && strings.TrimSpace(v.PrimaryText) == "") || strings.TrimSpace(v.Headline) == "" {
-			return nil, domain.PreflightRefusalf("variant %d must have non-empty primary text and headline", i+1)
+		if err := checkVariantText(i, v, !carousel || i == 0); err != nil {
+			return nil, err
 		}
 	}
 	validVariants := in.Variants
@@ -3126,36 +3255,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// rejected at (non-fatal) creative creation — after the paid campaign/ad-set
 	// already exist — leaving an orphaned campaign with no ads. Fail fast instead.
 	for i, v := range validVariants {
-		if n := utf8.RuneCountInString(v.PrimaryText); n > maxPrimaryTextChars {
-			return nil, domain.PreflightRefusalf("variant %d primary text is %d characters; Meta allows at most %d", i+1, n, maxPrimaryTextChars)
-		}
-		if n := utf8.RuneCountInString(v.Headline); n > maxHeadlineChars {
-			return nil, domain.PreflightRefusalf("variant %d headline is %d characters; Meta allows at most %d", i+1, n, maxHeadlineChars)
-		}
-		if n := utf8.RuneCountInString(v.Description); n > maxDescriptionChars {
-			return nil, domain.PreflightRefusalf("variant %d description is %d characters; Meta allows at most %d", i+1, n, maxDescriptionChars)
-		}
-		// The ad-creative NAME is composed as "<EventName> - Variant N" and Meta caps
-		// ad-creative names at maxCreativeNameChars. Validate the COMPOSED name up
-		// front too — a long EventName would otherwise pass the copy checks, create
-		// the campaign + ad set, then fail at every creative (orphaning both).
-		creativeName := fmt.Sprintf("%s - Variant %d", strings.TrimSpace(in.EventName), i+1)
-		if n := utf8.RuneCountInString(creativeName); n > maxCreativeNameChars {
-			return nil, domain.PreflightRefusalf("variant %d ad-creative name is %d characters; Meta allows at most %d (shorten the event name)", i+1, n, maxCreativeNameChars)
-		}
-		// The OPTIONAL creative image is validated here, with the rest of the
-		// deterministic per-variant checks, so a malformed URL — or a variant naming
-		// BOTH an image URL and an image asset — fails before any paid resource
-		// exists rather than at the non-fatal per-variant creative create.
-		if err := validateVariantImage(v); err != nil {
-			return nil, domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
-		}
-		// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
-		if err := ValidateVideoVariant(i, v); err != nil {
+		if err := checkVariantLimits(i, v, in.EventName); err != nil {
 			return nil, err
-		}
-		if variantHasVideo(v) && strings.TrimSpace(in.LeadFormID) != "" {
-			return nil, videoVariantInvalid(i, "a video variant cannot be combined with leadFormId; video lead ads are not supported")
 		}
 	}
 
@@ -3167,8 +3268,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 
-	if math.IsNaN(in.Budget) || math.IsInf(in.Budget, 0) || in.Budget <= 0 {
-		return nil, domain.PreflightRefusalf("invalid budget: must be a positive number")
+	for i := range plans {
+		if b := plans[i].budget; math.IsNaN(b) || math.IsInf(b, 0) || b <= 0 {
+			return nil, plans[i].refuse(domain.PreflightRefusalf("invalid budget: must be a positive number"))
+		}
 	}
 	// NOTE: no fixed major-unit budget cap is applied here. A hardcoded ceiling (in
 	// whole currency units) wrongly rejected realistic budgets in low-value
@@ -3244,6 +3347,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if !numericIDRE.MatchString(c.account.PageID) {
 		return nil, domain.PreflightRefusalf("PageID %s is malformed: Meta Page IDs are numeric strings", domain.CallerValue(c.account.PageID))
 	}
+	if err := checkBoostPage(in.BoostPost, c.account.PageID); err != nil {
+		return nil, err
+	}
 
 	// Project is required: the campaign name's Project segment must be the caller-
 	// supplied canonical LFX project slug (docs/api-catalog.md). Reject an empty or
@@ -3293,6 +3399,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := CheckPublishIdentity(&pid); err != nil {
 		return nil, err
 	}
+	for i := range in.AdSets {
+		pid.GeoTargets = in.AdSets[i].GeoTargets
+		if err := CheckPublishIdentity(&pid); err != nil {
+			return nil, plans[i].refuse(err)
+		}
+	}
 	in.InstagramUserID, in.DSABeneficiary, in.DSAPayor = pid.InstagramUserID, pid.DSABeneficiary, pid.DSAPayor
 	// The Instagram identity is bound only when the ad set actually runs on Instagram; a
 	// Facebook-only ad set's creatives are left exactly as before.
@@ -3314,7 +3426,17 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
-	promotedObject, err := buildPromotedObject(objective, c.account.PageID, in.PixelID)
+	// A custom conversion (#1139) is checked first: it takes the place of the pixel.
+	if in.CustomConversionID, err = NormalizeCustomConversion(in); err != nil {
+		return nil, err
+	}
+	if err := CheckPlacementObjective(in.Placements, objective, in.LeadFormID); err != nil {
+		return nil, err
+	}
+	if err := CheckPlacementVideo(in.Placements, in.Format, in.Variants); err != nil {
+		return nil, err
+	}
+	promotedObject, err := buildPromotedObject(objective, c.account.PageID, in.PixelID, in.CustomConversionID)
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
@@ -3344,18 +3466,28 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, err
 	}
-	if conversionEvent != "" && promotedObject != nil {
+	if err := CheckWebsiteLeads(objective, conversionEvent, in.PixelID, in.LeadFormID); err != nil {
+		return nil, err
+	}
+	// A conversion event (#1134) or a custom conversion (#1139) turns the leads objective into a website
+	// leads campaign.
+	websiteLeads := IsWebsiteLeads(objective, conversionEvent, in.CustomConversionID)
+	if websiteLeads {
+		objParams, promotedObject = websiteLeadObjectiveParams, websiteLeadPromotedObject(in.PixelID, conversionEvent, in.CustomConversionID)
+	} else if conversionEvent != "" && promotedObject != nil {
 		promotedObject["custom_event_type"] = conversionEvent
 	}
-	audience, err := NormalizeAudienceTargeting(in.Targeting)
-	if err != nil {
-		return nil, err
-	}
-	if err := CheckDevicePlacements(audience, in.Placements); err != nil {
-		return nil, err
-	}
-	if err := CheckUserOS(audience, objective); err != nil {
-		return nil, err
+	for i := range plans {
+		p := &plans[i]
+		if p.audience, err = NormalizeAudienceTargeting(p.targeting); err != nil {
+			return nil, p.refuse(err)
+		}
+		if err := CheckDevicePlacements(p.audience, in.Placements); err != nil {
+			return nil, p.refuse(err)
+		}
+		if err := CheckUserOS(p.audience, objective); err != nil {
+			return nil, p.refuse(err)
+		}
 	}
 	if err := NormalizeFrequencyCap(objective, in.FrequencyCap); err != nil {
 		return nil, err
@@ -3374,8 +3506,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		return nil, err
 	}
 	if len(adCategories) > 0 {
-		if err := CheckSpecialAdCategoryTargeting(audience); err != nil {
-			return nil, err
+		for i := range plans {
+			if err := CheckSpecialAdCategoryTargeting(plans[i].audience); err != nil {
+				return nil, plans[i].refuse(err)
+			}
+		}
+	}
+	// The cost cap (#1038), before any request: the cap itself, then against each budget.
+	if err := CheckCostCap(in.CostCap, objective, in.BidCap != 0, in.AdSchedule != nil, 0); err != nil {
+		return nil, err
+	}
+	for i := range plans {
+		if err := CheckCostCap(in.CostCap, objective, in.BidCap != 0, in.AdSchedule != nil, plans[i].budget); err != nil {
+			return nil, plans[i].refuse(err)
 		}
 	}
 	brandSafety, err := NormalizeBrandSafety(in.BrandSafety)
@@ -3390,10 +3533,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The ad set's optimization goal: the objective's own unless metaConfig.optimizationGoal picks
 	// another one the objective accepts (#550, gap 11), checked here before any request.
 	optimizationGoal := objParams.OptimizationGoal
-	if g, gerr := NormalizeOptimizationGoal(objective, in.OptimizationGoal); gerr != nil {
-		return nil, gerr
-	} else if g != "" {
-		optimizationGoal = g
+	goal, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal)
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckGoalDelivery(goal, in.FrequencyCap != nil, in.CostCap != nil); err != nil {
+		return nil, err
+	}
+	if err := CheckGoalCreatives(goal, in.Format, in.Variants); err != nil {
+		return nil, err
+	}
+	if goal != "" {
+		optimizationGoal = goal
+		promotedObject = goalPromotedObject(objective, goal, c.account.PageID, promotedObject)
 	}
 
 	accountID := c.account.AccountID
@@ -3410,93 +3562,17 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// fmt.Errorf. The "dropped"/"skipped" Steps lines are still appended at Step 2, after the
 	// preflight's "Account verified" line, in the same order as before; each listed entry is
 	// now quoted (or withheld) through callerValueList.
-	//
-	// If the caller supplied geo targets but NONE survive validation (all bogus or
-	// sanctioned), fail rather than silently falling back to US and targeting a
-	// country they didn't ask for. An empty input legitimately defaults to US.
-	allGeo := validateGeoTargets(in.GeoTargets)
-	// "Supplied geos" means NON-BLANK entries: a caller passing only whitespace
-	// (e.g. []string{"   "}) is semantically the same as passing none, which
-	// legitimately defaults to US — so the dropped/fallback checks below must not
-	// treat it as an explicit request and error with an empty "(dropped: )" list.
-	suppliedGeos := 0
-	for _, g := range in.GeoTargets {
-		if strings.TrimSpace(g) != "" {
-			suppliedGeos++
+	for i := range plans {
+		p := &plans[i]
+		if p.geoCountries, p.droppedGeos, p.skippedGeos, err = resolveGeoCountries(p.geoTargets, p.audience); err != nil {
+			return nil, p.refuse(err)
 		}
-	}
-	// Regions and cities (#550, gap 13) are ADDED to the country targeting. With no country
-	// supplied they are the whole targeting: the US default would overlap a US region (Meta refuses
-	// overlapping locations) and would target a country the caller did not ask for.
-	if suppliedGeos == 0 && audience.subCountryGeo() {
-		allGeo = nil
-	}
-	// Surface geos that were supplied but dropped by validateGeoTargets (bogus/
-	// non-ISO codes, or Meta-ineligible/sanctioned countries like IR/CU/KP/RU) as
-	// an explicit step, so a caller who mixed eligible + ineligible codes isn't
-	// left believing an excluded country is being targeted. This mirrors the
-	// regulated-country (SG/TW/KR) step emitted below. Skip the note when the only
-	// difference is the empty-input US fallback.
-	var droppedGeos []string
-	if suppliedGeos > 0 {
-		kept := make(map[string]struct{}, len(allGeo))
-		for _, g := range allGeo {
-			kept[g] = struct{}{}
-		}
-		seenDropped := make(map[string]struct{})
-		for _, g := range in.GeoTargets {
-			up := strings.ToUpper(strings.TrimSpace(g))
-			if up == "" {
-				continue
-			}
-			if _, ok := kept[up]; ok {
-				continue
-			}
-			if _, dup := seenDropped[up]; dup {
-				continue
-			}
-			seenDropped[up] = struct{}{}
-			droppedGeos = append(droppedGeos, up)
-		}
-	}
-	if suppliedGeos > 0 && len(allGeo) == 1 && allGeo[0] == "US" {
-		// Only a real problem if the caller didn't actually ask for US: this means
-		// every supplied geo was invalid or sanctioned and we fell back to US.
-		askedUS := false
-		for _, g := range in.GeoTargets {
-			if strings.EqualFold(strings.TrimSpace(g), "US") {
-				askedUS = true
-				break
-			}
-		}
-		if !askedUS {
-			// NAME the dropped geos in the error (the "Geo targets dropped" step is
-			// discarded when we return nil), so the caller learns exactly which codes
-			// were invalid/ineligible rather than a generic message. A dropped entry is
-			// caller text that failed validation — it can be anything — so each one is
-			// rendered through domain.CallerValue.
-			return nil, domain.PreflightRefusalf("no usable geo targets: all supplied geos are invalid or ineligible for Meta ads targeting (dropped: %s) — refusing to silently fall back to US", callerValueList(droppedGeos))
-		}
-	}
-	geoCountries := make([]string, 0, len(allGeo))
-	skippedGeos := make([]string, 0)
-	for _, g := range allGeo {
-		if regulatedCountries[g] {
-			skippedGeos = append(skippedGeos, g)
-		} else {
-			geoCountries = append(geoCountries, g)
-		}
-	}
-	if len(geoCountries) == 0 && !audience.subCountryGeo() {
-		// skippedGeos holds only codes that passed validateGeoTargets AND are keys of the
-		// fixed regulatedCountries table, so the list is service-vetted, not free caller text.
-		return nil, domain.PreflightRefusalf("meta campaign skipped: all selected geo targets (%s) are regulated and excluded from API targeting; supply at least one eligible (non-regulated) geo target", strings.Join(skippedGeos, ", "))
 	}
 	// A labelled or later-slot campaign's composed name is bounded (cs-3), BEFORE Step 1's GET:
 	// its inputs are all settled above, so an over-long name costs no upstream round trip and is
 	// a pre-send refusal. The message quotes only rune counts this service computed.
 	if in.labelledName() {
-		if n := utf8.RuneCountInString(buildCampaignName(in, geoCountries)); n > maxLabelledCampaignNameRunes {
+		if n := utf8.RuneCountInString(buildCampaignName(in, plansGeo(plans, false))); n > maxLabelledCampaignNameRunes {
 			return nil, domain.PreflightRefusalf("composed campaign name is too long: %d characters (max %d for a labelled or additional campaign); shorten the event name", n, maxLabelledCampaignNameRunes)
 		}
 	}
@@ -3538,47 +3614,21 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		}
 	}
 
-	// Every custom audience the targeting names is read here, after the account preflight and
-	// before anything is created: an id Meta would refuse at the ad set is refused now instead.
-	if err := c.checkCustomAudiences(ctx, accountID, audience, len(adCategories) > 0); err != nil {
-		return nil, err
-	}
-	// Every interest is validated the same way (#550, gap 7).
-	if err := c.checkInterests(ctx, audience); err != nil {
-		return nil, err
-	}
-	// Every behavior and work position is validated the same way, in one read (#550, gap 7).
-	if err := c.checkDetailedTargeting(ctx, accountID, audience); err != nil {
-		return nil, err
-	}
-	// The Instant Form is read the same way (#550, gap 8): it must be an ACTIVE form of this Page.
-	if err := c.checkLeadForm(ctx, in.LeadFormID); err != nil {
-		return nil, err
-	}
-	// Every excluded Publisher Block List is checked the same way (#835): it must be a block list
-	// of this ad account, or the ad set create would refuse it after the campaign exists.
-	blockListIDs, _ := brandSafety["excluded_publisher_list_ids"].([]string)
-	if err := c.checkPublisherBlockLists(ctx, accountID, blockListIDs); err != nil {
-		return nil, err
-	}
-	// Every region and city is looked up the same way (#550, gap 13), and its parent country must
-	// pass the country rules. A region- or city-only create names its campaign after those countries.
-	geoParents, err := c.checkGeoLocations(ctx, audience, geoCountries, in.DSABeneficiary != "" && in.DSAPayor != "")
+	// Everything the targeting and the lead form name is read here, after the account preflight and
+	// before anything is created: what Meta would refuse at the ad set is refused now instead.
+	adCategoryCountries, err = c.checkPlanReads(ctx, accountID, plans, targetingReads{
+		leadFormID: in.LeadFormID, brandSafety: brandSafety,
+		dsaDisclosed: in.DSABeneficiary != "" && in.DSAPayor != "", adCategories: adCategories, adCategoryCountries: adCategoryCountries,
+	})
 	if err != nil {
 		return nil, err
 	}
-	nameGeo := geoCountries
-	if len(nameGeo) == 0 {
-		nameGeo = geoParents
+	// The post a boost promotes is read here too (#1136), before the first write.
+	if err := c.checkBoostPost(ctx, in.BoostPost); err != nil {
+		return nil, err
 	}
-	if len(adCategories) > 0 {
-		if adCategoryCountries, err = specialAdCategoryCountries(adCategoryCountries, slices.Concat(geoCountries, geoParents)); err != nil {
-			return nil, err
-		}
-		if err := c.checkAudiencesForSpecialAdCategory(ctx, accountID, audience, adCategories, adCategoryCountries); err != nil {
-			return nil, err
-		}
-	}
+	// A create that targets no whole country names its campaign after the parent countries.
+	nameGeo := plansGeo(plans, true)
 
 	// Resolve the currency offset used to convert the whole-currency-unit budget to
 	// Meta minor units (NOT an FX conversion — the caller's amount is already in the
@@ -3615,9 +3665,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// float64, so compare against float64(math.MaxInt64) (which rounds up); a scaled
 	// value at or above it (including +Inf from an absurd budget) is rejected as out
 	// of range for a currency amount.
-	budgetMinor, err := budgetToMinorUnits(in.Budget, offset)
-	if err != nil {
-		return nil, err
+	for i := range plans {
+		if plans[i].budgetMinor, err = budgetToMinorUnits(plans[i].budget, offset); err != nil {
+			return nil, plans[i].refuse(err)
+		}
 	}
 	// The campaign spend cap (#835), encoded against the same offset, still before any write.
 	var spendCapMinor int64
@@ -3626,12 +3677,18 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return nil, err
 		}
 	}
+	var costCapMinor int64
+	if in.CostCap != nil {
+		if costCapMinor, err = costCapMinorUnits(*in.CostCap, offset); err != nil {
+			return nil, err
+		}
+	}
 	// The manual bid cap, encoded against the same offset and refused — never rounded — when it is
 	// not a whole number of minor units. Still before any mutating call.
 	var bidCapMinor int64
 	if in.BidCap != 0 {
 		if optimizationGoal != OptimizationLinkClicks {
-			return nil, &bidAmountError{msg: fmt.Sprintf("manual bidding needs an ad set that optimizes for link clicks (traffic or leads, without optimizationGoal %s); %q optimizes for %s", OptimizationLandingPageViews, objective, optimizationGoal)}
+			return nil, &bidAmountError{msg: fmt.Sprintf("manual bidding needs an ad set that optimizes for link clicks (traffic or leads, without another optimizationGoal); %q optimizes for %s", objective, optimizationGoal)}
 		}
 		if bidCapMinor, err = CreateBidMinorUnits(in.BidCap, offset); err != nil {
 			return nil, err
@@ -3645,8 +3702,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if !in.LifetimeBudget && bidCapMinor > math.MaxInt64/BidCapDailyBudgetMultiple {
 			return nil, &bidAmountError{msg: fmt.Sprintf("the bid is too large: the daily budget Meta requires for it (%d times the bid) cannot be represented at the ad account currency's minor-unit scale", BidCapDailyBudgetMultiple)}
 		}
-		if !in.LifetimeBudget && budgetMinor < BidCapDailyBudgetMultiple*bidCapMinor {
-			return nil, &bidAmountError{msg: fmt.Sprintf("a link-click bid cap needs a daily budget of at least %d times the bid (Meta's minimum)", BidCapDailyBudgetMultiple)}
+		for i := range plans {
+			if !in.LifetimeBudget && plans[i].budgetMinor < BidCapDailyBudgetMultiple*bidCapMinor {
+				return nil, plans[i].refuse(&bidAmountError{msg: fmt.Sprintf("a link-click bid cap needs a daily budget of at least %d times the bid (Meta's minimum)", BidCapDailyBudgetMultiple)})
+			}
 		}
 	}
 
@@ -3655,11 +3714,17 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// raw caller text that failed validation (it can be a URL carrying a token) and the
 	// Steps are persisted on the job, so each entry is quoted or withheld. skippedGeos is
 	// table-vetted, but goes the same way so the two lines quote codes alike.
-	if len(droppedGeos) > 0 {
-		steps = append(steps, fmt.Sprintf("Geo targets dropped (invalid code or not eligible for Meta ad targeting, e.g. sanctioned/excluded countries): %s", callerValueList(droppedGeos)))
-	}
-	if len(skippedGeos) > 0 {
-		steps = append(steps, fmt.Sprintf("Geo targets skipped (require regional compliance declaration in Meta Ads Manager): %s", callerValueList(skippedGeos)))
+	for _, p := range plans {
+		from := ""
+		if p.entry > 0 {
+			from = fmt.Sprintf(" from ad set %d", p.entry)
+		}
+		if len(p.droppedGeos) > 0 {
+			steps = append(steps, fmt.Sprintf("Geo targets dropped%s (invalid code or not eligible for Meta ad targeting, e.g. sanctioned/excluded countries): %s", from, callerValueList(p.droppedGeos)))
+		}
+		if len(p.skippedGeos) > 0 {
+			steps = append(steps, fmt.Sprintf("Geo targets skipped%s (require regional compliance declaration in Meta Ads Manager): %s", from, callerValueList(p.skippedGeos)))
+		}
 	}
 
 	campaignName := buildCampaignName(in, nameGeo)
@@ -3850,7 +3915,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 
 	// Step 3: Ad set (budget, placements, and promoted object were validated up
 	// front, before the campaign was created).
+	// The campaign's only ad set. Several (#1161) carry their own names and are recorded in AdSets.
+	only := &plans[0]
 	adSetName := fmt.Sprintf("%s - %s", in.EventName, objectiveLabel(objective))
+	if len(in.AdSets) > 0 {
+		adSetName = ""
+	}
 
 	// partialResult builds a *CampaignResult carrying the resources already created
 	// (the PAUSED campaign, and the ad set once it exists) plus the steps so far.
@@ -3871,6 +3941,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if carousel {
 		resultFormat = FormatCarousel
 	}
+	if boost {
+		resultFormat = FormatBoost
+	}
+	createdGoal := "" // the chosen goal, from this run's attempt to create the ad set on
 	partialResult := func() *CampaignResult {
 		var vids map[string]string
 		if len(videoIDs) > 0 {
@@ -3889,16 +3963,10 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			Ads:          ads,
 			VideoIDs:     vids,
 			Format:       resultFormat,
+			// On a partial result too: Meta may hold the ad set.
+			DynamicCreative:  in.DynamicCreative != nil,
+			OptimizationGoal: createdGoal,
 		}
-	}
-
-	targeting := map[string]any{"geo_locations": adSetGeoLocations(geoCountries, audience)}
-	for k, v := range placementTargeting {
-		targeting[k] = v
-	}
-	audience.apply(targeting)
-	for k, v := range brandSafety {
-		targeting[k] = v
 	}
 
 	adSetBody := map[string]any{
@@ -3908,7 +3976,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		"billing_event":     "IMPRESSIONS",
 		"optimization_goal": optimizationGoal,
 		"bid_strategy":      "LOWEST_COST_WITHOUT_CAP",
-		"targeting":         targeting,
+		"targeting":         adSetTargeting(only.geoCountries, only.audience, placementTargeting, brandSafety),
 		"start_time":        adSetStartTime(startDate, c.timeNow()),
 		"end_time":          in.EndDate + adSetEndSuffix,
 	}
@@ -3919,6 +3987,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// An instant-form lead ad opens the form on the ad itself (#550, gap 8).
 	if in.LeadFormID != "" {
 		adSetBody["destination_type"] = DestinationOnAd
+	}
+	if websiteLeads {
+		adSetBody["destination_type"] = DestinationWebsite
+	}
+	if in.DynamicCreative != nil {
+		adSetBody["is_dynamic_creative"] = true
 	}
 	// The awareness frequency cap (#550, gap 18), checked with the deterministic inputs above.
 	if in.FrequencyCap != nil {
@@ -3948,9 +4022,9 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 
 	if in.LifetimeBudget {
-		adSetBody["lifetime_budget"] = budgetMinor
+		adSetBody["lifetime_budget"] = only.budgetMinor
 	} else {
-		adSetBody["daily_budget"] = budgetMinor
+		adSetBody["daily_budget"] = only.budgetMinor
 	}
 	// MANUAL bidding: a bid cap charged per link click, the shape the bid lever accepts. The
 	// optimization goal is already LINK_CLICKS (checked above), so all three fields name the same
@@ -3962,6 +4036,23 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		adSetBody["bid_strategy"] = BidStrategyBidCap
 		adSetBody["billing_event"] = BillingEventLinkClicks
 		adSetBody["bid_amount"] = bidCapMinor
+	}
+	// A cost cap (#1038): the average cost per result to aim for, billed on impressions like
+	// automatic bidding (see BidStrategyCostCap). Never beside a bid cap (CheckCostCap).
+	if costCapMinor > 0 {
+		adSetBody["bid_strategy"] = BidStrategyCostCap
+		adSetBody["bid_amount"] = costCapMinor
+	}
+
+	if len(in.AdSets) > 0 {
+		createdGoal = goal
+		r := partialResult()
+		if err := c.createSeveralAdSets(ctx, in, accountID, adSetBody, plans, brandSafety, placementTargeting, r); err != nil {
+			return r, err
+		}
+		r.BidApplied, r.CustomConversionID, r.LeadFormID = true, in.CustomConversionID, in.LeadFormID
+		r.ConversionEvent, _ = promotedObject["custom_event_type"].(string)
+		return r, nil
 	}
 
 	// Reconcile the ad set by name too, same rationale as the campaign lookup above:
@@ -4021,6 +4112,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			return partialResult(), fmt.Errorf("meta ad set lookup UNCONFIRMED (reused campaign %s, PAUSED; cannot confirm ad set %q is absent; verify in Meta Ads Manager before retrying): %w", campaignID, adSetName, errors.Join(errLookupAmbiguous, adSetLookupErr))
 		}
 	}
+	// Meta allows one ad per dynamic creative ad set, and only in an ad set made as one. A reused ad set
+	// is not known to be either, so it is a conflict (nothing was created by this call).
+	if in.DynamicCreative != nil && existingAdSetID != "" {
+		return nil, fmt.Errorf("meta dynamic creative: ad set %s of reused campaign %s already exists, and its ad cannot be added to it; finish it in Meta Ads Manager: %w", existingAdSetID, campaignID, errLookupConflict)
+	}
 	adSetCreated := false
 	if existingAdSetID != "" {
 		adSetID = existingAdSetID
@@ -4030,53 +4126,21 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			steps = append(steps, fmt.Sprintf("Warning: attribution setting NOT applied to reused ad set %s; its existing attribution window is unchanged — verify it in Meta Ads Manager", adSetID))
 		}
 	} else {
-		adSetCreated = true
-		var adSetResp createResponse
-		if err := c.doCreate(ctx, "/"+accountID+"/adsets", adSetBody, &adSetResp); err != nil {
-			// The campaign was already created (PAUSED). Return a partial result carrying
-			// its id so the caller can identify/clean up the orphan without parsing the
-			// error string; auto-deleting here would race a retry that reuses it.
-			//
-			// An AMBIGUOUS ad-set failure (transport/timeout, a mutating 3xx now surfaced
-			// because redirects aren't followed, or a 5xx) can occur AFTER Meta committed
-			// the ad set — a definite "failed" instruction would let a retry create a
-			// DUPLICATE ad set. Word it UNCONFIRMED (verify before retrying) in that case;
-			// a clear 4xx rejection means nothing was created, so keep the plain "failed"
-			// wording. Mirrors the campaign and ad/creative create paths. The retained
-			// campaign id and deterministic ad-set name are what make the orphan findable:
-			// by an operator in Ads Manager today, and by findAdSetByName above once a
-			// caller sets ReconcileByName (nothing in internal/dispatch does yet).
-			if createOutcomeAmbiguous(err) {
-				return partialResult(), fmt.Errorf("meta ad set creation UNCONFIRMED (campaign %s created, PAUSED; an ad set may exist — verify in Meta Ads Manager before retrying): %w", campaignID, err)
-			}
-			return partialResult(), fmt.Errorf("meta ad set creation failed (campaign %s created, PAUSED): %w", campaignID, err)
+		adSetCreated, createdGoal = true, goal
+		// The campaign already exists (PAUSED), so a failure returns the partial result carrying its id;
+		// auto-deleting it would race a retry that reuses it.
+		id, err := c.createAdSet(ctx, accountID, adSetBody, "meta ad set", fmt.Sprintf("campaign %s created, PAUSED", campaignID), adSetName)
+		if err != nil {
+			return partialResult(), err
 		}
-		adSetID = adSetResp.ID
-		if adSetID == "" {
-			// A 2xx with no id is a malformed SUCCESS: Meta may have created the ad set
-			// but didn't return a usable id. UNCONFIRMED (verify before retrying), NOT a
-			// clean failure — a blind retry could duplicate an ad set Meta already made.
-			// Mirrors the campaign/ad no-id and the ad-set error-path handling.
-			return partialResult(), fmt.Errorf("meta ad set creation UNCONFIRMED (campaign %s created, PAUSED; Meta returned a 2xx with no ad set ID — an ad set may exist; verify in Meta Ads Manager before retrying)", campaignID)
-		}
-		// Same gate, same reasoning as the campaign id above: findAdSetByName validates
-		// the id it returns, so a freshly created ad set id is the only one that reaches
-		// CampaignResult.AdSetID ungated. Treated as a malformed SUCCESS — the ad set
-		// exists, it just isn't addressable — so the partial result (which carries the
-		// campaign id and the ad set NAME) lets a retry reconcile.
-		adSetID = strings.TrimSpace(adSetID)
-		if !numericIDRE.MatchString(adSetID) {
-			unusable := adSetID
-			adSetID = "" // keep the unusable id out of the partial result
-			return partialResult(), fmt.Errorf("meta ad set creation UNCONFIRMED (campaign %s created, PAUSED; Meta returned a 2xx with a non-numeric ad set ID %q — an ad set named %q may exist; verify in Meta Ads Manager before retrying)", campaignID, unusable, adSetName)
-		}
+		adSetID = id
 		budgetLabel := "daily"
 		if in.LifetimeBudget {
 			budgetLabel = "lifetime"
 		}
 		// Currency-neutral: Meta interprets the budget in the ad account's currency,
 		// which may not be USD, so don't prefix with '$'.
-		steps = append(steps, fmt.Sprintf("Ad set created: %s (%.2f %s budget, geo: %s)", adSetID, in.Budget, budgetLabel, geoSummary(geoCountries, audience)))
+		steps = append(steps, fmt.Sprintf("Ad set created: %s (%.2f %s budget, geo: %s)", adSetID, in.Budget, budgetLabel, geoSummary(only.geoCountries, only.audience)))
 	}
 
 	// Step 4: creative + ad per variant (per-variant failures are non-fatal).
@@ -4084,33 +4148,76 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The upload cache is per-CAMPAIGN and created here, not on the Client: it must not
 	// outlive the campaign it was built for (see uploadCache's godoc).
 	uploads := newUploadCache()
+	// A boost (#1136) is ONE ad promoting an existing post, in place of everything below.
+	if boost {
+		ad, berr := c.ensureBoostAd(ctx, in, campaignID, adSetID, existingAdSetID != "", &steps)
+		if errors.Is(berr, errLookupConflict) {
+			return nil, berr // nothing was created by this call, as for the ad set conflict above
+		}
+		if berr != nil {
+			return partialResult(), berr
+		}
+		if ad != nil {
+			adCount, ads = 1, append(ads, *ad)
+		}
+		r := partialResult()
+		r.BidApplied, r.BoostedPostID = adSetCreated, in.BoostPost
+		return r, nil
+	}
+	// A dynamic creative (#1154) is ONE ad too.
+	if in.DynamicCreative != nil {
+		ad, derr := c.createDynamicAd(ctx, in, adSetID, uploads)
+		switch {
+		case derr != nil && ctx.Err() != nil:
+			orphan := ""
+			if ad.CreativeID != "" {
+				orphan = "; orphaned creative: " + ad.CreativeID
+			}
+			return partialResult(), fmt.Errorf("meta campaign aborted while creating the dynamic creative ad (campaign %s created, PAUSED%s): %w", campaignID, orphan, ctx.Err())
+		case derr != nil:
+			steps = append(steps, dynamicFailureSteps(derr, ad, in.DynamicCreative.Images)...)
+		default:
+			adCount, ads = 1, append(ads, ad)
+			steps = append(steps, fmt.Sprintf("Dynamic creative ad created: %s (creative: %s, %d images) → %s", ad.AdID, ad.CreativeID, len(in.DynamicCreative.Images), displayMetaUTMURL(in, 0)))
+		}
+		r := partialResult()
+		r.BidApplied, r.CustomConversionID = adSetCreated, in.CustomConversionID
+		r.ConversionEvent, _ = promotedObject["custom_event_type"].(string)
+		return r, nil
+	}
 	// A carousel (#550 gap 10) is ONE ad whose cards are the variants, in place of the loop below.
 	if carousel {
-		adID, creativeID, hashes, cerr := c.createCarouselAd(ctx, in, adSetID, uploads)
+		ad, cerr := c.createCarouselAd(ctx, in, adSetID, uploads, &steps, videoIDs)
+		var cut *videosCutShortError
 		switch {
+		case errors.As(cerr, &cut):
+			// As for the videos of single ads below: the caller is gone, so the claim is retained.
+			return partialResult(), fmt.Errorf("meta campaign aborted while preparing videos (campaign %s created, PAUSED): %w", campaignID, cut.err)
 		case cerr != nil && ctx.Err() != nil:
-			if creativeID != "" {
-				return partialResult(), fmt.Errorf("meta campaign aborted while creating the carousel ad (campaign %s created, PAUSED; orphaned creative: %s): %w", campaignID, creativeID, ctx.Err())
+			if ad.creativeID != "" {
+				return partialResult(), fmt.Errorf("meta campaign aborted while creating the carousel ad (campaign %s created, PAUSED; orphaned creative: %s): %w", campaignID, ad.creativeID, ctx.Err())
 			}
 			return partialResult(), fmt.Errorf("meta campaign aborted while creating the carousel ad (campaign %s created, PAUSED): %w", campaignID, ctx.Err())
 		case cerr != nil:
-			steps = append(steps, carouselFailureStep(cerr, creativeID, in.Variants))
+			steps = append(steps, carouselFailureStep(cerr, ad, in.Variants))
 			// The manual-create instruction only when no ad can exist: after an ambiguous creative
 			// or ad error Meta may have accepted it, and carouselFailureStep says to verify first
-			// (PR #653 review). A card upload failure sent no creative or ad request at all.
+			// (PR #653 review). A card upload or video failure sent no creative or ad request at all.
 			var upErr *uploadStageError
-			if errors.As(cerr, &upErr) || !createOutcomeAmbiguous(cerr) {
+			if errors.As(cerr, &upErr) || !adOutcomeUnclear(cerr) {
 				steps = append(steps, "No ads could be created — create them manually in Meta Ads Manager")
 			}
 		default:
 			adCount = 1
-			ads = append(ads, AdResult{Variant: 1, AdID: adID, CreativeID: creativeID, CardImageHashes: hashes})
-			steps = append(steps, fmt.Sprintf("Carousel ad created: %s (creative: %s, %d cards) → %s", adID, creativeID, len(in.Variants), displayMetaUTMURL(in, 0)))
+			ads = append(ads, AdResult{Variant: 1, AdID: ad.adID, CreativeID: ad.creativeID, CardImageHashes: ad.hashes, CardVideoIDs: ad.videoIDs})
+			steps = append(steps, fmt.Sprintf("Carousel ad created: %s (creative: %s, %d cards) → %s", ad.adID, ad.creativeID, len(in.Variants), displayMetaUTMURL(in, 0)))
 		}
 		r := partialResult()
 		r.BidApplied = adSetCreated
 		if ev, _ := promotedObject["custom_event_type"].(string); adSetCreated {
 			r.ConversionEvent = ev
+			r.CustomConversionID = in.CustomConversionID
+			r.LeadFormID = in.LeadFormID
 		}
 		return r, nil
 	}
@@ -4121,17 +4228,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if perr != nil {
 		return partialResult(), fmt.Errorf("meta campaign aborted while preparing videos (campaign %s created, PAUSED): %w", campaignID, perr)
 	}
+	adMayExist := false // an ad or creative request had an unclear outcome
 	for i, variant := range validVariants {
 		utmURL := buildUTMURL(in, i)
 
 		video := videos[i]
 		if video.err != nil {
-			msg := fmt.Sprintf("Ad %d failed: %s, so no creative or ad was created for variant %d", i+1, video.err.Error(), i+1)
-			var vse *videoStageError
-			if errors.As(video.err, &vse) && vse.ambiguous {
-				msg += " (re-dispatching will NOT recreate this ad: the campaign persists as created_degraded and is reused as-is, so reconcile this variant in Meta Ads Manager)"
-			}
-			steps = append(steps, msg)
+			steps = append(steps, videoFailureStep(i, video.err))
 			continue
 		}
 
@@ -4153,78 +4256,30 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				}
 				return partialResult(), fmt.Errorf("meta campaign aborted while creating ad %d (campaign %s created, PAUSED): %w", i+1, campaignID, ctx.Err())
 			}
-			// What a Step may say about verr (#550 gap 9). A video variant has no ImageURL; its
-			// creative carries Meta's thumbnail URL instead (none when the variant brings its own image,
-			// #1031), so that is the URL to protect, and a non-Graph body (a proxy page that may echo the
-			// request) is dropped first.
-			stepURL, stepErr := variant.ImageURL, verr
-			if video.videoID != "" {
-				stepURL, stepErr = video.thumbnail, errors.New(stepSafeErrText(verr, len(verr.Error())))
-			}
-			// An AMBIGUOUS ad/creative error (transport/timeout, 5xx, or a 2xx with no
-			// id — all surfaced by createVariantAd) means Meta MAY already have created
-			// the object, so a definite "create it manually" instruction could
-			// duplicate it. Record it as UNCONFIRMED (verify before recreating) instead.
-			// A clearly non-ambiguous error (a 4xx Meta rejection — nothing created)
-			// keeps the definite failure wording. Mirrors how the reddit client words
-			// UNCONFIRMED vs FAILED ad outcomes. Per-variant behavior is unchanged:
-			// record in Steps and continue.
-			// Upload-stage first: the failure is definite about the ad and the creative
-			// (neither request was sent) even when it is ambiguous about the library image,
-			// so it must not inherit the ad-focused UNCONFIRMED wording below.
+			steps = append(steps, variantFailureStep(i, variant, video, creativeID, verr))
+			// A failed image upload sent no creative or ad request, whatever its own outcome.
 			var upErr *uploadStageError
-			if errors.As(verr, &upErr) {
-				msg := fmt.Sprintf("Ad %d failed: image upload did not complete, so no creative or ad was created for variant %d: %s",
-					i+1, i+1, scrubURLFromErr(stepErr, stepURL, 300))
-				if createOutcomeAmbiguous(upErr.err) {
-					// Only the IMAGE is in doubt, and it is content-addressed, so a landed
-					// image needs no cleanup: it is deduplicated by content and costs nothing
-					// left in place.
-					//
-					// What this must NOT promise is that re-dispatching repairs the variant.
-					// It does not. This shortfall leaves AdCount below the requested variant
-					// count, which the dispatcher persists as `created_degraded`; that status
-					// carries an upstream campaign id and is terminal, so
-					// isReusableCampaign accepts it and a later dispatch returns the existing
-					// campaign WITHOUT re-running any ad step — the upload included. An
-					// earlier revision of this line told the operator re-dispatching would
-					// reuse the image, which reads as "retry and the ad appears"; nothing
-					// re-runs, so the ad would never appear and the operator would wait on it.
-					// Reconciliation is manual, matching the degraded-status contract.
-					msg += " (the library image upload may have landed; it is content-addressed, so it needs no cleanup — but re-dispatching will NOT recreate this ad: the campaign persists as created_degraded and is reused as-is, so reconcile this variant in Meta Ads Manager)"
-				}
-				steps = append(steps, msg)
-				continue
-			}
-			if createOutcomeAmbiguous(verr) {
-				if creativeID != "" {
-					steps = append(steps, fmt.Sprintf("Ad/creative creation outcome UNCONFIRMED for variant %d; it may have been created — verify in Meta Ads Manager before recreating (orphaned creative: %s): %s", i+1, creativeID, scrubURLFromErr(stepErr, stepURL, 300)))
-				} else {
-					steps = append(steps, fmt.Sprintf("Ad/creative creation outcome UNCONFIRMED for variant %d; it may have been created — verify in Meta Ads Manager before recreating: %s", i+1, scrubURLFromErr(stepErr, stepURL, 300)))
-				}
-				continue
-			}
-			// If the creative was created before the ad failed, surface its id so the
-			// orphaned creative is visible (can be cleaned up / reused) rather than
-			// silently discarded.
-			if creativeID != "" {
-				steps = append(steps, fmt.Sprintf("Ad %d failed: %s (orphaned creative: %s)", i+1, scrubURLFromErr(stepErr, stepURL, 300), creativeID))
-			} else {
-				steps = append(steps, fmt.Sprintf("Ad %d failed: %s", i+1, scrubURLFromErr(stepErr, stepURL, 300)))
+			if !errors.As(verr, &upErr) && adOutcomeUnclear(verr) {
+				adMayExist = true
 			}
 			continue
 		}
 		adCount++
-		ads = append(ads, AdResult{Variant: i + 1, AdID: adID, CreativeID: creativeID, ImageHash: imageHash, VideoID: video.videoID})
+		ads = append(ads, AdResult{Variant: i + 1, AdID: adID, CreativeID: creativeID, ImageHash: imageHash, VideoID: video.videoID, StoryImageHash: uploads.storyHash(variant)})
 		// Show the SANITIZED display URL in the human-readable step (Steps may be
 		// persisted/logged), not the full utmURL — which preserves the caller's
 		// original query/fragment and could leak a secret like ?token=... The real
 		// ad still uses the full utmURL as its click destination (createVariantAd).
-		steps = append(steps, fmt.Sprintf("Ad %d created: %s (creative: %s) → %s", i+1, adID, creativeID, displayMetaUTMURL(in, i)))
+		steps = append(steps, fmt.Sprintf("Ad %d created: %s (creative: %s) → %s", i+1, adID, creativeID, displayDestination(in, i, video)))
 	}
 
 	if adCount == 0 && len(in.Variants) > 0 {
-		steps = append(steps, "No ads could be created — create them manually in Meta Ads Manager")
+		// Creating them by hand could duplicate an ad that does exist.
+		if adMayExist {
+			steps = append(steps, noAdConfirmedStep)
+		} else {
+			steps = append(steps, "No ads could be created — create them manually in Meta Ads Manager")
+		}
 	}
 
 	// Success: partialResult() now carries the fully-created campaign, ad set, and
@@ -4234,6 +4289,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	r.BidApplied = adSetCreated
 	if ev, _ := promotedObject["custom_event_type"].(string); adSetCreated {
 		r.ConversionEvent = ev
+		r.CustomConversionID = in.CustomConversionID
 		r.LeadFormID = in.LeadFormID
 	}
 	return r, nil
@@ -4548,7 +4604,7 @@ func (c *Client) uploadImage(ctx context.Context, image []byte, contentType stri
 
 	for attempt := 0; ; attempt++ {
 		hash, retryIn, rerr := c.uploadImageAttempt(ctx, path, prefix, image, suffix, contentTypeHeader, attempt)
-		if retryIn < 0 || attempt >= retryMax {
+		if retryIn < 0 || attempt >= c.imageUploadRetries {
 			return hash, rerr
 		}
 		if serr := c.sleepFn(ctx, retryIn); serr != nil {
@@ -4700,7 +4756,9 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 		// cannot cover it: a code-4 throttle arrives as a 400.
 		case json.Unmarshal(raw, &env) == nil && env.Error != nil:
 			// Through copyEnvelope like every do() path, so ErrorSubcode and the blamed
-			// fields survive the upload path too.
+			// fields survive the upload path too. Only a body identityjson accepts may read as a
+			// definite refusal (ClassifyAdSetWrite); the rest describes the failure as before.
+			env.Error.trusted = identityjson.Check(raw) == nil
 			apiErr.copyEnvelope(env.Error)
 			apiErr.Message = env.Error.Message
 			// What parsed is trusted to DESCRIBE the failure, but the body was still short:
@@ -4775,6 +4833,11 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("response exceeds %d bytes", maxResponseBody)}
 	}
 
+	// Duplicate or case-folded keys decode last-wins, so an untrusted body could name another
+	// image's hash. It confirms nothing, as in uploadVideo.
+	if cerr := identityjson.Check(raw); cerr != nil {
+		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: cerr}
+	}
 	var out adImageUploadResponse
 	if uerr := json.Unmarshal(raw, &out); uerr != nil {
 		return "", final, &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("decode response: %w", uerr)}
@@ -4835,6 +4898,18 @@ func (c *Client) uploadImageAttempt(ctx context.Context, path string, prefix, im
 // the video's thumbnail (#1031), which prepareVideos already uploaded or failed to (video.imageHash,
 // video.imageErr); a failure is reported here as an upload-stage failure of this variant.
 func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant AdVariant, adSetID, utmURL string, i int, uploads *uploadCache, video preparedVideo) (adID, creativeID, imageHash string, err error) {
+	creativeID, imageHash, err = c.createVariantCreative(ctx, in, variant, utmURL, i, uploads, video)
+	if err != nil {
+		return "", "", imageHash, err
+	}
+	// The creative was already created; return its id alongside an error so the (non-fatal) caller
+	// can record the orphaned creative rather than silently discarding it.
+	adID, err = c.createCreativeAd(ctx, in, adSetID, creativeID, i)
+	return adID, creativeID, imageHash, err
+}
+
+// createVariantCreative is createVariantAd's first half: the image and the adcreative.
+func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, variant AdVariant, utmURL string, i int, uploads *uploadCache, video preparedVideo) (creativeID, imageHash string, err error) {
 	if len(variant.ImageBytes) > 0 {
 		if video.videoID != "" {
 			imageHash, err = video.imageHash, video.imageErr
@@ -4850,7 +4925,7 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 			// generic "it may have been created — verify before recreating" wording would send
 			// an operator to look for an ad that certainly does not exist, and simultaneously
 			// tell them not to recreate the one thing that would make the variant run.
-			return "", "", "", &uploadStageError{variant: i + 1, err: err}
+			return "", "", &uploadStageError{variant: i + 1, err: err}
 		}
 	}
 
@@ -4862,9 +4937,8 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, imageHash, in.CallToAction)
 	}
 	// An instant-form lead ad's button opens the form (#550, gap 8): Meta's Lead Ads guide puts
-	// lead_gen_form_id in link_data.call_to_action.value in place of the click link. A video
-	// variant never reaches here with a form: CreateCampaign's up-front variant loop refuses the
-	// pair (the variantHasVideo / LeadFormID check beside ValidateVideoVariant).
+	// lead_gen_form_id in the call to action's value in place of the click link, for an image and
+	// for a video (#1166).
 	if in.LeadFormID != "" {
 		withLeadForm(creativeBody["object_story_spec"].(map[string]any), in.LeadFormID)
 	}
@@ -4877,39 +4951,105 @@ func (c *Client) createVariantAd(ctx context.Context, in CampaignInput, variant 
 	if in.InstagramUserID != "" {
 		creativeBody["instagram_user_id"] = in.InstagramUserID
 	}
-	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
-	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID != "")
-
-	var creativeResp createResponse
-	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody, &creativeResp); err != nil {
-		return "", "", imageHash, err
+	// A separate Stories image (#1167): both images go in an asset feed.
+	if StoryImageField(variant) != "" {
+		if err := c.applyStoryImage(ctx, creativeBody, in, variant, utmURL, imageHash, uploads); err != nil {
+			return "", "", &uploadStageError{variant: i + 1, err: err}
+		}
 	}
-	if creativeResp.ID == "" {
+	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
+	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID == "", video.videoID != "")
+
+	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
+	if err != nil {
+		return "", imageHash, err
+	}
+	if createdCreativeID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the creative but we
 		// couldn't read its id. Wrap as transportError so the caller classifies it
 		// as "may exist" (createOutcomeAmbiguous) rather than a definite failure.
-		return "", "", imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: fmt.Errorf("creative creation returned no ID")}
+		return "", imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/adcreatives", Err: fmt.Errorf("creative creation returned no ID")}
 	}
+	return createdCreativeID, imageHash, nil
+}
 
-	var adResp createResponse
-	if err = c.doCreate(ctx, "/"+c.account.AccountID+"/ads", map[string]any{
+// createCreativeAd is createVariantAd's second half: the PAUSED ad carrying creativeID.
+func (c *Client) createCreativeAd(ctx context.Context, in CampaignInput, adSetID, creativeID string, i int) (string, error) {
+	createdAdID, err := c.createForID(ctx, "/"+c.account.AccountID+"/ads", map[string]any{
 		"name":     fmt.Sprintf("%s - Ad %d", in.EventName, i+1),
 		"adset_id": adSetID,
-		"creative": map[string]any{"creative_id": creativeResp.ID},
+		"creative": map[string]any{"creative_id": creativeID},
 		"status":   "PAUSED",
-	}, &adResp); err != nil {
-		// The creative was already created; return its id alongside the error so
-		// the (non-fatal) caller can record the orphaned creative rather than
-		// silently discarding it.
-		return "", creativeResp.ID, imageHash, err
+	})
+	if err != nil {
+		return "", err
 	}
-	if adResp.ID == "" {
+	if createdAdID == "" {
 		// A 2xx with no id is AMBIGUOUS: Meta may have created the ad but we couldn't
 		// read its id. Wrap as transportError so the caller classifies it as "may
 		// exist" (createOutcomeAmbiguous) rather than a definite failure.
-		return "", creativeResp.ID, imageHash, &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
+		return "", &transportError{Method: http.MethodPost, Path: "/" + c.account.AccountID + "/ads", Err: fmt.Errorf("ad creation returned no ID")}
 	}
-	return adResp.ID, creativeResp.ID, imageHash, nil
+	return createdAdID, nil
+}
+
+// createForID sends one create and returns the id Meta answered with ("" when it named none). The
+// 2xx body is checked as RAW BYTES first: a duplicated or case-folded "id" decodes last-wins, so it
+// could name another object, which the caller would then attach or activate. Such a body confirms
+// nothing, so it is a transportError (UNCONFIRMED).
+func (c *Client) createForID(ctx context.Context, path string, body map[string]any) (string, error) {
+	var raw json.RawMessage
+	if err := c.doCreate(ctx, path, body, &raw); err != nil {
+		return "", err
+	}
+	if err := identityjson.Check(raw); err != nil {
+		return "", &transportError{Method: http.MethodPost, Path: path, Err: err}
+	}
+	var resp createResponse
+	if err := json.Unmarshal(raw, &resp); err != nil {
+		return "", &transportError{Method: http.MethodPost, Path: path, Err: fmt.Errorf("decode response: %w", err)}
+	}
+	return resp.ID, nil
+}
+
+// checkVariantText refuses variant i (0-based) without a headline, or without primary text where
+// needsText (every variant but a carousel's later cards).
+func checkVariantText(i int, v AdVariant, needsText bool) error {
+	if (needsText && strings.TrimSpace(v.PrimaryText) == "") || strings.TrimSpace(v.Headline) == "" {
+		return domain.PreflightRefusalf("variant %d must have non-empty primary text and headline", i+1)
+	}
+	return nil
+}
+
+// checkVariantLimits is the rest of the pre-spend check of variant i (0-based), shared by the create
+// and by AddAd: Meta's copy and creative-name limits, and what its image or video may be.
+func checkVariantLimits(i int, v AdVariant, eventName string) error {
+	if n := utf8.RuneCountInString(v.PrimaryText); n > maxPrimaryTextChars {
+		return domain.PreflightRefusalf("variant %d primary text is %d characters; Meta allows at most %d", i+1, n, maxPrimaryTextChars)
+	}
+	if n := utf8.RuneCountInString(v.Headline); n > maxHeadlineChars {
+		return domain.PreflightRefusalf("variant %d headline is %d characters; Meta allows at most %d", i+1, n, maxHeadlineChars)
+	}
+	if n := utf8.RuneCountInString(v.Description); n > maxDescriptionChars {
+		return domain.PreflightRefusalf("variant %d description is %d characters; Meta allows at most %d", i+1, n, maxDescriptionChars)
+	}
+	// The ad-creative NAME is composed as "<EventName> - Variant N" and Meta caps
+	// ad-creative names at maxCreativeNameChars. Validate the COMPOSED name up
+	// front too — a long EventName would otherwise pass the copy checks, create
+	// the campaign + ad set, then fail at every creative (orphaning both).
+	creativeName := fmt.Sprintf("%s - Variant %d", strings.TrimSpace(eventName), i+1)
+	if n := utf8.RuneCountInString(creativeName); n > maxCreativeNameChars {
+		return domain.PreflightRefusalf("variant %d ad-creative name is %d characters; Meta allows at most %d (shorten the event name)", i+1, n, maxCreativeNameChars)
+	}
+	// The OPTIONAL creative image is validated here, with the rest of the
+	// deterministic per-variant checks, so a malformed URL — or a variant naming
+	// BOTH an image URL and an image asset — fails before any paid resource
+	// exists rather than at the non-fatal per-variant creative create.
+	if err := validateVariantImage(v); err != nil {
+		return domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
+	}
+	// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
+	return ValidateVideoVariant(i, v)
 }
 
 func objectiveKeys() []string {

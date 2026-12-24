@@ -725,6 +725,14 @@ const (
 	// list read (GET .../google-ads) is not gated. Off by default until a paused probe confirms it.
 	EnvGoogleAdsAdStatusEnabled = "GOOGLE_ADS_AD_STATUS_ENABLED"
 
+	// EnvGoogleAdsAdGroupStatusEnabled opts a deployment IN to the Google Ads per-ad-group
+	// pause/resume lever (C17, G31, #1111): POST .../campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status,
+	// one adGroups:mutate of ONE ad group's status. Only the exact value "true" enables it;
+	// otherwise it answers 400 before anything is read or written. A campaign resume honours a
+	// deliberate-pause record whatever this says, so turning it off never re-activates an ad group
+	// an operator paused. Off by default until a paused probe confirms it.
+	EnvGoogleAdsAdGroupStatusEnabled = "GOOGLE_ADS_AD_GROUP_STATUS_ENABLED"
+
 	// EnvGoogleAdsLocationUpdateEnabled opts a deployment IN to the Google Ads location change
 	// (C18 / G30, #1060): PUT .../campaigns/{campaign_id}/google-locations sets a live campaign's
 	// targeted (and optionally excluded) locations in one campaignCriteria:mutate of removes and
@@ -732,6 +740,15 @@ const (
 	// contacted. The read (GET of the same path) is not gated. Off by default until a validateOnly
 	// probe on a paused campaign passes.
 	EnvGoogleAdsLocationUpdateEnabled = "GOOGLE_ADS_LOCATION_UPDATE_ENABLED"
+
+	// EnvGoogleAdsRecommendationsApplyEnabled opts a deployment IN to applying or dismissing one
+	// Google recommendation on a live campaign this service created (C30 part 2, #1098): POST
+	// .../campaigns/{campaign_id}/recommendations/changes. Only KEYWORD recommendations are
+	// applied (and only while EnvGoogleAdsKeywordAddEnabled is also "true"), with no bid; any type
+	// may be dismissed. Only the exact value "true" enables it; otherwise it answers 400 before
+	// Google is contacted. The read (GET .../recommendations) is not gated. Off by default until a
+	// probe on a paused campaign passes.
+	EnvGoogleAdsRecommendationsApplyEnabled = "GOOGLE_ADS_RECOMMENDATIONS_APPLY_ENABLED"
 
 	// EnvGoogleAdsAdScheduleUpdateEnabled opts a deployment IN to the Google Ads ad schedule change
 	// (C18 / G30, #1079): PUT .../campaigns/{campaign_id}/google-ad-schedules sets a live campaign's
@@ -767,7 +784,8 @@ const (
 
 	// EnvMetaConversionsMetricsEnabled opts a deployment IN to conversions in the Meta metrics read
 	// (#550 gap 6) and the daily performance read (#1009): for a campaign whose create result
-	// records a conversion event (the conversions objective, #559), the Insights read also requests
+	// records a conversion event (the conversions objective, #559, or website leads, #1134) or a custom
+	// conversion (#1139), the Insights read also requests
 	// `actions` and reports the matching action type's count as conversions. Only the exact value
 	// "true" enables it; unset or any other value keeps the read exactly as before (conversions
 	// unavailable, no `actions` requested). A read-only change, but the event-to-action-type mapping
@@ -1022,6 +1040,21 @@ const (
 	// LEAD, …) instead of the fixed PURCHASE. Same rules as EnvMetaCallToActionEnabled.
 	EnvMetaConversionEventEnabled = "META_CONVERSION_EVENT_ENABLED"
 
+	// EnvMetaWebsiteLeadsEnabled opts a deployment IN to metaConfig.conversionEvent on the leads
+	// objective (#1134): with a pixelId it makes an OUTCOME_LEADS campaign that optimizes for the event
+	// on the website. EnvMetaConversionEventEnabled does not apply there, and this flag does not apply
+	// to the conversions objective. Only the exact value "true" enables it; anything else refuses the
+	// field on leads with a 400 before any job exists. Off by default until the payload is verified
+	// against a live ad account.
+	EnvMetaWebsiteLeadsEnabled = "META_WEBSITE_LEADS_ENABLED"
+
+	// EnvMetaCustomConversionEnabled opts a deployment IN to metaConfig.customConversionId on the
+	// conversions and leads objectives (#1139): the ad set optimizes for that custom conversion instead of
+	// a pixel's event. It is the only flag the field needs. Only the exact value "true" enables it;
+	// anything else refuses the field with a 400 before any job exists. Off by default until the payload
+	// is verified against a live ad account.
+	EnvMetaCustomConversionEnabled = "META_CUSTOM_CONVERSION_ENABLED"
+
 	// EnvMetaOptimizationGoalEnabled opts a deployment IN to metaConfig.optimizationGoal (#550,
 	// gap 11): LANDING_PAGE_VIEWS instead of LINK_CLICKS as the traffic objective's ad set
 	// optimization goal. Same rules as EnvMetaCallToActionEnabled: only the exact value "true"
@@ -1029,6 +1062,21 @@ const (
 	// it is off by default until the ad set payload is verified against a live ad account. It names
 	// no account resource, so it needs no global_marketing_ops.
 	EnvMetaOptimizationGoalEnabled = "META_OPTIMIZATION_GOAL_ENABLED"
+
+	// EnvMetaMoreOptimizationGoalsEnabled opts a deployment IN to the further metaConfig.optimizationGoal
+	// values of #1159: REACH and IMPRESSIONS on traffic; REACH, IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY on
+	// awareness; LEAD_GENERATION and QUALITY_LEAD on leads with an Instant Form. It is the only goal flag
+	// those values need, and it does not cover the two of EnvMetaOptimizationGoalEnabled. Only the exact
+	// value "true" enables it; anything else refuses them with a 400 before any job exists. Off by default
+	// until the payloads are verified against a live ad account.
+	EnvMetaMoreOptimizationGoalsEnabled = "META_MORE_OPTIMIZATION_GOALS_ENABLED"
+
+	// EnvMetaAdSetsEnabled opts a deployment IN to metaConfig.adSets (#1161): 2 to 5 ad sets in one
+	// campaign, each with its own name, budget and audience, all running the same ads. Only the exact value
+	// "true" enables it; anything else refuses the field with a 400 before any job exists. Off by default
+	// until the payloads are verified against a live ad account. An entry's targeting also needs the flags
+	// of the fields it uses. Status changes and reads of a campaign made this way do not need the flag.
+	EnvMetaAdSetsEnabled = "META_AD_SETS_ENABLED"
 
 	// EnvMetaFrequencyCapEnabled opts a deployment IN to metaConfig.frequencyCap (#550, gap 18):
 	// an impressions-per-person cap on the awareness objective's ad set (frequency_control_specs).
@@ -1059,6 +1107,13 @@ const (
 	// gates create only: a campaign Meta lists in a category keeps its targeting rules in
 	// update-campaign-targeting whatever the flag says. It names no account resource.
 	EnvMetaSpecialAdCategoriesEnabled = "META_SPECIAL_AD_CATEGORIES_ENABLED"
+	// EnvMetaCostCapEnabled opts a deployment IN to metaConfig.costCap (#1038): the average cost per
+	// result to aim for, in whole units of the ad account's currency; the service creates the ad set
+	// with bid_strategy COST_CAP and sends it as bid_amount in minor units. Same rules as
+	// EnvMetaFrequencyCapEnabled: only the exact value "true" enables it, a create carrying the field
+	// while it is off is a 400 before any job exists, and it is off by default until the payload is
+	// verified against a live ad account. It names no account resource.
+	EnvMetaCostCapEnabled = "META_COST_CAP_ENABLED"
 
 	// EnvMetaBrandSafetyEnabled opts a deployment IN to metaConfig.brandSafety (#835): the ad set's
 	// targeting brand_safety_content_filter_levels and excluded_publisher_list_ids, and the
@@ -1085,6 +1140,12 @@ const (
 	// verified against a live ad account.
 	EnvMetaVideoThumbnailEnabled = "META_VIDEO_THUMBNAIL_ENABLED"
 
+	// EnvMetaStoryImageEnabled opts a deployment IN to metaConfig.variants[].storyImageAssetId and
+	// storyImageUrl (#1167): a second image of a single-image variant, shown in Stories. Only the exact
+	// value "true" enables it; off, a create carrying either is refused with a 400 before any job exists.
+	// Off until the creative and its placement rules are verified against a live ad account.
+	EnvMetaStoryImageEnabled = "META_STORY_IMAGE_ENABLED"
+
 	// EnvMetaCarouselCardLinksEnabled opts a deployment IN to metaConfig.variants[].linkUrl (#1032): the
 	// page one carousel card opens instead of the registration page. Only the exact value "true"
 	// enables it; off, a create carrying the field is refused with a 400 before any job exists. It
@@ -1092,12 +1153,34 @@ const (
 	// payload is verified against a live ad account.
 	EnvMetaCarouselCardLinksEnabled = "META_CAROUSEL_CARD_LINKS_ENABLED"
 
+	// EnvMetaCarouselVideoEnabled opts a deployment IN to video cards in a Meta carousel (#1144): a
+	// videoAssetId on a variant of metaConfig.format "carousel". Only the exact value "true" enables
+	// it; off, such a create is refused with a 400 before any job exists. It adds to
+	// EnvMetaCarouselEnabled and EnvMetaVideoEnabled (and EnvMetaVideoThumbnailEnabled for a card's own
+	// thumbnail), which are still needed, and stays off until the payload is verified against a live
+	// ad account.
+	EnvMetaCarouselVideoEnabled = "META_CAROUSEL_VIDEO_ENABLED"
+
 	// EnvMetaCarouselEnabled opts a deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
 	// Meta ad whose 2-10 cards are the variants (link_data.child_attachments) instead of one ad per
 	// variant. Only the exact value "true" enables it; unset or any other value fails closed, and a
 	// carousel create is refused with a 400 before any job exists. Off until the child_attachments
 	// payload is verified against a live ad account.
 	EnvMetaCarouselEnabled = "META_CAROUSEL_ENABLED"
+
+	// EnvMetaDynamicCreativeEnabled opts a deployment IN to metaConfig.dynamicCreative (#1154): one Meta
+	// ad carrying several images and texts, from which Meta picks the combination, in place of
+	// metaConfig.variants. Only the exact value "true" enables it; off, a create carrying one is refused
+	// with a 400 before any job exists. Off until the ad set and the asset_feed_spec creative are verified
+	// against a live ad account.
+	EnvMetaDynamicCreativeEnabled = "META_DYNAMIC_CREATIVE_ENABLED"
+
+	// EnvMetaBoostPostEnabled opts a deployment IN to metaConfig.format "boost" (#1136): one Meta ad that
+	// promotes metaConfig.boostPost, an existing post of the connection's Page. Only the exact value
+	// "true" enables it; unset or any other value fails closed, and a create carrying either is refused
+	// with a 400 before any job exists. Off until the post read and the creative are verified against a
+	// live ad account.
+	EnvMetaBoostPostEnabled = "META_BOOST_POST_ENABLED"
 
 	// EnvMetaAudienceTargetingEnabled opts a deployment IN to metaConfig.targeting (#550): age,
 	// gender, custom audiences to include and exclude, and the Advantage+ audience flag on the ad
@@ -1137,6 +1220,18 @@ const (
 	// needs no global_marketing_ops.
 	EnvMetaInterestTargetingEnabled = "META_INTEREST_TARGETING_ENABLED"
 
+	// EnvMetaNarrowTargetingEnabled opts a deployment IN to metaConfig.targeting.narrow (#1052): groups
+	// of interests, behaviors and work positions a person must also match, each one more entry of the
+	// ad set's flexible_spec. Same rules as EnvMetaInterestTargetingEnabled; each list in a group also
+	// needs the flag of the top-level list it is named after.
+	EnvMetaNarrowTargetingEnabled = "META_NARROW_TARGETING_ENABLED"
+
+	// EnvMetaAudienceEstimateEnabled opts a deployment IN to the Meta audience estimate (#1128): POST
+	// /projects/{id}/meta-ads/audience-estimate reads Meta's estimated audience size of the ad set a
+	// create would send. Read per request; only the exact value "true" enables it. Every targeting
+	// option in the request still needs its own create flag.
+	EnvMetaAudienceEstimateEnabled = "META_AUDIENCE_ESTIMATE_ENABLED"
+
 	// EnvMetaBehaviorTargetingEnabled opts a deployment IN to metaConfig.targeting.behaviors and
 	// metaConfig.targeting.workPositions (#550, gap 7): detailed targeting ids sent in the ad set's
 	// flexible_spec beside the interests. Same rules as EnvMetaLocaleTargetingEnabled. Each id is
@@ -1172,12 +1267,35 @@ const (
 	// as does list-meta-lead-forms, the form picker read this flag also gates.
 	EnvMetaLeadFormsEnabled = "META_LEAD_FORMS_ENABLED"
 
+	// EnvMetaLeadFormMediaEnabled opts a deployment IN to video and carousel ads with an Instant Form
+	// (#1166): a videoAssetId, or metaConfig.format "carousel" with image cards, beside
+	// metaConfig.leadFormId. Only the exact value "true" enables it; off, such a create is refused with
+	// a 400 before any job exists, and a video cannot be added to a lead form campaign. It adds to
+	// EnvMetaLeadFormsEnabled and to EnvMetaVideoEnabled or EnvMetaCarouselEnabled, which are still
+	// needed, and stays off until the payloads are verified against a live ad account.
+	EnvMetaLeadFormMediaEnabled = "META_LEAD_FORM_MEDIA_ENABLED"
+
+	// EnvMetaLeadFormCreateEnabled opts a deployment IN to the Meta Instant Form create (#1149),
+	// POST /projects/{project_id}/meta-ads/lead-form-creations, which builds a form on the Page of the
+	// connection a Meta create for the project uses (Meta POST /{page_id}/leadgen_forms). The form is
+	// live at once and can be archived but never deleted. Only the exact value "true" enables it; unset
+	// or any other value answers 400 before the body is read, without contacting Meta. The route is
+	// global_marketing_ops only, at the gateway and in the service. Built from Meta's docs and never
+	// run live. Using the form in a create needs EnvMetaLeadFormsEnabled too.
+	EnvMetaLeadFormCreateEnabled = "META_LEAD_FORM_CREATE_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is
 	// created. Same rules as EnvMetaLocaleTargetingEnabled. A location is Meta's own taxonomy, not
 	// an account resource, so it needs no global_marketing_ops.
 	EnvMetaRegionTargetingEnabled = "META_REGION_TARGETING_ENABLED"
+
+	// EnvMetaLocationOptionsEnabled opts a deployment IN to metaConfig.targeting.zips (Meta postal
+	// code keys added to the targeting), excludedRegions and excludedCities (places left out of it),
+	// all looked up before anything is created (#1039), and to cityRadius, the distance around every
+	// targeted city (#1048). Same rules as EnvMetaRegionTargetingEnabled.
+	EnvMetaLocationOptionsEnabled = "META_LOCATION_OPTIONS_ENABLED"
 
 	// EnvMetaAdScheduleEnabled opts a deployment IN to metaConfig.adSchedule (#550, gap 16): days
 	// and hours, in the ad account's time zone, sent as the ad set's adset_schedule with pacing_type
@@ -1200,12 +1318,25 @@ const (
 	// it. It names no account resource.
 	EnvMetaAdvantagePlacementsEnabled = "META_ADVANTAGE_PLACEMENTS_ENABLED"
 
+	// EnvMetaMorePlacementsEnabled opts a deployment IN to the remaining manual placements of
+	// metaConfig.placements (#1145, meta.MorePlacements). Off, naming one, true or false, is refused
+	// with a 400 before any job exists. Only the exact value "true" enables it. It names no account
+	// resource.
+	EnvMetaMorePlacementsEnabled = "META_MORE_PLACEMENTS_ENABLED"
+
 	// EnvMetaAdPauseEnabled opts a deployment IN to toggle-meta-ad-status (#550, gap 14): the
 	// per-ad pause/resume lever. Only the exact value "true" enables it; anything else answers the
 	// endpoint 400 before the campaign is even read. The campaign resume honours a per-ad
 	// deliberate-pause record whatever this flag says, so turning it off never re-activates an ad
 	// an operator paused.
 	EnvMetaAdPauseEnabled = "META_AD_PAUSE_ENABLED"
+
+	// EnvMetaAdAddEnabled opts a deployment IN to add-meta-ad (#1105): one new ad, PAUSED, in the ad
+	// set this service created for a live Meta campaign, optionally activated, optionally replacing
+	// (pausing) another ad, which also needs EnvMetaAdPauseEnabled. Only the exact value "true"
+	// enables it; otherwise it answers 400 before anything is read or written. Off by default: the
+	// flow has not run against a live ad account.
+	EnvMetaAdAddEnabled = "META_AD_ADD_ENABLED"
 
 	// EnvGoogleAdsPMaxAudienceSignalEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxAudienceSignal (#461): one existing Google Ads Audience
@@ -1265,6 +1396,14 @@ const (
 	// bid before anything upstream exists. Off until a validateOnly probe accepts it (#1006).
 	EnvGoogleAdsDisplayManualCPCEnabled = "GOOGLE_ADS_DISPLAY_MANUAL_CPC_ENABLED"
 
+	// EnvGoogleAdsDisplayViewableCPMEnabled opts a deployment IN to viewable CPM on a Display
+	// create (C27 part 2, #1104): googleAdsConfig.biddingStrategy "manual-cpm", sent as
+	// campaign.manualCpm, with a required cpmBid (and displayAdGroups[].cpmBid per group) sent as
+	// each ad group's cpmBidMicros. Only the exact value "true" enables it; otherwise the strategy
+	// and any cpmBid are refused before anything upstream exists. The live bid strategy change
+	// does not offer it. Off until a validateOnly probe accepts it (#1104).
+	EnvGoogleAdsDisplayViewableCPMEnabled = "GOOGLE_ADS_DISPLAY_VIEWABLE_CPM_ENABLED"
+
 	// EnvGoogleAdsPMaxAgeExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedAgeRanges
 	// on a Performance Max create (C10, #1010), sent as negative ageRange campaign criteria. Only the
 	// exact value "true" enables it; unset or any other value keeps PMax refusing them before anything
@@ -1276,6 +1415,41 @@ const (
 	// true on every Demand Gen ad group. Only the exact value "true" enables it; unset or any other
 	// value refuses a true before anything upstream exists. Off until a validateOnly probe accepts it.
 	EnvGoogleAdsDemandGenOptimizedTargetingEnabled = "GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED"
+
+	// EnvGoogleAdsDemandGenFrequencyCapEnabled opts a deployment IN to googleAdsConfig.frequencyCap
+	// on a Demand Gen create (C16, #1106), sent as the campaign's frequencyCaps as on Display. It
+	// stacks on EnvGoogleAdsFrequencyCapEnabled: both must be exactly "true". Off, Demand Gen
+	// refuses a cap before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsDemandGenFrequencyCapEnabled = "GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED"
+
+	// EnvGoogleAdsPMaxCallAssetsEnabled, EnvGoogleAdsPMaxPromotionAssetsEnabled,
+	// EnvGoogleAdsPMaxPriceAssetsEnabled and EnvGoogleAdsPMaxLeadFormAssetsEnabled opt a deployment
+	// IN, one type each, to callExtensions, promotions, prices and leadForms on a Performance Max
+	// create (C15, #1102), linked as campaign assets. Only the exact value "true" enables each;
+	// anything else keeps PMax refusing that type before the budget. Off until each type's
+	// validateOnly probe passes.
+	EnvGoogleAdsPMaxCallAssetsEnabled      = "GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxPromotionAssetsEnabled = "GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxPriceAssetsEnabled     = "GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED"
+	EnvGoogleAdsPMaxLeadFormAssetsEnabled  = "GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED"
+
+	// EnvGoogleAdsIPExclusionsEnabled opts a deployment IN to googleAdsConfig.excludedIpAddresses
+	// (C14, #1100), sent as negative IP_BLOCK campaign criteria on Search, Display and Performance
+	// Max. Only the exact value "true" enables it; anything else refuses the field before anything
+	// upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsIPExclusionsEnabled = "GOOGLE_ADS_IP_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsAppCategoryExclusionsEnabled opts a deployment IN to
+	// googleAdsConfig.excludedMobileAppCategories (C14, #1100), sent as negative MOBILE_APP_CATEGORY
+	// campaign criteria on Display. Only the exact value "true" enables it; anything else refuses
+	// the field before anything upstream exists. Off until a validateOnly probe accepts it.
+	EnvGoogleAdsAppCategoryExclusionsEnabled = "GOOGLE_ADS_APP_CATEGORY_EXCLUSIONS_ENABLED"
+
+	// EnvGoogleAdsDisplayCreativeOptionsEnabled opts a deployment IN to the C13 options on a
+	// Display creative (#1096): youtubeVideoIds, mainColor, accentColor, allowFlexibleColor and
+	// formatSetting. Only the exact value "true" enables them; unset or any other value refuses
+	// them before anything upstream exists. Off until a validateOnly probe accepts them.
+	EnvGoogleAdsDisplayCreativeOptionsEnabled = "GOOGLE_ADS_DISPLAY_CREATIVE_OPTIONS_ENABLED"
 
 	// EnvGoogleAdsPMaxURLExclusionsEnabled opts a deployment IN to
 	// googleAdsConfig.performanceMaxUrlExclusions on a Performance Max create (C11, #1085), sent as

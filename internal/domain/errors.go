@@ -768,6 +768,22 @@ var (
 	// by reads before any write; 409.
 	ErrGoogleHeldAdsLeaveNoKeywords = errors.New("the deliberately paused ads leave no ad group with both an ad and a keyword")
 
+	// ErrGoogleHeldAdGroupActive refuses a Google Ads campaign ACTIVATE when an ad group the row
+	// holds as deliberately paused (toggle-google-ad-group-status, #1111) is ENABLED on Google:
+	// activating the campaign would let it serve, so nothing is written; mapped to 409.
+	ErrGoogleHeldAdGroupActive = errors.New("a deliberately paused ad group of the campaign is ENABLED on Google Ads")
+
+	// ErrGoogleAllAdGroupsHeld refuses a Google Ads campaign ACTIVATE whose every recorded ad group
+	// is held as deliberately paused: it would be enabled with nothing to serve. Nothing is
+	// written; 409 (#1111).
+	ErrGoogleAllAdGroupsHeld = errors.New("every ad group of the campaign is deliberately paused")
+
+	// ErrGoogleAdGroupNotServable refuses an ad group RESUME (toggle-google-ad-group-status, #1111)
+	// that the campaign resume's activation gates would refuse: the campaign is not provisioned,
+	// a Search group holds no ENABLED keyword, or a Display or Demand Gen campaign has no location
+	// targeting. Decided before any write, so nothing was changed; mapped to 409.
+	ErrGoogleAdGroupNotServable = errors.New("the ad group cannot be resumed: it could not serve safely")
+
 	// ErrGoogleLocationsUnsupported indicates the campaign's platform has no location read or
 	// change (C18, #1060: Google Ads only). The platform is never contacted; mapped to 400.
 	ErrGoogleLocationsUnsupported = errors.New("location changes are supported for Google Ads campaigns only")
@@ -873,6 +889,26 @@ var (
 	// a type other than Display, Demand Gen or Performance Max. Mapped to 400.
 	ErrPlacementsUnsupported = errors.New("placements are not supported for this campaign")
 
+	// ErrRecommendationsUnsupported indicates the recommendations read (#1098) does not serve this
+	// campaign: another platform, never contacted. Mapped to 400.
+	ErrRecommendationsUnsupported = errors.New("recommendations are not supported for this campaign")
+
+	// ErrGoogleRecommendationRejected indicates an apply or dismiss of a Google recommendation
+	// (#1098) was refused and nothing was changed: by the deployment gate, by the type allowlist,
+	// by the keyword add's rules, or by Google's definite refusal. Mapped to 400.
+	ErrGoogleRecommendationRejected = errors.New("the recommendation change was rejected")
+
+	// ErrGoogleRecommendationUnwritable indicates the recommendation cannot be acted on through
+	// this service and nothing was changed: the campaign was adopted or is removed, the
+	// recommendation is already dismissed, names an ad group this service did not create, or its
+	// keyword is already in the ad group. Mapped to 409.
+	ErrGoogleRecommendationUnwritable = errors.New("the recommendation cannot be changed here")
+
+	// ErrGoogleRecommendationGone indicates Google holds no recommendation with that resource
+	// name for the campaign (applied, dismissed elsewhere and expired, or never this campaign's).
+	// Mapped to 404.
+	ErrGoogleRecommendationGone = errors.New("google holds no such recommendation")
+
 	// ErrGoogleNegativesUnsupported indicates the Google negative keyword edits (G29, #955) do not
 	// serve this campaign: another platform, or GOOGLE_ADS_NEGATIVE_KEYWORD_REMOVE_ENABLED is not
 	// "true" for a write. Google is never contacted; mapped to 400.
@@ -974,7 +1010,11 @@ var (
 	// (Meta reports it DELETED or ARCHIVED). Nothing was changed; mapped to 409.
 	ErrMetaAdSetUnwritable = errors.New("the ad set's status cannot be changed")
 
-	// ErrMetaAdSetNotRecorded indicates an ACTIVATE of an ad set other than the one this service
+	// ErrMetaSeveralAdSets indicates an edit that must say which ad set it is for (#1163), or a bid edit,
+	// on a campaign created with several (#1161). Nothing was changed; mapped to 409.
+	ErrMetaSeveralAdSets = errors.New("the campaign has several ad sets")
+
+	// ErrMetaAdSetNotRecorded indicates an ACTIVATE or an edit (#1163) of an ad set other than the one this service
 	// created for the campaign (the row's recorded ad set): this service never verified that ad
 	// set's targeting, so it will not switch its delivery on. Pausing any of the campaign's ad
 	// sets stays allowed. Decided before any write; mapped to 409.
@@ -990,6 +1030,10 @@ var (
 	// ErrMetaAdInvalid indicates an ad id that cannot name a Meta ad (not a canonical numeric id).
 	// Refused before any connection work; mapped to 400 (#550, gap 14).
 	ErrMetaAdInvalid = errors.New("not a valid meta ad id")
+
+	// ErrMetaAdPreviewFormatInvalid indicates an ad preview format outside
+	// model.MetaAdPreviewFormats. Refused before any connection work; mapped to 400 (#1132).
+	ErrMetaAdPreviewFormatInvalid = errors.New("not a supported meta ad preview format")
 
 	// ErrMetaAdNotInAdSet indicates the named ad is not provably an ad of the named ad set of THIS
 	// campaign under the project's connected ad account. Decided by a read BEFORE any write, so
@@ -1011,6 +1055,27 @@ var (
 	// activating the campaign would let it serve, so nothing is written; mapped to 409. The operator
 	// pauses the ad, or clears the record by resuming it, through toggle-meta-ad-status first.
 	ErrMetaHeldAdActive = errors.New("a deliberately paused ad of the campaign is ACTIVE on Meta")
+
+	// ErrMetaAdAddUnsupported indicates add-meta-ad (#1105) on a platform whose dispatcher cannot add
+	// an ad. Mapped to 400.
+	ErrMetaAdAddUnsupported = errors.New("adding an ad is supported for Meta campaigns only")
+
+	// ErrMetaAdAddInvalid indicates a new ad refused because of the REQUEST (its copy, image or video)
+	// or the brief's event name or registration URL, before anything was sent. Mapped to 400.
+	ErrMetaAdAddInvalid = errors.New("the new meta ad is not valid")
+
+	// ErrMetaAdAddUnfit indicates a campaign that cannot take a new ad here, whatever the request: it
+	// was adopted, it is a carousel, its recorded settings cannot be used, or Meta reports it, or its
+	// ad set, deleted, archived or not as recorded. Decided before anything was sent; mapped to 409.
+	ErrMetaAdAddUnfit = errors.New("the meta campaign cannot take a new ad here")
+
+	// ErrMetaAdAddNoTime indicates an add refused before its first write because too little of the
+	// request's deadline was left for it. Mapped to 503.
+	ErrMetaAdAddNoTime = errors.New("too little of the request's time was left to add the ad; nothing was created")
+
+	// ErrMetaAdAddBusy indicates an add refused before anything was sent because the memory this
+	// service shares between dispatches had no room for the new ad's image or video. Mapped to 503.
+	ErrMetaAdAddBusy = errors.New("no memory was available for the new ad's image or video; nothing was created")
 
 	// ErrRedditEntityStatusUnsupported indicates a per-entity Reddit status change (cs#900) on a
 	// campaign whose platform has no such lever. Decided before any connection work; mapped to 400.

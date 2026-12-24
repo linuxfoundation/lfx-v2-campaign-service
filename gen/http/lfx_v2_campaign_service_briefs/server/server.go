@@ -55,8 +55,10 @@ type Server struct {
 	AddKeywordTargeting              http.Handler
 	ListMetaAdSets                   http.Handler
 	ListMetaAds                      http.Handler
+	GetMetaAdPreview                 http.Handler
 	ToggleMetaAdSetStatus            http.Handler
 	ToggleMetaAdStatus               http.Handler
+	AddMetaAd                        http.Handler
 	ListRedditCampaignEntities       http.Handler
 	ToggleRedditAdGroupStatus        http.Handler
 	ToggleRedditAdStatus             http.Handler
@@ -88,6 +90,7 @@ type Server struct {
 	UpdateGoogleBidStrategy          http.Handler
 	ListGoogleAds                    http.Handler
 	ToggleGoogleAdStatus             http.Handler
+	ToggleGoogleAdGroupStatus        http.Handler
 	GetGoogleLocations               http.Handler
 	UpdateGoogleLocations            http.Handler
 	GetGoogleCampaignAssets          http.Handler
@@ -102,6 +105,8 @@ type Server struct {
 	GetCampaignResultsByChannel      http.Handler
 	GetCampaignAssetResults          http.Handler
 	GetCampaignPlacements            http.Handler
+	GetCampaignRecommendations       http.Handler
+	ChangeGoogleRecommendation       http.Handler
 	GetGoogleCampaignNegatives       http.Handler
 	RemoveGoogleNegativeKeywords     http.Handler
 	ChangeGoogleSharedNegativeLists  http.Handler
@@ -169,8 +174,10 @@ func New(
 			{"AddKeywordTargeting", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-targeting/additions"},
 			{"ListMetaAdSets", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets"},
 			{"ListMetaAds", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads"},
+			{"GetMetaAdPreview", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/preview"},
 			{"ToggleMetaAdSetStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/status"},
 			{"ToggleMetaAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/status"},
+			{"AddMetaAd", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ads"},
 			{"ListRedditCampaignEntities", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-entities"},
 			{"ToggleRedditAdGroupStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ad-groups/{ad_group_id}/status"},
 			{"ToggleRedditAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/reddit-ads/{ad_id}/status"},
@@ -202,6 +209,7 @@ func New(
 			{"UpdateGoogleBidStrategy", "PATCH", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-bid-strategy"},
 			{"ListGoogleAds", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ads"},
 			{"ToggleGoogleAdStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/ads/{ad_id}/status"},
+			{"ToggleGoogleAdGroupStatus", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status"},
 			{"GetGoogleLocations", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-locations"},
 			{"UpdateGoogleLocations", "PUT", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-locations"},
 			{"GetGoogleCampaignAssets", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-campaign-assets"},
@@ -216,6 +224,8 @@ func New(
 			{"GetCampaignResultsByChannel", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/results-by-channel"},
 			{"GetCampaignAssetResults", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/asset-results"},
 			{"GetCampaignPlacements", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/placements"},
+			{"GetCampaignRecommendations", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations"},
+			{"ChangeGoogleRecommendation", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations/changes"},
 			{"GetGoogleCampaignNegatives", "GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-negatives"},
 			{"RemoveGoogleNegativeKeywords", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/negative-keywords/removals"},
 			{"ChangeGoogleSharedNegativeLists", "POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/shared-negative-lists"},
@@ -255,8 +265,10 @@ func New(
 		AddKeywordTargeting:              NewAddKeywordTargetingHandler(e.AddKeywordTargeting, mux, decoder, encoder, errhandler, formatter),
 		ListMetaAdSets:                   NewListMetaAdSetsHandler(e.ListMetaAdSets, mux, decoder, encoder, errhandler, formatter),
 		ListMetaAds:                      NewListMetaAdsHandler(e.ListMetaAds, mux, decoder, encoder, errhandler, formatter),
+		GetMetaAdPreview:                 NewGetMetaAdPreviewHandler(e.GetMetaAdPreview, mux, decoder, encoder, errhandler, formatter),
 		ToggleMetaAdSetStatus:            NewToggleMetaAdSetStatusHandler(e.ToggleMetaAdSetStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleMetaAdStatus:               NewToggleMetaAdStatusHandler(e.ToggleMetaAdStatus, mux, decoder, encoder, errhandler, formatter),
+		AddMetaAd:                        NewAddMetaAdHandler(e.AddMetaAd, mux, decoder, encoder, errhandler, formatter),
 		ListRedditCampaignEntities:       NewListRedditCampaignEntitiesHandler(e.ListRedditCampaignEntities, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdGroupStatus:        NewToggleRedditAdGroupStatusHandler(e.ToggleRedditAdGroupStatus, mux, decoder, encoder, errhandler, formatter),
 		ToggleRedditAdStatus:             NewToggleRedditAdStatusHandler(e.ToggleRedditAdStatus, mux, decoder, encoder, errhandler, formatter),
@@ -288,6 +300,7 @@ func New(
 		UpdateGoogleBidStrategy:          NewUpdateGoogleBidStrategyHandler(e.UpdateGoogleBidStrategy, mux, decoder, encoder, errhandler, formatter),
 		ListGoogleAds:                    NewListGoogleAdsHandler(e.ListGoogleAds, mux, decoder, encoder, errhandler, formatter),
 		ToggleGoogleAdStatus:             NewToggleGoogleAdStatusHandler(e.ToggleGoogleAdStatus, mux, decoder, encoder, errhandler, formatter),
+		ToggleGoogleAdGroupStatus:        NewToggleGoogleAdGroupStatusHandler(e.ToggleGoogleAdGroupStatus, mux, decoder, encoder, errhandler, formatter),
 		GetGoogleLocations:               NewGetGoogleLocationsHandler(e.GetGoogleLocations, mux, decoder, encoder, errhandler, formatter),
 		UpdateGoogleLocations:            NewUpdateGoogleLocationsHandler(e.UpdateGoogleLocations, mux, decoder, encoder, errhandler, formatter),
 		GetGoogleCampaignAssets:          NewGetGoogleCampaignAssetsHandler(e.GetGoogleCampaignAssets, mux, decoder, encoder, errhandler, formatter),
@@ -302,6 +315,8 @@ func New(
 		GetCampaignResultsByChannel:      NewGetCampaignResultsByChannelHandler(e.GetCampaignResultsByChannel, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignAssetResults:          NewGetCampaignAssetResultsHandler(e.GetCampaignAssetResults, mux, decoder, encoder, errhandler, formatter),
 		GetCampaignPlacements:            NewGetCampaignPlacementsHandler(e.GetCampaignPlacements, mux, decoder, encoder, errhandler, formatter),
+		GetCampaignRecommendations:       NewGetCampaignRecommendationsHandler(e.GetCampaignRecommendations, mux, decoder, encoder, errhandler, formatter),
+		ChangeGoogleRecommendation:       NewChangeGoogleRecommendationHandler(e.ChangeGoogleRecommendation, mux, decoder, encoder, errhandler, formatter),
 		GetGoogleCampaignNegatives:       NewGetGoogleCampaignNegativesHandler(e.GetGoogleCampaignNegatives, mux, decoder, encoder, errhandler, formatter),
 		RemoveGoogleNegativeKeywords:     NewRemoveGoogleNegativeKeywordsHandler(e.RemoveGoogleNegativeKeywords, mux, decoder, encoder, errhandler, formatter),
 		ChangeGoogleSharedNegativeLists:  NewChangeGoogleSharedNegativeListsHandler(e.ChangeGoogleSharedNegativeLists, mux, decoder, encoder, errhandler, formatter),
@@ -348,8 +363,10 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.AddKeywordTargeting = m(s.AddKeywordTargeting)
 	s.ListMetaAdSets = m(s.ListMetaAdSets)
 	s.ListMetaAds = m(s.ListMetaAds)
+	s.GetMetaAdPreview = m(s.GetMetaAdPreview)
 	s.ToggleMetaAdSetStatus = m(s.ToggleMetaAdSetStatus)
 	s.ToggleMetaAdStatus = m(s.ToggleMetaAdStatus)
+	s.AddMetaAd = m(s.AddMetaAd)
 	s.ListRedditCampaignEntities = m(s.ListRedditCampaignEntities)
 	s.ToggleRedditAdGroupStatus = m(s.ToggleRedditAdGroupStatus)
 	s.ToggleRedditAdStatus = m(s.ToggleRedditAdStatus)
@@ -381,6 +398,7 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.UpdateGoogleBidStrategy = m(s.UpdateGoogleBidStrategy)
 	s.ListGoogleAds = m(s.ListGoogleAds)
 	s.ToggleGoogleAdStatus = m(s.ToggleGoogleAdStatus)
+	s.ToggleGoogleAdGroupStatus = m(s.ToggleGoogleAdGroupStatus)
 	s.GetGoogleLocations = m(s.GetGoogleLocations)
 	s.UpdateGoogleLocations = m(s.UpdateGoogleLocations)
 	s.GetGoogleCampaignAssets = m(s.GetGoogleCampaignAssets)
@@ -395,6 +413,8 @@ func (s *Server) Use(m func(http.Handler) http.Handler) {
 	s.GetCampaignResultsByChannel = m(s.GetCampaignResultsByChannel)
 	s.GetCampaignAssetResults = m(s.GetCampaignAssetResults)
 	s.GetCampaignPlacements = m(s.GetCampaignPlacements)
+	s.GetCampaignRecommendations = m(s.GetCampaignRecommendations)
+	s.ChangeGoogleRecommendation = m(s.ChangeGoogleRecommendation)
 	s.GetGoogleCampaignNegatives = m(s.GetGoogleCampaignNegatives)
 	s.RemoveGoogleNegativeKeywords = m(s.RemoveGoogleNegativeKeywords)
 	s.ChangeGoogleSharedNegativeLists = m(s.ChangeGoogleSharedNegativeLists)
@@ -441,8 +461,10 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountAddKeywordTargetingHandler(mux, h.AddKeywordTargeting)
 	MountListMetaAdSetsHandler(mux, h.ListMetaAdSets)
 	MountListMetaAdsHandler(mux, h.ListMetaAds)
+	MountGetMetaAdPreviewHandler(mux, h.GetMetaAdPreview)
 	MountToggleMetaAdSetStatusHandler(mux, h.ToggleMetaAdSetStatus)
 	MountToggleMetaAdStatusHandler(mux, h.ToggleMetaAdStatus)
+	MountAddMetaAdHandler(mux, h.AddMetaAd)
 	MountListRedditCampaignEntitiesHandler(mux, h.ListRedditCampaignEntities)
 	MountToggleRedditAdGroupStatusHandler(mux, h.ToggleRedditAdGroupStatus)
 	MountToggleRedditAdStatusHandler(mux, h.ToggleRedditAdStatus)
@@ -474,6 +496,7 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountUpdateGoogleBidStrategyHandler(mux, h.UpdateGoogleBidStrategy)
 	MountListGoogleAdsHandler(mux, h.ListGoogleAds)
 	MountToggleGoogleAdStatusHandler(mux, h.ToggleGoogleAdStatus)
+	MountToggleGoogleAdGroupStatusHandler(mux, h.ToggleGoogleAdGroupStatus)
 	MountGetGoogleLocationsHandler(mux, h.GetGoogleLocations)
 	MountUpdateGoogleLocationsHandler(mux, h.UpdateGoogleLocations)
 	MountGetGoogleCampaignAssetsHandler(mux, h.GetGoogleCampaignAssets)
@@ -488,6 +511,8 @@ func Mount(mux goahttp.Muxer, h *Server) {
 	MountGetCampaignResultsByChannelHandler(mux, h.GetCampaignResultsByChannel)
 	MountGetCampaignAssetResultsHandler(mux, h.GetCampaignAssetResults)
 	MountGetCampaignPlacementsHandler(mux, h.GetCampaignPlacements)
+	MountGetCampaignRecommendationsHandler(mux, h.GetCampaignRecommendations)
+	MountChangeGoogleRecommendationHandler(mux, h.ChangeGoogleRecommendation)
 	MountGetGoogleCampaignNegativesHandler(mux, h.GetGoogleCampaignNegatives)
 	MountRemoveGoogleNegativeKeywordsHandler(mux, h.RemoveGoogleNegativeKeywords)
 	MountChangeGoogleSharedNegativeListsHandler(mux, h.ChangeGoogleSharedNegativeLists)
@@ -2388,6 +2413,60 @@ func NewListMetaAdsHandler(
 	})
 }
 
+// MountGetMetaAdPreviewHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint.
+func MountGetMetaAdPreviewHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ad-sets/{ad_set_id}/ads/{ad_id}/preview", f)
+}
+
+// NewGetMetaAdPreviewHandler creates a HTTP handler which loads the HTTP
+// request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-meta-ad-preview" endpoint.
+func NewGetMetaAdPreviewHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetMetaAdPreviewRequest(mux, decoder)
+		encodeResponse = EncodeGetMetaAdPreviewResponse(encoder)
+		encodeError    = EncodeGetMetaAdPreviewError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-meta-ad-preview")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountToggleMetaAdSetStatusHandler configures the mux to serve the
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint.
@@ -2474,6 +2553,59 @@ func NewToggleMetaAdStatusHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "toggle-meta-ad-status")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountAddMetaAdHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint.
+func MountAddMetaAdHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/meta-ads", f)
+}
+
+// NewAddMetaAdHandler creates a HTTP handler which loads the HTTP request and
+// calls the "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint.
+func NewAddMetaAdHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeAddMetaAdRequest(mux, decoder)
+		encodeResponse = EncodeAddMetaAdResponse(encoder)
+		encodeError    = EncodeAddMetaAdError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "add-meta-ad")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {
@@ -4184,6 +4316,61 @@ func NewToggleGoogleAdStatusHandler(
 	})
 }
 
+// MountToggleGoogleAdGroupStatusHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "toggle-google-ad-group-status"
+// endpoint.
+func MountToggleGoogleAdGroupStatusHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/google-ad-groups/{ad_group_id}/status", f)
+}
+
+// NewToggleGoogleAdGroupStatusHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "toggle-google-ad-group-status" endpoint.
+func NewToggleGoogleAdGroupStatusHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeToggleGoogleAdGroupStatusRequest(mux, decoder)
+		encodeResponse = EncodeToggleGoogleAdGroupStatusResponse(encoder)
+		encodeError    = EncodeToggleGoogleAdGroupStatusError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "toggle-google-ad-group-status")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
 // MountGetGoogleLocationsHandler configures the mux to serve the
 // "lfx-v2-campaign-service-briefs" service "get-google-locations" endpoint.
 func MountGetGoogleLocationsHandler(mux goahttp.Muxer, h http.Handler) {
@@ -4924,6 +5111,116 @@ func NewGetCampaignPlacementsHandler(
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
 		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-placements")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountGetCampaignRecommendationsHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "get-campaign-recommendations"
+// endpoint.
+func MountGetCampaignRecommendationsHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("GET", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations", f)
+}
+
+// NewGetCampaignRecommendationsHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "get-campaign-recommendations" endpoint.
+func NewGetCampaignRecommendationsHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeGetCampaignRecommendationsRequest(mux, decoder)
+		encodeResponse = EncodeGetCampaignRecommendationsResponse(encoder)
+		encodeError    = EncodeGetCampaignRecommendationsError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "get-campaign-recommendations")
+		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
+		payload, err := decodeRequest(r)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		res, err := endpoint(ctx, payload)
+		if err != nil {
+			if err := encodeError(ctx, w, err); err != nil && errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+			return
+		}
+		if err := encodeResponse(ctx, w, res); err != nil {
+			if errhandler != nil {
+				errhandler(ctx, w, err)
+			}
+		}
+	})
+}
+
+// MountChangeGoogleRecommendationHandler configures the mux to serve the
+// "lfx-v2-campaign-service-briefs" service "change-google-recommendation"
+// endpoint.
+func MountChangeGoogleRecommendationHandler(mux goahttp.Muxer, h http.Handler) {
+	f, ok := h.(http.HandlerFunc)
+	if !ok {
+		f = func(w http.ResponseWriter, r *http.Request) {
+			h.ServeHTTP(w, r)
+		}
+	}
+	mux.Handle("POST", "/projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/recommendations/changes", f)
+}
+
+// NewChangeGoogleRecommendationHandler creates a HTTP handler which loads the
+// HTTP request and calls the "lfx-v2-campaign-service-briefs" service
+// "change-google-recommendation" endpoint.
+func NewChangeGoogleRecommendationHandler(
+	endpoint goa.Endpoint,
+	mux goahttp.Muxer,
+	decoder func(*http.Request) goahttp.Decoder,
+	encoder func(context.Context, http.ResponseWriter) goahttp.Encoder,
+	errhandler func(context.Context, http.ResponseWriter, error),
+	formatter func(ctx context.Context, err error) goahttp.Statuser,
+) http.Handler {
+	var (
+		decodeRequest  = DecodeChangeGoogleRecommendationRequest(mux, decoder)
+		encodeResponse = EncodeChangeGoogleRecommendationResponse(encoder)
+		encodeError    = EncodeChangeGoogleRecommendationError(encoder, formatter)
+	)
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		ctx := context.WithValue(r.Context(), goahttp.AcceptTypeKey, r.Header.Get("Accept"))
+		ctx = context.WithValue(ctx, goa.MethodKey, "change-google-recommendation")
 		ctx = context.WithValue(ctx, goa.ServiceKey, "lfx-v2-campaign-service-briefs")
 		payload, err := decodeRequest(r)
 		if err != nil {

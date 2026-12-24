@@ -16,3 +16,11 @@ type MetaLeadForms struct {
 	PageID string
 	Forms  []MetaLeadForm
 }
+
+// MetaLeadFormCreated is the Instant Form the lead form create built (#1149): the Page it is on, its
+// id (what metaConfig.leadFormId takes) and the name sent.
+type MetaLeadFormCreated struct {
+	PageID string
+	ID     string
+	Name   string
+}

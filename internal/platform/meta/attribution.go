@@ -13,9 +13,10 @@ import (
 // count, and optimise for, the conversions of a conversions-objective ad set, sent as the ad set's
 // `attribution_spec` (`[{"event_type":"CLICK_THROUGH","window_days":…}, …]`, Ad Set reference,
 // Marketing API v25.0: event_type CLICK_THROUGH, VIEW_THROUGH or ENGAGED_VIDEO_VIEW). Absent keeps
-// Meta's default window. Only the conversions objective's ad set optimises for a pixel event
-// (OFFSITE_CONVERSIONS), so it is refused on every other objective rather than sent and ignored or
-// refused by Meta after the campaign exists.
+// Meta's default window. It is refused on every objective but conversions rather than sent and ignored
+// or refused by Meta after the campaign exists. That includes a website leads campaign (#1134): its
+// ad set optimises for a pixel event too, but Meta's reference says the supported windows differ by
+// objective, and which ones OUTCOME_LEADS takes was not found there.
 type AttributionSetting struct {
 	// ClickThroughDays is the click-through window: 1 or 7. Required.
 	ClickThroughDays int `json:"clickThroughDays"`
