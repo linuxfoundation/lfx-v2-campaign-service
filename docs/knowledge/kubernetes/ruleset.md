@@ -167,16 +167,19 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `microsoft-ads/remarketing-lists` (and that `microsoft-ads/audience` and `microsoft-ads/keywords`
    stay on `project-api`), `TestMicrosoftConversionGoalsIsAMarketingOpsRead` does the same for
    `microsoft-ads/conversion-goals` (#563 gap 7), and `TestMarketingOpsRuleHoldsExactlyItsReads` pins the rule's whole path set.
-5. **`marketing-ops-write-api`** (#947, #1067, #1073) — `POST /projects/:projectId/reddit-ads/retargeting-audiences`,
-   `POST /projects/:projectId/linkedin-ads/lead-form-drafts` and
-   `POST /projects/:projectId/linkedin-ads/conversion-rules` only: the Reddit retargeting
+5. **`marketing-ops-write-api`** (#947, #1067, #1073, #1149) — `POST /projects/:projectId/reddit-ads/retargeting-audiences`,
+   `POST /projects/:projectId/linkedin-ads/lead-form-drafts`,
+   `POST /projects/:projectId/linkedin-ads/conversion-rules` and
+   `POST /projects/:projectId/meta-ads/lead-form-creations` only: the Reddit retargeting
    audience create, which makes an audience on the LF Reddit ad account every foundation shares,
    the LinkedIn Lead Gen Form create, which builds a form on the account a LinkedIn create
-   uses (the LF system account for every project without its own), and the LinkedIn conversion
-   rule create on that same account. Same `global_marketing_ops` relation and slug/UUID branches
+   uses (the LF system account for every project without its own), the LinkedIn conversion
+   rule create on that same account, and the Meta Instant Form create, which makes a live form on
+   the Page a Meta create uses. Same `global_marketing_ops` relation and slug/UUID branches
    as `marketing-ops-api`, in a rule of its own so that one stays GET only and no read path
    admits a write. `TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite`,
-   `TestLinkedInLeadFormCreateIsAMarketingOpsWrite` and `TestLinkedInConversionCreateIsAMarketingOpsWrite` pin each path to this rule alone, POST only; `parity_test`'s rule extraction and authz checks cover all three
+   `TestLinkedInLeadFormCreateIsAMarketingOpsWrite`, `TestLinkedInConversionCreateIsAMarketingOpsWrite`
+   and `TestMetaLeadFormCreateIsAMarketingOpsWrite` pin each path to this rule alone, POST only; `parity_test`'s rule extraction and authz checks cover all three
    FGA-gated rules.
 6. **`campaigns-placeholder:deny`** — the reserved `/campaigns`, `/campaigns/*`,
    and every other `/_campaigns/*` path (not openapi, not the signed asset route) are routed through Heimdall but are not

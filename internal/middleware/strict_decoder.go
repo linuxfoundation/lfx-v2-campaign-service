@@ -39,11 +39,16 @@ var strictBodyRouteSuffixes = []strictBodyRoute{
 	// metaConfig (#1128) is free-form, as on the create. Strict at the top level, so a geoTargets put
 	// beside metaConfig is refused rather than dropped into a wider estimate.
 	{suffix: "/meta-ads/audience-estimate"},
+	// A lead form (#1149) is live at once and can never be edited, so a misspelled "disclamer" or
+	// "requird" must not publish one without its consent text. A null anywhere is refused too: it
+	// would read as omitted, and a consent's "required": null as not required.
+	{suffix: "/meta-ads/lead-form-creations", noNulls: true},
 }
 
 type strictBodyRoute struct {
 	suffix      string
 	nonNullKeys []string
+	noNulls     bool // refuse an explicit null anywhere in the body
 }
 
 // ConnectionRequestDecoder is goahttp.RequestDecoder, except for the strictBodyRouteSuffixes
@@ -55,7 +60,7 @@ func ConnectionRequestDecoder(r *http.Request) goahttp.Decoder {
 	if r.Method == http.MethodPost {
 		for _, route := range strictBodyRouteSuffixes {
 			if strings.HasSuffix(r.URL.Path, route.suffix) {
-				return strictJSONDecoder{body: r.Body, nonNullKeys: route.nonNullKeys}
+				return strictJSONDecoder{body: r.Body, nonNullKeys: route.nonNullKeys, noNulls: route.noNulls}
 			}
 		}
 	}
@@ -63,10 +68,11 @@ func ConnectionRequestDecoder(r *http.Request) goahttp.Decoder {
 }
 
 // strictJSONDecoder decodes one JSON value, refusing a repeated key, unknown keys, an explicit null
-// for any of nonNullKeys, and anything but whitespace after the value.
+// for any of nonNullKeys (anywhere, with noNulls), and anything but whitespace after the value.
 type strictJSONDecoder struct {
 	body        io.Reader
 	nonNullKeys []string
+	noNulls     bool
 }
 
 // errBodyShape answers any body that is not one JSON object of the documented keys and types.
@@ -87,7 +93,7 @@ func (d strictJSONDecoder) Decode(v any) error {
 	}
 	// encoding/json keeps the last of two repeated keys (matched case-insensitively), so
 	// {"location_facet":"profileLocations","location_facet":null} would hide which one counts.
-	if identityjson.Check(raw) != nil || hasNullKey(raw, d.nonNullKeys) {
+	if identityjson.Check(raw) != nil || hasNullKey(raw, d.nonNullKeys) || d.noNulls && hasNull(raw) {
 		return errBodyShape
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
@@ -101,6 +107,20 @@ func (d strictJSONDecoder) Decode(v any) error {
 		return errBodyShape
 	}
 	return nil
+}
+
+// hasNull reports whether raw holds a JSON null at any depth. A malformed body is left to the decode.
+func hasNull(raw []byte) bool {
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	for {
+		tok, err := dec.Token()
+		if err != nil {
+			return false
+		}
+		if tok == nil {
+			return true
+		}
+	}
 }
 
 // hasNullKey reports whether raw is a JSON object that sets any of keys, matched as encoding/json

@@ -1128,6 +1128,17 @@ openssl rand -base64 32
   before any job exists. It also gates the `GET /projects/{p}/meta-ads/lead-forms`
   picker read (a `global_marketing_ops` read; 400 while off). The chart sets
   it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta Instant Form create
+  `POST /projects/{project_id}/meta-ads/lead-form-creations` (#1149; Meta
+  `POST /{page_id}/leadgen_forms`): a form on the Facebook Page of the
+  connection a Meta create uses, whose id then goes into
+  `metaConfig.leadFormId`. The form is live at once and can be archived but
+  never edited or deleted, so every field is checked before anything is sent
+  and the create is never retried. Gated on `global_marketing_ops` at the
+  gateway (`marketing-ops-write-api`) and in the service. Only the exact value
+  `true` enables it; anything else answers 400 before the body is read. Built
+  from Meta's docs and never run live. The chart sets it to `"false"`.
 - `META_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
   Meta video ads (#550): `metaConfig.variants[].videoAssetId`, a stored MP4
   uploaded to `/act_<id>/advideos`, awaited until encoded (one 60 s wait

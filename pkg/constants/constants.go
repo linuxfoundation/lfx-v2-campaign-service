@@ -1254,6 +1254,15 @@ const (
 	// as does list-meta-lead-forms, the form picker read this flag also gates.
 	EnvMetaLeadFormsEnabled = "META_LEAD_FORMS_ENABLED"
 
+	// EnvMetaLeadFormCreateEnabled opts a deployment IN to the Meta Instant Form create (#1149),
+	// POST /projects/{project_id}/meta-ads/lead-form-creations, which builds a form on the Page of the
+	// connection a Meta create for the project uses (Meta POST /{page_id}/leadgen_forms). The form is
+	// live at once and can be archived but never deleted. Only the exact value "true" enables it; unset
+	// or any other value answers 400 before the body is read, without contacting Meta. The route is
+	// global_marketing_ops only, at the gateway and in the service. Built from Meta's docs and never
+	// run live. Using the form in a create needs EnvMetaLeadFormsEnabled too.
+	EnvMetaLeadFormCreateEnabled = "META_LEAD_FORM_CREATE_ENABLED"
+
 	// EnvMetaRegionTargetingEnabled opts a deployment IN to metaConfig.targeting.regions and
 	// metaConfig.targeting.cities (#550, gap 13): Meta geo-location keys added to the ad set's
 	// country targeting, each looked up (and its parent country checked) before anything is

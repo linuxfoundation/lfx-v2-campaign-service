@@ -1422,7 +1422,9 @@ settings readback section).
 
 `CampaignInput.LeadFormID` (`metaConfig.leadFormId`, gap 8, `lead_forms.go`) names an existing
 Instant Form of the connection's Page; the owner decided (2026-11-14) that LFX never creates a form
-or accepts the Page's lead terms. `NormalizeLeadForm` refuses it on any objective but leads and when
+or accepts the Page's lead terms. On 2026-12-24 the owner changed the first half: LFX may create a form,
+but only through the separate call of #1149 (Instant Form create, below), which is off by default. A
+campaign create still never does, and LFX still never accepts the terms. `NormalizeLeadForm` refuses it on any objective but leads and when
 it is not a numeric string of at most 20 digits; with it `CreateCampaign` swaps in
 `leadFormObjectiveParams` (OUTCOME_LEADS, LEAD_GENERATION, a `page_id` promoted object), adds
 `destination_type: ON_AD` to the ad set, and `withLeadForm` replaces every creative's
@@ -1730,6 +1732,34 @@ lists passes `checkLeadForm`. The service (`list-meta-lead-forms`) is behind
 `META_LEAD_FORMS_ENABLED` and the gateway's `marketing-ops-api` rule. Not verified live: the Page
 reference documents only POST on `leadgen_forms`; the read is the Lead Ads retrieval guide's and
 may need a Page access token (`pages_manage_ads`, `leads_retrieval`) rather than the connection's.
+
+## Instant Form create (`lead_form_create.go`, #1149)
+
+`CreateLeadForm(ctx, spec)` builds one form on the client's own Page with `POST /{page_id}/leadgen_forms`.
+From Meta's docs, never run live. A Meta form is live at once, has no draft or validate-only mode, and can
+be archived but never edited or deleted, so everything is checked first and the POST is sent once.
+
+- `NormalizeLeadFormSpec` is the pure rule set the service, dispatcher and client all run: an https privacy
+  link always; a question list with a contact field (`EMAIL`, `WORK_EMAIL`, `PHONE`, `WORK_PHONE_NUMBER`),
+  unique predefined fields and no label on them; custom text or multiple choice; optional intro, disclaimer
+  with consents, thank-you page (`VIEW_WEBSITE` or `NONE`) and follow-up link. A blank optional field is
+  refused, not dropped. Only the 70-character link text is Meta's limit; every other cap is this service's.
+- Always sent: `block_display_for_non_targeted_viewer: true`, each checkbox's `is_required` (Meta defaults
+  it to true, this service to false) and `is_checked_by_default: false`. Custom question, option and
+  consent keys are positional.
+- `leadFormPageToken` reads `GET /{page_id}?fields=id,access_token,leadgen_tos_accepted` with the
+  connection's credential (10 s). Another Page's id, no token, or terms explicitly not accepted is a
+  `PreflightRefusal`; terms Meta does not report are let through. A failed read is a
+  `LeadFormNotCreatedError`, which never unwraps to the read's error, so it cannot be classed as a form
+  that may exist.
+- The Page token lives in a one-call copy of the client (`withAccessToken`) and goes only in the
+  Authorization header. `withholdUpstreamText` drops every word of either answer from the errors, because
+  `do` copies a Graph message verbatim and an echo can be truncated past an exact-value redaction; only the
+  status and Meta's numeric codes stay.
+- The POST uses `doCreate` and `ClassifyAdSetWrite`'s opt-in reading of a definite refusal: a transport
+  failure, 3xx, 429, 5xx, a rate limit (`leadFormThrottleCodes` adds Meta's Page and lead form codes,
+  80001 and 80005) or transient code, an error body that is not Meta's envelope, or a
+  2xx without a usable id is unconfirmed (`IsOutcomeUnconfirmed`).
 
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)
 

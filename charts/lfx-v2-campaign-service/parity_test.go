@@ -168,8 +168,13 @@ const linkedInLeadFormDraftsPath = "/projects/:projectId/linkedin-ads/lead-form-
 // as the lead form create, so it is ruled the same way.
 const linkedInConversionRulesPath = "/projects/:projectId/linkedin-ads/conversion-rules"
 
+// metaLeadFormCreationsPath is the Meta Instant Form create (#1149). It makes a live form on the Page a
+// Meta create uses, the shared LF Page for every project without its own connection, so it is ruled
+// the same way. Its path is its own because the GET list at metaLeadFormsPath is in a GET-only rule.
+const metaLeadFormCreationsPath = "/projects/:projectId/meta-ads/lead-form-creations"
+
 // marketingOpsWritePaths is every path the marketing-ops-write-api rule must hold, in order.
-var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath}
+var marketingOpsWritePaths = []string{redditRetargetingAudiencesPath, linkedInLeadFormDraftsPath, linkedInConversionRulesPath, metaLeadFormCreationsPath}
 
 // conversionActionsPath is the Google conversion-action list (#458). It lists every
 // foundation's actions on the shared customer, so it is ruled by marketing-ops-api only, and
@@ -875,6 +880,11 @@ func TestLinkedInConversionCreateIsAMarketingOpsWrite(t *testing.T) {
 	assertMarketingOpsWrite(t, linkedInConversionRulesPath, "/projects/p1/linkedin-ads/conversion-rules")
 }
 
+// TestMetaLeadFormCreateIsAMarketingOpsWrite pins the same for the Meta Instant Form create (#1149).
+func TestMetaLeadFormCreateIsAMarketingOpsWrite(t *testing.T) {
+	assertMarketingOpsWrite(t, metaLeadFormCreationsPath, "/projects/p1/meta-ads/lead-form-creations")
+}
+
 // assertMarketingOpsWrite pins one marketing-ops write: marketing-ops-write-api holds exactly
 // marketingOpsWritePaths, on POST only, gated on global_marketing_ops; neither project-api nor
 // marketing-ops-api matches path; pattern appears once in the RuleSet; and the route forwards it.
@@ -1235,6 +1245,10 @@ func TestRouteRuleSetParity(t *testing.T) {
 		// The Meta Instant Form list (#550): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/lead-forms", true},
 		{"/projects/p1/meta-ads/lead-forms/x", false},
+		// The Meta Instant Form create (#1149): a marketing-ops write at the base path only.
+		{"/projects/p1/meta-ads/lead-form-creations", true},
+		{"/projects/p1/meta-ads/lead-form-creations/x", false},
+		{"/projects/p1/linkedin-ads/lead-form-creations", false},
 		// The Meta Publisher Block List list (#835): a marketing-ops read at the base path only.
 		{"/projects/p1/meta-ads/publisher-block-lists", true},
 		{"/projects/p1/meta-ads/publisher-block-lists/x", false},

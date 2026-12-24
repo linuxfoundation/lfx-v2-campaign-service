@@ -774,6 +774,31 @@ type Service interface {
 	// POST only because the targeting is a nested body: a pure read, nothing is
 	// persisted and nothing is written to Meta.
 	EstimateMetaAdsAudience(context.Context, *EstimateMetaAdsAudiencePayload) (res *MetaAdsAudienceEstimate, err error)
+	// Build a Meta Instant Form on the Facebook Page of the connection a Meta
+	// create for this project uses (#1149), with Meta POST
+	// /{page_id}/leadgen_forms, so its id can go into metaConfig.leadFormId
+	// without opening Meta. The form is LIVE as soon as it is made: Meta has no
+	// draft or validate-only mode, and a form can be archived in Meta but never
+	// edited or deleted. A privacy policy link (https) and at least one of EMAIL,
+	// WORK_EMAIL, PHONE and WORK_PHONE_NUMBER are required; consent boxes are
+	// always shown unticked; the form is always hidden from people the ad did not
+	// target. Every input is checked before anything is sent, and anything outside
+	// the limits is a 400. Meta documents one length limit (link text, 70); every
+	// other limit is this service's own. The Page comes from the connection and
+	// cannot be named. The connection's credential first reads the Page's own
+	// access token, used for this one request and never kept; a connection whose
+	// user lacks the ADVERTISE task, or a Page that has not accepted Meta's lead
+	// ads terms, is a 400 with nothing sent. The Page is shared by every project
+	// without its own connection, so the route is gated on global_marketing_ops of
+	// {project_id} at the gateway (marketing-ops-write-api), and the service
+	// checks the same role itself (403 without it, 503 when it cannot be checked).
+	// Off (400, before the body is read) unless META_LEAD_FORM_CREATE_ENABLED is
+	// "true". Not idempotent and never retried: an unclear result is a 503 saying
+	// the form may have been created; check list-meta-lead-forms before trying
+	// again. A definite refusal by Meta is a 400 naming only Meta's status and
+	// codes. Built from Meta's documentation and never run live. Nothing is
+	// persisted in this service.
+	CreateMetaAdsLeadForm(context.Context, *CreateMetaAdsLeadFormPayload) (res *MetaAdsLeadFormCreated, err error)
 	// Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn
 	// create for this project uses (#1067), with LinkedIn POST /rest/leadForms
 	// (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign
@@ -1386,7 +1411,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [106]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "list-meta-custom-conversions", "list-meta-pages", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [107]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "list-meta-custom-conversions", "list-meta-pages", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-meta-ads-lead-form", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1890,6 +1915,38 @@ type CreateLinkedinAdsPayload struct {
 	ProjectID   string
 	Config      *LinkedinAdsConnectionConfig
 	Credentials *LinkedinAdsCredentials
+}
+
+// CreateMetaAdsLeadFormPayload is the payload type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-lead-form method.
+type CreateMetaAdsLeadFormPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The form's name in Meta: 1-256 characters after trimming (this service's cap)
+	Name string
+	// The form's language, one of Meta's form locales; omitted, EN_US
+	Locale *string
+	// The privacy policy link: an https URL of up to 2,000 characters (this
+	// service's cap)
+	PrivacyPolicyURL string
+	// The text of that link: 1-70 characters (Meta's limit)
+	PrivacyPolicyLinkText *string
+	// 1-12 questions, at most 3 of them custom (this service's caps), including at
+	// least one contact field
+	Questions []*MetaAdsLeadFormQuestion
+	// The screen before the questions; omit for none
+	Intro *MetaAdsLeadFormIntro
+	// A custom disclaimer with consent checkboxes; omit for none
+	Disclaimer *MetaAdsLeadFormDisclaimer
+	// The screen after submitting; omit to send none
+	ThankYou *MetaAdsLeadFormThankYou
+	// Meta's follow_up_action_url: an https URL of up to 2,000 characters (this
+	// service's cap)
+	FollowUpURL *string
+	// Meta's is_optimized_for_quality; omitted, false
+	OptimizedForQuality bool
 }
 
 // CreateMetaAdsPayload is the payload type of the
@@ -4040,6 +4097,76 @@ type MetaAdsCredentials struct {
 	AccessToken string
 	// Meta app secret
 	AppSecret string
+}
+
+type MetaAdsLeadFormConsent struct {
+	// The checkbox text: 1-500 characters after trimming (this service's cap). The
+	// box is always shown unticked.
+	Text string
+	// Whether the person must tick it to submit. Omitted, false (always sent,
+	// since Meta's own default is true).
+	Required bool
+}
+
+// MetaAdsLeadFormCreated is the result type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-lead-form method.
+type MetaAdsLeadFormCreated struct {
+	// The Facebook Page the form was created on: the Page of the connection a Meta
+	// create for this project uses
+	PageID string
+	// The new form's numeric id, in exactly the form metaConfig.leadFormId takes
+	ID string
+	// The form's name as sent
+	Name string
+}
+
+type MetaAdsLeadFormDisclaimer struct {
+	// The disclaimer's title: 1-60 characters after trimming (this service's cap)
+	Title string
+	// The disclaimer's text: 1-2,000 characters after trimming (this service's cap)
+	Body string
+	// Up to 5 consent checkboxes (this service's cap)
+	Consents []*MetaAdsLeadFormConsent
+}
+
+type MetaAdsLeadFormIntro struct {
+	// The headline: 1-60 characters after trimming (this service's cap)
+	Title string
+	// How the content is laid out; omitted, PARAGRAPH_STYLE
+	Style *string
+	// 1-5 lines of 1-300 characters (this service's caps)
+	Content []string
+	// The button to the questions: 1-30 characters (this service's cap)
+	ButtonText *string
+}
+
+type MetaAdsLeadFormQuestion struct {
+	// A profile field Meta words and can prefill. Give this or `type`, not both;
+	// each field at most once.
+	PredefinedField *string
+	// A custom question: text or multiple_choice. At most 3 custom questions per
+	// form (this service's cap).
+	Type *string
+	// The custom question: 1-100 characters after trimming (this service's cap).
+	// Required with `type`, refused with `predefined_field`.
+	Label *string
+	// multiple_choice only: 2-15 distinct options of 1-100 characters (this
+	// service's caps)
+	Options []string
+}
+
+type MetaAdsLeadFormThankYou struct {
+	// The headline: 1-60 characters after trimming (this service's cap)
+	Title string
+	// The text: 1-300 characters (this service's cap)
+	Message *string
+	// VIEW_WEBSITE (needs button_text and website_url) or NONE (takes neither)
+	ButtonType string
+	// The button label: 1-30 characters (this service's cap)
+	ButtonText *string
+	// Where the button goes: an https URL of up to 2,000 characters (this
+	// service's cap)
+	WebsiteURL *string
 }
 
 type MetaCustomAudience struct {
