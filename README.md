@@ -1131,6 +1131,13 @@ openssl rand -base64 32
   `true` enables it; anything else fails closed, and a create carrying the
   field is refused with a 400 before any job exists. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_CAROUSEL_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to video cards in a Meta carousel (#1144): a `videoAssetId` on a variant
+  of `metaConfig.format: "carousel"`. Needs `META_CAROUSEL_ENABLED` and
+  `META_VIDEO_ENABLED` too, and `META_VIDEO_THUMBNAIL_ENABLED` for a card's own
+  thumbnail. Only the exact value `true` enables it; anything else fails
+  closed, and such a create is refused with a 400 before any job exists. The
+  chart sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_BOOST_POST_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.format: "boost"` (#1136): one Meta ad that promotes
   `metaConfig.boostPost`, an existing post of the connection's Page, instead

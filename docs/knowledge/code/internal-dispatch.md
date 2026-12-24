@@ -6672,7 +6672,8 @@ snapshot key. See [Meta Video Ads](../architecture/meta-video-ads.md).
 `PreflightCreate` and `Dispatch`, and type-checked through `metaStringConfigKeys`. `Dispatch`
 compares `AdCount` against `metaRequestedAds` (one for a carousel), so a created carousel is not
 `created_degraded`. `checkMetaCardLinks` gates a card's `linkUrl`
-(`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032). See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+(`META_CAROUSEL_CARD_LINKS_ENABLED`, #1032), and `checkMetaFormat` a video card (`META_CAROUSEL_VIDEO_ENABLED`,
+#1144) on top of `checkMetaVideoVariants`. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
 **Meta boost format (`meta_boost.go`, #1136).** `checkMetaFormat` hands format `"boost"`, and any
 `boostPost`, to `checkMetaBoost`: `META_BOOST_POST_ENABLED`, then `meta.CheckBoost`, in `PreflightCreate`

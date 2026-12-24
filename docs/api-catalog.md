@@ -5230,8 +5230,9 @@ advantageCreative?: boolean     — OPTIONAL Advantage+ creative opt-in (#831). 
                                   META_ADVANTAGE_CREATIVE_ENABLED is exactly "true", every
                                   creative sends `degrees_of_freedom_spec.creative_features_spec`
                                   with adapt_to_placement, enhance_cta, text_optimizations and
-                                  (image/carousel) image_animation, image_touchups or (video)
-                                  video_auto_crop, video_filtering each `enroll_status` OPT_IN
+                                  (image) image_animation, image_touchups or (video)
+                                  video_auto_crop, video_filtering (a carousel: those of the
+                                  media its cards carry, both when mixed) each `enroll_status` OPT_IN
                                   when true, OPT_OUT when false/absent, plus
                                   `contextual_multi_ads: {"enroll_status": "OPT_OUT"}` always.
                                   Flag off: neither is sent (the ad account's defaults apply) and
@@ -5517,14 +5518,24 @@ videoAssetId?: string            — OPTIONAL id of an MP4 creative asset upload
 **Meta carousel** (`metaConfig.format: "carousel"`, #550 gap 10). Each variant is one card:
 
 ```
-cards                           — 2-10 variants (else a synchronous 400). Each card REQUIRES an
-                                  image — `imageUrl` (→ card `picture`) or `imageAssetId`
-                                  (uploaded once per distinct image → card `image_hash`) — and
-                                  carries no `videoAssetId`. Card fields: `headline` → `name`,
+cards                           — 2-10 variants (else a synchronous 400). Each card REQUIRES
+                                  either an image — `imageUrl` (→ card `picture`) or
+                                  `imageAssetId` (uploaded once per distinct image → card
+                                  `image_hash`) — or a video (`videoAssetId`, below). Card fields: `headline` → `name`,
                                   `description` → `description`, its own UTM-tagged link
                                   (`utm_content=variant-N`) → `link`, and the ad's
                                   `callToAction` button with that link. The link opens the
                                   registration page, or the card's own `linkUrl`.
+videoAssetId?: string           — OPTIONAL per card (#1144): the card plays this stored MP4 (1:1 is
+                                  Meta's recommendation, not checked) instead of showing an image.
+                                  The rules are a video variant's: no `imageUrl`, and an
+                                  `imageAssetId` is its thumbnail. The card sends `video_id` with
+                                  `image_hash` (its own thumbnail) or `picture` (the one Meta
+                                  generates). Image and video cards may mix. Refused with a
+                                  synchronous 400 unless META_CAROUSEL_VIDEO_ENABLED is exactly
+                                  "true", besides META_CAROUSEL_ENABLED, META_VIDEO_ENABLED and, for
+                                  a thumbnail, META_VIDEO_THUMBNAIL_ENABLED. Not verified live, on
+                                  Instagram above all, where Meta's pages disagree on video cards.
 linkUrl?: string                — OPTIONAL per card (#1032): an absolute https URL without
                                   credentials, the page this card opens instead of the
                                   registration page, with the same UTM parameters. A bad URL, or
@@ -5543,8 +5554,10 @@ leadFormId                      — not allowed with a carousel (a synchronous 4
 
 The creative is named `<eventName> - Carousel` and the ad `<eventName> - Carousel Ad`; the
 campaign and ad set are unchanged. One ad is the full count: the result has `AdCount` 1,
-`Format` `"carousel"` and the ad's per-card `CardImageHashes`. A card image the upload refuses
-creates no creative, and a creative or ad Meta refuses creates no ad — either leaves the
+`Format` `"carousel"` and the ad's per-card `CardImageHashes` and, with a video card, `CardVideoIDs`.
+Card images upload first, then the videos upload and are waited for as for video ads, then the
+creative is sent. A card image the upload refuses, or a video that does not upload, become ready or
+have a thumbnail, creates no creative, and a creative or ad Meta refuses creates no ad — either leaves the
 campaign `created_degraded` with the reason in Steps (nothing is retried by a re-dispatch).
 
 **Meta boost** (`metaConfig.format: "boost"` + `boostPost`, #1136). One campaign, one ad set and one
