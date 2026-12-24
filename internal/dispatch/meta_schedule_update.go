@@ -56,7 +56,7 @@ func metaScheduleRefused(reason string, cause, sentinel error) error {
 // retry after a confirmed change whose row update failed reconciles.
 //
 // SEVERAL AD SETS (#1163): all are read and checked before the first write. One that Meta reports DELETED
-// or ARCHIVED is left out, unless all are, because it cannot run again. One that already has the end is
+// or ARCHIVED is left out, because it cannot run again; when all are, 409. One that already has the end is
 // not written, and the first failed write stops the change. Unless no ad set has the new end, it is a
 // partialScheduleError (503) naming each ad set's state, and the row keeps the old end; sending the same
 // end again finishes it, except after Meta's definite refusal, whose cause has to be fixed first.
@@ -82,8 +82,12 @@ func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, pl
 		return err
 	}
 	several := len(targets) > 1
-	if live := metaOpenAdSets(targets); len(live) > 0 {
-		targets = live
+	if several {
+		// Refused even when they all have the end already: none of them can run to it.
+		if targets = metaOpenAdSets(targets); len(targets) == 0 {
+			return metaScheduleRefused("every ad set of this campaign is deleted or archived on Meta, so its end date cannot be changed",
+				fmt.Errorf("campaign %s has no open ad set", campaign.PlatformCampaignID), domain.ErrScheduleUnwritable)
+		}
 	}
 	nameAdSet := func(t *metaAdSetTarget, err error) error {
 		var refusal *scheduleRefusalError

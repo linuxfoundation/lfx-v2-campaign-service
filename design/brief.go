@@ -3997,7 +3997,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"fail, and that case answers 500 with the platform holding the new amount and the row still " +
 			"reporting the old one. It is logged as a divergence, the platform is authoritative, and " +
 			"re-applying the same amount reconciles it. Unlike update-campaign, which writes the DB row alone. " +
-			"A Meta campaign made with metaConfig.adSets has one budget per ad set: `ad_set_id` names the one to change (409 without it, or for an ad set this service did not create), the amount must be above that ad set's cost cap and, when daily, at least 5 times its link-click bid cap (400), and the campaign's recorded budget becomes the sum. `ad_set_id` on another platform is 400. " +
+			"A Meta campaign made with metaConfig.adSets has one budget per ad set: `ad_set_id` names the one to change (409 without it, or for an ad set this service did not create), the amount must be above that ad set's cost cap and, when daily, at least 5 times its link-click bid cap (400), and the campaign's recorded budget becomes the sum (500 when Meta took the amount but the record cannot be updated). `ad_set_id` on another platform is 400. " +
 			"AMOUNT ONLY — never the pacing model. `budget_type` must be the pacing the campaign ALREADY " +
 			"has upstream; a request naming the other one is refused (409) rather than translated. " +
 			"Switching a live campaign between daily pacing and a whole-flight cap reinterprets everything " +

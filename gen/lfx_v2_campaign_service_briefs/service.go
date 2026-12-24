@@ -720,29 +720,30 @@ type Service interface {
 	// names the one to change (409 without it, or for an ad set this service did
 	// not create), the amount must be above that ad set's cost cap and, when
 	// daily, at least 5 times its link-click bid cap (400), and the campaign's
-	// recorded budget becomes the sum. `ad_set_id` on another platform is 400.
-	// AMOUNT ONLY — never the pacing model. `budget_type` must be the pacing the
-	// campaign ALREADY has upstream; a request naming the other one is refused
-	// (409) rather than translated. Switching a live campaign between daily pacing
-	// and a whole-flight cap reinterprets everything it has already spent against,
-	// and the platforms do not even name the same two ideas (Google has no
-	// LIFETIME period; its counterpart, CUSTOM_PERIOD, is a narrower thing).
-	// Change the pacing in the ad platform, then set the amount here. The amount
-	// is in the AD ACCOUNT's own currency, not USD, and this service neither knows
-	// nor converts it. Google Ads, LinkedIn, Meta, Microsoft Advertising, Reddit
-	// and X today: a campaign on any other platform is refused with 400. Budget
-	// writing is added per platform, because each platform's budget model is its
-	// own deliberate decision, and the refusals below are the union of what those
-	// models can refuse — a platform whose model has no analogue of a given
-	// refusal simply never raises it (LinkedIn budgets are fields on the campaign
-	// and cannot be shared, so the shared-budget 409 is a Google, Meta and
-	// Microsoft answer; Meta's form of it is a campaign-level, ad-set-spanning
-	// budget, Microsoft's a campaign attached to a shared Budget). Microsoft
-	// Search campaigns are paced DAILY only, so a lifetime request for one is the
-	// pacing refusal (409). A Reddit campaign's budget is its campaign-level spend
-	// goal (Campaign Budget Optimization on); one whose budget is governed per ad
-	// group (CBO off) is refused (409) rather than allocated, and Reddit has no
-	// shared-budget analogue. An X campaign's budget is written only as its own
+	// recorded budget becomes the sum (500 when Meta took the amount but the
+	// record cannot be updated). `ad_set_id` on another platform is 400. AMOUNT
+	// ONLY — never the pacing model. `budget_type` must be the pacing the campaign
+	// ALREADY has upstream; a request naming the other one is refused (409) rather
+	// than translated. Switching a live campaign between daily pacing and a
+	// whole-flight cap reinterprets everything it has already spent against, and
+	// the platforms do not even name the same two ideas (Google has no LIFETIME
+	// period; its counterpart, CUSTOM_PERIOD, is a narrower thing). Change the
+	// pacing in the ad platform, then set the amount here. The amount is in the AD
+	// ACCOUNT's own currency, not USD, and this service neither knows nor converts
+	// it. Google Ads, LinkedIn, Meta, Microsoft Advertising, Reddit and X today: a
+	// campaign on any other platform is refused with 400. Budget writing is added
+	// per platform, because each platform's budget model is its own deliberate
+	// decision, and the refusals below are the union of what those models can
+	// refuse — a platform whose model has no analogue of a given refusal simply
+	// never raises it (LinkedIn budgets are fields on the campaign and cannot be
+	// shared, so the shared-budget 409 is a Google, Meta and Microsoft answer;
+	// Meta's form of it is a campaign-level, ad-set-spanning budget, Microsoft's a
+	// campaign attached to a shared Budget). Microsoft Search campaigns are paced
+	// DAILY only, so a lifetime request for one is the pacing refusal (409). A
+	// Reddit campaign's budget is its campaign-level spend goal (Campaign Budget
+	// Optimization on); one whose budget is governed per ad group (CBO off) is
+	// refused (409) rather than allocated, and Reddit has no shared-budget
+	// analogue. An X campaign's budget is written only as its own
 	// daily_budget_amount_local_micro, and only when X reports campaign budget
 	// optimization (budget_optimization CAMPAIGN). That this is the shape
 	// campaigns created here have is inferred from the create path (a daily budget

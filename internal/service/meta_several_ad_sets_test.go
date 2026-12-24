@@ -94,6 +94,13 @@ func TestUpdateCampaignBudget_NamedAdSet(t *testing.T) {
 	if camps.got.BudgetAmount == nil || *camps.got.BudgetAmount != 15.6 || !strings.Contains(string(camps.got.Result), `"Budget":5.5`) || !strings.Contains(string(camps.got.Result), `"Budget":10.1`) {
 		t.Errorf("row budget %v, result %s", camps.got.BudgetAmount, camps.got.Result)
 	}
+	// Meta took the budget but the result cannot record it: a 500, and the row is not saved.
+	broken := isMetaCampaign(budgetCampaign())
+	broken.Result = json.RawMessage(`{"AdSets":[{"AdSetID":"888"},{"AdSetID":"889","Budget":20.2}]}`)
+	d = &budgetWriterDispatcher{}
+	if camps, err = send(broken, d, "889"); !isStatus(err, 500) || !strings.Contains(errMessage(err), "Meta has the new budget") || camps.got != nil || d.calls != 1 {
+		t.Errorf("unrecordable: %T %q, saved %+v, calls %d", err, errMessage(err), camps.got, d.calls)
+	}
 	// One ad set: the row's budget is the amount and the result is not touched.
 	one := isMetaCampaign(budgetCampaign())
 	one.Result = json.RawMessage(`{"AdSetID":"888"}`)

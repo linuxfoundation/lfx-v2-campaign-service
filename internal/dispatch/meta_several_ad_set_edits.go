@@ -48,6 +48,11 @@ func checkMetaBudgetAgainstBid(ctx context.Context, client *meta.Client, adSetID
 	if err != nil {
 		return fmt.Errorf("write meta campaign budget: %w", err)
 	}
+	// A field Meta left out is not proof that no rule applies. The create always sends all three.
+	if bid.BidStrategy == "" || (!lifetime && bid.BidStrategy == meta.BidStrategyBidCap && (bid.BillingEvent == "" || bid.OptimizationGoal == "")) {
+		return fmt.Errorf("write meta campaign budget: ad set %s reports an incomplete bid (strategy %q, billing event %q, goal %q), so the budget cannot be checked against it",
+			adSetID, bid.BidStrategy, bid.BillingEvent, bid.OptimizationGoal)
+	}
 	costCap := bid.BidStrategy == meta.BidStrategyCostCap
 	if !costCap && (lifetime || !bid.CPCBidCap()) {
 		return nil

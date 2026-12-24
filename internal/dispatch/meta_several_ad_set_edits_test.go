@@ -113,9 +113,12 @@ func TestMeta_WriteBudget_NamedAdSet(t *testing.T) {
 		"above the cost cap":                  {bid(`"bid_strategy":"COST_CAP","bid_amount":2499`), 25, ""},
 		"at the cost cap":                     {bid(`"bid_strategy":"COST_CAP","bid_amount":2500`), 25, "cost cap of 25.00"},
 		"cost cap not reported":               {bid(`"bid_strategy":"COST_CAP"`), 25, "without a readable bid_amount"},
+		"strategy not reported":               {bid(`"bid_amount":2500`), 25, "incomplete bid"},
+		"bid cap without a goal":              {bid(`"bid_strategy":"LOWEST_COST_WITH_BID_CAP","billing_event":"LINK_CLICKS","bid_amount":500`), 25, "incomplete bid"},
+		"bid cap without billing":             {bid(`"bid_strategy":"LOWEST_COST_WITH_BID_CAP","optimization_goal":"LINK_CLICKS","bid_amount":500`), 25, "incomplete bid"},
 		"five times the bid cap":              {bid(clicks), 25, ""},
 		"under five times the bid cap":        {bid(clicks), 24.99, "at least 5 times the bid"},
-		"a bid cap that is not a click's":     {bid(`"bid_strategy":"LOWEST_COST_WITH_BID_CAP","billing_event":"IMPRESSIONS","bid_amount":2500`), 25, ""},
+		"a bid cap that is not a click's":     {bid(`"bid_strategy":"LOWEST_COST_WITH_BID_CAP","billing_event":"IMPRESSIONS","optimization_goal":"REACH","bid_amount":2500`), 25, ""},
 		"an ad set moved to another campaign": {map[string]metaAddAnswer{"budget 902": {body: `{"id":"902","campaign_id":"556","daily_budget":"1000"}`}}, 25, "belongs to 556"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -235,6 +238,7 @@ func TestMeta_WriteSchedule_SeveralAdSets(t *testing.T) {
 		return metaAddAnswer{body: `{"id":"` + id + `","campaign_id":"555","status":"` + status + `","start_time":"2027-01-01T00:00:00+0000","end_time":"` + end + `"}`}
 	}
 	gone := func(id, status string) metaAddAnswer { return settings(id, status, "2027-01-31T23:59:59+0000") }
+	ended := func(id string) metaAddAnswer { return settings(id, "DELETED", "2027-03-31T23:59:59+0000") }
 	has := func(id string) metaAddAnswer { return settings(id, "PAUSED", "2027-03-31T23:59:59+0000") }
 	for name, tc := range map[string]struct {
 		answers     map[string]metaAddAnswer
@@ -261,7 +265,9 @@ func TestMeta_WriteSchedule_SeveralAdSets(t *testing.T) {
 		"the last deleted":   {answers: map[string]metaAddAnswer{"settings 903": gone("903", "DELETED")}, writes: []string{"/901" + end, "/902" + end}},
 		"the first archived": {answers: map[string]metaAddAnswer{"settings 901": gone("901", "ARCHIVED")}, writes: []string{"/902" + end, "/903" + end}},
 		"all deleted": {answers: map[string]metaAddAnswer{"settings 901": gone("901", "DELETED"), "settings 902": gone("902", "DELETED"), "settings 903": gone("903", "ARCHIVED")},
-			refusal: "ad set 901: the ad set is deleted"},
+			refusal: "every ad set of this campaign is deleted"},
+		"all deleted, with the end already": {answers: map[string]metaAddAnswer{"settings 901": ended("901"), "settings 902": ended("902"), "settings 903": ended("903")},
+			refusal: "every ad set of this campaign is deleted"},
 		"the last ended":        {answers: map[string]metaAddAnswer{"settings 903": settings("903", "PAUSED", "2027-01-05T23:59:59+0000")}, refusal: "ad set 903: the campaign has already ended"},
 		"the last not reported": {answers: map[string]metaAddAnswer{"settings 903": {http.StatusBadRequest, `{"error":{"message":"gone","code":100,"error_subcode":33}}`}}, refusal: "ad set 903: Meta does not report"},
 	} {

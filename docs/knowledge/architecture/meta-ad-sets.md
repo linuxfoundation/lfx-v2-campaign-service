@@ -324,7 +324,8 @@ Editing (#1163):
   link-click bid cap, as Meta reports them, for a budget (`checkMetaBudgetAgainstBid`, 400); its ads for the goal, the
   replaced ad and the variant number of a new ad. A special ad category is the campaign's and binds each.
 - A new budget is recorded on the ad set in `Result.AdSets`, and the row's budget becomes the sum
-  (`model.RecordMetaAdSetBudget`), so pacing stays right. A new targeting is recorded in that ad set's entry of the
+  (`model.RecordMetaAdSetBudget`), so pacing stays right. If Meta took it but the result cannot record it, the answer is
+  500 and the row is not saved. An ad set whose bid Meta reports incompletely is refused before the write. A new targeting is recorded in that ad set's entry of the
   snapshot's `adSets`, found by name; a snapshot `update-campaign` replaced is left alone.
 - An end date goes to every recorded ad set. All are read and checked before the first write, and one that already has
   the end is not written. One that Meta reports deleted or archived is left out,

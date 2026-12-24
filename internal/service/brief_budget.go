@@ -395,8 +395,11 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 	if adSetID != "" && model.MetaHasSeveralAdSets(existing.Result) {
 		// The amount is one ad set's; the row's budget is the sum of them (#1163).
 		if rerr := model.RecordMetaAdSetBudget(existing, adSetID, budget); rerr != nil {
-			slog.ErrorContext(ctx, "ad set budget changed on Meta but the campaign's result could not record it; the row keeps the old budget",
+			// Meta holds the new amount and a resend would fail here again, so this is a 500 as when the
+			// row write fails, not a success that shows the old budget.
+			slog.ErrorContext(ctx, "ad set budget changed on Meta but the campaign's result could not record it (platform/DB diverged)",
 				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID, "ad_set_id", adSetID, "error", rerr)
+			return nil, &briefs.InternalServerError{Code: "500", Message: "Meta has the new budget for this ad set, but the campaign's record here could not be updated and still shows the old one; sending it again will not fix the record"}
 		}
 	} else {
 		existing.BudgetAmount = &budget
