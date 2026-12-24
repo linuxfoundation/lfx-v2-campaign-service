@@ -1063,6 +1063,14 @@ const (
 	// no account resource, so it needs no global_marketing_ops.
 	EnvMetaOptimizationGoalEnabled = "META_OPTIMIZATION_GOAL_ENABLED"
 
+	// EnvMetaMoreOptimizationGoalsEnabled opts a deployment IN to the further metaConfig.optimizationGoal
+	// values of #1159: REACH and IMPRESSIONS on traffic; REACH, IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY on
+	// awareness; LEAD_GENERATION and QUALITY_LEAD on leads with an Instant Form. It is the only goal flag
+	// those values need, and it does not cover the two of EnvMetaOptimizationGoalEnabled. Only the exact
+	// value "true" enables it; anything else refuses them with a 400 before any job exists. Off by default
+	// until the payloads are verified against a live ad account.
+	EnvMetaMoreOptimizationGoalsEnabled = "META_MORE_OPTIMIZATION_GOALS_ENABLED"
+
 	// EnvMetaFrequencyCapEnabled opts a deployment IN to metaConfig.frequencyCap (#550, gap 18):
 	// an impressions-per-person cap on the awareness objective's ad set (frequency_control_specs).
 	// Same rules as EnvMetaCallToActionEnabled: only the exact value "true" enables it, a create

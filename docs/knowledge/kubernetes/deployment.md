@@ -147,6 +147,11 @@ traffic ad set). Only exactly `"true"` enables it; off, a create carrying the fi
 a 400 before any job exists. It names no account resource, so it is not behind
 `global_marketing_ops`.
 
+`META_MORE_OPTIMIZATION_GOALS_ENABLED` is the same kind of gate, defaulting to `"false"` (#1159): it opts a
+cluster in to the goals that flag does not cover, on traffic, awareness and leads with an Instant Form. Off, a
+create carrying one is refused with a 400 before any job exists. See
+[internal/platform/meta](../code/internal-platform-meta.md).
+
 `META_FREQUENCY_CAP_ENABLED` is the same kind of gate, defaulting to `"false"` (#550), for
 `metaConfig.frequencyCap` (an impressions-per-person cap on the awareness ad set). Only exactly
 `"true"` enables it; off, a create carrying the field is refused with a 400 before any job exists.

@@ -2963,11 +2963,11 @@ type CampaignInput struct {
 	// request, and every custom audience it names is read and must belong to the connected ad
 	// account before the first mutating call (checkCustomAudiences).
 	Targeting *AudienceTargeting
-	// OptimizationGoal is the ad set's optimization_goal for the traffic objective
-	// (metaConfig.optimizationGoal, #550): LINK_CLICKS or LANDING_PAGE_VIEWS
-	// (NormalizeOptimizationGoal), empty meaning the objective's own goal. Refused before any
-	// request on any other objective, outside the list, or with a manual bid cap (a link-click cap
-	// needs the LINK_CLICKS goal).
+	// OptimizationGoal is the ad set's optimization_goal (metaConfig.optimizationGoal, #550, #1159), one
+	// the objective accepts (NormalizeOptimizationGoal), empty meaning the objective's own goal. Refused
+	// before any request outside that list, beside a cap or an ad it cannot run with
+	// (CheckGoalDelivery, CheckGoalCreatives), or with a manual bid cap (a link-click cap needs the
+	// LINK_CLICKS goal).
 	OptimizationGoal string
 	// AdSchedule runs the ad set only on some days and hours, in the ad account's time zone
 	// (metaConfig.adSchedule, #550 gap 16), sent as adset_schedule with pacing_type day_parting. Nil
@@ -3089,6 +3089,10 @@ type CampaignResult struct {
 	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
 	// record a later config edit cannot change. Rows created before #987 have none.
 	LeadFormID string `json:",omitempty"`
+	// OptimizationGoal is the goal metaConfig.optimizationGoal chose for the ad set THIS run created
+	// (#1159), "" for the objective's own goal and for a reused ad set. Set on a partial result too, so
+	// AddMetaAd knows which ads the ad set can run from a record a later config edit cannot change.
+	OptimizationGoal string `json:",omitempty"`
 	// VideoIDs names every video this run uploaded to the ad account (#550 gap 9), keyed by the
 	// variant's video asset id (or "variant-N" without one), whether or not its ad was created —
 	// so a video left unused by a failed or not-yet-ready variant is findable. Empty without
@@ -3479,10 +3483,19 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// The ad set's optimization goal: the objective's own unless metaConfig.optimizationGoal picks
 	// another one the objective accepts (#550, gap 11), checked here before any request.
 	optimizationGoal := objParams.OptimizationGoal
-	if g, gerr := NormalizeOptimizationGoal(objective, in.OptimizationGoal); gerr != nil {
-		return nil, gerr
-	} else if g != "" {
-		optimizationGoal = g
+	goal, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal)
+	if err != nil {
+		return nil, err
+	}
+	if err := CheckGoalDelivery(goal, in.FrequencyCap != nil, in.CostCap != nil); err != nil {
+		return nil, err
+	}
+	if err := CheckGoalCreatives(goal, in.Format, in.Variants); err != nil {
+		return nil, err
+	}
+	if goal != "" {
+		optimizationGoal = goal
+		promotedObject = goalPromotedObject(objective, goal, c.account.PageID, promotedObject)
 	}
 
 	accountID := c.account.AccountID
@@ -3625,7 +3638,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	var bidCapMinor int64
 	if in.BidCap != 0 {
 		if optimizationGoal != OptimizationLinkClicks {
-			return nil, &bidAmountError{msg: fmt.Sprintf("manual bidding needs an ad set that optimizes for link clicks (traffic or leads, without optimizationGoal %s); %q optimizes for %s", OptimizationLandingPageViews, objective, optimizationGoal)}
+			return nil, &bidAmountError{msg: fmt.Sprintf("manual bidding needs an ad set that optimizes for link clicks (traffic or leads, without another optimizationGoal); %q optimizes for %s", objective, optimizationGoal)}
 		}
 		if bidCapMinor, err = CreateBidMinorUnits(in.BidCap, offset); err != nil {
 			return nil, err
@@ -3868,6 +3881,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if boost {
 		resultFormat = FormatBoost
 	}
+	createdGoal := "" // the chosen goal, from this run's attempt to create the ad set on
 	partialResult := func() *CampaignResult {
 		var vids map[string]string
 		if len(videoIDs) > 0 {
@@ -3887,7 +3901,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			VideoIDs:     vids,
 			Format:       resultFormat,
 			// On a partial result too: Meta may hold the ad set.
-			DynamicCreative: in.DynamicCreative != nil,
+			DynamicCreative:  in.DynamicCreative != nil,
+			OptimizationGoal: createdGoal,
 		}
 	}
 
@@ -4037,7 +4052,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			steps = append(steps, fmt.Sprintf("Warning: attribution setting NOT applied to reused ad set %s; its existing attribution window is unchanged — verify it in Meta Ads Manager", adSetID))
 		}
 	} else {
-		adSetCreated = true
+		adSetCreated, createdGoal = true, goal
 		var adSetResp createResponse
 		if err := c.doCreate(ctx, "/"+accountID+"/adsets", adSetBody, &adSetResp); err != nil {
 			// The campaign was already created (PAUSED). Return a partial result carrying

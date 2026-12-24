@@ -252,10 +252,17 @@ type Service interface {
 	// pixelId is then not required. On another objective, malformed, beside
 	// pixelId, conversionEvent, leadFormId, manual bidding or format boost, or
 	// while META_CUSTOM_CONVERSION_ENABLED is not "true" (the only flag it needs),
-	// it is a synchronous 400. Likewise metaConfig.optimizationGoal outside
-	// LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic,
-	// LANDING_PAGE_VIEWS with manual bidding, or the field while
-	// META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a
+	// it is a synchronous 400. Likewise metaConfig.optimizationGoal is a
+	// synchronous 400 when the objective does not accept it: traffic takes
+	// LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH,
+	// IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY; leads with leadFormId
+	// LEAD_GENERATION and QUALITY_LEAD; no other objective takes one. So is any
+	// goal but LINK_CLICKS with manual bidding, IMPRESSIONS or AD_RECALL_LIFT with
+	// frequencyCap, REACH or IMPRESSIONS with costCap, THRUPLAY with a variant
+	// that is not a video or a format other than single, AD_RECALL_LIFT with
+	// images and videos mixed, LINK_CLICKS or LANDING_PAGE_VIEWS while
+	// META_OPTIMIZATION_GOAL_ENABLED is not "true", and any other goal (#1159)
+	// while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true". So is a
 	// metaConfig.frequencyCap on an objective other than awareness, with
 	// maxImpressions or intervalDays outside 1-90, or while
 	// META_FREQUENCY_CAP_ENABLED is not "true". So is a
@@ -1525,37 +1532,39 @@ type Service interface {
 	// EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy
 	// over the create's limits, a stored asset that is missing or of the wrong
 	// kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a
-	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, a brief that is
-	// not approved, or has no event name or usable registration URL. 409: a brief
-	// whose approval was withdrawn during the call, an ADOPTED, carousel, boost or
-	// dynamic creative campaign, one whose recorded configuration cannot be used
-	// (or needs a feature this deployment has off), a campaign or ad set Meta
-	// reports DELETED or ARCHIVED, under another ad account than the connection's,
-	// or with another objective than recorded, and an Instant Form that is not
-	// ACTIVE or not the connection's Page's. The new ad is created PAUSED.
-	// `activate` true then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A
-	// DELIBERATE PAUSE: a later toggle-campaign-status ACTIVE activates it with
-	// the campaign's other ads, unless it is paused through toggle-meta-ad-status.
-	// REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the
-	// new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400
-	// otherwise) and is READ before anything is created (409 when Meta reports it
-	// under another ad set, campaign or account, or DELETED or ARCHIVED). After
-	// the new ad is confirmed ACTIVE, the old one is paused exactly as
-	// toggle-meta-ad-status pauses it, which records the deliberate pause on the
-	// row; a failure of that pause is answered with toggle-meta-ad-status's status
-	// code (409 for a stale row) and a message that says the new ad WAS added and
-	// is ACTIVE. Every write is sent once and never retried. Too little time left
-	// before the first write, or no memory free for the image or video, is 503
-	// saying nothing was created. After it, a failure on Meta is 503 naming what
-	// exists (the uploaded video, the creative, the ad) and saying when an outcome
-	// is UNCONFIRMED. A 409 CAN ALSO COME AFTER THE AD EXISTS, when another
-	// request modified or deleted the campaign row meanwhile: its message says the
-	// new ad WAS added; do not repeat the call. When an outcome is UNCONFIRMED the
-	// write lock is held for a cooldown, and Meta Ads Manager must be checked
-	// before retrying, because a retry adds another ad. No Meta connection is 404;
-	// an unusable connection or one with no ad account or Page is 409; a problem
-	// with the LF system connection, stored-credential decryption or this service
-	// itself is 500. Any platform but Meta is 400.
+	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a
+	// video on a campaign created to optimize for THRUPLAY, an image beside videos
+	// or a video beside images on one created to optimize for AD_RECALL_LIFT, a
+	// brief that is not approved, or has no event name or usable registration URL.
+	// 409: a brief whose approval was withdrawn during the call, an ADOPTED,
+	// carousel, boost or dynamic creative campaign, one whose recorded
+	// configuration cannot be used (or needs a feature this deployment has off), a
+	// campaign or ad set Meta reports DELETED or ARCHIVED, under another ad
+	// account than the connection's, or with another objective than recorded, and
+	// an Instant Form that is not ACTIVE or not the connection's Page's. The new
+	// ad is created PAUSED. `activate` true then sends ONE status ACTIVE on it.
+	// LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a later toggle-campaign-status
+	// ACTIVE activates it with the campaign's other ads, unless it is paused
+	// through toggle-meta-ad-status. REPLACE: `replaces_ad_id` names an ad of the
+	// same ad set to pause once the new one is ACTIVE; it needs `activate` true
+	// and META_AD_PAUSE_ENABLED (400 otherwise) and is READ before anything is
+	// created (409 when Meta reports it under another ad set, campaign or account,
+	// or DELETED or ARCHIVED). After the new ad is confirmed ACTIVE, the old one
+	// is paused exactly as toggle-meta-ad-status pauses it, which records the
+	// deliberate pause on the row; a failure of that pause is answered with
+	// toggle-meta-ad-status's status code (409 for a stale row) and a message that
+	// says the new ad WAS added and is ACTIVE. Every write is sent once and never
+	// retried. Too little time left before the first write, or no memory free for
+	// the image or video, is 503 saying nothing was created. After it, a failure
+	// on Meta is 503 naming what exists (the uploaded video, the creative, the ad)
+	// and saying when an outcome is UNCONFIRMED. A 409 CAN ALSO COME AFTER THE AD
+	// EXISTS, when another request modified or deleted the campaign row meanwhile:
+	// its message says the new ad WAS added; do not repeat the call. When an
+	// outcome is UNCONFIRMED the write lock is held for a cooldown, and Meta Ads
+	// Manager must be checked before retrying, because a retry adds another ad. No
+	// Meta connection is 404; an unusable connection or one with no ad account or
+	// Page is 409; a problem with the LF system connection, stored-credential
+	// decryption or this service itself is 500. Any platform but Meta is 400.
 	AddMetaAd(context.Context, *AddMetaAdPayload) (res *MetaAdAdd, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status

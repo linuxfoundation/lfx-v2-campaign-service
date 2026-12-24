@@ -124,6 +124,11 @@ func TestEstimateAudience_AsksForWhatTheCreateSends(t *testing.T) {
 		"custom conversion on leads":       func(in *CampaignInput) { in.Objective, in.CustomConversionID = "leads", "7788" },
 		"lead form":                        func(in *CampaignInput) { in.Objective, in.LeadFormID = "leads", "555" },
 		"optimization goal":                func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" },
+		"traffic reach":                    func(in *CampaignInput) { in.OptimizationGoal = "REACH" },
+		"ad recall":                        func(in *CampaignInput) { in.Objective, in.OptimizationGoal = "awareness", "AD_RECALL_LIFT" },
+		"quality lead": func(in *CampaignInput) {
+			in.Objective, in.LeadFormID, in.OptimizationGoal = "leads", "555", "QUALITY_LEAD"
+		},
 		"placements": func(in *CampaignInput) {
 			in.Placements = Placement{FacebookFeed: &off, InstagramFeed: &on, Stories: &on, Reels: &on}
 		},

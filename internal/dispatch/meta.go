@@ -109,10 +109,11 @@ type metaConfig struct {
 	// (checkMetaTargeting). Validated by meta.NormalizeAudienceTargeting. Null or absent targets as
 	// before.
 	Targeting *meta.AudienceTargeting `json:"targeting,omitempty"`
-	// OptimizationGoal is the traffic objective's ad set optimization goal (#550, gap 11),
-	// meta.NormalizeOptimizationGoal's allow-list (LINK_CLICKS, LANDING_PAGE_VIEWS); empty keeps the
-	// objective's own goal. Refused on any other objective, with manual bidding (metaBidPlan), and
-	// while META_OPTIMIZATION_GOAL_ENABLED is not "true".
+	// OptimizationGoal is the ad set's optimization goal, one meta.NormalizeOptimizationGoal accepts for
+	// the objective; empty keeps the objective's own goal. LINK_CLICKS and LANDING_PAGE_VIEWS (#550, gap
+	// 11) need META_OPTIMIZATION_GOAL_ENABLED "true", every other goal (#1159)
+	// META_MORE_OPTIMIZATION_GOALS_ENABLED. Refused with manual bidding unless LINK_CLICKS (metaBidPlan),
+	// and beside what checkMetaGoalOptions refuses.
 	OptimizationGoal string `json:"optimizationGoal"`
 	// FrequencyCap is the awareness ad set's impressions-per-person cap (#550, gap 18),
 	// meta.NormalizeFrequencyCap's rules. Refused on any other objective and while
@@ -220,10 +221,15 @@ func checkMetaCreativeOptions(cfg metaConfig) error {
 		}
 	}
 	if strings.TrimSpace(cfg.OptimizationGoal) != "" {
-		if os.Getenv(constants.EnvMetaOptimizationGoalEnabled) != "true" {
-			return metaCreativeOptionDisabled("optimizationGoal", constants.EnvMetaOptimizationGoalEnabled)
+		// The goals of #1159 have their own flag, and only that one.
+		env := constants.EnvMetaMoreOptimizationGoalsEnabled
+		if meta.IsTrafficClickGoal(cfg.OptimizationGoal) {
+			env = constants.EnvMetaOptimizationGoalEnabled
 		}
-		if _, err := meta.NormalizeOptimizationGoal(cfg.Objective, cfg.OptimizationGoal); err != nil {
+		if os.Getenv(env) != "true" {
+			return metaCreativeOptionDisabled("optimizationGoal", env)
+		}
+		if _, err := meta.NormalizeOptimizationGoal(cfg.Objective, cfg.LeadFormID, cfg.OptimizationGoal); err != nil {
 			return err
 		}
 	}
@@ -308,6 +314,16 @@ func metaCreativeEnrollment(cfg metaConfig) string {
 	default:
 		return meta.EnrollOptOut
 	}
+}
+
+// checkMetaGoalOptions refuses what metaConfig.optimizationGoal cannot be combined with (#1159): a
+// frequency cap, a cost cap or the ads. The goal itself is checkMetaCreativeOptions'. The caps are passed
+// apart from cfg because PreflightCreate decodes each on its own.
+func checkMetaGoalOptions(cfg metaConfig, frequencyCap *meta.FrequencyCap, costCap *float64) error {
+	if err := meta.CheckGoalDelivery(cfg.OptimizationGoal, frequencyCap != nil, costCap != nil); err != nil {
+		return err
+	}
+	return meta.CheckGoalCreatives(cfg.OptimizationGoal, cfg.Format, cfg.Variants)
 }
 
 // checkMetaFrequencyCap refuses a metaConfig.frequencyCap while META_FREQUENCY_CAP_ENABLED is not
@@ -1272,6 +1288,10 @@ func (d *MetaDispatcher) Dispatch(ctx context.Context, brief *model.CampaignBrie
 	}
 	// The cost cap gate and its rules (#1038), before any Meta request.
 	if err := checkMetaCostCap(cfg, cfg.CostCap, cfg.AdSchedule, plan.manual()); err != nil {
+		return nil, notCreated(err)
+	}
+	// What the chosen optimization goal cannot be combined with (#1159), before any Meta request.
+	if err := checkMetaGoalOptions(cfg, cfg.FrequencyCap, cfg.CostCap); err != nil {
 		return nil, notCreated(err)
 	}
 	// The Advantage+ creative opt-in gate (#831), before any Meta request.
@@ -2430,6 +2450,10 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaCostCap(cfg, costCap, sched, plan.manual()); err != nil {
 		return err
 	}
+	// What the chosen optimization goal cannot be combined with (#1159), on the caps decoded above.
+	if err := checkMetaGoalOptions(cfg, fc, costCap); err != nil {
+		return err
+	}
 	// The Advantage+ creative opt-in (#831). A wrong-typed one is refused on its type by
 	// checkMetaBoolFieldShape above, so it is never read here as false.
 	if err := checkMetaAdvantageCreative(cfg); err != nil {
@@ -2674,8 +2698,8 @@ func metaBidPlan(cfg metaConfig) (bidPlan, error) {
 		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which a website leads campaign (objective leads with conversionEvent or customConversionId) cannot carry; use automatic bidding")
 	}
 	// The cap is per LINK CLICK, so the ad set must optimize for link clicks too (#550, gap 11).
-	if strings.EqualFold(strings.TrimSpace(cfg.OptimizationGoal), meta.OptimizationLandingPageViews) {
-		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which needs the LINK_CLICKS optimization goal; use automatic bidding with optimizationGoal %s", meta.OptimizationLandingPageViews)
+	if g := strings.TrimSpace(cfg.OptimizationGoal); g != "" && !strings.EqualFold(g, meta.OptimizationLinkClicks) {
+		return bidPlan{}, biddingInvalid(key, "manual bidding is a cost-per-link-click bid cap, which needs the LINK_CLICKS optimization goal; use automatic bidding with optimizationGoal %s", domain.CallerValue(g))
 	}
 	if _, ok := exactScaled(plan.amount, 100); !ok {
 		return bidPlan{}, biddingInvalid(key, "bidAmount %s has more than two decimal places, which is not a whole minor unit of any ad account currency; it is refused rather than rounded", formatBid(plan.amount))

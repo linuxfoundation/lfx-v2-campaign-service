@@ -92,7 +92,7 @@ func TestCreateCampaign_CustomConversionRefusalsSendNothing(t *testing.T) {
 		"Instant Form":      {func(in *CampaignInput) { in.LeadFormID = "5550001" }, field + "cannot be combined with leadFormId"},
 		"manual bid":        {func(in *CampaignInput) { in.BidCap = 1 }, field + "cannot be combined with manual bidding"},
 		"boost":             {func(in *CampaignInput) { in.Format, in.BoostPost, in.Variants = FormatBoost, "987654321_555", nil }, field + "a boost does not optimize for a custom conversion"},
-		"optimization goal": {func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" }, "metaConfig.optimizationGoal: applies only to the traffic objective"},
+		"optimization goal": {func(in *CampaignInput) { in.OptimizationGoal = "LANDING_PAGE_VIEWS" }, "metaConfig.optimizationGoal: applies only to the traffic and awareness objectives"},
 	} {
 		for _, objective := range []string{"conversions", "leads"} {
 			t.Run(name+" "+objective, func(t *testing.T) {

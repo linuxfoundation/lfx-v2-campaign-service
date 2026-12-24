@@ -263,6 +263,40 @@ const websiteLeadsSnapshot = `{"objective":"leads","pixelId":"4242","conversionE
 
 // Every refusal writes nothing. reads is how many requests may have been sent: 0 for one decided
 // before Meta is contacted, -1 for one that needs a read.
+// metaAddGoalResult is a create's result with a chosen goal and one ad, a video when videoID is set.
+func metaAddGoalResult(goal, videoID string) string {
+	return fmt.Sprintf(`{"AccountID":"act_777","CampaignID":"555","AdSetID":"888","OptimizationGoal":%q,"Ads":[{"Variant":1,"AdID":"901","VideoID":%q}]}`, goal, videoID)
+}
+
+// The goal and the kind of the existing ads come from the create's result (#1159), so a snapshot that
+// update-campaign replaced neither blocks an ad the ad set can run nor lets another through.
+func TestMeta_AddMetaAd_GoalComesFromTheResult(t *testing.T) {
+	video := func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }
+	image := func(*model.MetaAdAdd) {}
+	for name, tc := range map[string]struct {
+		result, snapshotGoal string
+		add                  func(*model.MetaAdAdd)
+	}{
+		"video on thruplay":                      {metaAddGoalResult("THRUPLAY", "9100"), "THRUPLAY", video},
+		"video on ad recall with videos":         {metaAddGoalResult("AD_RECALL_LIFT", "9100"), "AD_RECALL_LIFT", video},
+		"image, goal only in an edited snapshot": {metaAddGoalResult("", ""), "THRUPLAY", image},
+		"video on videos, edited snapshot":       {metaAddGoalResult("AD_RECALL_LIFT", "9100"), "", video},
+	} {
+		t.Run(name, func(t *testing.T) {
+			metaAddFlags(t)
+			row := metaAddRow()
+			row.Result = []byte(tc.result)
+			// Its one variant is an image, whatever the result's ads are.
+			row.ConfigSnapshot = []byte(fmt.Sprintf(`{"objective":"awareness","optimizationGoal":%q,"variants":[{"Headline":"H"}]}`, tc.snapshotGoal))
+			api := &metaAddAPI{answers: map[string]metaAddAnswer{"GET /555": {body: `{"id":"555","status":"ACTIVE","account_id":"777","objective":"OUTCOME_AWARENESS"}`}}}
+			if _, err := runMetaAdd(t, api, row, metaAddBrief(), metaAdd(tc.add),
+				&model.CreativeAsset{ID: metaVideoAssetID, Bytes: []byte("MP4"), MimeType: model.MimeTypeMP4}); err != nil {
+				t.Fatalf("AddMetaAd: %v", err)
+			}
+		})
+	}
+}
+
 func TestMeta_AddMetaAd_RefusalsWriteNothing(t *testing.T) {
 	snapshot := func(s string) func(*model.Campaign, *model.CampaignBrief) {
 		return func(c *model.Campaign, _ *model.CampaignBrief) { c.ConfigSnapshot = []byte(s) }
@@ -322,10 +356,14 @@ func TestMeta_AddMetaAd_RefusalsWriteNothing(t *testing.T) {
 		"thumbnail flag off": {add: func(a *model.MetaAdAdd) { a.VideoAssetID, a.ImageAssetID = metaVideoAssetID, metaVideoAssetID }, env: constants.EnvMetaVideoThumbnailEnabled, is: domain.ErrMetaAdAddInvalid, want: "image_asset_id with video_asset_id is disabled"},
 		"video on lead form": {lead: true, add: func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }, is: domain.ErrMetaAdAddInvalid, want: "lead form campaign"},
 		"missing asset":      {add: func(a *model.MetaAdAdd) { a.ImageAssetID = metaVideoAssetID }, is: domain.ErrMetaAdAddInvalid, want: "the new ad references creative asset"},
-		"video as image":     {add: func(a *model.MetaAdAdd) { a.ImageAssetID = metaVideoAssetID }, asset: &model.CreativeAsset{Bytes: []byte("x"), MimeType: model.MimeTypeMP4}, is: domain.ErrMetaAdAddInvalid, want: "not an image"},
-		"replaced id shape":  {add: func(a *model.MetaAdAdd) { a.ReplacesAdID = "9/1" }, is: domain.ErrMetaAdInvalid},
-		"other account":      {row: result(`{"AccountID":"act_1","CampaignID":"555","AdSetID":"888"}`), is: domain.ErrCampaignAccountMismatch},
-		"unknown provenance": {row: result(`{"CampaignID":"555","AdSetID":"888"}`), is: domain.ErrCampaignProvenanceUnknown},
+		"image on thruplay":  {row: result(metaAddGoalResult("THRUPLAY", "9100")), is: domain.ErrMetaAdAddInvalid, want: "its ads must be videos"},
+		"video beside images on ad recall": {row: result(metaAddGoalResult("AD_RECALL_LIFT", "")),
+			add: func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }, is: domain.ErrMetaAdAddInvalid, want: "only images or only videos"},
+		"image beside videos on ad recall": {row: result(metaAddGoalResult("AD_RECALL_LIFT", "9100")), is: domain.ErrMetaAdAddInvalid, want: "only images or only videos"},
+		"video as image":                   {add: func(a *model.MetaAdAdd) { a.ImageAssetID = metaVideoAssetID }, asset: &model.CreativeAsset{Bytes: []byte("x"), MimeType: model.MimeTypeMP4}, is: domain.ErrMetaAdAddInvalid, want: "not an image"},
+		"replaced id shape":                {add: func(a *model.MetaAdAdd) { a.ReplacesAdID = "9/1" }, is: domain.ErrMetaAdInvalid},
+		"other account":                    {row: result(`{"AccountID":"act_1","CampaignID":"555","AdSetID":"888"}`), is: domain.ErrCampaignAccountMismatch},
+		"unknown provenance":               {row: result(`{"CampaignID":"555","AdSetID":"888"}`), is: domain.ErrCampaignProvenanceUnknown},
 
 		"campaign archived":    {answers: map[string]metaAddAnswer{"GET /555": {body: `{"id":"555","status":"ARCHIVED","account_id":"777","objective":"OUTCOME_TRAFFIC"}`}}, is: domain.ErrMetaAdAddUnfit, want: "deleted or archived", reads: -1},
 		"ad set deleted":       {answers: map[string]metaAddAnswer{"GET /888": {body: `{"id":"888","campaign_id":"555","status":"DELETED"}`}}, is: domain.ErrMetaAdAddUnfit, want: "the ad set is deleted", reads: -1},

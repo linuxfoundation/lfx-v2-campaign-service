@@ -132,10 +132,11 @@ func PrepareAudienceEstimate(in CampaignInput, pageID string) (*AudienceEstimate
 		return nil, err
 	}
 	q.goal = params.OptimizationGoal
-	if g, err := NormalizeOptimizationGoal(objective, in.OptimizationGoal); err != nil {
+	if g, err := NormalizeOptimizationGoal(objective, in.LeadFormID, in.OptimizationGoal); err != nil {
 		return nil, err
 	} else if g != "" {
 		q.goal = g
+		q.promotedObject = goalPromotedObject(objective, g, pageID, q.promotedObject)
 	}
 	if r.geoCountries, _, _, err = resolveGeoCountries(in.GeoTargets, r.audience); err != nil {
 		return nil, err
