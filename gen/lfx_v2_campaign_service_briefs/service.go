@@ -658,11 +658,12 @@ type Service interface {
 	// effect from the ad platform, not from this row. META: ACTIVE cascades to the
 	// campaign's recorded ad set and its ads (on a campaign made with
 	// metaConfig.adSets, to every recorded ad set and its ads, the campaign last,
-	// once every ad set is read to have an ad: 409 otherwise), EXCEPT that a
-	// recorded ad set deliberately paused through toggle-meta-ad-set-status
-	// (list-meta-ad-sets `deliberately_paused`) is left PAUSED — its ads and the
-	// campaign are still activated. That record is this service's, not Meta's, so
-	// the held ad set is READ first (GET
+	// once every ad set that is not deliberately paused is read to have an ad: 409
+	// otherwise; a deliberately paused one that Meta reports DELETED or ARCHIVED
+	// is left out with its ads), EXCEPT that a recorded ad set deliberately paused
+	// through toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`)
+	// is left PAUSED — its ads and the campaign are still activated. That record
+	// is this service's, not Meta's, so the held ad set is READ first (GET
 	// /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written
 	// unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an
 	// ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the
@@ -7235,13 +7236,12 @@ type MetaAd struct {
 	CostMicros int64
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr float64
-	// true when this is an ad of the campaign's recorded ad set and the campaign
-	// row holds a DELIBERATE pause of it made through toggle-meta-ad-status
-	// (#550): resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad
-	// PAUSED, and only resuming it through toggle-meta-ad-status clears this. It
-	// is this service's record, not Meta's — `status` is what Meta reports. The
-	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
-	// UNCONFIRMED 503.
+	// true when this is an ad of a recorded ad set and the campaign row holds a
+	// DELIBERATE pause of it made through toggle-meta-ad-status (#550): resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves this ad PAUSED, and only
+	// resuming it through toggle-meta-ad-status clears this. It is this service's
+	// record, not Meta's — `status` is what Meta reports. The same caveats as
+	// list-meta-ad-sets `deliberately_paused` apply after an UNCONFIRMED 503.
 	DeliberatelyPaused bool
 	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
 	// (global first, then per placement, each by key), at most 10. Absent when
@@ -7421,10 +7421,10 @@ type MetaAdSetStatusChange struct {
 	// is unconfirmed.)
 	Outcome string
 	// ETag header value: the campaign row's version after this call. It CHANGES
-	// when the call records or clears the deliberate pause of the campaign's
-	// recorded ad set (a PAUSE of it, or a confirmed resume of it while paused on
-	// record); otherwise it is UNCHANGED — the ad set's status itself is not
-	// stored on the campaign row.
+	// when the call records or clears the deliberate pause of a recorded ad set (a
+	// PAUSE of it, or a confirmed resume of it while paused on record); otherwise
+	// it is UNCHANGED — the ad set's status itself is not stored on the campaign
+	// row.
 	Etag *string
 }
 
@@ -7468,9 +7468,9 @@ type MetaAdStatusChange struct {
 	// unconfirmed.)
 	Outcome string
 	// ETag header value: the campaign row's version after this call. It CHANGES
-	// when the call records or clears the deliberate pause of an ad of the
-	// campaign's recorded ad set; otherwise it is UNCHANGED — the ad's status
-	// itself is not stored on the campaign row.
+	// when the call records or clears the deliberate pause of an ad of a recorded
+	// ad set; otherwise it is UNCHANGED — the ad's status itself is not stored on
+	// the campaign row.
 	Etag *string
 }
 

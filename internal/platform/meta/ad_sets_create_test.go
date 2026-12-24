@@ -28,12 +28,13 @@ type adSetsServer struct {
 	posts map[string][]map[string]any
 	fail  map[string]string // "<status> <body>"
 	ads   map[string]string // GET /{ad set}/ads answers
+	on    func(call string) // called with "<edge> <n>" before that POST is answered
 }
 
 func newAdSetsServer(t *testing.T, fail map[string]string) *adSetsServer {
 	t.Helper()
 	s := &adSetsServer{posts: map[string][]map[string]any{}, fail: fail, ads: map[string]string{}}
-	base := map[string]int{"campaigns": 100, "adsets": 200, "adcreatives": 300, "ads": 400}
+	base := map[string]int{"campaigns": 100, "adsets": 200, "adcreatives": 300, "ads": 400, "advideos": 500}
 	s.Server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		s.mu.Lock()
 		defer s.mu.Unlock()
@@ -50,6 +51,10 @@ func newAdSetsServer(t *testing.T, fail map[string]string) *adSetsServer {
 				_, _ = io.WriteString(w, answer)
 			case r.URL.Query().Get("type") == "adgeolocationmeta":
 				_, _ = io.WriteString(w, `{"data":{"regions":{"3847":{"key":"3847","type":"region","country_code":"US"}}}}`)
+			case strings.HasSuffix(id, "/thumbnails"):
+				_, _ = io.WriteString(w, `{"data":[{"uri":"https://scontent.example/t.jpg","is_preferred":true}]}`)
+			case r.URL.Query().Get("fields") == "status":
+				_, _ = io.WriteString(w, `{"id":"`+id+`","status":{"video_status":"ready"}}`)
 			case id == "act_777":
 				_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"USD"}`)
 			case id == "999":
@@ -61,8 +66,15 @@ func newAdSetsServer(t *testing.T, fail map[string]string) *adSetsServer {
 		}
 		edge := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 		s.log = append(s.log, "POST "+edge)
-		s.posts[edge] = append(s.posts[edge], decodeBody(t, r))
+		var sent map[string]any
+		if edge != "advideos" { // a multipart upload
+			sent = decodeBody(t, r)
+		}
+		s.posts[edge] = append(s.posts[edge], sent)
 		n := len(s.posts[edge])
+		if s.on != nil {
+			s.on(fmt.Sprintf("%s %d", edge, n))
+		}
 		if f, ok := s.fail[fmt.Sprintf("%s %d", edge, n)]; ok {
 			var status int
 			_, _ = fmt.Sscan(f, &status)
@@ -78,6 +90,13 @@ func newAdSetsServer(t *testing.T, fail map[string]string) *adSetsServer {
 	}))
 	t.Cleanup(s.Close)
 	return s
+}
+
+// bodies returns the bodies POSTed to an edge so far.
+func (s *adSetsServer) bodies(edge string) []map[string]any {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return append([]map[string]any(nil), s.posts[edge]...)
 }
 
 func (s *adSetsServer) sent(prefix string) []string {
@@ -124,7 +143,7 @@ func TestCreateCampaign_SeveralAdSets(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			for i, body := range s.posts["adsets"] {
+			for i, body := range s.bodies("adsets") {
 				if body["name"] != in.AdSets[i].Name || body["daily_budget"] != float64(1000*(i+1)) || body["status"] != "PAUSED" || body["campaign_id"] != "101" {
 					t.Errorf("ad set %d: %v", i+1, body)
 				}
@@ -136,7 +155,7 @@ func TestCreateCampaign_SeveralAdSets(t *testing.T) {
 					t.Errorf("ad set %d age_min = %v", i+1, age)
 				}
 			}
-			first, want := s.posts["adsets"][0], single.posts["adsets"][0]
+			first, want := s.bodies("adsets")[0], single.bodies("adsets")[0]
 			delete(first, "name")
 			want["campaign_id"] = "101"
 			for k, v := range want {
@@ -148,7 +167,7 @@ func TestCreateCampaign_SeveralAdSets(t *testing.T) {
 			if got := strings.Join(s.sent("POST"), ","); got != order {
 				t.Errorf("requests = %s, want %s", got, order)
 			}
-			for i, ad := range s.posts["ads"] {
+			for i, ad := range s.bodies("ads") {
 				if ad["adset_id"] != fmt.Sprint(201+i%n) || ad["creative"].(map[string]any)["creative_id"] != fmt.Sprint(301+i/n) || ad["status"] != "PAUSED" {
 					t.Errorf("ad %d = %v", i, ad)
 				}
@@ -192,6 +211,9 @@ func TestCreateCampaign_SeveralAdSets_SecondFails(t *testing.T) {
 			if !strings.Contains(err.Error(), "ad set 2 of 3") || !strings.Contains(err.Error(), "already created, PAUSED: 201") {
 				t.Errorf("error does not say what exists: %v", err)
 			}
+			if !strings.Contains(err.Error(), `"Audience 2"`) {
+				t.Errorf("error does not name the ad set at risk: %v", err)
+			}
 			if r.CampaignID != "101" || r.AdSetID != "" || len(r.AdSets) != 1 || r.AdSets[0].AdSetID != "201" || r.AdCount != 0 || r.BidApplied {
 				t.Errorf("partial = %+v", r)
 			}
@@ -225,6 +247,65 @@ func TestCreateCampaign_SeveralAdSets_AdFailures(t *testing.T) {
 	}
 }
 
+// A create cut short while it makes ads returns an error and a partial that names everything made so far.
+func TestCreateCampaign_SeveralAdSets_CutShort(t *testing.T) {
+	for call, wantErr := range map[string]string{"ads 2": "while creating ad 1 in ad set 202", "adcreatives 2": "while creating the creative of variant 2"} {
+		t.Run(call, func(t *testing.T) {
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			s := newAdSetsServer(t, map[string]string{call: `500 {}`})
+			s.on = func(got string) {
+				if got == call {
+					cancel()
+				}
+			}
+			var sleeps int32
+			in := adSetsInput(2)
+			in.Variants[0] = videoVariant("Keynote")
+			r, err := videoClient(s.URL, &sleeps).CreateCampaign(ctx, in)
+			if !errors.Is(err, context.Canceled) || !strings.Contains(err.Error(), wantErr) || r == nil {
+				t.Fatalf("result %v, error %v", r, err)
+			}
+			if len(r.AdSets) != 2 || r.AdCount == 0 || len(r.Ads) != r.AdCount || r.Ads[0].AdSetID != "201" || r.Ads[0].VideoID != "501" || len(r.VideoIDs) != 1 || r.BidApplied {
+				t.Errorf("partial = %+v", r)
+			}
+		})
+	}
+}
+
+// A video that cannot be uploaded costs its own ads only.
+func TestCreateCampaign_SeveralAdSets_VideoFails(t *testing.T) {
+	s := newAdSetsServer(t, map[string]string{"advideos 1": `400 {"error":{"message":"bad","code":100}}`})
+	var sleeps int32
+	in := adSetsInput(2)
+	in.Variants[0] = videoVariant("Keynote")
+	r, err := videoClient(s.URL, &sleeps).CreateCampaign(context.Background(), in)
+	if err != nil || r.AdCount != 2 || r.Ads[0].Variant != 2 || r.Ads[1].AdSetID != "202" || !anyStepContains(r.Steps, "Ad 1 failed") {
+		t.Fatalf("result %+v, error %v", r, err)
+	}
+}
+
+// Meta gets the name as sent; what is stored of it carries no pasted secret.
+func TestCreateCampaign_SeveralAdSets_StoredNameIsRedacted(t *testing.T) {
+	const name = "https://x.example/?token=hunter2"
+	for call, answer := range map[string]string{"": "", "adsets 2": `200 {"id":"12/34"}`} {
+		s := newAdSetsServer(t, map[string]string{call: answer})
+		in := adSetsInput(2)
+		in.AdSets[0].Name, in.AdSets[1].Name = name, name+"b"
+		r, err := biddingClient(s.URL, 100).CreateCampaign(context.Background(), in)
+		if r == nil || (err != nil) != (call != "") {
+			t.Fatalf("result %v, error %v", r, err)
+		}
+		raw, _ := json.Marshal(r)
+		if stored := string(raw) + fmt.Sprint(err); strings.Contains(stored, "hunter2") {
+			t.Errorf("stored text holds the secret: %s", stored)
+		}
+		if got := s.bodies("adsets")[0]["name"]; got != name {
+			t.Errorf("name sent = %v", got)
+		}
+	}
+}
+
 // Every per-ad-set check runs for the last entry too, names it, and stops the create before any write.
 func TestCreateCampaign_SeveralAdSets_ChecksEveryEntry(t *testing.T) {
 	ids := func(s ...string) *AudienceTargeting { return &AudienceTargeting{CustomAudiences: s} }
@@ -244,9 +325,12 @@ func TestCreateCampaign_SeveralAdSets_ChecksEveryEntry(t *testing.T) {
 			in.AdSets[1].Targeting = &AudienceTargeting{AgeMin: adSetAge(30)}
 		}, "special"},
 		"user os": {func(in *CampaignInput) {
-			in.Objective, in.PixelID = "conversions", "12345"
-			in.AdSets[1].Targeting = &AudienceTargeting{UserOS: []string{"nope"}}
-		}, "userOs"},
+			in.AdSets[1].Targeting = &AudienceTargeting{UserOS: []string{"iOS"}, DevicePlatforms: []string{"desktop"}}
+		}, "userOs targets mobile operating systems"},
+		"device placements": {func(in *CampaignInput) {
+			in.Placements.AudienceNetwork = boolPtr(true)
+			in.AdSets[1].Targeting = &AudienceTargeting{DevicePlatforms: []string{"desktop"}}
+		}, "cannot serve the audienceNetwork placement"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newAdSetsServer(t, nil)
@@ -273,7 +357,7 @@ func TestCreateCampaign_SeveralAdSets_SpecialAdCategoryCountries(t *testing.T) {
 	if _, err := biddingClient(s.URL, 100).CreateCampaign(context.Background(), in); err != nil {
 		t.Fatal(err)
 	}
-	if got := s.posts["campaigns"][0]["special_ad_category_country"]; !reflect.DeepEqual(got, []any{"GB", "US"}) {
+	if got := s.bodies("campaigns")[0]["special_ad_category_country"]; !reflect.DeepEqual(got, []any{"GB", "US"}) {
 		t.Errorf("countries = %v", got)
 	}
 }
@@ -357,6 +441,16 @@ func TestUpdateAdSetsStatus(t *testing.T) {
 	}
 	if got, err := run(map[string]string{"201": twoAds["201"]}, nil, StatusActive, nil, nil); err == nil || IsOutcomeUnconfirmed(err) || strings.Contains(got, "POST") {
 		t.Errorf("unreadable ads: %s %v", got, err)
+	}
+	// A held ad set needs no ads, but something must have one.
+	if got, err := run(map[string]string{"201": twoAds["201"], "202": `{"data":[]}`}, nil, StatusActive, []string{"202"}, nil); err != nil || got != reads+",POST 401,POST 403,POST 201,POST 101" {
+		t.Errorf("held without ads: %s %v", got, err)
+	}
+	if got, err := run(map[string]string{"201": `{"data":[]}`, "202": `{"data":[]}`}, nil, StatusActive, ids, nil); !IsNotServable(err) || strings.Contains(got, "POST") {
+		t.Errorf("no ads at all: %s %v", got, err)
+	}
+	if err := biddingClient("http://127.0.0.1:0", 100).UpdateAdSetsStatus(context.Background(), "101", nil, StatusActive, nil, nil); !IsNotServable(err) {
+		t.Errorf("no ad set left: %v", err)
 	}
 	// A refusal of the first write changed nothing; a later one is unconfirmed. The campaign stays paused.
 	refused := `400 {"error":{"message":"bad","code":100}}`

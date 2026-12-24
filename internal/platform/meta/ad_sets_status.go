@@ -14,7 +14,7 @@ import (
 // UpdateAdSetsStatus is the status cascade of a campaign with several ad sets (#1161).
 //
 // ACTIVATE lists every ad set's ads before the first write and refuses (ErrCampaignNotServable) when
-// one has none. It then activates each ad set's ads and the ad set, and the campaign last, so nothing
+// one that is not held has none, or when none has any. It then activates each ad set's ads and the ad set, and the campaign last, so nothing
 // serves until everything is ready. heldAdSetIDs and heldAdIDs, which an operator deliberately paused,
 // are left as they are; the caller has read that they are not serving.
 //
@@ -28,6 +28,9 @@ func (c *Client) UpdateAdSetsStatus(ctx context.Context, campaignID string, adSe
 		return fmt.Errorf("meta: invalid campaign id %q: must be numeric", campaignID)
 	}
 	if len(adSetIDs) == 0 {
+		if status == StatusActive {
+			return fmt.Errorf("%w: meta campaign %s has no ad set left that can serve", ErrCampaignNotServable, campaignID)
+		}
 		return fmt.Errorf("meta: no ad set of campaign %s is known", campaignID)
 	}
 	for _, id := range adSetIDs {
@@ -48,7 +51,7 @@ func (c *Client) UpdateAdSetsStatus(ctx context.Context, campaignID string, adSe
 		return first
 	}
 
-	ads := make([][]string, len(adSetIDs))
+	ads, total := make([][]string, len(adSetIDs)), 0
 	for i, id := range adSetIDs {
 		var err error
 		if ads[i], err = c.listAdIDs(ctx, id); err != nil {
@@ -56,9 +59,14 @@ func (c *Client) UpdateAdSetsStatus(ctx context.Context, campaignID string, adSe
 			// UNCONFIRMED (see updateAdSetAndAds).
 			return fmt.Errorf("meta: ad discovery for ad set %s failed (nothing was mutated): %v", id, err)
 		}
-		if len(ads[i]) == 0 {
+		total += len(ads[i])
+		// A held ad set stays paused, so it needs no ad and must not stop the others.
+		if len(ads[i]) == 0 && !slices.Contains(heldAdSetIDs, id) {
 			return fmt.Errorf("%w: meta ad set %s has no ads, so it cannot serve; activate the campaign in Meta Ads Manager", ErrCampaignNotServable, id)
 		}
+	}
+	if total == 0 {
+		return fmt.Errorf("%w: no ad set of meta campaign %s has ads", ErrCampaignNotServable, campaignID)
 	}
 	mutated := false
 	activate := func(stage, id string) error {

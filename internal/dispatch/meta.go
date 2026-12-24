@@ -1560,7 +1560,7 @@ func (d *MetaDispatcher) ToggleStatus(ctx context.Context, projectID string, pla
 		// before anything is written (fail closed).
 		heldAccount := metaHeldAccount(res, campaign)
 		if holdAdSet {
-			if herr := verifyMetaHeldAdSetPaused(ctx, client, campaign, adSetID, heldAccount); herr != nil {
+			if _, herr := verifyMetaHeldAdSetPaused(ctx, client, campaign, adSetID, heldAccount); herr != nil {
 				return herr
 			}
 			slog.InfoContext(ctx, "meta campaign activate leaves its deliberately paused ad set paused",
@@ -1612,7 +1612,8 @@ func metaToggleError(err error) error {
 // ad set under a paused campaign is CAMPAIGN_PAUSED whatever it is configured to, and it is the
 // configured status that serves once the campaign is ACTIVE:
 //
-//   - PAUSED, or DELETED/ARCHIVED (which cannot serve) → nil: the activation may hold it.
+//   - PAUSED, or DELETED/ARCHIVED (which cannot serve) → nil: the activation may hold it. gone reports the
+//     latter two.
 //   - ACTIVE → domain.ErrMetaHeldAdSetActive (409), nothing written. Refusing rather than
 //     pausing it here keeps the campaign toggle's contract — it never writes an ad set's status
 //     the operator did not ask for in this call — and the remedy is explicit: pause the ad set,
@@ -1620,29 +1621,31 @@ func metaToggleError(err error) error {
 //   - The read fails, reports another campaign or account, or an unrecognised status → an
 //     ordinary error (the campaign toggle's 503 "the campaign was not modified"): a pure read
 //     preceded it, so nothing was written, and nothing is activated.
-func verifyMetaHeldAdSetPaused(ctx context.Context, client *meta.Client, campaign *model.Campaign, adSetID, accountID string) error {
+func verifyMetaHeldAdSetPaused(ctx context.Context, client *meta.Client, campaign *model.Campaign, adSetID, accountID string) (gone bool, err error) {
 	const op = "verify the held meta ad set before activating its campaign"
 	if normalizeMetaAccountID(accountID) == "" {
 		// Neither the connection nor the row names the account, so the ad set's identity cannot
 		// be proven: fail closed (nothing written, nothing activated).
-		return fmt.Errorf("%s: neither the connection nor the campaign records an ad account to check ad set %s against; nothing was changed", op, adSetID)
+		return false, fmt.Errorf("%s: neither the connection nor the campaign records an ad account to check ad set %s against; nothing was changed", op, adSetID)
 	}
 	state, err := client.GetAdSetState(ctx, adSetID)
 	if err != nil {
-		return fmt.Errorf("%s: %v (nothing was changed)", op, err)
+		return false, fmt.Errorf("%s: %v (nothing was changed)", op, err)
 	}
 	if state.CampaignID != campaign.PlatformCampaignID || normalizeMetaAccountID(state.AccountID) != normalizeMetaAccountID(accountID) {
-		return fmt.Errorf("%s: ad set %s is reported under campaign %s / account %s, not %s / %s; nothing was changed",
+		return false, fmt.Errorf("%s: ad set %s is reported under campaign %s / account %s, not %s / %s; nothing was changed",
 			op, adSetID, state.CampaignID, state.AccountID, campaign.PlatformCampaignID, accountID)
 	}
 	switch state.Status {
-	case meta.StatusPaused, meta.StatusDeleted, meta.StatusArchived:
-		return nil
+	case meta.StatusPaused:
+		return false, nil
+	case meta.StatusDeleted, meta.StatusArchived:
+		return true, nil
 	case meta.StatusActive:
-		return fmt.Errorf("%s: ad set %s is ACTIVE on Meta although this service holds it as deliberately paused: %w",
+		return false, fmt.Errorf("%s: ad set %s is ACTIVE on Meta although this service holds it as deliberately paused: %w",
 			op, adSetID, domain.ErrMetaHeldAdSetActive)
 	default:
-		return fmt.Errorf("%s: ad set %s reports a status this service does not recognise (%d bytes); nothing was changed", op, adSetID, len(state.Status))
+		return false, fmt.Errorf("%s: ad set %s reports a status this service does not recognise (%d bytes); nothing was changed", op, adSetID, len(state.Status))
 	}
 }
 

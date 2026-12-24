@@ -5680,7 +5680,8 @@ ad sets already made stay PAUSED and are named in the result, and no ad is made.
 
 The result lists the ad sets in `AdSets` (`AdSetID`, `Name`, `Budget`), each of `Ads` carries its `AdSetID`, and
 `AdSetID` of the campaign is empty. The campaign's budget is the sum. `utm_content` is `variant-<n>` in every ad
-set, so clicks are told apart by variant and not by ad set. Pausing and resuming the campaign reaches every ad set;
+set, so clicks are told apart by variant and not by ad set. Pausing and resuming the campaign reaches every ad set
+(a deliberately paused one stays paused, and does not stop the others when it is deleted or has no ads);
 `toggle-meta-ad-set-status` and `toggle-meta-ad-status` work on each of them. Changing the budget, bid, end date or
 targeting and `add-meta-ad` answer `409`, because they do not say which ad set they are for. The audience estimate
 refuses `adSets` with a 400: send one entry's `geoTargets` and `targeting`. Not verified against a live ad account.

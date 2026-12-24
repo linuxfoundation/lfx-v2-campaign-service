@@ -15,6 +15,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/pkg/redact"
 )
 
 // Several ad sets in one campaign (#1161): metaConfig.adSets, each with its own name, budget and
@@ -277,6 +278,9 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 	}
 	for i := range plans {
 		p := &plans[i]
+		// Meta gets the name as sent. Results, Steps and errors are stored, so they get the copy without
+		// a pasted link's secrets, as the config snapshot does.
+		name := redact.SnapshotText(p.name)
 		body := maps.Clone(shared)
 		body["name"] = p.name
 		body["targeting"] = adSetTargeting(p.geoCountries, p.audience, placements, brandSafety)
@@ -289,12 +293,12 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 			}
 			existing += "; ad sets already created, PAUSED: " + strings.Join(ids, ", ")
 		}
-		id, err := c.createAdSet(ctx, accountID, body, fmt.Sprintf("meta ad set %d of %d", p.entry, len(plans)), existing, p.name)
+		id, err := c.createAdSet(ctx, accountID, body, fmt.Sprintf("meta ad set %d of %d (%q)", p.entry, len(plans), name), existing, name)
 		if err != nil {
 			return err
 		}
-		r.AdSets = append(r.AdSets, AdSetResult{AdSetID: id, Name: p.name, Budget: p.budget})
-		r.Steps = append(r.Steps, fmt.Sprintf("Ad set %d of %d created: %s (%q, %.2f %s budget, geo: %s)", p.entry, len(plans), id, p.name, p.budget, budgetLabel, geoSummary(p.geoCountries, p.audience)))
+		r.AdSets = append(r.AdSets, AdSetResult{AdSetID: id, Name: name, Budget: p.budget})
+		r.Steps = append(r.Steps, fmt.Sprintf("Ad set %d of %d created: %s (%q, %.2f %s budget, geo: %s)", p.entry, len(plans), id, name, p.budget, budgetLabel, geoSummary(p.geoCountries, p.audience)))
 	}
 
 	uploads := newUploadCache()

@@ -168,6 +168,15 @@ func TestMeta_Dispatch_SeveralAdSets(t *testing.T) {
 			}
 		})
 	}
+	// Dispatch applies the entry checks itself: a targeting field whose flag is off sends nothing.
+	t.Setenv(constants.EnvMetaAudienceTargetingEnabled, "true")
+	t.Setenv(constants.EnvMetaInterestTargetingEnabled, "")
+	srv, seen := severalServer(t, nil)
+	gated := json.RawMessage(strings.Replace(string(config), `"geoTargets":["GB"]`, `"geoTargets":["GB"],"targeting":{"interests":["6003"]}`, 1))
+	c, err := cascadeDispatcher(srv).Dispatch(context.Background(), testBrief(), model.ProviderMetaAds, gated)
+	if c != nil || !errors.Is(err, domain.ErrCreateConfigInvalid) || !strings.Contains(err.Error(), "metaConfig.adSets entry 2: targeting.interests is disabled") || len(seen()) != 0 {
+		t.Errorf("gated targeting: %v, %v, requests %v", c, err, seen())
+	}
 	// With the flag off, Dispatch itself refuses it before any request.
 	t.Setenv(constants.EnvMetaAdSetsEnabled, "")
 	d := NewMetaDispatcher(fakeConnReader{conn: activeMetaConn(goodMetaCreds)}, identityEncryptor{}, meta.WithBaseURL("http://127.0.0.1:0"))
@@ -241,6 +250,12 @@ func TestMeta_ToggleStatus_SeveralAdSets(t *testing.T) {
 	}
 	if got, err := run(held("902"), map[string]string{"902": "ACTIVE"}, model.CampaignRunActive); !errors.Is(err, domain.ErrMetaHeldAdSetActive) || strings.Contains(got, "POST") {
 		t.Errorf("resume with 902 held but serving: %s %v", got, err)
+	}
+	// A held ad set deleted on Meta is left alone, ads included, and does not stop the other one.
+	for _, gone := range []string{meta.StatusDeleted, meta.StatusArchived} {
+		if got, err := run(held("901"), map[string]string{"901": gone}, model.CampaignRunActive); err != nil || got != "GET /901,GET /902/ads,POST /222,POST /902,POST /23847290" {
+			t.Errorf("resume with 901 held and %s: %s %v", gone, got, err)
+		}
 	}
 	row := severalAdSetsRow()
 	row.Result, _ = model.WithMetaUserPausedAd(row.Result, "222", true)

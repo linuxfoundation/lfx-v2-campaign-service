@@ -779,7 +779,7 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 				append(logFields, "error", safeErrSummary(aerr))...)
 			return &briefs.ConflictError{Code: "409", Message: "the ad does not belong to this ad set of this campaign under the connected ad account" + nothing}
 		case errors.Is(aerr, domain.ErrMetaAdNotRecorded):
-			return &briefs.ConflictError{Code: "409", Message: "only an ad of the ad set this service created for the campaign can be activated here — resuming the campaign never activates any other ad; activate it in Meta Ads Manager. Pausing any of the campaign's ads is allowed" + nothing}
+			return &briefs.ConflictError{Code: "409", Message: "only an ad of an ad set this service created for the campaign can be activated here — resuming the campaign never activates any other ad; activate it in Meta Ads Manager. Pausing any of the campaign's ads is allowed" + nothing}
 		case errors.Is(aerr, domain.ErrMetaAdUnwritable):
 			return &briefs.ConflictError{Code: "409", Message: "the ad is deleted or archived on Meta, so its status cannot be changed" + nothing}
 		case errors.Is(aerr, ErrCampaignNotProvisioned):
@@ -815,7 +815,7 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 			append(logFields, "error", safeErrSummary(aerr))...)
 		return &briefs.ConflictError{Code: "409", Message: "the ad set does not belong to this campaign under the connected ad account" + nothing}
 	case errors.Is(aerr, domain.ErrMetaAdSetNotRecorded):
-		return &briefs.ConflictError{Code: "409", Message: "only the ad set this service created for the campaign can be activated here — this one's targeting was never verified by this service; activate it in Meta Ads Manager. Pausing any of the campaign's ad sets is allowed" + nothing}
+		return &briefs.ConflictError{Code: "409", Message: "only an ad set this service created for the campaign can be activated here — this one's targeting was never verified by this service; activate it in Meta Ads Manager. Pausing any of the campaign's ad sets is allowed" + nothing}
 	case errors.Is(aerr, domain.ErrStoredPlatformIDInvalid):
 		slog.WarnContext(ctx, "meta ad sets blocked: the campaign row's stored platform id is not a valid Meta id",
 			append(logFields, "error", safeErrSummary(aerr))...)

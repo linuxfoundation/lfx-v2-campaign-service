@@ -186,22 +186,29 @@ func metaSeveralAdSetsReason(what string) string {
 }
 
 // toggleSeveralAdSets is ToggleStatus for a campaign with several ad sets. On ACTIVATE every deliberate
-// pause on record, of an ad set or an ad, is read from Meta first and must really be paused; the client
-// then lists the ads of every ad set before its first write.
+// pause on record, of an ad set or an ad, is read from Meta first and must really be paused. A held ad
+// set deleted or archived on Meta is left out, ads included, so it cannot stop the others. The client
+// then lists the ads of every other ad set before its first write.
 func (d *MetaDispatcher) toggleSeveralAdSets(ctx context.Context, client *meta.Client, res *resolved, campaign *model.Campaign, metaStatus string) error {
 	ids := model.MetaRecordedAdSetIDs(campaign.Result)
 	if metaStatus != meta.StatusActive {
 		return metaToggleError(client.UpdateAdSetsStatus(ctx, campaign.PlatformCampaignID, ids, metaStatus, nil, nil))
 	}
 	account := metaHeldAccount(res, campaign)
-	var heldAdSets []string
+	var live, heldAdSets []string
 	for _, id := range ids {
 		if !model.MetaAdSetHeldPaused(campaign.Result, id) {
+			live = append(live, id)
 			continue
 		}
-		if err := verifyMetaHeldAdSetPaused(ctx, client, campaign, id, account); err != nil {
+		gone, err := verifyMetaHeldAdSetPaused(ctx, client, campaign, id, account)
+		if err != nil {
 			return err
 		}
+		if gone {
+			continue
+		}
+		live = append(live, id)
 		heldAdSets = append(heldAdSets, id)
 	}
 	heldAds := model.MetaUserPausedAdIDs(campaign.Result)
@@ -212,5 +219,5 @@ func (d *MetaDispatcher) toggleSeveralAdSets(ctx context.Context, client *meta.C
 		slog.InfoContext(ctx, "meta campaign activate leaves its deliberately paused ad sets and ads paused",
 			"platform_campaign_id", campaign.PlatformCampaignID, "held_ad_sets", heldAdSets, "held_ads", len(heldAds))
 	}
-	return metaToggleError(client.UpdateAdSetsStatus(ctx, campaign.PlatformCampaignID, ids, metaStatus, heldAdSets, heldAds))
+	return metaToggleError(client.UpdateAdSetsStatus(ctx, campaign.PlatformCampaignID, live, metaStatus, heldAdSets, heldAds))
 }

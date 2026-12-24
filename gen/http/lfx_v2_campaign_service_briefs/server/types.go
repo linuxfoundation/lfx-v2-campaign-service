@@ -11772,13 +11772,12 @@ type MetaAdResponseBody struct {
 	CostMicros int64 `form:"cost_micros" json:"cost_micros" xml:"cost_micros"`
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr float64 `form:"ctr" json:"ctr" xml:"ctr"`
-	// true when this is an ad of the campaign's recorded ad set and the campaign
-	// row holds a DELIBERATE pause of it made through toggle-meta-ad-status
-	// (#550): resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad
-	// PAUSED, and only resuming it through toggle-meta-ad-status clears this. It
-	// is this service's record, not Meta's — `status` is what Meta reports. The
-	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
-	// UNCONFIRMED 503.
+	// true when this is an ad of a recorded ad set and the campaign row holds a
+	// DELIBERATE pause of it made through toggle-meta-ad-status (#550): resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves this ad PAUSED, and only
+	// resuming it through toggle-meta-ad-status clears this. It is this service's
+	// record, not Meta's — `status` is what Meta reports. The same caveats as
+	// list-meta-ad-sets `deliberately_paused` apply after an UNCONFIRMED 503.
 	DeliberatelyPaused bool `form:"deliberately_paused" json:"deliberately_paused" xml:"deliberately_paused"`
 	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
 	// (global first, then per placement, each by key), at most 10. Absent when
