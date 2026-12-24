@@ -531,6 +531,13 @@ func (d upstreamCapableDispatcher) ListMetaInstagramAccounts(context.Context, st
 	return &model.MetaInstagramAccounts{Accounts: []model.MetaInstagramAccount{}}, true, nil
 }
 
+func (d upstreamCapableDispatcher) ListMetaCustomConversions(context.Context, string, model.Provider) (*model.MetaCustomConversions, bool, error) {
+	if d.err != nil {
+		return nil, true, d.err
+	}
+	return &model.MetaCustomConversions{CustomConversions: []model.MetaCustomConversion{}}, true, nil
+}
+
 func (d upstreamCapableDispatcher) ListRedditCustomAudiences(context.Context, string, model.Provider) (*model.RedditCustomAudiences, bool, error) {
 	if d.err != nil {
 		return nil, true, d.err
@@ -1265,6 +1272,14 @@ func TestUpstreamCallsAreInstrumented(t *testing.T) {
 			op:   opListMetaInstagramAccounts,
 			call: func(ctx context.Context, o *Orchestrator) error {
 				_, err := o.ReadMetaInstagramAccounts(ctx, "p1", platform)
+				return err
+			},
+		},
+		{
+			name: "list meta custom conversions",
+			op:   opListMetaCustomConversions,
+			call: func(ctx context.Context, o *Orchestrator) error {
+				_, err := o.ReadMetaCustomConversions(ctx, "p1", platform)
 				return err
 			},
 		},

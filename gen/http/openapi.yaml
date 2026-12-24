@@ -18523,6 +18523,78 @@ paths:
                 - http
             security:
                 - jwt_header_Authorization: []
+    /projects/{project_id}/meta-ads/custom-conversions:
+        get:
+            tags:
+                - lfx-v2-campaign-service-connections
+            summary: list-meta-custom-conversions lfx-v2-campaign-service-connections
+            description: 'List the custom conversions of the Meta ad account a Meta create for this project uses, live from the ad account''s customconversions edge (id, name, custom_event_type, pixel, last_fired_time, is_archived, is_unavailable) (#1138). Credentials resolve as for a create. Archived and unavailable custom conversions are listed with their state, not left out, and a value Meta did not report is absent. Sorted by name ignoring case, then id. The read walks at most 500 custom conversions; more fails it with 503 rather than truncating, and that 503 does not clear on retry. The Meta ad account is shared by every foundation, so the response lists EVERY foundation''s custom conversions; like list-meta-pixels it is gated on global_marketing_ops of {project_id}, not campaign_manager. A pure read: nothing is persisted.'
+            operationId: lfx-v2-campaign-service-connections#list-meta-custom-conversions
+            parameters:
+                - name: project_id
+                  in: path
+                  description: Project UUID or slug that scopes the connection
+                  required: true
+                  type: string
+            responses:
+                "200":
+                    description: OK response.
+                    schema:
+                        $ref: '#/definitions/MetaCustomConversions'
+                        required:
+                            - account_id
+                            - custom_conversions
+                            - custom_conversion_count
+                "400":
+                    description: 'BadRequest: Bad request'
+                    schema:
+                        $ref: '#/definitions/BadRequestError'
+                        required:
+                            - code
+                            - message
+                "401":
+                    description: 'Unauthorized: Unauthorized'
+                    schema:
+                        $ref: '#/definitions/UnauthorizedError'
+                        required:
+                            - code
+                            - message
+                    headers:
+                        WWW-Authenticate:
+                            description: Authentication challenge (RFC 9110 §15.5.2)
+                            type: string
+                "404":
+                    description: 'NotFound: Resource not found'
+                    schema:
+                        $ref: '#/definitions/NotFoundError'
+                        required:
+                            - code
+                            - message
+                "413":
+                    description: 'PayloadTooLarge: Payload too large'
+                    schema:
+                        $ref: '#/definitions/PayloadTooLargeError'
+                        required:
+                            - code
+                            - message
+                "500":
+                    description: 'InternalServerError: Internal server error'
+                    schema:
+                        $ref: '#/definitions/InternalServerError'
+                        required:
+                            - code
+                            - message
+                "503":
+                    description: 'ServiceUnavailable: Service unavailable'
+                    schema:
+                        $ref: '#/definitions/ConnServiceUnavailableError'
+                        required:
+                            - code
+                            - message
+            schemes:
+                - http
+            security:
+                - jwt_header_Authorization: []
     /projects/{project_id}/meta-ads/instagram-accounts:
         get:
             tags:
@@ -39054,6 +39126,101 @@ definitions:
             - audiences
             - audience_count
             - truncated
+    MetaCustomConversion:
+        title: MetaCustomConversion
+        type: object
+        properties:
+            custom_event_type:
+                type: string
+                description: The event the custom conversion counts as, in Meta's own words (PURCHASE, LEAD, OTHER, ...). A value this service does not know is returned as it is. Absent when Meta sent none, or a value that is not an upper-case token of at most 64 characters.
+                example: COMPLETE_REGISTRATION
+            id:
+                type: string
+                description: The custom conversion's Meta id
+                example: "3456789012345678"
+            is_archived:
+                type: boolean
+                description: Whether the custom conversion is archived. Absent when Meta did not say, which is unknown, not false.
+                example: false
+            is_unavailable:
+                type: boolean
+                description: Whether Meta reports the custom conversion as unavailable. Absent when Meta did not say, which is unknown, not false.
+                example: false
+            last_fired_time:
+                type: string
+                description: When the custom conversion last fired, in UTC. Absent when Meta reported none.
+                example: "2026-12-01T17:30:00Z"
+                format: date-time
+            name:
+                type: string
+                description: The custom conversion's name. Not an identifier; empty when Meta sent none.
+                example: Event registration
+            pixel_id:
+                type: string
+                description: The pixel that sends the events. Absent when Meta sent no pixel.
+                example: "1234567890123456"
+        example:
+            custom_event_type: COMPLETE_REGISTRATION
+            id: "3456789012345678"
+            is_archived: false
+            is_unavailable: false
+            last_fired_time: "2026-12-01T17:30:00Z"
+            name: Event registration
+            pixel_id: "1234567890123456"
+        required:
+            - id
+            - name
+    MetaCustomConversions:
+        title: MetaCustomConversions
+        type: object
+        properties:
+            account_id:
+                type: string
+                description: 'The Meta ad account the custom conversions were read from: the account a Meta create for this project uses'
+                example: act_193556282970417
+            custom_conversion_count:
+                type: integer
+                description: How many custom conversions are in `custom_conversions`
+                example: 2
+                format: int64
+            custom_conversions:
+                type: array
+                items:
+                    $ref: '#/definitions/MetaCustomConversion'
+                description: Every custom conversion of the account, archived and unavailable ones included, sorted by name (ignoring case), then id
+                example:
+                    - custom_event_type: COMPLETE_REGISTRATION
+                      id: "3456789012345678"
+                      is_archived: false
+                      is_unavailable: false
+                      last_fired_time: "2026-12-01T17:30:00Z"
+                      name: Event registration
+                      pixel_id: "1234567890123456"
+                    - custom_event_type: LEAD
+                      id: "4567890123456789"
+                      is_archived: true
+                      is_unavailable: false
+                      name: Old sponsor form
+        example:
+            account_id: act_193556282970417
+            custom_conversion_count: 2
+            custom_conversions:
+                - custom_event_type: COMPLETE_REGISTRATION
+                  id: "3456789012345678"
+                  is_archived: false
+                  is_unavailable: false
+                  last_fired_time: "2026-12-01T17:30:00Z"
+                  name: Event registration
+                  pixel_id: "1234567890123456"
+                - custom_event_type: LEAD
+                  id: "4567890123456789"
+                  is_archived: true
+                  is_unavailable: false
+                  name: Old sponsor form
+        required:
+            - account_id
+            - custom_conversions
+            - custom_conversion_count
     MetaDeliveryIssue:
         title: MetaDeliveryIssue
         type: object

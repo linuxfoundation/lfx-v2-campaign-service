@@ -87,7 +87,7 @@ spec:
     # google-ads/shared-negative-keyword-lists, reddit-ads/custom-audiences, reddit-ads/pixels, twitter-ads/custom-audiences,
     # microsoft-ads/remarketing-lists, microsoft-ads/conversion-goals, linkedin-ads/audiences,
     # linkedin-ads/conversions, linkedin-ads/lead-forms, linkedin-ads/campaign-groups, meta-ads/custom-audiences,
-    # meta-ads/lead-forms, meta-ads/pixels, meta-ads/instagram-accounts, meta-ads/publisher-block-lists and meta-ads/spending-limit
+    # meta-ads/lead-forms, meta-ads/pixels, meta-ads/instagram-accounts, meta-ads/custom-conversions, meta-ads/publisher-block-lists and meta-ads/spending-limit
     # (marketing-ops-api below), and reddit-ads/retargeting-audiences, linkedin-ads/lead-form-drafts and
     # linkedin-ads/conversion-rules (marketing-ops-write-api). This is a
     # SINGLE rule covering every other routed family — connections, briefs, campaigns
@@ -482,6 +482,9 @@ spec:
           # The Meta Instagram account list (#1130), for the metaConfig.instagramUserId picker. The
           # shared LF Meta ad account lists every foundation's Instagram accounts.
           - path: /projects/:projectId/meta-ads/instagram-accounts
+          # The Meta custom conversion list (#1138). The shared LF Meta ad account lists every
+          # foundation's custom conversions.
+          - path: /projects/:projectId/meta-ads/custom-conversions
           # The Meta Publisher Block List list (#835), for the metaConfig.brandSafety
           # excludedPublisherListIds picker. The shared LF Meta ad account lists every
           # foundation's block lists.

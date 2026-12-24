@@ -289,6 +289,11 @@ func ListMetaInstagramAccountsLfxV2CampaignServiceConnectionsPath(projectID stri
 	return fmt.Sprintf("/projects/%v/meta-ads/instagram-accounts", projectID)
 }
 
+// ListMetaCustomConversionsLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-meta-custom-conversions HTTP endpoint.
+func ListMetaCustomConversionsLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/custom-conversions", projectID)
+}
+
 // GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service get-meta-account-spending-limit HTTP endpoint.
 func GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/meta-ads/spending-limit", projectID)

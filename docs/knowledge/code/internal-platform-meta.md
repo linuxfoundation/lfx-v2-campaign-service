@@ -1239,6 +1239,26 @@ account" and calls the `id` "required for creating ads". The Page's `instagram_a
 Page access token, and a connection has no separate field for one. Not verified live: that a creative accepts every
 listed id as `instagram_user_id`, and whether an account connected only to the Page is listed.
 
+## Custom conversion listing (`custom_conversions.go`, #1138)
+
+`Client.ListCustomConversions` backs `GET /projects/{project_id}/meta-ads/custom-conversions`
+(`list-meta-custom-conversions`): `GET /act_<id>/customconversions` with
+`fields=id,name,custom_event_type,pixel{id},last_fired_time,is_archived,is_unavailable&limit=100`, walked
+like the pixel listing above (all or nothing, at most 5 pages, `ErrCustomConversionListTooLarge` past
+that). Meta documents at most 100 custom conversions per ad account but not whether archived ones count,
+so the bound stays at the pixel walk's 500.
+
+Each row must carry a numeric id and appear once; a pixel must carry a numeric id and a
+`last_fired_time` must parse. What Meta leaves out stays absent: no pixel, no last fire, and an omitted
+`is_archived` or `is_unavailable`, which is unknown, not false. A `custom_event_type` this service does
+not know is returned as it is; one that does not match `statusTokenRE` is absent and does not fail the
+read. Archived and unavailable rows are listed with their state.
+
+`MetaDispatcher` resolves with `creds.resolve`, so the ad account is the one a create runs on; the
+service sorts by name, then id. The route is on the gateway's `marketing-ops-api` rule
+(`global_marketing_ops`), because the LF Meta ad account is shared by every foundation. No flag. The edge
+and its fields come from Meta's reference and are not verified live.
+
 ## Custom audience listing (`custom_audiences.go`, #550)
 
 `Client.ListCustomAudiences` backs `GET /projects/{project_id}/meta-ads/custom-audiences`

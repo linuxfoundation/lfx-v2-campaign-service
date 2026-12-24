@@ -213,6 +213,48 @@ var MetaPixels = Type("meta-pixels", func() {
 	})
 })
 
+// MetaCustomConversion is one custom conversion of the Meta ad account.
+var MetaCustomConversion = Type("meta-custom-conversion", func() {
+	Attribute("id", String, "The custom conversion's Meta id", func() { Example("3456789012345678") })
+	Attribute("name", String, "The custom conversion's name. Not an identifier; empty when Meta sent none.", func() {
+		Example("Event registration")
+	})
+	Attribute("custom_event_type", String, "The event the custom conversion counts as, in Meta's own words (PURCHASE, LEAD, OTHER, ...). A value this service does not know is returned as it is. Absent when Meta sent none, or a value that is not an upper-case token of at most 64 characters.", func() {
+		Example("COMPLETE_REGISTRATION")
+	})
+	Attribute("pixel_id", String, "The pixel that sends the events. Absent when Meta sent no pixel.", func() { Example("1234567890123456") })
+	Attribute("last_fired_time", String, "When the custom conversion last fired, in UTC. Absent when Meta reported none.", func() {
+		Format(FormatDateTime)
+		Example("2026-12-01T17:30:00Z")
+	})
+	Attribute("is_archived", Boolean, "Whether the custom conversion is archived. Absent when Meta did not say, which is unknown, not false.", func() { Example(false) })
+	Attribute("is_unavailable", Boolean, "Whether Meta reports the custom conversion as unavailable. Absent when Meta did not say, which is unknown, not false.", func() { Example(false) })
+	Required("id", "name")
+})
+
+// MetaCustomConversions is the custom conversion read.
+var MetaCustomConversions = Type("meta-custom-conversions", func() {
+	Attribute("account_id", String, "The Meta ad account the custom conversions were read from: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("custom_conversions", ArrayOf(MetaCustomConversion), "Every custom conversion of the account, archived and unavailable ones included, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "3456789012345678", "name": "Event registration", "custom_event_type": "COMPLETE_REGISTRATION", "pixel_id": "1234567890123456", "last_fired_time": "2026-12-01T17:30:00Z", "is_archived": false, "is_unavailable": false},
+			{"id": "4567890123456789", "name": "Old sponsor form", "custom_event_type": "LEAD", "is_archived": true, "is_unavailable": false},
+		})
+	})
+	Attribute("custom_conversion_count", Int, "How many custom conversions are in `custom_conversions`", func() { Example(2) })
+	Required("account_id", "custom_conversions", "custom_conversion_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"custom_conversions": []map[string]any{
+			{"id": "3456789012345678", "name": "Event registration", "custom_event_type": "COMPLETE_REGISTRATION", "pixel_id": "1234567890123456", "last_fired_time": "2026-12-01T17:30:00Z", "is_archived": false, "is_unavailable": false},
+			{"id": "4567890123456789", "name": "Old sponsor form", "custom_event_type": "LEAD", "is_archived": true, "is_unavailable": false},
+		},
+		"custom_conversion_count": 2,
+	})
+})
+
 // metaAdsLookupMethods declares the Meta create-form reads inside the connections service, beside
 // googleAdsLookupMethods, so they share its security scheme and error types.
 func metaAdsLookupMethods() {
@@ -421,6 +463,35 @@ func metaAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/meta-ads/instagram-accounts")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+	Method("list-meta-custom-conversions", func() {
+		Description("List the custom conversions of the Meta ad account a Meta create for this project uses, live from " +
+			"the ad account's customconversions edge (id, name, custom_event_type, pixel, last_fired_time, " +
+			"is_archived, is_unavailable) (#1138). Credentials resolve as for a create. Archived and unavailable " +
+			"custom conversions are listed with their state, not left out, and a value Meta did not report is absent. " +
+			"Sorted by name ignoring case, then id. The read walks at most 500 custom conversions; more fails it with " +
+			"503 rather than truncating, and that 503 does not clear on retry. The Meta ad account is shared by every " +
+			"foundation, so the response lists EVERY foundation's custom conversions; like list-meta-pixels it is " +
+			"gated on global_marketing_ops of {project_id}, not campaign_manager. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaCustomConversions)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/custom-conversions")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)
