@@ -571,7 +571,7 @@ func (c *Client) leadFormPageToken(ctx context.Context, pageID string) (string, 
 		var ae *APIError
 		if errors.As(err, &ae) {
 			notCreated.msg += " (" + ae.RefusalCodes() + ")"
-			notCreated.Definite = ClassifyAdSetWrite(err) == AdSetWriteRejected
+			notCreated.Definite = classifyLeadFormCall(err) == AdSetWriteRejected
 		}
 		return "", notCreated
 	}
@@ -598,6 +598,23 @@ func (c *Client) leadFormPageToken(ctx context.Context, pageID string) (string, 
 		return "", domain.PreflightRefusalf("Meta gave a Page access token that cannot be used, so no form was created")
 	}
 	return token, nil
+}
+
+// leadFormThrottleCodes are the rate-limit codes Meta documents for calls about a Page made with a
+// Page or system user token (80001) and for lead forms (80005). graphRateLimitCodes does not hold
+// them, since the client's other calls are ad account calls:
+// https://developers.facebook.com/docs/graph-api/overview/rate-limiting/
+var leadFormThrottleCodes = map[int]bool{80001: true, 80005: true}
+
+// classifyLeadFormCall is ClassifyAdSetWrite, reading leadFormThrottleCodes as a throttle too: a
+// throttled create may have made the form, and a throttled Page read is worth a retry.
+func classifyLeadFormCall(err error) AdSetWriteOutcome {
+	out := ClassifyAdSetWrite(err)
+	var ae *APIError
+	if out == AdSetWriteRejected && errors.As(err, &ae) && leadFormThrottleCodes[ae.Code] {
+		return AdSetWriteUnconfirmed
+	}
+	return out
 }
 
 // withAccessToken is a copy of the client that authenticates with token. It shares the transport and
@@ -636,7 +653,7 @@ func (c *Client) CreateLeadForm(ctx context.Context, spec LeadFormSpec) (*Create
 	path := "/" + pageID + "/leadgen_forms"
 	var body rawBody
 	if err := c.withAccessToken(token).doCreate(ctx, path, leadFormCreateBody(form), &body); err != nil {
-		switch ClassifyAdSetWrite(err) {
+		switch classifyLeadFormCall(err) {
 		case AdSetWriteUnconfirmed:
 			return nil, &leadFormUnconfirmedError{err: withholdUpstreamText(err)}
 		case AdSetWriteNotSent:

@@ -167,6 +167,30 @@ func TestCreateMetaAdsLeadForm_ErrorMapping(t *testing.T) {
 	}
 }
 
+// A refusal after the Page read is recorded as an answered call, a failed create as a failure.
+func TestCreateMetaLeadForm_RecordsTheOutcome(t *testing.T) {
+	for name, tc := range map[string]struct {
+		err  error
+		want string
+	}{
+		"refused after the read": {domain.PreflightRefusalf("the Page has not accepted the terms"), callOutcomeOK},
+		"failed":                 {errors.New("boom"), callOutcomeError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rec := &recordingMetrics{}
+			o := &Orchestrator{dispatchers: map[model.Provider]PlatformDispatcher{model.ProviderMetaAds: &mockMetaLeadFormCreator{err: tc.err}}}
+			o.SetMetrics(rec)
+			if _, err := o.CreateMetaLeadForm(context.Background(), "cncf", model.ProviderMetaAds, meta.LeadFormSpec{}); !errors.Is(err, tc.err) {
+				t.Fatalf("err = %v, want %v", err, tc.err)
+			}
+			calls := rec.upstreamCalls()
+			if len(calls) != 1 || calls[0].operation != opCreateMetaLeadForm || calls[0].outcome != tc.want {
+				t.Errorf("recorded %+v, want one %s call with outcome %s", calls, opCreateMetaLeadForm, tc.want)
+			}
+		})
+	}
+}
+
 // Through the real client, neither token reaches a log line or the answer, on success or on any
 // failure that echoes them.
 func TestCreateMetaAdsLeadForm_NoTokenInLogsOrAnswers(t *testing.T) {

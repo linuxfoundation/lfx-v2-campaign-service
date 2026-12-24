@@ -89,8 +89,8 @@ func TestNormalizeLeadFormSpec_Refusals(t *testing.T) {
 
 		"intro no title":        {intro(LeadFormIntro{Content: []string{"a"}}), "intro.title"},
 		"intro bad style":       {intro(LeadFormIntro{Title: "T", Style: "GRID", Content: []string{"a"}}), "intro.style"},
-		"intro no content":      {intro(LeadFormIntro{Title: "T"}), "intro.content"},
-		"intro six lines":       {intro(LeadFormIntro{Title: "T", Content: make([]string, 6)}), "intro.content"},
+		"intro no content":      {intro(LeadFormIntro{Title: "T"}), "1 to 5 lines"},
+		"intro six lines":       {intro(LeadFormIntro{Title: "T", Content: strings.Split("abcdef", "")}), "1 to 5 lines"},
 		"intro line too long":   {intro(LeadFormIntro{Title: "T", Content: []string{long(301)}}), "intro.content[0]"},
 		"intro button too long": {intro(LeadFormIntro{Title: "T", Content: []string{"a"}, ButtonText: long(31)}), "intro.button_text"},
 
@@ -330,6 +330,8 @@ func TestCreateLeadForm_Outcomes(t *testing.T) {
 	}{
 		{"429", leadFormReply(429, `{"error":{"message":"slow","code":4}}`), true},
 		{"400 rate limit", leadFormReply(400, `{"error":{"message":"slow","code":613}}`), true},
+		{"400 Page rate limit", leadFormReply(400, `{"error":{"message":"slow","code":80001}}`), true},
+		{"400 lead form rate limit", leadFormReply(400, `{"error":{"message":"slow","code":80005}}`), true},
 		{"400 transient", leadFormReply(400, `{"error":{"message":"m","code":100,"is_transient":true}}`), true},
 		{"400 not Meta's envelope", leadFormReply(400, `<html>`), true},
 		{"500", leadFormReply(500, `{"error":{"message":"m","code":2}}`), true},

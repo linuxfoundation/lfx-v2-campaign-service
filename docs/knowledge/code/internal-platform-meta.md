@@ -1408,9 +1408,10 @@ reports the schedule as `ad_schedule` while `META_TARGETING_READBACK_ENABLED` is
 settings readback section).
 
 `CampaignInput.LeadFormID` (`metaConfig.leadFormId`, gap 8, `lead_forms.go`) names an existing
-Instant Form of the connection's Page; the owner decided (2026-11-14) that a campaign
-create never makes a form and LFX never accepts the Page's lead terms. Building one is its own call
-(#1149, below). `NormalizeLeadForm` refuses it on any objective but leads and when
+Instant Form of the connection's Page; the owner decided (2026-11-14) that LFX never creates a form
+or accepts the Page's lead terms. On 2026-12-24 the owner changed the first half: LFX may create a form,
+but only through the separate call of #1149 (Instant Form create, below), which is off by default. A
+campaign create still never does, and LFX still never accepts the terms. `NormalizeLeadForm` refuses it on any objective but leads and when
 it is not a numeric string of at most 20 digits; with it `CreateCampaign` swaps in
 `leadFormObjectiveParams` (OUTCOME_LEADS, LEAD_GENERATION, a `page_id` promoted object), adds
 `destination_type: ON_AD` to the ad set, and `withLeadForm` replaces every creative's
@@ -1743,7 +1744,8 @@ be archived but never edited or deleted, so everything is checked first and the 
   `do` copies a Graph message verbatim and an echo can be truncated past an exact-value redaction; only the
   status and Meta's numeric codes stay.
 - The POST uses `doCreate` and `ClassifyAdSetWrite`'s opt-in reading of a definite refusal: a transport
-  failure, 3xx, 429, 5xx, a rate limit or transient code, an error body that is not Meta's envelope, or a
+  failure, 3xx, 429, 5xx, a rate limit (`leadFormThrottleCodes` adds Meta's Page and lead form codes,
+  80001 and 80005) or transient code, an error body that is not Meta's envelope, or a
   2xx without a usable id is unconfirmed (`IsOutcomeUnconfirmed`).
 
 ## Targeting search (`targeting_search.go`, #550 gap 7 picker read)

@@ -5,6 +5,7 @@ package apivalidation
 
 import (
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -12,6 +13,7 @@ import (
 
 	connserver "github.com/linuxfoundation/lfx-v2-campaign-service/gen/http/lfx_v2_campaign_service_connections/server"
 	conn "github.com/linuxfoundation/lfx-v2-campaign-service/gen/lfx_v2_campaign_service_connections"
+	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/middleware"
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/platform/meta"
 	goahttp "goa.design/goa/v3/http"
 )
@@ -19,15 +21,20 @@ import (
 // decodeMetaLeadForm runs a real create request through the generated HTTP decoder (#1149).
 func decodeMetaLeadForm(t *testing.T, body map[string]any) (*conn.CreateMetaAdsLeadFormPayload, error) {
 	t.Helper()
-	mux := goahttp.NewMuxer()
-	decode := connserver.DecodeCreateMetaAdsLeadFormRequest(mux, goahttp.RequestDecoder)
-	var routed *http.Request
-	connserver.MountCreateMetaAdsLeadFormHandler(mux, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { routed = r }))
 	raw, err := json.Marshal(body)
 	if err != nil {
 		t.Fatal(err)
 	}
-	req := httptest.NewRequest(http.MethodPost, "/projects/cncf/meta-ads/lead-form-creations", strings.NewReader(string(raw)))
+	return decodeRawMetaLeadForm(t, string(raw))
+}
+
+func decodeRawMetaLeadForm(t *testing.T, raw string) (*conn.CreateMetaAdsLeadFormPayload, error) {
+	t.Helper()
+	mux := goahttp.NewMuxer()
+	decode := connserver.DecodeCreateMetaAdsLeadFormRequest(mux, middleware.ConnectionRequestDecoder)
+	var routed *http.Request
+	connserver.MountCreateMetaAdsLeadFormHandler(mux, http.HandlerFunc(func(_ http.ResponseWriter, r *http.Request) { routed = r }))
+	req := httptest.NewRequest(http.MethodPost, "/projects/cncf/meta-ads/lead-form-creations", strings.NewReader(raw))
 	req.Header.Set("Content-Type", "application/json")
 	mux.ServeHTTP(httptest.NewRecorder(), req)
 	if routed == nil {
@@ -88,6 +95,29 @@ func TestMetaLeadFormDecoder_RefusesWhatThePlatformWould(t *testing.T) {
 		"no button type":     {"thank_you": map[string]any{"title": "T"}},
 	} {
 		if _, err := decodeMetaLeadForm(t, metaLeadFormBody(extra)); err == nil {
+			t.Errorf("%s: the decoder accepted it", name)
+		}
+	}
+}
+
+// A form can never be edited, so a key the decoder would drop, or a null it would read as omitted,
+// is refused instead of publishing a form without it.
+func TestMetaLeadFormDecoder_DropsNothing(t *testing.T) {
+	const base = `{"name":"N","privacy_policy_url":"https://example.org/p","questions":[{"predefined_field":"EMAIL"}]`
+	const consent = `,"disclaimer":{"title":"T","body":"B","consents":[{"text":"C"%s}]}}`
+	if p, err := decodeRawMetaLeadForm(t, base+fmt.Sprintf(consent, `,"required":true`)); err != nil || !p.Disclaimer.Consents[0].Required {
+		t.Fatalf("a valid form: %+v, %v", p, err)
+	}
+	for name, body := range map[string]string{
+		"misspelled disclaimer": base + `,"disclamer":{"title":"T","body":"B"}}`,
+		"misspelled consents":   base + `,"disclaimer":{"title":"T","body":"B","consent":[{"text":"C"}]}}`,
+		"misspelled required":   base + fmt.Sprintf(consent, `,"requird":true`),
+		"null required":         base + fmt.Sprintf(consent, `,"required":null`),
+		"null consents":         base + `,"disclaimer":{"title":"T","body":"B","consents":null}}`,
+		"null disclaimer":       base + `,"disclaimer":null}`,
+		"repeated disclaimer":   base + `,"disclaimer":{"title":"T","body":"B"},"disclaimer":{"title":"T","body":"X"}}`,
+	} {
+		if _, err := decodeRawMetaLeadForm(t, body); err == nil {
 			t.Errorf("%s: the decoder accepted it", name)
 		}
 	}
