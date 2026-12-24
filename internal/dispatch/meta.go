@@ -283,7 +283,7 @@ func checkMetaCreatePlacements(cfg metaConfig) error {
 	if err := checkMetaPlacements(cfg); err != nil {
 		return err
 	}
-	return meta.CheckPlacementVideo(metaPlacements(cfg), cfg.Variants)
+	return meta.CheckPlacementVideo(metaPlacements(cfg), cfg.Format, cfg.Variants)
 }
 
 // metaPlacements is meta.CampaignInput.Placements for cfg.

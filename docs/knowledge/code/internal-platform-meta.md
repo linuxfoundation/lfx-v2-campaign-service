@@ -1185,7 +1185,7 @@ again by the client:
 Left to Meta, since the page does not call them invalid: a carousel on Instagram explore, profile or Reels
 placements (the page names only `stream`, `story` and `ig_search` for carousels), an image ad in in-stream or
 on Reels overlay, website leads in the right column or in-stream, the right column with mobile only, and a carousel with a
-video card whose only placement is the right column (`CheckPlacementVideo` reads single video ads only).
+video card whose only placement is the right column (`CheckPlacementVideo` passes the `carousel` format).
 The page also says `publisher_platforms` must include `facebook`, against its own Instagram-only examples;
 nothing is refused for that. A boosted post's own format is not known here. Threads ads send only
 `instagram_user_id`; the page names no Threads account. Not verified live.

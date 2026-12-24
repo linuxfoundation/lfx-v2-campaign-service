@@ -128,9 +128,10 @@ func CheckPlacementObjective(p Placement, objective, leadFormID string) error {
 	return nil
 }
 
-// CheckPlacementVideo refuses a video ad whose only placement is Facebook's right column.
-func CheckPlacementVideo(p Placement, variants []AdVariant) error {
-	if !OnlyRightColumn(p) {
+// CheckPlacementVideo refuses a video ad whose only placement is Facebook's right column. A carousel is
+// left to Meta, whatever its cards hold: the reference speaks of video ads, not of video cards.
+func CheckPlacementVideo(p Placement, format string, variants []AdVariant) error {
+	if f, err := NormalizeFormat(format); !OnlyRightColumn(p) || (err == nil && f == FormatCarousel) {
 		return nil
 	}
 	for _, v := range variants {

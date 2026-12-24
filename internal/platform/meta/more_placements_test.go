@@ -157,7 +157,7 @@ func TestPlacementRules_Accept(t *testing.T) {
 		{`{"FacebookFeed":false,"InstagramFeed":false,"AudienceNetwork":true,"FacebookVideoFeeds":true}`, "traffic", "", nil},
 	} {
 		p := placementJSON(t, tc.placements)
-		if err := errors.Join(CheckPlacements(p), CheckPlacementObjective(p, tc.objective, tc.form), CheckPlacementVideo(p, tc.variants)); err != nil {
+		if err := errors.Join(CheckPlacements(p), CheckPlacementObjective(p, tc.objective, tc.form), CheckPlacementVideo(p, "", tc.variants)); err != nil {
 			t.Errorf("%s on %q: %v", tc.placements, tc.objective, err)
 		}
 	}
@@ -200,5 +200,17 @@ func TestCheckDevicePlacements_MorePlacements(t *testing.T) {
 		if (err != nil) != tc.refused {
 			t.Errorf("%s %s: %v, want refused %v", tc.device, tc.placements, err, tc.refused)
 		}
+	}
+}
+
+// A carousel in the right column alone is left to Meta, video cards or not: the ad is created.
+func TestCreateCampaign_RightColumnCarouselWithAVideoCard(t *testing.T) {
+	s := &carouselVideoServer{}
+	var sleeps int32
+	in := carouselOf(AdVariant{Headline: "Venue", ImageURL: "https://cdn.example.org/v.png"}, videoCard("A"))
+	in.Placements = placementJSON(t, `{"FacebookFeed":false,"InstagramFeed":false,"FacebookRightColumn":true}`)
+	res, err := videoClient(s.start(t), &sleeps).CreateCampaign(context.Background(), in)
+	if err != nil || res.AdCount != 1 {
+		t.Errorf("CreateCampaign = %+v, %v; want one ad", res, err)
 	}
 }

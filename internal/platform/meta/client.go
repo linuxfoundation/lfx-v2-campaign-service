@@ -3371,7 +3371,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := CheckPlacementObjective(in.Placements, objective, in.LeadFormID); err != nil {
 		return nil, err
 	}
-	if err := CheckPlacementVideo(in.Placements, in.Variants); err != nil {
+	if err := CheckPlacementVideo(in.Placements, in.Format, in.Variants); err != nil {
 		return nil, err
 	}
 	promotedObject, err := buildPromotedObject(objective, c.account.PageID, in.PixelID, in.CustomConversionID)

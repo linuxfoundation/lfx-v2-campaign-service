@@ -25,6 +25,8 @@ func TestMeta_PreflightCreate_MorePlacements(t *testing.T) {
 		return `{"metaConfig":{"placements":{` + placements + `}` + extra + `}}`
 	}
 	t.Setenv(constants.EnvMetaVideoEnabled, "true")
+	t.Setenv(constants.EnvMetaCarouselEnabled, "true")
+	t.Setenv(constants.EnvMetaCarouselVideoEnabled, "true")
 	t.Setenv(constants.EnvMetaDeviceTargetingEnabled, "true")
 	t.Setenv(constants.EnvMetaMorePlacementsEnabled, "TRUE")
 	const disabled = `is disabled on this deployment (META_MORE_PLACEMENTS_ENABLED is not "true")`
@@ -46,6 +48,7 @@ func TestMeta_PreflightCreate_MorePlacements(t *testing.T) {
 		{name: "right column, awareness", config: cfg(`"FacebookRightColumn":true`, `,"objective":"awareness"`), want: "metaConfig.placements.FacebookRightColumn: "},
 		{name: "in-stream, conversions", config: cfg(`"FacebookInstreamVideo":true`, `,"objective":"conversions","pixelId":"1"`), want: "metaConfig.placements.FacebookInstreamVideo: "},
 		{name: "right column alone, video", config: cfg(feedsOff+`"FacebookRightColumn":true`, `,"variants":[{"videoAssetId":"`+metaVideoAssetID+`"}]`), want: "only placement of a video ad"},
+		{name: "right column alone, carousel with a video card", config: cfg(feedsOff+`"FacebookRightColumn":true`, `,"format":" Carousel ","variants":[{"primaryText":"P","headline":"A","imageUrl":"https://cdn.example.org/k.png"},{"headline":"B","videoAssetId":"`+metaVideoAssetID+`"}]`)},
 		{name: "desktop, Instagram explore only", config: cfg(feedsOff+`"InstagramExplore":true`, `,"targeting":{"devicePlatforms":["desktop"]}`), want: "devicePlatforms [desktop] reaches no one"},
 		{name: "beside Advantage+", config: cfg(`"ThreadsFeed":false`, `,"advantagePlacements":true`), want: "metaConfig.advantagePlacements"},
 	})
