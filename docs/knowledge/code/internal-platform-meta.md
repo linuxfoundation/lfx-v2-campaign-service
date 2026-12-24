@@ -1281,7 +1281,8 @@ objective; the three #832 buttons in particular wait on one paused create per ob
 refused otherwise before any request). Non-empty, every creative — single image, video and
 carousel — carries `degrees_of_freedom_spec.creative_features_spec.<feature>.enroll_status` for
 adapt_to_placement, enhance_cta and text_optimizations, plus image_animation and image_touchups on an
-image or carousel creative or video_auto_crop and video_filtering on a video one, and
+image creative or video_auto_crop and video_filtering on a video one (a carousel gets those of the media
+its cards carry, both when mixed, #1144), and
 `contextual_multi_ads: {"enroll_status": "OPT_OUT"}` whatever the status. Since v22 the
 standard_enhancements bundle is deprecated, so each feature is set on its own; without
 contextual_multi_ads Meta opts the creative in to multi-advertiser ads. Empty sends neither, so the
@@ -1408,12 +1409,12 @@ non-fatal Steps lines; a cancelled caller returns the partial. `CampaignResult.V
 ## Carousel ads (`carousel.go`, #550 gap 10)
 
 `CampaignInput.Format` (`NormalizeFormat`: single | carousel). A carousel is checked whole by
-`ValidateCarousel` (2-10 image cards, no video, one message) before the per-variant checks, which
+`ValidateCarousel` (2-10 cards, each an image or a video, one message) before the per-variant checks, which
 then require `primaryText` only on card 1; the creative name `<event> - Carousel` is bounded too.
 After the ad set, `createCarouselAd` replaces the variant loop: card images through the
-`uploadCache`, one `child_attachments` creative (`carouselStorySpec`), one ad. Failures are worded
+`uploadCache`, then the videos through `prepareCardVideos` (`prepareVideos`, #1144), one `child_attachments` creative (`carouselStorySpec`), one ad. Failures are worded
 by `carouselFailureStep` (card URLs scrubbed as `scrubURLFromErr` does). `CampaignResult.Format`
-and `AdResult.CardImageHashes` record it. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
+and `AdResult.CardImageHashes` / `CardVideoIDs` record it. See [Meta Carousel Ads](../architecture/meta-carousel-ads.md).
 
 ## Existing post ads (`boost.go`, #1136)
 

@@ -224,6 +224,11 @@ create is refused with a 400 before any job exists. See
 cluster in to `metaConfig.variants[].linkUrl`, a carousel card's own link. It adds to
 `META_CAROUSEL_ENABLED`. Off, a create carrying one is refused with a 400 before any job exists.
 
+`META_CAROUSEL_VIDEO_ENABLED` is the same kind of gate, defaulting to `"false"` (#1144): it opts a
+cluster in to a `videoAssetId` on a carousel card. It adds to `META_CAROUSEL_ENABLED` and
+`META_VIDEO_ENABLED` (and `META_VIDEO_THUMBNAIL_ENABLED` for a card's own thumbnail). Off, such a create is
+refused with a 400 before any job exists.
+
 `META_BOOST_POST_ENABLED` is the same kind of gate, defaulting to `"false"` (#1136): it opts a cluster
 in to `metaConfig.format: "boost"` with `boostPost`, one ad promoting an existing post of the connection's
 Page. Off, a create carrying either is refused with a 400 before any job exists. See
