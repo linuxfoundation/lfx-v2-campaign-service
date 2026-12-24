@@ -2211,6 +2211,29 @@ func BuildListMetaCustomConversionsPayload(lfxV2CampaignServiceConnectionsListMe
 	return v, nil
 }
 
+// BuildListMetaPagesPayload builds the payload for the
+// lfx-v2-campaign-service-connections list-meta-pages endpoint from CLI flags.
+func BuildListMetaPagesPayload(lfxV2CampaignServiceConnectionsListMetaPagesProjectID *string, lfxV2CampaignServiceConnectionsListMetaPagesBearerToken *string) (*lfxv2campaignserviceconnections.ListMetaPagesPayload, error) {
+	var projectID string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPagesProjectID == nil {
+			return nil, fmt.Errorf("missing required flag --project-id")
+		}
+		projectID = *lfxV2CampaignServiceConnectionsListMetaPagesProjectID
+	}
+	var bearerToken *string
+	{
+		if lfxV2CampaignServiceConnectionsListMetaPagesBearerToken != nil {
+			bearerToken = lfxV2CampaignServiceConnectionsListMetaPagesBearerToken
+		}
+	}
+	v := &lfxv2campaignserviceconnections.ListMetaPagesPayload{}
+	v.ProjectID = projectID
+	v.BearerToken = bearerToken
+
+	return v, nil
+}
+
 // BuildGetMetaAccountSpendingLimitPayload builds the payload for the
 // lfx-v2-campaign-service-connections get-meta-account-spending-limit endpoint
 // from CLI flags.

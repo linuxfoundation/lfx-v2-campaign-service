@@ -1133,6 +1133,24 @@ type ListMetaCustomConversionsResponseBody struct {
 	CustomConversionCount *int `form:"custom_conversion_count,omitempty" json:"custom_conversion_count,omitempty" xml:"custom_conversion_count,omitempty"`
 }
 
+// ListMetaPagesResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body.
+type ListMetaPagesResponseBody struct {
+	// The Meta ad account the Pages were read for: the account a Meta create for
+	// this project uses
+	AccountID *string `form:"account_id,omitempty" json:"account_id,omitempty" xml:"account_id,omitempty"`
+	// The Page of the Meta connection this project uses. Absent when the
+	// connection has none. When no row is `connected`, Meta did not list this Page
+	// for the ad account.
+	PageID *string `form:"page_id,omitempty" json:"page_id,omitempty" xml:"page_id,omitempty"`
+	// Every Page Meta lists for the ad account, sorted by name (ignoring case),
+	// then id
+	Pages []*MetaPageResponseBody `form:"pages,omitempty" json:"pages,omitempty" xml:"pages,omitempty"`
+	// How many Pages are in `pages`
+	PageCount *int `form:"page_count,omitempty" json:"page_count,omitempty" xml:"page_count,omitempty"`
+}
+
 // GetMetaAccountSpendingLimitResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body.
@@ -5568,6 +5586,66 @@ type ListMetaCustomConversionsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// ListMetaPagesBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "BadRequest" error.
+type ListMetaPagesBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPagesServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "ServiceUnavailable" error.
+type ListMetaPagesServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPagesInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "InternalServerError" error.
+type ListMetaPagesInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPagesNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "NotFound" error.
+type ListMetaPagesNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPagesPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "PayloadTooLarge" error.
+type ListMetaPagesPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// ListMetaPagesUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-connections" service "list-meta-pages" endpoint
+// HTTP response body for the "Unauthorized" error.
+type ListMetaPagesUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // GetMetaAccountSpendingLimitBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint HTTP response body for the
@@ -9121,6 +9199,20 @@ type MetaCustomConversionResponseBody struct {
 	// Whether Meta reports the custom conversion as unavailable. Absent when Meta
 	// did not say, which is unknown, not false.
 	IsUnavailable *bool `form:"is_unavailable,omitempty" json:"is_unavailable,omitempty" xml:"is_unavailable,omitempty"`
+}
+
+// MetaPageResponseBody is used to define fields on response body types.
+type MetaPageResponseBody struct {
+	// The Facebook Page id
+	ID *string `form:"id,omitempty" json:"id,omitempty" xml:"id,omitempty"`
+	// The Page's name. Not an identifier; empty when Meta sent none.
+	Name *string `form:"name,omitempty" json:"name,omitempty" xml:"name,omitempty"`
+	// Whether the Page is published. Absent when Meta did not report it, which
+	// means unknown, not false.
+	IsPublished *bool `form:"is_published,omitempty" json:"is_published,omitempty" xml:"is_published,omitempty"`
+	// True when this is the Page of the Meta connection this project uses
+	// (`page_id`)
+	Connected *bool `form:"connected,omitempty" json:"connected,omitempty" xml:"connected,omitempty"`
 }
 
 // RedditAdsCustomAudienceResponseBody is used to define fields on response
@@ -16258,6 +16350,95 @@ func NewListMetaCustomConversionsUnauthorized(body *ListMetaCustomConversionsUna
 	return v
 }
 
+// NewListMetaPagesMetaPagesOK builds a "lfx-v2-campaign-service-connections"
+// service "list-meta-pages" endpoint result from a HTTP "OK" response.
+func NewListMetaPagesMetaPagesOK(body *ListMetaPagesResponseBody) *lfxv2campaignserviceconnections.MetaPages {
+	v := &lfxv2campaignserviceconnections.MetaPages{
+		AccountID: *body.AccountID,
+		PageID:    body.PageID,
+		PageCount: *body.PageCount,
+	}
+	v.Pages = make([]*lfxv2campaignserviceconnections.MetaPage, len(body.Pages))
+	for i, val := range body.Pages {
+		if val == nil {
+			v.Pages[i] = nil
+			continue
+		}
+		v.Pages[i] = unmarshalMetaPageResponseBodyToLfxv2campaignserviceconnectionsMetaPage(val)
+	}
+
+	return v
+}
+
+// NewListMetaPagesBadRequest builds a lfx-v2-campaign-service-connections
+// service list-meta-pages endpoint BadRequest error.
+func NewListMetaPagesBadRequest(body *ListMetaPagesBadRequestResponseBody) *lfxv2campaignserviceconnections.BadRequestError {
+	v := &lfxv2campaignserviceconnections.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPagesServiceUnavailable builds a
+// lfx-v2-campaign-service-connections service list-meta-pages endpoint
+// ServiceUnavailable error.
+func NewListMetaPagesServiceUnavailable(body *ListMetaPagesServiceUnavailableResponseBody) *lfxv2campaignserviceconnections.ConnServiceUnavailableError {
+	v := &lfxv2campaignserviceconnections.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPagesInternalServerError builds a
+// lfx-v2-campaign-service-connections service list-meta-pages endpoint
+// InternalServerError error.
+func NewListMetaPagesInternalServerError(body *ListMetaPagesInternalServerErrorResponseBody) *lfxv2campaignserviceconnections.InternalServerError {
+	v := &lfxv2campaignserviceconnections.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPagesNotFound builds a lfx-v2-campaign-service-connections
+// service list-meta-pages endpoint NotFound error.
+func NewListMetaPagesNotFound(body *ListMetaPagesNotFoundResponseBody) *lfxv2campaignserviceconnections.NotFoundError {
+	v := &lfxv2campaignserviceconnections.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPagesPayloadTooLarge builds a lfx-v2-campaign-service-connections
+// service list-meta-pages endpoint PayloadTooLarge error.
+func NewListMetaPagesPayloadTooLarge(body *ListMetaPagesPayloadTooLargeResponseBody) *lfxv2campaignserviceconnections.PayloadTooLargeError {
+	v := &lfxv2campaignserviceconnections.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewListMetaPagesUnauthorized builds a lfx-v2-campaign-service-connections
+// service list-meta-pages endpoint Unauthorized error.
+func NewListMetaPagesUnauthorized(body *ListMetaPagesUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignserviceconnections.UnauthorizedError {
+	v := &lfxv2campaignserviceconnections.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewGetMetaAccountSpendingLimitMetaAccountSpendingLimitOK builds a
 // "lfx-v2-campaign-service-connections" service
 // "get-meta-account-spending-limit" endpoint result from a HTTP "OK" response.
@@ -22022,6 +22203,28 @@ func ValidateListMetaCustomConversionsResponseBody(body *ListMetaCustomConversio
 	return
 }
 
+// ValidateListMetaPagesResponseBody runs the validations defined on
+// ListMetaPagesResponseBody
+func ValidateListMetaPagesResponseBody(body *ListMetaPagesResponseBody) (err error) {
+	if body.AccountID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("account_id", "body"))
+	}
+	if body.Pages == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("pages", "body"))
+	}
+	if body.PageCount == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("page_count", "body"))
+	}
+	for _, e := range body.Pages {
+		if e != nil {
+			if err2 := validateMetaPageResponseBody(e, "body.pages[*]"); err2 != nil {
+				err = goa.MergeErrors(err, err2)
+			}
+		}
+	}
+	return
+}
+
 // ValidateGetMetaAccountSpendingLimitResponseBody runs the validations defined
 // on GetMetaAccountSpendingLimitResponseBody
 func ValidateGetMetaAccountSpendingLimitResponseBody(body *GetMetaAccountSpendingLimitResponseBody) (err error) {
@@ -27720,6 +27923,78 @@ func ValidateListMetaCustomConversionsUnauthorizedResponseBody(body *ListMetaCus
 	return
 }
 
+// ValidateListMetaPagesBadRequestResponseBody runs the validations defined on
+// ListMetaPagesBadRequestResponseBody
+func ValidateListMetaPagesBadRequestResponseBody(body *ListMetaPagesBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPagesServiceUnavailableResponseBody runs the validations
+// defined on ListMetaPagesServiceUnavailableResponseBody
+func ValidateListMetaPagesServiceUnavailableResponseBody(body *ListMetaPagesServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPagesInternalServerErrorResponseBody runs the validations
+// defined on ListMetaPagesInternalServerErrorResponseBody
+func ValidateListMetaPagesInternalServerErrorResponseBody(body *ListMetaPagesInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPagesNotFoundResponseBody runs the validations defined on
+// ListMetaPagesNotFoundResponseBody
+func ValidateListMetaPagesNotFoundResponseBody(body *ListMetaPagesNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPagesPayloadTooLargeResponseBody runs the validations
+// defined on ListMetaPagesPayloadTooLargeResponseBody
+func ValidateListMetaPagesPayloadTooLargeResponseBody(body *ListMetaPagesPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateListMetaPagesUnauthorizedResponseBody runs the validations defined
+// on ListMetaPagesUnauthorizedResponseBody
+func ValidateListMetaPagesUnauthorizedResponseBody(body *ListMetaPagesUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateGetMetaAccountSpendingLimitBadRequestResponseBody runs the
 // validations defined on GetMetaAccountSpendingLimitBadRequestResponseBody
 func ValidateGetMetaAccountSpendingLimitBadRequestResponseBody(body *GetMetaAccountSpendingLimitBadRequestResponseBody) (err error) {
@@ -32172,6 +32447,35 @@ func validateMetaCustomConversionResponseBody(body *MetaCustomConversionResponse
 	}
 	if body.LastFiredTime != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat(path+".last_fired_time", *body.LastFiredTime, goa.FormatDateTime))
+	}
+	return
+}
+
+// ValidateMetaPageResponseBody runs the validations defined on meta-page
+func ValidateMetaPageResponseBody(body *MetaPageResponseBody) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", "body"))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", "body"))
+	}
+	if body.Connected == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("connected", "body"))
+	}
+	return
+}
+
+// validateMetaPageResponseBody checks meta-page and reports errors using the
+// path supplied by its caller
+func validateMetaPageResponseBody(body *MetaPageResponseBody, path string) (err error) {
+	if body.ID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("id", path))
+	}
+	if body.Name == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("name", path))
+	}
+	if body.Connected == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("connected", path))
 	}
 	return
 }

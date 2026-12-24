@@ -177,6 +177,43 @@ var MetaInstagramAccounts = Type("meta-instagram-accounts", func() {
 	})
 })
 
+// MetaPage is one Facebook Page the Meta ad account can advertise with. It never carries the Page's
+// access token.
+var MetaPage = Type("meta-page", func() {
+	Attribute("id", String, "The Facebook Page id", func() { Example("104000000000002") })
+	Attribute("name", String, "The Page's name. Not an identifier; empty when Meta sent none.", func() { Example("The Linux Foundation") })
+	Attribute("is_published", Boolean, "Whether the Page is published. Absent when Meta did not report it, which means unknown, not false.", func() { Example(true) })
+	Attribute("connected", Boolean, "True when this is the Page of the Meta connection this project uses (`page_id`)", func() { Example(true) })
+	Required("id", "name", "connected")
+})
+
+// MetaPages is the Page read.
+var MetaPages = Type("meta-pages", func() {
+	Attribute("account_id", String, "The Meta ad account the Pages were read for: the account a Meta create for this project uses", func() {
+		Example("act_193556282970417")
+	})
+	Attribute("page_id", String, "The Page of the Meta connection this project uses. Absent when the connection has none. When no row is `connected`, Meta did not list this Page for the ad account.", func() {
+		Example("104000000000002")
+	})
+	Attribute("pages", ArrayOf(MetaPage), "Every Page Meta lists for the ad account, sorted by name (ignoring case), then id", func() {
+		Example([]map[string]any{
+			{"id": "104000000000001", "name": "Cloud Native Computing Foundation", "is_published": true, "connected": false},
+			{"id": "104000000000002", "name": "The Linux Foundation", "is_published": true, "connected": true},
+		})
+	})
+	Attribute("page_count", Int, "How many Pages are in `pages`", func() { Example(2) })
+	Required("account_id", "pages", "page_count")
+	Example(map[string]any{
+		"account_id": "act_193556282970417",
+		"page_id":    "104000000000002",
+		"pages": []map[string]any{
+			{"id": "104000000000001", "name": "Cloud Native Computing Foundation", "is_published": true, "connected": false},
+			{"id": "104000000000002", "name": "The Linux Foundation", "is_published": true, "connected": true},
+		},
+		"page_count": 2,
+	})
+})
+
 // MetaPixel is one pixel (AdsPixel) of the Meta ad account.
 var MetaPixel = Type("meta-pixel", func() {
 	Attribute("id", String, "The pixel id, exactly what metaConfig.pixelId takes", func() { Example("1234567890123456") })
@@ -492,6 +529,39 @@ func metaAdsLookupMethods() {
 		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
 		HTTP(func() {
 			GET("/projects/{project_id}/meta-ads/custom-conversions")
+			Header("bearer_token:Authorization")
+			connectionAuthErrorResponses()
+			Response(StatusOK)
+			Response("NotFound", StatusNotFound)
+			Response("InternalServerError", StatusInternalServerError)
+			Response("ServiceUnavailable", StatusServiceUnavailable)
+		})
+	})
+
+	Method("list-meta-pages", func() {
+		Description("List the Facebook Pages the Meta ad account a Meta create for this project uses can advertise " +
+			"with, live from the ad account's promote_pages edge (id, name, is_published) (#1148). Credentials " +
+			"resolve as for a create. `connected` marks the Page of the connection this project uses, which " +
+			"`page_id` also returns, so a connected Page that Meta did not list is visible. An unpublished Page is " +
+			"listed with its state; Meta's reference does not say whether the edge includes unpublished Pages. The " +
+			"edge is taken from Meta's reference and is not verified against a live account. Sorted by name " +
+			"ignoring case, then id. The read walks at most 500 Pages; more fails it with 503 rather than " +
+			"truncating, and that 503 does not clear on retry. The Meta ad account is shared by every foundation, " +
+			"so the response lists EVERY foundation's Pages; like list-meta-custom-audiences it is gated on " +
+			"global_marketing_ops of {project_id}, not campaign_manager. Page access tokens are never requested or " +
+			"returned. A pure read: nothing is persisted.")
+		Payload(func() {
+			bearerToken()
+			projectIDAttr()
+			Required("project_id")
+		})
+		Result(MetaPages)
+		Error("NotFound", NotFoundError, "Resource not found")
+		authErrors()
+		Error("InternalServerError", InternalServerError, "Internal server error")
+		Error("ServiceUnavailable", ConnServiceUnavailableError, "Service unavailable")
+		HTTP(func() {
+			GET("/projects/{project_id}/meta-ads/pages")
 			Header("bearer_token:Authorization")
 			connectionAuthErrorResponses()
 			Response(StatusOK)

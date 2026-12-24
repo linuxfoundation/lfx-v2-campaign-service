@@ -73,6 +73,7 @@ type Endpoints struct {
 	ListMetaPixels                          goa.Endpoint
 	ListMetaInstagramAccounts               goa.Endpoint
 	ListMetaCustomConversions               goa.Endpoint
+	ListMetaPages                           goa.Endpoint
 	GetMetaAccountSpendingLimit             goa.Endpoint
 	ListRedditAdsCustomAudiences            goa.Endpoint
 	ListRedditAdsPixels                     goa.Endpoint
@@ -186,6 +187,7 @@ func NewEndpoints(s Service) *Endpoints {
 		ListMetaPixels:                          NewListMetaPixelsEndpoint(s, a.JWTAuth),
 		ListMetaInstagramAccounts:               NewListMetaInstagramAccountsEndpoint(s, a.JWTAuth),
 		ListMetaCustomConversions:               NewListMetaCustomConversionsEndpoint(s, a.JWTAuth),
+		ListMetaPages:                           NewListMetaPagesEndpoint(s, a.JWTAuth),
 		GetMetaAccountSpendingLimit:             NewGetMetaAccountSpendingLimitEndpoint(s, a.JWTAuth),
 		ListRedditAdsCustomAudiences:            NewListRedditAdsCustomAudiencesEndpoint(s, a.JWTAuth),
 		ListRedditAdsPixels:                     NewListRedditAdsPixelsEndpoint(s, a.JWTAuth),
@@ -297,6 +299,7 @@ func (e *Endpoints) Use(m func(goa.Endpoint) goa.Endpoint) {
 	e.ListMetaPixels = m(e.ListMetaPixels)
 	e.ListMetaInstagramAccounts = m(e.ListMetaInstagramAccounts)
 	e.ListMetaCustomConversions = m(e.ListMetaCustomConversions)
+	e.ListMetaPages = m(e.ListMetaPages)
 	e.GetMetaAccountSpendingLimit = m(e.GetMetaAccountSpendingLimit)
 	e.ListRedditAdsCustomAudiences = m(e.ListRedditAdsCustomAudiences)
 	e.ListRedditAdsPixels = m(e.ListRedditAdsPixels)
@@ -1683,6 +1686,29 @@ func NewListMetaCustomConversionsEndpoint(s Service, authJWTFn security.AuthJWTF
 			return nil, err
 		}
 		return s.ListMetaCustomConversions(ctx, p)
+	}
+}
+
+// NewListMetaPagesEndpoint returns an endpoint function that calls the method
+// "list-meta-pages" of service "lfx-v2-campaign-service-connections".
+func NewListMetaPagesEndpoint(s Service, authJWTFn security.AuthJWTFunc) goa.Endpoint {
+	return func(ctx context.Context, req any) (any, error) {
+		p := req.(*ListMetaPagesPayload)
+		var err error
+		sc := security.JWTScheme{
+			Name:           "jwt",
+			Scopes:         []string{},
+			RequiredScopes: []string{},
+		}
+		var token string
+		if p.BearerToken != nil {
+			token = string(*p.BearerToken)
+		}
+		ctx, err = authJWTFn(ctx, token, &sc)
+		if err != nil {
+			return nil, err
+		}
+		return s.ListMetaPages(ctx, p)
 	}
 }
 

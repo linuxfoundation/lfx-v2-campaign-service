@@ -294,6 +294,11 @@ func ListMetaCustomConversionsLfxV2CampaignServiceConnectionsPath(projectID stri
 	return fmt.Sprintf("/projects/%v/meta-ads/custom-conversions", projectID)
 }
 
+// ListMetaPagesLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service list-meta-pages HTTP endpoint.
+func ListMetaPagesLfxV2CampaignServiceConnectionsPath(projectID string) string {
+	return fmt.Sprintf("/projects/%v/meta-ads/pages", projectID)
+}
+
 // GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath returns the URL path to the lfx-v2-campaign-service-connections service get-meta-account-spending-limit HTTP endpoint.
 func GetMetaAccountSpendingLimitLfxV2CampaignServiceConnectionsPath(projectID string) string {
 	return fmt.Sprintf("/projects/%v/meta-ads/spending-limit", projectID)
