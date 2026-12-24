@@ -244,6 +244,22 @@ func TestMeta_AddMetaAd_LeadFormCampaign(t *testing.T) {
 	}
 }
 
+// With META_LEAD_FORM_MEDIA_ENABLED on, a video added to a lead form campaign carries its form (#1166).
+func TestMeta_AddMetaAd_VideoOnALeadFormCampaign(t *testing.T) {
+	metaAddFlags(t)
+	t.Setenv(constants.EnvMetaLeadFormMediaEnabled, "true")
+	api := &metaAddAPI{answers: map[string]metaAddAnswer{"GET /555": leadsCampaign}}
+	got, err := runMetaAdd(t, api, leadFormRow(), metaAddBrief(), metaAdd(func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }),
+		&model.CreativeAsset{ID: metaVideoAssetID, Bytes: []byte("MP4"), MimeType: model.MimeTypeMP4})
+	if err != nil || got.VideoID != "9100" {
+		t.Fatalf("AddMetaAd = %+v, %v", got, err)
+	}
+	raw, _ := json.Marshal(api.body("POST /act_777/adcreatives"))
+	if !strings.Contains(string(raw), `"value":{"lead_gen_form_id":"4242","link":"http://fb.me/"}`) || !strings.Contains(string(raw), `"video_id":"9100"`) {
+		t.Errorf("creative = %s", raw)
+	}
+}
+
 // A website leads campaign is OUTCOME_LEADS to Meta, and a new ad for it links to the event page.
 func TestMeta_AddMetaAd_WebsiteLeadsCampaign(t *testing.T) {
 	metaAddFlags(t)
@@ -354,7 +370,7 @@ func TestMeta_AddMetaAd_RefusalsWriteNothing(t *testing.T) {
 		}, is: domain.ErrMetaAdAddInvalid, want: "HTTPS"},
 		"video flag off":     {add: func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }, env: constants.EnvMetaVideoEnabled, is: domain.ErrMetaAdAddInvalid, want: "video_asset_id is disabled"},
 		"thumbnail flag off": {add: func(a *model.MetaAdAdd) { a.VideoAssetID, a.ImageAssetID = metaVideoAssetID, metaVideoAssetID }, env: constants.EnvMetaVideoThumbnailEnabled, is: domain.ErrMetaAdAddInvalid, want: "image_asset_id with video_asset_id is disabled"},
-		"video on lead form": {lead: true, add: func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }, is: domain.ErrMetaAdAddInvalid, want: "lead form campaign"},
+		"video on lead form": {lead: true, add: func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }, is: domain.ErrMetaAdAddInvalid, want: `video_asset_id on a lead form campaign is disabled on this deployment (META_LEAD_FORM_MEDIA_ENABLED is not "true")`},
 		"missing asset":      {add: func(a *model.MetaAdAdd) { a.ImageAssetID = metaVideoAssetID }, is: domain.ErrMetaAdAddInvalid, want: "the new ad references creative asset"},
 		"image on thruplay":  {row: result(metaAddGoalResult("THRUPLAY", "9100")), is: domain.ErrMetaAdAddInvalid, want: "its ads must be videos"},
 		"video beside images on ad recall": {row: result(metaAddGoalResult("AD_RECALL_LIFT", "")),

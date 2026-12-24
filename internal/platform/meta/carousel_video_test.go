@@ -310,7 +310,7 @@ func TestCreateCampaign_CarouselVideoRefusalsSendNothing(t *testing.T) {
 		{"unresolved video", noBytes, "", "metaConfig.variants[1].videoAssetId: the video asset was not resolved"},
 		{"unresolved thumbnail", noThumb, "", "metaConfig.variants[1].videoAssetId: its thumbnail asset (imageAssetId) was not resolved"},
 		{"not an mp4", notMP4, "", "only video/mp4 videos are supported"},
-		{"lead form", videoCard("A"), "1234567890", "a carousel cannot be combined with leadFormId"},
+		{"lead form", videoCard("A"), "1234567890", "metaConfig.variants[0].videoAssetId: a carousel with leadFormId takes only image cards"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			s := &carouselVideoServer{}

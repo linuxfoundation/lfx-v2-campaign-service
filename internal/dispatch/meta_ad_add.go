@@ -116,7 +116,7 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	// with its media and its real number, before its first request.
 	copyOnly := variant
 	copyOnly.ImageAssetID, copyOnly.VideoAssetID = "", ""
-	if err := meta.ValidateAdAddVariant(copyOnly, 1, settings.EventName, settings.LeadFormID); err != nil {
+	if err := meta.ValidateAdAddVariant(copyOnly, 1, settings.EventName); err != nil {
 		return nil, metaAdAddErr(err)
 	}
 	resolvedVariants, release, err := d.resolveVariantAssets(ctx, brief, []meta.AdVariant{variant})
@@ -374,9 +374,10 @@ var (
 		domain.ErrCreateConfigInvalid.Error()+": ", "", "meta lead form: ", "", "; nothing was created", "",
 		"metaConfig.variants[].imageAssetId on a video variant", "image_asset_id with video_asset_id",
 		"variants[].imageAssetId on a video variant", "image_asset_id with video_asset_id",
+		"metaConfig.variants[].videoAssetId with leadFormId", "video_asset_id on a lead form campaign",
+		"variants[].videoAssetId with leadFormId", "video_asset_id on a lead form campaign",
 		"metaConfig.variants[].videoAssetId", "video_asset_id", "variants[].videoAssetId", "video_asset_id",
 		"metaConfig.variants[0].videoAssetId", "video_asset_id", "metaConfig.variants[0].imageAssetId", "image_asset_id",
-		"a video variant cannot be combined with leadFormId", "a video ad cannot be added to a lead form campaign",
 		"a video variant", "a video ad", "imageAssetId", "image_asset_id", "videoAssetId", "video_asset_id",
 		"meta variants reference", "the new ad references", "; split the campaign or reuse fewer assets", "",
 	)

@@ -3205,7 +3205,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	plans := newAdSetPlans(in)
 	carousel := format == FormatCarousel
 	if carousel {
-		if err := CheckCarouselLeadForm(in.LeadFormID); err != nil {
+		if err := CheckCarouselLeadForm(in.LeadFormID, in.Variants); err != nil {
 			return nil, err
 		}
 		if err := ValidateCarousel(in.Variants); err != nil {
@@ -3237,7 +3237,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	// rejected at (non-fatal) creative creation — after the paid campaign/ad-set
 	// already exist — leaving an orphaned campaign with no ads. Fail fast instead.
 	for i, v := range validVariants {
-		if err := checkVariantLimits(i, v, in.EventName, in.LeadFormID); err != nil {
+		if err := checkVariantLimits(i, v, in.EventName); err != nil {
 			return nil, err
 		}
 	}
@@ -4199,6 +4199,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		if ev, _ := promotedObject["custom_event_type"].(string); adSetCreated {
 			r.ConversionEvent = ev
 			r.CustomConversionID = in.CustomConversionID
+			r.LeadFormID = in.LeadFormID
 		}
 		return r, nil
 	}
@@ -4209,6 +4210,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if perr != nil {
 		return partialResult(), fmt.Errorf("meta campaign aborted while preparing videos (campaign %s created, PAUSED): %w", campaignID, perr)
 	}
+	adMayExist := false // an ad or creative request had an unclear outcome
 	for i, variant := range validVariants {
 		utmURL := buildUTMURL(in, i)
 
@@ -4237,6 +4239,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 				return partialResult(), fmt.Errorf("meta campaign aborted while creating ad %d (campaign %s created, PAUSED): %w", i+1, campaignID, ctx.Err())
 			}
 			steps = append(steps, variantFailureStep(i, variant, video, creativeID, verr))
+			// A failed image upload sent no creative or ad request, whatever its own outcome.
+			var upErr *uploadStageError
+			if !errors.As(verr, &upErr) && createOutcomeAmbiguous(verr) {
+				adMayExist = true
+			}
 			continue
 		}
 		adCount++
@@ -4249,7 +4256,12 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 
 	if adCount == 0 && len(in.Variants) > 0 {
-		steps = append(steps, "No ads could be created — create them manually in Meta Ads Manager")
+		// Creating them by hand could duplicate an ad that does exist.
+		if adMayExist {
+			steps = append(steps, noAdConfirmedStep)
+		} else {
+			steps = append(steps, "No ads could be created — create them manually in Meta Ads Manager")
+		}
 	}
 
 	// Success: partialResult() now carries the fully-created campaign, ad set, and
@@ -4907,9 +4919,8 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 		creativeBody["object_story_spec"] = videoStorySpec(c.account.PageID, utmURL, variant, video.videoID, video.thumbnail, imageHash, in.CallToAction)
 	}
 	// An instant-form lead ad's button opens the form (#550, gap 8): Meta's Lead Ads guide puts
-	// lead_gen_form_id in link_data.call_to_action.value in place of the click link. A video
-	// variant never reaches here with a form: CreateCampaign's up-front variant loop refuses the
-	// pair (the variantHasVideo / LeadFormID check beside ValidateVideoVariant).
+	// lead_gen_form_id in the call to action's value in place of the click link, for an image and
+	// for a video (#1166).
 	if in.LeadFormID != "" {
 		withLeadForm(creativeBody["object_story_spec"].(map[string]any), in.LeadFormID)
 	}
@@ -4988,7 +4999,7 @@ func checkVariantText(i int, v AdVariant, needsText bool) error {
 
 // checkVariantLimits is the rest of the pre-spend check of variant i (0-based), shared by the create
 // and by AddAd: Meta's copy and creative-name limits, and what its image or video may be.
-func checkVariantLimits(i int, v AdVariant, eventName, leadFormID string) error {
+func checkVariantLimits(i int, v AdVariant, eventName string) error {
 	if n := utf8.RuneCountInString(v.PrimaryText); n > maxPrimaryTextChars {
 		return domain.PreflightRefusalf("variant %d primary text is %d characters; Meta allows at most %d", i+1, n, maxPrimaryTextChars)
 	}
@@ -5014,13 +5025,7 @@ func checkVariantLimits(i int, v AdVariant, eventName, leadFormID string) error 
 		return domain.WrapPreflightRefusal(fmt.Errorf("variant %d: %w", i+1, err))
 	}
 	// A video variant (#550 gap 9): no imageUrl alongside, a resolved thumbnail and MP4 bytes.
-	if err := ValidateVideoVariant(i, v); err != nil {
-		return err
-	}
-	if variantHasVideo(v) && strings.TrimSpace(leadFormID) != "" {
-		return videoVariantInvalid(i, "a video variant cannot be combined with leadFormId; video lead ads are not supported")
-	}
-	return nil
+	return ValidateVideoVariant(i, v)
 }
 
 func objectiveKeys() []string {

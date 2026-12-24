@@ -19,8 +19,8 @@ tags:
 `META_VIDEO_ENABLED` (exactly `"true"`; default off). `checkMetaVideoVariants` runs in
 `PreflightCreate` (synchronous 400) and again in `Dispatch` (not-created refusal): the gate, a uuid
 id, no `imageUrl` on a video variant, an `imageAssetId` on one only while
-`META_VIDEO_THUMBNAIL_ENABLED` is exactly `"true"` (default off, #1031), and no video variant on a `leadFormId` create
-(the form is attached to `link_data` only, and the `video_data` lead-ad shape is unverified). `resolveVariantAssets` resolves the video
+`META_VIDEO_THUMBNAIL_ENABLED` is exactly `"true"` (default off, #1031), and a video variant on a `leadFormId` create only while
+`META_LEAD_FORM_MEDIA_ENABLED` is exactly `"true"` (default off, #1166). `resolveVariantAssets` resolves the video
 slot like the image slot (brief scope, dedupe, `AssetReserver`) and `checkMetaSlotMime` refuses a
 non-MP4 in the video slot and an MP4 in the image slot. The client re-checks with
 `meta.ValidateVideoVariant` (no `imageUrl`, resolved bytes for the video and its thumbnail, `video/mp4`). Every refusal wraps
@@ -57,6 +57,12 @@ other's time, and a failed or slow upload fails only that variant.
 Each variant's creative carries `object_story_spec.video_data` {`video_id`, `image_url` or `image_hash`,
 `message`, `title`, `link_description`, `call_to_action` {`type`, `value.link` = the UTM URL}}.
 
+With an Instant Form (#1166) the button's value is `{"link": "http://fb.me/", "lead_gen_form_id": …}`
+(`withLeadForm`), the shape in "With a Video" of Meta's
+[Lead Ads guide](https://developers.facebook.com/docs/marketing-api/guides/lead-ads/create) (read 2026-12-24).
+`video_data` has no other link, so such an ad carries neither the registration URL nor its UTM parameters. A
+custom thumbnail, several ad sets and an ad added to a live lead form campaign work as for any video.
+
 ## Failure and retry safety
 
 A video that fails to upload, ends `error`, is still processing when the wait ends, or has no
@@ -81,4 +87,5 @@ the text when that URL carries a signature).
 - The non-resumable `source` upload of a 30 MiB file inside the 30 s per-request timeout.
 - The thumbnails edge shape (`uri`, `is_preferred`) and that `video_data.image_url` accepts it.
 - `video_data.image_hash` with a stored image (#1031), behind its own flag.
+- the Instant Form on `video_data.call_to_action` (#1166), behind its own flag.
 - `video_data.link_description` and the call to action on every objective.

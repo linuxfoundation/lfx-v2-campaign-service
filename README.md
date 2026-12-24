@@ -1135,6 +1135,15 @@ openssl rand -base64 32
   before any job exists. It also gates the `GET /projects/{p}/meta-ads/lead-forms`
   picker read (a `global_marketing_ops` read; 400 while off). The chart sets
   it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_LEAD_FORM_MEDIA_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to Meta video and carousel ads with an Instant Form (#1166): a
+  `videoAssetId`, or `metaConfig.format: "carousel"` with image cards, beside
+  `metaConfig.leadFormId`. Needs `META_LEAD_FORMS_ENABLED`, and
+  `META_VIDEO_ENABLED` or `META_CAROUSEL_ENABLED`, too. It also lets a video be
+  added to a live lead form campaign. Only the exact value `true` enables it;
+  anything else fails closed, and such a create is refused with a 400 before
+  any job exists. The chart sets it to `"false"`; enable it per-environment in
+  the ArgoCD overlay.
 - `META_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to the Meta Instant Form create
   `POST /projects/{project_id}/meta-ads/lead-form-creations` (#1149; Meta

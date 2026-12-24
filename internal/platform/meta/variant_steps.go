@@ -8,6 +8,9 @@ import (
 	"fmt"
 )
 
+// noAdConfirmedStep ends the Steps of a create without a confirmed ad when one may still exist.
+const noAdConfirmedStep = "No ad is confirmed — check Meta Ads Manager for ads that may exist before creating any there"
+
 // The Steps lines of a variant that got no ad. i is the variant's 0-based position.
 
 // videoFailureStep is the line for a variant whose video was not uploaded or not ready.

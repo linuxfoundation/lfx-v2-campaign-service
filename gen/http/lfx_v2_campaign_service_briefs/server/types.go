@@ -250,7 +250,8 @@ type AddMetaAdRequestBody struct {
 	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
 	// link ad, as at create.
 	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
-	// Optional MP4 stored for THIS brief. Not on a lead form campaign.
+	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
+	// META_LEAD_FORM_MEDIA_ENABLED.
 	VideoAssetID *string `form:"video_asset_id,omitempty" json:"video_asset_id,omitempty" xml:"video_asset_id,omitempty"`
 	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
 	Activate *bool `form:"activate,omitempty" json:"activate,omitempty" xml:"activate,omitempty"`

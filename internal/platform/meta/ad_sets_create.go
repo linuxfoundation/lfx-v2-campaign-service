@@ -350,7 +350,7 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 		}
 	}
 	if r.AdCount == 0 {
-		r.Steps = append(r.Steps, "No ad is confirmed — check Meta Ads Manager for ads that may exist before creating any there")
+		r.Steps = append(r.Steps, noAdConfirmedStep)
 	}
 	return nil
 }

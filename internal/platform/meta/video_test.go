@@ -340,27 +340,6 @@ func TestCreateCampaign_VideoThumbnailFromAStoredImage(t *testing.T) {
 	}
 }
 
-// TestCreateCampaign_VideoVariantWithLeadFormIsRefused: a lead form is attached only to
-// link_data's call to action, so a video variant on a lead-form create would run without its form.
-// It is a config-invalid refusal with no request sent.
-func TestCreateCampaign_VideoVariantWithLeadFormIsRefused(t *testing.T) {
-	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		t.Errorf("no request may be sent, got %s %s", r.Method, r.URL.String())
-	}))
-	defer srv.Close()
-	in := metaFieldInput()
-	in.Objective = "leads"
-	in.LeadFormID = "1234567890"
-	in.Variants = []AdVariant{videoVariant("K")}
-	var sleeps int32
-	res, err := videoClient(srv.URL, &sleeps).CreateCampaign(context.Background(), in)
-	var refusal *domain.PreflightRefusal
-	if res != nil || !errors.As(err, &refusal) || !errors.Is(err, domain.ErrCreateConfigInvalid) ||
-		!strings.Contains(err.Error(), "cannot be combined with leadFormId") {
-		t.Fatalf("CreateCampaign = %+v, %v; want a config-invalid refusal naming leadFormId", res, err)
-	}
-}
-
 // TestCreateCampaign_VideoWaitLeavesTimeForTheOtherAds: the readiness wait is clamped to the
 // caller's deadline less videoDeadlineReserve, so a video still processing fails only its own
 // variant and the image variant's ad is still created, rather than the deadline cutting the whole

@@ -337,23 +337,25 @@ type Service interface {
 	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
 	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
 	// before anything is created (another Page's or an inactive form fails the job
-	// with nothing created). So is a metaConfig.format boost (#1136: one ad
-	// promoting boostPost, an existing post of the connection's Page as <page
-	// id>_<post id>) without a valid boostPost, with variants, leadFormId,
-	// callToAction, conversionEvent, customConversionId, pixelId, manual bidding
-	// or advantageCreative true, or on an objective other than awareness,
-	// engagement and traffic; a boostPost with another format; or either while
-	// META_BOOST_POST_ENABLED is not "true". The post is read before anything is
-	// created: one the connected Page did not publish, that is not public or not
-	// promotable, or that cannot be read fails the job with nothing created. So is
-	// a metaConfig.dynamicCreative (#1154: ONE ad from which Meta picks the
-	// combination, in place of variants: images, 1 to 10 of {imageAssetId} or
-	// {imageUrl}; primaryTexts, 1 to 5 of at most 1024 characters; headlines, 1 to
-	// 5, and descriptions, up to 5, of at most 255) that breaks those limits, has
-	// a blank or repeated value or a value of the wrong type, is sent with
-	// variants, a format other than single, boostPost, leadFormId,
-	// advantageCreative true or an optimizationGoal, on anything but conversions
-	// or leads with a conversionEvent or customConversionId, or while
+	// with nothing created). A video variant or a carousel beside it (#1166) is a
+	// 400 while META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it
+	// takes only image cards, without a linkUrl. So is a metaConfig.format boost
+	// (#1136: one ad promoting boostPost, an existing post of the connection's
+	// Page as <page id>_<post id>) without a valid boostPost, with variants,
+	// leadFormId, callToAction, conversionEvent, customConversionId, pixelId,
+	// manual bidding or advantageCreative true, or on an objective other than
+	// awareness, engagement and traffic; a boostPost with another format; or
+	// either while META_BOOST_POST_ENABLED is not "true". The post is read before
+	// anything is created: one the connected Page did not publish, that is not
+	// public or not promotable, or that cannot be read fails the job with nothing
+	// created. So is a metaConfig.dynamicCreative (#1154: ONE ad from which Meta
+	// picks the combination, in place of variants: images, 1 to 10 of
+	// {imageAssetId} or {imageUrl}; primaryTexts, 1 to 5 of at most 1024
+	// characters; headlines, 1 to 5, and descriptions, up to 5, of at most 255)
+	// that breaks those limits, has a blank or repeated value or a value of the
+	// wrong type, is sent with variants, a format other than single, boostPost,
+	// leadFormId, advantageCreative true or an optimizationGoal, on anything but
+	// conversions or leads with a conversionEvent or customConversionId, or while
 	// META_DYNAMIC_CREATIVE_ENABLED is not "true". REDDIT SHARED-ACCOUNT INPUTS
 	// (#549): a redditConfig that sets customAudienceIds or
 	// excludedCustomAudienceIds (any non-empty list) on a create that selects
@@ -1562,27 +1564,28 @@ type Service interface {
 	// missing, 412 when stale) and the campaign's write lock is held for the call.
 	// EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy
 	// over the create's limits, a stored asset that is missing or of the wrong
-	// kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a
-	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a
-	// video on a campaign created to optimize for THRUPLAY, an image beside videos
-	// or a video beside images on one created to optimize for AD_RECALL_LIFT, a
-	// brief that is not approved, or has no event name or usable registration URL.
-	// 409: a brief whose approval was withdrawn during the call, an ADOPTED,
-	// carousel, boost or dynamic creative campaign, one made with several ad sets
-	// (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not
-	// create for the campaign, one whose recorded configuration cannot be used (or
-	// needs a feature this deployment has off), a campaign or ad set Meta reports
-	// DELETED or ARCHIVED, under another ad account than the connection's, or with
-	// another objective than recorded, and an Instant Form that is not ACTIVE or
-	// not the connection's Page's. The new ad is created PAUSED. `activate` true
-	// then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE
-	// PAUSE: a later toggle-campaign-status ACTIVE activates it with the
-	// campaign's other ads, unless it is paused through toggle-meta-ad-status.
-	// REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the
-	// new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400
-	// otherwise) and is READ before anything is created (409 when Meta reports it
-	// under another ad set, campaign or account, or DELETED or ARCHIVED). After
-	// the new ad is confirmed ACTIVE, the old one is paused exactly as
+	// kind, a video while META_VIDEO_ENABLED is off, or on a lead form campaign
+	// while META_LEAD_FORM_MEDIA_ENABLED is off, a video thumbnail while
+	// META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign
+	// created to optimize for THRUPLAY, an image beside videos or a video beside
+	// images on one created to optimize for AD_RECALL_LIFT, a brief that is not
+	// approved, or has no event name or usable registration URL. 409: a brief
+	// whose approval was withdrawn during the call, an ADOPTED, carousel, boost or
+	// dynamic creative campaign, one made with several ad sets (metaConfig.adSets)
+	// without `ad_set_id`, an `ad_set_id` this service did not create for the
+	// campaign, one whose recorded configuration cannot be used (or needs a
+	// feature this deployment has off), a campaign or ad set Meta reports DELETED
+	// or ARCHIVED, under another ad account than the connection's, or with another
+	// objective than recorded, and an Instant Form that is not ACTIVE or not the
+	// connection's Page's. The new ad is created PAUSED. `activate` true then
+	// sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a
+	// later toggle-campaign-status ACTIVE activates it with the campaign's other
+	// ads, unless it is paused through toggle-meta-ad-status. REPLACE:
+	// `replaces_ad_id` names an ad of the same ad set to pause once the new one is
+	// ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise)
+	// and is READ before anything is created (409 when Meta reports it under
+	// another ad set, campaign or account, or DELETED or ARCHIVED). After the new
+	// ad is confirmed ACTIVE, the old one is paused exactly as
 	// toggle-meta-ad-status pauses it, which records the deliberate pause on the
 	// row; a failure of that pause is answered with toggle-meta-ad-status's status
 	// code (409 for a stale row) and a message that says the new ad WAS added and
@@ -2863,7 +2866,8 @@ type AddMetaAdPayload struct {
 	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
 	// link ad, as at create.
 	ImageAssetID *string
-	// Optional MP4 stored for THIS brief. Not on a lead form campaign.
+	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
+	// META_LEAD_FORM_MEDIA_ENABLED.
 	VideoAssetID *string
 	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
 	Activate bool

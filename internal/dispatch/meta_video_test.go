@@ -54,7 +54,7 @@ func TestMeta_PreflightCreate_VideoVariants(t *testing.T) {
 			{name: "image asset alongside", config: `{"metaConfig":{"variants":[{"videoAssetId":"` + metaVideoAssetID + `","imageAssetId":"` + metaVideoAssetID + `"}]}}`,
 				want: "metaConfig.variants[].imageAssetId on a video variant is disabled on this deployment (META_VIDEO_THUMBNAIL_ENABLED is not \"true\")"},
 			{name: "lead form alongside", config: `{"metaConfig":{"objective":"leads","leadFormId":"1234567890","variants":[{"videoAssetId":"` + metaVideoAssetID + `"}]}}`,
-				want: "a video variant cannot be combined with leadFormId"},
+				want: "metaConfig.variants[].videoAssetId with leadFormId is disabled on this deployment (META_LEAD_FORM_MEDIA_ENABLED is not \"true\")"},
 		})
 	})
 	t.Run("thumbnail flag on", func(t *testing.T) {

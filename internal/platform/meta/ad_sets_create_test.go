@@ -57,6 +57,8 @@ func newAdSetsServer(t *testing.T, fail map[string]string) *adSetsServer {
 				_, _ = io.WriteString(w, `{"id":"`+id+`","status":{"video_status":"ready"}}`)
 			case id == "act_777":
 				_, _ = io.WriteString(w, `{"name":"LF Core","account_status":1,"currency":"USD"}`)
+			case id == "5550001":
+				_, _ = io.WriteString(w, activeFormOfThePage)
 			case id == "999":
 				_, _ = io.WriteString(w, `{"id":"999","account_id":"888","subtype":"CUSTOM"}`) // another account's
 			default:
@@ -67,7 +69,7 @@ func newAdSetsServer(t *testing.T, fail map[string]string) *adSetsServer {
 		edge := r.URL.Path[strings.LastIndex(r.URL.Path, "/")+1:]
 		s.log = append(s.log, "POST "+edge)
 		var sent map[string]any
-		if edge != "advideos" { // a multipart upload
+		if edge != "advideos" && edge != "adimages" { // a multipart upload
 			sent = decodeBody(t, r)
 		}
 		s.posts[edge] = append(s.posts[edge], sent)

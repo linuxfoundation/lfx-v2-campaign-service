@@ -1429,6 +1429,9 @@ it is not a numeric string of at most 20 digits; with it `CreateCampaign` swaps 
 `leadFormObjectiveParams` (OUTCOME_LEADS, LEAD_GENERATION, a `page_id` promoted object), adds
 `destination_type: ON_AD` to the ad set, and `withLeadForm` replaces every creative's
 `call_to_action.value` with `{"lead_gen_form_id": …}` (the link stays the UTM registration URL).
+On a video the value also holds the link `http://fb.me/`, and `withCarouselLeadForm` puts the form on a
+carousel's button and on every card's (#1166); `CheckCarouselLeadForm` refuses a video card or a card's own
+link beside a form. The dispatcher gates both behind `META_LEAD_FORM_MEDIA_ENABLED`.
 `CheckLeadFormCallToAction` limits the button to LEARN_MORE, SIGN_UP, APPLY_NOW, SUBSCRIBE and
 DOWNLOAD. The effective goal is LEAD_GENERATION, so the existing bid check refuses a manual
 link-click cap after the account read, and `metaBidPlan` refuses it synchronously. After the
@@ -1502,7 +1505,9 @@ once to `/act_<id>/advideos` (`uploadVideo`: one attempt, multipart `source` fra
 `videoStorySpec` (`video_data`) instead of `objectStorySpec`. A variant's own `imageAssetId` (#1031) is
 its thumbnail: `prepareVideos` uploads it to `/adimages` beside the thumbnail reads, the creative sends `video_data.image_hash`, and the
 thumbnail read is skipped for a video whose variants all bring one. Per-variant video failures are
-non-fatal Steps lines; a cancelled caller returns the partial. `CampaignResult.VideoIDs` and
+non-fatal Steps lines; a cancelled caller returns the partial. When no ad was created, the last Steps line
+says to create them by hand only if every failure was definite; if a creative or ad request had an unclear
+outcome it is `noAdConfirmedStep`, which says to check Ads Manager first (#1166). `CampaignResult.VideoIDs` and
 `AdResult.VideoID` record the minted ids. See [Meta Video Ads](../architecture/meta-video-ads.md).
 
 ## Carousel ads (`carousel.go`, #550 gap 10)

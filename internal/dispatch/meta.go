@@ -376,8 +376,8 @@ func checkMetaAdSchedule(lifetimeBudget bool, s *meta.AdSchedule) error {
 // checkMetaVideoVariants refuses a variant's videoAssetId the create cannot send (#550 gap 9): any
 // while META_VIDEO_ENABLED is not exactly "true" (read per call), one that is not a uuid, one
 // alongside an imageUrl, one alongside an imageAssetId (the video's thumbnail, #1031) that is not a
-// uuid or is sent while META_VIDEO_THUMBNAIL_ENABLED is not exactly "true", and one on a lead form create (leadFormId): the form is attached to link_data only, and the
-// video_data lead-ad shape is not verified.
+// uuid or is sent while META_VIDEO_THUMBNAIL_ENABLED is not exactly "true", and one on a
+// lead form create (leadFormId) while META_LEAD_FORM_MEDIA_ENABLED is not exactly "true" (#1166).
 // Every refusal wraps domain.ErrCreateConfigInvalid and is a PreflightRefusal, so PreflightCreate
 // answers 400 and Dispatch fails the job before any Meta request. The client re-checks the imageUrl
 // exclusion, the resolved thumbnail and the resolved MP4 (meta.ValidateVideoVariant).
@@ -405,8 +405,8 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 				return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].imageAssetId: %s is not a valid asset id", domain.ErrCreateConfigInvalid, i, domain.CallerValue(thumb)))
 			}
 		}
-		if strings.TrimSpace(cfg.LeadFormID) != "" {
-			return domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.variants[%d].videoAssetId: a video variant cannot be combined with leadFormId; video lead ads are not supported", domain.ErrCreateConfigInvalid, i))
+		if strings.TrimSpace(cfg.LeadFormID) != "" && os.Getenv(constants.EnvMetaLeadFormMediaEnabled) != "true" {
+			return metaCreativeOptionDisabled("variants[].videoAssetId with leadFormId", constants.EnvMetaLeadFormMediaEnabled)
 		}
 	}
 	return nil
@@ -414,7 +414,8 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 
 // checkMetaFormat refuses a metaConfig.format the create cannot build (#550 gap 10): any value but
 // blank or single while META_CAROUSEL_ENABLED is not exactly "true" (read per call), a value other
-// than single or carousel, a carousel on a leadFormId create (meta.CheckCarouselLeadForm), and a carousel whose
+// than single or carousel, a carousel on a leadFormId create while META_LEAD_FORM_MEDIA_ENABLED is not
+// exactly "true" (#1166) or with a card meta.CheckCarouselLeadForm refuses, and a carousel whose
 // variants are not 2-10 cards with one message (meta.ValidateCarousel), or include a video while
 // META_CAROUSEL_VIDEO_ENABLED is not exactly "true" (#1144; the video's own gates and rules are
 // checkMetaVideoVariants'), after a linkUrl checkMetaCardLinks refuses. A boost is checkMetaBoost's. A blank format is single. The client re-checks all but the gate.
@@ -435,7 +436,10 @@ func checkMetaFormat(cfg metaConfig) error {
 	if err != nil || format != meta.FormatCarousel {
 		return err
 	}
-	if err := meta.CheckCarouselLeadForm(cfg.LeadFormID); err != nil {
+	if strings.TrimSpace(cfg.LeadFormID) != "" && os.Getenv(constants.EnvMetaLeadFormMediaEnabled) != "true" {
+		return metaCreativeOptionDisabled("leadFormId in a carousel", constants.EnvMetaLeadFormMediaEnabled)
+	}
+	if err := meta.CheckCarouselLeadForm(cfg.LeadFormID, cfg.Variants); err != nil {
 		return err
 	}
 	if os.Getenv(constants.EnvMetaCarouselVideoEnabled) != "true" &&

@@ -165,10 +165,10 @@ func NormalizeAdAddCampaign(in CampaignInput) (CampaignInput, error) {
 
 // ValidateAdAddVariant applies the create's per-variant rules to the new ad (number is 1-based). A
 // refusal is ErrAdAddInvalid.
-func ValidateAdAddVariant(v AdVariant, number int, eventName, leadFormID string) error {
+func ValidateAdAddVariant(v AdVariant, number int, eventName string) error {
 	err := checkVariantText(number-1, v, true)
 	if err == nil {
-		err = checkVariantLimits(number-1, v, eventName, leadFormID)
+		err = checkVariantLimits(number-1, v, eventName)
 	}
 	if err != nil {
 		return errors.Join(ErrAdAddInvalid, err)
@@ -228,7 +228,7 @@ func (c *Client) AddAd(ctx context.Context, in AdAddInput) (*AdAddResult, error)
 		return nil, err
 	}
 	i, v := in.VariantNumber-1, in.Variant
-	if err := ValidateAdAddVariant(v, in.VariantNumber, campaign.EventName, campaign.LeadFormID); err != nil {
+	if err := ValidateAdAddVariant(v, in.VariantNumber, campaign.EventName); err != nil {
 		return nil, err
 	}
 
