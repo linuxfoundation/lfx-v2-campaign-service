@@ -247,9 +247,12 @@ func TestMeta_AddMetaAd_RefusesADynamicCreative(t *testing.T) {
 // TestMeta_EstimateAudienceOfADynamicCreative: the estimate reads the ad set's audience, which the option
 // does not change, whatever the flag is.
 func TestMeta_EstimateAudienceOfADynamicCreative(t *testing.T) {
+	var mu sync.Mutex
 	var urls []string
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
 		urls = append(urls, r.Method+" "+r.URL.String())
+		mu.Unlock()
 		w.Header().Set("Content-Type", "application/json")
 		_, _ = io.WriteString(w, `{"data":[{"estimate_ready":true,"estimate_mau_lower_bound":1200,"estimate_mau_upper_bound":1400}]}`)
 	}))
@@ -261,6 +264,8 @@ func TestMeta_EstimateAudienceOfADynamicCreative(t *testing.T) {
 			t.Fatalf("EstimateMetaAudience = %+v, %v", res, err)
 		}
 	}
+	mu.Lock()
+	defer mu.Unlock()
 	if len(urls) != 2 || urls[0] != urls[1] {
 		t.Errorf("requests = %v, want the same one twice", urls)
 	}

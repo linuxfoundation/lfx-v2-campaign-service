@@ -21,6 +21,8 @@ import (
 const (
 	dynamicAssetA = "11111111-1111-4111-8111-11111111111a"
 	dynamicAssetB = "22222222-2222-4222-8222-222222222222"
+
+	signedImageURL = "https://cdn.example.org/a.png?sig=s3cret"
 )
 
 func dynamicInput() CampaignInput {
@@ -40,7 +42,7 @@ func dynamicInput() CampaignInput {
 }
 
 // dynamicServer answers a create and records every write in order, with its body. fail maps an edge to
-// the status it answers with.
+// the status it answers with, in a message that repeats a signed image URL.
 func dynamicServer(t *testing.T, fail map[string]int) (srv *httptest.Server, writes func() (edges []string, bodies map[string]string)) {
 	t.Helper()
 	var mu sync.Mutex
@@ -59,7 +61,7 @@ func dynamicServer(t *testing.T, fail map[string]int) (srv *httptest.Server, wri
 		bodies[edge] = string(raw)
 		if status := fail[edge]; status != 0 {
 			w.WriteHeader(status)
-			_, _ = io.WriteString(w, `{"error":{"message":"refused","code":100}}`)
+			_, _ = io.WriteString(w, `{"error":{"message":"refused `+signedImageURL+`","code":100}}`)
 			return
 		}
 		if edge == "adimages" {
@@ -329,9 +331,28 @@ func TestCreateCampaign_DynamicCreativeCancelled(t *testing.T) {
 	}
 }
 
+// The stored steps never repeat a signed image URL that Meta's error names, whichever write failed.
+func TestCreateCampaign_DynamicCreativeStepsHideASignedURL(t *testing.T) {
+	for _, edge := range []string{"adimages", "adcreatives", "ads"} {
+		t.Run(edge, func(t *testing.T) {
+			srv, _ := dynamicServer(t, map[string]int{edge: http.StatusBadRequest})
+			in := dynamicInput()
+			in.DynamicCreative.Images[1].ImageURL = signedImageURL
+			res, err := biddingClient(srv.URL, 100).CreateCampaign(context.Background(), in)
+			if err != nil {
+				t.Fatalf("CreateCampaign: %v", err)
+			}
+			steps := strings.Join(res.Steps, "\n")
+			if !strings.Contains(steps, "Dynamic creative ad failed") || strings.Contains(steps, "s3cret") {
+				t.Errorf("steps = %s", steps)
+			}
+		})
+	}
+}
+
 // A signed image URL is never repeated from an upstream error.
 func TestScrubDynamicErr(t *testing.T) {
-	images := []DynamicImage{{ImageAssetID: dynamicAssetA}, {ImageURL: "https://cdn.example.org/a.png?sig=s3cret"}}
+	images := []DynamicImage{{ImageAssetID: dynamicAssetA}, {ImageURL: signedImageURL}}
 	if got := scrubDynamicErr(errors.New("bad sig=s3cret"), images); strings.Contains(got, "s3cret") {
 		t.Errorf("scrubDynamicErr = %q", got)
 	}
