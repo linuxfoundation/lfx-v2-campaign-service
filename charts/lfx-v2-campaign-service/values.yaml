@@ -1323,6 +1323,17 @@ app:
     META_CAROUSEL_CARD_LINKS_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to video cards in a Meta carousel (#1144): a
+    # videoAssetId on a variant of metaConfig.format "carousel". Needs
+    # META_CAROUSEL_ENABLED and META_VIDEO_ENABLED too, and
+    # META_VIDEO_THUMBNAIL_ENABLED for a card's own thumbnail. Off by default
+    # until the payload is verified against a live ad account, on Instagram
+    # above all; set exactly "true" in lfx-v2-argocd. While off, such a create
+    # is refused with a 400 before any job exists. Any value other than "true"
+    # is off.
+    META_CAROUSEL_VIDEO_ENABLED:
+      value: "false"
+
     # Opts this deployment IN to metaConfig.format "boost" (#1136): ONE Meta ad
     # that promotes metaConfig.boostPost, an existing post of the connection's
     # Page, instead of new copy. Off by default until the post read and the

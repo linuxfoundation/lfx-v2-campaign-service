@@ -368,8 +368,9 @@ func checkMetaVideoVariants(cfg metaConfig) error {
 // checkMetaFormat refuses a metaConfig.format the create cannot build (#550 gap 10): any value but
 // blank or single while META_CAROUSEL_ENABLED is not exactly "true" (read per call), a value other
 // than single or carousel, a carousel on a leadFormId create (meta.CheckCarouselLeadForm), and a carousel whose
-// variants are not 2-10 image cards with one message (meta.ValidateCarousel), after a linkUrl
-// checkMetaCardLinks refuses. A boost is checkMetaBoost's. A blank format is single. The client re-checks all but the gate.
+// variants are not 2-10 cards with one message (meta.ValidateCarousel), or include a video while
+// META_CAROUSEL_VIDEO_ENABLED is not exactly "true" (#1144; the video's own gates and rules are
+// checkMetaVideoVariants'), after a linkUrl checkMetaCardLinks refuses. A boost is checkMetaBoost's. A blank format is single. The client re-checks all but the gate.
 func checkMetaFormat(cfg metaConfig) error {
 	if boost, err := checkMetaBoost(cfg); boost || err != nil {
 		return err
@@ -389,6 +390,10 @@ func checkMetaFormat(cfg metaConfig) error {
 	}
 	if err := meta.CheckCarouselLeadForm(cfg.LeadFormID); err != nil {
 		return err
+	}
+	if os.Getenv(constants.EnvMetaCarouselVideoEnabled) != "true" &&
+		slices.ContainsFunc(cfg.Variants, func(v meta.AdVariant) bool { return strings.TrimSpace(v.VideoAssetID) != "" }) {
+		return metaCreativeOptionDisabled("variants[].videoAssetId in a carousel", constants.EnvMetaCarouselVideoEnabled)
 	}
 	return meta.ValidateCarousel(cfg.Variants)
 }
@@ -2273,7 +2278,7 @@ func (d *MetaDispatcher) PreflightCreate(_ context.Context, _ string, _ model.Pr
 	if err := checkMetaVideoVariants(cfg); err != nil {
 		return err
 	}
-	// The creative format (#550 gap 10): the gate and a carousel's cards.
+	// The creative format (#550 gap 10): the gates and a carousel's cards.
 	if err := checkMetaFormat(cfg); err != nil {
 		return err
 	}

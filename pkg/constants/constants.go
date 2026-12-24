@@ -1132,6 +1132,14 @@ const (
 	// payload is verified against a live ad account.
 	EnvMetaCarouselCardLinksEnabled = "META_CAROUSEL_CARD_LINKS_ENABLED"
 
+	// EnvMetaCarouselVideoEnabled opts a deployment IN to video cards in a Meta carousel (#1144): a
+	// videoAssetId on a variant of metaConfig.format "carousel". Only the exact value "true" enables
+	// it; off, such a create is refused with a 400 before any job exists. It adds to
+	// EnvMetaCarouselEnabled and EnvMetaVideoEnabled (and EnvMetaVideoThumbnailEnabled for a card's own
+	// thumbnail), which are still needed, and stays off until the payload is verified against a live
+	// ad account.
+	EnvMetaCarouselVideoEnabled = "META_CAROUSEL_VIDEO_ENABLED"
+
 	// EnvMetaCarouselEnabled opts a deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
 	// Meta ad whose 2-10 cards are the variants (link_data.child_attachments) instead of one ad per
 	// variant. Only the exact value "true" enables it; unset or any other value fails closed, and a

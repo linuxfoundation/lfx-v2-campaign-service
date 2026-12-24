@@ -187,7 +187,7 @@ func TestCreateCampaign_CarouselCardOpensItsOwnLink(t *testing.T) {
 // A Meta error may echo a card's link, so a link with a query withholds the whole text.
 func TestScrubCarouselErr_CardLink(t *testing.T) {
 	err := errors.New("bad link https://events.example.org/s?token=SECRET")
-	if got := scrubCarouselErr(err, []AdVariant{{LinkURL: "https://events.example.org/s?token=SECRET"}}); strings.Contains(got, "SECRET") || !strings.Contains(got, "a card link carries credentials") {
+	if got := scrubCarouselErr(err, []AdVariant{{LinkURL: "https://events.example.org/s?token=SECRET"}}, nil); strings.Contains(got, "SECRET") || !strings.Contains(got, "a card link carries credentials") {
 		t.Errorf("scrubbed = %q", got)
 	}
 }
@@ -239,8 +239,6 @@ func TestCreateCampaign_CarouselRefusalsSendNothing(t *testing.T) {
 	}
 	noImage := card("x")
 	noImage.ImageURL = ""
-	video := card("v")
-	video.VideoAssetID, video.VideoBytes, video.VideoMIME = "v1", []byte("mp4"), MimeTypeVideoMP4
 	otherText := card("o")
 	otherText.PrimaryText = "Something else"
 	noMessage := first
@@ -263,7 +261,6 @@ func TestCreateCampaign_CarouselRefusalsSendNothing(t *testing.T) {
 		{"one card", "carousel", []AdVariant{first}, "a carousel needs 2 to 10 variants, one per card; got 1", false},
 		{"eleven cards", "carousel", eleven, "got 11", false},
 		{"card without an image", "carousel", []AdVariant{first, noImage}, "metaConfig.variants[1]: a carousel card needs an image", false},
-		{"video card", "carousel", []AdVariant{first, video}, "metaConfig.variants[1].videoAssetId: a carousel card carries an image, not a video", false},
 		{"a second message", "carousel", []AdVariant{first, otherText}, "metaConfig.variants[1].primaryText: a carousel has one message", false},
 		{"no message", "carousel", []AdVariant{noMessage, card("a")}, "metaConfig.variants[0].primaryText", false},
 		{"lead form", "carousel", []AdVariant{first, card("a")}, "a carousel cannot be combined with leadFormId", true},

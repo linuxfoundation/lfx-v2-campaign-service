@@ -2818,7 +2818,7 @@ type AdVariant struct {
 	ImageMIME string `json:"-"`
 
 	// VideoAssetID references an MP4 uploaded against this brief (#550 gap 9): the variant
-	// becomes a VIDEO ad (object_story_spec.video_data). A config field like ImageAssetID — the
+	// becomes a VIDEO ad (object_story_spec.video_data), or a video card of a carousel (#1144). A config field like ImageAssetID — the
 	// dispatcher resolves it to VideoBytes/VideoMIME, and only it is snapshotted. A video
 	// variant's ImageAssetID is its thumbnail (#1031), and it takes no ImageURL
 	// (ValidateVideoVariant); without one Meta's auto-generated thumbnail is used.
@@ -3101,6 +3101,9 @@ type AdResult struct {
 	// CardImageHashes is a carousel ad's per-card image_hash, in card order ("" for an imageUrl
 	// card), #550 gap 10. Empty for a single-format ad, whose hash is ImageHash.
 	CardImageHashes []string `json:",omitempty"`
+	// CardVideoIDs is a carousel ad's per-card video id, in card order ("" for an image card), #1144.
+	// Empty for a carousel without a video card.
+	CardVideoIDs []string `json:",omitempty"`
 }
 
 // ---------------------------------------------------------------------------
@@ -4050,26 +4053,30 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	// A carousel (#550 gap 10) is ONE ad whose cards are the variants, in place of the loop below.
 	if carousel {
-		adID, creativeID, hashes, cerr := c.createCarouselAd(ctx, in, adSetID, uploads)
+		ad, cerr := c.createCarouselAd(ctx, in, adSetID, uploads, &steps, videoIDs)
+		var cut *videosCutShortError
 		switch {
+		case errors.As(cerr, &cut):
+			// As for the videos of single ads below: the caller is gone, so the claim is retained.
+			return partialResult(), fmt.Errorf("meta campaign aborted while preparing videos (campaign %s created, PAUSED): %w", campaignID, cut.err)
 		case cerr != nil && ctx.Err() != nil:
-			if creativeID != "" {
-				return partialResult(), fmt.Errorf("meta campaign aborted while creating the carousel ad (campaign %s created, PAUSED; orphaned creative: %s): %w", campaignID, creativeID, ctx.Err())
+			if ad.creativeID != "" {
+				return partialResult(), fmt.Errorf("meta campaign aborted while creating the carousel ad (campaign %s created, PAUSED; orphaned creative: %s): %w", campaignID, ad.creativeID, ctx.Err())
 			}
 			return partialResult(), fmt.Errorf("meta campaign aborted while creating the carousel ad (campaign %s created, PAUSED): %w", campaignID, ctx.Err())
 		case cerr != nil:
-			steps = append(steps, carouselFailureStep(cerr, creativeID, in.Variants))
+			steps = append(steps, carouselFailureStep(cerr, ad, in.Variants))
 			// The manual-create instruction only when no ad can exist: after an ambiguous creative
 			// or ad error Meta may have accepted it, and carouselFailureStep says to verify first
-			// (PR #653 review). A card upload failure sent no creative or ad request at all.
+			// (PR #653 review). A card upload or video failure sent no creative or ad request at all.
 			var upErr *uploadStageError
 			if errors.As(cerr, &upErr) || !createOutcomeAmbiguous(cerr) {
 				steps = append(steps, "No ads could be created — create them manually in Meta Ads Manager")
 			}
 		default:
 			adCount = 1
-			ads = append(ads, AdResult{Variant: 1, AdID: adID, CreativeID: creativeID, CardImageHashes: hashes})
-			steps = append(steps, fmt.Sprintf("Carousel ad created: %s (creative: %s, %d cards) → %s", adID, creativeID, len(in.Variants), displayMetaUTMURL(in, 0)))
+			ads = append(ads, AdResult{Variant: 1, AdID: ad.adID, CreativeID: ad.creativeID, CardImageHashes: ad.hashes, CardVideoIDs: ad.videoIDs})
+			steps = append(steps, fmt.Sprintf("Carousel ad created: %s (creative: %s, %d cards) → %s", ad.adID, ad.creativeID, len(in.Variants), displayMetaUTMURL(in, 0)))
 		}
 		r := partialResult()
 		r.BidApplied = adSetCreated
@@ -4863,7 +4870,7 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 		creativeBody["instagram_user_id"] = in.InstagramUserID
 	}
 	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
-	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID != "")
+	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID == "", video.videoID != "")
 
 	createdCreativeID, err := c.createForID(ctx, "/"+c.account.AccountID+"/adcreatives", creativeBody)
 	if err != nil {
