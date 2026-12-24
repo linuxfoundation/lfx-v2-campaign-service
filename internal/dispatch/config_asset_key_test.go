@@ -28,6 +28,8 @@ const (
 	snapshotDocumentAssetIDKey  = "documentassetid"
 	// snapshotCaptionsAssetIDKey is postgres's fifth key: a LinkedIn video variant's SRT (#1068).
 	snapshotCaptionsAssetIDKey = "captionsassetid"
+	// snapshotStoryImageAssetIDKey is postgres's sixth key: a Meta variant's Stories image (#1167).
+	snapshotStoryImageAssetIDKey = "storyimageassetid"
 )
 
 // TestPlatformConfigsNameTheirAssetUnderOneKey pins the assumption the campaign repo's
@@ -67,6 +69,8 @@ func TestPlatformConfigsNameTheirAssetUnderOneKey(t *testing.T) {
 		"meta-dynamic": metaConfig{DynamicCreative: &meta.DynamicCreative{Images: []meta.DynamicImage{{ImageAssetID: assetID}}}},
 		// The Meta video variant (#550) names its asset under the second key.
 		"meta-video": metaConfig{Variants: []meta.AdVariant{{VideoAssetID: assetID}}},
+		// A Meta variant's Stories image (#1167) is named under the sixth key.
+		"meta-story": metaConfig{Variants: []meta.AdVariant{{StoryImageAssetID: assetID}}},
 		"linkedin":   linkedinConfig{Variants: []linkedin.CreativeVariant{{ImageAssetID: assetID}}},
 		// A LinkedIn carousel card (#665) names its image under the first key.
 		"linkedin-carousel": linkedinConfig{CarouselCards: []linkedin.CarouselCard{{ImageAssetID: assetID}}},
@@ -97,7 +101,7 @@ func TestPlatformConfigsNameTheirAssetUnderOneKey(t *testing.T) {
 		for _, k := range keys {
 			if !strings.EqualFold(k, snapshotAssetIDKey) && !strings.EqualFold(k, snapshotVideoAssetIDKey) &&
 				!strings.EqualFold(k, snapshotThumbnailAssetIDKey) && !strings.EqualFold(k, snapshotDocumentAssetIDKey) &&
-				!strings.EqualFold(k, snapshotCaptionsAssetIDKey) {
+				!strings.EqualFold(k, snapshotCaptionsAssetIDKey) && !strings.EqualFold(k, snapshotStoryImageAssetIDKey) {
 				t.Errorf("%s: asset id is marshalled under %q, which postgres.snapshotAssetIDs will not extract; "+
 					"either tag the field `json:\"imageAssetId\"` or widen snapshotAssetIDKey", name, k)
 			}

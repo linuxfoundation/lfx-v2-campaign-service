@@ -166,6 +166,9 @@ func NormalizeAdAddCampaign(in CampaignInput) (CampaignInput, error) {
 // ValidateAdAddVariant applies the create's per-variant rules to the new ad (number is 1-based). A
 // refusal is ErrAdAddInvalid.
 func ValidateAdAddVariant(v AdVariant, number int, eventName string) error {
+	if StoryImageField(v) != "" {
+		return errors.Join(ErrAdAddInvalid, domain.PreflightRefusalf("a separate Stories image can only be set when the campaign is created"))
+	}
 	err := checkVariantText(number-1, v, true)
 	if err == nil {
 		err = checkVariantLimits(number-1, v, eventName)

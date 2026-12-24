@@ -2855,6 +2855,14 @@ type AdVariant struct {
 	// absolute https URL. It gets the registration link's UTM parameters. Refused on a variant of
 	// any other format (CheckCardLinks). omitempty keeps the snapshot of a config without it as it was.
 	LinkURL string `json:",omitempty"`
+
+	// StoryImageURL or StoryImageAssetID is a second image, shown in Stories in place of the variant's
+	// own (#1167, CheckStoryImages). They are set and resolved like ImageURL and ImageAssetID. omitempty
+	// keeps the snapshot of a config without them as it was.
+	StoryImageURL     string `json:",omitempty"`
+	StoryImageAssetID string `json:",omitempty"`
+	StoryImageBytes   []byte `json:"-"`
+	StoryImageMIME    string `json:"-"`
 }
 
 // CampaignInput mirrors MetaCampaignCreateRequest.
@@ -3151,6 +3159,9 @@ type AdResult struct {
 	// DynamicImageHashes is a dynamic creative ad's image_hash per image, in order ("" for an imageUrl),
 	// #1154.
 	DynamicImageHashes []string `json:",omitempty"`
+	// StoryImageHash is the image_hash of the ad's separate Stories image (#1167), "" without one or for
+	// a storyImageUrl.
+	StoryImageHash string `json:",omitempty"`
 }
 
 // ---------------------------------------------------------------------------
@@ -3200,6 +3211,13 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	}
 	// Several ad sets (#1161) take the place of the campaign-level budget and audience.
 	if in.AdSets, err = NormalizeAdSets(in); err != nil {
+		return nil, err
+	}
+	// A variant's separate Stories image (#1167) and the placements it needs.
+	if err := CheckStoryImages(in); err != nil {
+		return nil, err
+	}
+	if err := checkStoryImagesResolved(in.Variants); err != nil {
 		return nil, err
 	}
 	plans := newAdSetPlans(in)
@@ -4247,7 +4265,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			continue
 		}
 		adCount++
-		ads = append(ads, AdResult{Variant: i + 1, AdID: adID, CreativeID: creativeID, ImageHash: imageHash, VideoID: video.videoID})
+		ads = append(ads, AdResult{Variant: i + 1, AdID: adID, CreativeID: creativeID, ImageHash: imageHash, VideoID: video.videoID, StoryImageHash: uploads.storyHash(variant)})
 		// Show the SANITIZED display URL in the human-readable step (Steps may be
 		// persisted/logged), not the full utmURL — which preserves the caller's
 		// original query/fragment and could leak a secret like ?token=... The real
@@ -4932,6 +4950,12 @@ func (c *Client) createVariantCreative(ctx context.Context, in CampaignInput, va
 	// so Facebook-only creatives are unchanged.
 	if in.InstagramUserID != "" {
 		creativeBody["instagram_user_id"] = in.InstagramUserID
+	}
+	// A separate Stories image (#1167): both images go in an asset feed.
+	if StoryImageField(variant) != "" {
+		if err := c.applyStoryImage(ctx, creativeBody, in, variant, utmURL, imageHash, uploads); err != nil {
+			return "", "", &uploadStageError{variant: i + 1, err: err}
+		}
 	}
 	// The Advantage+ creative features and multi-advertiser ads (#831), create-only.
 	applyCreativeEnrollment(creativeBody, in.CreativeEnrollment, video.videoID == "", video.videoID != "")

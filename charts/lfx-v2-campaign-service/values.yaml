@@ -1363,6 +1363,16 @@ app:
     META_VIDEO_THUMBNAIL_ENABLED:
       value: "false"
 
+    # Opts this deployment IN to metaConfig.variants[].storyImageAssetId and
+    # storyImageUrl (#1167): a second image of a single-image variant, shown in
+    # Stories. Not with Audience Network, Reels or Threads. Off by default until
+    # the creative and its placement rules are verified against a live ad account;
+    # set exactly "true" in lfx-v2-argocd.
+    # While off, a create carrying either is refused with a 400 before any job
+    # exists. Any value other than "true" is off.
+    META_STORY_IMAGE_ENABLED:
+      value: "false"
+
     # Opt this deployment IN to metaConfig.format "carousel" (#550 gap 10): ONE
     # Meta ad whose 2-10 cards are the variants (link_data.child_attachments)
     # instead of one ad per variant. Off by default until the payload is verified

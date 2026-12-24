@@ -1559,6 +1559,30 @@ image library; the Advantage+ features sent as OPT_OUT beside `asset_feed_spec` 
 and how many rows the ad preview returns. Meta's pages do not cover Instant Forms or Advantage+ creative here,
 so both are refused.
 
+## Stories image (`story_image.go`, #1167)
+
+`AdVariant.StoryImageAssetID` or `StoryImageURL` is a second image of a single-image variant, shown in Stories.
+The creative is an `asset_feed_spec` with `optimization_type` PLACEMENT, both images labelled, and exactly two rules.
+
+- `storyPlacementRules` splits `buildPlacementTargeting`'s own output, the ad set's placements, into the Stories
+  positions and all the others. Meta does not say what happens to a placement no rule matches, so together the rules
+  name each position once (`TestStoryPlacementRules_CoverTheAdSet`, over every permitted combination). A
+  platform without positions is an error. That is how the ad set names Audience Network, meaning all of them, and
+  Meta's customization and targeting pages list different ones, so `CheckStoryImages` refuses that placement.
+- `CheckStoryImages` holds the refusals, for the dispatcher and the client: placements that are off, alone,
+  automatic or not on Meta's list; engagement; Instant Form, video, carousel, boost, Advantage+ creative opt-in; no
+  own image, or the same one. `checkStoryImagesResolved` then compares the bytes. All before the first request.
+- `applyStoryImage` uploads through the `uploadCache` and turns the variant's creative body into this one. The
+  Instagram account goes inside `object_story_spec`, as in Meta's examples. The ad set body does not change.
+- The other variants keep their creative, and several ad sets share it as any other. `AdResult.StoryImageHash`
+  records the image. `ValidateAdAddVariant` refuses one: an added ad has one image.
+- A targeting update keeps the ad set's placements, so it cannot make the rules stale. An edit in Ads Manager can.
+
+**From Meta's docs only** (Placement Asset Customization and asset customization rules, read 2026-12-24), not
+verified against a live account: the whole payload; an image by `url`; the Advantage+ features sent as OPT_OUT
+beside the rules; website leads, whose older objective name (CONVERSIONS or LEAD_GENERATION) is listed either way; and how many rows the
+ad preview returns.
+
 ## Several ad sets (`ad_sets_create.go`, `ad_sets_status.go`, #1161)
 
 `CampaignInput.AdSets` (`metaConfig.adSets`) makes 2 to 5 ad sets, each with its own name, budget, geo targets and

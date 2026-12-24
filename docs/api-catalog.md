@@ -5551,6 +5551,11 @@ imageAssetId?: string            — OPTIONAL id of a creative asset previously 
                                   than discovered at the per-variant creative step where the
                                   campaign and ad set already exist. Supply one or neither;
                                   neither still yields the bare-link creative.
+storyImageAssetId?: string       — OPTIONAL second image, shown in Stories (#1167); the variant's
+storyImageUrl?: string             own image is used in its other placements. At most one of the two,
+                                  each as `imageAssetId` / `imageUrl`. See "Meta Stories image"
+                                  below. A synchronous 400 unless META_STORY_IMAGE_ENABLED is
+                                  exactly "true".
 videoAssetId?: string            — OPTIONAL id of an MP4 creative asset uploaded against THIS
                                   brief (content_type video/mp4), #550 gap 9. The variant
                                   becomes a VIDEO ad. Refused with a synchronous 400 unless
@@ -5667,6 +5672,29 @@ images with the same bytes fail the job before anything is created. The result h
 `replaces_ad_id`, answers `409` on such a campaign, because Meta allows one ad in its ad set. Meta does not let
 that ad be deleted or archived by itself; its page names no limit on pausing it. The audience estimate ignores the
 option. Not verified against a live ad account.
+
+**Meta Stories image** (`metaConfig.variants[].storyImageAssetId` or `storyImageUrl`, #1167). The variant's
+creative carries both images in an `asset_feed_spec` with two placement rules: Stories gets this image, and every
+other placement of the ad set gets the variant's own. The texts, link and button are shared. Variants without one keep
+their ordinary creative, and several ad sets (`adSets`) work as usual.
+
+```
+needs                           — the variant's own image; `placements.Stories` true (off by default) and at least
+                                  one other placement; objective traffic, awareness, conversions or leads.
+other placements allowed        — FacebookFeed, InstagramFeed, FacebookRightColumn,
+                                  FacebookMarketplace, FacebookVideoFeeds, FacebookSearch, FacebookNotification,
+                                  InstagramExplore, InstagramExploreHome, InstagramProfileFeed, InstagramSearch,
+                                  under their own flags and rules.
+refused beside it               — every other placement (AudienceNetwork, whose positions Meta's pages do
+                                  not agree on, Reels and Threads included), advantagePlacements,
+                                  objective engagement, leadFormId, a video variant, a format other than
+                                  `single`, dynamicCreative, advantageCreative true.
+```
+
+Everything above, both fields together, a malformed value and the variant's own image sent again are synchronous
+400s. Two stored images with the same bytes fail the job before anything is created. The ad's result has
+`StoryImageHash` (absent for a `storyImageUrl`). `add-meta-ad` has no such field: an ad it adds shows one image
+everywhere. Not verified against a live ad account.
 
 **Meta several ad sets** (`metaConfig.adSets`, #1161). One campaign, 2 to 5 ad sets that differ only in
 these fields, and the same ads in each: every creative is made once and one ad per ad set carries it. All
