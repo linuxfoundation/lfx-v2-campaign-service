@@ -112,7 +112,17 @@ func scheduleWriteError(ctx context.Context, p *briefs.UpdateCampaignSchedulePay
 	var unconfirmed interface{ Unconfirmed() bool }
 	var refused interface{ ScheduleRefusalReason() string }
 	hasReason := errors.As(werr, &refused)
+	var partial interface{ SchedulePartialReason() string }
 	switch {
+	case errors.As(werr, &partial):
+		// Several Meta ad sets (#1163): the reason says which of them have the new end.
+		unclear := errors.As(werr, &unconfirmed) && unconfirmed.Unconfirmed()
+		slog.WarnContext(ctx, "campaign end date change stopped part-way", append(logArgs, "unconfirmed", unclear, "error", werr)...)
+		if unclear {
+			*releaseNow = false
+			campaignRepo.ReleaseCampaignLockAfterCooldown(lockToken, unconfirmedLockCooldown)
+		}
+		return &briefs.ConnServiceUnavailableError{Code: "503", Message: "the campaign end date change is not complete: " + partial.SchedulePartialReason()}
 	case errors.Is(werr, ErrScheduleUnsupported):
 		return &briefs.BadRequestError{Code: "400", Message: "date changes are supported for LinkedIn, Reddit, Google Ads and Meta campaigns only"}
 	case errors.Is(werr, ErrCampaignNotProvisioned):

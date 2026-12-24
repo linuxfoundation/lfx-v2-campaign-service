@@ -79,6 +79,9 @@ func (s *BriefService) AddMetaAd(ctx context.Context, p *briefs.AddMetaAdPayload
 	if !metaAdAddEnabled() {
 		return nil, &briefs.BadRequestError{Code: "400", Message: fmt.Sprintf("adding an ad is disabled on this deployment (%s is not \"true\"); add it in Meta Ads Manager, or ask an operator to enable it", constants.EnvMetaAdAddEnabled)}
 	}
+	if p.AdSetID != nil && !metaAdSetIDOK(*p.AdSetID) {
+		return nil, &briefs.BadRequestError{Code: "400", Message: metaAdSetIDShape}
+	}
 	replaces := derefString(p.ReplacesAdID)
 	if p.ReplacesAdID != nil {
 		if !metaAdSetIDOK(replaces) {
@@ -140,10 +143,11 @@ func (s *BriefService) AddMetaAd(ctx context.Context, p *briefs.AddMetaAdPayload
 		return nil, mapBriefErr(cerr)
 	}
 	logFields := []any{"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
-		"platform", existing.Platform, "activate", p.Activate, "replaces_ad_id", replaces,
+		"platform", existing.Platform, "activate", p.Activate, "replaces_ad_id", replaces, "ad_set_id", derefString(p.AdSetID),
 		"image_asset", derefString(p.ImageAssetID) != "", "video_asset", derefString(p.VideoAssetID) != ""}
 
 	res, aerr := orch.AddMetaAd(ctx, p.ProjectID, existing.Platform, existing, brief, model.MetaAdAdd{
+		AdSetID:      derefString(p.AdSetID),
 		PrimaryText:  p.PrimaryText,
 		Headline:     p.Headline,
 		Description:  derefString(p.Description),

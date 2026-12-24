@@ -118,6 +118,11 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 		return nil, &briefs.BadRequestError{Code: "400", Message: "budget_type must be 'daily' or 'lifetime'"}
 	}
 
+	adSetID := derefString(p.AdSetID)
+	if p.AdSetID != nil && !metaAdSetIDOK(adSetID) {
+		return nil, &briefs.BadRequestError{Code: "400", Message: metaAdSetIDShape}
+	}
+
 	existing, gerr := campaignRepo.GetCampaign(ctx, p.ProjectID, p.BriefID, p.CampaignID)
 	if gerr != nil {
 		return nil, mapBriefErr(gerr)
@@ -135,7 +140,7 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 	// it means the campaign definitely exists upstream with unverified wiring, and it can be
 	// spending — so the campaign most likely to need its budget cut would otherwise be the one
 	// this service could not cut. Nothing here activates anything, and the reconciliation
-	// marker survives untouched because this endpoint writes only the budget columns.
+	// marker survives untouched because this endpoint writes only the budget.
 	if !model.CampaignStatusToggleable(existing.Status) && existing.Status != model.CampaignStatusCreatedDegraded {
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not in a state where its budget can be changed (it is still provisioning or needs reconciliation); resolve its status first"}
 	}
@@ -148,6 +153,10 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 	}
 	if existing.PlatformCampaignID == "" {
 		return nil, &briefs.ConflictError{Code: "409", Message: "campaign is not fully provisioned — it has no platform campaign id yet, so there is no upstream budget to change"}
+	}
+
+	if adSetID != "" && existing.Platform != model.ProviderMetaAds {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "ad_set_id applies to Meta campaigns only"}
 	}
 
 	// Claim write ownership at the read version BEFORE the side-effecting platform call, for
@@ -167,7 +176,7 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 		}
 	}()
 
-	change := model.BudgetChange{Amount: budget, Type: budgetType}
+	change := model.BudgetChange{Amount: budget, Type: budgetType, AdSetID: adSetID}
 	if werr := orch.WriteCampaignBudget(ctx, p.ProjectID, existing.Platform, existing, change); werr != nil {
 		var unconfirmed interface{ Unconfirmed() bool }
 		switch {
@@ -176,7 +185,9 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 			// never contacted, and no retry adds the capability.
 			return nil, &briefs.BadRequestError{Code: "400", Message: "budget changes are not supported for this campaign's platform"}
 		case errors.Is(werr, domain.ErrMetaSeveralAdSets):
-			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has several ad sets, each with its own budget, so there is no single budget to change here; change them in Meta Ads Manager"}
+			return nil, &briefs.ConflictError{Code: "409", Message: "this campaign has several ad sets, each with its own budget; send ad_set_id to say which one to change (list-meta-ad-sets gives them)"}
+		case errors.Is(werr, domain.ErrMetaAdSetNotRecorded):
+			return nil, &briefs.ConflictError{Code: "409", Message: "ad_set_id is not an ad set this service created for this campaign, so its budget is not changed here; change it in Meta Ads Manager"}
 		case errors.Is(werr, ErrCampaignNotProvisioned):
 			// From the ADAPTER, unlike the pre-check above: the row has a platform campaign id, but
 			// not the child entity the platform keeps the budget on — on Meta the ad set, which an
@@ -377,10 +388,22 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 	// is now cancelled (client disconnect / shutdown) — otherwise the platform carries the new
 	// budget while the row still reports the old one, a silent divergence with no compensating
 	// rollback. Persist on a cancel-detached context, BOUNDED by persistResultTimeout so a
-	// stuck DB cannot hang shutdown grace. Only the budget columns are touched: Status in
+	// stuck DB cannot hang shutdown grace. Only the budget is touched (its columns, and
+	// for one of several Meta ad sets that ad set's amount in the result): Status in
 	// particular is left exactly as found, which is what preserves a 'created_degraded'
 	// campaign's reconciliation marker through a budget change.
-	existing.BudgetAmount = &budget
+	if adSetID != "" && model.MetaHasSeveralAdSets(existing.Result) {
+		// The amount is one ad set's; the row's budget is the sum of them (#1163).
+		if rerr := model.RecordMetaAdSetBudget(existing, adSetID, budget); rerr != nil {
+			// Meta holds the new amount and a resend would fail here again, so this is a 500 as when the
+			// row write fails, not a success that shows the old budget.
+			slog.ErrorContext(ctx, "ad set budget changed on Meta but the campaign's result could not record it (platform/DB diverged)",
+				"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID, "ad_set_id", adSetID, "error", rerr)
+			return nil, &briefs.InternalServerError{Code: "500", Message: "Meta has the new budget for this ad set, but the campaign's record here could not be updated and still shows the old one; sending it again will not fix the record"}
+		}
+	} else {
+		existing.BudgetAmount = &budget
+	}
 	existing.BudgetType = &budgetType
 	// Resolve the actor from the LIVE ctx, before persistCtx replaces it below.
 	existing.UpdatedBy = attributedActor(ctx, "update campaign budget")
@@ -412,6 +435,6 @@ func (s *BriefService) updateCampaignBudget(ctx context.Context, p *briefs.Updat
 	slog.InfoContext(ctx, "campaign budget changed on the ad platform and persisted",
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform, "platform_campaign_id", existing.PlatformCampaignID,
-		"budget_type", budgetType, "budget_amount", budget)
+		"budget_type", budgetType, "budget_amount", budget, "ad_set_id", adSetID)
 	return campaignResult(updated), nil
 }

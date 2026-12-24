@@ -7,6 +7,8 @@ package model
 // image is the video's thumbnail, as at create. Activate asks for one status ACTIVE write after the
 // PAUSED create.
 type MetaAdAdd struct {
+	// AdSetID names the ad set the ad goes into (#1163); "" is the campaign's only one.
+	AdSetID      string
 	PrimaryText  string
 	Headline     string
 	Description  string

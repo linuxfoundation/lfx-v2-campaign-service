@@ -94,9 +94,14 @@ func (d *MetaDispatcher) WriteBudget(ctx context.Context, projectID string, plat
 	// The object written is the AD SET, not the campaign. A row whose persisted result does
 	// not name one is unprovisioned for this purpose: there is nothing addressable to write,
 	// and the refusal is deterministic, so it is a 409 rather than the default 503.
-	adSetID := metaAdSetID(campaign)
-	if metaSeveralAdSets(campaign) {
-		return fmt.Errorf("write meta campaign budget: campaign %s: %w", campaign.PlatformCampaignID, domain.ErrMetaSeveralAdSets)
+	// A campaign with several ad sets has one budget per ad set, so the request names it (#1163).
+	several := metaSeveralAdSets(campaign)
+	adSetID, reason, cause := metaAdSetForEdit(campaign, budget.AdSetID, "budget")
+	switch {
+	case reason != "" && len(model.MetaRecordedAdSetIDs(campaign.Result)) == 0:
+		return fmt.Errorf("write meta campaign budget: campaign %s: %s: %w", campaign.PlatformCampaignID, reason, domain.ErrCampaignNotProvisioned)
+	case reason != "":
+		return fmt.Errorf("write meta campaign budget: campaign %s: %w", campaign.PlatformCampaignID, cause)
 	}
 	if strings.TrimSpace(adSetID) == "" {
 		return fmt.Errorf("%w: meta campaign %s records no ad set — either it was never provisioned, or the campaign was ADOPTED, which records none — and a meta budget lives on the ad set, so there is nothing to write; change the budget in Meta Ads Manager", domain.ErrCampaignNotProvisioned, campaign.PlatformCampaignID)
@@ -197,7 +202,7 @@ func (d *MetaDispatcher) WriteBudget(ctx context.Context, projectID string, plat
 
 	// Encoded through the SAME resolver the create path uses, against the account's own
 	// currency. Still a read: it fails definitely, before anything is written.
-	minor, _, err := client.ResolveBudgetMinorUnits(ctx, budget.Amount)
+	minor, offset, err := client.ResolveBudgetMinorUnits(ctx, budget.Amount)
 	if err != nil {
 		// A refused AMOUNT is a permanent request fault, not an upstream one. Meta's floor
 		// is one minor unit in the ACCOUNT's currency, a value the service layer cannot
@@ -227,13 +232,19 @@ func (d *MetaDispatcher) WriteBudget(ctx context.Context, projectID string, plat
 		return fmt.Errorf("write meta campaign budget: %w", err)
 	}
 
+	lifetime := upstreamType == model.BudgetLifetime
+	if several {
+		if err := checkMetaBudgetAgainstBid(ctx, client, adSetID, minor, offset, lifetime); err != nil {
+			return err
+		}
+	}
+
 	// Every guard has passed; this is the first and only mutating call.
 	//
 	// Its error MUST be classified, unlike the reads above: a timeout, 3xx, 429 or 5xx on the
 	// ad-set POST may leave the new amount applied upstream. An unwrapped return here would
 	// reach the service as a definite failure and be answered "the campaign was not
 	// modified" — an affirmative false claim about a money-moving write.
-	lifetime := upstreamType == model.BudgetLifetime
 	if err := client.UpdateAdSetBudget(ctx, adSetID, minor, lifetime); err != nil {
 		werr := fmt.Errorf("write meta campaign budget for campaign %s (ad set %s): %w", campaign.PlatformCampaignID, adSetID, err)
 		if meta.IsOutcomeUnconfirmed(err) {

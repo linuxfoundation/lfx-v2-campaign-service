@@ -313,12 +313,32 @@ on each, each can be activated and paused on its own, and a hand-added ad set st
   409. It then activates each ad set's ads and the ad set, and
   the campaign last.
 - A campaign pause sends the campaign first, then every ad set and its ads.
-- Changing the budget, bid, end date or targeting and adding an ad are 409s: they do not say which ad set they mean.
+- A change of the bid is a 409: the ad sets share one.
+
+Editing (#1163):
+
+- The budget, targeting and add-ad requests name the ad set (`ad_set_id`; inside `meta_targeting` for targeting).
+  `metaAdSetForEdit` picks it before any request: without an id, or with one the row does not record, 409. A campaign
+  with one ad set needs no id and accepts its own. An adopted campaign keeps its own refusal.
+- Every rule is judged on that ad set: its locations, audience and EU disclosures for targeting; its cost cap and
+  link-click bid cap, as Meta reports them, for a budget (`checkMetaBudgetAgainstBid`, 400); its ads for the goal, the
+  replaced ad and the variant number of a new ad. A special ad category is the campaign's and binds each.
+- A new budget is recorded on the ad set in `Result.AdSets`, and the row's budget becomes the sum
+  (`model.RecordMetaAdSetBudget`), so pacing stays right. If Meta took it but the result cannot record it, the answer is
+  500 and the row is not saved. An ad set whose bid Meta reports incompletely is refused before the write. A new targeting is recorded in that ad set's entry of the
+  snapshot's `adSets`, found by name; a snapshot `update-campaign` replaced is left alone.
+- An end date goes to every recorded ad set. All are read and checked before the first write, and one that already has
+  the end is not written. One that Meta reports deleted or archived is left out,
+  because it cannot run again; when all are, the change is refused. If a write fails once some ad set has
+  the new end, or its outcome is unclear, the answer is 503 and says which ad sets have the new end and which do not.
+  The row keeps the old end, and sending the same end again finishes the change. After Meta's definite refusal
+  it does not, so that 503 names the refusal and says to fix the ad set first. The write lock is held for the cooldown
+  only when an outcome is unclear.
 
 ## Adding or replacing an ad (#1105)
 
 `POST …/campaigns/{id}/meta-ads` (`add-meta-ad`, behind `META_AD_ADD_ENABLED`, default off) adds one ad to
-the campaign's recorded ad set, built as the create builds a variant. New copy or media on a live
+the campaign's recorded ad set (with several, the one `ad_set_id` names), built as the create builds a variant. New copy or media on a live
 campaign is a new ad; an existing creative is not edited. Adopted, carousel, boost and dynamic creative campaigns are
 refused, and so is a brief that is not approved, because the brief supplies the landing page.
 

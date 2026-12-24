@@ -410,11 +410,16 @@ func TestUpdateCampaignTargeting_MetaForwardsMetaTargeting(t *testing.T) {
 	}
 }
 
-// Naming a custom audience list, an empty one included, needs global_marketing_ops; the rest does not.
+// Naming a custom audience list, an empty one included, needs global_marketing_ops, also when the
+// request names one of several ad sets; the rest does not.
 func TestUpdateCampaignTargeting_MetaAudiencesRequireMarketingOps(t *testing.T) {
 	for _, set := range []func(*briefs.MetaTargetingUpdate){
 		func(m *briefs.MetaTargetingUpdate) { m.CustomAudiences = []string{"9"} },
 		func(m *briefs.MetaTargetingUpdate) { m.ExcludedCustomAudiences = []string{} },
+		func(m *briefs.MetaTargetingUpdate) {
+			id := "902"
+			m.AdSetID, m.CustomAudiences = &id, []string{"9"}
+		},
 	} {
 		for _, allow := range []bool{false, true} {
 			camp := targetingCampaign()

@@ -271,7 +271,8 @@ type Service interface {
 	// creative, whatever a check of the campaign-level fields refuses in any entry
 	// (the message names it: "metaConfig.adSets entry 2: …"), and the field while
 	// META_AD_SETS_ENABLED is not "true". The campaign's recorded budget is the
-	// sum. Its budget, bid, end date, targeting and ads are then edited in Meta
+	// sum. Changing a budget or the targeting, or adding an ad, then names the ad
+	// set (ad_set_id); an end date goes to all; the shared bid is changed in Meta
 	// Ads Manager. So is a metaConfig.frequencyCap on an objective other than
 	// awareness, with maxImpressions or intervalDays outside 1-90, or while
 	// META_FREQUENCY_CAP_ENABLED is not "true". So is a
@@ -715,63 +716,67 @@ type Service interface {
 	// the new amount and the row still reporting the old one. It is logged as a
 	// divergence, the platform is authoritative, and re-applying the same amount
 	// reconciles it. Unlike update-campaign, which writes the DB row alone. A Meta
-	// campaign made with metaConfig.adSets has one budget per ad set and is
-	// refused (409). AMOUNT ONLY — never the pacing model. `budget_type` must be
-	// the pacing the campaign ALREADY has upstream; a request naming the other one
-	// is refused (409) rather than translated. Switching a live campaign between
-	// daily pacing and a whole-flight cap reinterprets everything it has already
-	// spent against, and the platforms do not even name the same two ideas (Google
-	// has no LIFETIME period; its counterpart, CUSTOM_PERIOD, is a narrower
-	// thing). Change the pacing in the ad platform, then set the amount here. The
-	// amount is in the AD ACCOUNT's own currency, not USD, and this service
-	// neither knows nor converts it. Google Ads, LinkedIn, Meta, Microsoft
-	// Advertising, Reddit and X today: a campaign on any other platform is refused
-	// with 400. Budget writing is added per platform, because each platform's
-	// budget model is its own deliberate decision, and the refusals below are the
-	// union of what those models can refuse — a platform whose model has no
-	// analogue of a given refusal simply never raises it (LinkedIn budgets are
-	// fields on the campaign and cannot be shared, so the shared-budget 409 is a
-	// Google, Meta and Microsoft answer; Meta's form of it is a campaign-level,
-	// ad-set-spanning budget, Microsoft's a campaign attached to a shared Budget).
-	// Microsoft Search campaigns are paced DAILY only, so a lifetime request for
-	// one is the pacing refusal (409). A Reddit campaign's budget is its
-	// campaign-level spend goal (Campaign Budget Optimization on); one whose
-	// budget is governed per ad group (CBO off) is refused (409) rather than
-	// allocated, and Reddit has no shared-budget analogue. An X campaign's budget
-	// is written only as its own daily_budget_amount_local_micro, and only when X
-	// reports campaign budget optimization (budget_optimization CAMPAIGN). That
-	// this is the shape campaigns created here have is inferred from the create
-	// path (a daily budget on the campaign, no budget_optimization sent) and is
-	// unverified against a live account; X's current reference lists LINE_ITEM as
-	// the only value. A campaign reporting LINE_ITEM or omitting
-	// budget_optimization, one without a daily budget, or one that also carries a
-	// total cap is refused (409) before any write. A `lifetime` request for an X
-	// campaign is always refused (409): under campaign budget optimization X
-	// requires the daily budget, so the campaign is paced daily. X has no
-	// shared-budget analogue. **409** when the change is refused BEFORE the
-	// platform is written, so nothing has changed: the campaign is unprovisioned
-	// (no platform campaign id); the campaign belongs to a different ad account
-	// than the project's connection now resolves to, or does not record which ad
-	// account it was created under; the campaign's budget is SHARED across
-	// campaigns, where changing the amount would change the spend of campaigns
-	// this request never named — including campaigns this service does not own and
-	// cannot see (give the campaign its own budget in the ad platform, or make the
-	// change there where its full effect is visible); or the budget could not be
-	// addressed at all — the platform did not report which budget resource is
-	// attached, did not report whether it is shared, did not report its pacing, or
-	// reports a pacing this service has no mapping for. An unreported fact is
-	// refused rather than assumed: 'we could not establish that this budget is
-	// private' and 'this budget is private' are opposite facts, and only one of
-	// them justifies a write that could move a stranger's spend. None of the 409s
-	// is retryable — each needs a change in the ad platform or a re-dispatch.
-	// **400** for a request fault: a non-positive, non-finite or out-of-range
-	// amount, an unknown budget type, a platform with no budget-write capability
-	// wired, or an amount the campaign's own platform refuses on its published
-	// minimums — the service validates only the bounds every platform shares, so a
-	// platform's stricter floor is a permanent request fault and the response
-	// names what it was. **503** when the platform could not be reached or did not
-	// confirm; the row is unchanged, and re-applying the same amount converges on
-	// the same state, so a retry is safe.
+	// campaign made with metaConfig.adSets has one budget per ad set: `ad_set_id`
+	// names the one to change (409 without it, or for an ad set this service did
+	// not create), the amount must be above that ad set's cost cap and, when
+	// daily, at least 5 times its link-click bid cap (400), and the campaign's
+	// recorded budget becomes the sum (500 when Meta took the amount but the
+	// record cannot be updated). `ad_set_id` on another platform is 400. AMOUNT
+	// ONLY — never the pacing model. `budget_type` must be the pacing the campaign
+	// ALREADY has upstream; a request naming the other one is refused (409) rather
+	// than translated. Switching a live campaign between daily pacing and a
+	// whole-flight cap reinterprets everything it has already spent against, and
+	// the platforms do not even name the same two ideas (Google has no LIFETIME
+	// period; its counterpart, CUSTOM_PERIOD, is a narrower thing). Change the
+	// pacing in the ad platform, then set the amount here. The amount is in the AD
+	// ACCOUNT's own currency, not USD, and this service neither knows nor converts
+	// it. Google Ads, LinkedIn, Meta, Microsoft Advertising, Reddit and X today: a
+	// campaign on any other platform is refused with 400. Budget writing is added
+	// per platform, because each platform's budget model is its own deliberate
+	// decision, and the refusals below are the union of what those models can
+	// refuse — a platform whose model has no analogue of a given refusal simply
+	// never raises it (LinkedIn budgets are fields on the campaign and cannot be
+	// shared, so the shared-budget 409 is a Google, Meta and Microsoft answer;
+	// Meta's form of it is a campaign-level, ad-set-spanning budget, Microsoft's a
+	// campaign attached to a shared Budget). Microsoft Search campaigns are paced
+	// DAILY only, so a lifetime request for one is the pacing refusal (409). A
+	// Reddit campaign's budget is its campaign-level spend goal (Campaign Budget
+	// Optimization on); one whose budget is governed per ad group (CBO off) is
+	// refused (409) rather than allocated, and Reddit has no shared-budget
+	// analogue. An X campaign's budget is written only as its own
+	// daily_budget_amount_local_micro, and only when X reports campaign budget
+	// optimization (budget_optimization CAMPAIGN). That this is the shape
+	// campaigns created here have is inferred from the create path (a daily budget
+	// on the campaign, no budget_optimization sent) and is unverified against a
+	// live account; X's current reference lists LINE_ITEM as the only value. A
+	// campaign reporting LINE_ITEM or omitting budget_optimization, one without a
+	// daily budget, or one that also carries a total cap is refused (409) before
+	// any write. A `lifetime` request for an X campaign is always refused (409):
+	// under campaign budget optimization X requires the daily budget, so the
+	// campaign is paced daily. X has no shared-budget analogue. **409** when the
+	// change is refused BEFORE the platform is written, so nothing has changed:
+	// the campaign is unprovisioned (no platform campaign id); the campaign
+	// belongs to a different ad account than the project's connection now resolves
+	// to, or does not record which ad account it was created under; the campaign's
+	// budget is SHARED across campaigns, where changing the amount would change
+	// the spend of campaigns this request never named — including campaigns this
+	// service does not own and cannot see (give the campaign its own budget in the
+	// ad platform, or make the change there where its full effect is visible); or
+	// the budget could not be addressed at all — the platform did not report which
+	// budget resource is attached, did not report whether it is shared, did not
+	// report its pacing, or reports a pacing this service has no mapping for. An
+	// unreported fact is refused rather than assumed: 'we could not establish that
+	// this budget is private' and 'this budget is private' are opposite facts, and
+	// only one of them justifies a write that could move a stranger's spend. None
+	// of the 409s is retryable — each needs a change in the ad platform or a
+	// re-dispatch. **400** for a request fault: a non-positive, non-finite or
+	// out-of-range amount, an unknown budget type, a platform with no budget-write
+	// capability wired, or an amount the campaign's own platform refuses on its
+	// published minimums — the service validates only the bounds every platform
+	// shares, so a platform's stricter floor is a permanent request fault and the
+	// response names what it was. **503** when the platform could not be reached
+	// or did not confirm; the row is unchanged, and re-applying the same amount
+	// converges on the same state, so a retry is safe.
 	UpdateCampaignBudget(context.Context, *UpdateCampaignBudgetPayload) (res *Campaign, err error)
 	// Change a campaign's MAX COST-PER-CLICK BID on its ad platform, then persist
 	// the new bid. A MUTATION on a live paid campaign, dispatched to the platform
@@ -945,36 +950,38 @@ type Service interface {
 	// row's config snapshot records them in redditConfig's keys (subreddits,
 	// interests, geoTargets and subCountryGeoTargets, excludedGeoTargets and
 	// excludedSubCountryGeoTargets). META (#981): send meta_targeting INSTEAD of
-	// the other platforms' members (mixing them is 400). It changes the one ad set
-	// the create recorded. Each named member REPLACES that member; an absent one
-	// is left as Meta holds it; an empty list clears it. Meta replaces an ad set's
-	// whole targeting on every update, so the ad set is read first and every other
-	// member (placements, devices, operating systems, brand safety, anything set
-	// in Ads Manager) is sent back as read, in one POST /{ad_set_id} of targeting
-	// only, never retried in-call. Meta may restart the ad set's learning phase
-	// after an audience change. custom_audiences and excluded_custom_audiences
-	// require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED,
-	// off by default (400 while off); each non-empty member also needs the flag
-	// create gates it behind. When the result restricts who is reached and the ad
-	// set has no Advantage+ audience setting, it is set to off, as at create. 400:
-	// a gate off, a member the rules refuse, a country Meta does not allow, no
-	// location left, overlapping locations, an EU location on an ad set without
-	// both DSA disclosures, an audience of another ad account, an id Meta no
-	// longer offers, on a campaign in a special ad category (#1029) any location
-	// change or targeting the category does not allow, or Meta's definite refusal.
-	// 409: the row does not record its ad account or an ad set (adopted), records
-	// several ad sets (metaConfig.adSets), or records an ad set id that cannot
-	// address a Meta request; another ad account; the connection has no ad account
-	// selected or is not usable; the ad set gone or under another campaign; the
-	// campaign or ad set DELETED or ARCHIVED, or a status not reported; when
-	// interests, behaviors or work_positions are named, detailed targeting that is
-	// narrowed (at create or in Ads Manager); when countries, regions or cities
-	// are named, locations of a kind this service does not send; a targeting that
-	// cannot be read, or changed on Meta during the checks. 503: a read failed
-	// (nothing changed) or the write is unconfirmed (verify in Meta Ads Manager
-	// before retrying). A targeting the ad set already has is recorded without a
-	// write. On success the row's config snapshot records the members in
-	// metaConfig's keys (targeting and geoTargets).
+	// the other platforms' members (mixing them is 400). It changes the ad set the
+	// create recorded; with several, the one `meta_targeting.ad_set_id` names,
+	// judged on its own locations and audience. Each named member REPLACES that
+	// member; an absent one is left as Meta holds it; an empty list clears it.
+	// Meta replaces an ad set's whole targeting on every update, so the ad set is
+	// read first and every other member (placements, devices, operating systems,
+	// brand safety, anything set in Ads Manager) is sent back as read, in one POST
+	// /{ad_set_id} of targeting only, never retried in-call. Meta may restart the
+	// ad set's learning phase after an audience change. custom_audiences and
+	// excluded_custom_audiences require global_marketing_ops (403). Behind
+	// META_TARGETING_UPDATE_ENABLED, off by default (400 while off); each
+	// non-empty member also needs the flag create gates it behind. When the result
+	// restricts who is reached and the ad set has no Advantage+ audience setting,
+	// it is set to off, as at create. 400: a gate off, a member the rules refuse,
+	// a country Meta does not allow, no location left, overlapping locations, an
+	// EU location on an ad set without both DSA disclosures, an audience of
+	// another ad account, an id Meta no longer offers, on a campaign in a special
+	// ad category (#1029) any location change or targeting the category does not
+	// allow, or Meta's definite refusal. 409: the row does not record its ad
+	// account or an ad set (adopted), records several ad sets (metaConfig.adSets)
+	// and `meta_targeting.ad_set_id` does not say which, or does not record the
+	// one it names, or records an ad set id that cannot address a Meta request;
+	// another ad account; the connection has no ad account selected or is not
+	// usable; the ad set gone or under another campaign; the campaign or ad set
+	// DELETED or ARCHIVED, or a status not reported; when interests, behaviors or
+	// work_positions are named, detailed targeting that is narrowed (at create or
+	// in Ads Manager); when countries, regions or cities are named, locations of a
+	// kind this service does not send; a targeting that cannot be read, or changed
+	// on Meta during the checks. 503: a read failed (nothing changed) or the write
+	// is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the
+	// ad set already has is recorded without a write. On success the row's config
+	// snapshot records the members in metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -1076,53 +1083,59 @@ type Service interface {
 	// META_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate
 	// off, not a calendar date, past, not after the start, or Meta's definite
 	// refusal (for example a lifetime budget too small for the longer flight).
-	// 409: no recorded ad set (adopted), several ad sets (metaConfig.adSets), the
-	// ad set gone or not reported under this campaign, the campaign or the ad set
-	// DELETED or ARCHIVED, ended, or Meta omits a status or a readable start. 503:
-	// Meta could not be reached or the write is unconfirmed (verify before
-	// retrying). An end the ad set already has is recorded without a write. The
-	// rest of this description is LinkedIn's. A MUTATION on a live paid campaign
-	// with update-campaign-bid's ONE-WAY invariant: nothing is recorded before
-	// LinkedIn confirms; a failed row write after that answers 500 with LinkedIn
-	// holding the new end, and re-sending the same request reconciles it (a
-	// campaign already ending there is recorded without a write). `end_date` is a
-	// YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day, as
-	// at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the campaign's
-	// own start, which LinkedIn makes immutable, and the new end; status, budget,
-	// bidding and targeting are never sent. When the new end is later than the
-	// campaign group's end, the group's end is widened to it first (the create
-	// path's widening: it never moves a group's end earlier). A shorter end leaves
-	// the group alone. Behind LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default
-	// (400 while off). **400** for a request fault: the gate off, an end_date that
-	// is not a calendar date, already past, or not after the campaign's start, a
-	// lifetime budget the longer flight would put under LinkedIn's $10-a-day
-	// fixed-schedule floor, a platform without the capability, or LinkedIn's
-	// definite refusal — the response names which. **409** when refused BEFORE
-	// LinkedIn is written: the project's own LinkedIn connection has no ad account
-	// selected or is not usable (inactive or otherwise; an LF system connection
-	// fault is a 500 instead), the campaign is unprovisioned or still
-	// provisioning, was adopted, does not record its ad account, belongs to
-	// another ad account than the connection now resolves to, has ended, is
-	// ARCHIVED, COMPLETED or terminal on LinkedIn, is a daily-capped lifetime
-	// campaign (LinkedIn runs a total plus a daily budget only on a continuous
-	// schedule, so its group's end bounds it), LinkedIn omits its account, status,
-	// start, group or a readable budget (or reports no budget), its lifetime
-	// budget is not in USD (the floor checked for a longer flight is USD-only),
-	// the group would need widening but the campaign has no end of its own (the
-	// group's end is what stops it) or LinkedIn reports the group without a name,
-	// or its campaign group ends earlier and holds another campaign that can still
-	// serve with no end of its own or one later than the group's (any budgets, a
-	// daily-only one included), whose flight widening the group would lengthen, or
-	// the campaign's own end is later than its group's end. An end the campaign
-	// already has is recorded without a write and without these campaign checks,
-	// so a retry after a confirmed change reconciles. **404** when LinkedIn holds
-	// no campaign with the stored id (deleted upstream), or the project has no
-	// connection for the channel. **500** when the LF system connection is missing
-	// or unusable or stored credentials cannot be decrypted. **503** when LinkedIn
-	// could not be reached, the campaign group could not be confirmed to cover the
-	// new end (the campaign was not modified), or the campaign write was not
-	// confirmed (sent once; a 429 is never retried in-call): verify the end date
-	// in Campaign Manager before retrying.
+	// 409: no recorded ad set (adopted), the ad set gone or not reported under
+	// this campaign, the campaign or the ad set DELETED or ARCHIVED, ended, or
+	// Meta omits a status or a readable start. 503: Meta could not be reached or
+	// the write is unconfirmed (verify before retrying). An end the ad set already
+	// has is recorded without a write. A campaign with several ad sets
+	// (metaConfig.adSets) gets the end on each one not DELETED or ARCHIVED (409
+	// when all are): all are checked before the first write, and a change that
+	// stops part-way is a 503 that says which ad sets have the new end, with the
+	// old end still recorded; sending the same end again finishes it, unless Meta
+	// refused the end for an ad set, which the 503 says and which has to be fixed
+	// first. The rest of this description is LinkedIn's. A MUTATION on a live paid
+	// campaign with update-campaign-bid's ONE-WAY invariant: nothing is recorded
+	// before LinkedIn confirms; a failed row write after that answers 500 with
+	// LinkedIn holding the new end, and re-sending the same request reconciles it
+	// (a campaign already ending there is recorded without a write). `end_date` is
+	// a YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day,
+	// as at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the
+	// campaign's own start, which LinkedIn makes immutable, and the new end;
+	// status, budget, bidding and targeting are never sent. When the new end is
+	// later than the campaign group's end, the group's end is widened to it first
+	// (the create path's widening: it never moves a group's end earlier). A
+	// shorter end leaves the group alone. Behind
+	// LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off).
+	// **400** for a request fault: the gate off, an end_date that is not a
+	// calendar date, already past, or not after the campaign's start, a lifetime
+	// budget the longer flight would put under LinkedIn's $10-a-day fixed-schedule
+	// floor, a platform without the capability, or LinkedIn's definite refusal —
+	// the response names which. **409** when refused BEFORE LinkedIn is written:
+	// the project's own LinkedIn connection has no ad account selected or is not
+	// usable (inactive or otherwise; an LF system connection fault is a 500
+	// instead), the campaign is unprovisioned or still provisioning, was adopted,
+	// does not record its ad account, belongs to another ad account than the
+	// connection now resolves to, has ended, is ARCHIVED, COMPLETED or terminal on
+	// LinkedIn, is a daily-capped lifetime campaign (LinkedIn runs a total plus a
+	// daily budget only on a continuous schedule, so its group's end bounds it),
+	// LinkedIn omits its account, status, start, group or a readable budget (or
+	// reports no budget), its lifetime budget is not in USD (the floor checked for
+	// a longer flight is USD-only), the group would need widening but the campaign
+	// has no end of its own (the group's end is what stops it) or LinkedIn reports
+	// the group without a name, or its campaign group ends earlier and holds
+	// another campaign that can still serve with no end of its own or one later
+	// than the group's (any budgets, a daily-only one included), whose flight
+	// widening the group would lengthen, or the campaign's own end is later than
+	// its group's end. An end the campaign already has is recorded without a write
+	// and without these campaign checks, so a retry after a confirmed change
+	// reconciles. **404** when LinkedIn holds no campaign with the stored id
+	// (deleted upstream), or the project has no connection for the channel.
+	// **500** when the LF system connection is missing or unusable or stored
+	// credentials cannot be decrypted. **503** when LinkedIn could not be reached,
+	// the campaign group could not be confirmed to cover the new end (the campaign
+	// was not modified), or the campaign write was not confirmed (sent once; a 429
+	// is never retried in-call): verify the end date in Campaign Manager before
+	// retrying.
 	UpdateCampaignSchedule(context.Context, *UpdateCampaignSchedulePayload) (res *Campaign, err error)
 	// Pause or remove Google Ads or Microsoft Advertising keywords on one
 	// campaign. A MUTATION on a live paid campaign: pausing or removing a keyword
@@ -1556,7 +1569,8 @@ type Service interface {
 	// brief that is not approved, or has no event name or usable registration URL.
 	// 409: a brief whose approval was withdrawn during the call, an ADOPTED,
 	// carousel, boost or dynamic creative campaign, one made with several ad sets
-	// (metaConfig.adSets), one whose recorded configuration cannot be used (or
+	// (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not
+	// create for the campaign, one whose recorded configuration cannot be used (or
 	// needs a feature this deployment has off), a campaign or ad set Meta reports
 	// DELETED or ARCHIVED, under another ad account than the connection's, or with
 	// another objective than recorded, and an Instant Form that is not ACTIVE or
@@ -2853,8 +2867,11 @@ type AddMetaAdPayload struct {
 	VideoAssetID *string
 	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
 	Activate bool
-	// Optional id of an ad of the campaign's recorded ad set to pause once the new
-	// ad is ACTIVE.
+	// Optional ad set the ad goes into (#1163), one this service created for the
+	// campaign. Required on a campaign with several ad sets (409 without it); the
+	// ads of the others are not touched.
+	AdSetID *string
+	// Optional id of an ad of the same ad set to pause once the new ad is ACTIVE.
 	ReplacesAdID *string
 }
 
@@ -7528,6 +7545,10 @@ type MetaLearningPhase struct {
 }
 
 type MetaTargetingUpdate struct {
+	// The ad set to change (#1163), one this service created for the campaign.
+	// Required on a campaign with several ad sets (409 without it); omit it on any
+	// other. It is not itself a change.
+	AdSetID *string
 	// Lowest age targeted, 18 to 65. 18 is Meta's default.
 	AgeMin *int
 	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
@@ -8483,6 +8504,10 @@ type UpdateCampaignBudgetPayload struct {
 	// The pacing the amount is expressed in. MUST match the campaign's current
 	// upstream pacing — this endpoint changes the amount, never the pacing.
 	BudgetType string
+	// META ONLY (#1163): the ad set whose budget to change, one this service
+	// created for the campaign. Required on a campaign with several ad sets (409
+	// without it); omit it on any other.
+	AdSetID *string
 }
 
 // UpdateCampaignPayload is the payload type of the

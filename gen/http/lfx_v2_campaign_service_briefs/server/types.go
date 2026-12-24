@@ -113,6 +113,10 @@ type UpdateCampaignBudgetRequestBody struct {
 	// The pacing the amount is expressed in. MUST match the campaign's current
 	// upstream pacing — this endpoint changes the amount, never the pacing.
 	BudgetType *string `form:"budget_type,omitempty" json:"budget_type,omitempty" xml:"budget_type,omitempty"`
+	// META ONLY (#1163): the ad set whose budget to change, one this service
+	// created for the campaign. Required on a campaign with several ad sets (409
+	// without it); omit it on any other.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 }
 
 // UpdateCampaignBidRequestBody is the type of the
@@ -250,8 +254,11 @@ type AddMetaAdRequestBody struct {
 	VideoAssetID *string `form:"video_asset_id,omitempty" json:"video_asset_id,omitempty" xml:"video_asset_id,omitempty"`
 	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
 	Activate *bool `form:"activate,omitempty" json:"activate,omitempty" xml:"activate,omitempty"`
-	// Optional id of an ad of the campaign's recorded ad set to pause once the new
-	// ad is ACTIVE.
+	// Optional ad set the ad goes into (#1163), one this service created for the
+	// campaign. Required on a campaign with several ad sets (409 without it); the
+	// ads of the others are not touched.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
+	// Optional id of an ad of the same ad set to pause once the new ad is ACTIVE.
 	ReplacesAdID *string `form:"replaces_ad_id,omitempty" json:"replaces_ad_id,omitempty" xml:"replaces_ad_id,omitempty"`
 }
 
@@ -13743,6 +13750,10 @@ type RedditTargetingUpdateRequestBody struct {
 // MetaTargetingUpdateRequestBody is used to define fields on request body
 // types.
 type MetaTargetingUpdateRequestBody struct {
+	// The ad set to change (#1163), one this service created for the campaign.
+	// Required on a campaign with several ad sets (409 without it); omit it on any
+	// other. It is not itself a change.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 	// Lowest age targeted, 18 to 65. 18 is Meta's default.
 	AgeMin *int `form:"age_min,omitempty" json:"age_min,omitempty" xml:"age_min,omitempty"`
 	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
@@ -24525,6 +24536,7 @@ func NewUpdateCampaignBudgetPayload(body *UpdateCampaignBudgetRequestBody, proje
 	v := &lfxv2campaignservicebriefs.UpdateCampaignBudgetPayload{
 		Budget:     *body.Budget,
 		BudgetType: *body.BudgetType,
+		AdSetID:    body.AdSetID,
 	}
 	v.ProjectID = projectID
 	v.BriefID = briefID
@@ -24813,6 +24825,7 @@ func NewAddMetaAdPayload(body *AddMetaAdRequestBody, projectID string, briefID s
 		Description:  body.Description,
 		ImageAssetID: body.ImageAssetID,
 		VideoAssetID: body.VideoAssetID,
+		AdSetID:      body.AdSetID,
 		ReplacesAdID: body.ReplacesAdID,
 	}
 	if body.Activate != nil {
@@ -25884,6 +25897,12 @@ func ValidateUpdateCampaignBudgetRequestBody(body *UpdateCampaignBudgetRequestBo
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.budget_type", *body.BudgetType, []any{"daily", "lifetime"}))
 		}
 	}
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	return
 }
 
@@ -26120,6 +26139,12 @@ func ValidateAddMetaAdRequestBody(body *AddMetaAdRequestBody) (err error) {
 	}
 	if body.VideoAssetID != nil {
 		err = goa.MergeErrors(err, goa.ValidateFormat("body.video_asset_id", *body.VideoAssetID, goa.FormatUUID))
+	}
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
 	}
 	if body.ReplacesAdID != nil {
 		err = goa.MergeErrors(err, goa.ValidatePattern("body.replaces_ad_id", *body.ReplacesAdID, "^[1-9][0-9]*$"))
@@ -26998,6 +27023,12 @@ func validateRedditTargetingUpdateRequestBody(body *RedditTargetingUpdateRequest
 // ValidateMetaTargetingUpdateRequestBody runs the validations defined on
 // meta-targeting-update
 func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody) (err error) {
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	if body.AgeMin != nil {
 		if *body.AgeMin < 18 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.age_min", *body.AgeMin, 18, true))
@@ -27084,6 +27115,12 @@ func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody
 // validateMetaTargetingUpdateRequestBody checks meta-targeting-update and
 // reports errors using the path supplied by its caller
 func validateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody, path string) (err error) {
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	if body.AgeMin != nil {
 		if *body.AgeMin < 18 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".age_min", *body.AgeMin, 18, true))

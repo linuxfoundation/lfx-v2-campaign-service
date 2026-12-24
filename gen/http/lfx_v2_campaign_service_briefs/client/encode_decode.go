@@ -21776,6 +21776,7 @@ func marshalLfxv2campaignservicebriefsRedditTargetingUpdateToRedditTargetingUpda
 // *lfxv2campaignservicebriefs.MetaTargetingUpdate.
 func marshalLfxv2campaignservicebriefsMetaTargetingUpdateToMetaTargetingUpdateRequestBody(v *lfxv2campaignservicebriefs.MetaTargetingUpdate) *MetaTargetingUpdateRequestBody {
 	res := &MetaTargetingUpdateRequestBody{
+		AdSetID:           v.AdSetID,
 		AgeMin:            v.AgeMin,
 		AgeMax:            v.AgeMax,
 		AdvantageAudience: v.AdvantageAudience,
@@ -21930,6 +21931,7 @@ func marshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsRedditTa
 // a value of type *MetaTargetingUpdateRequestBody.
 func marshalMetaTargetingUpdateRequestBodyToLfxv2campaignservicebriefsMetaTargetingUpdate(v *MetaTargetingUpdateRequestBody) *lfxv2campaignservicebriefs.MetaTargetingUpdate {
 	res := &lfxv2campaignservicebriefs.MetaTargetingUpdate{
+		AdSetID:           v.AdSetID,
 		AgeMin:            v.AgeMin,
 		AgeMax:            v.AgeMax,
 		AdvantageAudience: v.AdvantageAudience,
