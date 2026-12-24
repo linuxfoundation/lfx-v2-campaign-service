@@ -71,4 +71,9 @@ requires changing `PodMemoryLimitBytes` in the same change**; the test names whi
 holds an admission permit indefinitely, exhausting the budget with requests that never complete —
 so it is part of the same control, not an unrelated timeout.
 
+`MaxRequestHeaderBytes` (64 KiB, #1152) caps the request line and headers of every request. They are
+read before any handler runs, so neither the body caps nor upload admission covers them, and
+net/http's own default is 1 MiB. A larger request gets a `431` from net/http itself: it never reaches
+the middleware, so it has no request id and no `{code, message}` body.
+
 See [pkg/constants](../../../pkg/constants).
