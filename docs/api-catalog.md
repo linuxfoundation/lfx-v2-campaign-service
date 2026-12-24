@@ -5517,10 +5517,10 @@ videoAssetId?: string            — OPTIONAL id of an MP4 creative asset upload
 **Meta carousel** (`metaConfig.format: "carousel"`, #550 gap 10). Each variant is one card:
 
 ```
-cards                           — 2-10 variants (else a synchronous 400). Each card REQUIRES an
-                                  image — `imageUrl` (→ card `picture`) or `imageAssetId`
-                                  (uploaded once per distinct image → card `image_hash`) — and
-                                  no `videoAssetId` — or a video (below). Card fields: `headline` → `name`,
+cards                           — 2-10 variants (else a synchronous 400). Each card REQUIRES
+                                  either an image — `imageUrl` (→ card `picture`) or
+                                  `imageAssetId` (uploaded once per distinct image → card
+                                  `image_hash`) — or a video (`videoAssetId`, below). Card fields: `headline` → `name`,
                                   `description` → `description`, its own UTM-tagged link
                                   (`utm_content=variant-N`) → `link`, and the ad's
                                   `callToAction` button with that link. The link opens the

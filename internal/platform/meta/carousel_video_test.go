@@ -324,6 +324,8 @@ func TestCreateCampaign_CarouselVideoRefusalsSendNothing(t *testing.T) {
 			if res != nil || !errors.As(err, &refusal) || !errors.Is(err, domain.ErrCreateConfigInvalid) || !strings.Contains(err.Error(), tc.want) {
 				t.Fatalf("CreateCampaign = %+v, %v; want a refusal containing %q", res, err, tc.want)
 			}
+			s.mu.Lock()
+			defer s.mu.Unlock()
 			if len(s.log) != 0 {
 				t.Errorf("requests sent: %v", s.log)
 			}
@@ -352,6 +354,8 @@ func TestCreateCampaign_CarouselCreativeFeatures(t *testing.T) {
 			if _, err := videoClient(s.start(t), &sleeps).CreateCampaign(context.Background(), in); err != nil {
 				t.Fatalf("CreateCampaign: %v", err)
 			}
+			s.mu.Lock()
+			defer s.mu.Unlock()
 			for feature, want := range map[string]bool{"text_optimizations": true, "image_touchups": tc.image, "image_animation": tc.image, "video_auto_crop": tc.video, "video_filtering": tc.video} {
 				if got := strings.Contains(s.creative, `"`+feature+`":{"enroll_status":"OPT_OUT"}`); got != want {
 					t.Errorf("%s sent = %v, want %v", feature, got, want)
