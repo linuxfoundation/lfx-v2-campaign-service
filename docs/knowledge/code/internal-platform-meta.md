@@ -1180,7 +1180,7 @@ again by the client:
 - `CheckPlacementObjective`: no right column on awareness, engagement or a lead form, no in-stream on
   conversions. The audience estimate applies it too.
 - `CheckPlacementVideo`: the right column cannot be a video ad's only placement. Adding a video ad to such
-  a campaign (`AddMetaAd`) is refused the same way.
+  a campaign (`AddMetaAd`) is refused the same way, on the ad set's placements as Meta reports them now.
 
 Left to Meta, since the page does not call them invalid: a carousel on Instagram explore, profile or Reels
 placements (the page names only `stream`, `story` and `ig_search` for carousels), an image ad in in-stream or

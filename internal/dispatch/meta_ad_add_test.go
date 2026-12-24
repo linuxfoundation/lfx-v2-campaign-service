@@ -46,7 +46,7 @@ func (a *metaAddAPI) start(t *testing.T) string {
 	}
 	defaults := map[string]string{
 		"GET /555":                  `{"id":"555","status":"PAUSED","account_id":"777","objective":"OUTCOME_TRAFFIC"}`,
-		"GET /888":                  `{"id":"888","campaign_id":"555","status":"PAUSED"}`,
+		"GET /888":                  `{"id":"888","campaign_id":"555","status":"PAUSED","targeting":{"geo_locations":{"countries":["US"]}}}`,
 		"GET /901":                  ad("901"),
 		"GET /888/ads":              `{"data":[` + ad("901") + `,` + ad("902") + `]}`,
 		"GET /4242":                 `{"id":"4242","page":{"id":"987654321"},"status":"ACTIVE"}`,

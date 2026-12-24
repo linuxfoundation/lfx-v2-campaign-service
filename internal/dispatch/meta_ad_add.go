@@ -45,7 +45,8 @@ const metaAddVideoWait = 35 * time.Second
 //     the shared asset memory is ErrMetaAdAddBusy (503).
 //  5. openMetaAdSet: provenance, credentials, the connection's account, and the campaign and the
 //     recorded ad set as Meta reports them. Neither may be DELETED or ARCHIVED, and the campaign's
-//     objective must be the one the snapshot was created with.
+//     objective must be the one the snapshot was created with. For a video, the ad set's placements
+//     are read too: the right column alone is ErrMetaAdAddInvalid (400).
 //  6. A replaced ad is READ and must be an ad of that ad set, campaign and account, not DELETED or
 //     ARCHIVED.
 //  7. The ad set's ads are counted for the new one's variant number, and the campaign's Instant Form,
@@ -84,9 +85,6 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	}
 	if err := checkMetaVideoVariants(metaConfig{Variants: []meta.AdVariant{variant}, LeadFormID: snap.LeadFormID}); err != nil {
 		return nil, metaAdAddInvalid(err)
-	}
-	if variant.VideoAssetID != "" && meta.OnlyRightColumn(metaPlacements(snap)) {
-		return nil, metaAdAddInvalid(domain.PreflightRefusalf("this campaign runs only in Facebook's right column, where Meta does not accept a video ad on its own; add an image ad"))
 	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
@@ -137,6 +135,16 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	}
 	if err := checkMetaAdAddObjective(target.settings, snap); err != nil {
 		return nil, err
+	}
+	if variant.VideoAssetID != "" {
+		// Read live: the snapshot can be replaced (update-campaign) and the placements edited in Meta.
+		targeting, err := target.client.GetAdSetTargeting(ctx, target.adSetID)
+		if err != nil {
+			return nil, fmt.Errorf("%s: %w", op, err)
+		}
+		if targeting.OnlyRightColumn() {
+			return nil, metaAdAddInvalid(domain.PreflightRefusalf("this campaign runs only in Facebook's right column, where Meta does not accept a video ad on its own; add an image ad"))
+		}
 	}
 	pageID := strings.TrimSpace(target.res.providerConfig["page_id"])
 	if err := meta.ValidatePageID(pageID); err != nil {

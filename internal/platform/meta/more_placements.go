@@ -3,7 +3,10 @@
 
 package meta
 
-import "strings"
+import (
+	"encoding/json"
+	"strings"
+)
 
 // The remaining manual placements (#1145), and the rules of Meta's Placement Targeting reference:
 // https://developers.facebook.com/docs/marketing-api/audiences/reference/placement-targeting/
@@ -30,9 +33,10 @@ type MorePlacements struct {
 }
 
 const (
-	platformFacebook  = "facebook"
-	platformInstagram = "instagram"
-	platformThreads   = "threads"
+	platformFacebook    = "facebook"
+	positionRightColumn = "right_hand_column"
+	platformInstagram   = "instagram"
+	platformThreads     = "threads"
 )
 
 // morePlacement is one of MorePlacements as Meta names it. needsFeed marks the ones Meta accepts only
@@ -46,7 +50,7 @@ type morePlacement struct {
 // list is every placement of m, in the order they are sent.
 func (m MorePlacements) list() []morePlacement {
 	return []morePlacement{
-		{"FacebookRightColumn", platformFacebook, "right_hand_column", false, m.FacebookRightColumn},
+		{"FacebookRightColumn", platformFacebook, positionRightColumn, false, m.FacebookRightColumn},
 		{"FacebookMarketplace", platformFacebook, "marketplace", true, m.FacebookMarketplace},
 		{"FacebookVideoFeeds", platformFacebook, "video_feeds", false, m.FacebookVideoFeeds},
 		{"FacebookSearch", platformFacebook, "search", true, m.FacebookSearch},
@@ -140,6 +144,15 @@ func CheckPlacementVideo(p Placement, format string, variants []AdVariant) error
 		}
 	}
 	return nil
+}
+
+// OnlyRightColumn reports whether an ad set, as Meta reports it now, runs only in Facebook's right column. No publisher_platforms is automatic placement, and no facebook_positions is all of them.
+func (t *AdSetTargeting) OnlyRightColumn() bool {
+	only := func(key, want string) bool {
+		var v []string
+		return json.Unmarshal(t.members[key], &v) == nil && len(v) == 1 && v[0] == want
+	}
+	return only("publisher_platforms", platformFacebook) && only("facebook_positions", positionRightColumn)
 }
 
 // OnlyRightColumn reports whether Facebook's right column is the only placement that is on.

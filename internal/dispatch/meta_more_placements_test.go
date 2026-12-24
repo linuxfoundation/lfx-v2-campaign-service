@@ -104,13 +104,47 @@ func TestMeta_MorePlacementsSnapshot(t *testing.T) {
 	}
 }
 
-func TestMeta_AddMetaAd_VideoOnARightColumnCampaign(t *testing.T) {
+// A video ad is checked against the placements Meta reports, whatever the snapshot says.
+func TestMeta_AddMetaAd_VideoReadsTheLivePlacements(t *testing.T) {
 	metaAddFlags(t)
-	row := metaAddRow()
-	row.ConfigSnapshot = []byte(strings.Replace(metaAddSnapshotJSON, `{`, `{"placements":{"FacebookFeed":false,"InstagramFeed":false,"FacebookRightColumn":true},`, 1))
-	api := &metaAddAPI{}
-	_, err := runMetaAdd(t, api, row, metaAddBrief(), metaAdd(func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }), nil)
-	if !errors.Is(err, domain.ErrMetaAdAddInvalid) || !strings.Contains(err.Error(), "right column") || len(api.requests()) != 0 {
-		t.Errorf("AddMetaAd = %v after %v, want a refusal and no request", err, api.requests())
+	const onlyRight = `{"placements":{"FacebookFeed":false,"InstagramFeed":false,"FacebookRightColumn":true},`
+	adSet := func(targeting string) string {
+		return `{"id":"888","campaign_id":"555","status":"PAUSED","targeting":` + targeting + `}`
+	}
+	for name, tc := range map[string]struct {
+		snapshot, adSet string
+		image           bool
+		want            string // "" when the ad is added
+	}{
+		"right column alone, not in the snapshot": {`{`, adSet(`{"publisher_platforms":["facebook"],"facebook_positions":["right_hand_column"]}`), false, "right column"},
+		"right column alone, an image ad":         {onlyRight, adSet(`{"publisher_platforms":["facebook"],"facebook_positions":["right_hand_column"]}`), true, ""},
+		"only the snapshot says so":               {onlyRight, adSet(`{"publisher_platforms":["facebook"],"facebook_positions":["feed","right_hand_column"]}`), false, ""},
+		"another platform too":                    {onlyRight, adSet(`{"publisher_platforms":["facebook","instagram"],"facebook_positions":["right_hand_column"]}`), false, ""},
+		"every Facebook position":                 {onlyRight, adSet(`{"publisher_platforms":["facebook"]}`), false, ""},
+		"no targeting reported":                   {`{`, `{"id":"888","campaign_id":"555","status":"PAUSED"}`, false, "targeting"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			row := metaAddRow()
+			row.ConfigSnapshot = []byte(strings.Replace(metaAddSnapshotJSON, `{`, tc.snapshot, 1))
+			api := &metaAddAPI{answers: map[string]metaAddAnswer{"GET /888": {body: tc.adSet}}}
+			asset := &model.CreativeAsset{ID: metaVideoAssetID, Bytes: []byte("MP4"), MimeType: model.MimeTypeMP4}
+			edit := func(a *model.MetaAdAdd) { a.VideoAssetID = metaVideoAssetID }
+			if tc.image {
+				asset, edit = metaAddImage, func(a *model.MetaAdAdd) { a.ImageAssetID = metaVideoAssetID }
+			}
+			_, err := runMetaAdd(t, api, row, metaAddBrief(), metaAdd(edit), asset)
+			if tc.want == "" {
+				if err != nil {
+					t.Errorf("AddMetaAd = %v, want the ad added", err)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), tc.want) || len(api.writes()) != 0 {
+				t.Errorf("AddMetaAd = %v after %v, want a refusal and no write", err, api.writes())
+			}
+			if tc.want == "right column" && !errors.Is(err, domain.ErrMetaAdAddInvalid) {
+				t.Errorf("AddMetaAd = %v, want ErrMetaAdAddInvalid", err)
+			}
+		})
 	}
 }
