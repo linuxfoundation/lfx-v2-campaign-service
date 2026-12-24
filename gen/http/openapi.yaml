@@ -35045,24 +35045,12 @@ definitions:
                     $ref: '#/definitions/MetaAdsLeadFormQuestion'
                 description: 1-12 questions, at most 3 of them custom (this service's caps), including at least one contact field
                 example:
-                    - label: What would you like to speak about?
+                    - predefined_field: EMAIL
+                    - label: Will you submit a talk?
                       options:
                         - "Yes"
                         - "No"
-                      predefined_field: EMAIL
-                      type: text
-                    - label: What would you like to speak about?
-                      options:
-                        - "Yes"
-                        - "No"
-                      predefined_field: EMAIL
-                      type: text
-                    - label: What would you like to speak about?
-                      options:
-                        - "Yes"
-                        - "No"
-                      predefined_field: EMAIL
-                      type: text
+                      type: multiple_choice
                 minItems: 1
                 maxItems: 12
             thank_you:
@@ -35091,24 +35079,12 @@ definitions:
             privacy_policy_link_text: Privacy policy
             privacy_policy_url: https://www.linuxfoundation.org/legal/privacy-policy
             questions:
-                - label: What would you like to speak about?
+                - predefined_field: EMAIL
+                - label: Will you submit a talk?
                   options:
                     - "Yes"
                     - "No"
-                  predefined_field: EMAIL
-                  type: text
-                - label: What would you like to speak about?
-                  options:
-                    - "Yes"
-                    - "No"
-                  predefined_field: EMAIL
-                  type: text
-                - label: What would you like to speak about?
-                  options:
-                    - "Yes"
-                    - "No"
-                  predefined_field: EMAIL
-                  type: text
+                  type: multiple_choice
             thank_you:
                 button_text: See the event
                 button_type: VIEW_WEBSITE
@@ -39473,12 +39449,7 @@ definitions:
                     - text
                     - multiple_choice
         example:
-            label: What would you like to speak about?
-            options:
-                - "Yes"
-                - "No"
             predefined_field: EMAIL
-            type: text
     MetaAdsLeadFormThankYou:
         title: MetaAdsLeadFormThankYou
         type: object

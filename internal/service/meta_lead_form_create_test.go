@@ -140,6 +140,41 @@ func TestCreateMetaAdsLeadForm_RefusedBeforeTheDispatcher(t *testing.T) {
 	}
 }
 
+// An optional text sent as "" is refused by name, never dropped as if it had been omitted.
+func TestCreateMetaAdsLeadForm_BlankOptionalTextIsRefused(t *testing.T) {
+	t.Setenv(constants.EnvMetaLeadFormCreateEnabled, "true")
+	blank := strPtr("")
+	for field, mut := range map[string]func(*conn.CreateMetaAdsLeadFormPayload){
+		"locale":                   func(p *conn.CreateMetaAdsLeadFormPayload) { p.Locale = blank },
+		"privacy_policy_link_text": func(p *conn.CreateMetaAdsLeadFormPayload) { p.PrivacyPolicyLinkText = blank },
+		"follow_up_url":            func(p *conn.CreateMetaAdsLeadFormPayload) { p.FollowUpURL = blank },
+		"questions[0].label":       func(p *conn.CreateMetaAdsLeadFormPayload) { p.Questions[0].Label = blank },
+		"intro.button_text": func(p *conn.CreateMetaAdsLeadFormPayload) {
+			p.Intro = &conn.MetaAdsLeadFormIntro{Title: "T", Content: []string{"a"}, ButtonText: blank}
+		},
+		"thank_you.message": func(p *conn.CreateMetaAdsLeadFormPayload) {
+			p.ThankYou = &conn.MetaAdsLeadFormThankYou{Title: "Y", ButtonType: "NONE", Message: blank}
+		},
+		"thank_you.button_text": func(p *conn.CreateMetaAdsLeadFormPayload) {
+			p.ThankYou = &conn.MetaAdsLeadFormThankYou{Title: "Y", ButtonType: "NONE", ButtonText: blank}
+		},
+		"thank_you.website_url": func(p *conn.CreateMetaAdsLeadFormPayload) {
+			p.ThankYou = &conn.MetaAdsLeadFormThankYou{Title: "Y", ButtonType: "NONE", WebsiteURL: blank}
+		},
+	} {
+		t.Run(field, func(t *testing.T) {
+			d := &mockMetaLeadFormCreator{res: &model.MetaLeadFormCreated{PageID: "987", ID: "67", Name: "KubeCon CFP"}}
+			p := metaLeadFormPayload()
+			mut(p)
+			_, err := metaLeadFormService(d, &fakeMarketingOps{allow: true}).CreateMetaAdsLeadForm(opsActor, p)
+			var bad *conn.BadRequestError
+			if !errors.As(err, &bad) || !strings.Contains(bad.Message, field+" must not be blank") || d.calls != 0 {
+				t.Fatalf("err = %v after %d dispatcher calls, want a 400 naming %s", err, d.calls, field)
+			}
+		})
+	}
+}
+
 func TestCreateMetaAdsLeadForm_ErrorMapping(t *testing.T) {
 	t.Setenv(constants.EnvMetaLeadFormCreateEnabled, "true")
 	for _, tc := range []struct {

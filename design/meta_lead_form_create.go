@@ -43,6 +43,8 @@ var MetaAdsLeadFormQuestion = Type("meta-ads-lead-form-question", func() {
 		MaxLength(15)
 		Example([]string{"Yes", "No"})
 	})
+	// Without it the generated example sets every field at once, which the create refuses.
+	Example(Val{"predefined_field": "EMAIL"})
 })
 
 // MetaAdsLeadFormIntro is the screen before the questions.
@@ -140,6 +142,10 @@ func metaAdsLeadFormCreateMethod() {
 			Attribute("questions", ArrayOf(MetaAdsLeadFormQuestion), "1-12 questions, at most 3 of them custom (this service's caps), including at least one contact field", func() {
 				MinLength(1)
 				MaxLength(12)
+				Example([]Val{
+					{"predefined_field": "EMAIL"},
+					{"type": "multiple_choice", "label": "Will you submit a talk?", "options": []string{"Yes", "No"}},
+				})
 			})
 			Attribute("intro", MetaAdsLeadFormIntro, "The screen before the questions; omit for none")
 			Attribute("disclaimer", MetaAdsLeadFormDisclaimer, "A custom disclaimer with consent checkboxes; omit for none")

@@ -126,22 +126,32 @@ func (s *ConnectionService) CreateMetaAdsLeadForm(ctx context.Context, p *conn.C
 }
 
 // metaLeadFormSpec copies the payload into the platform's form. A null list element (which the
-// generated decoder leaves nil) is refused here, never skipped.
+// generated decoder leaves nil) and an optional text sent as "" are refused here, where they still
+// differ from an omitted one: a form can never be edited, so nothing the caller sent is dropped.
 func metaLeadFormSpec(p *conn.CreateMetaAdsLeadFormPayload) (meta.LeadFormSpec, error) {
+	var blank error
+	text := func(field string, v *string) string {
+		if v != nil && strings.TrimSpace(*v) == "" && blank == nil {
+			blank = fmt.Errorf("%w: %s must not be blank; omit it instead", meta.ErrLeadFormInvalid, field)
+		}
+		return deref(v)
+	}
 	f := meta.LeadFormSpec{
-		Name: p.Name, Locale: deref(p.Locale), PrivacyPolicyURL: p.PrivacyPolicyURL, PrivacyPolicyText: deref(p.PrivacyPolicyLinkText),
-		FollowUpURL: deref(p.FollowUpURL), OptimizedForQuality: p.OptimizedForQuality,
+		Name: p.Name, Locale: text("locale", p.Locale), PrivacyPolicyURL: p.PrivacyPolicyURL, PrivacyPolicyText: text("privacy_policy_link_text", p.PrivacyPolicyLinkText),
+		FollowUpURL: text("follow_up_url", p.FollowUpURL), OptimizedForQuality: p.OptimizedForQuality,
 	}
 	for i, q := range p.Questions {
 		if q == nil {
 			return f, fmt.Errorf("%w: questions[%d] is null", meta.ErrLeadFormInvalid, i)
 		}
 		f.Questions = append(f.Questions, meta.LeadFormQuestion{
-			PredefinedField: deref(q.PredefinedField), Type: deref(q.Type), Label: deref(q.Label), Options: q.Options,
+			PredefinedField: text(fmt.Sprintf("questions[%d].predefined_field", i), q.PredefinedField),
+			Type:            text(fmt.Sprintf("questions[%d].type", i), q.Type),
+			Label:           text(fmt.Sprintf("questions[%d].label", i), q.Label), Options: q.Options,
 		})
 	}
 	if in := p.Intro; in != nil {
-		f.Intro = &meta.LeadFormIntro{Title: in.Title, Style: deref(in.Style), Content: in.Content, ButtonText: deref(in.ButtonText)}
+		f.Intro = &meta.LeadFormIntro{Title: in.Title, Style: text("intro.style", in.Style), Content: in.Content, ButtonText: text("intro.button_text", in.ButtonText)}
 	}
 	if d := p.Disclaimer; d != nil {
 		f.Disclaimer = &meta.LeadFormDisclaimer{Title: d.Title, Body: d.Body}
@@ -153,10 +163,10 @@ func metaLeadFormSpec(p *conn.CreateMetaAdsLeadFormPayload) (meta.LeadFormSpec, 
 		}
 	}
 	if t := p.ThankYou; t != nil {
-		f.ThankYou = &meta.LeadFormThankYou{Title: t.Title, Message: deref(t.Message), ButtonType: t.ButtonType,
-			ButtonText: deref(t.ButtonText), WebsiteURL: deref(t.WebsiteURL)}
+		f.ThankYou = &meta.LeadFormThankYou{Title: t.Title, Message: text("thank_you.message", t.Message), ButtonType: t.ButtonType,
+			ButtonText: text("thank_you.button_text", t.ButtonText), WebsiteURL: text("thank_you.website_url", t.WebsiteURL)}
 	}
-	return f, nil
+	return f, blank
 }
 
 // metaLeadFormInvalidMessage is the 400 for a form the rules refuse. The platform's text names the
