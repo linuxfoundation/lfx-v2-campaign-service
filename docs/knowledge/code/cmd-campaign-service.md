@@ -66,7 +66,8 @@ it would bound only the decode tail and leave the unauthenticated read unguarded
 appearing to bound it. `MaxBodyBytes` bounds ONE body; admission bounds how many may be in
 flight at once.
 
-`buildServer` is the third seam, holding the `http.Server` timeouts. They share one clock:
+`buildServer` is the third seam, holding the `http.Server` timeouts and the request header cap
+(`MaxRequestHeaderBytes`, #1152). The timeouts share one clock:
 the write deadline is installed when the headers are read and keeps expiring through the
 body read and the handler, so `DefaultReadTimeout` plus `UploadHandlerHeadroom` must stay
 within `DefaultWriteTimeout`. Extracting the constructor is what lets a test assert that on
