@@ -86,14 +86,8 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	if err := checkMetaVideoVariants(metaConfig{Variants: []meta.AdVariant{variant}, LeadFormID: snap.LeadFormID}); err != nil {
 		return nil, metaAdAddInvalid(err)
 	}
-	// The campaign's goal decides which ads it can run (#1159): the new ad is judged with the ads the
-	// campaign was created with.
-	if err := meta.CheckGoalCreatives(snap.OptimizationGoal, snap.Format, append([]meta.AdVariant{variant}, snap.Variants...)); err != nil {
-		reason := "this campaign optimizes for ad recall, where Meta takes only images or only videos; make the new ad the kind its other ads are"
-		if strings.EqualFold(strings.TrimSpace(snap.OptimizationGoal), meta.OptimizationThruPlay) {
-			reason = "this campaign optimizes for video plays (ThruPlay), so its ads must be videos; set video_asset_id"
-		}
-		return nil, metaAdAddInvalid(domain.PreflightRefusalf("%s", reason))
+	if err := checkMetaAdAddGoal(campaign, variant); err != nil {
+		return nil, err
 	}
 	bf, err := decodeBriefFields(brief)
 	if err != nil {
@@ -231,6 +225,29 @@ func checkMetaReplacedAd(ctx context.Context, target *metaAdSetTarget, campaign 
 	return fmt.Errorf("%s: ad %s reports a status this service does not recognise (%d bytes); nothing was changed", op, adID, len(state.Status))
 }
 
+// checkMetaAdAddGoal refuses (ErrMetaAdAddInvalid) an ad the campaign's optimization goal cannot run
+// (#1159). The goal and the kind of the existing ads come from the create's result: update-campaign can
+// replace the snapshot, but not what the ad set was created with. A result that records no goal (the
+// objective's own, or an ad set reused by name) refuses nothing here, and Meta decides.
+func checkMetaAdAddGoal(campaign *model.Campaign, variant meta.AdVariant) error {
+	var result meta.CampaignResult
+	if err := json.Unmarshal(campaign.Result, &result); err != nil {
+		return metaAdAddUnfit("the campaign's recorded result cannot be read; add the ad in Meta Ads Manager", err)
+	}
+	ads := []meta.AdVariant{variant}
+	for _, ad := range result.Ads {
+		ads = append(ads, meta.AdVariant{VideoAssetID: ad.VideoID})
+	}
+	if meta.CheckGoalCreatives(result.OptimizationGoal, result.Format, ads) == nil {
+		return nil
+	}
+	// This endpoint's own words: the create's name metaConfig fields.
+	if result.OptimizationGoal == meta.OptimizationThruPlay {
+		return metaAdAddInvalid(domain.PreflightRefusalf("this campaign optimizes for video plays (ThruPlay), so its ads must be videos; set video_asset_id"))
+	}
+	return metaAdAddInvalid(domain.PreflightRefusalf("this campaign optimizes for ad recall, where Meta takes only images or only videos; make the new ad the kind its other ads are"))
+}
+
 // metaAdAddSnapshot reads the row's config snapshot (the metaConfig the create stored) for the
 // settings the create put on every creative, and refuses (ErrMetaAdAddUnfit) one that cannot be used:
 // a boost (#1136), a dynamic creative (#1154), unreadable, without variants, a carousel, an unknown objective, a lead form, a custom
@@ -238,7 +255,8 @@ func checkMetaReplacedAd(ctx context.Context, target *metaAdSetTarget, campaign 
 // off now.
 //
 // update-campaign can replace the snapshot, so what the row's result also records (the format, the
-// lead form, the custom conversion and the conversion event) is compared here, and the objective with Meta's (checkMetaAdAddObjective).
+// lead form, the custom conversion and the conversion event) is compared here, and the objective with
+// Meta's (checkMetaAdAddObjective). The optimization goal is not read from it at all (checkMetaAdAddGoal).
 func metaAdAddSnapshot(campaign *model.Campaign) (metaConfig, error) {
 	var snap metaConfig
 	if metaIsBoost(campaign) {

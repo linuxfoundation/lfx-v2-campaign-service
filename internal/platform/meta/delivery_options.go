@@ -20,9 +20,9 @@ const OptimizationLandingPageViews = "LANDING_PAGE_VIEWS"
 // FrequencyCap is metaConfig.frequencyCap (#550, gap 18): at most MaxImpressions impressions per
 // person every IntervalDays days, sent as the ad set's `frequency_control_specs`
 // (`[{"event":"IMPRESSIONS","interval_days":…,"max_frequency":…}]`, Ad Set reference). Meta takes
-// it only on an ad set that optimizes for REACH or THRUPLAY, which here is the awareness
-// objective without another goal (CheckGoalDelivery), so it is refused on every other one rather than sent and refused by Meta after the
-// campaign exists.
+// it only on an ad set that optimizes for REACH or THRUPLAY, which here is the awareness objective
+// with its own goal (REACH) or with THRUPLAY. Every other objective, and awareness with another goal
+// (CheckGoalDelivery), is refused rather than sent and refused by Meta after the campaign exists.
 type FrequencyCap struct {
 	MaxImpressions int `json:"maxImpressions"`
 	IntervalDays   int `json:"intervalDays"`

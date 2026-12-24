@@ -3089,6 +3089,10 @@ type CampaignResult struct {
 	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
 	// record a later config edit cannot change. Rows created before #987 have none.
 	LeadFormID string `json:",omitempty"`
+	// OptimizationGoal is the goal metaConfig.optimizationGoal chose for the ad set THIS run created
+	// (#1159), "" for the objective's own goal and for a reused ad set. Set on a partial result too, so
+	// AddMetaAd knows which ads the ad set can run from a record a later config edit cannot change.
+	OptimizationGoal string `json:",omitempty"`
 	// VideoIDs names every video this run uploaded to the ad account (#550 gap 9), keyed by the
 	// variant's video asset id (or "variant-N" without one), whether or not its ad was created —
 	// so a video left unused by a failed or not-yet-ready variant is findable. Empty without
@@ -3877,6 +3881,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if boost {
 		resultFormat = FormatBoost
 	}
+	createdGoal := "" // the chosen goal, from this run's attempt to create the ad set on
 	partialResult := func() *CampaignResult {
 		var vids map[string]string
 		if len(videoIDs) > 0 {
@@ -3896,7 +3901,8 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			VideoIDs:     vids,
 			Format:       resultFormat,
 			// On a partial result too: Meta may hold the ad set.
-			DynamicCreative: in.DynamicCreative != nil,
+			DynamicCreative:  in.DynamicCreative != nil,
+			OptimizationGoal: createdGoal,
 		}
 	}
 
@@ -4046,7 +4052,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 			steps = append(steps, fmt.Sprintf("Warning: attribution setting NOT applied to reused ad set %s; its existing attribution window is unchanged — verify it in Meta Ads Manager", adSetID))
 		}
 	} else {
-		adSetCreated = true
+		adSetCreated, createdGoal = true, goal
 		var adSetResp createResponse
 		if err := c.doCreate(ctx, "/"+accountID+"/adsets", adSetBody, &adSetResp); err != nil {
 			// The campaign was already created (PAUSED). Return a partial result carrying

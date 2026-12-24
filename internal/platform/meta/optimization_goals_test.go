@@ -74,7 +74,7 @@ func TestCreateCampaign_ThruPlay(t *testing.T) {
 	in.Objective, in.OptimizationGoal, in.FrequencyCap = "awareness", "thruplay", &FrequencyCap{MaxImpressions: 2, IntervalDays: 7}
 	in.Variants = []AdVariant{videoVariant("Keynote"), videoVariant("Keynote 2")}
 	res, err := videoClient(srv.URL, &sleeps).CreateCampaign(context.Background(), in)
-	if err != nil || res.AdCount != 2 {
+	if err != nil || res.AdCount != 2 || res.OptimizationGoal != "THRUPLAY" {
 		t.Fatalf("CreateCampaign = %+v, %v", res, err)
 	}
 	body := adSet.get()

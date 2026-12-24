@@ -1379,8 +1379,9 @@ with an Instant Form. All are billed on IMPRESSIONS. On awareness, every goal bu
 `{"page_id"}`, as the table asks (`goalPromotedObject`); REACH keeps the body it always had, without one.
 `CheckGoalDelivery` refuses a frequency cap with IMPRESSIONS or AD_RECALL_LIFT (Meta takes it with REACH and
 THRUPLAY only) and a cost cap with REACH or IMPRESSIONS. `CheckGoalCreatives` refuses THRUPLAY unless every ad is
-a single video, and AD_RECALL_LIFT with images and videos mixed; `AddMetaAd` applies it to a new ad with the
-campaign's recorded goal and variants. The audience estimate sends the chosen goal and promoted object. The
+a single video, and AD_RECALL_LIFT with images and videos mixed. `CampaignResult.OptimizationGoal` records the
+chosen goal when the run created the ad set, and `AddMetaAd` applies the same rule to a new ad from that result
+(the goal and each ad's `VideoID`), never from the config snapshot, which update-campaign can replace. The audience estimate sends the chosen goal and promoted object. The
 dispatcher gates these goals behind `META_MORE_OPTIMIZATION_GOALS_ENABLED` (default off) alone
 (`IsTrafficClickGoal` tells the two sets apart). Left out: VALUE, EVENT_RESPONSES, PAGE_LIKES, and THRUPLAY on
 engagement, whose destination type is in limited beta. Not verified live.
