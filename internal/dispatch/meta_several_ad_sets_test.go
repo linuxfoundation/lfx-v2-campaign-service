@@ -299,26 +299,39 @@ func TestMeta_Levers_SeveralAdSets(t *testing.T) {
 	}
 }
 
-// Every edit of the campaign's one ad set is refused before any request, saying why.
+// An edit that does not say which ad set it is for, or names one the row does not record, is refused
+// before any request, and so is any bid edit. An end date needs no id, only recorded ad sets.
 func TestMeta_Edits_SeveralAdSets(t *testing.T) {
 	t.Setenv(constants.EnvMetaScheduleUpdateEnabled, "true")
+	t.Setenv(constants.EnvMetaTargetingUpdateEnabled, "true")
+	t.Setenv(constants.EnvMetaAudienceTargetingEnabled, "true")
 	ctx := context.Background()
 	failedEarly := &model.Campaign{PlatformCampaignID: "23847290", Result: []byte(`{"AccountID":"act_777"}`), ConfigSnapshot: []byte(`{"adSets":[{},{}]}`)}
 	for name, row := range map[string]*model.Campaign{"recorded": severalAdSetsRow(), "none created": failedEarly} {
 		srv, seen := severalServer(t, nil)
 		d := cascadeDispatcher(srv)
-		refuse := func(reason string, cause error) error { return fmt.Errorf("%s: %w", reason, cause) }
-		_, openErr := d.openMetaAdSet(ctx, "proj", model.ProviderMetaAds, row, "op", "targeting", refuse)
-		_, addErr := d.AddMetaAd(ctx, "proj", model.ProviderMetaAds, row, testBrief(), model.MetaAdAdd{})
-		for edit, err := range map[string]error{
-			"budget":   d.WriteBudget(ctx, "proj", model.ProviderMetaAds, row, model.BudgetChange{Amount: 5, Type: model.BudgetDaily}),
-			"bid":      d.WriteBid(ctx, "proj", model.ProviderMetaAds, row, model.BidChange{Amount: 1, Type: model.BidTypeCPC}),
-			"schedule": d.WriteSchedule(ctx, "proj", model.ProviderMetaAds, row, model.ScheduleChange{EndDate: "2099-03-01"}),
-			"open":     openErr,
-			"add ad":   addErr,
-		} {
-			if !errors.Is(err, domain.ErrMetaSeveralAdSets) || strings.Contains(err.Error(), "adopted") {
-				t.Errorf("%s, %s: %v", name, edit, err)
+		if err := d.WriteBid(ctx, "proj", model.ProviderMetaAds, row, model.BidChange{Amount: 1, Type: model.BidTypeCPC}); !errors.Is(err, domain.ErrMetaSeveralAdSets) {
+			t.Errorf("%s, bid: %v", name, err)
+		}
+		for _, id := range []string{"", "903"} {
+			_, addErr := d.AddMetaAd(ctx, "proj", model.ProviderMetaAds, row, testBrief(), model.MetaAdAdd{AdSetID: id})
+			edits := map[string]error{
+				"budget":    d.WriteBudget(ctx, "proj", model.ProviderMetaAds, row, model.BudgetChange{Amount: 5, Type: model.BudgetDaily, AdSetID: id}),
+				"targeting": d.WriteTargeting(ctx, "proj", model.ProviderMetaAds, row, model.TargetingChange{Meta: &model.MetaTargetingChange{AdSetID: id, AgeMin: metaAge30()}}),
+				"add ad":    addErr,
+			}
+			want, text := domain.ErrMetaSeveralAdSets, "several ad sets"
+			if id != "" {
+				want, text = domain.ErrMetaAdSetNotRecorded, ""
+			}
+			if name == "none created" {
+				edits["schedule"] = d.WriteSchedule(ctx, "proj", model.ProviderMetaAds, row, model.ScheduleChange{EndDate: "2099-03-01"})
+				want, text = nil, "was created"
+			}
+			for edit, err := range edits {
+				if err == nil || (want != nil && !errors.Is(err, want)) || !strings.Contains(err.Error(), text) || strings.Contains(err.Error(), "adopted") {
+					t.Errorf("%s, %s with id %q: %v", name, edit, id, err)
+				}
 			}
 		}
 		if got := seen(); len(got) != 0 {

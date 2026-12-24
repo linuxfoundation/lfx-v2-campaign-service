@@ -1010,11 +1010,11 @@ var (
 	// (Meta reports it DELETED or ARCHIVED). Nothing was changed; mapped to 409.
 	ErrMetaAdSetUnwritable = errors.New("the ad set's status cannot be changed")
 
-	// ErrMetaSeveralAdSets indicates an edit of the campaign's one ad set on a campaign created with
-	// several (#1161). Nothing was changed; mapped to 409.
+	// ErrMetaSeveralAdSets indicates an edit that must say which ad set it is for (#1163), or a bid edit,
+	// on a campaign created with several (#1161). Nothing was changed; mapped to 409.
 	ErrMetaSeveralAdSets = errors.New("the campaign has several ad sets")
 
-	// ErrMetaAdSetNotRecorded indicates an ACTIVATE of an ad set other than the one this service
+	// ErrMetaAdSetNotRecorded indicates an ACTIVATE or an edit (#1163) of an ad set other than the one this service
 	// created for the campaign (the row's recorded ad set): this service never verified that ad
 	// set's targeting, so it will not switch its delivery on. Pausing any of the campaign's ad
 	// sets stays allowed. Decided before any write; mapped to 409.

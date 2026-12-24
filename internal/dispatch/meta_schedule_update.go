@@ -34,8 +34,9 @@ func metaScheduleRefused(reason string, cause, sentinel error) error {
 	return &scheduleRefusalError{reason: reason, err: fmt.Errorf("write meta campaign schedule: %w: %w", cause, sentinel)}
 }
 
-// WriteSchedule implements service.ScheduleWriter for Meta (#979): it moves the end_time of the ONE
-// ad set this service created for the campaign to 23:59:59 UTC of change.EndDate, as at create.
+// WriteSchedule implements service.ScheduleWriter for Meta (#979): it moves the end_time of every
+// ad set this service created for the campaign (one, or several since #1161) to 23:59:59 UTC of
+// change.EndDate, as at create.
 //
 // WHERE THE FLIGHT LIVES. The create writes start_time and end_time on the AD SET, never on the
 // campaign, so the ad set the row recorded (metaAdSetID) is the object written. A row without one
@@ -54,7 +55,12 @@ func metaScheduleRefused(reason string, cause, sentinel error) error {
 // An end the ad set already has is recorded without a write and without the state rules, so a
 // retry after a confirmed change whose row update failed reconciles.
 //
-// ONE POST, end_time only, never retried in-call. Meta's minimum budget for the longer flight
+// SEVERAL AD SETS (#1163): all are read and checked before the first write, one that already has the
+// end is not written, and the first failed write stops the change. Unless no ad set
+// has the new end, it is a partialScheduleError (503) naming each ad set's state, and the row keeps the old
+// end; sending the same end again finishes it.
+//
+// ONE POST per ad set, end_time only, never retried in-call. Meta's minimum budget for the longer flight
 // depends on the account, and the create does not check it either, so Meta decides: its definite
 // refusal is a 400 with nothing changed. An unconfirmed outcome is a 503.
 func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, platform model.Provider, campaign *model.Campaign, change model.ScheduleChange) error {
@@ -65,39 +71,74 @@ func (d *MetaDispatcher) WriteSchedule(ctx context.Context, projectID string, pl
 	if err != nil {
 		return metaScheduleRefused("end_date must be a calendar date, YYYY-MM-DD", err, domain.ErrScheduleRejected)
 	}
-	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, "write meta campaign schedule", "end date",
-		func(reason string, cause error) error {
+	targets, err := d.openMetaAdSets(ctx, projectID, platform, campaign, metaAdSetEdit{
+		op: "write meta campaign schedule", what: "end date", every: true,
+		refuse: func(reason string, cause error) error {
 			return metaScheduleRefused(reason, cause, domain.ErrScheduleUnwritable)
-		})
+		},
+	})
 	if err != nil {
 		return err
 	}
-	settings := target.settings
-	currentEnd, err := metaAdSetEnd(settings.AdSet)
-	if err != nil {
+	several := len(targets) > 1
+	nameAdSet := func(t *metaAdSetTarget, err error) error {
+		var refusal *scheduleRefusalError
+		if several && errors.As(err, &refusal) {
+			return &scheduleRefusalError{reason: "ad set " + t.adSetID + ": " + refusal.reason, err: refusal.err}
+		}
 		return err
 	}
-	if currentEnd != nil && currentEnd.Equal(newEnd) {
-		// Reconcile: Meta already holds this end; record it with no write.
-		recordMetaEndDate(campaign, change.EndDate)
-		return nil
-	}
-	if err := metaScheduleGuards(settings, settingsNow(d.settingsNow), currentEnd, newEnd); err != nil {
-		return err
+	var done []string
+	var due []*metaAdSetTarget
+	for _, t := range targets {
+		held, err := checkMetaAdSetEnd(t.settings, settingsNow(d.settingsNow), newEnd)
+		if err != nil {
+			return nameAdSet(t, err)
+		}
+		if held {
+			done = append(done, t.adSetID)
+			continue
+		}
+		due = append(due, t)
 	}
 
-	if err := target.client.UpdateAdSetEndDate(ctx, target.adSetID, change.EndDate); err != nil {
-		werr := fmt.Errorf("write meta campaign schedule for campaign %s: %w", campaign.PlatformCampaignID, err)
+	// Nothing due is a reconcile: Meta already holds this end, so it is recorded with no write.
+	for i, t := range due {
+		err := t.client.UpdateAdSetEndDate(ctx, t.adSetID, change.EndDate)
+		if err == nil {
+			done = append(done, t.adSetID)
+			continue
+		}
+		werr := fmt.Errorf("write meta campaign schedule for campaign %s (ad set %s): %w", campaign.PlatformCampaignID, t.adSetID, err)
+		unconfirmed := meta.ClassifyAdSetWrite(err) == meta.AdSetWriteUnconfirmed
 		switch {
-		case meta.ClassifyAdSetWrite(err) == meta.AdSetWriteUnconfirmed:
+		case several && (len(done) > 0 || unconfirmed):
+			var left []string
+			for _, l := range due[i+1:] {
+				left = append(left, l.adSetID)
+			}
+			return metaPartialSchedule(done, t.adSetID, left, unconfirmed, werr)
+		case unconfirmed:
 			return &unconfirmedScheduleWriteError{err: werr}
 		case errors.Is(err, meta.ErrScheduleRefused):
-			return metaScheduleRefused("Meta refused the new end date for this ad set (for example, a lifetime budget too small for the longer flight); nothing was changed", werr, domain.ErrScheduleRejected)
+			return nameAdSet(t, metaScheduleRefused("Meta refused the new end date for this ad set (for example, a lifetime budget too small for the longer flight); nothing was changed", werr, domain.ErrScheduleRejected))
 		}
 		return werr
 	}
 	recordMetaEndDate(campaign, change.EndDate)
 	return nil
+}
+
+// checkMetaAdSetEnd reports whether the ad set already has newEnd, and otherwise applies the guards.
+func checkMetaAdSetEnd(settings *meta.CampaignSettings, now, newEnd time.Time) (held bool, err error) {
+	currentEnd, err := metaAdSetEnd(settings.AdSet)
+	if err != nil {
+		return false, err
+	}
+	if currentEnd != nil && currentEnd.Equal(newEnd) {
+		return true, nil
+	}
+	return false, metaScheduleGuards(settings, now, currentEnd, newEnd)
 }
 
 // metaAdSetEnd reads an ad set's reported end. nil means the ad set runs with no end: Graph omits

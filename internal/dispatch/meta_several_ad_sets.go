@@ -182,10 +182,8 @@ func metaSeveralAdSets(campaign *model.Campaign) bool {
 	return json.Unmarshal(campaign.ConfigSnapshot, &snap) == nil && len(snap.AdSets) > 0
 }
 
-// metaSeveralAdSetsReason is the 409 sentence of an edit made on the campaign's one ad set.
-func metaSeveralAdSetsReason(what string) string {
-	return "this campaign has several ad sets, and this change does not say which one it is for; change the " + what + " in Meta Ads Manager"
-}
+// metaSeveralAdSetsReason is the 409 sentence of an edit that does not say which ad set it is for.
+const metaSeveralAdSetsReason = "this campaign has several ad sets, and this change does not say which one it is for; send its ad_set_id (list-meta-ad-sets gives them)"
 
 // metaHeldAdsOutside is the ads on record as deliberately paused, without those the create recorded in one
 // of adSetIDs. An ad with no recorded ad set (added in Ads Manager) stays in the list.

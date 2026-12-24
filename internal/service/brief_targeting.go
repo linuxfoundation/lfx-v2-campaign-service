@@ -84,6 +84,10 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 		return nil, err
 	}
 
+	if m := p.MetaTargeting; m != nil && m.AdSetID != nil && !metaAdSetIDOK(*m.AdSetID) {
+		return nil, &briefs.BadRequestError{Code: "400", Message: "meta_targeting." + metaAdSetIDShape}
+	}
+
 	// The ad-segment facets name resources of the ad account: ops-only, before anything is loaded.
 	if fields := TargetingUpdateMarketingOpsInputs(p.Targeting); len(fields) > 0 {
 		named := strings.Join(fields, ", ")
@@ -147,7 +151,8 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 	case p.MetaTargeting != nil:
 		m := p.MetaTargeting
 		change.Meta = &model.MetaTargetingChange{
-			AgeMin: m.AgeMin, AgeMax: m.AgeMax, Genders: m.Genders,
+			AdSetID: derefString(m.AdSetID),
+			AgeMin:  m.AgeMin, AgeMax: m.AgeMax, Genders: m.Genders,
 			CustomAudiences: m.CustomAudiences, ExcludedCustomAudiences: m.ExcludedCustomAudiences,
 			AdvantageAudience: m.AdvantageAudience, Locales: m.Locales,
 			Interests: m.Interests, Behaviors: m.Behaviors, WorkPositions: m.WorkPositions,
@@ -183,8 +188,15 @@ func (s *BriefService) updateCampaignTargeting(ctx context.Context, p *briefs.Up
 	slog.InfoContext(ctx, "campaign targeting replaced on the ad platform and persisted",
 		"project_id", p.ProjectID, "brief_id", p.BriefID, "campaign_id", p.CampaignID,
 		"platform", existing.Platform, "platform_campaign_id", existing.PlatformCampaignID,
-		"include_clauses", len(change.Include), "geo_targets", len(change.GeoTargets), "reddit_targeting", change.Reddit != nil, "meta_targeting", change.Meta != nil)
+		"include_clauses", len(change.Include), "geo_targets", len(change.GeoTargets), "reddit_targeting", change.Reddit != nil, "meta_targeting", change.Meta != nil, "ad_set_id", metaTargetingAdSet(change))
 	return campaignResult(updated), nil
+}
+
+func metaTargetingAdSet(c model.TargetingChange) string {
+	if c.Meta == nil {
+		return ""
+	}
+	return c.Meta.AdSetID
 }
 
 // targetingPayloadShape refuses (400) a request that names no platform's targeting or mixes them: a

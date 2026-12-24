@@ -870,3 +870,6 @@ func (s *BriefService) classifyMetaAdSetError(ctx context.Context, verb, project
 		return &briefs.ConnServiceUnavailableError{Code: "503", Message: failed}
 	}
 }
+
+// metaAdSetIDShape is the 400 sentence of an edit's malformed ad_set_id (#1163).
+const metaAdSetIDShape = "ad_set_id must be a Meta ad set id: 1-32 digits without a leading zero"

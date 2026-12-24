@@ -49,7 +49,8 @@ var metaUpdateWording = strings.NewReplacer(
 )
 
 // WriteTargeting implements service.TargetingWriter for Meta (#981): it replaces the audience
-// members change.Meta names on the ONE ad set this service created for the campaign.
+// members change.Meta names on the ad set this service created for the campaign, or on the one of
+// several that change.Meta.AdSetID names (#1163). Every rule is judged on that ad set's own targeting.
 //
 // Meta replaces an ad set's whole targeting object on every update, so the ad set's current
 // targeting is read first and every member the request does not name (placements, devices, operating
@@ -86,7 +87,9 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 	if err != nil {
 		return metaTargetingFailure(err)
 	}
-	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, opMetaTargetingUpdate, "targeting", metaTargetingUnwritable)
+	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, metaAdSetEdit{
+		op: opMetaTargetingUpdate, what: "targeting", adSetID: change.Meta.AdSetID, refuse: metaTargetingUnwritable,
+	})
 	if err != nil {
 		return err
 	}
@@ -106,7 +109,7 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 		return metaTargetingFailure(err)
 	}
 	if !planned.Changed {
-		recordMetaTargeting(campaign, req)
+		recordMetaTargeting(campaign, target.adSetID, req)
 		return nil
 	}
 	if len(categories) > 0 {
@@ -145,7 +148,7 @@ func (d *MetaDispatcher) WriteTargeting(ctx context.Context, projectID string, p
 		}
 		return werr
 	}
-	recordMetaTargeting(campaign, req)
+	recordMetaTargeting(campaign, target.adSetID, req)
 	return nil
 }
 
@@ -224,12 +227,24 @@ func radiusStillCovers(recorded json.RawMessage, cities []string) bool {
 
 // recordMetaTargeting records a confirmed targeting on the row's config snapshot in metaConfig's
 // keys: geoTargets for the countries, and every other member under targeting. A snapshot that
-// cannot be read is left alone. A recorded cityRadius goes when it no longer holds for every city.
-func recordMetaTargeting(campaign *model.Campaign, u meta.TargetingUpdate) {
-	fields, ok := snapshotFields(campaign.ConfigSnapshot)
-	if !ok {
+// cannot be read is left alone. One of several ad sets has them in its own entry of adSets.
+func recordMetaTargeting(campaign *model.Campaign, adSetID string, u meta.TargetingUpdate) {
+	if metaSeveralAdSets(campaign) {
+		recordMetaAdSetTargeting(campaign, adSetID, u)
 		return
 	}
+	fields, ok := snapshotFields(campaign.ConfigSnapshot)
+	if !ok || !setMetaTargetingFields(fields, u) {
+		return
+	}
+	if raw, err := jsonMarshalNoEscape(fields); err == nil {
+		campaign.ConfigSnapshot = raw
+	}
+}
+
+// setMetaTargetingFields sets the update's members on fields, metaConfig or one of its adSets entries.
+// A recorded cityRadius goes when it no longer holds for every city. False means fields must not be used.
+func setMetaTargetingFields(fields map[string]json.RawMessage, u meta.TargetingUpdate) bool {
 	targeting := map[string]json.RawMessage{}
 	if raw, held := fields["targeting"]; held && (json.Unmarshal(raw, &targeting) != nil || targeting == nil) {
 		targeting = map[string]json.RawMessage{}
@@ -260,25 +275,23 @@ func recordMetaTargeting(campaign *model.Campaign, u meta.TargetingUpdate) {
 		}
 		raw, err := jsonMarshalNoEscape(m.v)
 		if err != nil {
-			return
+			return false
 		}
 		targeting[m.key] = raw
 	}
 	if len(targeting) > 0 {
 		raw, err := jsonMarshalNoEscape(targeting)
 		if err != nil {
-			return
+			return false
 		}
 		fields["targeting"] = raw
 	}
 	if u.Countries != nil {
 		raw, err := jsonMarshalNoEscape(u.Countries)
 		if err != nil {
-			return
+			return false
 		}
 		fields["geoTargets"] = raw
 	}
-	if raw, err := jsonMarshalNoEscape(fields); err == nil {
-		campaign.ConfigSnapshot = raw
-	}
+	return true
 }

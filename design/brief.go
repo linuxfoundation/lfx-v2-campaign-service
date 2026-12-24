@@ -3544,8 +3544,9 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"geoTargets and targeting, which are a synchronous 400 beside it. So is an unknown or wrong-typed field, a " +
 			"blank, long or repeated name, a carousel, boost or dynamic creative, whatever a check of the campaign-level " +
 			"fields refuses in any entry (the message names it: \"metaConfig.adSets entry 2: …\"), and the field while " +
-			"META_AD_SETS_ENABLED is not \"true\". The campaign's recorded budget is the sum. Its budget, bid, end date, " +
-			"targeting and ads are then edited in Meta Ads Manager. " +
+			"META_AD_SETS_ENABLED is not \"true\". The campaign's recorded budget is the sum. Changing a budget or " +
+			"the targeting, or adding an ad, then names the ad set (ad_set_id); an end date goes to all; the shared bid is " +
+			"changed in Meta Ads Manager. " +
 			"So is a metaConfig.frequencyCap on an objective other than awareness, with maxImpressions or " +
 			"intervalDays outside 1-90, or while META_FREQUENCY_CAP_ENABLED is not \"true\". " +
 			"So is a metaConfig.attributionSetting (#964: the conversions ad set's attribution_spec, " +
@@ -3996,7 +3997,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"fail, and that case answers 500 with the platform holding the new amount and the row still " +
 			"reporting the old one. It is logged as a divergence, the platform is authoritative, and " +
 			"re-applying the same amount reconciles it. Unlike update-campaign, which writes the DB row alone. " +
-			"A Meta campaign made with metaConfig.adSets has one budget per ad set and is refused (409). " +
+			"A Meta campaign made with metaConfig.adSets has one budget per ad set: `ad_set_id` names the one to change (409 without it, or for an ad set this service did not create), the amount must be above that ad set's cost cap and, when daily, at least 5 times its link-click bid cap (400), and the campaign's recorded budget becomes the sum. `ad_set_id` on another platform is 400. " +
 			"AMOUNT ONLY — never the pacing model. `budget_type` must be the pacing the campaign ALREADY " +
 			"has upstream; a request naming the other one is refused (409) rather than translated. " +
 			"Switching a live campaign between daily pacing and a whole-flight cap reinterprets everything " +
@@ -4087,6 +4088,11 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("budget_type", String, "The pacing the amount is expressed in. MUST match the campaign's current upstream pacing — this endpoint changes the amount, never the pacing.", func() {
 				Enum("daily", "lifetime")
 				Example("daily")
+			})
+			Attribute("ad_set_id", String, "META ONLY (#1163): the ad set whose budget to change, one this service created for the campaign. Required on a campaign with several ad sets (409 without it); omit it on any other.", func() {
+				Pattern(`^[1-9][0-9]*$`)
+				MaxLength(32)
+				Example("120210000000000888")
 			})
 			Required("project_id", "brief_id", "campaign_id", "budget", "budget_type")
 		})
@@ -4295,8 +4301,8 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"Ads Manager before retrying). Values every ad group already holds are recorded without a write. On success the " +
 			"row's config snapshot records them in redditConfig's keys (subreddits, interests, geoTargets and " +
 			"subCountryGeoTargets, excludedGeoTargets and excludedSubCountryGeoTargets). " +
-			"META (#981): send meta_targeting INSTEAD of the other platforms' members (mixing them is 400). It changes the one ad set " +
-			"the create recorded. Each named member REPLACES that member; an absent one is left as Meta holds it; an empty list " +
+			"META (#981): send meta_targeting INSTEAD of the other platforms' members (mixing them is 400). It changes the ad set " +
+			"the create recorded; with several, the one `meta_targeting.ad_set_id` names, judged on its own locations and audience. Each named member REPLACES that member; an absent one is left as Meta holds it; an empty list " +
 			"clears it. Meta replaces an ad set's whole targeting on every update, so the ad set is read first and every other " +
 			"member (placements, devices, operating systems, brand safety, anything set in Ads Manager) is sent back as read, in one " +
 			"POST /{ad_set_id} of targeting only, never retried in-call. Meta may restart the ad set's learning phase after an audience change. " +
@@ -4306,7 +4312,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"rules refuse, a country Meta does not allow, no location left, overlapping locations, an EU location on an ad set without " +
 			"both DSA disclosures, an audience of another ad account, an id Meta no longer offers, on a campaign in a special ad " +
 			"category (#1029) any location change or targeting the category does not allow, or Meta's definite refusal. 409: the row " +
-			"does not record its ad account or an ad set (adopted), records several ad sets (metaConfig.adSets), or records an ad set id that cannot address a Meta request; another ad " +
+			"does not record its ad account or an ad set (adopted), records several ad sets (metaConfig.adSets) and `meta_targeting.ad_set_id` does not say which, or does not record the one it names, or records an ad set id that cannot address a Meta request; another ad " +
 			"account; the connection has no ad account selected or is not usable; the ad set gone or under another campaign; the campaign or " +
 			"ad set DELETED or ARCHIVED, or a status not reported; when interests, behaviors or work_positions are named, detailed targeting " +
 			"that is narrowed (at create or in Ads Manager); when countries, regions or cities are named, locations of a kind this service does not send; a " +
@@ -4467,10 +4473,12 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"23:59:59 UTC of end_date exactly as at create. One update carrying end_time only, never retried. Behind " +
 			"META_SCHEDULE_UPDATE_ENABLED, off by default (400 while off). 400: the gate off, not a calendar date, " +
 			"past, not after the start, or Meta's definite refusal (for example a lifetime budget too small for the " +
-			"longer flight). 409: no recorded ad set (adopted), several ad sets (metaConfig.adSets), the ad set gone or not reported under this campaign, " +
+			"longer flight). 409: no recorded ad set (adopted), the ad set gone or not reported under this campaign, " +
 			"the campaign or the ad set DELETED or ARCHIVED, ended, or Meta omits a status or a readable start. 503: Meta could not be reached " +
 			"or the write is unconfirmed (verify before retrying). An end the ad set already has is recorded without " +
-			"a write. The rest of this description is LinkedIn's. A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY " +
+			"a write. A campaign with several ad sets (metaConfig.adSets) gets the end on each: all are checked before the first " +
+			"write, and a change that stops part-way is a 503 that says which ad sets have the new end, with the old end still " +
+			"recorded; sending the same end again finishes it. The rest of this description is LinkedIn's. A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY " +
 			"invariant: nothing is recorded before LinkedIn confirms; a failed row write after that answers 500 with " +
 			"LinkedIn holding the new end, and re-sending the same request reconciles it (a campaign already ending " +
 			"there is recorded without a write). " +
@@ -5087,7 +5095,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 	Method("add-meta-ad", func() {
 		Description("Add ONE new ad to the ad set this service created for a Meta campaign (#1105), optionally activated and optionally replacing another ad. The creative and the ad are built as the create builds a variant: the same copy limits, the brief's event name and registration URL with the create's UTM parameters (utm_content variant-<n>, n the ads Meta lists in the ad set + 1), and a stored image or MP4 of THIS brief uploaded the create's way. The button, lead form, Instagram identity and Advantage+ creative setting come from the campaign's recorded configuration, so they are not in the request. " +
 			"Refused with 400 before anything else unless the deployment sets META_AD_ADD_ENABLED to exactly \"true\" (off by default: it has not run against a live ad account). A MUTATION on a live paid campaign, guarded like toggle-meta-ad-status: If-Match carries the campaign row's ETag (428 when missing, 412 when stale) and the campaign's write lock is held for the call. " +
-			"EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign created to optimize for THRUPLAY, an image beside videos or a video beside images on one created to optimize for AD_RECALL_LIFT, a brief that is not approved, or has no event name or usable registration URL. 409: a brief whose approval was withdrawn during the call, an ADOPTED, carousel, boost or dynamic creative campaign, one made with several ad sets (metaConfig.adSets), one whose recorded configuration cannot be used (or needs a feature this deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED, under another ad account than the connection's, or with another objective than recorded, and an Instant Form that is not ACTIVE or not the connection's Page's. " +
+			"EVERYTHING THAT CAN BE REFUSED IS REFUSED BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is off or on a lead form campaign, a video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a video on a campaign created to optimize for THRUPLAY, an image beside videos or a video beside images on one created to optimize for AD_RECALL_LIFT, a brief that is not approved, or has no event name or usable registration URL. 409: a brief whose approval was withdrawn during the call, an ADOPTED, carousel, boost or dynamic creative campaign, one made with several ad sets (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not create for the campaign, one whose recorded configuration cannot be used (or needs a feature this deployment has off), a campaign or ad set Meta reports DELETED or ARCHIVED, under another ad account than the connection's, or with another objective than recorded, and an Instant Form that is not ACTIVE or not the connection's Page's. " +
 			"The new ad is created PAUSED. `activate` true then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE PAUSE: a later toggle-campaign-status ACTIVE activates it with the campaign's other ads, unless it is paused through toggle-meta-ad-status. REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400 otherwise) and is READ before anything is created (409 when Meta reports it under another ad set, campaign or account, or DELETED or ARCHIVED). After the new ad is confirmed ACTIVE, the old one is paused exactly as toggle-meta-ad-status pauses it, which records the deliberate pause on the row; a failure of that pause is answered with toggle-meta-ad-status's status code (409 for a stale row) and a message that says the new ad WAS added and is ACTIVE. " +
 			"Every write is sent once and never retried. Too little time left before the first write, or no memory free for the image or video, is 503 saying nothing was created. After it, a failure on Meta is 503 naming what exists (the uploaded video, the creative, the ad) and saying when an outcome is UNCONFIRMED. A 409 CAN ALSO COME AFTER THE AD EXISTS, when another request modified or deleted the campaign row meanwhile: its message says the new ad WAS added; do not repeat the call. When an outcome is UNCONFIRMED the write lock is held for a cooldown, and Meta Ads Manager must be checked before retrying, because a retry adds another ad. No Meta connection is 404; an unusable connection or one with no ad account or Page is 409; a problem with the LF system connection, stored-credential decryption or this service itself is 500. Any platform but Meta is 400.")
 		Payload(func() {
@@ -5110,9 +5118,14 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			Attribute("image_asset_id", String, "Optional image stored for THIS brief (upload-creative-asset). With `video_asset_id` it is the video's thumbnail. Without either, the ad is a link ad, as at create.", func() { Format(FormatUUID) })
 			Attribute("video_asset_id", String, "Optional MP4 stored for THIS brief. Not on a lead form campaign.", func() { Format(FormatUUID) })
 			Attribute("activate", Boolean, "Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.", func() { Default(false) })
+			Attribute("ad_set_id", String, "Optional ad set the ad goes into (#1163), one this service created for the campaign. Required on a campaign with several ad sets (409 without it); the ads of the others are not touched.", func() {
+				Pattern(`^[1-9][0-9]*$`)
+				MaxLength(32)
+				Example("120210000000000888")
+			})
 			// Interpolated into a Graph path, so the Pattern is the transport's half of the
 			// path-injection guard meta.ValidateAdID repeats.
-			Attribute("replaces_ad_id", String, "Optional id of an ad of the campaign's recorded ad set to pause once the new ad is ACTIVE.", func() {
+			Attribute("replaces_ad_id", String, "Optional id of an ad of the same ad set to pause once the new ad is ACTIVE.", func() {
 				Pattern(`^[1-9][0-9]*$`)
 				MaxLength(32)
 				Example("120210000000000999")

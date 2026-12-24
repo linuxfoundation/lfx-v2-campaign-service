@@ -17374,6 +17374,7 @@ func unmarshalRedditTargetingUpdateRequestBodyToLfxv2campaignservicebriefsReddit
 // a value of type *MetaTargetingUpdateRequestBody.
 func unmarshalMetaTargetingUpdateRequestBodyToLfxv2campaignservicebriefsMetaTargetingUpdate(v *MetaTargetingUpdateRequestBody) *lfxv2campaignservicebriefs.MetaTargetingUpdate {
 	res := &lfxv2campaignservicebriefs.MetaTargetingUpdate{
+		AdSetID:           v.AdSetID,
 		AgeMin:            v.AgeMin,
 		AgeMax:            v.AgeMax,
 		AdvantageAudience: v.AdvantageAudience,

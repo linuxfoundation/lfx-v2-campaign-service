@@ -29,7 +29,7 @@ const opAddMetaAd = "add meta ad"
 const metaAddVideoWait = 35 * time.Second
 
 // AddMetaAd implements service.MetaAdAdder: add ONE ad to the ad set this service created for a Meta
-// campaign (#1105). It reads first, sends every write once and reports an unclear result as
+// campaign (#1105), or to the one of several that add.AdSetID names (#1163). It reads first, sends every write once and reports an unclear result as
 // unconfirmed.
 //
 // ORDER, every step before the first write:
@@ -63,10 +63,11 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	if brief == nil {
 		return nil, fmt.Errorf("%s: no brief: %w", op, domain.ErrServiceDefect)
 	}
-	if metaSeveralAdSets(campaign) {
-		return nil, metaAdAddUnfit(metaSeveralAdSetsReason("ads"), domain.ErrMetaSeveralAdSets)
+	adSetID, reason, cause := metaAdSetForEdit(campaign, add.AdSetID, "set of ads")
+	if reason != "" {
+		return nil, metaAdAddUnfit(reason, cause)
 	}
-	if strings.TrimSpace(metaAdSetID(campaign)) == "" {
+	if adSetID == "" {
 		return nil, metaAdAddUnfit("this campaign records no ad set created here (it was adopted or never fully created); add the ad in Meta Ads Manager", nil)
 	}
 	if add.ReplacesAdID != "" {
@@ -89,7 +90,7 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 	if err := checkMetaVideoVariants(metaConfig{Variants: []meta.AdVariant{variant}, LeadFormID: snap.LeadFormID}); err != nil {
 		return nil, metaAdAddInvalid(err)
 	}
-	if err := checkMetaAdAddGoal(campaign, variant); err != nil {
+	if err := checkMetaAdAddGoal(campaign, adSetID, variant); err != nil {
 		return nil, err
 	}
 	bf, err := decodeBriefFields(brief)
@@ -132,7 +133,7 @@ func (d *MetaDispatcher) AddMetaAd(ctx context.Context, projectID string, platfo
 		return nil, fmt.Errorf("%s: %w", op, err)
 	}
 
-	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, op, "set of ads", metaAdAddUnfit)
+	target, err := d.openMetaAdSet(ctx, projectID, platform, campaign, metaAdSetEdit{op: op, what: "set of ads", adSetID: adSetID, refuse: metaAdAddUnfit})
 	if err != nil {
 		return nil, err
 	}
@@ -232,13 +233,18 @@ func checkMetaReplacedAd(ctx context.Context, target *metaAdSetTarget, campaign 
 // (#1159). The goal and the kind of the existing ads come from the create's result: update-campaign can
 // replace the snapshot, but not what the ad set was created with. A result that records no goal (the
 // objective's own, or an ad set reused by name) refuses nothing here, and Meta decides.
-func checkMetaAdAddGoal(campaign *model.Campaign, variant meta.AdVariant) error {
+//
+// With several ad sets only the ads of adSetID count.
+func checkMetaAdAddGoal(campaign *model.Campaign, adSetID string, variant meta.AdVariant) error {
 	var result meta.CampaignResult
 	if err := json.Unmarshal(campaign.Result, &result); err != nil {
 		return metaAdAddUnfit("the campaign's recorded result cannot be read; add the ad in Meta Ads Manager", err)
 	}
 	ads := []meta.AdVariant{variant}
 	for _, ad := range result.Ads {
+		if ad.AdSetID != "" && ad.AdSetID != adSetID {
+			continue
+		}
 		ads = append(ads, meta.AdVariant{VideoAssetID: ad.VideoID})
 	}
 	if meta.CheckGoalCreatives(result.OptimizationGoal, result.Format, ads) == nil {

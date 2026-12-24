@@ -6829,10 +6829,16 @@ to Meta's own refusal. `recordMetaEndDate` sets `EndDate` and the snapshot's `en
 from its raw value, after the `META_AD_SETS_ENABLED` gate, and refuses campaign-level budget, geoTargets or targeting on
 their raw values. `checkMetaAdSets` runs the campaign-level checks on a view of the config per entry. PreflightCreate and
 Dispatch call both. The row's budget is the sum (`metaRowBudget`) and the ads asked for are variants times ad sets
-(`metaRequestedAds`). Such a row records no single ad set, so `metaAdSetID` is empty: the budget, bid, end-date, targeting
-and add-ad levers check `metaSeveralAdSets` first and answer 409 with `domain.ErrMetaSeveralAdSets`. `ToggleStatus` hands it to
+(`metaRequestedAds`). Such a row records no single ad set, so `metaAdSetID` is empty. `ToggleStatus` hands it to
 `toggleSeveralAdSets`. The levers on one ad set or ad ask `model.MetaAdSetRecorded`. The settings readback leaves the recorded
 regions and cities unknown, and the audience estimate refuses the field.
+
+**Editing one of several ad sets (#1163).** `meta_several_ad_set_edits.go`. `metaAdSetForEdit` picks the ad set of a budget,
+targeting or add-ad change: the id the request names when the row records it (`domain.ErrMetaAdSetNotRecorded`
+otherwise), the only one without an id, `domain.ErrMetaSeveralAdSets` when there are several. `openMetaAdSet` proves
+that one; `openMetaAdSets` proves all of them for an end date. `checkMetaBudgetAgainstBid` runs only on a campaign with
+several. `partialScheduleError` carries which ad sets have the new end; the service returns its reason with a 503.
+`WriteBid` still answers `ErrMetaSeveralAdSets`.
 
 **Meta targeting update lever (#981).** `meta_targeting_update.go` makes `MetaDispatcher` a
 `service.TargetingWriter`. `WriteTargeting` refuses (400) while `META_TARGETING_UPDATE_ENABLED` is not exactly `"true"`,
