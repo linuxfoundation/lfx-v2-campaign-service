@@ -3384,6 +3384,12 @@ The rows do not wait for an asset group: 24410310689, created by this service an
 never given one, carries all four. Not verified live: that they exist the instant
 `campaigns:mutate` returns (`change_event` does not log Google's own rows).
 
+**Demand Gen optimized targeting (C16, #1106).** `CampaignInput.DemandGenOptimizedTargeting` sends
+`optimizedTargetingEnabled: true` on every Demand Gen ad group create (`demandGenAdGroupCreate`,
+omitempty), and a step line follows each ad group step (`demandGenOptimizedTargetingOnStep`).
+`validateGoogleChannelSettings` refuses `true` on every other channel. Not yet probed; the probe is
+on #1106.
+
 **Performance Max call, promotion, price and lead form assets (C15, #1102).** `validateAssetPlan`
 lets each of the four types through on Performance Max only while its own `CampaignInput` flag is
 set (`refusePMaxExtraAssets`), and then validates and links it exactly as on Search, through

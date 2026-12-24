@@ -676,6 +676,12 @@ type CampaignInput struct {
 	// groups created that way showed optimized targeting off. DISPLAY ONLY: true on any other
 	// channel is refused at preflight.
 	DisplayOptimizedTargeting bool
+	// DemandGenOptimizedTargeting, when true, sends optimizedTargetingEnabled true on every Demand
+	// Gen ad group (C16, #1106), letting Google widen reach beyond the ad group's audience. False,
+	// the default, sends nothing, exactly as before. DEMAND GEN ONLY: true on any other channel
+	// is refused at preflight. The dispatcher sets it only while
+	// GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED is "true".
+	DemandGenOptimizedTargeting bool
 	// DemandGenChannels names the channels a Demand Gen campaign's ad groups serve on (G14):
 	// YOUTUBE_IN_STREAM, YOUTUBE_IN_FEED, YOUTUBE_SHORTS, DISCOVER, GMAIL and DISPLAY, sent on
 	// every ad group as demandGenAdGroupSettings.channelControls.selectedChannels. nil, the

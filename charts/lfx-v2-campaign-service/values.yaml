@@ -1656,6 +1656,14 @@ app:
     GOOGLE_ADS_PMAX_AGE_EXCLUSIONS_ENABLED:
       value: "false"
 
+    # Opt this deployment IN to googleAdsConfig.demandGenOptimizedTargeting
+    # (C16, #1106): true sends optimizedTargetingEnabled on every Demand Gen ad
+    # group. Off until a validateOnly probe accepts it; while off, a create
+    # asking for it is refused before anything is sent. Any value other than
+    # "true" is off.
+    GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED:
+      value: "false"
+
     # Opt this deployment IN, one type each, to callExtensions, promotions, prices
     # and leadForms on a Performance Max create (C15, #1102), linked as campaign
     # assets as on Search. Each is off until its validateOnly probe passes; while

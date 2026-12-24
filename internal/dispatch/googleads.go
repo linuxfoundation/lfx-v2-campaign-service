@@ -819,6 +819,11 @@ type googleAdsConfig struct {
 	// default payload is unchanged, and true is a shape only a caller who asks for it sends.
 	// See googleads.CampaignInput.DisplayOptimizedTargeting.
 	DisplayOptimizedTargeting bool `json:"displayOptimizedTargeting"`
+	// DemandGenOptimizedTargeting, when true, sends optimizedTargetingEnabled true on every Demand
+	// Gen ad group (C16, #1106). true is refused before the budget unless
+	// GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED is "true"; the channel refusal is the
+	// client's. See googleads.CampaignInput.DemandGenOptimizedTargeting.
+	DemandGenOptimizedTargeting bool `json:"demandGenOptimizedTargeting"`
 	// PerformanceMaxFinalURLExpansion opts a Performance Max create IN to final-URL expansion
 	// (#830). Absent or false keeps the opt-out every Performance Max create has sent. PMAX
 	// ONLY for true. See googleads.CampaignInput.PerformanceMaxFinalURLExpansion.
@@ -1271,6 +1276,13 @@ func googleAdsFrequencyCapEnabled() bool {
 	return os.Getenv(constants.EnvGoogleAdsFrequencyCapEnabled) == "true"
 }
 
+// googleAdsDemandGenOptimizedTargetingEnabled reports whether this deployment opted in to
+// googleAdsConfig.demandGenOptimizedTargeting (C16, #1106). Read per call. See
+// constants.EnvGoogleAdsDemandGenOptimizedTargetingEnabled.
+func googleAdsDemandGenOptimizedTargetingEnabled() bool {
+	return os.Getenv(constants.EnvGoogleAdsDemandGenOptimizedTargetingEnabled) == "true"
+}
+
 // googleAdsDemandGenFrequencyCapEnabled reports whether this deployment also lets frequencyCap
 // through on Demand Gen (C16, #1106). It stacks on googleAdsFrequencyCapEnabled: both must be on.
 // Read per call. See constants.EnvGoogleAdsDemandGenFrequencyCapEnabled.
@@ -1669,6 +1681,11 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		return nil, googleAdsInputDisabled(strings.Join(set, " and ")+verb,
 			constants.EnvGoogleAdsDemandGenAudienceEnabled, strings.Join(set, " and "))
 	}
+	// Demand Gen optimized targeting (C16, #1106): only true asks for anything.
+	if cfg.DemandGenOptimizedTargeting && !googleAdsDemandGenOptimizedTargetingEnabled() {
+		return nil, googleAdsInputDisabled("demandGenOptimizedTargeting is",
+			constants.EnvGoogleAdsDemandGenOptimizedTargetingEnabled, "demandGenOptimizedTargeting")
+	}
 	// The frequency cap (G13), on the same terms: any frequencyCap object at all, `{}` included
 	// and on any channel, so the refusal never depends on the client's validation.
 	if cfg.FrequencyCap != nil && !googleAdsFrequencyCapEnabled() {
@@ -1867,7 +1884,8 @@ func (d *GoogleAdsDispatcher) Dispatch(ctx context.Context, brief *model.Campaig
 		DisplayDemographics: googleAdsDisplayDemographics(cfg.DisplayDemographics),
 		// Mapped verbatim; the channel fences are the client's preflight's
 		// (validateGoogleChannelSettings).
-		DisplayOptimizedTargeting: cfg.DisplayOptimizedTargeting,
+		DisplayOptimizedTargeting:   cfg.DisplayOptimizedTargeting,
+		DemandGenOptimizedTargeting: cfg.DemandGenOptimizedTargeting,
 		// The deployment's opt-in to finishing a stuck Display create (#839); read by the
 		// Display create alone. Adoption, when the caller asked for it, still runs first.
 		DisplayResume: displayResume,

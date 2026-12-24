@@ -1476,6 +1476,13 @@ is passed to the client as `CampaignInput.DisplayContentTargeting`, whose prefli
 are not account resources, so the marketing-ops gate leaves them ungated.
 `googleads_display_content_targeting_test.go` pins both states.
 
+`GOOGLE_ADS_DEMAND_GEN_OPTIMIZED_TARGETING_ENABLED` (C16, #1106;
+`googleAdsDemandGenOptimizedTargetingEnabled`) gates `googleAdsConfig.demandGenOptimizedTargeting`
+in Dispatch: only `true` is refused, through `googleAdsInputDisabled`, before the budget. With it on,
+the value is mapped to `CampaignInput.DemandGenOptimizedTargeting` verbatim, and the channel
+refusal is the client's. It names no account resource, so it is in `sharedAccountUngatedFields`.
+Pinned by `googleads_demandgen_optimized_targeting_test.go`.
+
 The four C15 flags (#1102), `GOOGLE_ADS_PMAX_{CALL,PROMOTION,PRICE,LEAD_FORM}_ASSETS_ENABLED`, are
 read through `googleAdsFlagOn` and passed to the client as `CampaignInput.PMaxCallAssets`,
 `PMaxPromotionAssets`, `PMaxPriceAssets` and `PMaxLeadFormAssets`. The client refuses a type on

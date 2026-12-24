@@ -207,7 +207,7 @@ var sharedAccountUngatedFields = map[string]bool{
 	// G12 (#916): a countdown headline built from the caller's own text and event date.
 	"headlineCountdown": true,
 	// #830: two booleans that name no account resource.
-	"displayOptimizedTargeting": true, "performanceMaxFinalUrlExpansion": true,
+	"displayOptimizedTargeting": true, "performanceMaxFinalUrlExpansion": true, "demandGenOptimizedTargeting": true,
 	// G13: a number and a time unit, naming no account resource.
 	"frequencyCap": true,
 	// G15: Google's own content label enum, naming no account resource.

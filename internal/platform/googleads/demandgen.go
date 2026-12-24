@@ -139,6 +139,9 @@ type demandGenAdGroupCreate struct {
 	// group created without them byte-identical to the payload sent before G14, which Google
 	// serves on all channels. See validateDemandGenChannels.
 	DemandGenAdGroupSettings *demandGenAdGroupSettings `json:"demandGenAdGroupSettings,omitempty"`
+	// OptimizedTargetingEnabled is sent only when the caller set DemandGenOptimizedTargeting
+	// (C16, #1106). omitempty keeps the default ad group byte-identical to the one sent before.
+	OptimizedTargetingEnabled bool `json:"optimizedTargetingEnabled,omitempty"`
 }
 
 // CreateDemandGenCampaign creates a PAUSED Demand Gen campaign: the demographic Audience
@@ -501,10 +504,11 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		// ads, before the campaign.
 		adGroupName := g.name
 		adGroupReq := mutateRequest{Operations: []mutateOperation{{Create: demandGenAdGroupCreate{
-			Name:                     adGroupName,
-			Campaign:                 campaignResource,
-			Status:                   StatusPaused,
-			DemandGenAdGroupSettings: pf.demandGenSettings,
+			Name:                      adGroupName,
+			Campaign:                  campaignResource,
+			Status:                    StatusPaused,
+			DemandGenAdGroupSettings:  pf.demandGenSettings,
+			OptimizedTargetingEnabled: in.DemandGenOptimizedTargeting,
 		}}}}
 		// The result carries the deterministic ad-group NAME on every failure arm below. A
 		// partial without it tells a reconciler an ad group may exist but not what to look
@@ -555,6 +559,9 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		steps = append(steps, fmt.Sprintf("Ad group created: %s", adGroupID)+tag)
 		if line := demandGenChannelsStep(pf.demandGenSettings); line != "" {
 			steps = append(steps, line+tag)
+		}
+		if in.DemandGenOptimizedTargeting {
+			steps = append(steps, demandGenOptimizedTargetingOnStep+tag)
 		}
 		res.Steps = steps
 
