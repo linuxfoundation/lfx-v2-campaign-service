@@ -5681,11 +5681,12 @@ their ordinary creative, and several ad sets (`adSets`) work as usual.
 ```
 needs                           — the variant's own image; `placements.Stories` true (off by default) and at least
                                   one other placement; objective traffic, awareness, conversions or leads.
-other placements allowed        — FacebookFeed, InstagramFeed, AudienceNetwork, FacebookRightColumn,
+other placements allowed        — FacebookFeed, InstagramFeed, FacebookRightColumn,
                                   FacebookMarketplace, FacebookVideoFeeds, FacebookSearch, FacebookNotification,
                                   InstagramExplore, InstagramExploreHome, InstagramProfileFeed, InstagramSearch,
                                   under their own flags and rules.
-refused beside it               — every other placement (Reels and Threads included), advantagePlacements,
+refused beside it               — every other placement (AudienceNetwork, whose positions Meta's pages do
+                                  not agree on, Reels and Threads included), advantagePlacements,
                                   objective engagement, leadFormId, a video variant, a format other than
                                   `single`, dynamicCreative, advantageCreative true.
 ```

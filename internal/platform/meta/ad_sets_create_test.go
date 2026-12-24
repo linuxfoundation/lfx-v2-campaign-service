@@ -84,6 +84,10 @@ func newAdSetsServer(t *testing.T, fail map[string]string) *adSetsServer {
 			_, _ = io.WriteString(w, f[strings.Index(f, " ")+1:])
 			return
 		}
+		if edge == "adimages" {
+			_, _ = fmt.Fprintf(w, `{"images":{"creative":{"hash":"hash%d"}}}`, n)
+			return
+		}
 		if start, create := base[edge]; create {
 			_, _ = fmt.Fprintf(w, `{"id":"%d"}`, start+n)
 			return

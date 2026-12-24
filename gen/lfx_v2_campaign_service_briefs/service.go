@@ -362,20 +362,20 @@ type Service interface {
 	// sent together, malformed, the same as the variant's own image, on a variant
 	// without one or with a video, with a format other than single, leadFormId,
 	// advantageCreative true or the engagement objective, without
-	// placements.Stories or with it alone, with advantagePlacements, Reels,
-	// FacebookInstreamVideo, FacebookReelsOverlay, FacebookProfileFeed,
-	// InstagramProfileReels or ThreadsFeed, or while META_STORY_IMAGE_ENABLED is
-	// not "true". REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets
-	// customAudienceIds or excludedCustomAudienceIds (any non-empty list) on a
-	// create that selects reddit-ads requires global_marketing_ops on this project
-	// in the same single check, with the same 403 and 503; the custom audiences
-	// belong to the LF Reddit ad account every foundation shares. X SHARED-ACCOUNT
-	// INPUTS (#564): likewise a twitterConfig that sets customAudienceIds or
-	// excludedCustomAudienceIds (any non-empty list) on a create that selects
-	// twitter-ads requires global_marketing_ops on this project in the same single
-	// check; those audiences belong to the LF X ad account. MICROSOFT
-	// SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig that sets
-	// audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
+	// placements.Stories or with it alone, with advantagePlacements,
+	// AudienceNetwork, Reels, FacebookInstreamVideo, FacebookReelsOverlay,
+	// FacebookProfileFeed, InstagramProfileReels or ThreadsFeed, or while
+	// META_STORY_IMAGE_ENABLED is not "true". REDDIT SHARED-ACCOUNT INPUTS (#549):
+	// a redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any
+	// non-empty list) on a create that selects reddit-ads requires
+	// global_marketing_ops on this project in the same single check, with the same
+	// 403 and 503; the custom audiences belong to the LF Reddit ad account every
+	// foundation shares. X SHARED-ACCOUNT INPUTS (#564): likewise a twitterConfig
+	// that sets customAudienceIds or excludedCustomAudienceIds (any non-empty
+	// list) on a create that selects twitter-ads requires global_marketing_ops on
+	// this project in the same single check; those audiences belong to the LF X ad
+	// account. MICROSOFT SHARED-ACCOUNT INPUTS (#563): likewise a microsoftConfig
+	// that sets audienceIds, excludedAudienceIds, sharedNegativeKeywordListIds or
 	// conversionGoalIds, or the audienceIds or excludedAudienceIds of any adGroups
 	// entry (any non-empty list), on a create that selects microsoft-ads requires
 	// global_marketing_ops on this project in the same single check; those

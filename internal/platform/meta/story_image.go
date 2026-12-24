@@ -32,19 +32,19 @@ import (
 // position of the ad set, each once. Not verified against a live ad account.
 
 const (
-	platformAudienceNetwork = "audience_network"
-	positionStory           = "story"
+	positionStory = "story"
 
 	labelDefaultImage = "default_image"
 	labelStoryImage   = "story_image"
 )
 
-// storyRulePositions are the positions a rule may name, per platform. Threads and Messenger are left out:
-// Meta sets conditions of its own for Threads, and this service places no ad in Messenger.
+// storyRulePositions are the positions a rule may name, per platform. Left out are Threads, for which Meta
+// sets conditions of its own, Messenger, where this service places no ad, and Audience Network: the ad set
+// names it without positions, which means all of them, and Meta's customization and targeting pages list
+// different ones, so a rule could miss one.
 var storyRulePositions = map[string][]string{
-	platformFacebook:        {"feed", positionRightColumn, "marketplace", "video_feeds", "search", positionStory, "notification"},
-	platformInstagram:       {"stream", positionStory, "explore", "explore_home", "profile_feed", "ig_search"},
-	platformAudienceNetwork: {"classic", "instream_video", "rewarded_video"},
+	platformFacebook:  {"feed", positionRightColumn, "marketplace", "video_feeds", "search", positionStory, "notification"},
+	platformInstagram: {"stream", positionStory, "explore", "explore_home", "profile_feed", "ig_search"},
 }
 
 // storyImageObjectives are the objectives whose campaigns match one Meta lists for these rules by its
@@ -137,8 +137,10 @@ func checkStoryImage(field string, v AdVariant) error {
 
 // checkStoryPlacements refuses placements the two rules cannot cover. Stories is on.
 func checkStoryPlacements(field string, p Placement) error {
-	unsupported := ""
+	unsupported, why := "", "Meta does not list it for one"
 	switch {
+	case deref(p.AudienceNetwork):
+		unsupported, why = "AudienceNetwork", "Meta's pages do not agree on its positions, so some could get neither image"
 	case deref(p.Reels):
 		unsupported = "Reels"
 	case deref(p.MessengerInbox):
@@ -150,22 +152,26 @@ func checkStoryPlacements(field string, p Placement) error {
 		}
 	}
 	if unsupported != "" {
-		return creativeOptionInvalid("placements."+unsupported, "cannot be combined with a separate Stories image, as Meta does not list it for one; turn it off or omit %s", field)
+		return creativeOptionInvalid("placements."+unsupported, "cannot be combined with a separate Stories image: %s; turn it off or omit %s", why, field)
 	}
 	targeting, err := buildPlacementTargeting(p)
 	if err != nil {
 		return err
 	}
-	if others, _ := storyPlacementRules(targeting); len(others) == 0 {
+	others, _, err := storyPlacementRules(targeting)
+	if err != nil {
+		return creativeOptionInvalid(field, "%s", err)
+	}
+	if len(others) == 0 {
 		return creativeOptionInvalid(field, "needs a placement besides Stories; turn one on, such as FacebookFeed, or send this image as the variant's own")
 	}
 	return nil
 }
 
 // storyPlacementRules splits the ad set's placement targeting (buildPlacementTargeting) into the
-// customization_spec of its Stories positions and that of all the others. The ad set names Audience
-// Network without positions, which Meta reads as all of them; a rule has to list them.
-func storyPlacementRules(targeting map[string]any) (others, stories map[string]any) {
+// customization_spec of its Stories positions and that of all the others. A platform without positions is
+// an error: Meta reads it as all of them, and a rule has to list them.
+func storyPlacementRules(targeting map[string]any) (others, stories map[string]any, err error) {
 	others, stories = map[string]any{}, map[string]any{}
 	add := func(spec map[string]any, platform, position string) {
 		platforms, _ := spec["publisher_platforms"].([]string)
@@ -178,8 +184,8 @@ func storyPlacementRules(targeting map[string]any) (others, stories map[string]a
 	platforms, _ := targeting["publisher_platforms"].([]string)
 	for _, platform := range platforms {
 		positions, _ := targeting[platform+"_positions"].([]string)
-		if platform == platformAudienceNetwork {
-			positions = storyRulePositions[platform]
+		if len(positions) == 0 {
+			return nil, nil, fmt.Errorf("the ad set names no positions for %s, so its placements cannot each be given an image", platform)
 		}
 		for _, position := range positions {
 			if position == positionStory {
@@ -189,7 +195,7 @@ func storyPlacementRules(targeting map[string]any) (others, stories map[string]a
 			}
 		}
 	}
-	return others, stories
+	return others, stories, nil
 }
 
 // checkStoryImagesResolved is the client's own check, before any request: a stored image has its bytes,
@@ -222,6 +228,10 @@ func (c *Client) applyStoryImage(ctx context.Context, body map[string]any, in Ca
 	if err != nil {
 		return err
 	}
+	others, stories, err := storyPlacementRules(targeting)
+	if err != nil {
+		return err
+	}
 	storyHash := ""
 	if len(v.StoryImageBytes) > 0 {
 		if storyHash, err = uploads.upload(ctx, c, v.StoryImageBytes, v.StoryImageMIME); err != nil {
@@ -240,7 +250,6 @@ func (c *Client) applyStoryImage(ctx context.Context, body map[string]any, in Ca
 	rule := func(spec map[string]any, label string) map[string]any {
 		return map[string]any{"customization_spec": spec, "image_label": map[string]any{"name": label}}
 	}
-	others, stories := storyPlacementRules(targeting)
 	feed := map[string]any{
 		"images":                    []map[string]any{image(imageHash, v.ImageURL, labelDefaultImage), image(storyHash, v.StoryImageURL, labelStoryImage)},
 		"bodies":                    []map[string]any{{"text": v.PrimaryText}},

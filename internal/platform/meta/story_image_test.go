@@ -143,12 +143,42 @@ func TestCreateCampaign_StoryImageMixed(t *testing.T) {
 	}
 }
 
+// Stored images in two ad sets: each file is uploaded once, and every ad records both of its images.
+func TestCreateCampaign_StoryImageSeveralAdSets(t *testing.T) {
+	in := adSetsInput(2)
+	in.Placements.Stories = boolp(true)
+	files := storyInput().Variants[0]
+	for i := range in.Variants {
+		v := &in.Variants[i]
+		v.ImageAssetID, v.ImageBytes, v.ImageMIME = files.ImageAssetID, files.ImageBytes, files.ImageMIME
+	}
+	in.Variants[1].StoryImageAssetID, in.Variants[1].StoryImageBytes, in.Variants[1].StoryImageMIME = files.StoryImageAssetID, files.StoryImageBytes, files.StoryImageMIME
+	in.Variants = append(in.Variants, in.Variants[1])
+	s := newAdSetsServer(t, nil)
+	r, err := biddingClient(s.URL, 100).CreateCampaign(context.Background(), in)
+	if err != nil || len(r.Ads) != 6 {
+		t.Fatalf("CreateCampaign = %+v, %v; want 6 ads", r, err)
+	}
+	for i, ad := range r.Ads {
+		story := "hash2"
+		if ad.Variant == 1 {
+			story = ""
+		}
+		if ad.Variant != i/2+1 || ad.AdSetID != fmt.Sprint(201+i%2) || ad.ImageHash != "hash1" || ad.StoryImageHash != story {
+			t.Errorf("ad %d = %+v, want images hash1 and %q", i, ad, story)
+		}
+	}
+	if n := len(s.bodies("adimages")); n != 2 {
+		t.Errorf("%d uploads, want one per file", n)
+	}
+}
+
 // Over every permitted combination of placements, the two rules together name each position of the ad set
 // once, only positions Meta lists, and give Stories only its own.
 func TestStoryPlacementRules_CoverTheAdSet(t *testing.T) {
 	var p Placement
 	p.Stories = boolp(true)
-	toggles := []**bool{&p.FacebookFeed, &p.InstagramFeed, &p.AudienceNetwork, &p.FacebookRightColumn, &p.FacebookMarketplace, &p.FacebookVideoFeeds,
+	toggles := []**bool{&p.FacebookFeed, &p.InstagramFeed, &p.FacebookRightColumn, &p.FacebookMarketplace, &p.FacebookVideoFeeds,
 		&p.FacebookSearch, &p.FacebookNotification, &p.InstagramExplore, &p.InstagramExploreHome, &p.InstagramProfileFeed, &p.InstagramSearch}
 	positions := func(spec map[string]any) []string {
 		var out []string
@@ -175,7 +205,10 @@ func TestStoryPlacementRules_CoverTheAdSet(t *testing.T) {
 		if err != nil {
 			t.Fatalf("%b: %v", mask, err)
 		}
-		others, stories := storyPlacementRules(targeting)
+		others, stories, err := storyPlacementRules(targeting)
+		if err != nil {
+			t.Fatalf("%b: %v", mask, err)
+		}
 		if (mask == 0) != (checkStoryPlacements("f", p) != nil) || (mask == 0) != (len(others) == 0) {
 			t.Fatalf("%b: refused = %v, others = %v", mask, checkStoryPlacements("f", p), others)
 		}
@@ -184,9 +217,6 @@ func TestStoryPlacementRules_CoverTheAdSet(t *testing.T) {
 		}
 		accepted++
 		want := positions(targeting)
-		if i := slices.Index(want, "audience_network without positions"); i >= 0 {
-			want = slices.Replace(want, i, i+1, "audience_network classic", "audience_network instream_video", "audience_network rewarded_video")
-		}
 		first, second := positions(others), positions(stories)
 		slices.Sort(second)
 		if !slices.Equal(second, []string{"facebook story", "instagram story"}) {
@@ -210,9 +240,20 @@ func TestStoryPlacementRules_CoverTheAdSet(t *testing.T) {
 	}
 }
 
+// A platform the ad set names without positions is an error, never left out of the rules.
+func TestStoryPlacementRules_PlatformWithoutPositions(t *testing.T) {
+	targeting, err := buildPlacementTargeting(Placement{Stories: boolp(true), AudienceNetwork: boolp(true)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if others, stories, err := storyPlacementRules(targeting); err == nil || !strings.Contains(err.Error(), "no positions for audience_network") {
+		t.Errorf("storyPlacementRules = %v, %v, %v; want an error naming the platform", others, stories, err)
+	}
+}
+
 // Every placement field is either permitted or refused by name, so a new one cannot slip through.
 func TestCheckStoryImages_EveryPlacement(t *testing.T) {
-	refused := []string{"Reels", "MessengerInbox", "FacebookInstreamVideo", "FacebookReelsOverlay", "FacebookProfileFeed", "InstagramProfileReels", "ThreadsFeed"}
+	refused := []string{"AudienceNetwork", "Reels", "MessengerInbox", "FacebookInstreamVideo", "FacebookReelsOverlay", "FacebookProfileFeed", "InstagramProfileReels", "ThreadsFeed"}
 	var fields []string
 	for _, typ := range []reflect.Type{reflect.TypeFor[Placement](), reflect.TypeFor[MorePlacements]()} {
 		for i := range typ.NumField() {
@@ -278,7 +319,8 @@ func TestCreateCampaign_StoryImageRefusalsSendNothing(t *testing.T) {
 		"stories alone": {func(in *CampaignInput) {
 			in.Placements.FacebookFeed, in.Placements.InstagramFeed = boolp(false), boolp(false)
 		}, field + "needs a placement besides Stories"},
-		"reels": {func(in *CampaignInput) { in.Placements.Reels = boolp(true) }, "metaConfig.placements.Reels: "},
+		"reels":            {func(in *CampaignInput) { in.Placements.Reels = boolp(true) }, "metaConfig.placements.Reels: "},
+		"audience network": {func(in *CampaignInput) { in.Placements.AudienceNetwork = boolp(true) }, "metaConfig.placements.AudienceNetwork: cannot be combined with a separate Stories image: Meta's pages do not agree on its positions, so some could get neither image; turn it off or omit variants[0].storyImageAssetId"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var calls atomic.Int32
@@ -330,7 +372,7 @@ func TestCreateCampaign_StoryImageFailures(t *testing.T) {
 
 // An added ad takes one image only.
 func TestValidateAdAddVariant_StoryImage(t *testing.T) {
-	err := ValidateAdAddVariant(storyInput().Variants[0], 1, "KubeCon", "")
+	err := ValidateAdAddVariant(storyInput().Variants[0], 1, "KubeCon")
 	if !errors.Is(err, ErrAdAddInvalid) || !strings.Contains(err.Error(), "a separate Stories image can only be set when the campaign is created") {
 		t.Errorf("ValidateAdAddVariant = %v", err)
 	}

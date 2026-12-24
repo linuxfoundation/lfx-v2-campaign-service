@@ -1199,7 +1199,8 @@ openssl rand -base64 32
   ArgoCD overlay.
 - `META_STORY_IMAGE_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
   to `metaConfig.variants[].storyImageAssetId` and `storyImageUrl` (#1167): a
-  second image of a single-image Meta variant, shown in Stories. Only the exact
+  second image of a single-image Meta variant, shown in Stories. It cannot be
+  combined with Audience Network, Reels or Threads placements. Only the exact
   value `true` enables it; anything else fails closed, and a create carrying
   either is refused with a 400 before any job exists. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.

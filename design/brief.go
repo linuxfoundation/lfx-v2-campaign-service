@@ -3616,7 +3616,7 @@ var _ = Service("lfx-v2-campaign-service-briefs", func() {
 			"the variant's own is used in its other placements) sent together, malformed, the same as the variant's own " +
 			"image, on a variant without one or with a video, with a format other than single, leadFormId, " +
 			"advantageCreative true or the engagement objective, without placements.Stories or with it alone, with " +
-			"advantagePlacements, Reels, FacebookInstreamVideo, FacebookReelsOverlay, FacebookProfileFeed, " +
+			"advantagePlacements, AudienceNetwork, Reels, FacebookInstreamVideo, FacebookReelsOverlay, FacebookProfileFeed, " +
 			"InstagramProfileReels or ThreadsFeed, or while META_STORY_IMAGE_ENABLED is not \"true\". " +
 			"REDDIT SHARED-ACCOUNT INPUTS (#549): a redditConfig that sets customAudienceIds or " +
 			"excludedCustomAudienceIds (any non-empty list) on a create that selects reddit-ads requires " +
