@@ -520,6 +520,11 @@ var RedditTargetingUpdate = Type("reddit-targeting-update", func() {
 // MetaTargetingUpdate is update-campaign-targeting's meta_targeting (#981). A nil member is absent
 // (left as Meta holds it); an empty list clears one.
 var MetaTargetingUpdate = Type("meta-targeting-update", func() {
+	Attribute("ad_set_id", String, "The ad set to change (#1163), one this service created for the campaign. Required on a campaign with several ad sets (409 without it); omit it on any other. It is not itself a change.", func() {
+		Pattern(`^[1-9][0-9]*$`)
+		MaxLength(32)
+		Example("120210000000000888")
+	})
 	Attribute("age_min", Int, "Lowest age targeted, 18 to 65. 18 is Meta's default.", func() {
 		Minimum(18)
 		Maximum(65)

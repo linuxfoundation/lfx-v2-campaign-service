@@ -75,20 +75,52 @@ func TestGoogleAds_FrequencyCapReachesTheDisplayCampaign(t *testing.T) {
 	}
 }
 
-// With the gate on, the client's channel fence still holds: a Demand Gen cap is refused before
-// the budget, until a validateOnly probe shows Google takes it there.
+// With the G13 gate on, a Demand Gen cap is refused before the budget until its own C16 flag
+// (#1106) is exactly "true", naming that flag.
 func TestGoogleAds_FrequencyCapRefusedOnDemandGen(t *testing.T) {
 	setGateEnv(t, constants.EnvGoogleAdsFrequencyCapEnabled, "true")
-	opts, cap := targetingServers(t)
-	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	for _, env := range []string{unsetEnv, "", "false", "TRUE"} {
+		t.Run("env="+env, func(t *testing.T) {
+			setGateEnv(t, constants.EnvGoogleAdsDemandGenFrequencyCapEnabled, env)
+			opts, cap := targetingServers(t)
+			d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+			cfg := json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","frequencyCap":{"impressions":3,"timeUnit":"day"}}}`)
+			_, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg)
+			if err == nil || !strings.Contains(err.Error(), constants.EnvGoogleAdsDemandGenFrequencyCapEnabled+` is not "true"`) {
+				t.Fatalf("err = %v, want the Demand Gen refusal naming its flag", err)
+			}
+			cap.mu.Lock()
+			defer cap.mu.Unlock()
+			if cap.sawBudget {
+				t.Error("the refusal must happen BEFORE the budget mutate")
+			}
+		})
+	}
+}
+
+// With both flags on, the cap reaches the Demand Gen campaign create; the C16 flag alone does not
+// lift the G13 gate.
+func TestGoogleAds_FrequencyCapReachesTheDemandGenCampaign(t *testing.T) {
 	cfg := json.RawMessage(`{"googleAdsConfig":{"budget":50,"channel":"demand-gen","frequencyCap":{"impressions":3,"timeUnit":"day"}}}`)
-	_, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg)
-	if err == nil || !strings.Contains(err.Error(), "frequencyCap is not supported on DemandGen Campaign") {
-		t.Fatalf("err = %v, want the Demand Gen refusal", err)
+	setGateEnv(t, constants.EnvGoogleAdsDemandGenFrequencyCapEnabled, "true")
+	setGateEnv(t, constants.EnvGoogleAdsFrequencyCapEnabled, unsetEnv)
+	opts, _ := targetingServers(t)
+	d := NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg); err == nil ||
+		!strings.Contains(err.Error(), constants.EnvGoogleAdsFrequencyCapEnabled) {
+		t.Fatalf("G13 gate off: err = %v, want the G13 refusal", err)
+	}
+
+	setGateEnv(t, constants.EnvGoogleAdsFrequencyCapEnabled, "true")
+	opts, cap := targetingServers(t)
+	d = NewGoogleAdsDispatcher(fakeConnReader{conn: activeGoogleAdsConn(goodGoogleAdsCreds)}, identityEncryptor{}, opts...)
+	if _, err := d.Dispatch(context.Background(), testBrief(), model.ProviderGoogleAds, cfg); err != nil {
+		t.Fatalf("Dispatch: %v", err)
 	}
 	cap.mu.Lock()
 	defer cap.mu.Unlock()
-	if cap.sawBudget {
-		t.Error("the refusal must happen BEFORE the budget mutate")
+	want := `"frequencyCaps":[{"key":{"level":"CAMPAIGN","eventType":"IMPRESSION","timeUnit":"DAY","timeLength":1},"cap":3}]`
+	if len(cap.campaigns) != 1 || !strings.Contains(string(cap.campaigns[0]), want) {
+		t.Errorf("campaign creates = %s, want %s", cap.campaigns, want)
 	}
 }

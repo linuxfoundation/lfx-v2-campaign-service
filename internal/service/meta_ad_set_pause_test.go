@@ -606,13 +606,13 @@ func TestMetaAdSetRecord_RefusesToRunWithoutTheClaim(t *testing.T) {
 	s, repo := adSetService(recordedMetaRow(), model.ProviderMetaAds, &adSetDispatcher{})
 	row := recordedMetaRow()
 	zero := domain.CampaignLockToken{}
-	if _, err := s.settleMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888"), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
+	if _, err := s.settleMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888", true), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
 		t.Fatalf("settle without a claim: %v; want errMetaAdSetClaimLost", err)
 	}
-	if _, err := s.writeMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888"), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
+	if _, err := s.writeMetaAdSetRecord(context.Background(), repo, row, adSetPauseRecord("888", true), 3, &zero); !errors.Is(err, errMetaAdSetClaimLost) {
 		t.Fatalf("write without a claim: %v; want errMetaAdSetClaimLost", err)
 	}
-	if err := s.withdrawMetaAdSetRecord(context.Background(), repo, row, 3, &zero, true, adSetPauseRecord("888"), adSetPauseRecord("")); !errors.Is(err, errMetaAdSetClaimLost) {
+	if err := s.withdrawMetaAdSetRecord(context.Background(), repo, row, 3, &zero, true, adSetPauseRecord("888", true), adSetPauseRecord("888", false)); !errors.Is(err, errMetaAdSetClaimLost) {
 		t.Fatalf("withdraw without a claim: %v; want errMetaAdSetClaimLost", err)
 	}
 	if repo.replaces != 0 || repo.verifies != 0 || held(repo) {

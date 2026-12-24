@@ -319,6 +319,46 @@ type Service interface {
 	// global_marketing_ops of {project_id}, not campaign_manager. A pure read:
 	// nothing is persisted.
 	ListMetaPixels(context.Context, *ListMetaPixelsPayload) (res *MetaPixels, err error)
+	// List the Instagram accounts of the Meta ad account a Meta create for this
+	// project uses, live from the ad account's instagram_accounts edge (id,
+	// username), for picking metaConfig.instagramUserId (#1130). Credentials
+	// resolve as for a create. Sorted by username ignoring case, then id. An
+	// account connected only to the Facebook Page may be missing, so an empty list
+	// does not prove there is none. The read walks at most 500 accounts; more
+	// fails it with 503 rather than truncating, and that 503 does not clear on
+	// retry. The Meta ad account is shared by every foundation, so the response
+	// lists EVERY foundation's Instagram accounts; like list-meta-custom-audiences
+	// it is gated on global_marketing_ops of {project_id}, not campaign_manager. A
+	// pure read: nothing is persisted.
+	ListMetaInstagramAccounts(context.Context, *ListMetaInstagramAccountsPayload) (res *MetaInstagramAccounts, err error)
+	// List the custom conversions of the Meta ad account a Meta create for this
+	// project uses, live from the ad account's customconversions edge (id, name,
+	// custom_event_type, pixel, last_fired_time, is_archived, is_unavailable)
+	// (#1138). Credentials resolve as for a create. Archived and unavailable
+	// custom conversions are listed with their state, not left out, and a value
+	// Meta did not report is absent. Sorted by name ignoring case, then id. The
+	// read walks at most 500 custom conversions; more fails it with 503 rather
+	// than truncating, and that 503 does not clear on retry. The Meta ad account
+	// is shared by every foundation, so the response lists EVERY foundation's
+	// custom conversions; like list-meta-pixels it is gated on
+	// global_marketing_ops of {project_id}, not campaign_manager. A pure read:
+	// nothing is persisted.
+	ListMetaCustomConversions(context.Context, *ListMetaCustomConversionsPayload) (res *MetaCustomConversions, err error)
+	// List the Facebook Pages the Meta ad account a Meta create for this project
+	// uses can advertise with, live from the ad account's promote_pages edge (id,
+	// name, is_published) (#1148). Credentials resolve as for a create.
+	// `connected` marks the Page of the connection this project uses, which
+	// `page_id` also returns, so a connected Page that Meta did not list is
+	// visible. An unpublished Page is listed with its state; Meta's reference does
+	// not say whether the edge includes unpublished Pages. The edge is taken from
+	// Meta's reference and is not verified against a live account. Sorted by name
+	// ignoring case, then id. The read walks at most 500 Pages; more fails it with
+	// 503 rather than truncating, and that 503 does not clear on retry. The Meta
+	// ad account is shared by every foundation, so the response lists EVERY
+	// foundation's Pages; like list-meta-custom-audiences it is gated on
+	// global_marketing_ops of {project_id}, not campaign_manager. Page access
+	// tokens are never requested or returned. A pure read: nothing is persisted.
+	ListMetaPages(context.Context, *ListMetaPagesPayload) (res *MetaPages, err error)
 	// Read the spending limit of the Meta ad account a Meta create for this
 	// project uses (#1036), live from the ad account's spend_cap and amount_spent:
 	// the limit, what was spent towards it and what is left, in whole units of the
@@ -713,6 +753,52 @@ type Service interface {
 	// the same criteria: bid_pricing answers the suggested bid, bid limits and
 	// daily budget limits.
 	ForecastLinkedinAdsAudience(context.Context, *ForecastLinkedinAdsAudiencePayload) (res *LinkedinAdsAudienceForecast, err error)
+	// Estimate the audience size of a Meta create before anything is created
+	// (#1128): one read of the ad account's delivery_estimate for the targeting,
+	// optimization goal and promoted object the create would send. metaConfig is
+	// the create's config.metaConfig, and is checked and built by the create's own
+	// code: a refusal is the create's 400, an option whose create flag is off
+	// included, and the create's reads of interests, behaviors, work positions,
+	// locations, custom audiences, block lists and the lead form run first. Only
+	// the fields that decide the audience are used: geoTargets, targeting,
+	// placements, advantagePlacements, objective, optimizationGoal, pixelId,
+	// conversionEvent, customConversionId, leadFormId, specialAdCategories,
+	// specialAdCategoryCountries and brandSafety. The EU DSA disclosures are not
+	// required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is "true". Gated
+	// on campaign_manager of {project_id}, like the create;
+	// targeting.customAudiences, targeting.excludedCustomAudiences, leadFormId,
+	// customConversionId, brandSafety.excludedPublisherListIds and the pixelId of
+	// a leads objective with a conversionEvent also need global_marketing_ops, as
+	// on the create (403 without it, 503 when the role cannot be checked).
+	// Credentials resolve as for a create. 503 when Meta's answer is not usable.
+	// POST only because the targeting is a nested body: a pure read, nothing is
+	// persisted and nothing is written to Meta.
+	EstimateMetaAdsAudience(context.Context, *EstimateMetaAdsAudiencePayload) (res *MetaAdsAudienceEstimate, err error)
+	// Build a Meta Instant Form on the Facebook Page of the connection a Meta
+	// create for this project uses (#1149), with Meta POST
+	// /{page_id}/leadgen_forms, so its id can go into metaConfig.leadFormId
+	// without opening Meta. The form is LIVE as soon as it is made: Meta has no
+	// draft or validate-only mode, and a form can be archived in Meta but never
+	// edited or deleted. A privacy policy link (https) and at least one of EMAIL,
+	// WORK_EMAIL, PHONE and WORK_PHONE_NUMBER are required; consent boxes are
+	// always shown unticked; the form is always hidden from people the ad did not
+	// target. Every input is checked before anything is sent, and anything outside
+	// the limits is a 400. Meta documents one length limit (link text, 70); every
+	// other limit is this service's own. The Page comes from the connection and
+	// cannot be named. The connection's credential first reads the Page's own
+	// access token, used for this one request and never kept; a connection whose
+	// user lacks the ADVERTISE task, or a Page that has not accepted Meta's lead
+	// ads terms, is a 400 with nothing sent. The Page is shared by every project
+	// without its own connection, so the route is gated on global_marketing_ops of
+	// {project_id} at the gateway (marketing-ops-write-api), and the service
+	// checks the same role itself (403 without it, 503 when it cannot be checked).
+	// Off (400, before the body is read) unless META_LEAD_FORM_CREATE_ENABLED is
+	// "true". Not idempotent and never retried: an unclear result is a 503 saying
+	// the form may have been created; check list-meta-lead-forms before trying
+	// again. A definite refusal by Meta is a 400 naming only Meta's status and
+	// codes. Built from Meta's documentation and never run live. Nothing is
+	// persisted in this service.
+	CreateMetaAdsLeadForm(context.Context, *CreateMetaAdsLeadFormPayload) (res *MetaAdsLeadFormCreated, err error)
 	// Build a LinkedIn Lead Gen Form, in DRAFT, on the ad account a LinkedIn
 	// create for this project uses (#1067), with LinkedIn POST /rest/leadForms
 	// (rw_ads), so its id can go into linkedInConfig.leadGenForm without Campaign
@@ -1325,7 +1411,7 @@ const ServiceName = "lfx-v2-campaign-service-connections"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [102]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
+var MethodNames = [107]string{"create-google-ads", "get-google-ads", "update-google-ads", "delete-google-ads", "test-google-ads", "set-credential-google-ads", "create-linkedin-ads", "get-linkedin-ads", "update-linkedin-ads", "delete-linkedin-ads", "test-linkedin-ads", "set-credential-linkedin-ads", "create-meta-ads", "get-meta-ads", "update-meta-ads", "delete-meta-ads", "test-meta-ads", "set-credential-meta-ads", "create-reddit-ads", "get-reddit-ads", "update-reddit-ads", "delete-reddit-ads", "test-reddit-ads", "set-credential-reddit-ads", "create-twitter-ads", "get-twitter-ads", "update-twitter-ads", "delete-twitter-ads", "test-twitter-ads", "set-credential-twitter-ads", "create-microsoft-ads", "get-microsoft-ads", "update-microsoft-ads", "delete-microsoft-ads", "test-microsoft-ads", "set-credential-microsoft-ads", "create-hubspot", "get-hubspot", "update-hubspot", "delete-hubspot", "test-hubspot", "set-credential-hubspot", "list-google-ads-accounts", "get-google-ads-keywords", "get-google-ads-audience", "suggest-google-ads-geo-targets", "list-google-ads-user-lists", "list-google-ads-conversion-actions", "list-google-ads-shared-negative-keyword-lists", "list-google-ads-audiences", "list-meta-custom-audiences", "search-meta-targeting-options", "list-meta-lead-forms", "list-meta-publisher-block-lists", "list-meta-pixels", "list-meta-instagram-accounts", "list-meta-custom-conversions", "list-meta-pages", "get-meta-account-spending-limit", "list-reddit-ads-custom-audiences", "list-reddit-ads-pixels", "create-reddit-ads-retargeting-audience", "search-reddit-ads-targeting", "list-twitter-ads-custom-audiences", "list-microsoft-ads-remarketing-lists", "list-microsoft-ads-conversion-goals", "get-meta-ads-audience", "get-twitter-ads-audience", "get-linkedin-ads-audience", "list-linkedin-ads-audiences", "list-linkedin-ads-conversions", "list-linkedin-ads-lead-forms", "list-linkedin-ads-campaign-groups", "list-linkedin-ads-adoptable-campaigns", "get-linkedin-ads-create-account", "search-linkedin-ads-targeting-entities", "forecast-linkedin-ads-audience", "estimate-meta-ads-audience", "create-meta-ads-lead-form", "create-linkedin-ads-lead-form", "create-linkedin-ads-conversion-rule", "get-microsoft-ads-keywords", "get-microsoft-ads-audience", "get-reddit-ads-audience", "get-reddit-ads-keywords", "resolve-google-ads-campaign", "resolve-microsoft-ads-campaign", "resolve-meta-ads-campaign", "resolve-reddit-ads-campaign", "resolve-twitter-ads-campaign", "resolve-linkedin-ads-campaign", "list-meta-ads-accounts", "list-linkedin-ads-accounts", "list-microsoft-ads-accounts", "list-twitter-ads-accounts", "list-reddit-ads-accounts", "list-hubspot-emails", "search-hubspot-campaigns", "create-hubspot-campaign", "upload-hubspot-image", "monitor-google-ads-account", "monitor-linkedin-ads-account", "monitor-meta-ads-account", "monitor-reddit-ads-account", "monitor-microsoft-ads-account", "monitor-twitter-ads-account", "monitor-hubspot-account"}
 
 type AccessibleAccount struct {
 	// Account identifier in the ad platform's OWN namespace, ready to store as the
@@ -1832,6 +1918,38 @@ type CreateLinkedinAdsPayload struct {
 	Credentials *LinkedinAdsCredentials
 }
 
+// CreateMetaAdsLeadFormPayload is the payload type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-lead-form method.
+type CreateMetaAdsLeadFormPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The form's name in Meta: 1-256 characters after trimming (this service's cap)
+	Name string
+	// The form's language, one of Meta's form locales; omitted, EN_US
+	Locale *string
+	// The privacy policy link: an https URL of up to 2,000 characters (this
+	// service's cap)
+	PrivacyPolicyURL string
+	// The text of that link: 1-70 characters (Meta's limit)
+	PrivacyPolicyLinkText *string
+	// 1-12 questions, at most 3 of them custom (this service's caps), including at
+	// least one contact field
+	Questions []*MetaAdsLeadFormQuestion
+	// The screen before the questions; omit for none
+	Intro *MetaAdsLeadFormIntro
+	// A custom disclaimer with consent checkboxes; omit for none
+	Disclaimer *MetaAdsLeadFormDisclaimer
+	// The screen after submitting; omit to send none
+	ThankYou *MetaAdsLeadFormThankYou
+	// Meta's follow_up_action_url: an https URL of up to 2,000 characters (this
+	// service's cap)
+	FollowUpURL *string
+	// Meta's is_optimized_for_quality; omitted, false
+	OptimizedForQuality bool
+}
+
 // CreateMetaAdsPayload is the payload type of the
 // lfx-v2-campaign-service-connections service create-meta-ads method.
 type CreateMetaAdsPayload struct {
@@ -1963,6 +2081,18 @@ type DeleteTwitterAdsPayload struct {
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
 	ProjectID string
+}
+
+// EstimateMetaAdsAudiencePayload is the payload type of the
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// method.
+type EstimateMetaAdsAudiencePayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// The create's config.metaConfig object (see create-campaigns)
+	MetaConfig any
 }
 
 type ForbiddenError struct {
@@ -3656,9 +3786,38 @@ type ListMetaCustomAudiencesPayload struct {
 	Q *string
 }
 
+// ListMetaCustomConversionsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service list-meta-custom-conversions
+// method.
+type ListMetaCustomConversionsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListMetaInstagramAccountsPayload is the payload type of the
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// method.
+type ListMetaInstagramAccountsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
 // ListMetaLeadFormsPayload is the payload type of the
 // lfx-v2-campaign-service-connections service list-meta-lead-forms method.
 type ListMetaLeadFormsPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+}
+
+// ListMetaPagesPayload is the payload type of the
+// lfx-v2-campaign-service-connections service list-meta-pages method.
+type ListMetaPagesPayload struct {
 	// JWT token issued by Heimdall
 	BearerToken *string
 	// Project UUID or slug that scopes the connection
@@ -3867,6 +4026,30 @@ type MetaAdsAudienceBucket struct {
 	Ctr float64
 }
 
+// MetaAdsAudienceEstimate is the result type of the
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// method.
+type MetaAdsAudienceEstimate struct {
+	// The Meta ad account the estimate was made for: the account a Meta create for
+	// this project uses
+	AccountID string
+	// available: Meta gave a size, in the two bounds. not_ready: Meta is still
+	// filling the audience; ask again later. unavailable: Meta gives no size for
+	// this targeting, which does not mean nobody matches.
+	Status string
+	// Meta's estimate of the people active in the past month who match, lower
+	// bound. Present only when status is available.
+	AudienceSizeLowerBound *int64
+	// Meta's estimate of the people active in the past month who match, upper
+	// bound. Present only when status is available.
+	AudienceSizeUpperBound *int64
+	// The whole countries targeted, as the create would send them: a geoTargets
+	// entry Meta does not accept, or that needs a regional declaration, is left
+	// out, and US stands in when no place is named. Empty when only regions,
+	// cities or postal codes are targeted.
+	Countries []string
+}
+
 // MetaAdsConnection is the result type of the
 // lfx-v2-campaign-service-connections service create-meta-ads method.
 type MetaAdsConnection struct {
@@ -3917,6 +4100,76 @@ type MetaAdsCredentials struct {
 	AppSecret string
 }
 
+type MetaAdsLeadFormConsent struct {
+	// The checkbox text: 1-500 characters after trimming (this service's cap). The
+	// box is always shown unticked.
+	Text string
+	// Whether the person must tick it to submit. Omitted, false (always sent,
+	// since Meta's own default is true).
+	Required bool
+}
+
+// MetaAdsLeadFormCreated is the result type of the
+// lfx-v2-campaign-service-connections service create-meta-ads-lead-form method.
+type MetaAdsLeadFormCreated struct {
+	// The Facebook Page the form was created on: the Page of the connection a Meta
+	// create for this project uses
+	PageID string
+	// The new form's numeric id, in exactly the form metaConfig.leadFormId takes
+	ID string
+	// The form's name as sent
+	Name string
+}
+
+type MetaAdsLeadFormDisclaimer struct {
+	// The disclaimer's title: 1-60 characters after trimming (this service's cap)
+	Title string
+	// The disclaimer's text: 1-2,000 characters after trimming (this service's cap)
+	Body string
+	// Up to 5 consent checkboxes (this service's cap)
+	Consents []*MetaAdsLeadFormConsent
+}
+
+type MetaAdsLeadFormIntro struct {
+	// The headline: 1-60 characters after trimming (this service's cap)
+	Title string
+	// How the content is laid out; omitted, PARAGRAPH_STYLE
+	Style *string
+	// 1-5 lines of 1-300 characters (this service's caps)
+	Content []string
+	// The button to the questions: 1-30 characters (this service's cap)
+	ButtonText *string
+}
+
+type MetaAdsLeadFormQuestion struct {
+	// A profile field Meta words and can prefill. Give this or `type`, not both;
+	// each field at most once.
+	PredefinedField *string
+	// A custom question: text or multiple_choice. At most 3 custom questions per
+	// form (this service's cap).
+	Type *string
+	// The custom question: 1-100 characters after trimming (this service's cap).
+	// Required with `type`, refused with `predefined_field`.
+	Label *string
+	// multiple_choice only: 2-15 distinct options of 1-100 characters (this
+	// service's caps)
+	Options []string
+}
+
+type MetaAdsLeadFormThankYou struct {
+	// The headline: 1-60 characters after trimming (this service's cap)
+	Title string
+	// The text: 1-300 characters (this service's cap)
+	Message *string
+	// VIEW_WEBSITE (needs button_text and website_url) or NONE (takes neither)
+	ButtonType string
+	// The button label: 1-30 characters (this service's cap)
+	ButtonText *string
+	// Where the button goes: an https URL of up to 2,000 characters (this
+	// service's cap)
+	WebsiteURL *string
+}
+
 type MetaCustomAudience struct {
 	// The audience id, exactly what metaConfig.targeting.customAudiences and
 	// excludedCustomAudiences take
@@ -3949,6 +4202,65 @@ type MetaCustomAudiences struct {
 	Truncated bool
 }
 
+type MetaCustomConversion struct {
+	// The custom conversion's Meta id
+	ID string
+	// The custom conversion's name. Not an identifier; empty when Meta sent none.
+	Name string
+	// The event the custom conversion counts as, in Meta's own words (PURCHASE,
+	// LEAD, OTHER, ...). A value this service does not know is returned as it is.
+	// Absent when Meta sent none, or a value that is not an upper-case token of at
+	// most 64 characters.
+	CustomEventType *string
+	// The pixel that sends the events. Absent when Meta sent no pixel.
+	PixelID *string
+	// When the custom conversion last fired, in UTC. Absent when Meta reported
+	// none.
+	LastFiredTime *string
+	// Whether the custom conversion is archived. Absent when Meta did not say,
+	// which is unknown, not false.
+	IsArchived *bool
+	// Whether Meta reports the custom conversion as unavailable. Absent when Meta
+	// did not say, which is unknown, not false.
+	IsUnavailable *bool
+}
+
+// MetaCustomConversions is the result type of the
+// lfx-v2-campaign-service-connections service list-meta-custom-conversions
+// method.
+type MetaCustomConversions struct {
+	// The Meta ad account the custom conversions were read from: the account a
+	// Meta create for this project uses
+	AccountID string
+	// Every custom conversion of the account, archived and unavailable ones
+	// included, sorted by name (ignoring case), then id
+	CustomConversions []*MetaCustomConversion
+	// How many custom conversions are in `custom_conversions`
+	CustomConversionCount int
+}
+
+type MetaInstagramAccount struct {
+	// The Instagram account id, what metaConfig.instagramUserId takes
+	ID string
+	// The account's Instagram username. Not an identifier; empty when Meta sent
+	// none.
+	Username string
+}
+
+// MetaInstagramAccounts is the result type of the
+// lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// method.
+type MetaInstagramAccounts struct {
+	// The Meta ad account the Instagram accounts were read from: the account a
+	// Meta create for this project uses
+	AccountID string
+	// Every Instagram account Meta lists for the ad account, sorted by username
+	// (ignoring case), then id
+	InstagramAccounts []*MetaInstagramAccount
+	// How many accounts are in `instagram_accounts`
+	InstagramAccountCount int
+}
+
 type MetaLeadForm struct {
 	// The form id, exactly what metaConfig.leadFormId takes
 	ID string
@@ -3969,6 +4281,36 @@ type MetaLeadForms struct {
 	Forms []*MetaLeadForm
 	// How many forms are in `forms`
 	FormCount int
+}
+
+type MetaPage struct {
+	// The Facebook Page id
+	ID string
+	// The Page's name. Not an identifier; empty when Meta sent none.
+	Name string
+	// Whether the Page is published. Absent when Meta did not report it, which
+	// means unknown, not false.
+	IsPublished *bool
+	// True when this is the Page of the Meta connection this project uses
+	// (`page_id`)
+	Connected bool
+}
+
+// MetaPages is the result type of the lfx-v2-campaign-service-connections
+// service list-meta-pages method.
+type MetaPages struct {
+	// The Meta ad account the Pages were read for: the account a Meta create for
+	// this project uses
+	AccountID string
+	// The Page of the Meta connection this project uses. Absent when the
+	// connection has none. When no row is `connected`, Meta did not list this Page
+	// for the ad account.
+	PageID *string
+	// Every Page Meta lists for the ad account, sorted by name (ignoring case),
+	// then id
+	Pages []*MetaPage
+	// How many Pages are in `pages`
+	PageCount int
 }
 
 type MetaPixel struct {

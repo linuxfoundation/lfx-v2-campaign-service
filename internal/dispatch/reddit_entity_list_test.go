@@ -189,9 +189,11 @@ func TestListRedditCampaignEntities(t *testing.T) {
 func TestListRedditCampaignEntities_OutOfTime(t *testing.T) {
 	ctx, cancel := context.WithCancel(context.Background())
 	defer cancel()
-	stub := &redditEntityStub{onGet: func(n int) {
+	stub := &redditEntityStub{onGet: func(reqCtx context.Context, n int) {
 		if n == 2 {
 			cancel()
+			// Answer only once the client is gone: an answer that arrives first is read normally.
+			<-reqCtx.Done()
 		}
 	}}
 	d := redditEntityDispatcher(t, stub)

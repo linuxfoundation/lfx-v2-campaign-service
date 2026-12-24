@@ -374,7 +374,8 @@ func TestReadOnlyCampaigns_RefusesEveryWrite(t *testing.T) {
 	_, _, e5 := r.ClaimCampaignVersion(ctx, "", "", "", 0)
 	e6 := r.ReleaseCampaignLock(ctx, none)
 	e7 := r.DeleteCampaign(ctx, "", "", "", 0, nil, nil)
-	for i, err := range []error{e1, e2, e3, e4, e5, e6, e7} {
+	e8 := r.ConfirmBriefApprovedUnderClaim(ctx, "", "", 0, none)
+	for i, err := range []error{e1, e2, e3, e4, e5, e6, e7, e8} {
 		if !errors.Is(err, errReadOnly) {
 			t.Errorf("write %d: err = %v, want errReadOnly", i+1, err)
 		}

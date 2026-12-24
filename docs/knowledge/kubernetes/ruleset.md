@@ -76,10 +76,15 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `reddit-ads/custom-audiences`, `reddit-ads/pixels`, `twitter-ads/custom-audiences`,
    `microsoft-ads/remarketing-lists`, `microsoft-ads/conversion-goals`, `linkedin-ads/audiences`,
    `linkedin-ads/conversions`, `linkedin-ads/lead-forms`, `meta-ads/custom-audiences`,
-   `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, ruled by `marketing-ops-api` below.
+   `meta-ads/lead-forms`, `meta-ads/pixels`, `meta-ads/instagram-accounts`, `meta-ads/custom-conversions`, `meta-ads/pages`, `meta-ads/publisher-block-lists` and `meta-ads/spending-limit`, ruled by `marketing-ops-api` below.
    The Meta targeting search, `meta-ads/targeting-search` (#550), stays here: it answers Meta's own
    taxonomy, the same for every token, and `TestMetaTargetingSearchIsACampaignManagerRead` pins it
    to `project-api` and off `marketing-ops-api`.
+   `meta-ads/audience-estimate` (#1128, the Meta audience size before create) stays here too: it sizes
+   targeting the same caller may already send in a create. Inputs that name a resource of the shared
+   account (custom audiences, a lead form, block lists) are in the body, so the service checks
+   `global_marketing_ops` for them, as the create does. `TestMetaAudienceEstimateIsACampaignManagerRead`
+   pins it.
    `linkedin-ads/targeting-entities` (#585, the LinkedIn targeting typeahead) stays HERE: it
    answers LinkedIn's own taxonomy, the same for every token, and names nothing any ad account
    holds, so like `google-ads/geo-targets` it needs no wider audience than `campaign_manager`.
@@ -109,12 +114,18 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `GET /projects/:projectId/meta-ads/custom-audiences` (#550),
    `GET /projects/:projectId/meta-ads/lead-forms` (#550),
    `GET /projects/:projectId/meta-ads/pixels` (#834),
+   `GET /projects/:projectId/meta-ads/instagram-accounts` (#1130),
+   `GET /projects/:projectId/meta-ads/custom-conversions` (#1138),
+   `GET /projects/:projectId/meta-ads/pages` (#1148),
    `GET /projects/:projectId/meta-ads/publisher-block-lists` (#835) and
    `GET /projects/:projectId/meta-ads/spending-limit` (#1036) only. The Google four list every
    foundation's conversion actions, audiences, user lists and shared negative keyword lists on the
    shared Google Ads customer,
    the Reddit, X and Meta ones every foundation's custom audiences on the shared Reddit, X or
    Meta ad account, the Meta pixel list every foundation's pixels on the shared Meta ad account,
+   the Meta Instagram account list every foundation's Instagram accounts on the same account,
+   the Meta custom conversion list every foundation's custom conversions on the same account,
+   the Meta Page list every foundation's Pages on the same account,
    the Meta Publisher Block List list every foundation's block lists on the same account,
    the Meta spending limit that account's limit and spend, every foundation's campaigns included,
    and the Microsoft two every foundation's remarketing lists and conversion goals
@@ -147,22 +158,28 @@ Rendered only when `heimdall.enabled`. Six rules (the chart↔route parity invar
    `meta-ads/publisher-block-lists` (#835),
    `TestMetaSpendingLimitIsAMarketingOpsRead` does the same for `meta-ads/spending-limit` (#1036),
    `TestMetaPixelsIsAMarketingOpsRead` does the same for `meta-ads/pixels` (#834),
+   `TestMetaInstagramAccountsIsAMarketingOpsRead` does the same for `meta-ads/instagram-accounts` (#1130),
+   `TestMetaCustomConversionsIsAMarketingOpsRead` does the same for `meta-ads/custom-conversions` (#1138),
+   `TestMetaPagesIsAMarketingOpsRead` does the same for `meta-ads/pages` (#1148),
    `TestTwitterCustomAudiencesIsAMarketingOpsRead` does the same for
    `twitter-ads/custom-audiences` (and that `twitter-ads/audience`, the insights read, stays on
    `project-api`), `TestMicrosoftRemarketingListsIsAMarketingOpsRead` does the same for
    `microsoft-ads/remarketing-lists` (and that `microsoft-ads/audience` and `microsoft-ads/keywords`
    stay on `project-api`), `TestMicrosoftConversionGoalsIsAMarketingOpsRead` does the same for
    `microsoft-ads/conversion-goals` (#563 gap 7), and `TestMarketingOpsRuleHoldsExactlyItsReads` pins the rule's whole path set.
-5. **`marketing-ops-write-api`** (#947, #1067, #1073) — `POST /projects/:projectId/reddit-ads/retargeting-audiences`,
-   `POST /projects/:projectId/linkedin-ads/lead-form-drafts` and
-   `POST /projects/:projectId/linkedin-ads/conversion-rules` only: the Reddit retargeting
+5. **`marketing-ops-write-api`** (#947, #1067, #1073, #1149) — `POST /projects/:projectId/reddit-ads/retargeting-audiences`,
+   `POST /projects/:projectId/linkedin-ads/lead-form-drafts`,
+   `POST /projects/:projectId/linkedin-ads/conversion-rules` and
+   `POST /projects/:projectId/meta-ads/lead-form-creations` only: the Reddit retargeting
    audience create, which makes an audience on the LF Reddit ad account every foundation shares,
    the LinkedIn Lead Gen Form create, which builds a form on the account a LinkedIn create
-   uses (the LF system account for every project without its own), and the LinkedIn conversion
-   rule create on that same account. Same `global_marketing_ops` relation and slug/UUID branches
+   uses (the LF system account for every project without its own), the LinkedIn conversion
+   rule create on that same account, and the Meta Instant Form create, which makes a live form on
+   the Page a Meta create uses. Same `global_marketing_ops` relation and slug/UUID branches
    as `marketing-ops-api`, in a rule of its own so that one stays GET only and no read path
    admits a write. `TestRedditRetargetingAudienceCreateIsAMarketingOpsWrite`,
-   `TestLinkedInLeadFormCreateIsAMarketingOpsWrite` and `TestLinkedInConversionCreateIsAMarketingOpsWrite` pin each path to this rule alone, POST only; `parity_test`'s rule extraction and authz checks cover all three
+   `TestLinkedInLeadFormCreateIsAMarketingOpsWrite`, `TestLinkedInConversionCreateIsAMarketingOpsWrite`
+   and `TestMetaLeadFormCreateIsAMarketingOpsWrite` pin each path to this rule alone, POST only; `parity_test`'s rule extraction and authz checks cover all three
    FGA-gated rules.
 6. **`campaigns-placeholder:deny`** — the reserved `/campaigns`, `/campaigns/*`,
    and every other `/_campaigns/*` path (not openapi, not the signed asset route) are routed through Heimdall but are not
@@ -213,7 +230,7 @@ output is empty, because whether a skipped contextualizer's `Outputs` are
 safely absent vs. an error is not documented Heimdall behavior — the
 mutually-exclusive `if:` guards avoid relying on it.
 
-The Meta ad-set read and pause/resume (`campaigns/{id}/meta-ad-sets`, `campaigns/{id}/meta-ad-sets/{adSetId}/status`, LFXV2-2665) the read-only ad listing under one ad set (`campaigns/{id}/meta-ad-sets/{adSetId}/ads`) the per-ad pause/resume (`campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status`, #550) and the Reddit per-entity pause/resume (`campaigns/{id}/reddit-ad-groups/{adGroupId}/status`, `campaigns/{id}/reddit-ads/{adId}/status`, cs#900) with its read-only list (`campaigns/{id}/reddit-entities`, cs#911) the Reddit per-ad creative change (`campaigns/{id}/reddit-ads/{adId}/creative`, cs#945) the LinkedIn per-creative pause/resume (`campaigns/{id}/linkedin-creatives/{creativeId}/status`, cs#982) and the Google Ads per-ad pause/resume (`campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status`, #1021) with its list (`campaigns/{id}/google-ads`) are routed and ruled by the `briefs` family with no entry of their own; `parity_test.go` pins all eleven paths.
+The Meta ad-set read and pause/resume (`campaigns/{id}/meta-ad-sets`, `campaigns/{id}/meta-ad-sets/{adSetId}/status`, LFXV2-2665) the read-only ad listing under one ad set (`campaigns/{id}/meta-ad-sets/{adSetId}/ads`) the per-ad pause/resume (`campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/status`, #550) the read-only ad preview (`campaigns/{id}/meta-ad-sets/{adSetId}/ads/{adId}/preview`, #1132) the Meta ad add (`campaigns/{id}/meta-ads`, #1105) and the Reddit per-entity pause/resume (`campaigns/{id}/reddit-ad-groups/{adGroupId}/status`, `campaigns/{id}/reddit-ads/{adId}/status`, cs#900) with its read-only list (`campaigns/{id}/reddit-entities`, cs#911) the Reddit per-ad creative change (`campaigns/{id}/reddit-ads/{adId}/creative`, cs#945) the LinkedIn per-creative pause/resume (`campaigns/{id}/linkedin-creatives/{creativeId}/status`, cs#982) and the Google Ads per-ad pause/resume (`campaigns/{id}/google-ad-groups/{adGroupId}/ads/{adId}/status`, #1021) with its list (`campaigns/{id}/google-ads`) are routed and ruled by the `briefs` family with no entry of their own; `parity_test.go` pins all thirteen paths.
 
 **#564 gap 12.** `POST /projects/{project_id}/briefs/{brief_id}/campaigns/{campaign_id}/keyword-targeting/additions`
 (`add-keyword-targeting`, the X positive keyword add) adds no route or rule of its own: like the

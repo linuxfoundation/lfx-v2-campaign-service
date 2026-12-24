@@ -41,7 +41,7 @@ func sameJSON(t *testing.T, got any, want string) bool {
 // Every member the update does not name goes back as Meta reported it, and an entry that stays
 // keeps the object Meta reported.
 func TestPlanTargetingUpdate_Merges(t *testing.T) {
-	const placements = `"publisher_platforms":["facebook"],"device_platforms":["mobile"],"future_member":{"a":[2,1]}`
+	const placements = `"publisher_platforms":["facebook","instagram","threads"],"facebook_positions":["feed","marketplace"],"threads_positions":["threads_stream"],"device_platforms":["mobile"],"future_member":{"a":[2,1]}`
 	const geo = `"geo_locations":{"countries":["US"],"location_types":["home","recent"]}`
 	for _, tc := range []struct {
 		name, cur string

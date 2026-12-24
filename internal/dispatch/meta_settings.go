@@ -263,7 +263,8 @@ func metaRecordedTargeting(campaign *model.Campaign) metaRecordedTargetingSides 
 			Regions []string `json:"regions"`
 			Cities  []string `json:"cities"`
 		} `json:"targeting"`
-		AdSchedule *meta.AdSchedule `json:"adSchedule"`
+		AdSchedule *meta.AdSchedule  `json:"adSchedule"`
+		AdSets     []json.RawMessage `json:"adSets"`
 	}
 	// An empty snapshot fails to decode too, so it records nothing.
 	if err := json.Unmarshal(campaign.ConfigSnapshot, &snap); err != nil {
@@ -273,8 +274,11 @@ func metaRecordedTargeting(campaign *model.Campaign) metaRecordedTargetingSides 
 	if snap.Targeting != nil {
 		regions, cities = snap.Targeting.Regions, snap.Targeting.Cities
 	}
-	out.regions = strPtr(renderSettingsKeys(regions))
-	out.cities = strPtr(renderSettingsKeys(cities))
+	// Several ad sets (#1161) each have their own places, so the campaign records no one list.
+	if len(snap.AdSets) == 0 {
+		out.regions = strPtr(renderSettingsKeys(regions))
+		out.cities = strPtr(renderSettingsKeys(cities))
+	}
 	var blocks []meta.AdScheduleBlock
 	if s := snap.AdSchedule; s != nil {
 		blocks = []meta.AdScheduleBlock{{Days: s.Days, StartMinute: s.StartMinute, EndMinute: s.EndMinute, TimezoneType: meta.AdScheduleTimezone}}

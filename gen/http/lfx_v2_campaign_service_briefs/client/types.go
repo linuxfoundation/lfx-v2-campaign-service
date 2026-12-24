@@ -113,6 +113,10 @@ type UpdateCampaignBudgetRequestBody struct {
 	// The pacing the amount is expressed in. MUST match the campaign's current
 	// upstream pacing — this endpoint changes the amount, never the pacing.
 	BudgetType string `form:"budget_type" json:"budget_type" xml:"budget_type"`
+	// META ONLY (#1163): the ad set whose budget to change, one this service
+	// created for the campaign. Required on a campaign with several ad sets (409
+	// without it); omit it on any other.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 }
 
 // UpdateCampaignBidRequestBody is the type of the
@@ -231,6 +235,32 @@ type ToggleMetaAdSetStatusRequestBody struct {
 type ToggleMetaAdStatusRequestBody struct {
 	// Desired ad status, in Meta's vocabulary
 	Status string `form:"status" json:"status" xml:"status"`
+}
+
+// AddMetaAdRequestBody is the type of the "lfx-v2-campaign-service-briefs"
+// service "add-meta-ad" endpoint HTTP request body.
+type AddMetaAdRequestBody struct {
+	// The ad's primary text: required, at most 125 characters.
+	PrimaryText string `form:"primary_text" json:"primary_text" xml:"primary_text"`
+	// The headline: required, at most 40 characters.
+	Headline string `form:"headline" json:"headline" xml:"headline"`
+	// Optional link description, at most 30 characters.
+	Description *string `form:"description,omitempty" json:"description,omitempty" xml:"description,omitempty"`
+	// Optional image stored for THIS brief (upload-creative-asset). With
+	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
+	// link ad, as at create.
+	ImageAssetID *string `form:"image_asset_id,omitempty" json:"image_asset_id,omitempty" xml:"image_asset_id,omitempty"`
+	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
+	// META_LEAD_FORM_MEDIA_ENABLED.
+	VideoAssetID *string `form:"video_asset_id,omitempty" json:"video_asset_id,omitempty" xml:"video_asset_id,omitempty"`
+	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
+	Activate bool `form:"activate" json:"activate" xml:"activate"`
+	// Optional ad set the ad goes into (#1163), one this service created for the
+	// campaign. Required on a campaign with several ad sets (409 without it); the
+	// ads of the others are not touched.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
+	// Optional id of an ad of the same ad set to pause once the new ad is ACTIVE.
+	ReplacesAdID *string `form:"replaces_ad_id,omitempty" json:"replaces_ad_id,omitempty" xml:"replaces_ad_id,omitempty"`
 }
 
 // ToggleRedditAdGroupStatusRequestBody is the type of the
@@ -1209,8 +1239,9 @@ type GetCampaignMetricsResponseBody struct {
 	// measurement, carried in `conversions` (the ONLY status that carries it).
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
-	// for a campaign this service created with the conversions objective (its
-	// recorded conversion event's Insights action, #550) while
+	// for a campaign this service created with the conversions objective or as a
+	// website leads campaign (the Insights action of its recorded conversion
+	// event, #550, or custom conversion, #1139) while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
 	// LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
@@ -2120,6 +2151,33 @@ type ListMetaAdsResponseBody struct {
 	AdCount *int `form:"ad_count,omitempty" json:"ad_count,omitempty" xml:"ad_count,omitempty"`
 }
 
+// GetMetaAdPreviewResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body.
+type GetMetaAdPreviewResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The Meta campaign id the ad was proven to belong to.
+	PlatformCampaignID *string `form:"platform_campaign_id,omitempty" json:"platform_campaign_id,omitempty" xml:"platform_campaign_id,omitempty"`
+	// The Meta ad set id the ad was proven to belong to.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
+	// The Meta ad id previewed.
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// The ad format previewed.
+	Format *string `form:"format,omitempty" json:"format,omitempty" xml:"format,omitempty"`
+	// The address of Meta's preview page, to show in an iframe: always https on
+	// www.facebook.com. It may grant access to the preview, so do not store, cache
+	// or log it; read it again when it is needed. Meta documents it as valid for
+	// 24 hours and visible only to people with a role on the ad account.
+	PreviewURL *string `form:"preview_url,omitempty" json:"preview_url,omitempty" xml:"preview_url,omitempty"`
+	// The iframe's width in pixels. Absent when Meta gave no usable one.
+	Width *int `form:"width,omitempty" json:"width,omitempty" xml:"width,omitempty"`
+	// The iframe's height in pixels. Absent when Meta gave no usable one.
+	Height *int `form:"height,omitempty" json:"height,omitempty" xml:"height,omitempty"`
+	// When Meta was read (RFC3339, UTC).
+	ReadAt *string `form:"read_at,omitempty" json:"read_at,omitempty" xml:"read_at,omitempty"`
+}
+
 // ToggleMetaAdSetStatusResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint HTTP response body.
@@ -2158,6 +2216,30 @@ type ToggleMetaAdStatusResponseBody struct {
 	// whose outcome is unknown is never a 200: it is a 503 saying the change is
 	// unconfirmed.)
 	Outcome *string `form:"outcome,omitempty" json:"outcome,omitempty" xml:"outcome,omitempty"`
+}
+
+// AddMetaAdResponseBody is the type of the "lfx-v2-campaign-service-briefs"
+// service "add-meta-ad" endpoint HTTP response body.
+type AddMetaAdResponseBody struct {
+	// Campaign UUID
+	CampaignID *string `form:"campaign_id,omitempty" json:"campaign_id,omitempty" xml:"campaign_id,omitempty"`
+	// The campaign's recorded ad set, which the new ad is in
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
+	// The NEW ad's id: the id toggle-meta-ad-status takes.
+	AdID *string `form:"ad_id,omitempty" json:"ad_id,omitempty" xml:"ad_id,omitempty"`
+	// The new ad's creative.
+	CreativeID *string `form:"creative_id,omitempty" json:"creative_id,omitempty" xml:"creative_id,omitempty"`
+	// The video uploaded for the new ad. Absent without `video_asset_id`.
+	VideoID *string `form:"video_id,omitempty" json:"video_id,omitempty" xml:"video_id,omitempty"`
+	// The new ad's configured status: PAUSED, or ACTIVE when `activate` was true
+	// and Meta confirmed it.
+	Status *string `form:"status,omitempty" json:"status,omitempty" xml:"status,omitempty"`
+	// The ad `replaces_ad_id` named, now PAUSED. Absent when nothing was replaced.
+	ReplacedAdID *string `form:"replaced_ad_id,omitempty" json:"replaced_ad_id,omitempty" xml:"replaced_ad_id,omitempty"`
+	// The pause of the replaced ad, as toggle-meta-ad-status reports it: APPLIED,
+	// or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when
+	// nothing was replaced.
+	ReplacedOutcome *string `form:"replaced_outcome,omitempty" json:"replaced_outcome,omitempty" xml:"replaced_outcome,omitempty"`
 }
 
 // ListRedditCampaignEntitiesResponseBody is the type of the
@@ -6556,6 +6638,79 @@ type ListMetaAdsUnauthorizedResponseBody struct {
 	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
 }
 
+// GetMetaAdPreviewBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "BadRequest" error.
+type GetMetaAdPreviewBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Conflict" error.
+type GetMetaAdPreviewConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// GetMetaAdPreviewServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type GetMetaAdPreviewServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "InternalServerError" error.
+type GetMetaAdPreviewInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "NotFound" error.
+type GetMetaAdPreviewNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type GetMetaAdPreviewPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// GetMetaAdPreviewUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "get-meta-ad-preview" endpoint HTTP
+// response body for the "Unauthorized" error.
+type GetMetaAdPreviewUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
 // ToggleMetaAdSetStatusBadRequestResponseBody is the type of the
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint HTTP response body for the "BadRequest" error.
@@ -6736,6 +6891,99 @@ type ToggleMetaAdStatusPreconditionRequiredResponseBody struct {
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-status" endpoint
 // HTTP response body for the "Unauthorized" error.
 type ToggleMetaAdStatusUnauthorizedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdBadRequestResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "BadRequest" error.
+type AddMetaAdBadRequestResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdConflictResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Conflict" error.
+type AddMetaAdConflictResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+	// Stable machine-readable discriminator, present only where an endpoint
+	// returns more than one kind of conflict. Absent means unspecified.
+	Reason *string `form:"reason,omitempty" json:"reason,omitempty" xml:"reason,omitempty"`
+}
+
+// AddMetaAdServiceUnavailableResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "ServiceUnavailable" error.
+type AddMetaAdServiceUnavailableResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdInternalServerErrorResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "InternalServerError" error.
+type AddMetaAdInternalServerErrorResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdNotFoundResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "NotFound" error.
+type AddMetaAdNotFoundResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdPayloadTooLargeResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PayloadTooLarge" error.
+type AddMetaAdPayloadTooLargeResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdPreconditionFailedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PreconditionFailed" error.
+type AddMetaAdPreconditionFailedResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdPreconditionRequiredResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "PreconditionRequired" error.
+type AddMetaAdPreconditionRequiredResponseBody struct {
+	// HTTP status code
+	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
+	// Error message
+	Message *string `form:"message,omitempty" json:"message,omitempty" xml:"message,omitempty"`
+}
+
+// AddMetaAdUnauthorizedResponseBody is the type of the
+// "lfx-v2-campaign-service-briefs" service "add-meta-ad" endpoint HTTP
+// response body for the "Unauthorized" error.
+type AddMetaAdUnauthorizedResponseBody struct {
 	// HTTP status code
 	Code *string `form:"code,omitempty" json:"code,omitempty" xml:"code,omitempty"`
 	// Error message
@@ -11035,8 +11283,9 @@ type CampaignMetricsResponseBody struct {
 	// measurement, carried in `conversions` (the ONLY status that carries it).
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
-	// for a campaign this service created with the conversions objective (its
-	// recorded conversion event's Insights action, #550) while
+	// for a campaign this service created with the conversions objective or as a
+	// website leads campaign (the Insights action of its recorded conversion
+	// event, #550, or custom conversion, #1139) while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
 	// LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
@@ -11444,11 +11693,12 @@ type MetaAdSetResponseBody struct {
 	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr *float64 `form:"ctr,omitempty" json:"ctr,omitempty" xml:"ctr,omitempty"`
-	// true for the ONE ad set this service created for the campaign (the id the
-	// campaign row recorded at dispatch). Always false on an adopted campaign,
-	// which records no ad set.
+	// true for an ad set this service created for the campaign (an id the campaign
+	// row recorded at dispatch): one, or several on a campaign made with
+	// metaConfig.adSets. Always false on an adopted campaign, which records no ad
+	// set.
 	Recorded *bool `form:"recorded,omitempty" json:"recorded,omitempty" xml:"recorded,omitempty"`
-	// true when this is the `recorded` ad set and the campaign row holds a
+	// true when this is a `recorded` ad set and the campaign row holds a
 	// DELIBERATE pause of it made through toggle-meta-ad-set-status: resuming the
 	// campaign (toggle-campaign-status ACTIVE) leaves this ad set PAUSED, and only
 	// resuming it through toggle-meta-ad-set-status clears this. It is this
@@ -11530,13 +11780,12 @@ type MetaAdResponseBody struct {
 	CostMicros *int64 `form:"cost_micros,omitempty" json:"cost_micros,omitempty" xml:"cost_micros,omitempty"`
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr *float64 `form:"ctr,omitempty" json:"ctr,omitempty" xml:"ctr,omitempty"`
-	// true when this is an ad of the campaign's recorded ad set and the campaign
-	// row holds a DELIBERATE pause of it made through toggle-meta-ad-status
-	// (#550): resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad
-	// PAUSED, and only resuming it through toggle-meta-ad-status clears this. It
-	// is this service's record, not Meta's — `status` is what Meta reports. The
-	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
-	// UNCONFIRMED 503.
+	// true when this is an ad of a recorded ad set and the campaign row holds a
+	// DELIBERATE pause of it made through toggle-meta-ad-status (#550): resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves this ad PAUSED, and only
+	// resuming it through toggle-meta-ad-status clears this. It is this service's
+	// record, not Meta's — `status` is what Meta reports. The same caveats as
+	// list-meta-ad-sets `deliberately_paused` apply after an UNCONFIRMED 503.
 	DeliberatelyPaused *bool `form:"deliberately_paused,omitempty" json:"deliberately_paused,omitempty" xml:"deliberately_paused,omitempty"`
 	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
 	// (global first, then per placement, each by key), at most 10. Absent when
@@ -12079,9 +12328,9 @@ type DailyPerformanceRowResponseBody struct {
 	// read (503).
 	Spend *float64 `form:"spend,omitempty" json:"spend,omitempty" xml:"spend,omitempty"`
 	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
-	// it. Meta: the count of the campaign's recorded conversion event, as on
-	// get-campaign-metrics; ABSENT when no event is recorded, conversions
-	// reporting is off, or Meta's count that day is not a whole number.
+	// it. Meta: the count of the campaign's recorded conversion event or custom
+	// conversion, as on get-campaign-metrics; ABSENT when neither is recorded,
+	// conversions reporting is off, or Meta's count that day is not a whole number.
 	Conversions *int64 `form:"conversions,omitempty" json:"conversions,omitempty" xml:"conversions,omitempty"`
 	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
 	// not report it, and always on Meta.
@@ -12491,9 +12740,10 @@ type CampaignCreateInputRequestBody struct {
 	// microsoftConfig.cpcBid without `bidding` still means a manual bid at that
 	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
 	// two decimals, a whole minor unit of the account currency (checked against
-	// the currency at dispatch), and only for the traffic or leads objective;
-	// Reddit only for the traffic objective (a target cost or cost cap: see REDDIT
-	// BID STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
+	// the currency at dispatch), and only for the traffic or leads objective
+	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
+	// only for the traffic objective (a target cost or cost cap: see REDDIT BID
+	// STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
 	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
 	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
 	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
@@ -12552,33 +12802,33 @@ type CampaignCreateInputRequestBody struct {
 	// only when this run created the ad group that carries them; a retry that
 	// reuses an existing ad group leaves its schedule unchanged and records no
 	// dates. META LAUNCH READINESS: metaConfig takes `instagramUserId` (the
-	// numeric Instagram account id, IGSID, bound to each ad creative as
-	// `instagram_user_id` when an Instagram placement is enabled — the default
-	// placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU
-	// Digital Services Act advertiser and payer, set on the ad set as
-	// `dsa_beneficiary` / `dsa_payor`). Supply both disclosures or neither; when
-	// geoTargets include any EU or EEA country (the 27 member states, Åland,
-	// France's outermost regions, Iceland, Liechtenstein and Norway) both are
-	// required, because Meta will not publish an EU-targeted ad set without them.
-	// A missing or one-sided pair, a disclosure over 256 characters or with a
-	// control, line-separator or bidi character, a non-numeric instagramUserId,
-	// and any of the three with a non-string JSON type (null counts as absent) are
-	// refused here with a 400, before any job exists. An absent instagramUserId is
-	// not refused, but Meta will not publish an Instagram placement without it.
-	// LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
-	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
-	// and `description`. `name` names the variant's creative (whitespace
-	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
-	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
-	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
-	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
-	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
-	// sends none. `description` is the article description, normalized like
-	// introText and cut to 300 characters; omitted sends an empty one. Refused
-	// with a 400 before any job exists: a value that is not a JSON string (null
-	// included), an unknown callToAction, two variants whose names match once
-	// normalized, and any callToAction while the deployment has not set
-	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// numeric Instagram account id, IGSID, which list-meta-instagram-accounts
+	// lists, bound to each ad creative as `instagram_user_id` when an Instagram
+	// placement is enabled — the default placements include Instagram Feed) and
+	// `dsaBeneficiary` / `dsaPayor` (the EU Digital Services Act advertiser and
+	// payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`). Supply both
+	// disclosures or neither; when geoTargets include any EU or EEA country (the
+	// 27 member states, Åland, France's outermost regions, Iceland, Liechtenstein
+	// and Norway) both are required, because Meta will not publish an EU-targeted
+	// ad set without them. A missing or one-sided pair, a disclosure over 256
+	// characters or with a control, line-separator or bidi character, a
+	// non-numeric instagramUserId, and any of the three with a non-string JSON
+	// type (null counts as absent) are refused here with a 400, before any job
+	// exists. An absent instagramUserId is not refused, but Meta will not publish
+	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
+	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
+	// strings `name`, `callToAction` and `description`. `name` names the variant's
+	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
+	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
+	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
+	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
+	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
+	// registration URL; omitted sends none. `description` is the article
+	// description, normalized like introText and cut to 300 characters; omitted
+	// sends an empty one. Refused with a 400 before any job exists: a value that
+	// is not a JSON string (null included), an unknown callToAction, two variants
+	// whose names match once normalized, and any callToAction while the deployment
+	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed
@@ -13501,6 +13751,10 @@ type RedditTargetingUpdateRequestBody struct {
 // MetaTargetingUpdateRequestBody is used to define fields on request body
 // types.
 type MetaTargetingUpdateRequestBody struct {
+	// The ad set to change (#1163), one this service created for the campaign.
+	// Required on a campaign with several ad sets (409 without it); omit it on any
+	// other. It is not itself a change.
+	AdSetID *string `form:"ad_set_id,omitempty" json:"ad_set_id,omitempty" xml:"ad_set_id,omitempty"`
 	// Lowest age targeted, 18 to 65. 18 is Meta's default.
 	AgeMin *int `form:"age_min,omitempty" json:"age_min,omitempty" xml:"age_min,omitempty"`
 	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
@@ -13818,6 +14072,7 @@ func NewUpdateCampaignBudgetRequestBody(p *lfxv2campaignservicebriefs.UpdateCamp
 	body := &UpdateCampaignBudgetRequestBody{
 		Budget:     p.Budget,
 		BudgetType: p.BudgetType,
+		AdSetID:    p.AdSetID,
 	}
 	return body
 }
@@ -13973,6 +14228,28 @@ func NewToggleMetaAdSetStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleMet
 func NewToggleMetaAdStatusRequestBody(p *lfxv2campaignservicebriefs.ToggleMetaAdStatusPayload) *ToggleMetaAdStatusRequestBody {
 	body := &ToggleMetaAdStatusRequestBody{
 		Status: p.Status,
+	}
+	return body
+}
+
+// NewAddMetaAdRequestBody builds the HTTP request body from the payload of the
+// "add-meta-ad" endpoint of the "lfx-v2-campaign-service-briefs" service.
+func NewAddMetaAdRequestBody(p *lfxv2campaignservicebriefs.AddMetaAdPayload) *AddMetaAdRequestBody {
+	body := &AddMetaAdRequestBody{
+		PrimaryText:  p.PrimaryText,
+		Headline:     p.Headline,
+		Description:  p.Description,
+		ImageAssetID: p.ImageAssetID,
+		VideoAssetID: p.VideoAssetID,
+		Activate:     p.Activate,
+		AdSetID:      p.AdSetID,
+		ReplacesAdID: p.ReplacesAdID,
+	}
+	{
+		var zero bool
+		if body.Activate == zero {
+			body.Activate = false
+		}
 	}
 	return body
 }
@@ -18663,6 +18940,106 @@ func NewListMetaAdsUnauthorized(body *ListMetaAdsUnauthorizedResponseBody, wwwAu
 	return v
 }
 
+// NewGetMetaAdPreviewMetaAdPreviewOK builds a "lfx-v2-campaign-service-briefs"
+// service "get-meta-ad-preview" endpoint result from a HTTP "OK" response.
+func NewGetMetaAdPreviewMetaAdPreviewOK(body *GetMetaAdPreviewResponseBody, cacheControl string) *lfxv2campaignservicebriefs.MetaAdPreview {
+	v := &lfxv2campaignservicebriefs.MetaAdPreview{
+		CampaignID:         *body.CampaignID,
+		PlatformCampaignID: *body.PlatformCampaignID,
+		AdSetID:            *body.AdSetID,
+		AdID:               *body.AdID,
+		Format:             *body.Format,
+		PreviewURL:         *body.PreviewURL,
+		Width:              body.Width,
+		Height:             body.Height,
+		ReadAt:             *body.ReadAt,
+	}
+	v.CacheControl = cacheControl
+
+	return v
+}
+
+// NewGetMetaAdPreviewBadRequest builds a lfx-v2-campaign-service-briefs
+// service get-meta-ad-preview endpoint BadRequest error.
+func NewGetMetaAdPreviewBadRequest(body *GetMetaAdPreviewBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewConflict builds a lfx-v2-campaign-service-briefs service
+// get-meta-ad-preview endpoint Conflict error.
+func NewGetMetaAdPreviewConflict(body *GetMetaAdPreviewConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewServiceUnavailable builds a
+// lfx-v2-campaign-service-briefs service get-meta-ad-preview endpoint
+// ServiceUnavailable error.
+func NewGetMetaAdPreviewServiceUnavailable(body *GetMetaAdPreviewServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewInternalServerError builds a
+// lfx-v2-campaign-service-briefs service get-meta-ad-preview endpoint
+// InternalServerError error.
+func NewGetMetaAdPreviewInternalServerError(body *GetMetaAdPreviewInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewNotFound builds a lfx-v2-campaign-service-briefs service
+// get-meta-ad-preview endpoint NotFound error.
+func NewGetMetaAdPreviewNotFound(body *GetMetaAdPreviewNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewPayloadTooLarge builds a lfx-v2-campaign-service-briefs
+// service get-meta-ad-preview endpoint PayloadTooLarge error.
+func NewGetMetaAdPreviewPayloadTooLarge(body *GetMetaAdPreviewPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewGetMetaAdPreviewUnauthorized builds a lfx-v2-campaign-service-briefs
+// service get-meta-ad-preview endpoint Unauthorized error.
+func NewGetMetaAdPreviewUnauthorized(body *GetMetaAdPreviewUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
 // NewToggleMetaAdSetStatusMetaAdSetStatusChangeOK builds a
 // "lfx-v2-campaign-service-briefs" service "toggle-meta-ad-set-status"
 // endpoint result from a HTTP "OK" response.
@@ -18898,6 +19275,125 @@ func NewToggleMetaAdStatusPreconditionRequired(body *ToggleMetaAdStatusPrecondit
 // NewToggleMetaAdStatusUnauthorized builds a lfx-v2-campaign-service-briefs
 // service toggle-meta-ad-status endpoint Unauthorized error.
 func NewToggleMetaAdStatusUnauthorized(body *ToggleMetaAdStatusUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
+	v := &lfxv2campaignservicebriefs.UnauthorizedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+	v.WwwAuthenticate = wwwAuthenticate
+
+	return v
+}
+
+// NewAddMetaAdMetaAdAddOK builds a "lfx-v2-campaign-service-briefs" service
+// "add-meta-ad" endpoint result from a HTTP "OK" response.
+func NewAddMetaAdMetaAdAddOK(body *AddMetaAdResponseBody, etag *string) *lfxv2campaignservicebriefs.MetaAdAdd {
+	v := &lfxv2campaignservicebriefs.MetaAdAdd{
+		CampaignID:      *body.CampaignID,
+		AdSetID:         *body.AdSetID,
+		AdID:            *body.AdID,
+		CreativeID:      *body.CreativeID,
+		VideoID:         body.VideoID,
+		Status:          *body.Status,
+		ReplacedAdID:    body.ReplacedAdID,
+		ReplacedOutcome: body.ReplacedOutcome,
+	}
+	v.Etag = etag
+
+	return v
+}
+
+// NewAddMetaAdBadRequest builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint BadRequest error.
+func NewAddMetaAdBadRequest(body *AddMetaAdBadRequestResponseBody) *lfxv2campaignservicebriefs.BadRequestError {
+	v := &lfxv2campaignservicebriefs.BadRequestError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdConflict builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint Conflict error.
+func NewAddMetaAdConflict(body *AddMetaAdConflictResponseBody) *lfxv2campaignservicebriefs.ConflictError {
+	v := &lfxv2campaignservicebriefs.ConflictError{
+		Code:    *body.Code,
+		Message: *body.Message,
+		Reason:  body.Reason,
+	}
+
+	return v
+}
+
+// NewAddMetaAdServiceUnavailable builds a lfx-v2-campaign-service-briefs
+// service add-meta-ad endpoint ServiceUnavailable error.
+func NewAddMetaAdServiceUnavailable(body *AddMetaAdServiceUnavailableResponseBody) *lfxv2campaignservicebriefs.ConnServiceUnavailableError {
+	v := &lfxv2campaignservicebriefs.ConnServiceUnavailableError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdInternalServerError builds a lfx-v2-campaign-service-briefs
+// service add-meta-ad endpoint InternalServerError error.
+func NewAddMetaAdInternalServerError(body *AddMetaAdInternalServerErrorResponseBody) *lfxv2campaignservicebriefs.InternalServerError {
+	v := &lfxv2campaignservicebriefs.InternalServerError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdNotFound builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint NotFound error.
+func NewAddMetaAdNotFound(body *AddMetaAdNotFoundResponseBody) *lfxv2campaignservicebriefs.NotFoundError {
+	v := &lfxv2campaignservicebriefs.NotFoundError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdPayloadTooLarge builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint PayloadTooLarge error.
+func NewAddMetaAdPayloadTooLarge(body *AddMetaAdPayloadTooLargeResponseBody) *lfxv2campaignservicebriefs.PayloadTooLargeError {
+	v := &lfxv2campaignservicebriefs.PayloadTooLargeError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdPreconditionFailed builds a lfx-v2-campaign-service-briefs
+// service add-meta-ad endpoint PreconditionFailed error.
+func NewAddMetaAdPreconditionFailed(body *AddMetaAdPreconditionFailedResponseBody) *lfxv2campaignservicebriefs.PreconditionFailedError {
+	v := &lfxv2campaignservicebriefs.PreconditionFailedError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdPreconditionRequired builds a lfx-v2-campaign-service-briefs
+// service add-meta-ad endpoint PreconditionRequired error.
+func NewAddMetaAdPreconditionRequired(body *AddMetaAdPreconditionRequiredResponseBody) *lfxv2campaignservicebriefs.PreconditionRequiredError {
+	v := &lfxv2campaignservicebriefs.PreconditionRequiredError{
+		Code:    *body.Code,
+		Message: *body.Message,
+	}
+
+	return v
+}
+
+// NewAddMetaAdUnauthorized builds a lfx-v2-campaign-service-briefs service
+// add-meta-ad endpoint Unauthorized error.
+func NewAddMetaAdUnauthorized(body *AddMetaAdUnauthorizedResponseBody, wwwAuthenticate string) *lfxv2campaignservicebriefs.UnauthorizedError {
 	v := &lfxv2campaignservicebriefs.UnauthorizedError{
 		Code:    *body.Code,
 		Message: *body.Message,
@@ -26186,6 +26682,41 @@ func ValidateListMetaAdsResponseBody(body *ListMetaAdsResponseBody) (err error) 
 	return
 }
 
+// ValidateGetMetaAdPreviewResponseBody runs the validations defined on
+// GetMetaAdPreviewResponseBody
+func ValidateGetMetaAdPreviewResponseBody(body *GetMetaAdPreviewResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.PlatformCampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("platform_campaign_id", "body"))
+	}
+	if body.AdSetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_set_id", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.Format == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("format", "body"))
+	}
+	if body.PreviewURL == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("preview_url", "body"))
+	}
+	if body.ReadAt == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("read_at", "body"))
+	}
+	if body.Format != nil {
+		if !(*body.Format == "facebook_feed" || *body.Format == "facebook_feed_desktop" || *body.Format == "facebook_stories" || *body.Format == "facebook_reels" || *body.Format == "instagram_feed" || *body.Format == "instagram_stories" || *body.Format == "instagram_reels") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.format", *body.Format, []any{"facebook_feed", "facebook_feed_desktop", "facebook_stories", "facebook_reels", "instagram_feed", "instagram_stories", "instagram_reels"}))
+		}
+	}
+	if body.ReadAt != nil {
+		err = goa.MergeErrors(err, goa.ValidateFormat("body.read_at", *body.ReadAt, goa.FormatDateTime))
+	}
+	return
+}
+
 // ValidateToggleMetaAdSetStatusResponseBody runs the validations defined on
 // ToggleMetaAdSetStatusResponseBody
 func ValidateToggleMetaAdSetStatusResponseBody(body *ToggleMetaAdSetStatusResponseBody) (err error) {
@@ -26240,6 +26771,37 @@ func ValidateToggleMetaAdStatusResponseBody(body *ToggleMetaAdStatusResponseBody
 	if body.Outcome != nil {
 		if !(*body.Outcome == "APPLIED" || *body.Outcome == "ALREADY_IN_STATE") {
 			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.outcome", *body.Outcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
+		}
+	}
+	return
+}
+
+// ValidateAddMetaAdResponseBody runs the validations defined on
+// AddMetaAdResponseBody
+func ValidateAddMetaAdResponseBody(body *AddMetaAdResponseBody) (err error) {
+	if body.CampaignID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("campaign_id", "body"))
+	}
+	if body.AdSetID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_set_id", "body"))
+	}
+	if body.AdID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("ad_id", "body"))
+	}
+	if body.CreativeID == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("creative_id", "body"))
+	}
+	if body.Status == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("status", "body"))
+	}
+	if body.Status != nil {
+		if !(*body.Status == "PAUSED" || *body.Status == "ACTIVE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.status", *body.Status, []any{"PAUSED", "ACTIVE"}))
+		}
+	}
+	if body.ReplacedOutcome != nil {
+		if !(*body.ReplacedOutcome == "APPLIED" || *body.ReplacedOutcome == "ALREADY_IN_STATE") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.replaced_outcome", *body.ReplacedOutcome, []any{"APPLIED", "ALREADY_IN_STATE"}))
 		}
 	}
 	return
@@ -31867,6 +32429,95 @@ func ValidateListMetaAdsUnauthorizedResponseBody(body *ListMetaAdsUnauthorizedRe
 	return
 }
 
+// ValidateGetMetaAdPreviewBadRequestResponseBody runs the validations defined
+// on GetMetaAdPreviewBadRequestResponseBody
+func ValidateGetMetaAdPreviewBadRequestResponseBody(body *GetMetaAdPreviewBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewConflictResponseBody runs the validations defined on
+// GetMetaAdPreviewConflictResponseBody
+func ValidateGetMetaAdPreviewConflictResponseBody(body *GetMetaAdPreviewConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewServiceUnavailableResponseBody runs the validations
+// defined on GetMetaAdPreviewServiceUnavailableResponseBody
+func ValidateGetMetaAdPreviewServiceUnavailableResponseBody(body *GetMetaAdPreviewServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewInternalServerErrorResponseBody runs the validations
+// defined on GetMetaAdPreviewInternalServerErrorResponseBody
+func ValidateGetMetaAdPreviewInternalServerErrorResponseBody(body *GetMetaAdPreviewInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewNotFoundResponseBody runs the validations defined on
+// GetMetaAdPreviewNotFoundResponseBody
+func ValidateGetMetaAdPreviewNotFoundResponseBody(body *GetMetaAdPreviewNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewPayloadTooLargeResponseBody runs the validations
+// defined on GetMetaAdPreviewPayloadTooLargeResponseBody
+func ValidateGetMetaAdPreviewPayloadTooLargeResponseBody(body *GetMetaAdPreviewPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateGetMetaAdPreviewUnauthorizedResponseBody runs the validations
+// defined on GetMetaAdPreviewUnauthorizedResponseBody
+func ValidateGetMetaAdPreviewUnauthorizedResponseBody(body *GetMetaAdPreviewUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
 // ValidateToggleMetaAdSetStatusBadRequestResponseBody runs the validations
 // defined on ToggleMetaAdSetStatusBadRequestResponseBody
 func ValidateToggleMetaAdSetStatusBadRequestResponseBody(body *ToggleMetaAdSetStatusBadRequestResponseBody) (err error) {
@@ -32084,6 +32735,119 @@ func ValidateToggleMetaAdStatusPreconditionRequiredResponseBody(body *ToggleMeta
 // ValidateToggleMetaAdStatusUnauthorizedResponseBody runs the validations
 // defined on ToggleMetaAdStatusUnauthorizedResponseBody
 func ValidateToggleMetaAdStatusUnauthorizedResponseBody(body *ToggleMetaAdStatusUnauthorizedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdBadRequestResponseBody runs the validations defined on
+// AddMetaAdBadRequestResponseBody
+func ValidateAddMetaAdBadRequestResponseBody(body *AddMetaAdBadRequestResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdConflictResponseBody runs the validations defined on
+// AddMetaAdConflictResponseBody
+func ValidateAddMetaAdConflictResponseBody(body *AddMetaAdConflictResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	if body.Reason != nil {
+		if !(*body.Reason == "stale_approval" || *body.Reason == "audience_build_in_flight" || *body.Reason == "already_exists" || *body.Reason == "audience_provenance_immutable" || *body.Reason == "ab_test_unsupported_send_type" || *body.Reason == "campaign_adopted" || *body.Reason == "campaign_dispatch_in_flight" || *body.Reason == "creative_asset_quota_exceeded" || *body.Reason == "creative_asset_in_use" || *body.Reason == "creative_asset_reference_missing") {
+			err = goa.MergeErrors(err, goa.InvalidEnumValueError("body.reason", *body.Reason, []any{"stale_approval", "audience_build_in_flight", "already_exists", "audience_provenance_immutable", "ab_test_unsupported_send_type", "campaign_adopted", "campaign_dispatch_in_flight", "creative_asset_quota_exceeded", "creative_asset_in_use", "creative_asset_reference_missing"}))
+		}
+	}
+	return
+}
+
+// ValidateAddMetaAdServiceUnavailableResponseBody runs the validations defined
+// on AddMetaAdServiceUnavailableResponseBody
+func ValidateAddMetaAdServiceUnavailableResponseBody(body *AddMetaAdServiceUnavailableResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdInternalServerErrorResponseBody runs the validations
+// defined on AddMetaAdInternalServerErrorResponseBody
+func ValidateAddMetaAdInternalServerErrorResponseBody(body *AddMetaAdInternalServerErrorResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdNotFoundResponseBody runs the validations defined on
+// AddMetaAdNotFoundResponseBody
+func ValidateAddMetaAdNotFoundResponseBody(body *AddMetaAdNotFoundResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdPayloadTooLargeResponseBody runs the validations defined on
+// AddMetaAdPayloadTooLargeResponseBody
+func ValidateAddMetaAdPayloadTooLargeResponseBody(body *AddMetaAdPayloadTooLargeResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdPreconditionFailedResponseBody runs the validations defined
+// on AddMetaAdPreconditionFailedResponseBody
+func ValidateAddMetaAdPreconditionFailedResponseBody(body *AddMetaAdPreconditionFailedResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdPreconditionRequiredResponseBody runs the validations
+// defined on AddMetaAdPreconditionRequiredResponseBody
+func ValidateAddMetaAdPreconditionRequiredResponseBody(body *AddMetaAdPreconditionRequiredResponseBody) (err error) {
+	if body.Code == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
+	}
+	if body.Message == nil {
+		err = goa.MergeErrors(err, goa.MissingFieldError("message", "body"))
+	}
+	return
+}
+
+// ValidateAddMetaAdUnauthorizedResponseBody runs the validations defined on
+// AddMetaAdUnauthorizedResponseBody
+func ValidateAddMetaAdUnauthorizedResponseBody(body *AddMetaAdUnauthorizedResponseBody) (err error) {
 	if body.Code == nil {
 		err = goa.MergeErrors(err, goa.MissingFieldError("code", "body"))
 	}
@@ -40442,6 +41206,12 @@ func validateRedditTargetingUpdateRequestBody(body *RedditTargetingUpdateRequest
 // ValidateMetaTargetingUpdateRequestBody runs the validations defined on
 // meta-targeting-update
 func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody) (err error) {
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern("body.ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError("body.ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	if body.AgeMin != nil {
 		if *body.AgeMin < 18 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError("body.age_min", *body.AgeMin, 18, true))
@@ -40528,6 +41298,12 @@ func ValidateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody
 // validateMetaTargetingUpdateRequestBody checks meta-targeting-update and
 // reports errors using the path supplied by its caller
 func validateMetaTargetingUpdateRequestBody(body *MetaTargetingUpdateRequestBody, path string) (err error) {
+	if body.AdSetID != nil {
+		err = goa.MergeErrors(err, goa.ValidatePattern(path+".ad_set_id", *body.AdSetID, "^[1-9][0-9]*$"))
+		if utf8.RuneCountInString(*body.AdSetID) > 32 {
+			err = goa.MergeErrors(err, goa.InvalidLengthError(path+".ad_set_id", *body.AdSetID, utf8.RuneCountInString(*body.AdSetID), 32, false))
+		}
+	}
 	if body.AgeMin != nil {
 		if *body.AgeMin < 18 {
 			err = goa.MergeErrors(err, goa.InvalidRangeError(path+".age_min", *body.AgeMin, 18, true))

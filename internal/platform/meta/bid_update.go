@@ -162,9 +162,10 @@ const BidCapDailyBudgetMultiple = 5
 
 // ManualBidSupported reports whether a campaign with this objective can be created with manual
 // bidding: only an objective whose ad set optimizes for LINK_CLICKS (traffic, and leads, which runs
-// as traffic here) can carry the link-click bid cap the bid lever reads as a max CPC. objective is
-// normalized the way CreateCampaign normalizes it (trimmed, lower-cased, empty = traffic); an
-// unknown objective reports false.
+// as traffic here) can carry the link-click bid cap the bid lever reads as a max CPC. A leads create
+// with an Instant Form, a conversion event or a custom conversion does not, and its caller refuses the
+// pair. objective is normalized the way CreateCampaign normalizes it (trimmed, lower-cased, empty =
+// traffic); an unknown objective reports false.
 func ManualBidSupported(objective string) bool {
 	p, ok := objectiveParams[defaultObjective(strings.ToLower(strings.TrimSpace(objective)))]
 	return ok && p.OptimizationGoal == OptimizationLinkClicks

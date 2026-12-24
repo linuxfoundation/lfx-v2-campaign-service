@@ -235,16 +235,46 @@ type Service interface {
 	// rules on the LinkedIn ad account, and the LF system account is the fallback
 	// connection of every project without its own. META CREATIVE OPTIONS:
 	// metaConfig.callToAction outside its allow-list, metaConfig.conversionEvent
-	// outside its allow-list or on an objective other than conversions, or either
-	// one while its deployment flag (META_CALL_TO_ACTION_ENABLED,
+	// outside its allow-list or on an objective other than conversions and leads,
+	// or either one while its deployment flag (META_CALL_TO_ACTION_ENABLED,
 	// META_CONVERSION_EVENT_ENABLED) is not "true", is a synchronous 400 "invalid
 	// campaign config: metaConfig.callToAction..." or "invalid campaign config:
-	// metaConfig.conversionEvent...". Likewise metaConfig.optimizationGoal outside
-	// LINK_CLICKS and LANDING_PAGE_VIEWS, on an objective other than traffic,
-	// LANDING_PAGE_VIEWS with manual bidding, or the field while
-	// META_OPTIMIZATION_GOAL_ENABLED is not "true", is a synchronous 400. So is a
-	// metaConfig.frequencyCap on an objective other than awareness, with
-	// maxImpressions or intervalDays outside 1-90, or while
+	// metaConfig.conversionEvent...". On the leads objective conversionEvent
+	// (#1134: LEAD, COMPLETE_REGISTRATION, SUBMIT_APPLICATION or SUBSCRIBE) makes
+	// an OUTCOME_LEADS campaign that optimizes for that event of pixelId on the
+	// website; there the flag is META_WEBSITE_LEADS_ENABLED instead, and a missing
+	// or malformed pixelId, a leadFormId or manual bidding with it is a
+	// synchronous 400. Without the event, leads is a website traffic campaign, or
+	// an Instant Form ad with leadFormId. metaConfig.customConversionId (#1139:
+	// the numeric string id of a custom conversion of the ad account) makes a
+	// conversions or leads campaign that optimizes for that custom conversion
+	// instead of a pixel's event, on leads an OUTCOME_LEADS one on the website;
+	// pixelId is then not required. On another objective, malformed, beside
+	// pixelId, conversionEvent, leadFormId, manual bidding or format boost, or
+	// while META_CUSTOM_CONVERSION_ENABLED is not "true" (the only flag it needs),
+	// it is a synchronous 400. Likewise metaConfig.optimizationGoal is a
+	// synchronous 400 when the objective does not accept it: traffic takes
+	// LINK_CLICKS, LANDING_PAGE_VIEWS, REACH and IMPRESSIONS; awareness REACH,
+	// IMPRESSIONS, AD_RECALL_LIFT and THRUPLAY; leads with leadFormId
+	// LEAD_GENERATION and QUALITY_LEAD; no other objective takes one. So is any
+	// goal but LINK_CLICKS with manual bidding, IMPRESSIONS or AD_RECALL_LIFT with
+	// frequencyCap, REACH or IMPRESSIONS with costCap, THRUPLAY with a variant
+	// that is not a video or a format other than single, AD_RECALL_LIFT with
+	// images and videos mixed, LINK_CLICKS or LANDING_PAGE_VIEWS while
+	// META_OPTIMIZATION_GOAL_ENABLED is not "true", and any other goal (#1159)
+	// while META_MORE_OPTIMIZATION_GOALS_ENABLED is not "true". metaConfig.adSets
+	// (#1161) makes 2 to 5 ad sets in one campaign, each with its own name,
+	// budget, geoTargets and targeting, all running the same ads: one ad per
+	// variant in each. It takes the place of budget, geoTargets and targeting,
+	// which are a synchronous 400 beside it. So is an unknown or wrong-typed
+	// field, a blank, long or repeated name, a carousel, boost or dynamic
+	// creative, whatever a check of the campaign-level fields refuses in any entry
+	// (the message names it: "metaConfig.adSets entry 2: …"), and the field while
+	// META_AD_SETS_ENABLED is not "true". The campaign's recorded budget is the
+	// sum. Changing a budget or the targeting, or adding an ad, then names the ad
+	// set (ad_set_id); an end date goes to all; the shared bid is changed in Meta
+	// Ads Manager. So is a metaConfig.frequencyCap on an objective other than
+	// awareness, with maxImpressions or intervalDays outside 1-90, or while
 	// META_FREQUENCY_CAP_ENABLED is not "true". So is a
 	// metaConfig.attributionSetting (#964: the conversions ad set's
 	// attribution_spec, clickThroughDays 1 or 7, viewThroughDays 0 or 1,
@@ -266,17 +296,17 @@ type Service interface {
 	// special_ad_category_country; omitted, the targeted countries) with another
 	// value, countries without a category, a category beside targeting it does not
 	// allow (ages other than 18 to 65, one gender, interests, behaviors,
-	// workPositions, cities, zips, excludedRegions, excludedCities or
-	// advantageAudience true), or either sent while
-	// META_SPECIAL_AD_CATEGORIES_ENABLED is not "true"; countries that leave out a
-	// targeted one, or a lookalike or other audience Meta does not allow for the
-	// category, fail the job before anything is created. So is a
-	// metaConfig.costCap (#1038: the average cost per result to aim for, in whole
-	// units of the ad account's currency, sent as the ad set's COST_CAP bid
-	// strategy) that is not a positive number, is not below the budget, is sent
-	// with manual bidding, an adSchedule or the awareness objective, or while
-	// META_COST_CAP_ENABLED is not "true"; one finer than the currency's minor
-	// unit fails the job before anything is created. So is a
+	// workPositions, narrow, cities without a cityRadius of at least 15 miles or
+	// 25 kilometers, zips, excludedRegions, excludedCities or advantageAudience
+	// true), or either sent while META_SPECIAL_AD_CATEGORIES_ENABLED is not
+	// "true"; countries that leave out a targeted one, or a lookalike or other
+	// audience Meta does not allow for the category, fail the job before anything
+	// is created. So is a metaConfig.costCap (#1038: the average cost per result
+	// to aim for, in whole units of the ad account's currency, sent as the ad
+	// set's COST_CAP bid strategy) that is not a positive number, is not below the
+	// budget, is sent with manual bidding, an adSchedule or the awareness
+	// objective, or while META_COST_CAP_ENABLED is not "true"; one finer than the
+	// currency's minor unit fails the job before anything is created. So is a
 	// metaConfig.brandSafety (#835: contentFilterLevels, Meta's FACEBOOK_, AN_ or
 	// FEED_ RELAXED, STANDARD or STRICT, at most one per tier;
 	// excludedPublisherListIds, numeric Publisher Block List ids, at most 200),
@@ -290,13 +320,53 @@ type Service interface {
 	// ads OPT_OUT, at create only. So is a metaConfig.advantagePlacements (#1037:
 	// Meta chooses among all placements) that is not a boolean, or true beside a
 	// placements entry or while META_ADVANTAGE_PLACEMENTS_ENABLED is not "true".
-	// So is a metaConfig.leadFormId (an existing Instant Form, #550) on an
-	// objective other than leads, that is not a numeric id, with manual bidding,
-	// with a callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is
-	// not "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is
-	// read before anything is created (another Page's or an inactive form fails
-	// the job with nothing created). REDDIT SHARED-ACCOUNT INPUTS (#549): a
-	// redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any
+	// So is a metaConfig.placements with a value that is not a boolean, or with
+	// AudienceNetwork as the only placement on. Its FacebookRightColumn,
+	// FacebookMarketplace, FacebookVideoFeeds, FacebookSearch,
+	// FacebookInstreamVideo, FacebookReelsOverlay, FacebookProfileFeed,
+	// FacebookNotification, InstagramExplore, InstagramExploreHome,
+	// InstagramProfileFeed, InstagramSearch, InstagramProfileReels and ThreadsFeed
+	// (#1145) are a 400, true or false, while META_MORE_PLACEMENTS_ENABLED is not
+	// "true"; so is one true without the feed Meta needs beside it (ThreadsFeed
+	// needs InstagramFeed; Marketplace, Search, InstreamVideo, ProfileFeed and
+	// Notification need FacebookFeed; both feeds are on by default),
+	// FacebookRightColumn on awareness, engagement or a lead form, or as the only
+	// placement of a video ad, and FacebookInstreamVideo on conversions. So is a
+	// metaConfig.leadFormId (an existing Instant Form, #550) on an objective other
+	// than leads, that is not a numeric id, with manual bidding, with a
+	// callToAction a form cannot carry, or while META_LEAD_FORMS_ENABLED is not
+	// "true"; with leads it makes an OUTCOME_LEADS lead ad, and the form is read
+	// before anything is created (another Page's or an inactive form fails the job
+	// with nothing created). A video variant or a carousel beside it (#1166) is a
+	// 400 while META_LEAD_FORM_MEDIA_ENABLED is not "true"; a carousel with it
+	// takes only image cards, without a linkUrl. So is a metaConfig.format boost
+	// (#1136: one ad promoting boostPost, an existing post of the connection's
+	// Page as <page id>_<post id>) without a valid boostPost, with variants,
+	// leadFormId, callToAction, conversionEvent, customConversionId, pixelId,
+	// manual bidding or advantageCreative true, or on an objective other than
+	// awareness, engagement and traffic; a boostPost with another format; or
+	// either while META_BOOST_POST_ENABLED is not "true". The post is read before
+	// anything is created: one the connected Page did not publish, that is not
+	// public or not promotable, or that cannot be read fails the job with nothing
+	// created. So is a metaConfig.dynamicCreative (#1154: ONE ad from which Meta
+	// picks the combination, in place of variants: images, 1 to 10 of
+	// {imageAssetId} or {imageUrl}; primaryTexts, 1 to 5 of at most 1024
+	// characters; headlines, 1 to 5, and descriptions, up to 5, of at most 255)
+	// that breaks those limits, has a blank or repeated value or a value of the
+	// wrong type, is sent with variants, a format other than single, boostPost,
+	// leadFormId, advantageCreative true or an optimizationGoal, on anything but
+	// conversions or leads with a conversionEvent or customConversionId, or while
+	// META_DYNAMIC_CREATIVE_ENABLED is not "true". So is a
+	// metaConfig.variants[].storyImageAssetId or storyImageUrl (#1167: a second
+	// image, shown in Stories; the variant's own is used in its other placements)
+	// sent together, malformed, the same as the variant's own image, on a variant
+	// without one or with a video, with a format other than single, leadFormId,
+	// advantageCreative true or the engagement objective, without
+	// placements.Stories or with it alone, with advantagePlacements,
+	// AudienceNetwork, Reels, FacebookInstreamVideo, FacebookReelsOverlay,
+	// FacebookProfileFeed, InstagramProfileReels or ThreadsFeed, or while
+	// META_STORY_IMAGE_ENABLED is not "true". REDDIT SHARED-ACCOUNT INPUTS (#549):
+	// a redditConfig that sets customAudienceIds or excludedCustomAudienceIds (any
 	// non-empty list) on a create that selects reddit-ads requires
 	// global_marketing_ops on this project in the same single check, with the same
 	// 403 and 503; the custom audiences belong to the LF Reddit ad account every
@@ -351,25 +421,35 @@ type Service interface {
 	// metaConfig.leadFormId (any value but null or "") names an Instant Form of
 	// the connection's Page, the shared LF Page for every project without its own
 	// connection, and a non-empty metaConfig.brandSafety.excludedPublisherListIds
-	// names Publisher Block Lists of the shared ad account (#835); each requires
-	// global_marketing_ops on this project (403 naming them, 503 when the check
-	// cannot be made); age, gender and advantageAudience are not gated. An invalid
-	// metaConfig.targeting, or any targeting block while
+	// names Publisher Block Lists of the shared ad account (#835), and a
+	// metaConfig.pixelId (any value but null or "") on the leads objective with a
+	// conversionEvent names a pixel of that account (#1134), and a
+	// metaConfig.customConversionId (any value but null or "") names a custom
+	// conversion of that account (#1139); each requires global_marketing_ops on
+	// this project (403 naming them, 503 when the check cannot be made); age,
+	// gender, advantageAudience and the conversions objective's pixelId are not
+	// gated. An invalid metaConfig.targeting, or any targeting block while
 	// META_AUDIENCE_TARGETING_ENABLED is not "true" on the deployment, is a
 	// synchronous 400 "invalid campaign config: metaConfig.targeting..."; a block
 	// that sets only targeting.locales, targeting.devicePlatforms,
 	// targeting.interests, targeting.regions, targeting.cities,
 	// targeting.behaviors, targeting.workPositions, targeting.userOs,
-	// targeting.zips, targeting.excludedRegions or targeting.excludedCities needs
+	// targeting.zips, targeting.excludedRegions, targeting.excludedCities,
+	// targeting.cityRadius or targeting.narrow needs
 	// META_LOCALE_TARGETING_ENABLED, META_DEVICE_TARGETING_ENABLED,
 	// META_INTEREST_TARGETING_ENABLED, META_REGION_TARGETING_ENABLED,
 	// META_BEHAVIOR_TARGETING_ENABLED, META_OS_TARGETING_ENABLED or
-	// META_LOCATION_OPTIONS_ENABLED (the last three lists, #1039) instead, and any
-	// of those lists while its flag is not "true", or devicePlatforms [desktop]
-	// with the audienceNetwork placement, a userOs value outside Meta's documented
-	// user_os formats, a version of one OS family with the other family, userOs
-	// with devicePlatforms [desktop], or an OS version on the awareness objective,
-	// is a synchronous 400 too. Every targeting.regions, targeting.cities and
+	// META_LOCATION_OPTIONS_ENABLED (the last three lists, #1039, and cityRadius,
+	// #1048) or META_NARROW_TARGETING_ENABLED (narrow, #1052, beside the flags of
+	// the lists its groups name) instead, and any of those while its flag is not
+	// "true", or devicePlatforms [desktop] with the audienceNetwork placement or
+	// with only Instagram placements other than InstagramFeed, a userOs value
+	// outside Meta's documented user_os formats, a version of one OS family with
+	// the other family, userOs with devicePlatforms [desktop], or an OS version on
+	// the awareness objective, or a cityRadius outside 10 to 50 miles or 17 to 80
+	// kilometers or without cities, or a narrow with an empty group, over 3
+	// groups, or no top-level interests, behaviors or workPositions to narrow, is
+	// a synchronous 400 too. Every targeting.regions, targeting.cities and
 	// targeting.zips key is looked up before anything is created; one whose
 	// country is sanctioned, regulated, already a geoTargets country, or in the EU
 	// without the DSA disclosures fails the job with nothing created, and so does
@@ -587,18 +667,22 @@ type Service interface {
 	// paused targets alone keep the 409; an unreadable read is 503 with the
 	// campaign not modified). Pausing is never refused for this. Read the pause's
 	// effect from the ad platform, not from this row. META: ACTIVE cascades to the
-	// campaign's recorded ad set and its ads, EXCEPT that a recorded ad set
-	// deliberately paused through toggle-meta-ad-set-status (list-meta-ad-sets
-	// `deliberately_paused`) is left PAUSED — its ads and the campaign are still
-	// activated. That record is this service's, not Meta's, so the held ad set is
-	// READ first (GET /{ad_set_id}?fields=id,campaign_id,account_id,status) and
-	// nothing is written unless Meta reports it PAUSED (or DELETED/ARCHIVED, which
-	// cannot serve): an ad set Meta reports ACTIVE is 409 (pause it, or resume it
-	// to clear the record, through toggle-meta-ad-set-status first), and an
-	// unreadable one is 503 with the campaign not modified. Likewise every ad
-	// deliberately paused through toggle-meta-ad-status (list-meta-ads
-	// `deliberately_paused`) is left PAUSED while its siblings, the ad set and the
-	// campaign are activated; each held ad is READ first (GET
+	// campaign's recorded ad set and its ads (on a campaign made with
+	// metaConfig.adSets, to every recorded ad set and its ads, the campaign last,
+	// once every ad set that is not deliberately paused is read to have an ad: 409
+	// otherwise; a deliberately paused one that Meta reports DELETED or ARCHIVED
+	// is left out with its ads), EXCEPT that a recorded ad set deliberately paused
+	// through toggle-meta-ad-set-status (list-meta-ad-sets `deliberately_paused`)
+	// is left PAUSED — its ads and the campaign are still activated. That record
+	// is this service's, not Meta's, so the held ad set is READ first (GET
+	// /{ad_set_id}?fields=id,campaign_id,account_id,status) and nothing is written
+	// unless Meta reports it PAUSED (or DELETED/ARCHIVED, which cannot serve): an
+	// ad set Meta reports ACTIVE is 409 (pause it, or resume it to clear the
+	// record, through toggle-meta-ad-set-status first), and an unreadable one is
+	// 503 with the campaign not modified. Likewise every ad deliberately paused
+	// through toggle-meta-ad-status (list-meta-ads `deliberately_paused`) is left
+	// PAUSED while its siblings, the ad set and the campaign are activated; each
+	// held ad is READ first (GET
 	// /{ad_id}?fields=id,adset_id,campaign_id,account_id,status), an ad Meta
 	// reports ACTIVE is 409 (pause it, or resume it to clear the record, through
 	// toggle-meta-ad-status first), and an unreadable one is 503 with the campaign
@@ -641,7 +725,13 @@ type Service interface {
 	// write can still fail, and that case answers 500 with the platform holding
 	// the new amount and the row still reporting the old one. It is logged as a
 	// divergence, the platform is authoritative, and re-applying the same amount
-	// reconciles it. Unlike update-campaign, which writes the DB row alone. AMOUNT
+	// reconciles it. Unlike update-campaign, which writes the DB row alone. A Meta
+	// campaign made with metaConfig.adSets has one budget per ad set: `ad_set_id`
+	// names the one to change (409 without it, or for an ad set this service did
+	// not create), the amount must be above that ad set's cost cap and, when
+	// daily, at least 5 times its link-click bid cap (400), and the campaign's
+	// recorded budget becomes the sum (500 when Meta took the amount but the
+	// record cannot be updated). `ad_set_id` on another platform is 400. AMOUNT
 	// ONLY — never the pacing model. `budget_type` must be the pacing the campaign
 	// ALREADY has upstream; a request naming the other one is refused (409) rather
 	// than translated. Switching a live campaign between daily pacing and a
@@ -714,7 +804,8 @@ type Service interface {
 	// this service created for the campaign (keywords are created without their
 	// own bids, so they inherit it). Reddit: the bid_value of the ONE ad group
 	// this service created. Meta: the bid_amount (a bid cap, in the account
-	// currency's minor units) of the ONE ad set this service created. X: the
+	// currency's minor units) of the ONE ad set this service created (a campaign
+	// made with metaConfig.adSets is refused with 409). X: the
 	// bid_amount_local_micro of the ONE line item this service created. A campaign
 	// whose row records none (an adopted campaign, or one whose creation never
 	// reached it) is refused (409): the service will not choose which of several
@@ -869,35 +960,38 @@ type Service interface {
 	// row's config snapshot records them in redditConfig's keys (subreddits,
 	// interests, geoTargets and subCountryGeoTargets, excludedGeoTargets and
 	// excludedSubCountryGeoTargets). META (#981): send meta_targeting INSTEAD of
-	// the other platforms' members (mixing them is 400). It changes the one ad set
-	// the create recorded. Each named member REPLACES that member; an absent one
-	// is left as Meta holds it; an empty list clears it. Meta replaces an ad set's
-	// whole targeting on every update, so the ad set is read first and every other
-	// member (placements, devices, operating systems, brand safety, anything set
-	// in Ads Manager) is sent back as read, in one POST /{ad_set_id} of targeting
-	// only, never retried in-call. Meta may restart the ad set's learning phase
-	// after an audience change. custom_audiences and excluded_custom_audiences
-	// require global_marketing_ops (403). Behind META_TARGETING_UPDATE_ENABLED,
-	// off by default (400 while off); each non-empty member also needs the flag
-	// create gates it behind. When the result restricts who is reached and the ad
-	// set has no Advantage+ audience setting, it is set to off, as at create. 400:
-	// a gate off, a member the rules refuse, a country Meta does not allow, no
-	// location left, overlapping locations, an EU location on an ad set without
-	// both DSA disclosures, an audience of another ad account, an id Meta no
-	// longer offers, on a campaign in a special ad category (#1029) any location
-	// change or targeting the category does not allow, or Meta's definite refusal.
-	// 409: the row does not record its ad account or an ad set (adopted), or
-	// records an ad set id that cannot address a Meta request; another ad account;
-	// the connection has no ad account selected or is not usable; the ad set gone
-	// or under another campaign; the campaign or ad set DELETED or ARCHIVED, or a
-	// status not reported; when interests, behaviors or work_positions are named,
-	// detailed targeting narrowed in Ads Manager; when countries, regions or
-	// cities are named, locations of a kind this service does not send; a
-	// targeting that cannot be read, or changed on Meta during the checks. 503: a
-	// read failed (nothing changed) or the write is unconfirmed (verify in Meta
-	// Ads Manager before retrying). A targeting the ad set already has is recorded
-	// without a write. On success the row's config snapshot records the members in
-	// metaConfig's keys (targeting and geoTargets).
+	// the other platforms' members (mixing them is 400). It changes the ad set the
+	// create recorded; with several, the one `meta_targeting.ad_set_id` names,
+	// judged on its own locations and audience. Each named member REPLACES that
+	// member; an absent one is left as Meta holds it; an empty list clears it.
+	// Meta replaces an ad set's whole targeting on every update, so the ad set is
+	// read first and every other member (placements, devices, operating systems,
+	// brand safety, anything set in Ads Manager) is sent back as read, in one POST
+	// /{ad_set_id} of targeting only, never retried in-call. Meta may restart the
+	// ad set's learning phase after an audience change. custom_audiences and
+	// excluded_custom_audiences require global_marketing_ops (403). Behind
+	// META_TARGETING_UPDATE_ENABLED, off by default (400 while off); each
+	// non-empty member also needs the flag create gates it behind. When the result
+	// restricts who is reached and the ad set has no Advantage+ audience setting,
+	// it is set to off, as at create. 400: a gate off, a member the rules refuse,
+	// a country Meta does not allow, no location left, overlapping locations, an
+	// EU location on an ad set without both DSA disclosures, an audience of
+	// another ad account, an id Meta no longer offers, on a campaign in a special
+	// ad category (#1029) any location change or targeting the category does not
+	// allow, or Meta's definite refusal. 409: the row does not record its ad
+	// account or an ad set (adopted), records several ad sets (metaConfig.adSets)
+	// and `meta_targeting.ad_set_id` does not say which, or does not record the
+	// one it names, or records an ad set id that cannot address a Meta request;
+	// another ad account; the connection has no ad account selected or is not
+	// usable; the ad set gone or under another campaign; the campaign or ad set
+	// DELETED or ARCHIVED, or a status not reported; when interests, behaviors or
+	// work_positions are named, detailed targeting that is narrowed (at create or
+	// in Ads Manager); when countries, regions or cities are named, locations of a
+	// kind this service does not send; a targeting that cannot be read, or changed
+	// on Meta during the checks. 503: a read failed (nothing changed) or the write
+	// is unconfirmed (verify in Meta Ads Manager before retrying). A targeting the
+	// ad set already has is recorded without a write. On success the row's config
+	// snapshot records the members in metaConfig's keys (targeting and geoTargets).
 	UpdateCampaignTargeting(context.Context, *UpdateCampaignTargetingPayload) (res *Campaign, err error)
 	// READ a LinkedIn campaign's CURRENT audience targeting from LinkedIn (#851),
 	// in update-campaign-targeting's request shape, so an editor opens on what
@@ -1003,18 +1097,24 @@ type Service interface {
 	// this campaign, the campaign or the ad set DELETED or ARCHIVED, ended, or
 	// Meta omits a status or a readable start. 503: Meta could not be reached or
 	// the write is unconfirmed (verify before retrying). An end the ad set already
-	// has is recorded without a write. The rest of this description is LinkedIn's.
-	// A MUTATION on a live paid campaign with update-campaign-bid's ONE-WAY
-	// invariant: nothing is recorded before LinkedIn confirms; a failed row write
-	// after that answers 500 with LinkedIn holding the new end, and re-sending the
-	// same request reconciles it (a campaign already ending there is recorded
-	// without a write). `end_date` is a YYYY-MM-DD date; the campaign runs through
-	// 23:59:59.999 UTC of that day, as at create. Sent as one PARTIAL_UPDATE of
-	// runSchedule carrying the campaign's own start, which LinkedIn makes
-	// immutable, and the new end; status, budget, bidding and targeting are never
-	// sent. When the new end is later than the campaign group's end, the group's
-	// end is widened to it first (the create path's widening: it never moves a
-	// group's end earlier). A shorter end leaves the group alone. Behind
+	// has is recorded without a write. A campaign with several ad sets
+	// (metaConfig.adSets) gets the end on each one not DELETED or ARCHIVED (409
+	// when all are): all are checked before the first write, and a change that
+	// stops part-way is a 503 that says which ad sets have the new end, with the
+	// old end still recorded; sending the same end again finishes it, unless Meta
+	// refused the end for an ad set, which the 503 says and which has to be fixed
+	// first. The rest of this description is LinkedIn's. A MUTATION on a live paid
+	// campaign with update-campaign-bid's ONE-WAY invariant: nothing is recorded
+	// before LinkedIn confirms; a failed row write after that answers 500 with
+	// LinkedIn holding the new end, and re-sending the same request reconciles it
+	// (a campaign already ending there is recorded without a write). `end_date` is
+	// a YYYY-MM-DD date; the campaign runs through 23:59:59.999 UTC of that day,
+	// as at create. Sent as one PARTIAL_UPDATE of runSchedule carrying the
+	// campaign's own start, which LinkedIn makes immutable, and the new end;
+	// status, budget, bidding and targeting are never sent. When the new end is
+	// later than the campaign group's end, the group's end is widened to it first
+	// (the create path's widening: it never moves a group's end earlier). A
+	// shorter end leaves the group alone. Behind
 	// LINKEDIN_ADS_SCHEDULE_UPDATE_ENABLED, off by default (400 while off).
 	// **400** for a request fault: the gate off, an end_date that is not a
 	// calendar date, already past, or not after the campaign's start, a lifetime
@@ -1348,6 +1448,27 @@ type Service interface {
 	// Meta answers: Meta's 100/33 is a 503 like every other unverifiable upstream
 	// answer.
 	ListMetaAds(context.Context, *ListMetaAdsPayload) (res *MetaAds, err error)
+	// Read Meta's preview of ONE existing ad of a Meta campaign in one ad format
+	// (#1132). STRICTLY READ-ONLY: only GETs are sent to Meta and nothing is
+	// persisted, so there is no feature flag. `ad_set_id`, `ad_id` and `format`
+	// are validated before any connection work (400). As in list-meta-ads, the
+	// campaign must record which ad account it was created under and that account
+	// must be the connection's (409 otherwise); a campaign whose stored platform
+	// campaign id is missing or not a canonical Meta id is 409; any platform but
+	// Meta is 400. An adopted campaign's ads can be previewed. Upstream: GET
+	// /{ad_id}?fields=id,adset_id,campaign_id,account_id,status, which must report
+	// `ad_set_id`, THIS campaign and THAT account (409 otherwise), then GET
+	// /{ad_id}/previews?ad_format=…. Meta answers with an HTML snippet, which is
+	// never returned: it must be exactly one iframe whose src is https on
+	// www.facebook.com with no userinfo or port, and only that address and the
+	// iframe's size are returned. Any other answer is 503, as is an ad Meta cannot
+	// preview in the format. `preview_url` may grant access to the preview: the
+	// response is sent with Cache-Control no-store and must not be cached, stored
+	// or logged. Meta documents the address as valid for 24 hours and visible only
+	// to people with a role on the ad account. **404 when the campaign row does
+	// not exist or the project has no Meta connection**, never because of anything
+	// Meta answers.
+	GetMetaAdPreview(context.Context, *GetMetaAdPreviewPayload) (res *MetaAdPreview, err error)
 	// Pause or resume ONE ad set of a Meta campaign (LFXV2-2665). A MUTATION on a
 	// live paid campaign, guarded like toggle-campaign-status: If-Match carries
 	// the campaign row's ETag (428 when missing, 412 when stale) and the
@@ -1356,49 +1477,50 @@ type Service interface {
 	// account must be the connection's (409), and the ad set is then READ (GET
 	// /{ad_set_id}?fields=id,campaign_id,account_id,status) and must report THIS
 	// campaign under THAT account (409 otherwise) — all before anything is
-	// written. ACTIVE is allowed ONLY on the ad set this service created for the
-	// campaign (409 otherwise — a hand-added ad set's targeting was never verified
-	// here), and on an ADOPTED campaign, which records none, it is refused exactly
-	// as the campaign toggle refuses it; PAUSED is allowed on any of the
-	// campaign's ad sets. An ad set Meta reports DELETED or ARCHIVED is 409. When
-	// the read shows the requested status already, NOTHING is sent and the outcome
-	// is ALREADY_IN_STATE. Otherwise ONE POST /{ad_set_id} {status} is sent, never
-	// retried: 200 APPLIED when Meta confirms it. Failures: a failed pre-write
-	// read, a write never sent, or a write Meta definitely refused is 503 saying
-	// nothing was changed; a write that was sent and whose outcome is unknown (a
-	// throttle, a 5xx, a timeout, a transient or unrecognisable error, an
-	// unconfirmed 2xx) is 503 saying the change is UNCONFIRMED — read the ad sets
-	// before retrying — and the campaign's write lock is held for a cooldown. No
-	// Meta connection is 404; an unusable connection or one with no ad account is
-	// 409; a problem with the LF system connection, stored-credential decryption
-	// or this service itself is 500. If the write was APPLIED but the campaign row
-	// changed or was deleted concurrently, the answer is 409 stating that the ad
-	// set's status WAS changed on Meta. A DELIBERATE PAUSE OF THE RECORDED AD SET
-	// SURVIVES A CAMPAIGN PAUSE/RESUME: pausing the ad set this service created
-	// records the pause on the campaign row, and toggle-campaign-status ACTIVE
-	// then activates the campaign and its ads but leaves that ad set PAUSED; only
-	// a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE) clears the record. The
-	// record is written BEFORE the pause is sent, so a pause whose outcome is
-	// UNCONFIRMED normally stays on record (unknown is treated as paused), and it
-	// is withdrawn if Meta definitely refused the pause; an UNCONFIRMED resume
-	// does not clear it. The record is NOT guaranteed after every 503: when the
-	// 503 says the record could not be confirmed, or that the write lock was lost,
-	// re-read list-meta-ad-sets and do not assume `deliberately_paused` — after a
-	// pause, pause the ad set again if it is false; after a resume, resume it
-	// again if it is still true — and re-read the campaign for a fresh ETag before
-	// retrying (the ad-set read returns none). list-meta-ad-sets reports it as
-	// `deliberately_paused`. Pausing any other ad set — and anything on an ADOPTED
-	// campaign, which records no ad set — records nothing, since the campaign
-	// cascade never re-activates it. When the record is written the campaign row's
-	// version is bumped and the returned ETag (200 only) is the new one. An ERROR
-	// response carries no ETag, yet some 503 paths can still have bumped the
-	// version (a record written before an UNCONFIRMED write, or one withdrawn
-	// after a definite refusal), so after any error re-read the campaign for its
-	// current ETag before retrying; otherwise the ETag is the row's UNCHANGED
-	// version (as when a created_degraded campaign is paused). If recording fails
-	// before the write, nothing is sent (503, or 409 if the row changed); if it
-	// fails after Meta's definite answer, the 503/409 says what Meta now holds and
-	// that the record was not updated. Any platform but Meta is 400.
+	// written. ACTIVE is allowed ONLY on the ad set (or, with metaConfig.adSets,
+	// an ad set) this service created for the campaign (409 otherwise — a
+	// hand-added ad set's targeting was never verified here), and on an ADOPTED
+	// campaign, which records none, it is refused exactly as the campaign toggle
+	// refuses it; PAUSED is allowed on any of the campaign's ad sets. An ad set
+	// Meta reports DELETED or ARCHIVED is 409. When the read shows the requested
+	// status already, NOTHING is sent and the outcome is ALREADY_IN_STATE.
+	// Otherwise ONE POST /{ad_set_id} {status} is sent, never retried: 200 APPLIED
+	// when Meta confirms it. Failures: a failed pre-write read, a write never
+	// sent, or a write Meta definitely refused is 503 saying nothing was changed;
+	// a write that was sent and whose outcome is unknown (a throttle, a 5xx, a
+	// timeout, a transient or unrecognisable error, an unconfirmed 2xx) is 503
+	// saying the change is UNCONFIRMED — read the ad sets before retrying — and
+	// the campaign's write lock is held for a cooldown. No Meta connection is 404;
+	// an unusable connection or one with no ad account is 409; a problem with the
+	// LF system connection, stored-credential decryption or this service itself is
+	// 500. If the write was APPLIED but the campaign row changed or was deleted
+	// concurrently, the answer is 409 stating that the ad set's status WAS changed
+	// on Meta. A DELIBERATE PAUSE OF THE RECORDED AD SET SURVIVES A CAMPAIGN
+	// PAUSE/RESUME: pausing the ad set this service created records the pause on
+	// the campaign row, and toggle-campaign-status ACTIVE then activates the
+	// campaign and its ads but leaves that ad set PAUSED; only a CONFIRMED resume
+	// here (APPLIED or ALREADY_IN_STATE) clears the record. The record is written
+	// BEFORE the pause is sent, so a pause whose outcome is UNCONFIRMED normally
+	// stays on record (unknown is treated as paused), and it is withdrawn if Meta
+	// definitely refused the pause; an UNCONFIRMED resume does not clear it. The
+	// record is NOT guaranteed after every 503: when the 503 says the record could
+	// not be confirmed, or that the write lock was lost, re-read list-meta-ad-sets
+	// and do not assume `deliberately_paused` — after a pause, pause the ad set
+	// again if it is false; after a resume, resume it again if it is still true —
+	// and re-read the campaign for a fresh ETag before retrying (the ad-set read
+	// returns none). list-meta-ad-sets reports it as `deliberately_paused`.
+	// Pausing any other ad set — and anything on an ADOPTED campaign, which
+	// records no ad set — records nothing, since the campaign cascade never
+	// re-activates it. When the record is written the campaign row's version is
+	// bumped and the returned ETag (200 only) is the new one. An ERROR response
+	// carries no ETag, yet some 503 paths can still have bumped the version (a
+	// record written before an UNCONFIRMED write, or one withdrawn after a
+	// definite refusal), so after any error re-read the campaign for its current
+	// ETag before retrying; otherwise the ETag is the row's UNCHANGED version (as
+	// when a created_degraded campaign is paused). If recording fails before the
+	// write, nothing is sent (503, or 409 if the row changed); if it fails after
+	// Meta's definite answer, the 503/409 says what Meta now holds and that the
+	// record was not updated. Any platform but Meta is 400.
 	ToggleMetaAdSetStatus(context.Context, *ToggleMetaAdSetStatusPayload) (res *MetaAdSetStatusChange, err error)
 	// Pause or resume ONE ad of one ad set of a Meta campaign (#550). The per-ad
 	// sibling of toggle-meta-ad-set-status, with its guards, outcomes and
@@ -1411,30 +1533,84 @@ type Service interface {
 	// account must be the connection's (409), and the ad is then READ (GET
 	// /{ad_id}?fields=id,adset_id,campaign_id,account_id,status) and must report
 	// `ad_set_id`, THIS campaign and THAT account (409 otherwise) — all before
-	// anything is written. ACTIVE is allowed ONLY on an ad of the ad set this
-	// service created for the campaign (409 otherwise — the campaign resume never
-	// activates any other ad), and on an ADOPTED campaign it is refused exactly as
-	// the campaign toggle refuses it; PAUSED is allowed on any of the campaign's
-	// ads. An ad Meta reports DELETED or ARCHIVED is 409. When the read shows the
-	// requested status already, NOTHING is sent and the outcome is
-	// ALREADY_IN_STATE. Otherwise ONE POST /{ad_id} {status} is sent, never
-	// retried: 200 APPLIED when Meta confirms it; a failed pre-write read, a write
-	// never sent or one Meta definitely refused is 503 saying nothing was changed;
-	// a write whose outcome is unknown is 503 saying the change is UNCONFIRMED —
-	// read the ads before retrying — and the campaign's write lock is held for a
-	// cooldown. No Meta connection is 404; an unusable connection or one with no
-	// ad account is 409; a problem with the LF system connection,
-	// stored-credential decryption or this service itself is 500. A DELIBERATE
-	// PAUSE OF AN AD OF THE RECORDED AD SET SURVIVES A CAMPAIGN PAUSE/RESUME: it
-	// is recorded on the campaign row (before the pause is sent, withdrawn if Meta
-	// definitely refused it), toggle-campaign-status ACTIVE then leaves that ad
-	// PAUSED, and only a CONFIRMED resume here (APPLIED or ALREADY_IN_STATE)
-	// clears the record — exactly the ad-set lever's record rules, including the
-	// ETag and re-read advice after any error. list-meta-ads reports it as
-	// `deliberately_paused`. Pausing an ad of any other ad set, or anything on an
-	// ADOPTED campaign, records nothing, since the campaign cascade never
-	// re-activates it. Any platform but Meta is 400.
+	// anything is written. ACTIVE is allowed ONLY on an ad of the ad set (or, with
+	// metaConfig.adSets, of an ad set) this service created for the campaign (409
+	// otherwise — the campaign resume never activates any other ad), and on an
+	// ADOPTED campaign it is refused exactly as the campaign toggle refuses it;
+	// PAUSED is allowed on any of the campaign's ads. An ad Meta reports DELETED
+	// or ARCHIVED is 409. When the read shows the requested status already,
+	// NOTHING is sent and the outcome is ALREADY_IN_STATE. Otherwise ONE POST
+	// /{ad_id} {status} is sent, never retried: 200 APPLIED when Meta confirms it;
+	// a failed pre-write read, a write never sent or one Meta definitely refused
+	// is 503 saying nothing was changed; a write whose outcome is unknown is 503
+	// saying the change is UNCONFIRMED — read the ads before retrying — and the
+	// campaign's write lock is held for a cooldown. No Meta connection is 404; an
+	// unusable connection or one with no ad account is 409; a problem with the LF
+	// system connection, stored-credential decryption or this service itself is
+	// 500. A DELIBERATE PAUSE OF AN AD OF THE RECORDED AD SET SURVIVES A CAMPAIGN
+	// PAUSE/RESUME: it is recorded on the campaign row (before the pause is sent,
+	// withdrawn if Meta definitely refused it), toggle-campaign-status ACTIVE then
+	// leaves that ad PAUSED, and only a CONFIRMED resume here (APPLIED or
+	// ALREADY_IN_STATE) clears the record — exactly the ad-set lever's record
+	// rules, including the ETag and re-read advice after any error. list-meta-ads
+	// reports it as `deliberately_paused`. Pausing an ad of any other ad set, or
+	// anything on an ADOPTED campaign, records nothing, since the campaign cascade
+	// never re-activates it. Any platform but Meta is 400.
 	ToggleMetaAdStatus(context.Context, *ToggleMetaAdStatusPayload) (res *MetaAdStatusChange, err error)
+	// Add ONE new ad to the ad set this service created for a Meta campaign
+	// (#1105), optionally activated and optionally replacing another ad. The
+	// creative and the ad are built as the create builds a variant: the same copy
+	// limits, the brief's event name and registration URL with the create's UTM
+	// parameters (utm_content variant-<n>, n the ads Meta lists in the ad set +
+	// 1), and a stored image or MP4 of THIS brief uploaded the create's way. The
+	// button, lead form, Instagram identity and Advantage+ creative setting come
+	// from the campaign's recorded configuration, so they are not in the request.
+	// The new ad has one image for every placement: a separate Stories image
+	// (#1167) can only be set at create. Refused with 400 before anything else
+	// unless the deployment sets META_AD_ADD_ENABLED to exactly "true" (off by
+	// default: it has not run against a live ad account). A MUTATION on a live
+	// paid campaign, guarded like toggle-meta-ad-status: If-Match carries the
+	// campaign row's ETag (428 when missing, 412 when stale) and the campaign's
+	// write lock is held for the call. EVERYTHING THAT CAN BE REFUSED IS REFUSED
+	// BEFORE THE FIRST WRITE. 400: copy over the create's limits, a stored asset
+	// that is missing or of the wrong kind, a video while META_VIDEO_ENABLED is
+	// off, or on a lead form campaign while META_LEAD_FORM_MEDIA_ENABLED is off, a
+	// video thumbnail while META_VIDEO_THUMBNAIL_ENABLED is off, an ad without a
+	// video on a campaign created to optimize for THRUPLAY, an image beside videos
+	// or a video beside images on one created to optimize for AD_RECALL_LIFT, a
+	// brief that is not approved, or has no event name or usable registration URL.
+	// 409: a brief whose approval was withdrawn during the call, an ADOPTED,
+	// carousel, boost or dynamic creative campaign, one made with several ad sets
+	// (metaConfig.adSets) without `ad_set_id`, an `ad_set_id` this service did not
+	// create for the campaign, one whose recorded configuration cannot be used (or
+	// needs a feature this deployment has off), a campaign or ad set Meta reports
+	// DELETED or ARCHIVED, under another ad account than the connection's, or with
+	// another objective than recorded, and an Instant Form that is not ACTIVE or
+	// not the connection's Page's. The new ad is created PAUSED. `activate` true
+	// then sends ONE status ACTIVE on it. LEFT PAUSED IT IS NOT A DELIBERATE
+	// PAUSE: a later toggle-campaign-status ACTIVE activates it with the
+	// campaign's other ads, unless it is paused through toggle-meta-ad-status.
+	// REPLACE: `replaces_ad_id` names an ad of the same ad set to pause once the
+	// new one is ACTIVE; it needs `activate` true and META_AD_PAUSE_ENABLED (400
+	// otherwise) and is READ before anything is created (409 when Meta reports it
+	// under another ad set, campaign or account, or DELETED or ARCHIVED). After
+	// the new ad is confirmed ACTIVE, the old one is paused exactly as
+	// toggle-meta-ad-status pauses it, which records the deliberate pause on the
+	// row; a failure of that pause is answered with toggle-meta-ad-status's status
+	// code (409 for a stale row) and a message that says the new ad WAS added and
+	// is ACTIVE. Every write is sent once and never retried. Too little time left
+	// before the first write, or no memory free for the image or video, is 503
+	// saying nothing was created. After it, a failure on Meta is 503 naming what
+	// exists (the uploaded video, the creative, the ad) and saying when an outcome
+	// is UNCONFIRMED. A 409 CAN ALSO COME AFTER THE AD EXISTS, when another
+	// request modified or deleted the campaign row meanwhile: its message says the
+	// new ad WAS added; do not repeat the call. When an outcome is UNCONFIRMED the
+	// write lock is held for a cooldown, and Meta Ads Manager must be checked
+	// before retrying, because a retry adds another ad. No Meta connection is 404;
+	// an unusable connection or one with no ad account or Page is 409; a problem
+	// with the LF system connection, stored-credential decryption or this service
+	// itself is 500. Any platform but Meta is 400.
+	AddMetaAd(context.Context, *AddMetaAdPayload) (res *MetaAdAdd, err error)
 	// List the ad groups and ads this service RECORDED for a Reddit campaign when
 	// it created it (cs#911) — exactly the entities toggle-reddit-ad-group-status
 	// and toggle-reddit-ad-status accept — each with its live configured_status
@@ -2535,7 +2711,7 @@ const ServiceName = "lfx-v2-campaign-service-briefs"
 // MethodNames lists the service method names as defined in the design. These
 // are the same values that are set in the endpoint request contexts under the
 // MethodKey key.
-var MethodNames = [88]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
+var MethodNames = [90]string{"create-brief", "find-brief", "get-brief", "update-brief", "approve-brief", "delete-brief", "fetch-event-url", "upload-creative-asset", "list-creative-assets", "get-creative-asset", "get-asset-plan", "delete-creative-asset", "create-campaigns", "create-send-workflow", "adopt-campaign", "get-campaign", "get-campaign-metrics", "get-campaign-settings", "get-brief-metrics", "generate-email-copy", "update-campaign", "toggle-campaign-status", "update-campaign-budget", "update-campaign-bid", "update-campaign-targeting", "get-campaign-targeting", "update-campaign-schedule", "apply-keyword-actions", "add-negative-keywords", "get-keyword-targeting", "get-campaign-ad-strength", "remove-keyword-targeting", "add-keyword-targeting", "list-meta-ad-sets", "list-meta-ads", "get-meta-ad-preview", "toggle-meta-ad-set-status", "toggle-meta-ad-status", "add-meta-ad", "list-reddit-campaign-entities", "toggle-reddit-ad-group-status", "toggle-reddit-ad-status", "toggle-linkedin-creative-status", "add-linkedin-creative", "archive-linkedin-campaign", "change-reddit-ad-creative", "delete-campaign", "abandon-campaign", "get-job", "start-email-wizard-plan", "plan-email-wizard", "generate-wizard-content", "update-wizard-sections", "clone-wizard-email", "set-wizard-send-list", "chat-wizard-turn", "get-wizard-session", "get-email-configuration", "resolve-email-configuration", "validate-email-configuration", "approve-email-configuration", "stage-email-configuration", "get-campaign-creative-performance", "get-campaign-search-terms", "get-campaign-conversion-performance", "get-campaign-daily-performance", "get-google-bid-strategy", "update-google-bid-strategy", "list-google-ads", "toggle-google-ad-status", "toggle-google-ad-group-status", "get-google-locations", "update-google-locations", "get-google-campaign-assets", "update-google-campaign-assets", "get-google-search-themes", "update-google-search-themes", "get-google-ad-schedules", "update-google-ad-schedules", "get-google-ad-text", "update-google-ad-text", "get-campaign-conversions-by-action", "get-campaign-results-by-channel", "get-campaign-asset-results", "get-campaign-placements", "get-campaign-recommendations", "change-google-recommendation", "get-google-campaign-negatives", "remove-google-negative-keywords", "change-google-shared-negative-lists"}
 
 // AbandonCampaignPayload is the payload type of the
 // lfx-v2-campaign-service-briefs service abandon-campaign method.
@@ -2674,6 +2850,42 @@ type AddLinkedinCreativePayload struct {
 	// Optional LinkedIn creative id of this campaign to pause once the new
 	// creative is ACTIVE.
 	ReplacesCreativeID *string
+}
+
+// AddMetaAdPayload is the payload type of the lfx-v2-campaign-service-briefs
+// service add-meta-ad method.
+type AddMetaAdPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// If-Match header carrying the current ETag/version
+	IfMatch *string
+	// The ad's primary text: required, at most 125 characters.
+	PrimaryText string
+	// The headline: required, at most 40 characters.
+	Headline string
+	// Optional link description, at most 30 characters.
+	Description *string
+	// Optional image stored for THIS brief (upload-creative-asset). With
+	// `video_asset_id` it is the video's thumbnail. Without either, the ad is a
+	// link ad, as at create.
+	ImageAssetID *string
+	// Optional MP4 stored for THIS brief. On a lead form campaign it needs
+	// META_LEAD_FORM_MEDIA_ENABLED.
+	VideoAssetID *string
+	// Set the new ad ACTIVE once it exists. Default false: it stays PAUSED.
+	Activate bool
+	// Optional ad set the ad goes into (#1163), one this service created for the
+	// campaign. Required on a campaign with several ad sets (409 without it); the
+	// ads of the others are not touched.
+	AdSetID *string
+	// Optional id of an ad of the same ad set to pause once the new ad is ACTIVE.
+	ReplacesAdID *string
 }
 
 // AddNegativeKeywordsPayload is the payload type of the
@@ -3218,9 +3430,10 @@ type CampaignCreateInput struct {
 	// microsoftConfig.cpcBid without `bidding` still means a manual bid at that
 	// amount; with `bidding` it must be omitted or equal bidAmount); Meta at most
 	// two decimals, a whole minor unit of the account currency (checked against
-	// the currency at dispatch), and only for the traffic or leads objective;
-	// Reddit only for the traffic objective (a target cost or cost cap: see REDDIT
-	// BID STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
+	// the currency at dispatch), and only for the traffic or leads objective
+	// (leads without leadFormId, conversionEvent or customConversionId); Reddit
+	// only for the traffic objective (a target cost or cost cap: see REDDIT BID
+	// STRATEGIES; with adGroupBudgets and REDDIT_MANUAL_CPM_CPV_ENABLED also
 	// awareness, a CPM bid of 3.50 to 100, and video_views with videoGoal
 	// VIDEO_VIEW_15S, a CPV15 bid, #943); LinkedIn whole cents; X at most the
 	// campaign's daily budget (X does not accept a line item bid above it). REDDIT
@@ -3279,33 +3492,33 @@ type CampaignCreateInput struct {
 	// only when this run created the ad group that carries them; a retry that
 	// reuses an existing ad group leaves its schedule unchanged and records no
 	// dates. META LAUNCH READINESS: metaConfig takes `instagramUserId` (the
-	// numeric Instagram account id, IGSID, bound to each ad creative as
-	// `instagram_user_id` when an Instagram placement is enabled — the default
-	// placements include Instagram Feed) and `dsaBeneficiary` / `dsaPayor` (the EU
-	// Digital Services Act advertiser and payer, set on the ad set as
-	// `dsa_beneficiary` / `dsa_payor`). Supply both disclosures or neither; when
-	// geoTargets include any EU or EEA country (the 27 member states, Åland,
-	// France's outermost regions, Iceland, Liechtenstein and Norway) both are
-	// required, because Meta will not publish an EU-targeted ad set without them.
-	// A missing or one-sided pair, a disclosure over 256 characters or with a
-	// control, line-separator or bidi character, a non-numeric instagramUserId,
-	// and any of the three with a non-string JSON type (null counts as absent) are
-	// refused here with a 400, before any job exists. An absent instagramUserId is
-	// not refused, but Meta will not publish an Instagram placement without it.
-	// LINKEDIN VARIANT NAME, CALL TO ACTION AND DESCRIPTION (#588, #589): each
-	// linkedInConfig.variants entry takes optional strings `name`, `callToAction`
-	// and `description`. `name` names the variant's creative (whitespace
-	// collapsed, trimmed, cut to LinkedIn's 255 characters, dashes kept); omitted
-	// or empty keeps `<event> | variant-N`. `callToAction` is the dark post's
-	// button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE, LEARN_MORE, SIGN_UP,
-	// SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO, SEE_MORE, BUY_NOW, SHOP_NOW
-	// (LinkedIn-Version 202611), opening the variant's registration URL; omitted
-	// sends none. `description` is the article description, normalized like
-	// introText and cut to 300 characters; omitted sends an empty one. Refused
-	// with a 400 before any job exists: a value that is not a JSON string (null
-	// included), an unknown callToAction, two variants whose names match once
-	// normalized, and any callToAction while the deployment has not set
-	// LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
+	// numeric Instagram account id, IGSID, which list-meta-instagram-accounts
+	// lists, bound to each ad creative as `instagram_user_id` when an Instagram
+	// placement is enabled — the default placements include Instagram Feed) and
+	// `dsaBeneficiary` / `dsaPayor` (the EU Digital Services Act advertiser and
+	// payer, set on the ad set as `dsa_beneficiary` / `dsa_payor`). Supply both
+	// disclosures or neither; when geoTargets include any EU or EEA country (the
+	// 27 member states, Åland, France's outermost regions, Iceland, Liechtenstein
+	// and Norway) both are required, because Meta will not publish an EU-targeted
+	// ad set without them. A missing or one-sided pair, a disclosure over 256
+	// characters or with a control, line-separator or bidi character, a
+	// non-numeric instagramUserId, and any of the three with a non-string JSON
+	// type (null counts as absent) are refused here with a 400, before any job
+	// exists. An absent instagramUserId is not refused, but Meta will not publish
+	// an Instagram placement without it. LINKEDIN VARIANT NAME, CALL TO ACTION AND
+	// DESCRIPTION (#588, #589): each linkedInConfig.variants entry takes optional
+	// strings `name`, `callToAction` and `description`. `name` names the variant's
+	// creative (whitespace collapsed, trimmed, cut to LinkedIn's 255 characters,
+	// dashes kept); omitted or empty keeps `<event> | variant-N`. `callToAction`
+	// is the dark post's button, exactly one of APPLY, DOWNLOAD, VIEW_QUOTE,
+	// LEARN_MORE, SIGN_UP, SUBSCRIBE, REGISTER, JOIN, ATTEND, REQUEST_DEMO,
+	// SEE_MORE, BUY_NOW, SHOP_NOW (LinkedIn-Version 202611), opening the variant's
+	// registration URL; omitted sends none. `description` is the article
+	// description, normalized like introText and cut to 300 characters; omitted
+	// sends an empty one. Refused with a 400 before any job exists: a value that
+	// is not a JSON string (null included), an unknown callToAction, two variants
+	// whose names match once normalized, and any callToAction while the deployment
+	// has not set LINKEDIN_ADS_CALL_TO_ACTION_ENABLED. LINKEDIN TARGETING (#552):
 	// linkedInConfig takes an optional `targeting` object, {"include": [{<facet>:
 	// [urn, ...], ...}, ...], "exclude": {<facet>: [urn, ...]}}, sent as the
 	// campaign's targetingCriteria: each include entry (1 to 10) is one ANDed
@@ -4257,8 +4470,9 @@ type CampaignMetrics struct {
 	// measurement, carried in `conversions` (the ONLY status that carries it).
 	// `unavailable`: the channel, or this account on it, reports no campaign-level
 	// conversion count — X, Reddit and the email channel never do; Meta does only
-	// for a campaign this service created with the conversions objective (its
-	// recorded conversion event's Insights action, #550) while
+	// for a campaign this service created with the conversions objective or as a
+	// website leads campaign (the Insights action of its recorded conversion
+	// event, #550, or custom conversion, #1139) while
 	// META_CONVERSIONS_METRICS_ENABLED is "true", and is unavailable otherwise;
 	// LinkedIn when no returned analytics element carried
 	// externalWebsiteConversions; Microsoft when the ConversionsQualified column
@@ -5053,9 +5267,9 @@ type DailyPerformanceRow struct {
 	// read (503).
 	Spend *float64
 	// LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report
-	// it. Meta: the count of the campaign's recorded conversion event, as on
-	// get-campaign-metrics; ABSENT when no event is recorded, conversions
-	// reporting is off, or Meta's count that day is not a whole number.
+	// it. Meta: the count of the campaign's recorded conversion event or custom
+	// conversion, as on get-campaign-metrics; ABSENT when neither is recorded,
+	// conversions reporting is off, or Meta's count that day is not a whole number.
 	Conversions *int64
 	// LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did
 	// not report it, and always on Meta.
@@ -5932,6 +6146,25 @@ type GetKeywordTargetingPayload struct {
 	BriefID string
 	// Campaign UUID
 	CampaignID string
+}
+
+// GetMetaAdPreviewPayload is the payload type of the
+// lfx-v2-campaign-service-briefs service get-meta-ad-preview method.
+type GetMetaAdPreviewPayload struct {
+	// JWT token issued by Heimdall
+	BearerToken *string
+	// Project UUID or slug that scopes the connection
+	ProjectID string
+	// Brief UUID
+	BriefID string
+	// Campaign UUID
+	CampaignID string
+	// The Meta ad set id: digits, no leading zero, at most 32.
+	AdSetID string
+	// The Meta ad id: digits, no leading zero, at most 32.
+	AdID string
+	// The placement to preview the ad in.
+	Format string
 }
 
 // GetWizardSessionPayload is the payload type of the
@@ -7033,13 +7266,12 @@ type MetaAd struct {
 	CostMicros int64
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr float64
-	// true when this is an ad of the campaign's recorded ad set and the campaign
-	// row holds a DELIBERATE pause of it made through toggle-meta-ad-status
-	// (#550): resuming the campaign (toggle-campaign-status ACTIVE) leaves this ad
-	// PAUSED, and only resuming it through toggle-meta-ad-status clears this. It
-	// is this service's record, not Meta's — `status` is what Meta reports. The
-	// same caveats as list-meta-ad-sets `deliberately_paused` apply after an
-	// UNCONFIRMED 503.
+	// true when this is an ad of a recorded ad set and the campaign row holds a
+	// DELIBERATE pause of it made through toggle-meta-ad-status (#550): resuming
+	// the campaign (toggle-campaign-status ACTIVE) leaves this ad PAUSED, and only
+	// resuming it through toggle-meta-ad-status clears this. It is this service's
+	// record, not Meta's — `status` is what Meta reports. The same caveats as
+	// list-meta-ad-sets `deliberately_paused` apply after an UNCONFIRMED 503.
 	DeliberatelyPaused bool
 	// Meta brief E4: the ad's ad_review_feedback, why Meta's review disapproved it
 	// (global first, then per placement, each by key), at most 10. Absent when
@@ -7069,6 +7301,62 @@ type MetaAd struct {
 	// renderer must accept an unknown value. Absent when Meta reported none or the
 	// value is not an enum token.
 	ConversionRateRanking *string
+}
+
+// MetaAdAdd is the result type of the lfx-v2-campaign-service-briefs service
+// add-meta-ad method.
+type MetaAdAdd struct {
+	// Campaign UUID
+	CampaignID string
+	// The campaign's recorded ad set, which the new ad is in
+	AdSetID string
+	// The NEW ad's id: the id toggle-meta-ad-status takes.
+	AdID string
+	// The new ad's creative.
+	CreativeID string
+	// The video uploaded for the new ad. Absent without `video_asset_id`.
+	VideoID *string
+	// The new ad's configured status: PAUSED, or ACTIVE when `activate` was true
+	// and Meta confirmed it.
+	Status string
+	// The ad `replaces_ad_id` named, now PAUSED. Absent when nothing was replaced.
+	ReplacedAdID *string
+	// The pause of the replaced ad, as toggle-meta-ad-status reports it: APPLIED,
+	// or ALREADY_IN_STATE when it was already paused (nothing sent). Absent when
+	// nothing was replaced.
+	ReplacedOutcome *string
+	// ETag header value: the campaign row's version after this call. Adding an ad
+	// records nothing on the row, so it is UNCHANGED unless a replace recorded the
+	// old ad's pause.
+	Etag *string
+}
+
+// MetaAdPreview is the result type of the lfx-v2-campaign-service-briefs
+// service get-meta-ad-preview method.
+type MetaAdPreview struct {
+	// Campaign UUID
+	CampaignID string
+	// The Meta campaign id the ad was proven to belong to.
+	PlatformCampaignID string
+	// The Meta ad set id the ad was proven to belong to.
+	AdSetID string
+	// The Meta ad id previewed.
+	AdID string
+	// The ad format previewed.
+	Format string
+	// The address of Meta's preview page, to show in an iframe: always https on
+	// www.facebook.com. It may grant access to the preview, so do not store, cache
+	// or log it; read it again when it is needed. Meta documents it as valid for
+	// 24 hours and visible only to people with a role on the ad account.
+	PreviewURL string
+	// The iframe's width in pixels. Absent when Meta gave no usable one.
+	Width *int
+	// The iframe's height in pixels. Absent when Meta gave no usable one.
+	Height *int
+	// When Meta was read (RFC3339, UTC).
+	ReadAt string
+	// Cache-Control header value: always no-store.
+	CacheControl string
 }
 
 type MetaAdReviewReason struct {
@@ -7120,11 +7408,12 @@ type MetaAdSet struct {
 	CostMicros int64
 	// clicks/impressions, 0 when impressions is 0.
 	Ctr float64
-	// true for the ONE ad set this service created for the campaign (the id the
-	// campaign row recorded at dispatch). Always false on an adopted campaign,
-	// which records no ad set.
+	// true for an ad set this service created for the campaign (an id the campaign
+	// row recorded at dispatch): one, or several on a campaign made with
+	// metaConfig.adSets. Always false on an adopted campaign, which records no ad
+	// set.
 	Recorded bool
-	// true when this is the `recorded` ad set and the campaign row holds a
+	// true when this is a `recorded` ad set and the campaign row holds a
 	// DELIBERATE pause of it made through toggle-meta-ad-set-status: resuming the
 	// campaign (toggle-campaign-status ACTIVE) leaves this ad set PAUSED, and only
 	// resuming it through toggle-meta-ad-set-status clears this. It is this
@@ -7162,10 +7451,10 @@ type MetaAdSetStatusChange struct {
 	// is unconfirmed.)
 	Outcome string
 	// ETag header value: the campaign row's version after this call. It CHANGES
-	// when the call records or clears the deliberate pause of the campaign's
-	// recorded ad set (a PAUSE of it, or a confirmed resume of it while paused on
-	// record); otherwise it is UNCHANGED — the ad set's status itself is not
-	// stored on the campaign row.
+	// when the call records or clears the deliberate pause of a recorded ad set (a
+	// PAUSE of it, or a confirmed resume of it while paused on record); otherwise
+	// it is UNCHANGED — the ad set's status itself is not stored on the campaign
+	// row.
 	Etag *string
 }
 
@@ -7209,9 +7498,9 @@ type MetaAdStatusChange struct {
 	// unconfirmed.)
 	Outcome string
 	// ETag header value: the campaign row's version after this call. It CHANGES
-	// when the call records or clears the deliberate pause of an ad of the
-	// campaign's recorded ad set; otherwise it is UNCHANGED — the ad's status
-	// itself is not stored on the campaign row.
+	// when the call records or clears the deliberate pause of an ad of a recorded
+	// ad set; otherwise it is UNCHANGED — the ad's status itself is not stored on
+	// the campaign row.
 	Etag *string
 }
 
@@ -7269,6 +7558,10 @@ type MetaLearningPhase struct {
 }
 
 type MetaTargetingUpdate struct {
+	// The ad set to change (#1163), one this service created for the campaign.
+	// Required on a campaign with several ad sets (409 without it); omit it on any
+	// other. It is not itself a change.
+	AdSetID *string
 	// Lowest age targeted, 18 to 65. 18 is Meta's default.
 	AgeMin *int
 	// Highest age targeted, 18 to 65. 65 is Meta's default and means 65 and over.
@@ -8224,6 +8517,10 @@ type UpdateCampaignBudgetPayload struct {
 	// The pacing the amount is expressed in. MUST match the campaign's current
 	// upstream pacing — this endpoint changes the amount, never the pacing.
 	BudgetType string
+	// META ONLY (#1163): the ad set whose budget to change, one this service
+	// created for the campaign. Required on a campaign with several ad sets (409
+	// without it); omit it on any other.
+	AdSetID *string
 }
 
 // UpdateCampaignPayload is the payload type of the

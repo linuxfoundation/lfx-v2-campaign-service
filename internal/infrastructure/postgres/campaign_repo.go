@@ -1804,6 +1804,16 @@ func (r *CampaignRepo) VerifyClaimedVersion(ctx context.Context, projectID, brie
 	return c, nil
 }
 
+// ConfirmBriefApprovedUnderClaim is BriefRepo.ConfirmBriefApproved on the connection lockToken holds.
+// The claim pins one pooled connection, so asking the pool for a second would block a saturated pool
+// (pool_max_conns=1 makes it certain) behind the claim itself; see ReplaceCampaign.
+func (r *CampaignRepo) ConfirmBriefApprovedUnderClaim(ctx context.Context, projectID, briefID string, expectedVersion int64, lockToken domain.CampaignLockToken) error {
+	if lock, ok := lockToken.Handle().(*campaignLock); ok && lock != nil {
+		return confirmBriefApproved(ctx, lock.conn, projectID, briefID, expectedVersion)
+	}
+	return confirmBriefApproved(ctx, r.db, projectID, briefID, expectedVersion)
+}
+
 var activeCampaignLocks sync.Map // maps campaignID to *campaignLock
 
 // campaignLock holds the session-scoped advisory lock for a campaign.

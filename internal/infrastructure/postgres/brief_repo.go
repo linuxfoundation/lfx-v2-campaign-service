@@ -106,7 +106,15 @@ func (r *BriefRepo) GetBrief(ctx context.Context, projectID, id string) (*model.
 // stale approval, because "refresh and rebuild" is the wrong instruction for a brief that
 // is gone.
 func (r *BriefRepo) ConfirmBriefApproved(ctx context.Context, projectID, id string, expectedVersion int64) error {
-	tx, err := r.db.Begin(ctx)
+	return confirmBriefApproved(ctx, r.db, projectID, id, expectedVersion)
+}
+
+// confirmBriefApproved is ConfirmBriefApproved on db: the pool, or the connection a campaign claim
+// holds (CampaignRepo.ConfirmBriefApprovedUnderClaim).
+func confirmBriefApproved(ctx context.Context, db interface {
+	Begin(context.Context) (pgx.Tx, error)
+}, projectID, id string, expectedVersion int64) error {
+	tx, err := db.Begin(ctx)
 	if err != nil {
 		return fmt.Errorf("confirm brief approved: %w", err)
 	}

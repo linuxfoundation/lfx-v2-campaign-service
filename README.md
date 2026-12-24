@@ -691,9 +691,11 @@ openssl rand -base64 32
 - `META_CONVERSIONS_METRICS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to conversions in the Meta metrics read (#550) and the daily
   performance read (#1009): for a
-  campaign this service created with the conversions objective, the Insights
-  read also requests `actions` and reports the recorded conversion event's
-  action type as `conversions` (#175 statuses). Only the exact value `true`
+  campaign this service created with the conversions objective or as a
+  website leads campaign (#1134), the Insights
+  read also requests `actions` and reports the action type of the recorded
+  conversion event, or of the recorded custom conversion (#1139), as
+  `conversions` (#175 statuses). Only the exact value `true`
   enables it; anything else keeps the read as before (conversions
   `unavailable`, no `actions` requested). Read-only, but the event-to-action
   mapping is unverified live and a wrong one would publish a false zero. The
@@ -923,12 +925,19 @@ openssl rand -base64 32
   deployment IN to `googleAdsConfig.frequencyCap` (G13, #918): at most
   `impressions` (1–1000) impressions per user per `timeUnit` (`day`, `week`
   or `month`), sent as the Display campaign's `frequencyCaps` (one
-  `CAMPAIGN`-level `IMPRESSION` entry). Display only; refused on every other
-  channel, Demand Gen included until a validateOnly probe shows Google takes
-  it there. While off, a create carrying the field is refused before anything
+  `CAMPAIGN`-level `IMPRESSION` entry). Display, and Demand Gen while
+  `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` is also on; refused on every
+  other channel. While off, a create carrying the field is refused before anything
   is sent. Only the exact value `true` enables it. The chart sets it to
   `"false"` (`app.environment.GOOGLE_ADS_FREQUENCY_CAP_ENABLED.value`); enable
   it per-environment in the ArgoCD overlay.
+- `GOOGLE_ADS_DEMAND_GEN_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) —
+  opts a deployment IN to `frequencyCap` on a Demand Gen create too (C16,
+  #1106), sent as that campaign's `frequencyCaps` exactly as on Display. It
+  stacks on `GOOGLE_ADS_FREQUENCY_CAP_ENABLED`: both must be exactly `true`.
+  While off, a Demand Gen create with a cap is refused before anything is
+  sent. The chart sets it to `"false"`; enable it in the ArgoCD overlay once
+  the validateOnly probe on #1106 passes.
 - `GOOGLE_ADS_COMBINED_AUDIENCES_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.combinedAudiences` and each
   `displayAdGroups` entry's `combinedAudiences` (#972): existing Google
@@ -986,6 +995,25 @@ openssl rand -base64 32
   fails closed, and a create carrying the field is refused with a 400 before
   any job exists. The chart sets both to `"false"`; enable them
   per-environment in the ArgoCD overlay.
+- `META_WEBSITE_LEADS_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to `metaConfig.conversionEvent` on the `leads` objective (#1134): with a
+  `pixelId` it makes an `OUTCOME_LEADS` campaign that optimizes for the event
+  on the website, instead of website traffic. It is the only flag for the
+  event on `leads`; `META_CONVERSION_EVENT_ENABLED` covers only the
+  conversions objective. Only the exact value `true` enables it; anything
+  else fails closed, and a create carrying the event on `leads` is refused
+  with a 400 before any job exists. The `pixelId` of such a create needs
+  `global_marketing_ops`. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
+- `META_CUSTOM_CONVERSION_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.customConversionId` on the `conversions` and
+  `leads` objectives (#1139): the ad set optimizes for that custom conversion
+  instead of a pixel's event. It is the only flag the field needs. Only the
+  exact value `true` enables it; anything else fails closed, and a create
+  carrying the field is refused with a 400 before any job exists. The field
+  needs `global_marketing_ops`. The payload is not confirmed by Meta's docs or
+  verified live. The chart sets it to `"false"`; enable it per-environment in
+  the ArgoCD overlay.
 - `META_OPTIMIZATION_GOAL_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.optimizationGoal` (#550):
   `LANDING_PAGE_VIEWS` instead of `LINK_CLICKS` as the traffic objective's
@@ -993,6 +1021,22 @@ openssl rand -base64 32
   anything else fails closed, and a create carrying the field is refused
   with a 400 before any job exists. The chart sets it to `"false"`; enable
   it per-environment in the ArgoCD overlay.
+- `META_MORE_OPTIMIZATION_GOALS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the further `metaConfig.optimizationGoal` values (#1159):
+  `REACH` and `IMPRESSIONS` on traffic; `REACH`, `IMPRESSIONS`,
+  `AD_RECALL_LIFT` and `THRUPLAY` on awareness; `LEAD_GENERATION` and
+  `QUALITY_LEAD` on leads with an Instant Form. It is the only goal flag those
+  values need. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying one of them is refused with a 400 before any
+  job exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
+- `META_AD_SETS_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `metaConfig.adSets` (#1161): 2 to 5 ad sets in one campaign, each with its own
+  name, budget and audience, all running the same ads. Only the exact value
+  `true` enables it; anything else fails closed, and a create carrying the field
+  is refused with a 400 before any job exists. An entry's targeting also needs
+  the flags of the fields it uses. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
 - `META_FREQUENCY_CAP_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.frequencyCap` (#550): `maxImpressions` per person every
   `intervalDays` (1–90 each) on the awareness objective's ad set, sent as
@@ -1047,6 +1091,13 @@ openssl rand -base64 32
   endpoint answers 400. A campaign resume honours a per-ad deliberate-pause
   record whatever this says. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_AD_ADD_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
+  `add-meta-ad` (#1105, `POST .../campaigns/{id}/meta-ads`): one new ad,
+  created PAUSED, in the ad set this service created for a Meta campaign,
+  optionally activated. Replacing (pausing) another ad also needs
+  `META_AD_PAUSE_ENABLED`. Only the exact value `true` enables it; off, the
+  endpoint answers 400. It has not run against a live ad account. The chart
+  sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_AD_SCHEDULE_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.adSchedule` (#550): days and whole hours, in the ad
   account's time zone, sent as the ad set's `adset_schedule` with
@@ -1068,6 +1119,12 @@ openssl rand -base64 32
   Off, `advantagePlacements: true` is refused with a 400. Only the exact
   value `true` enables it. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_MORE_PLACEMENTS_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the remaining manual placements of
+  `metaConfig.placements` (#1145), such as `FacebookMarketplace`,
+  `InstagramExplore` and `ThreadsFeed`. Off, naming one, `true` or `false`,
+  is refused with a 400. Only the exact value `true` enables it. The chart
+  sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
 - `META_LEAD_FORMS_ENABLED` (default unset, i.e. OFF) — opts a deployment
   IN to `metaConfig.leadFormId` (#550): an existing Instant Form (created in
   Ads Manager, with the Page's lead terms accepted) that turns the `leads`
@@ -1078,6 +1135,26 @@ openssl rand -base64 32
   before any job exists. It also gates the `GET /projects/{p}/meta-ads/lead-forms`
   picker read (a `global_marketing_ops` read; 400 while off). The chart sets
   it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_LEAD_FORM_MEDIA_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to Meta video and carousel ads with an Instant Form (#1166): a
+  `videoAssetId`, or `metaConfig.format: "carousel"` with image cards, beside
+  `metaConfig.leadFormId`. Needs `META_LEAD_FORMS_ENABLED`, and
+  `META_VIDEO_ENABLED` or `META_CAROUSEL_ENABLED`, too. It also lets a video be
+  added to a live lead form campaign. Only the exact value `true` enables it;
+  anything else fails closed, and such a create is refused with a 400 before
+  any job exists. The chart sets it to `"false"`; enable it per-environment in
+  the ArgoCD overlay.
+- `META_LEAD_FORM_CREATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta Instant Form create
+  `POST /projects/{project_id}/meta-ads/lead-form-creations` (#1149; Meta
+  `POST /{page_id}/leadgen_forms`): a form on the Facebook Page of the
+  connection a Meta create uses, whose id then goes into
+  `metaConfig.leadFormId`. The form is live at once and can be archived but
+  never edited or deleted, so every field is checked before anything is sent
+  and the create is never retried. Gated on `global_marketing_ops` at the
+  gateway (`marketing-ops-write-api`) and in the service. Only the exact value
+  `true` enables it; anything else answers 400 before the body is read. Built
+  from Meta's docs and never run live. The chart sets it to `"false"`.
 - `META_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment IN to
   Meta video ads (#550): `metaConfig.variants[].videoAssetId`, a stored MP4
   uploaded to `/act_<id>/advideos`, awaited until encoded (one 60 s wait
@@ -1106,6 +1183,34 @@ openssl rand -base64 32
   `true` enables it; anything else fails closed, and a create carrying the
   field is refused with a 400 before any job exists. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_CAROUSEL_VIDEO_ENABLED` (default unset, i.e. OFF) — opts a deployment
+  IN to video cards in a Meta carousel (#1144): a `videoAssetId` on a variant
+  of `metaConfig.format: "carousel"`. Needs `META_CAROUSEL_ENABLED` and
+  `META_VIDEO_ENABLED` too, and `META_VIDEO_THUMBNAIL_ENABLED` for a card's own
+  thumbnail. Only the exact value `true` enables it; anything else fails
+  closed, and such a create is refused with a 400 before any job exists. The
+  chart sets it to `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_BOOST_POST_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.format: "boost"` (#1136): one Meta ad that promotes
+  `metaConfig.boostPost`, an existing post of the connection's Page, instead
+  of new copy. Only the exact value `true` enables it; anything else fails
+  closed, and a create carrying either is refused with a 400 before any job
+  exists. The chart sets it to `"false"`; enable it per-environment in the
+  ArgoCD overlay.
+- `META_STORY_IMAGE_ENABLED` (default unset, i.e. OFF) — opts a deployment IN
+  to `metaConfig.variants[].storyImageAssetId` and `storyImageUrl` (#1167): a
+  second image of a single-image Meta variant, shown in Stories. It cannot be
+  combined with Audience Network, Reels or Threads placements. Only the exact
+  value `true` enables it; anything else fails closed, and a create carrying
+  either is refused with a 400 before any job exists. The chart sets it to
+  `"false"`; enable it per-environment in the ArgoCD overlay.
+- `META_DYNAMIC_CREATIVE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.dynamicCreative` (#1154): one Meta ad carrying
+  several images, primary texts, headlines and descriptions, from which Meta
+  picks the combination, instead of `metaConfig.variants`. Only the exact value
+  `true` enables it; anything else fails closed, and a create carrying one is
+  refused with a 400 before any job exists. The chart sets it to `"false"`;
+  enable it per-environment in the ArgoCD overlay.
 - `META_AUDIENCE_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting` (#550): `ageMin`/`ageMax`,
   `genders`, `customAudiences`, `excludedCustomAudiences` and
@@ -1143,10 +1248,26 @@ openssl rand -base64 32
   must pass the sanctioned, regulated, overlap and EU DSA rules. Same rules as
   `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
   per-environment in the ArgoCD overlay.
+- `META_NARROW_TARGETING_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to `metaConfig.targeting.narrow` (#1052): groups of interests,
+  behaviors and work positions a person must also match. Each list in a group
+  also needs the flag of the top-level list of that name. Same rules as
+  `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
+- `META_AUDIENCE_ESTIMATE_ENABLED` (default unset, i.e. OFF) — opts a
+  deployment IN to the Meta audience estimate (#1128):
+  `POST /projects/{id}/meta-ads/audience-estimate` checks and builds the
+  targeting a create would send with the create's own code, then reads Meta's
+  estimated audience size for it. Read only. Each targeting option also needs
+  its own create flag. Off, the endpoint answers 400. Same rules as
+  `META_LOCALE_TARGETING_ENABLED`. The chart sets it to `"false"`; enable it
+  per-environment in the ArgoCD overlay.
 - `META_LOCATION_OPTIONS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `metaConfig.targeting.zips`, `targeting.excludedRegions`
   and `targeting.excludedCities` (#1039): postal codes added to the ad set's
-  targeting, and regions or cities left out of it. Every key is looked up
+  targeting, and regions or cities left out of it. It also covers
+  `targeting.cityRadius` (#1048), the distance around every targeted city.
+  Every key is looked up
   before anything is created, and an excluded place must lie inside a targeted
   one. Same rules as `META_LOCALE_TARGETING_ENABLED`. The chart sets it to
   `"false"`; enable it per-environment in the ArgoCD overlay.
@@ -1298,6 +1419,14 @@ openssl rand -base64 32
   before the budget. The chart sets it to `"false"`
   (`app.environment.GOOGLE_ADS_PMAX_URL_EXCLUSIONS_ENABLED.value`); enable it
   per-environment in the ArgoCD overlay once the probe passes.
+- `GOOGLE_ADS_PMAX_CALL_ASSETS_ENABLED`, `GOOGLE_ADS_PMAX_PROMOTION_ASSETS_ENABLED`,
+  `GOOGLE_ADS_PMAX_PRICE_ASSETS_ENABLED` and `GOOGLE_ADS_PMAX_LEAD_FORM_ASSETS_ENABLED`
+  (default unset, i.e. OFF) — each opts a deployment IN to one extension type
+  on a Performance Max create (C15, #1102): `callExtensions`, `promotions`,
+  `prices` or `leadForms`, linked as campaign assets as on Search. Only the
+  exact value `true` enables a type; anything else keeps PMax refusing it
+  before the budget. The chart sets all four to `"false"`; enable each in the
+  ArgoCD overlay once its probe on #1102 passes.
 - `GOOGLE_ADS_PMAX_PAGE_FEEDS_ENABLED` (default unset, i.e. OFF) — opts a
   deployment IN to `googleAdsConfig.performanceMaxPageFeed` on a Performance
   Max create (C11 part 2, #1092): the pages become PAGE_FEED assets in one asset
@@ -1944,6 +2073,19 @@ openssl rand -base64 32
   re-read from the environment on every metrics read. Enable
   per-environment via the ArgoCD overlay. See
   `specs/006-force-system-ads-account`.
+- `STRICT_JSON_DUPLICATE_KEYS_ENABLED` (default unset, i.e. OFF) — the
+  briefs, audiences and audience-builder routes walk each JSON request body
+  for a key that one object declares twice (cs#850), which `encoding/json`
+  would silently resolve to the last value. Off, such a body is decoded as
+  before and logged once (warning `request body repeats a JSON key`, with
+  `route`, `duplicate_key_paths`, `refused`, `user_agent` (first 200
+  bytes) and, once authenticated, `principal_kind` (`system` for a
+  client-credentials principal, else `user`); never a value or the
+  principal itself). Exactly `true` refuses it with a
+  `decode_payload` 400 naming the first repeated key's path. Read per
+  request. The chart sets it to `"false"`
+  (`app.environment.STRICT_JSON_DUPLICATE_KEYS_ENABLED.value`) for one
+  release of logs before it is turned on.
 
 ### Snowflake (optional, audience building)
 

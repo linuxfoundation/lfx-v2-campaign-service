@@ -238,6 +238,18 @@ type Client struct {
 	// list-meta-pixels endpoint.
 	ListMetaPixelsDoer goahttp.Doer
 
+	// ListMetaInstagramAccounts Doer is the HTTP client used to make requests to
+	// the list-meta-instagram-accounts endpoint.
+	ListMetaInstagramAccountsDoer goahttp.Doer
+
+	// ListMetaCustomConversions Doer is the HTTP client used to make requests to
+	// the list-meta-custom-conversions endpoint.
+	ListMetaCustomConversionsDoer goahttp.Doer
+
+	// ListMetaPages Doer is the HTTP client used to make requests to the
+	// list-meta-pages endpoint.
+	ListMetaPagesDoer goahttp.Doer
+
 	// GetMetaAccountSpendingLimit Doer is the HTTP client used to make requests to
 	// the get-meta-account-spending-limit endpoint.
 	GetMetaAccountSpendingLimitDoer goahttp.Doer
@@ -313,6 +325,14 @@ type Client struct {
 	// ForecastLinkedinAdsAudience Doer is the HTTP client used to make requests to
 	// the forecast-linkedin-ads-audience endpoint.
 	ForecastLinkedinAdsAudienceDoer goahttp.Doer
+
+	// EstimateMetaAdsAudience Doer is the HTTP client used to make requests to the
+	// estimate-meta-ads-audience endpoint.
+	EstimateMetaAdsAudienceDoer goahttp.Doer
+
+	// CreateMetaAdsLeadForm Doer is the HTTP client used to make requests to the
+	// create-meta-ads-lead-form endpoint.
+	CreateMetaAdsLeadFormDoer goahttp.Doer
 
 	// CreateLinkedinAdsLeadForm Doer is the HTTP client used to make requests to
 	// the create-linkedin-ads-lead-form endpoint.
@@ -502,6 +522,9 @@ func NewClient(
 		ListMetaLeadFormsDoer:                       doer,
 		ListMetaPublisherBlockListsDoer:             doer,
 		ListMetaPixelsDoer:                          doer,
+		ListMetaInstagramAccountsDoer:               doer,
+		ListMetaCustomConversionsDoer:               doer,
+		ListMetaPagesDoer:                           doer,
 		GetMetaAccountSpendingLimitDoer:             doer,
 		ListRedditAdsCustomAudiencesDoer:            doer,
 		ListRedditAdsPixelsDoer:                     doer,
@@ -521,6 +544,8 @@ func NewClient(
 		GetLinkedinAdsCreateAccountDoer:             doer,
 		SearchLinkedinAdsTargetingEntitiesDoer:      doer,
 		ForecastLinkedinAdsAudienceDoer:             doer,
+		EstimateMetaAdsAudienceDoer:                 doer,
+		CreateMetaAdsLeadFormDoer:                   doer,
 		CreateLinkedinAdsLeadFormDoer:               doer,
 		CreateLinkedinAdsConversionRuleDoer:         doer,
 		GetMicrosoftAdsKeywordsDoer:                 doer,
@@ -1887,6 +1912,80 @@ func (c *Client) ListMetaPixels() goa.Endpoint {
 	}
 }
 
+// ListMetaInstagramAccounts returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service list-meta-instagram-accounts
+// server.
+func (c *Client) ListMetaInstagramAccounts() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaInstagramAccountsRequest(c.encoder)
+		decodeResponse = DecodeListMetaInstagramAccountsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaInstagramAccountsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaInstagramAccountsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-instagram-accounts", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaCustomConversions returns an endpoint that makes HTTP requests to
+// the lfx-v2-campaign-service-connections service list-meta-custom-conversions
+// server.
+func (c *Client) ListMetaCustomConversions() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaCustomConversionsRequest(c.encoder)
+		decodeResponse = DecodeListMetaCustomConversionsResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaCustomConversionsRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaCustomConversionsDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-custom-conversions", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// ListMetaPages returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service list-meta-pages server.
+func (c *Client) ListMetaPages() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeListMetaPagesRequest(c.encoder)
+		decodeResponse = DecodeListMetaPagesResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildListMetaPagesRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.ListMetaPagesDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "list-meta-pages", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
 // GetMetaAccountSpendingLimit returns an endpoint that makes HTTP requests to
 // the lfx-v2-campaign-service-connections service
 // get-meta-account-spending-limit server.
@@ -2353,6 +2452,55 @@ func (c *Client) ForecastLinkedinAdsAudience() goa.Endpoint {
 		resp, err := c.ForecastLinkedinAdsAudienceDoer.Do(req)
 		if err != nil {
 			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "forecast-linkedin-ads-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// EstimateMetaAdsAudience returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service estimate-meta-ads-audience
+// server.
+func (c *Client) EstimateMetaAdsAudience() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeEstimateMetaAdsAudienceRequest(c.encoder)
+		decodeResponse = DecodeEstimateMetaAdsAudienceResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildEstimateMetaAdsAudienceRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.EstimateMetaAdsAudienceDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "estimate-meta-ads-audience", err)
+		}
+		return decodeResponse(resp)
+	}
+}
+
+// CreateMetaAdsLeadForm returns an endpoint that makes HTTP requests to the
+// lfx-v2-campaign-service-connections service create-meta-ads-lead-form server.
+func (c *Client) CreateMetaAdsLeadForm() goa.Endpoint {
+	var (
+		encodeRequest  = EncodeCreateMetaAdsLeadFormRequest(c.encoder)
+		decodeResponse = DecodeCreateMetaAdsLeadFormResponse(c.decoder, c.RestoreResponseBody)
+	)
+	return func(ctx context.Context, v any) (any, error) {
+		req, err := c.BuildCreateMetaAdsLeadFormRequest(ctx, v)
+		if err != nil {
+			return nil, err
+		}
+		err = encodeRequest(req, v)
+		if err != nil {
+			return nil, err
+		}
+		resp, err := c.CreateMetaAdsLeadFormDoer.Do(req)
+		if err != nil {
+			return nil, goahttp.ErrRequestError("lfx-v2-campaign-service-connections", "create-meta-ads-lead-form", err)
 		}
 		return decodeResponse(resp)
 	}

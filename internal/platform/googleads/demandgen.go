@@ -122,6 +122,10 @@ type demandGenCampaignCreate struct {
 	// absent — blinding the drift detector precisely where it is needed.
 	StartDateTime string `json:"startDateTime,omitempty"`
 	EndDateTime   string `json:"endDateTime,omitempty"`
+	// FrequencyCaps is the caller's frequency cap (C16, #1106), the same one CAMPAIGN-level
+	// IMPRESSION entry Display sends. nil, the default, omits the field, so a create without a cap
+	// is byte-identical to the one sent before C16.
+	FrequencyCaps []frequencyCapEntry `json:"frequencyCaps,omitempty"`
 }
 
 // demandGenAdGroupCreate omits the `type` field that the Search path sets to
@@ -369,6 +373,7 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 		// question, not a code-reading one.
 		biddingFields:  pf.bidding.fields(),
 		trackingFields: pf.tracking,
+		FrequencyCaps:  pf.frequencyCaps,
 	}}}}
 	campaignResp, err := c.doRequest(ctx, http.MethodPost, c.customerPath("campaigns:mutate"), campaignReq, false)
 	if err != nil {
@@ -390,6 +395,9 @@ func (c *Client) CreateDemandGenCampaign(ctx context.Context, in CampaignInput) 
 	}
 	steps = append(steps, fmt.Sprintf("Campaign created: %s (PAUSED, DEMAND_GEN, %s, %s)", campaignID, pf.bidding.describe(), flightWindowStep(pf.startDateTime, pf.endDateTime)))
 	if line := trackingStep(pf.tracking); line != "" {
+		steps = append(steps, line)
+	}
+	if line := frequencyCapStep(pf.frequencyCaps); line != "" {
 		steps = append(steps, line)
 	}
 
