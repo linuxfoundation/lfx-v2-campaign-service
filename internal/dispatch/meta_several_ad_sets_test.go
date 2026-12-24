@@ -59,6 +59,9 @@ func TestMeta_PreflightCreate_AdSetsFlagOn(t *testing.T) {
 		{name: "two keys", config: with(twoAdSets, `,"AdSets":`+twoAdSets), want: "more than one key"},
 		{name: "campaign budget", config: with(twoAdSets, `,"budget":5`), want: "metaConfig.budget: cannot be combined with adSets"},
 		{name: "mistyped campaign budget", config: with(twoAdSets, `,"budget":"5"`), want: "metaConfig.budget: cannot be combined with adSets"},
+		{name: "budget as an empty list", config: with(twoAdSets, `,"budget":[]`), want: "metaConfig.budget: cannot be combined with adSets"},
+		{name: "geoTargets as 0", config: with(twoAdSets, `,"geoTargets":0`), want: "metaConfig.geoTargets: cannot be combined with adSets"},
+		{name: "targeting as an empty list", config: with(twoAdSets, `,"targeting":[]`), want: "\"targeting\" must be an object"},
 		{name: "campaign geo", config: with(twoAdSets, `,"geoTargets":["US"]`), want: "metaConfig.geoTargets: cannot be combined with adSets"},
 		{name: "campaign targeting", config: with(twoAdSets, `,"targeting":{}`), want: "metaConfig.targeting: cannot be combined with adSets"},
 		{name: "carousel", config: with(twoAdSets, `,"format":"carousel","variants":[{"primaryText":"a","headline":"b","imageUrl":"https://x.example/a.png"},{"primaryText":"a","headline":"b","imageUrl":"https://x.example/a.png"}]`), want: "metaConfig.adSets: needs format"},
@@ -187,7 +190,7 @@ func TestMeta_Dispatch_SeveralAdSets(t *testing.T) {
 
 func severalAdSetsRow() *model.Campaign {
 	return &model.Campaign{PlatformCampaignID: "23847290",
-		Result: []byte(`{"CampaignID":"23847290","AccountID":"act_777","AdSetID":"","AdSets":[{"AdSetID":"901","Name":"US"},{"AdSetID":"902","Name":"UK"}]}`)}
+		Result: []byte(`{"CampaignID":"23847290","AccountID":"act_777","AdSetID":"","AdSets":[{"AdSetID":"901","Name":"US"},{"AdSetID":"902","Name":"UK"}],"Ads":[{"Variant":1,"AdSetID":"901","AdID":"111"},{"Variant":1,"AdSetID":"902","AdID":"222"}]}`)}
 }
 
 // severalServer answers a cascade over ad sets 901 (ad 111) and 902 (ad 222), each object at the status
@@ -255,6 +258,12 @@ func TestMeta_ToggleStatus_SeveralAdSets(t *testing.T) {
 	for _, gone := range []string{meta.StatusDeleted, meta.StatusArchived} {
 		if got, err := run(held("901"), map[string]string{"901": gone}, model.CampaignRunActive); err != nil || got != "GET /901,GET /902/ads,POST /222,POST /902,POST /23847290" {
 			t.Errorf("resume with 901 held and %s: %s %v", gone, got, err)
+		}
+		// Its own ad 111, paused on record, is not read either: one that cannot be read must not stop 902.
+		row := held("901")
+		row.Result, _ = model.WithMetaUserPausedAd(row.Result, "111", true)
+		if got, err := run(row, map[string]string{"901": gone, "111": "UNREADABLE"}, model.CampaignRunActive); err != nil || got != "GET /901,GET /902/ads,POST /222,POST /902,POST /23847290" {
+			t.Errorf("resume with 901 and its ad 111 held, 901 %s: %s %v", gone, got, err)
 		}
 	}
 	row := severalAdSetsRow()

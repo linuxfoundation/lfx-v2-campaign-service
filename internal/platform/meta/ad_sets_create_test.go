@@ -198,6 +198,8 @@ func TestCreateCampaign_SeveralAdSets_SecondFails(t *testing.T) {
 		"server error":  {`500 {"error":{"message":"oops","code":2}}`, true},
 		"no id":         {`200 {}`, true},
 		"unreadable id": {`200 {"id":"12/34"}`, true},
+		"two ids":       {`200 {"id":"202","id":"999"}`, true},
+		"two id cases":  {`200 {"id":"202","ID":"999"}`, true},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newAdSetsServer(t, map[string]string{"adsets 2": tc.answer})

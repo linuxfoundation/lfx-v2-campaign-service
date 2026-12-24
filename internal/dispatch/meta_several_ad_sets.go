@@ -12,6 +12,7 @@ import (
 	"log/slog"
 	"math"
 	"os"
+	"slices"
 	"strings"
 
 	"github.com/linuxfoundation/lfx-v2-campaign-service/internal/domain"
@@ -50,7 +51,7 @@ func metaAdSetsField(config json.RawMessage) (json.RawMessage, error) {
 
 // decodeMetaAdSets decodes metaConfig.adSets strictly, after its gate. nil means none was sent. A
 // campaign-level field an entry replaces is refused on its raw value, so one of the wrong type is not
-// read as absent; null, 0 and an empty list are absent, as the stored config writes them.
+// read as absent; null, a budget of 0 and an empty geoTargets are absent, as the stored config writes them.
 func decodeMetaAdSets(config json.RawMessage) ([]meta.AdSetInput, error) {
 	raw, err := metaAdSetsField(config)
 	if err != nil || raw == nil {
@@ -75,7 +76,7 @@ func decodeMetaAdSets(config json.RawMessage) ([]meta.AdSetInput, error) {
 	fields, keys := metaConfigFields(config)
 	for _, k := range keys {
 		for _, name := range []string{"budget", "geoTargets", "targeting"} {
-			if strings.EqualFold(k, name) && !metaRawAbsent(fields[k]) {
+			if strings.EqualFold(k, name) && !metaRawAbsent(name, fields[k]) {
 				return nil, domain.WrapPreflightRefusal(fmt.Errorf("%w: metaConfig.%s: cannot be combined with adSets; set it on each entry instead", domain.ErrCreateConfigInvalid, name))
 			}
 		}
@@ -83,8 +84,9 @@ func decodeMetaAdSets(config json.RawMessage) ([]meta.AdSetInput, error) {
 	return sets, nil
 }
 
-// metaRawAbsent reports a raw value that is null, 0 or an empty list.
-func metaRawAbsent(raw json.RawMessage) bool {
+// metaRawAbsent reports a raw value of the campaign-level field name that says it was not sent: null, 0
+// for budget, an empty list for geoTargets.
+func metaRawAbsent(name string, raw json.RawMessage) bool {
 	var v any
 	if json.Unmarshal(raw, &v) != nil {
 		return false
@@ -93,9 +95,9 @@ func metaRawAbsent(raw json.RawMessage) bool {
 	case nil:
 		return true
 	case float64:
-		return t == 0
+		return name == "budget" && t == 0
 	case []any:
-		return len(t) == 0
+		return name == "geoTargets" && len(t) == 0
 	}
 	return false
 }
@@ -185,6 +187,21 @@ func metaSeveralAdSetsReason(what string) string {
 	return "this campaign has several ad sets, and this change does not say which one it is for; change the " + what + " in Meta Ads Manager"
 }
 
+// metaHeldAdsOutside is the ads on record as deliberately paused, without those the create recorded in one
+// of adSetIDs. An ad with no recorded ad set (added in Ads Manager) stays in the list.
+func metaHeldAdsOutside(campaign *model.Campaign, adSetIDs []string) []string {
+	held := model.MetaUserPausedAdIDs(campaign.Result)
+	var result meta.CampaignResult
+	if len(held) == 0 || len(adSetIDs) == 0 || json.Unmarshal(campaign.Result, &result) != nil {
+		return held
+	}
+	return slices.DeleteFunc(held, func(id string) bool {
+		return slices.ContainsFunc(result.Ads, func(ad meta.AdResult) bool {
+			return ad.AdID == id && slices.Contains(adSetIDs, ad.AdSetID)
+		})
+	})
+}
+
 // toggleSeveralAdSets is ToggleStatus for a campaign with several ad sets. On ACTIVATE every deliberate
 // pause on record, of an ad set or an ad, is read from Meta first and must really be paused. A held ad
 // set deleted or archived on Meta is left out, ads included, so it cannot stop the others. The client
@@ -195,7 +212,7 @@ func (d *MetaDispatcher) toggleSeveralAdSets(ctx context.Context, client *meta.C
 		return metaToggleError(client.UpdateAdSetsStatus(ctx, campaign.PlatformCampaignID, ids, metaStatus, nil, nil))
 	}
 	account := metaHeldAccount(res, campaign)
-	var live, heldAdSets []string
+	var live, heldAdSets, goneAdSets []string
 	for _, id := range ids {
 		if !model.MetaAdSetHeldPaused(campaign.Result, id) {
 			live = append(live, id)
@@ -206,12 +223,13 @@ func (d *MetaDispatcher) toggleSeveralAdSets(ctx context.Context, client *meta.C
 			return err
 		}
 		if gone {
+			goneAdSets = append(goneAdSets, id)
 			continue
 		}
 		live = append(live, id)
 		heldAdSets = append(heldAdSets, id)
 	}
-	heldAds := model.MetaUserPausedAdIDs(campaign.Result)
+	heldAds := metaHeldAdsOutside(campaign, goneAdSets)
 	if err := verifyMetaHeldAdsPaused(ctx, client, campaign, ids, account, heldAds); err != nil {
 		return err
 	}

@@ -309,7 +309,7 @@ on each, each can be activated and paused on its own, and a hand-added ad set st
   `model.WithMetaAdSetPause` picks the key.
 - A campaign resume first READS every held ad set and ad, then lists the ads of every ad set. A held one that is
   really active, or an ad set without ads that is not held, is a 409 with nothing written. A held ad set that is
-  `DELETED` or `ARCHIVED` is left out, ads included, so it cannot stop the others; with nothing left to serve it is a
+  `DELETED` or `ARCHIVED` is left out, so it cannot stop the others. So are the ads the create recorded in it, held or not; with nothing left to serve it is a
   409. It then activates each ad set's ads and the ad set, and
   the campaign last.
 - A campaign pause sends the campaign first, then every ad set and its ads.

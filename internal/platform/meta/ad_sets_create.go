@@ -242,9 +242,9 @@ func (c *Client) checkPlanReads(ctx context.Context, accountID string, plans []a
 // createAdSet sends one ad set create and returns its id. what names the ad set in an error, and
 // existing the objects made before it, for the operator who finishes or removes them.
 func (c *Client) createAdSet(ctx context.Context, accountID string, body map[string]any, what, existing, name string) (string, error) {
-	var resp createResponse
-	if err := c.doCreate(ctx, "/"+accountID+"/adsets", body, &resp); err != nil {
-		// An AMBIGUOUS failure (transport/timeout, an unfollowed 3xx or a 5xx) can occur AFTER Meta
+	created, err := c.createForID(ctx, "/"+accountID+"/adsets", body)
+	if err != nil {
+		// An AMBIGUOUS failure (transport/timeout, an unfollowed 3xx, a 5xx or a 2xx whose id is unclear) can occur AFTER Meta
 		// committed the ad set, so it is UNCONFIRMED (verify before retrying): a retry could create a
 		// DUPLICATE. A clear 4xx rejection means nothing was created.
 		if createOutcomeAmbiguous(err) {
@@ -252,12 +252,12 @@ func (c *Client) createAdSet(ctx context.Context, accountID string, body map[str
 		}
 		return "", fmt.Errorf("%s creation failed (%s): %w", what, existing, err)
 	}
-	if resp.ID == "" {
+	if created == "" {
 		// A malformed SUCCESS: Meta may have created the ad set but returned no usable id.
 		return "", fmt.Errorf("%s creation UNCONFIRMED (%s; Meta returned a 2xx with no ad set ID — an ad set may exist; verify in Meta Ads Manager before retrying)", what, existing)
 	}
 	// As for the campaign id: a freshly created id is the only one that reaches the result ungated.
-	id := strings.TrimSpace(resp.ID)
+	id := strings.TrimSpace(created)
 	if !numericIDRE.MatchString(id) {
 		return "", fmt.Errorf("%s creation UNCONFIRMED (%s; Meta returned a 2xx with a non-numeric ad set ID %q — an ad set named %q may exist; verify in Meta Ads Manager before retrying)", what, existing, id, name)
 	}
