@@ -60,7 +60,7 @@ Each variant's creative carries `object_story_spec.video_data` {`video_id`, `ima
 With an Instant Form (#1166) the button's value is `{"link": "http://fb.me/", "lead_gen_form_id": …}`
 (`withLeadForm`), the shape in "With a Video" of Meta's
 [Lead Ads guide](https://developers.facebook.com/docs/marketing-api/guides/lead-ads/create) (read 2026-12-24).
-`video_data` has no other link, so such an ad carries neither the registration URL nor its UTM parameters. A
+`video_data` has no other link, so such an ad carries neither the registration URL nor its UTM parameters, and its Steps line names the form. A
 custom thumbnail, several ad sets and an ad added to a live lead form campaign work as for any video.
 
 ## Failure and retry safety

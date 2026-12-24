@@ -75,6 +75,13 @@ func TestCreateCampaign_LeadFormCreativeBodies(t *testing.T) {
 			if got := onlyCreative(t, s); !sameJSONText(t, got, tc.want) {
 				t.Errorf("creative %s\nwant %s", got, tc.want)
 			}
+			opens := displayMetaUTMURL(tc.in, 0)
+			if strings.HasPrefix(tc.name, "video") && tc.in.LeadFormID != "" {
+				opens = "Instant Form 5550001"
+			}
+			if steps := strings.Join(r.Steps, "\n"); !strings.Contains(steps, "→ "+opens) {
+				t.Errorf("steps %s\nwant the ad to open %s", steps, opens)
+			}
 		})
 	}
 }
@@ -130,6 +137,9 @@ func TestCreateCampaign_LeadFormVideoInSeveralAdSets(t *testing.T) {
 	}
 	if got := onlyCreative(t, s); !strings.Contains(got, `"value":{"lead_gen_form_id":"5550001","link":"http://fb.me/"}`) {
 		t.Errorf("creative = %s", got)
+	}
+	if n := strings.Count(strings.Join(r.Steps, "\n"), "→ Instant Form 5550001"); n != 2 {
+		t.Errorf("%d ads are said to open the form, want 2: %q", n, r.Steps)
 	}
 	for i, adSet := range s.bodies("adsets") {
 		if adSet["destination_type"] != DestinationOnAd {

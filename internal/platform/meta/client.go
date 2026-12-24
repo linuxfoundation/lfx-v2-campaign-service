@@ -4252,7 +4252,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		// persisted/logged), not the full utmURL — which preserves the caller's
 		// original query/fragment and could leak a secret like ?token=... The real
 		// ad still uses the full utmURL as its click destination (createVariantAd).
-		steps = append(steps, fmt.Sprintf("Ad %d created: %s (creative: %s) → %s", i+1, adID, creativeID, displayMetaUTMURL(in, i)))
+		steps = append(steps, fmt.Sprintf("Ad %d created: %s (creative: %s) → %s", i+1, adID, creativeID, displayDestination(in, i, video)))
 	}
 
 	if adCount == 0 && len(in.Variants) > 0 {

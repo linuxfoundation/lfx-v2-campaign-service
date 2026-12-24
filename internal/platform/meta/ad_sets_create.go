@@ -343,7 +343,7 @@ func (c *Client) createSeveralAdSets(ctx context.Context, in CampaignInput, acco
 			used++
 			r.AdCount++
 			r.Ads = append(r.Ads, AdResult{Variant: i + 1, AdSetID: s.AdSetID, AdID: adID, CreativeID: creativeID, ImageHash: imageHash, VideoID: video.videoID})
-			r.Steps = append(r.Steps, fmt.Sprintf("Ad %d created in ad set %s: %s (creative: %s) → %s", i+1, s.AdSetID, adID, creativeID, displayMetaUTMURL(in, i)))
+			r.Steps = append(r.Steps, fmt.Sprintf("Ad %d created in ad set %s: %s (creative: %s) → %s", i+1, s.AdSetID, adID, creativeID, displayDestination(in, i, video)))
 		}
 		if used == 0 {
 			r.Steps = append(r.Steps, fmt.Sprintf("Orphaned creative of variant %d: %s (no ad carries it)", i+1, creativeID))

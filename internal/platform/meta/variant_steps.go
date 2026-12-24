@@ -11,6 +11,15 @@ import (
 // noAdConfirmedStep ends the Steps of a create without a confirmed ad when one may still exist.
 const noAdConfirmedStep = "No ad is confirmed — check Meta Ads Manager for ads that may exist before creating any there"
 
+// displayDestination is what the Steps line of variant i's ad says it opens: the registration page, or the
+// Instant Form for a video lead ad, which carries no other link (withLeadForm).
+func displayDestination(in CampaignInput, i int, video preparedVideo) string {
+	if in.LeadFormID != "" && video.videoID != "" {
+		return "Instant Form " + in.LeadFormID
+	}
+	return displayMetaUTMURL(in, i)
+}
+
 // The Steps lines of a variant that got no ad. i is the variant's 0-based position.
 
 // videoFailureStep is the line for a variant whose video was not uploaded or not ready.
