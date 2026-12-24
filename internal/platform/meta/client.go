@@ -107,7 +107,8 @@ const (
 	PromotedObjectNone PromotedObjectType = ""
 	// PromotedObjectPageID means the promoted_object carries a page_id.
 	PromotedObjectPageID PromotedObjectType = "page_id"
-	// PromotedObjectPixelID means the promoted_object carries a pixel_id.
+	// PromotedObjectPixelID means the promoted_object carries a pixel_id, or a custom_conversion_id in
+	// its place (#1139).
 	PromotedObjectPixelID PromotedObjectType = "pixel_id"
 )
 
@@ -154,7 +155,7 @@ var objectiveParams = map[string]ObjectiveParams{
 	//
 	// A caller that names a conversion event and a pixel (#1134) gets a website leads campaign
 	// instead: websiteLeadObjectiveParams (website_leads.go) replaces this entry for that create. The
-	// TS contract has no such mapping.
+	// TS contract has no such mapping. A custom conversion (#1139) does the same, without a pixel.
 	//
 	// A caller that names an existing Instant Form (metaConfig.leadFormId, #550 gap 8)
 	// gets the real lead ad instead: leadFormObjectiveParams (lead_forms.go) replaces
@@ -2265,7 +2266,9 @@ var regulatedCountries = map[string]bool{"SG": true, "TW": true, "KR": true}
 // Objective / placement / name / UTM builders
 // ---------------------------------------------------------------------------
 
-func buildPromotedObject(objective, pageID, pixelID string) (map[string]any, error) {
+// buildPromotedObject is the promoted_object of the objective's own mapping. customConversionID is
+// normalized (NormalizeCustomConversion); set, it takes the pixel's place, which is then not required.
+func buildPromotedObject(objective, pageID, pixelID, customConversionID string) (map[string]any, error) {
 	params, ok := objectiveParams[objective]
 	if !ok {
 		// Defensive: an unknown objective should never reach here (CreateCampaign
@@ -2277,6 +2280,9 @@ func buildPromotedObject(objective, pageID, pixelID string) (map[string]any, err
 	case PromotedObjectPageID:
 		return map[string]any{"page_id": pageID}, nil
 	case PromotedObjectPixelID:
+		if customConversionID != "" {
+			return customConversionPromotedObject(customConversionID), nil
+		}
 		trimmed := strings.TrimSpace(pixelID)
 		if trimmed == "" {
 			return nil, fmt.Errorf("pixelID must be a non-empty string for %s objective", domain.CallerValue(objective))
@@ -2839,7 +2845,8 @@ type CampaignInput struct {
 	// (OUTCOME_TRAFFIC optimizing for LINK_CLICKS to the registration URL); it does
 	// not build an on-Facebook instant lead form; with LeadFormID it attaches an
 	// existing one instead (OUTCOME_LEADS, #550 gap 8), and with ConversionEvent and
-	// PixelID it optimizes for that event on the website (OUTCOME_LEADS, #1134).
+	// PixelID, or with CustomConversionID, it optimizes for that conversion on the website
+	// (OUTCOME_LEADS, #1134, #1139).
 	Objective  string
 	GeoTargets []string
 	// Budget is the budget amount in whole units of the ad ACCOUNT's currency.
@@ -2902,6 +2909,11 @@ type CampaignInput struct {
 	// the create a website leads campaign (website_leads.go, #1134), which needs PixelID and refuses
 	// LeadFormID. Refused before any request on any other objective or when not in the list.
 	ConversionEvent string
+	// CustomConversionID is the custom conversion the ad set optimizes for instead of a pixel's event
+	// (metaConfig.customConversionId, #1139), on the conversions and leads objectives. It is sent alone,
+	// so PixelID is then neither required nor allowed. Refused before any request by
+	// NormalizeCustomConversion's rules; empty changes nothing.
+	CustomConversionID string
 	// CreativeEnrollment is the enroll status every creative sends for its Advantage+ creative
 	// features (#831, advantage_creative.go): "" sends nothing, so the ad account's defaults apply
 	// (the payload before #831); OPT_OUT or OPT_IN sets each feature in
@@ -2940,7 +2952,7 @@ type CampaignInput struct {
 	// creates a form or accepts terms. Only with the leads objective: the campaign is then
 	// OUTCOME_LEADS, the ad set a LEAD_GENERATION ad set with destination ON_AD, and every creative's
 	// button opens the form. Empty keeps leads' interim website-traffic mapping, unless
-	// ConversionEvent is set. The id shape is
+	// ConversionEvent or CustomConversionID is set. The id shape is
 	// checked before any request (NormalizeLeadForm) and the form is read before the first write
 	// (checkLeadForm).
 	LeadFormID string
@@ -3043,6 +3055,9 @@ type CampaignResult struct {
 	// persisted result (the conversions metrics read, gap 6) never filters on an event the live ad
 	// set does not optimize for. Set only on the successful result.
 	ConversionEvent string `json:",omitempty"`
+	// CustomConversionID is the custom conversion the ad set THIS run created optimizes for (#1139), set
+	// by ConversionEvent's rules. ConversionEvent is then empty.
+	CustomConversionID string `json:",omitempty"`
 	// LeadFormID is the Instant Form this run's ads carry (#987), "" without one. Set only when this
 	// run created the ad set, like ConversionEvent, so the extended metrics read reports leads from a
 	// record a later config edit cannot change. Rows created before #987 have none.
@@ -3326,7 +3341,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
-	promotedObject, err := buildPromotedObject(objective, c.account.PageID, in.PixelID)
+	// A custom conversion (#1139) is checked first: it takes the place of the pixel.
+	if in.CustomConversionID, err = NormalizeCustomConversion(in); err != nil {
+		return nil, err
+	}
+	promotedObject, err := buildPromotedObject(objective, c.account.PageID, in.PixelID, in.CustomConversionID)
 	if err != nil {
 		return nil, domain.WrapPreflightRefusal(err)
 	}
@@ -3359,10 +3378,11 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	if err := CheckWebsiteLeads(objective, conversionEvent, in.PixelID, in.LeadFormID); err != nil {
 		return nil, err
 	}
-	// A conversion event turns the leads objective into a website leads campaign (#1134).
-	websiteLeads := IsWebsiteLeads(objective, conversionEvent)
+	// A conversion event (#1134) or a custom conversion (#1139) turns the leads objective into a website
+	// leads campaign.
+	websiteLeads := IsWebsiteLeads(objective, conversionEvent, in.CustomConversionID)
 	if websiteLeads {
-		objParams, promotedObject = websiteLeadObjectiveParams, websiteLeadPromotedObject(in.PixelID, conversionEvent)
+		objParams, promotedObject = websiteLeadObjectiveParams, websiteLeadPromotedObject(in.PixelID, conversionEvent, in.CustomConversionID)
 	} else if conversionEvent != "" && promotedObject != nil {
 		promotedObject["custom_event_type"] = conversionEvent
 	}
@@ -4062,6 +4082,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 		r.BidApplied = adSetCreated
 		if ev, _ := promotedObject["custom_event_type"].(string); adSetCreated {
 			r.ConversionEvent = ev
+			r.CustomConversionID = in.CustomConversionID
 		}
 		return r, nil
 	}
@@ -4185,6 +4206,7 @@ func (c *Client) CreateCampaign(ctx context.Context, in CampaignInput) (*Campaig
 	r.BidApplied = adSetCreated
 	if ev, _ := promotedObject["custom_event_type"].(string); adSetCreated {
 		r.ConversionEvent = ev
+		r.CustomConversionID = in.CustomConversionID
 		r.LeadFormID = in.LeadFormID
 	}
 	return r, nil

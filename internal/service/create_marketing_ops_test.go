@@ -225,6 +225,7 @@ func TestBriefService_CreateCampaigns_SharedAccountInputsNeedMarketingOps(t *tes
 		"ageMin": 25, "customAudiences": []any{"111"}, "excludedCustomAudiences": []any{"222"}}}}
 	metaLeadForm := map[string]any{"metaConfig": map[string]any{"objective": "leads", "leadFormId": "1234567890"}}
 	metaWebsiteLeads := map[string]any{"metaConfig": map[string]any{"objective": "leads", "conversionEvent": "LEAD", "pixelId": "1234567890"}}
+	metaCustomConversion := map[string]any{"metaConfig": map[string]any{"objective": "conversions", "customConversionId": "7788"}}
 	metaAgeOnly := map[string]any{"metaConfig": map[string]any{"targeting": map[string]any{"ageMin": 25, "genders": []any{"male"}}}}
 	googleAndMeta := map[string]any{
 		"googleAdsConfig": map[string]any{"channel": "search", "conversionActions": []any{"customers/1/conversionActions/2"}},
@@ -279,6 +280,10 @@ func TestBriefService_CreateCampaigns_SharedAccountInputsNeedMarketingOps(t *tes
 		{"a website leads pixel is checked", []string{"meta-ads"}, metaWebsiteLeads, &fakeMarketingOps{}, testActor, "403", 1, "pixelId"},
 		{"marketing ops may send a website leads pixel", []string{"meta-ads"}, metaWebsiteLeads, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
 		{"a failed check on a website leads pixel is unavailable", []string{"meta-ads"}, metaWebsiteLeads,
+			&fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, testActor, "503", 1, ""},
+		{"a meta custom conversion is checked", []string{"meta-ads"}, metaCustomConversion, &fakeMarketingOps{}, testActor, "403", 1, "customConversionId"},
+		{"marketing ops may send a meta custom conversion", []string{"meta-ads"}, metaCustomConversion, &fakeMarketingOps{allow: true}, testActor, "", 1, ""},
+		{"a failed check on a meta custom conversion is unavailable", []string{"meta-ads"}, metaCustomConversion,
 			&fakeMarketingOps{allow: true, err: errors.New("nats: timeout")}, testActor, "503", 1, ""},
 		{"meta age and gender are not checked", []string{"meta-ads"}, metaAgeOnly, &fakeMarketingOps{}, testActor, "", 0, ""},
 		{"a failed check on meta audiences is unavailable", []string{"meta-ads"}, metaAudiences,
@@ -449,6 +454,26 @@ func TestMetaMarketingOpsInputs_WebsiteLeadsPixel(t *testing.T) {
 		`{"metaConfig":{"objective":"leads","conversionEvent":" ","pixelId":"111"}}`:                     "",
 		`{"metaConfig":{"objective":"leads","pixelId":"111"}}`:                                           "",
 		`{"metaConfig":{"objective":"conversions","conversionEvent":"LEAD","pixelId":"111"}}`:            "",
+	} {
+		if got := strings.Join(MetaMarketingOpsInputs(json.RawMessage(cfg)), ","); got != want {
+			t.Errorf("MetaMarketingOpsInputs(%s) = %q, want %q", cfg, got, want)
+		}
+	}
+}
+
+// TestMetaMarketingOpsInputs_CustomConversion (#1139): a custom conversion names a resource of the
+// shared Meta ad account on any objective, and does not change the gate on the conversions pixelId.
+func TestMetaMarketingOpsInputs_CustomConversion(t *testing.T) {
+	for cfg, want := range map[string]string{
+		`{"metaConfig":{"objective":"conversions","customConversionId":"77"}}`:                 "customConversionId",
+		`{"metaConfig":{"objective":"leads","customConversionId":"77"}}`:                       "customConversionId",
+		`{"metaConfig":{"objective":"traffic","customConversionId":77}}`:                       "customConversionId",
+		`{"metaConfig":{"customConversionId":" "}}`:                                            "customConversionId",
+		`{"metaConfig":{"CustomConversionId":"77","customConversionId":null}}`:                 "customConversionId",
+		`{"metaConfig":{"objective":"conversions","customConversionId":"77","pixelId":"111"}}`: "customConversionId",
+		`{"metaConfig":{"objective":"leads","customConversionId":"77","pixelId":"111"}}`:       "pixelId,customConversionId",
+		`{"metaConfig":{"objective":"conversions","customConversionId":null,"pixelId":"111"}}`: "",
+		`{"metaConfig":{"objective":"leads","customConversionId":""}}`:                         "",
 	} {
 		if got := strings.Join(MetaMarketingOpsInputs(json.RawMessage(cfg)), ","); got != want {
 			t.Errorf("MetaMarketingOpsInputs(%s) = %q, want %q", cfg, got, want)

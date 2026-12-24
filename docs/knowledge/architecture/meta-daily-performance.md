@@ -23,7 +23,7 @@ this page is what differs.
   `time_range` includes both dates, so one day is a range. A start on or before the same day 37 months
   ago is a 400: Meta keeps no older insights (`metaReadRange`).
 - **Days** are the ad account's own, in its time zone, not UTC days. A day with no delivery is absent.
-- **Conversions** follow the metrics read: requested only for a campaign whose conversion event this
+- **Conversions** follow the metrics read: requested only for a campaign whose conversion event or custom conversion this
   service recorded, and only while `META_CONVERSIONS_METRICS_ENABLED` is on. A day without the action is
   a measured 0. Meta can credit a fraction of a conversion; a day whose count is not whole is left out.
 - `leads` and `lead_form_opens` are never set on Meta.

@@ -46,10 +46,10 @@ func metaAdsAudienceEstimateMethod() {
 			"the create's 400, an option whose create flag is off included, and the create's reads of interests, " +
 			"behaviors, work positions, locations, custom audiences, block lists and the lead form run first. Only the " +
 			"fields that decide the audience are used: geoTargets, targeting, placements, advantagePlacements, objective, " +
-			"optimizationGoal, pixelId, conversionEvent, leadFormId, specialAdCategories, specialAdCategoryCountries and " +
+			"optimizationGoal, pixelId, conversionEvent, customConversionId, leadFormId, specialAdCategories, specialAdCategoryCountries and " +
 			"brandSafety. The EU DSA disclosures are not required. Off (400) unless META_AUDIENCE_ESTIMATE_ENABLED is " +
 			"\"true\". Gated on campaign_manager of {project_id}, like the create; targeting.customAudiences, " +
-			"targeting.excludedCustomAudiences, leadFormId, brandSafety.excludedPublisherListIds and the pixelId of " +
+			"targeting.excludedCustomAudiences, leadFormId, customConversionId, brandSafety.excludedPublisherListIds and the pixelId of " +
 			"a leads objective with a conversionEvent also need " +
 			"global_marketing_ops, as on the create (403 without it, 503 when the role cannot be checked). Credentials " +
 			"resolve as for a create. 503 when Meta's answer is not usable. POST only because the targeting is a nested " +

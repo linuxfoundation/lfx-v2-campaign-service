@@ -88,7 +88,7 @@ func TestObjectiveParamsMapping(t *testing.T) {
 
 func TestBuildPromotedObject(t *testing.T) {
 	// page_id objective
-	po, err := buildPromotedObject("engagement", "PAGE1", "")
+	po, err := buildPromotedObject("engagement", "PAGE1", "", "")
 	if err != nil {
 		t.Fatalf("engagement: %v", err)
 	}
@@ -97,13 +97,13 @@ func TestBuildPromotedObject(t *testing.T) {
 	}
 
 	// pixel_id objective without pixel -> error
-	if _, err := buildPromotedObject("conversions", "PAGE1", "  "); err == nil {
+	if _, err := buildPromotedObject("conversions", "PAGE1", "  ", ""); err == nil {
 		t.Errorf("expected error for conversions without pixelID")
 	}
 
 	// pixel_id objective with a valid (numeric) pixel — surrounding whitespace is
 	// trimmed. Meta Pixel IDs are numeric strings.
-	po, err = buildPromotedObject("conversions", "PAGE1", " 1234567890 ")
+	po, err = buildPromotedObject("conversions", "PAGE1", " 1234567890 ", "")
 	if err != nil {
 		t.Fatalf("conversions: %v", err)
 	}
@@ -113,12 +113,12 @@ func TestBuildPromotedObject(t *testing.T) {
 
 	// pixel_id objective with a malformed (non-numeric) pixel -> error, so a bad
 	// pixel id fails before any campaign is created rather than at ad-set time.
-	if _, err := buildPromotedObject("conversions", "PAGE1", "PIX9"); err == nil {
+	if _, err := buildPromotedObject("conversions", "PAGE1", "PIX9", ""); err == nil {
 		t.Errorf("expected error for conversions with a non-numeric pixelID")
 	}
 
 	// none objective
-	po, err = buildPromotedObject("traffic", "PAGE1", "")
+	po, err = buildPromotedObject("traffic", "PAGE1", "", "")
 	if err != nil {
 		t.Fatalf("traffic: %v", err)
 	}

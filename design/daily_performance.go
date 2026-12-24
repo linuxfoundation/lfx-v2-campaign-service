@@ -30,7 +30,7 @@ var DailyPerformanceRow = Type("daily-performance-row", func() {
 	Attribute("clicks", Int64, "Clicks that day", func() { Example(41) })
 	Attribute("ctr", Float64, "clicks / impressions, in percent; 0 when there were no impressions", func() { Example(2.2282608695652173) })
 	Attribute("spend", Float64, "Spend in the ad account's own currency (named by `currency`): LinkedIn's costInLocalCurrency, Meta's spend. ABSENT when LinkedIn's value was null or would not parse: not measured, never 0. A Meta value like that fails the read (503).", func() { Example(96.4) })
-	Attribute("conversions", Int64, "LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report it. Meta: the count of the campaign's recorded conversion event, as on get-campaign-metrics; ABSENT when no event is recorded, conversions reporting is off, or Meta's count that day is not a whole number.", func() { Example(3) })
+	Attribute("conversions", Int64, "LinkedIn: externalWebsiteConversions, ABSENT when LinkedIn did not report it. Meta: the count of the campaign's recorded conversion event or custom conversion, as on get-campaign-metrics; ABSENT when neither is recorded, conversions reporting is off, or Meta's count that day is not a whole number.", func() { Example(3) })
 	Attribute("leads", Int64, "LinkedIn's oneClickLeads, lead form submissions. ABSENT when LinkedIn did not report it, and always on Meta.", func() { Example(2) })
 	Attribute("lead_form_opens", Int64, "LinkedIn's oneClickLeadFormOpens. ABSENT when LinkedIn did not report it, and always on Meta.", func() { Example(7) })
 	Required("date", "impressions", "clicks", "ctr")

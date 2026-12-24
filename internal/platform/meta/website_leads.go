@@ -10,7 +10,7 @@ import "strings"
 const DestinationWebsite = "WEBSITE"
 
 // websiteLeadObjectiveParams are the Meta parameters of the leads objective when the caller names a
-// conversion event (#1134). Sources, read 2026-12-24:
+// conversion event (#1134) or a custom conversion (#1139, custom_conversion.go). Sources, read 2026-12-24:
 //   - https://developers.facebook.com/docs/marketing-api/reference/ad-campaign-group, the objective
 //     mapping table: OUTCOME_LEADS with OFFSITE_CONVERSIONS takes a promoted object of pixel_id and
 //     custom_event_type.
@@ -33,16 +33,18 @@ var websiteLeadObjectiveParams = ObjectiveParams{
 var websiteLeadEvents = []string{"LEAD", "COMPLETE_REGISTRATION", "SUBMIT_APPLICATION", "SUBSCRIBE"}
 
 // IsWebsiteLeads reports whether a create with these values (as the config carries them) is a website
-// leads campaign: the leads objective with a conversion event. Leads without one keeps its
-// website-traffic mapping, or makes an Instant Form ad with a form.
-func IsWebsiteLeads(objective, conversionEvent string) bool {
-	return strings.ToLower(strings.TrimSpace(objective)) == "leads" && strings.TrimSpace(conversionEvent) != ""
+// leads campaign: the leads objective with a conversion event or a custom conversion. Leads without
+// either keeps its website-traffic mapping, or makes an Instant Form ad with a form.
+func IsWebsiteLeads(objective, conversionEvent, customConversionID string) bool {
+	return strings.ToLower(strings.TrimSpace(objective)) == "leads" &&
+		(strings.TrimSpace(conversionEvent) != "" || strings.TrimSpace(customConversionID) != "")
 }
 
-// CheckWebsiteLeads refuses a website leads campaign that also names an Instant Form, or that has no
-// usable pixel. Any other create is not checked.
+// CheckWebsiteLeads refuses a conversion event on the leads objective beside an Instant Form, or
+// without a usable pixel. Any other create is not checked: a custom conversion has its own rules
+// (NormalizeCustomConversion).
 func CheckWebsiteLeads(objective, conversionEvent, pixelID, leadFormID string) error {
-	if !IsWebsiteLeads(objective, conversionEvent) {
+	if !IsWebsiteLeads(objective, conversionEvent, "") {
 		return nil
 	}
 	if strings.TrimSpace(leadFormID) != "" {
@@ -59,7 +61,10 @@ func CheckWebsiteLeads(objective, conversionEvent, pixelID, leadFormID string) e
 }
 
 // websiteLeadPromotedObject is the ad set's promoted_object for a pixel CheckWebsiteLeads accepted
-// and a normalized event.
-func websiteLeadPromotedObject(pixelID, event string) map[string]any {
+// and a normalized event, or for a normalized custom conversion.
+func websiteLeadPromotedObject(pixelID, event, customConversionID string) map[string]any {
+	if customConversionID != "" {
+		return customConversionPromotedObject(customConversionID)
+	}
 	return map[string]any{"pixel_id": strings.TrimSpace(pixelID), "custom_event_type": event}
 }
